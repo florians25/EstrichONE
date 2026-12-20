@@ -265,7 +265,7 @@ public sealed class FileService(
 
         if (file.BauakteId is { } bauakteId)
         {
-            return await bauakten.CanReadAsync(bauakteId, cancellationToken) ? file : null;
+            return await bauakten.CanReadAsync(bauakteId, cancellationToken) && await CanSeeKindAsync(file, cancellationToken) ? file : null;
         }
 
         // Ohne Bauakte: eigene Dateien; Anhänge von Tickets zusätzlich für die Bearbeitung im Helpdesk.
@@ -286,6 +286,11 @@ public sealed class FileService(
 
         return null;
     }
+
+    /// <summary>Dokumente einer Bauakte nur mit „Dokumente sehen“ oder als eigener Upload; Fotos und Videos sieht jeder mit Zugriff auf die Bauakte.</summary>
+    private async Task<bool> CanSeeKindAsync(FileRecord file, CancellationToken cancellationToken) =>
+        file.Kind != FileKind.Document || file.UploadedByUserId == currentUser.UserId
+        || await permissions.HasAsync(Permissions.DocumentsRead, cancellationToken);
 
     private Task<FileRecord?> FindOwnAsync(Guid id, CancellationToken cancellationToken) =>
         db.Set<FileRecord>().SingleOrDefaultAsync(f => f.Id == id && f.UploadedByUserId == currentUser.UserId, cancellationToken);

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, pageTitle, signIn } from './helpers';
+import { adminPassword, apiCall, fieldLeadRole, pageTitle, signIn } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,7 +30,7 @@ async function signOut(page: Page) {
 test('Zwei-Faktor-Anmeldung einrichten: QR-Code, Wiederherstellungscodes, Anmeldung mit Code', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const worker = roles.json.find((r) => r.name === 'Baustelle')!;
+  const worker = await fieldLeadRole(page);
   const created = await apiCall<{ oneTimePassword: string }>(page, 'POST', '/api/v1/users', { displayName: user.name, userName: user.login, roleIds: [worker.id] });
   expect(created.status).toBe(201);
   await page.context().clearCookies();

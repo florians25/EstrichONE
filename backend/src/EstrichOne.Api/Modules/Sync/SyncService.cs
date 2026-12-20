@@ -193,9 +193,10 @@ internal sealed partial class SyncService(
             .Select(b => b.Id).ToListAsync(cancellationToken)).ToHashSet();
         var granted = await permissions.GetAsync(cancellationToken);
 
+        // Inhalte einer Bauakte zusätzlich nur mit dem Leserecht ihrer Quelle (z. B. Aufgaben nur mit „Aufgaben sehen“).
         var visibleRows = rows.Where(row => _sources.TryGetValue(row.EntityType, out var source)
-            && (row.BauakteId is { } bauakteId ? visible.Contains(bauakteId)
-                : source.RequiredPermission is null || granted.Contains(source.RequiredPermission))).ToList();
+            && (row.BauakteId is not { } bauakteId || visible.Contains(bauakteId))
+            && (source.RequiredPermission is null || granted.Contains(source.RequiredPermission))).ToList();
 
         var changes = new List<SyncChange>(visibleRows.Count);
         foreach (var group in visibleRows.GroupBy(row => row.EntityType))
@@ -239,10 +240,12 @@ internal sealed partial class SyncService(
             SELECT DISTINCT entity_type, entity_id FROM change_log WHERE bauakte_id = ANY({ids})
             """).ToListAsync(cancellationToken);
 
+        var granted = await permissions.GetAsync(cancellationToken);
         var changes = new List<SyncChange>();
         foreach (var group in rows.GroupBy(row => row.EntityType))
         {
-            if (!_sources.TryGetValue(group.Key, out var source))
+            if (!_sources.TryGetValue(group.Key, out var source)
+                || (source.RequiredPermission is { } required && !granted.Contains(required)))
             {
                 continue;
             }

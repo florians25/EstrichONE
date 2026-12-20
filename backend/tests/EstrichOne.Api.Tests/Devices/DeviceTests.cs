@@ -149,7 +149,7 @@ public sealed class DeviceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var phone = await LoginPhoneAsync("baustelle");
         var device = await phone.RegisterAsync(DeviceKind.Pool);
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
 
         using var response = await colleague.PostAsync(new Uri($"/api/v1/devices/{device.Id}/approve", UriKind.Relative), null, TestContext.Current.CancellationToken);
 
@@ -273,7 +273,7 @@ public sealed class DeviceTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<Phone> LoginPhoneAsync(string userName)
     {
-        await _factory.CreateUserAsync(userName, roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync(userName, roleIds: TestRoles.FieldLeadId);
         var client = _factory.CreateClient();
         var tokens = await client.LoginOkAsync(userName, clientKind: "ios");
         return new Phone(client.WithToken(tokens.AccessToken), tokens, ECDsa.Create(ECCurve.NamedCurves.nistP256));

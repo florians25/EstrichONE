@@ -490,6 +490,10 @@ export default class ObjectController extends BaseController {
 		this.m().setProperty("/head/hintTooltip", rest.map((h) => h.text).join("\n"));
 		const missing = hints.some((h) => h.kind === "initial_inspection_missing");
 		this.m().setProperty("/inspectionMissing", missing);
+		if (!session.has("documents.read")) {
+			this.m().setProperty("/approvalsText", "");
+			return;
+		}
 		void get<{ items: unknown[] }>("documents", { bauakteId: this.id, approval: "pending" })
 			.then((r) => this.m().setProperty("/approvalsText", r.items.length ? `${r.items.length} ausstehend` : ""))
 			.catch(() => this.m().setProperty("/approvalsText", ""));

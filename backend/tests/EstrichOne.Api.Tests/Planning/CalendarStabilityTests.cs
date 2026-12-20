@@ -154,8 +154,8 @@ public sealed class CalendarStabilityTests(PostgresFixture postgres) : IAsyncLif
     public async Task Notifications_ReachCrewMembers_SingleOccurrenceEditNoNewInvitation_DeletedOccurrenceAnnounced()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
-        var max = await _factory.CreateUserAsync("max", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
+        var max = await _factory.CreateUserAsync("max", roleIds: TestRoles.FieldLeadId);
         using var participant = await LoginAsync("lukas");
         using var crewMember = await LoginAsync("max");
         var crewId = Guid.CreateVersion7();
@@ -217,7 +217,7 @@ public sealed class CalendarStabilityTests(PostgresFixture postgres) : IAsyncLif
     public async Task Reminder_ParallelChecks_SendExactlyOnce()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         var firm = await FirmAsync(office);
         var local = TimeZoneInfo.ConvertTime(_factory.Clock.GetUtcNow(), ICalendarFormat.Berlin).DateTime.AddMinutes(10);
@@ -292,7 +292,7 @@ public sealed class PushDeliveryTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<(HttpClient Client, Guid Id)> WithBrowserAsync(string userName)
     {
-        var user = await _factory.CreateUserAsync(userName, roleIds: StandardRoles.SiteWorkerId);
+        var user = await _factory.CreateUserAsync(userName, roleIds: TestRoles.FieldLeadId);
         var client = _factory.CreateClient();
         client.WithToken((await client.LoginOkAsync(userName)).AccessToken);
         using var key = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);

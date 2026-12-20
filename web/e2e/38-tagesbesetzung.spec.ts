@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, fieldLeadRole, pageTitle, signIn, toast } from './helpers';
 
 // Kolonnen ohne feste Personen: Tagesbesetzung je Einsatz, Einteilen im Cockpit, Übernahme vom Vortag, Heute.
 test.describe.configure({ mode: 'serial' });
@@ -48,7 +48,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
   await pinClock(page);
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   const user = async (displayName: string, userName: string) => {
     const created = await apiCall<{ user: { id: string }; oneTimePassword: string }>(page, 'POST', '/api/v1/users', { displayName, userName, roleIds: [site.id] });
     expect(created.status).toBe(201);

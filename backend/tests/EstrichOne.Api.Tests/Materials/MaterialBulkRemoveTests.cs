@@ -94,7 +94,7 @@ public sealed class MaterialBulkRemoveTests(PostgresFixture postgres) : IAsyncLi
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var material = await MaterialAsync(office, "Zementestrich");
-        using var worker = await _factory.CreateClientAsAsync("monteur", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("monteur", TestRoles.FieldLeadId);
         using (var denied = await worker.PostAsJsonAsync("/api/v1/materials/bulk-remove", new { ids = new[] { material.Id } }, Ct))
         {
             denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

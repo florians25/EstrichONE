@@ -30,9 +30,9 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Diary_AuthorCanEdit_OthersCannot_AndOfficeSeesIt()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var entry = Guid.CreateVersion7();
 
@@ -69,7 +69,7 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Diary_KeepsWorkTimesCrewAndPhotos_AndValidatesThem()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var entry = Guid.CreateVersion7();
         var photo = Guid.CreateVersion7();
@@ -106,7 +106,7 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Diary_KeepsVideosSeparately_OlderClientsDoNotDropThem()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var entry = Guid.CreateVersion7();
         var photo = Guid.CreateVersion7();
@@ -150,7 +150,7 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("calciumSulfate", true, 0.4, 0.3, false)]
     public async Task CmMeasurement_ServerDecidesReadiness(string binder, bool heated, double measured, double limit, bool ready)
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
 
         var result = Single(await site.PushAsync(SyncClient.Op("inspection.create", Guid.CreateVersion7(), new
@@ -170,7 +170,7 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task InitialInspection_ValidatesAndCorrectionReferencesOriginal()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
 
         var withoutReason = Single(await site.PushAsync(SyncClient.Op("inspection.create", Guid.CreateVersion7(), new
@@ -214,8 +214,8 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task ForeignBauakte_IsRejected_ButVisible()
     {
-        using var owner = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var owner = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(owner);
 
         var result = Single(await colleague.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = bauakte, text = "x" })));
@@ -229,7 +229,7 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Pull_DeliversDiaryAndInspections()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var entry = Guid.CreateVersion7();
         var inspection = Guid.CreateVersion7();

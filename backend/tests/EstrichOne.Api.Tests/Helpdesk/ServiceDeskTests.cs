@@ -68,7 +68,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     {
         using var it1 = await _factory.CreateClientAsAsync("it.anna", StandardRoles.ItAdministratorId);
         using var it2 = await _factory.CreateClientAsAsync("it.ben", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         Guid anna = await UserIdAsync("it.anna"), ben = await UserIdAsync("it.ben");
 
         var group = await ReadAsync<HelpdeskGroupDto>(await it1.PostAsJsonAsync("/api/v1/helpdesk/groups",
@@ -115,7 +115,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Sla_FirstResponse_PauseWhileWaiting_OverdueView_AndNotification()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var ticket = (await CreateAsync(reporter, "Tablet startet nicht", category: "deviceDefect")).Summary;
         // Normal: Reaktion bis Montag 16:00, Lösung nach 40 h Geschäftszeit am Freitag 08:00 (Berlin).
         ticket.ResponseDueAt.ShouldBe(Monday.AddHours(8));
@@ -163,7 +163,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Bulk_AssignsAndPrioritizes_ReportsFailuresPerTicket_SearchFindsNumberAndReplies()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var me = await UserIdAsync("it");
         var a = (await CreateAsync(reporter, "Outlook fragt ständig nach dem Passwort", category: "signIn")).Summary;
         var b = (await CreateAsync(reporter, "Drucker 2. OG offline")).Summary;
@@ -197,9 +197,9 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Merge_ClosesDuplicate_ReporterFollowsTarget_LinksAndNotes()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var first = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var first = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var second = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var stranger = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var stranger = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var target = (await CreateAsync(first, "WLAN im Lager fällt aus", category: "other")).Summary;
         var duplicate = (await CreateAsync(second, "Kein Internet im Lager", category: "other", description: "seit 8 Uhr")).Summary;
 
@@ -243,8 +243,8 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Rating_OnlyReporter_AfterResolution_ShowsInStats()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
-        using var stranger = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
+        using var stranger = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var ticket = (await CreateAsync(reporter, "Bildschirm flackert", category: "deviceDefect")).Summary;
 
         using var early = await reporter.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/rating", new { rating = 5 }, Ct);
@@ -286,7 +286,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task OnBehalf_AgentRecordsCallForReporter_ReporterSeesAndIsNotified_OnlyAgentsMay()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         Guid me = await UserIdAsync("it"), reporterId = await UserIdAsync("baustelle");
 
         // Melder suchen: Name, Benutzername, E-Mail oder Telefon.
@@ -346,7 +346,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Page_ReturnsStableSlicesWithTotal()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         for (var i = 1; i <= 7; i++)
         {
             await CreateAsync(reporter, $"Meldung {i}");
@@ -393,7 +393,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
         preview.Days.ShouldContain(d => d.Name == "Reformationstag");
 
         // Montag 08:00 gemeldet, Freitag 08:00 gelöst: 4 Tage Uhrzeit, aber 40 h Geschäftszeit (Mo 9 h, Di–Do je 10 h, Fr 1 h).
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var ticket = (await CreateAsync(reporter, "VPN bricht ab", category: "officeIt")).Summary;
         _factory.Clock.SetUtcNow(Monday.AddDays(4));
         using var it = await LoginAsync("it");
@@ -408,7 +408,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task KnowledgeBase_PublishedForEveryone_DraftsForAgents_SuggestedAndLinked()
     {
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var published = await ReadAsync<KnowledgeArticleDto>(await agent.PostAsJsonAsync("/api/v1/helpdesk/articles", new
         {
             title = "Fotos werden nicht übertragen", body = "1. WLAN oder Mobilfunk prüfen\n2. Mehr › Synchronisation › Jetzt abgleichen", category = "sync",
@@ -450,7 +450,7 @@ public sealed class ServiceDeskTests(PostgresFixture postgres) : IAsyncLifetime
 
         using var agentOnly = await _factory.CreateClientAsAsync("support", Guid.Parse("01a00000-0000-7000-8000-0000000000a1"));
         using var manager = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         var settings = await ReadAsync<HelpdeskSettings>(await agentOnly.GetAsync(new Uri("/api/v1/helpdesk/settings", UriKind.Relative), Ct));
         settings.Targets!.Count.ShouldBe(4);

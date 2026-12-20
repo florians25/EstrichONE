@@ -161,6 +161,44 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         AnyUser.Except(routes.Select(r => r.Key)).ShouldBeEmpty("Veraltete Einträge in der Liste");
     }
 
+    /// <summary>
+    /// Schreibende Endpunkte, die der Bauarbeiter (Standardrolle „Baustelle“) erreicht: Tagesbericht mit Fotos,
+    /// Materialanforderung, eigene Geräte. Alles andere (Stammdaten, Planung, Kunden, Dokumente, Verwaltung) ist 403.
+    /// </summary>
+    private static readonly HashSet<string> SiteWorkerWrites =
+    [
+        // Fotos und Videos (Tagesbericht und Bauakte): anlegen, Inhalt hochladen, Beschriftung; Objektzugriff prüft der Handler.
+        "POST /api/v1/files/", "PUT /api/v1/files/{id:guid}/content", "PATCH /api/v1/files/{id:guid}", "PUT /api/v1/files/{id:guid}/details",
+        // Materialanforderung der Bauakte.
+        "PUT /api/v1/material-requests/{id:guid}", "DELETE /api/v1/material-requests/{id:guid}",
+        "PUT /api/v1/material-requests/lines/{id:guid}", "DELETE /api/v1/material-requests/lines/{id:guid}",
+    ];
+
+    [Fact]
+    public async Task EveryWritingEndpoint_AsSiteWorker_Returns403_ExceptDiaryMaterialAndOwnAccount()
+    {
+        using var worker = await _factory.CreateClientAsAsync("bauarbeiter.matrix", StandardRoles.SiteWorkerId);
+        var routes = Routes().Where(r => r.Method is not ("GET" or "HEAD") && !Anonymous.ContainsKey(r.Key) && !AnyUser.Contains(r.Key)).ToList();
+        var problems = new List<string>();
+        foreach (var (key, endpoint, method) in routes)
+        {
+            if (key.Contains("logout", StringComparison.Ordinal) || key.Contains("revoke-others", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            using var response = await worker.SendAsync(Request(method, endpoint, _ => Guid.CreateVersion7()), Ct);
+            var status = (int)response.StatusCode;
+            if (SiteWorkerWrites.Contains(key) ? status >= 500 || status is 401 or 403 : status != 403)
+            {
+                problems.Add($"{key}: {status}");
+            }
+        }
+
+        problems.ShouldBeEmpty();
+        SiteWorkerWrites.Except(routes.Select(r => r.Key)).ShouldBeEmpty("Veraltete Einträge in der Liste");
+    }
+
     /// <summary>Für Portalkonten (Subunternehmer) erreichbar: Portal, eigenes Konto, Geräteanmeldung der App.</summary>
     private static readonly HashSet<string> PortalUser =
     [
@@ -288,10 +326,10 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         pulled.ShouldNotContain(setup.Bauakte.ToString());
         pulled.ShouldNotContain(setup.File.ToString());
 
-        // Selbst eintragen ist für jede sichtbare Bauakte erlaubt (wird protokolliert) – andere eintragen nicht.
+        // Selbst eintragen setzt „Alle Bauakten sehen“ voraus; Bauarbeiter haben das nicht.
         using (var join = await attacker.PostAsync(new Uri($"/api/v1/bauakten/{setup.Bauakte}/members/me", UriKind.Relative), null, Ct))
         {
-            join.StatusCode.ShouldBe(HttpStatusCode.OK);
+            join.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         }
 
         problems.ShouldBeEmpty();
@@ -302,7 +340,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         bauakte.Title.ShouldBe("Fremde Baustelle");
         (await admin.GetAsync(new Uri($"/api/v1/files/{setup.File}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var members = await admin.GetStringAsync(new Uri($"/api/v1/bauakten/{setup.Bauakte}/members", UriKind.Relative), Ct);
-        members.ShouldContain("angreifer", Case.Insensitive);
+        members.ShouldNotContain("angreifer", Case.Insensitive);
     }
 
     private sealed record ForeignObjects(HttpClient Admin, Guid Bauakte, Guid File, Guid Conversation, Guid Message, Guid Attachment,

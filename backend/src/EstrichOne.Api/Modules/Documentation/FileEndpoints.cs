@@ -5,6 +5,7 @@ using EstrichOne.Api.Infrastructure.Http;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
+using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Work.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -293,7 +294,7 @@ internal static class FileEndpoints
     /// </summary>
     private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> ArchiveAsync(
         Guid bauakteId, [FromQuery] string ids, EstrichOneDbContext db, IBauakteAccess access, OriginalFiles originals,
-        CancellationToken cancellationToken)
+        IUserPermissions permissions, ICurrentUser currentUser, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(bauakteId, cancellationToken))
         {
@@ -307,7 +308,7 @@ internal static class FileEndpoints
             return Problem(StatusCodes.Status400BadRequest, "BAD_REQUEST", "Bitte 1 bis 500 gültige Datei-IDs angeben.");
         }
 
-        var files = await db.Set<FileRecord>().AsNoTracking()
+        var files = await (await VisibleKindsAsync(db.Set<FileRecord>().AsNoTracking(), permissions, currentUser, cancellationToken))
             .Where(f => f.BauakteId == bauakteId && wanted.Contains(f.Id) && f.State == FileState.Stored && f.StorageKey != null)
             .OrderBy(f => f.CapturedAt ?? f.CreatedAt).ToListAsync(cancellationToken);
         if (files.Count == 0)
@@ -539,14 +540,16 @@ internal static class FileEndpoints
     }
 
     private static async Task<Results<Ok<List<FileResponse>>, ProblemHttpResult>> ListForBauakteAsync(
-        Guid bauakteId, EstrichOneDbContext db, IBauakteAccess access, CancellationToken cancellationToken, [FromQuery] string? kind = null)
+        Guid bauakteId, EstrichOneDbContext db, IBauakteAccess access, IUserPermissions permissions, ICurrentUser currentUser,
+        CancellationToken cancellationToken, [FromQuery] string? kind = null)
     {
         if (!await access.CanReadAsync(bauakteId, cancellationToken))
         {
             return Problem(StatusCodes.Status404NotFound, "BAUAKTE_NOT_FOUND", "Bauakte nicht gefunden");
         }
 
-        var query = db.Set<FileRecord>().AsNoTracking().Where(f => f.BauakteId == bauakteId);
+        var query = (await VisibleKindsAsync(db.Set<FileRecord>().AsNoTracking(), permissions, currentUser, cancellationToken))
+            .Where(f => f.BauakteId == bauakteId);
         if (!string.IsNullOrEmpty(kind))
         {
             // Groß- und Kleinschreibung egal (photo, Photo); unbekannte Werte sind ein Fehler statt einer leeren Liste.
@@ -560,6 +563,21 @@ internal static class FileEndpoints
 
         var files = await query.OrderByDescending(f => f.CapturedAt ?? f.CreatedAt).ToListAsync(cancellationToken);
         return TypedResults.Ok(files.Select(ToResponse).ToList());
+    }
+
+    /// <summary>
+    /// Ohne „Dokumente sehen“ nur Fotos, Videos und eigene Dokumente (Pläne, Protokolle, Belege bleiben dem Büro vorbehalten).
+    /// </summary>
+    internal static async Task<IQueryable<FileRecord>> VisibleKindsAsync(IQueryable<FileRecord> query, IUserPermissions permissions,
+        ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        if (await permissions.HasAsync(Permissions.DocumentsRead, cancellationToken))
+        {
+            return query;
+        }
+
+        var me = currentUser.UserId;
+        return query.Where(f => f.Kind != FileKind.Document || f.UploadedByUserId == me);
     }
 
     internal static FileResponse ToResponse(FileRecord f) => new(f.Id, f.BauakteId, f.Kind, f.State, f.Variants, f.OriginalName,

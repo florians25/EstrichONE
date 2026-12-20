@@ -62,7 +62,7 @@ public sealed class TeamsChatsTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<Guid> UserAsync(string userName, string? aadId)
     {
-        var user = await _factory.CreateUserAsync(userName, roleIds: StandardRoles.SiteWorkerId);
+        var user = await _factory.CreateUserAsync(userName, roleIds: TestRoles.FieldLeadId);
         if (aadId is not null)
         {
             _graph.Users[$"{userName}@example.org"] = (aadId, userName);
@@ -222,7 +222,7 @@ public sealed class TeamsChatsTests(PostgresFixture postgres) : IAsyncLifetime
         await WaitForAsync(() => _graph.Members[chatId].ContainsKey("aad-carla") && !_graph.Members[chatId].ContainsKey("aad-bernd"));
 
         // Ohne Recht teams.delete: verboten.
-        await _factory.CreateUserAsync("dispo", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("dispo", roleIds: TestRoles.FieldLeadId);
         var login = _factory.CreateClient();
         using var client = login.WithToken((await login.LoginOkAsync("dispo")).AccessToken);
         using (var denied = await client.PostAsync(new Uri($"/api/v1/teams/crews/{crew}/chat/delete", UriKind.Relative), null, Ct))

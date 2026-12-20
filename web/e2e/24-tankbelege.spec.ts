@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { adminPassword, apiCall, choose, nav, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, choose, fieldLeadRole, nav, pageTitle, signIn, toast } from './helpers';
 
 const fixture = fileURLToPath(new URL('./fixtures/tankliste-beispiel.xlsx', import.meta.url));
 
@@ -106,7 +106,7 @@ test('Tankbelege: Hinweise zur Plausibilität, prüfen, freigeben, erstatten, Au
 test('Tankliste: Excel übernehmen mit Namenszuordnung, Summen je Mitarbeiter und Monat, Ausgabe wie die Liste', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   for (const [displayName, userName] of [['Anton Beispiel', 'anton.beispiel'], ['Berta Muster', 'berta.muster']]) {
     expect([201, 409]).toContain((await apiCall(page, 'POST', '/api/v1/users', { displayName, userName, roleIds: [site.id] })).status);
   }

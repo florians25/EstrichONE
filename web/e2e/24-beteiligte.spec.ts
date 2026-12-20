@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, choose, openSection, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, choose, fieldLeadRole, openSection, pageTitle, signIn, toast } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -10,7 +10,7 @@ let bauakteId = '';
 test('Nicht zugeteilte Bauakte: alle sehen sie, nur ansehen; eintragen schaltet Bearbeiten frei, austragen sperrt wieder', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   const created = await apiCall<{ oneTimePassword: string }>(page, 'POST', '/api/v1/users', { displayName: worker.name, userName: worker.login, roleIds: [site.id] });
   expect(created.status).toBe(201);
   bauakteId = crypto.randomUUID();

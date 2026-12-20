@@ -77,7 +77,7 @@ public sealed class FeedbackTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Submit_RequiresFieldsPerKind()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         using var bugWithoutResult = await reporter.PostAsJsonAsync("/api/v1/feedback",
             new { id = Guid.CreateVersion7(), kind = "bug", title = "x", area = "Planung", frequency = "once", impact = "low" }, Ct);
@@ -94,7 +94,7 @@ public sealed class FeedbackTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Visibility_OthersSeeNothing_ManagementOnlyWithPermission()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var stranger = await _factory.CreateClientAsAsync("kollege", StandardRoles.OfficeId);
         using var it = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
         var item = await CreateAsync(reporter, Bug(Guid.CreateVersion7()));
@@ -130,7 +130,7 @@ public sealed class FeedbackTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task StatusFlow_RepliesAndNotes_NotifyTheReporter()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var it = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
         var first = await CreateAsync(reporter, Feature(Guid.CreateVersion7()));
         var item = await CreateAsync(reporter, Feature(Guid.CreateVersion7()));
@@ -196,9 +196,9 @@ public sealed class FeedbackTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Attachments_VisibleToItButNotToOthers()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var it = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var stranger = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var stranger = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var file = await UploadAsync(reporter);
 
         var item = await CreateAsync(reporter, Bug(Guid.CreateVersion7(), [file]));

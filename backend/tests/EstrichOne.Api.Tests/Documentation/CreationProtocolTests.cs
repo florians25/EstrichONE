@@ -343,7 +343,7 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
     [Fact]
     public async Task OfflineCreation_PhotosArriveLater_NewVersionWithThePhotos()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
         var jpeg = Jpeg(140);
         var photo = Guid.CreateVersion7();

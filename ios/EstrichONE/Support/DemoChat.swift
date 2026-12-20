@@ -12,6 +12,7 @@ final class DemoSwitches: @unchecked Sendable {
     private var _maintenance = false
     private var _outage = false
     private var _archiveDelay: Duration = .milliseconds(1500)
+    private var _siteWorker = false
 
     var backupDown: Bool {
         get { lock.withLock { _backupDown } }
@@ -31,6 +32,12 @@ final class DemoSwitches: @unchecked Sendable {
     var outage: Bool {
         get { lock.withLock { _outage } }
         set { lock.withLock { _outage = newValue } }
+    }
+
+    /// Angemeldet als Bauarbeiter (Standardrolle „Baustelle“): der Demoserver meldet nur deren Rechte.
+    var siteWorker: Bool {
+        get { lock.withLock { _siteWorker } }
+        set { lock.withLock { _siteWorker = newValue } }
     }
 
     /// Wartezeit, bis das Original einer archivierten Datei „vom Archivserver“ kommt (Ladeanzeige sichtbar).

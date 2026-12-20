@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, signIn, toast } from './helpers';
+import { adminPassword, apiCall, fieldLeadRole, signIn, toast } from './helpers';
 import { fetchPdfText } from './pdfText';
 
 // Interne Planbereiche (VERW für Bürozeit) und Entplanen im Planungs-Cockpit mit „Rückgängig“.
@@ -52,7 +52,7 @@ test('Interne Bereiche: VERW einplanen per Ziehen, im Wochenplan sichtbar, Entpl
 
   // Testdaten: Vera fürs Büro, Emil an zwei Tagen in einer Kolonne.
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   const user = async (displayName: string, userName: string) => {
     const created = await apiCall<{ user: { id: string } }>(page, 'POST', '/api/v1/users', { displayName, userName, roleIds: [site.id] });
     expect(created.status).toBe(201);

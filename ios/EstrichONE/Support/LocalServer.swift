@@ -406,6 +406,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Einladungen und Zusagen wie ab Werk aus: Teilnehmer sind zugeordnete Personen.
             return json(200, ["settings": ["bauakte": ["warnMissingInspection": true], "calendar": ["invitationsEnabled": false]], "version": 1])
         case "/api/v1/access/me/permissions" where demo != nil:
+            // Bildschirme „…-bauarbeiter“: nur die Rechte der Standardrolle „Baustelle“.
+            if DemoSwitches.shared.siteWorker { return json(200, DemoRoles.siteWorker) }
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
@@ -764,4 +766,10 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private func problem(_ status: Int, _ code: String, _ detail: String) -> (Int, String) {
         (status, #"{"status":\#(status),"title":"Fehler","detail":"\#(detail)","code":"\#(code)"}"#)
     }
+}
+
+/// Rechte der Demo-Rollen (wie die Standardrollen des Servers).
+enum DemoRoles {
+    /// Bauarbeiter (Standardrolle „Baustelle“): eingeplante Bauakten lesen, Tagesbericht mit Fotos, Material anfordern.
+    static let siteWorker = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll"]
 }

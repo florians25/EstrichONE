@@ -85,7 +85,8 @@
 									visible="{= ${session>/modules/inspections} !== false }"/>
 								<!-- „Schreiben an den Kunden …“ vorerst ausgeblendet (Nutzerwunsch, wird später überarbeitet) -->
 								<MenuItem text="Per E-Mail senden …" icon="sap-icon://email" press=".onCustomerMail" visible="{= ${session>/permissions/mail.send.customer} === true }"/>
-								<MenuItem text="Archivnachweis …" icon="sap-icon://attachment-zip-file" press=".onArchiveProof"/>
+								<MenuItem text="Archivnachweis …" icon="sap-icon://attachment-zip-file" press=".onArchiveProof"
+									visible="{= ${session>/permissions/documents.read} === true }"/>
 								<MenuItem text="Bauakte als PDF (mit Fotos)" icon="sap-icon://pdf-attachment" press=".onPdf" startsSection="true"/>
 								<MenuItem text="{i18n>akte.report}" icon="sap-icon://print" press=".onReport"/>
 								<MenuItem text="{i18n>akte.acceptanceSheet}" icon="sap-icon://approvals" press=".onAcceptanceSheet"/>
@@ -156,7 +157,7 @@
 			     entfallen; Merkmale wie Estrichart oder Dicke stehen unter „Wichtigste Angaben“ in der Übersicht. -->
 			<FlexBox class="eoHeadRow" alignItems="Start" width="100%">
 				<FlexBox class="eoHeadFields" wrap="Wrap" renderType="Bare">
-					<VBox class="eoHeadField eoHeadWide">
+					<VBox class="eoHeadField eoHeadWide" visible="{= ${session>/permissions/contacts.read} === true }">
 						<Label text="{i18n>akte.customer}"/>
 						<Link text="{= ${akte>/customer/name} || '–' }" href="/kunden/{akte>/customer/id}" enabled="{= !!${akte>/customer} }" wrapping="true" class="eoClamp2"/>
 					</VBox>
@@ -179,7 +180,7 @@
 						<Link id="assignButton" text="{akte>/assignedText}" tooltip="{i18n>akte.assigned}: {akte>/assignedText}" press=".onAssign"
 							enabled="{akte>/canEdit}" wrapping="true"/>
 					</VBox>
-					<VBox class="eoHeadField eoHeadWide">
+					<VBox class="eoHeadField eoHeadWide" visible="{= ${session>/permissions/planning.read} === true }">
 						<Label text="{i18n>akte.next}"/>
 						<Text text="{akte>/kpi/nextText}" wrapping="true" maxLines="2" tooltip="{akte>/kpi/nextText}"/>
 					</VBox>
@@ -204,7 +205,7 @@
 					</VBox>
 					<VBox id="inspectionField" class="eoHeadField" visible="{= !!${akte>/inspectionMissing} }">
 						<Label text="Erstbegehung"/>
-						<ObjectStatus id="inspectionStatus" text="Offen" state="Warning" icon="sap-icon://inspection" active="true" press=".onInspectionMenu"
+						<ObjectStatus id="inspectionStatus" text="Offen" state="Warning" icon="sap-icon://inspection" active="{= ${akte>/canEdit} === true }" press=".onInspectionMenu"
 							tooltip="Für diese Bauakte ist noch keine Erstbegehung erfasst. Erfassen oder als nicht erforderlich vermerken."/>
 					</VBox>
 					<VBox id="readyField" class="eoHeadField" visible="{= !!${akte>/kpi/readyText} }">
@@ -236,7 +237,7 @@
 					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false">
+			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false" visible="{= ${session>/permissions/documents.read} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secDocuments" viewName="estrichone.view.bauakte.sections.Documents" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>

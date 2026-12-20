@@ -62,6 +62,17 @@ class UiLogicTests {
     }
 
     @Test
+    fun siteWorkerCapturesOnlyDiaryPhotosAndMaterial() {
+        val on = de.estrichone.core.AppModules()
+        val worker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll")
+        val offered = de.estrichone.android.ui.SiteTask.entries.filter { it != de.estrichone.android.ui.SiteTask.Open && it.isAvailable(on, worker) }
+        assertEquals(listOf(de.estrichone.android.ui.SiteTask.Photo, de.estrichone.android.ui.SiteTask.Gallery, de.estrichone.android.ui.SiteTask.Video,
+            de.estrichone.android.ui.SiteTask.Diary, de.estrichone.android.ui.SiteTask.Material), offered)
+        // Ohne geladene Rechte (erster Start offline) bleibt alles sichtbar; der Server entscheidet beim Abgleich.
+        assertTrue(de.estrichone.android.ui.SiteTask.Note.isAvailable(on))
+    }
+
+    @Test
     fun crewColorsAreParsed() {
         assertEquals(0xFFE07A1F.toInt(), parseColor("#E07A1F")!!.value.shr(32).toInt())
         assertNull(parseColor("rot"))

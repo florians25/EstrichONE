@@ -194,7 +194,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         var supplier = await SupplierAsync();
         var material = await MaterialAsync(supplier);
         var bauakte = await BauakteAsync();
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
 
         // Bestellen ist Sache des Büros; auf der Baustelle wird angefordert.
         (await ProblemAsync(worker, HttpMethod.Get, "/api/v1/material-orders", HttpStatusCode.Forbidden)).ShouldContain("PERMISSION_DENIED");
@@ -324,7 +324,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         var material = await MaterialAsync(supplier);
         var first = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
         var second = await BauakteAsync("Halle Ost", "Gewerbering 2");
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
 
         // Baustelle: anfordern ohne Lieferant und Lager.
         var requestId = Guid.CreateVersion7();
@@ -423,7 +423,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         var supplier = await SupplierAsync();
         var material = await MaterialAsync(supplier);
         var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
 
         // Zeilen schnell hinzufügen: Artikel oder Freitext.
         var edge = Guid.CreateVersion7();
@@ -487,7 +487,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task MaterialList_PerBauakte_AndPickingList_AsPdf()
     {
         var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
         await SendAsync<MaterialRequestResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/{id}", new
         {
@@ -524,7 +524,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         var supplier = await SupplierAsync();
         var material = await MaterialAsync(supplier);
         var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
 
         // Materialbedarf wie in der Liste der Bauakte (Web) und offline aus der App erfasst.
         var edge = Guid.CreateVersion7();

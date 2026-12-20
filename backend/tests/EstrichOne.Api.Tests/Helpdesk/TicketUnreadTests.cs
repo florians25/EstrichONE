@@ -25,7 +25,7 @@ public sealed class TicketUnreadTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task NewRepliesAndChanges_AreUnreadUntilSeen_PerUser()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.AdministratorId);
         var id = Guid.CreateVersion7();
         (await reporter.PostAsJsonAsync("/api/v1/tickets", new { id, title = "Drucker druckt nicht", category = "officeIt", source = "web" }, Ct))

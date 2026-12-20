@@ -71,7 +71,7 @@ internal static class DossierEndpoints
                 return TypedResults.Ok((await service.ListAsync([bauakteId], ct))[0]);
             })
             .WithName("RestoreDossier").WithSummary("Akte vom Archivserver holen; danach 5 Tage im Produktivsystem (nur Ansicht)")
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequireAnyPermission(Permissions.BauaktenReadUnassigned, Permissions.BauaktenReadAll);
 
         dossiers.MapPost("/{bauakteId:guid}/unlock", async Task<Results<Ok<DossierDto>, ProblemHttpResult>> (Guid bauakteId,
                 UnlockDossierRequest request, DossierService service, IUserAccounts accounts, EstrichOneDbContext db, IAuditLog audit,

@@ -205,7 +205,7 @@ public sealed class CalendarImportFeedTests(PostgresFixture postgres) : IAsyncLi
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var officeCalendar = await PersonalAsync(office);
-        await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         (await StatusAsync(worker, HttpMethod.Post, $"/api/v1/calendar/calendars/{officeCalendar}/import/preview", new { content = Crlf(Outlook) }))
             .Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -309,7 +309,7 @@ public sealed class CalendarImportFeedTests(PostgresFixture postgres) : IAsyncLi
     [Fact]
     public async Task Feed_SeveralCalendarsAndOwnAssignments_RightsLikeCalendarView_RotateAndRevoke()
     {
-        await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var annaUser = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.OfficeId);
         using var lukas = await LoginAsync("lukas");
         using var anna = await LoginAsync("anna");

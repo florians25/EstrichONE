@@ -106,7 +106,7 @@ public sealed class InitialInspectionWaiverTests(PostgresFixture postgres) : IAs
     [Fact]
     public async Task Sync_SetsAndClearsWaiver_FieldByField()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
         (await worker.PushAsync(SyncClient.Op("bauakte.create", id, new { title = "Anbau" }))).Results.Single().Status.ShouldBe(SyncOperationStatus.Applied);
 
@@ -143,7 +143,7 @@ public sealed class InitialInspectionWaiverTests(PostgresFixture postgres) : IAs
     [Fact]
     public async Task Sync_CreateWithWaiver_OfflineCreatedBauakte()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
 
         var created = (await worker.PushAsync(SyncClient.Op("bauakte.create", id, new

@@ -222,7 +222,7 @@ public sealed class LexwareTests(PostgresFixture postgres) : IAsyncLifetime
         await ConfigureAsync();
         var customer = await CustomerAsync("Huber Bau GmbH");
         var bauakte = await BauakteAsync("EFH Huber", customer);
-        var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
 
         foreach (var path in new[]

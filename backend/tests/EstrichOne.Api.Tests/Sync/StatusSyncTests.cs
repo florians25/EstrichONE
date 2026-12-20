@@ -14,7 +14,7 @@ public sealed class StatusSyncTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _factory = await ApiFactory.CreateMigratedAsync(postgres);
-        _site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        _site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         _office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
     }
 

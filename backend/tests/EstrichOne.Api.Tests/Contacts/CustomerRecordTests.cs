@@ -138,7 +138,7 @@ public sealed class CustomerRecordTests(PostgresFixture postgres) : IAsyncLifeti
         (await _office.GetFromJsonAsync<List<ContactPersonResponse>>($"/api/v1/contacts/{company.Id}/persons", TestJson.Options, Ct))!.ShouldBeEmpty();
 
         // Baustellenkräfte dürfen Kunden lesen, aber keine Ansprechpartner pflegen.
-        using var worker = await _factory.CreateClientAsAsync("baustelle.person", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle.person", TestRoles.FieldLeadId);
         (await worker.PutAsJsonAsync($"/api/v1/contacts/{company.Id}/persons/{Guid.CreateVersion7()}", new { name = "X" }, TestJson.Options, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await worker.PutAsJsonAsync("/api/v1/contacts/numbering", new { nextNumber = 1 }, TestJson.Options, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -173,7 +173,7 @@ public sealed class CustomerRecordTests(PostgresFixture postgres) : IAsyncLifeti
         (await _office.GetFromJsonAsync<CustomerKeyFigures>($"/api/v1/contacts/{Guid.CreateVersion7()}/key-figures", TestJson.Options, Ct))!.BauaktenTotal.ShouldBe(0);
 
         // Alle mit Bauakten-Zugriff sehen alle Bauakten – auch in den Kennzahlen des Kunden.
-        using var worker = await _factory.CreateClientAsAsync("baustelle.kennzahlen", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle.kennzahlen", TestRoles.FieldLeadId);
         (await worker.GetFromJsonAsync<CustomerKeyFigures>($"/api/v1/contacts/{customer.Id}/key-figures", TestJson.Options, Ct))!.BauaktenTotal.ShouldBe(2);
 
         // Bauakten an derselben Adresse (PLZ-Filter der Liste).

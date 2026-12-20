@@ -92,7 +92,8 @@ public sealed record OrderSupplierOption(Guid Id, string Name, string? Number, s
 
 /// <summary>Artikel zur Auswahl in Bestellungen.</summary>
 /// <param name="Source"><c>lexware</c> (Artikel und Leistungen, abgeglichen mit Lexware Office) oder <c>material</c> (Materialstamm).</param>
-/// <param name="Price">Einkaufspreis aus dem Materialstamm (Verkaufspreise aus Lexware Office werden nicht übernommen).</param>
+/// <param name="Price">Einkaufspreis aus dem Materialstamm (Verkaufspreise aus Lexware Office werden nicht übernommen); nur mit „Material sehen“
+/// oder „Material bestellen“, wer nur anfordern darf, erhält keinen Preis.</param>
 public sealed record OrderArticle(Guid Id, string Source, string Name, string? ArticleNumber, string? Description, string Unit, decimal? Price,
     Guid? SupplierId, string? SupplierName);
 
@@ -259,7 +260,8 @@ internal static class OrderEndpoints
         var rights = await OrderRights.GetAsync(permissions, cancellationToken);
         return TypedResults.Ok(new OrderCatalogResponse(source, allowFree, materialSettings.OrdersFromLexwareOnly && source != OrderSources.Lexware,
             supplierRows.Select(s => new OrderSupplierOption(s.Id, s.Name, s.Number, s.CustomerNumber, s.ContactName, s.Email, s.Phone, s.OrderNotes)).ToList(),
-            articles.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Take(take).ToList(),
+            articles.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Take(take)
+                .Select(a => rights.Read || rights.Manage ? a : a with { Price = null }).ToList(),
             await service.WarehouseAsync(cancellationToken), await mail.IsConfiguredAsync(cancellationToken), Shipping, rights.Manage));
     }
 

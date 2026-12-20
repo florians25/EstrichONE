@@ -7,15 +7,28 @@ using Microsoft.EntityFrameworkCore;
 namespace EstrichOne.Api.Modules.Bauakten;
 
 /// <summary>
-/// Lesen: Mit <c>bauakten.read</c> (oder <c>bauakten.read_all</c>) alle Bauakten. Schreiben: nur zugeteilte
-/// (zuständig, Beteiligter, eingeplant über Einsatz oder Kolonne) – mit <c>bauakten.edit_all</c> alle.
+/// Lesen: Mit <c>bauakten.read</c> zugeteilte Bauakten (zuständig, Beteiligter, eingeplant über Einsatz), mit
+/// <c>bauakten.read_unassigned</c> oder <c>bauakten.read_all</c> alle. Schreiben: nur zugeteilte, mit <c>bauakten.edit_all</c> alle.
 /// Jede Liste, jede Detailabfrage, die Synchronisation und die Dateiauslieferung nutzen diese Filter.
 /// </summary>
 internal sealed class BauakteAccess(EstrichOneDbContext db, ICurrentUser currentUser, IUserPermissions permissions,
     IEnumerable<IBauakteVisibilitySource> visibilitySources) : IBauakteAccess
 {
-    public async Task<IQueryable<Bauakte>> VisibleAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken) =>
-        await CanSeeAsync(cancellationToken) ? query : query.Where(_ => false);
+    public async Task<IQueryable<Bauakte>> VisibleAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken)
+    {
+        if (!await CanSeeAsync(cancellationToken))
+        {
+            return query.Where(_ => false);
+        }
+
+        return await CanSeeUnassignedAsync(cancellationToken) ? query : OnlyAssigned(query);
+    }
+
+    public async Task<bool> CanSeeUnassignedAsync(CancellationToken cancellationToken)
+    {
+        var granted = await permissions.GetAsync(cancellationToken);
+        return granted.Contains(Permissions.BauaktenReadUnassigned) || granted.Contains(Permissions.BauaktenReadAll);
+    }
 
     public async Task<IQueryable<Bauakte>> AssignedAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken) =>
         await CanSeeAsync(cancellationToken) ? OnlyAssigned(query) : query.Where(_ => false);
@@ -62,7 +75,8 @@ internal sealed class BauakteAccess(EstrichOneDbContext db, ICurrentUser current
     private async Task<bool> CanSeeAsync(CancellationToken cancellationToken)
     {
         var granted = await permissions.GetAsync(cancellationToken);
-        return granted.Contains(Permissions.BauaktenRead) || granted.Contains(Permissions.BauaktenReadAll);
+        return granted.Contains(Permissions.BauaktenRead) || granted.Contains(Permissions.BauaktenReadAll)
+            || granted.Contains(Permissions.BauaktenReadUnassigned);
     }
 
     private IQueryable<Bauakte> OnlyAssigned(IQueryable<Bauakte> query)

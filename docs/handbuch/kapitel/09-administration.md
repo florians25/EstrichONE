@@ -113,13 +113,50 @@ darunter die Beschreibung und das Kürzel.
 | Büro | Kunden, Bauakten, Planung, Personal und Lexware Office mit Zuordnen und Übernehmen |
 | Kolonnenführer | Baustellenrechte, dazu Bauakten anlegen, Kollegen zuordnen, Erstbegehung und Akkordspalten, ohne Lexware Office |
 | Mitarbeiter Baustelle | Zugeteilte Bauakten dokumentieren, eigene Stunden, Tankbelege und Materialanforderungen, ohne Lexware Office |
+| Bauarbeiter | Nur eingeplante Bauakten lesen, Tagesberichte mit Fotos schreiben, Material anfordern (wie die Standardrolle Baustelle) |
 - Die Rolle **Administrator** hat immer alle Rechte.
+
+### Bauarbeiter (Standardrolle „Baustelle“)
+
+Die Standardrolle **Baustelle** ist für Bauarbeiter bewusst eng gefasst. Sie enthält genau diese Rechte:
+
+| Recht | Kürzel | Wirkung |
+|---|---|---|
+| Bauakten sehen | `bauakten.read` | Nur Bauakten, für die die Person eingeplant ist (Einsätze der letzten 30 Tage und alle künftigen), zuständig ist oder als Beteiligter eingetragen wurde |
+| Tagesberichte schreiben | `diary.write` | Bautagebuch erfassen |
+| Dateien hochladen | `files.upload` | Fotos und Videos zum Tagesbericht und zur Bauakte |
+| Material anfordern | `materials.request` | Materialbedarf der Bauakte melden, ohne Preise |
+| Eigene Einsätze sehen | `planning.own` | Meine Einsätze und Tagesübersicht, nicht die Plantafeln anderer |
+| Gerät selbst anmelden | `devices.self_enroll` | Eigenes Handy oder Tablet einrichten |
+
+Damit gilt für Bauarbeiter auf dem Server, im Web und in den Apps:
+
+- **Nicht erlaubt:** Stammdaten der Bauakte ändern (Basisdaten, Abschnitte, Status, Adresse), Bauakten anlegen oder
+  löschen, sich selbst bei fremden Bauakten eintragen, Notizen, Aufgaben, Mängel, Prüfungen und Abnahmen, Dokumente
+  löschen, Planung, Kunden, Materialstamm und Bestellungen, Verwaltung. Der Server antwortet mit 403; Web und Apps
+  blenden die Schaltflächen aus und zeigen eine verständliche Meldung, falls doch etwas abgelehnt wird.
+- **Nicht sichtbar:** Bauakten ohne Einsatz, Kunden und Kontaktdaten, Dokumente (Pläne, Protokolle, Lieferscheine),
+  Preise im Materialkatalog, Lexware Office, Verkauf, Eingangsbelege und Personal. Im Kalender erscheinen nur die eigenen
+  Einsätze.
+- **Sichtbar:** Übersicht und Tagesübersicht, die eingeplanten Bauakten mit Baustelle, Hinweisen und Zugang,
+  Baustellenbedingungen, Bemerkungen, Fotos und Videos, Bautagebuch, Räume und Material.
+
+Wer mehr braucht (z. B. Kolonnenführer), erhält eine eigene Rolle aus der Vorlage **Kolonnenführer** oder
+**Mitarbeiter Baustelle**. Die Rechte der Standardrolle lassen sich in der Matrix erweitern; ein Update setzt sie nicht
+zurück.
+
+> **Umstellung:** Mit dieser Version erhält die Standardrolle **Baustelle** einmalig genau die Rechte oben. Alle anderen
+> Rollen, die bisher Bauakten sehen durften, bekommen automatisch **Alle Bauakten sehen** und **Dokumente sehen** und
+> verhalten sich wie bisher.
 
 Wichtige Rechte im Überblick:
 
 | Recht | Bedeutung |
 |---|---|
-| Bauakten sehen | Alle Bauakten sehen und sich selbst als Beteiligter eintragen |
+| Bauakten sehen | Zugeteilte Bauakten sehen: zuständig, Beteiligter oder eingeplant |
+| Alle Bauakten sehen | Auch Bauakten ohne Zuteilung (Liste, Suche, Karte) und sich selbst als Beteiligter eintragen |
+| Dokumente sehen | Dokumente der Bauakten (Pläne, Protokolle, Lieferscheine) und die Dokumentensuche; eigene Uploads sieht jeder |
+| Eigene Einsätze sehen | Meine Einsätze und Tagesübersicht ohne Plantafeln; in **Planung sehen** enthalten |
 | Alle Bauakten offline speichern | Auf Handy und Tablet alle Bauakten statt nur der zugeteilten (mehr Speicher) |
 | Bauakten anlegen, bearbeiten, löschen, Kollegen zuordnen | Arbeiten an Bauakten, bearbeiten nur, wenn zugeteilt |
 | Alle Bauakten bearbeiten | Jede Bauakte ändern, auch ohne Zuteilung (Standard: Büro und Bauleitung) |

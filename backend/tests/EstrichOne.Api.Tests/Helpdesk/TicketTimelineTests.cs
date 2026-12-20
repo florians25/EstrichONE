@@ -40,7 +40,7 @@ public sealed class TicketTimelineTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public async Task Timeline_ShowsReplyWithAttachment_StatusChanges_InternalNotesOnlyForAgents()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         // Bearbeitung mit Upload-Recht (Administrator); IT-Administration allein lädt keine Dateien hoch.
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.AdministratorId);
         var id = Guid.CreateVersion7();

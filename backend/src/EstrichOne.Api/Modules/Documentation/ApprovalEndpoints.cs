@@ -39,27 +39,28 @@ internal static class ApprovalEndpoints
         var files = api.MapGroup("/files").WithTags("Freigaben").RequireModule(AppModules.Approvals);
         files.MapGet("/{fileId:guid}/approvals", HistoryAsync).WithName("ListFileApprovals")
             .WithSummary("Freigabeverlauf eines Dokuments (neueste zuerst)")
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenRead).RequirePermission(Permissions.DocumentsRead);
         files.MapPost("/{fileId:guid}/approvals", RequestAsync).WithName("RequestFileApproval").ProducesProblem(StatusCodes.Status403Forbidden)
             .WithSummary("Freigabe für ein Dokument anfragen (bei einer Person oder Rolle)")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
-            .RequirePermission(Permissions.FilesUpload);
+            .RequirePermission(Permissions.FilesUpload).RequirePermission(Permissions.DocumentsRead);
 
+        // Freigaben betreffen Dokumente: nur mit „Dokumente sehen“ (Bauarbeiter nicht).
         var approvals = api.MapGroup("/approvals").WithTags("Freigaben").RequireModule(AppModules.Approvals);
         approvals.MapGet("/", ListAsync).WithName("ListApprovals")
             .WithSummary("Freigaben: scope=mine (an mich oder meine Rollen), requested (von mir angefragt), all; status=pending|done|all")
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenRead).RequirePermission(Permissions.DocumentsRead);
         approvals.MapPost("/{id:guid}/approve", (Guid id, DecideApprovalRequest request, ApprovalService service, CancellationToken ct) =>
                 service.DecideAsync(id, true, request.Comment, ct))
             .WithName("ApproveFile").ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenRead).RequirePermission(Permissions.DocumentsRead);
         approvals.MapPost("/{id:guid}/reject", (Guid id, DecideApprovalRequest request, ApprovalService service, CancellationToken ct) =>
                 service.DecideAsync(id, false, request.Comment, ct))
             .WithName("RejectFile").ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenRead).RequirePermission(Permissions.DocumentsRead);
         approvals.MapPost("/{id:guid}/cancel", (Guid id, ApprovalService service, CancellationToken ct) => service.CancelAsync(id, ct))
             .WithName("CancelFileApproval").ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenRead).RequirePermission(Permissions.DocumentsRead);
     }
 
     private static async Task<Results<Ok<List<ApprovalResponse>>, ProblemHttpResult>> HistoryAsync(

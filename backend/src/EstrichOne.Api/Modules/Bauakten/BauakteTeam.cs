@@ -33,13 +33,13 @@ internal static class BauakteTeamEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.BauaktenEdit);
         group.MapPost("/members/me", AssignMeAsync).WithName("AssignBauakteToMe")
-            .WithSummary("„Mich als Beteiligten eintragen“: jede sichtbare Bauakte; danach darf man sie bearbeiten. Protokolliert, Leitung und Disposition werden benachrichtigt")
+            .WithSummary("„Mich als Beteiligten eintragen“ (Recht „Alle Bauakten sehen“): jede sichtbare Bauakte; danach darf man sie bearbeiten. Protokolliert, Leitung und Disposition werden benachrichtigt")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenReadUnassigned);
         group.MapDelete("/members/me", LeaveAsync).WithName("LeaveBauakte")
             .WithSummary("„Austragen“: sich selbst als Beteiligter austragen (nicht als zuständige Person)")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.BauaktenReadUnassigned);
         group.MapPatch("/notes/{noteId:guid}", UpdateNoteAsync).WithName("UpdateNote").WithSummary("Notiz anheften, lösen oder einfärben")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.NotesWrite).RequireBauakteWrite();

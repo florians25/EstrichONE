@@ -104,7 +104,7 @@ public sealed class ContactImportTests(PostgresFixture postgres) : IAsyncLifetim
     [Fact]
     public async Task Import_RequiresEditPermission()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var content = new StringContent(Csv, Encoding.UTF8, "text/csv");
 
         using var response = await worker.PostAsync(new Uri("/api/v1/contacts/import?dryRun=false", UriKind.Relative), content, TestContext.Current.CancellationToken);

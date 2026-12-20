@@ -46,7 +46,7 @@ public sealed class UpdateMaintenanceTests(PostgresFixture postgres) : IAsyncLif
     [Fact]
     public async Task Ankuendigung_ZeigtCountdown_ArbeitGehtWeiter_NeueAnmeldungGesperrt()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         Write(UpdatePhases.Announce);
 
         using var anonymous = _factory.CreateClient();
@@ -71,7 +71,7 @@ public sealed class UpdateMaintenanceTests(PostgresFixture postgres) : IAsyncLif
     [Fact]
     public async Task UpdatePhase_SperrtAlle_BeendetSitzungen_FreigabeErfordertNeueAnmeldung()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         Write(UpdatePhases.Update);
 
@@ -107,7 +107,7 @@ public sealed class UpdateMaintenanceTests(PostgresFixture postgres) : IAsyncLif
     [Fact]
     public async Task Erneuern_NachDemUpdate_MeldetSitzungBeimUpdateBeendet()
     {
-        await _factory.CreateUserAsync("monteur", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("monteur", roleIds: TestRoles.FieldLeadId);
         using var client = _factory.CreateClient();
         var tokens = await client.LoginOkAsync("monteur");
         Write(UpdatePhases.Update);
@@ -126,7 +126,7 @@ public sealed class UpdateMaintenanceTests(PostgresFixture postgres) : IAsyncLif
     [Fact]
     public async Task VerwaisterStand_WirdIgnoriert()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         Write(UpdatePhases.Update, expires: _factory.Clock.GetUtcNow().AddMinutes(-1));
         using var response = await worker.GetAsync(new Uri("/api/v1/bauakten", UriKind.Relative), Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

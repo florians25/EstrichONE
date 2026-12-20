@@ -77,7 +77,7 @@ public sealed class UpdateCheckTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Status_NurFuerBackupAdmins_MeldetSicherheitsupdateUndAutomatik()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         (await worker.GetAsync("/api/v1/system/updates", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         using var anonymous = _factory.CreateClient();
         (await anonymous.GetAsync("/api/v1/system/updates", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);

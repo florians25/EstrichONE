@@ -20,7 +20,7 @@ public sealed class FileApiTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _factory = await ApiFactory.CreateMigratedAsync(postgres);
-        _worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        _worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var response = await _worker.PostAsJsonAsync("/api/v1/bauakten", new { id = Guid.CreateVersion7(), title = "EFH Fotos" });
         _bauakteId = (await response.Content.ReadFromJsonAsync<BauakteDetail>(TestJson.Options))!.Id;
     }
@@ -149,7 +149,7 @@ public sealed class FileApiTests(PostgresFixture postgres) : IAsyncLifetime
         var jpeg = CreateJpeg(100, 100);
         var id = await AnnounceAsync(jpeg, FileKind.Photo, "x.jpg");
         (await UploadAsync(id, jpeg)).EnsureSuccessStatusCode();
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
 
         (await colleague.GetAsync(new Uri($"/api/v1/files/{id}/content", UriKind.Relative), TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -236,7 +236,7 @@ public sealed class FileApiTests(PostgresFixture postgres) : IAsyncLifetime
         using var zip = new System.IO.Compression.ZipArchive(stream);
         zip.Entries.Select(e => e.FullName).Order().ShouldBe(["Fotos/foto (2).jpg", "Fotos/foto.jpg"]);
 
-        using var other = await _factory.CreateClientAsAsync("fremd", StandardRoles.SiteWorkerId);
+        using var other = await _factory.CreateClientAsAsync("fremd", TestRoles.FieldLeadId);
         // Alle mit Bauakten-Zugriff sehen alle Bauakten samt Dateien.
         (await other.GetAsync(new Uri($"/api/v1/bauakten/{_bauakteId}/files/archive?ids={a}", UriKind.Relative),
             TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);

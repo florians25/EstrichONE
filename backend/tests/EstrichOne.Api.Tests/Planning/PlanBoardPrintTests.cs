@@ -66,7 +66,7 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
         var login = name.ToLowerInvariant().Replace(' ', '.').Replace("ä", "ae", StringComparison.Ordinal);
         var user = await scope.ServiceProvider.GetRequiredService<IUserAccounts>()
             .CreateLocalUserAsync(name, login, $"{login}@beispiel.example", AuthClient.DefaultPassword, false, CancellationToken.None);
-        await scope.ServiceProvider.GetRequiredService<IRoleAssignments>().SetRolesAsync(user.Id, [StandardRoles.SiteWorkerId], CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<IRoleAssignments>().SetRolesAsync(user.Id, [TestRoles.FieldLeadId], CancellationToken.None);
         await scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Infrastructure.Persistence.EstrichOneDbContext>().SaveChangesAsync(CancellationToken.None);
         return user.Id;
     }

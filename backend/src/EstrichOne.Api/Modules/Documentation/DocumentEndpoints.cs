@@ -30,10 +30,10 @@ internal static class DocumentEndpoints
     {
         api.MapGet("/documents", SearchAsync).WithTags("Dokumente").WithName("SearchDocuments")
             .WithSummary("Dokumente aller sichtbaren Bauakten (aktuelle Fassungen); Filter: search, category, bauakteId, customerId, approval (pending|approved|rejected|none), sort (newest|name|bauakte)")
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.DocumentsRead);
         api.MapGet("/documents/tree", TreeAsync).WithTags("Dokumente").WithName("DocumentTree")
             .WithSummary("Ordnerbaum Kunde → Bauakte → Dokumentarten mit Anzahl aktueller Dokumente")
-            .RequirePermission(Permissions.BauaktenRead);
+            .RequirePermission(Permissions.DocumentsRead);
     }
 
     private static async Task<Ok<List<DocumentTreeCustomer>>> TreeAsync(EstrichOneDbContext db, IBauakteAccess access, IBauakteSummaries summaries,

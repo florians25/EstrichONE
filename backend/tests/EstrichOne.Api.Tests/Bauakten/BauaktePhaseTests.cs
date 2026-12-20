@@ -33,7 +33,7 @@ public sealed class BauaktePhaseTests(PostgresFixture postgres) : IAsyncLifetime
     {
         _factory = await ApiFactory.CreateMigratedAsync(postgres);
         _office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        _site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        _site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
     }
 
     public async ValueTask DisposeAsync()
@@ -236,7 +236,7 @@ public sealed class BauaktePhaseTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Planning_FirstAssignmentSchedules_AssignmentDayStarts_RuleOnlyOnce()
     {
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
-        var worker = await _factory.CreateUserAsync("kolonne", roleIds: StandardRoles.SiteWorkerId);
+        var worker = await _factory.CreateUserAsync("kolonne", roleIds: TestRoles.FieldLeadId);
         var bauakte = await CreateAsync();
         using (var saved = await admin.PutAsJsonAsync($"/api/v1/planning/assignments/{Guid.CreateVersion7()}", new
         {

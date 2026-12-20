@@ -31,6 +31,8 @@ struct MainTabView: View {
     @State private var quickPick: QuickAction?
     @State private var quickTodayIds: [UUID] = []
     @State private var toast: BannerMessage?
+    /// Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); vor dem Laden der Rechte sichtbar.
+    @State private var seesCustomers = true
 
     /// Reiter „Chat“: solange der Chat nicht abgeschaltet ist (vor dem ersten Abgleich angenommen).
     private var showsChat: Bool { model.active?.sync?.chat?.isAvailable ?? true }
@@ -60,9 +62,11 @@ struct MainTabView: View {
                     .badge(chatUnread)
                     .accessibilityIdentifier("chatTab")
             }
-            CustomerDirectoryView()
-                .tabItem { Label("Kunden", systemImage: "person.2") }
-                .tag(Tab.customers)
+            if seesCustomers {
+                CustomerDirectoryView()
+                    .tabItem { Label("Kunden", systemImage: "person.2") }
+                    .tag(Tab.customers)
+            }
             MoreView()
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
                 .tag(Tab.more)
@@ -109,6 +113,10 @@ struct MainTabView: View {
         .toast($toast)
         .task(id: model.active?.sync?.revision) {
             unreadTickets = await TicketReadState.unreadCount(model: model)
+            if let store = model.active?.sync?.store {
+                seesCustomers = BauakteRights.orUnknown(await MyPermissions(store: store).cached()).seesCustomer
+                if !seesCustomers, selection == .customers { selection = .today }
+            }
             if let sync = model.active?.sync, sync.chat == nil { await sync.refreshChat() }
             if let inbox = try? await model.active?.client.notifications() { push.setUnread(inbox: inbox) }
         }

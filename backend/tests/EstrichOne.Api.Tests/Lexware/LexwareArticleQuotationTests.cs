@@ -248,7 +248,7 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
         await ModulesAsync("sales", "quotations");
         (await SendAsync<CatalogListResponse>(_admin, HttpMethod.Get, "/api/v1/lexware/articles")).SyncEnabled.ShouldBeFalse();
         (await ProblemAsync(_admin, HttpMethod.Post, "/api/v1/lexware/articles/sync", HttpStatusCode.Conflict)).ShouldStartWith("MODULE_DISABLED");
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var response = await worker.GetAsync(new Uri("/api/v1/lexware/articles", UriKind.Relative), Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -472,7 +472,7 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
         (await ProblemAsync(_admin, HttpMethod.Post, "/api/v1/sales/vouchers", HttpStatusCode.Conflict, new { id = Guid.CreateVersion7(), type = "quotation" }))
             .ShouldStartWith("MODULE_DISABLED");
         await ModulesAsync("sales", "quotations");
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var denied = await worker.GetAsync(new Uri("/api/v1/sales/options?type=quotation", UriKind.Relative), Ct);
         denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);

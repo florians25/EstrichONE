@@ -96,13 +96,13 @@ export default class Today extends BaseController {
 		// Einstellungen › Module: abgeschaltete Module erscheinen nicht (keine Karte, keine Abfrage).
 		const calls = this.has("contacts.read") && session.moduleOn("calls");
 		const [planning, due, inquiries, work, deliveries, recent, approvals, tickets, backup, archive, mail] = await Promise.allSettled([
-			this.has("planning.read") ? get<TodayPlan>("planning/today", { day }) : Promise.resolve(null),
+			this.has("planning.own") ? get<TodayPlan>("planning/today", { day }) : Promise.resolve(null),
 			calls ? get<CallResponse[]>("calls", { due: true }) : Promise.resolve([]),
 			calls ? get<CallResponse[]>("calls", { kind: "inquiry", open: true, limit: 8 }) : Promise.resolve([]),
 			this.has("work.read") ? get<WorkItemDto[]>("work-items/mine") : Promise.resolve([]),
 			this.has("materials.read") && session.moduleOn("orders") ? get<OrderResponse[]>("material-orders", { from: day, to: day }) : Promise.resolve([]),
 			get<BauaktePage>("bauakten", { limit: 8 }),
-			this.has("bauakten.read") && session.moduleOn("approvals") ? get<ApprovalResponse[]>("approvals", { scope: "mine", status: "pending" }) : Promise.resolve([]),
+			this.has("documents.read") && session.moduleOn("approvals") ? get<ApprovalResponse[]>("approvals", { scope: "mine", status: "pending" }) : Promise.resolve([]),
 			this.has("helpdesk.agent") ? get<TicketSummary[]>("tickets", { filter: "open" }) : Promise.resolve([]),
 			this.has("backup.manage") ? get<BackupStatusResponse>("backup/status") : Promise.resolve(null),
 			this.has("settings.manage") ? get<ArchiveOverview>("archive/status") : Promise.resolve(null),
@@ -155,7 +155,7 @@ export default class Today extends BaseController {
 		// Leere Bereiche nicht als eigene Karten zeigen, sondern in einer Zeile zusammenfassen.
 		const empty = [
 			calls && !(m.getProperty("/due") as unknown[]).length && "Wiedervorlagen",
-			this.has("bauakten.read") && session.moduleOn("approvals") && !myApprovals.length && "Freigaben",
+			this.has("documents.read") && session.moduleOn("approvals") && !myApprovals.length && "Freigaben",
 			this.has("work.read") && !(m.getProperty("/work") as unknown[]).length && "Aufgaben und Mängel",
 			this.has("helpdesk.agent") && !newTickets.length && "Tickets",
 			calls && !(m.getProperty("/inquiries") as unknown[]).length && "Anfragen",

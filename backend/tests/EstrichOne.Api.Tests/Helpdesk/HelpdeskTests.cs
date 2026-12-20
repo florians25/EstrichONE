@@ -41,7 +41,7 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Create_IsIdempotent_NumberedAndListedForReporter()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
 
         using var first = await reporter.PostAsJsonAsync("/api/v1/tickets", NewTicket(id), Ct);
@@ -61,7 +61,7 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Create_FromWebForm_TakesPriority_ForNormalUsers()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var ticket = await CreateAsync(reporter, new
         {
             id = Guid.CreateVersion7(), title = "Drucker im Büro druckt nicht", description = "Papierstau-Meldung",
@@ -76,9 +76,9 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task InternalNotes_AreNeverVisibleToTheReporter_AK2()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var stranger = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var stranger = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var ticket = await CreateAsync(reporter, NewTicket(Guid.CreateVersion7()));
 
         (await agent.PostAsJsonAsync($"/api/v1/tickets/{ticket.Summary.Id}/comments", new { text = "Vermutlich Token abgelaufen", isInternal = true }, Ct))
@@ -102,7 +102,7 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task StatusFlow_ResolutionRequired_ReopenAndAutoClose()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
         var id = (await CreateAsync(reporter, NewTicket(Guid.CreateVersion7()))).Summary.Id;
         var listed = (await agent.GetFromJsonAsync<List<TicketSummary>>("/api/v1/tickets", TestJson.Options, Ct))!.Single().Id;
@@ -160,7 +160,7 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Diagnostics_OnlyAllowedFields_AK3()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var valid = new Dictionary<string, object>
         {
             ["appVersion"] = "1.0.4", ["build"] = "112", ["platform"] = "iOS", ["osVersion"] = "26.1", ["deviceModel"] = "iPhone16,2",
@@ -187,7 +187,7 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task DeviceTicket_WithoutSignIn_OnlyFromRegisteredUnlockedDevicesWithValidSignature()
     {
-        await _factory.CreateUserAsync("baustelle", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("baustelle", roleIds: TestRoles.FieldLeadId);
         using var phone = _factory.CreateClient();
         phone.WithToken((await phone.LoginOkAsync("baustelle", clientKind: "ios")).AccessToken);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -233,9 +233,9 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task OfflineTicketWithPhoto_ArrivesExactlyOnce_AndAgentSeesTheAttachment_AK1()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var file = Guid.CreateVersion7();
         var ticketId = Guid.CreateVersion7();
         var announce = SyncClient.Op("file.announce", file, new
@@ -263,7 +263,7 @@ public sealed class HelpdeskTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task OfflineTicket_TakesPriorityFromTheApp()
     {
-        using var reporter = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var reporter = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var agent = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
         var urgent = Guid.CreateVersion7();
         var plain = Guid.CreateVersion7();

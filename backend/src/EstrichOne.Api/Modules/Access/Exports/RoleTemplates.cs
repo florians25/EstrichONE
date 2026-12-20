@@ -17,25 +17,28 @@ public static class RoleTemplates
 {
     private static readonly string[] Field =
     [
-        P.BauaktenRead, P.BauaktenEdit, P.ContactsRead, P.FilesUpload, P.NotesWrite, P.DiaryWrite, P.WorkRead, P.PlanningRead, P.CalendarRead,
-        P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.TimesheetsOwn, P.MaterialsRequest,
+        P.BauaktenRead, P.BauaktenReadUnassigned, P.BauaktenEdit, P.ContactsRead, P.FilesUpload, P.DocumentsRead, P.NotesWrite, P.DiaryWrite, P.WorkRead,
+        P.PlanningRead, P.CalendarRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.TimesheetsOwn, P.MaterialsRequest,
     ];
+
+    /// <summary>Bauarbeiter: wie die Standardrolle „Baustelle“ (nur lesen, Tagesbericht und Materialanforderung).</summary>
+    private static readonly string[] Worker = [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.DevicesSelfEnroll];
 
     public static IReadOnlyList<RoleTemplate> All { get; } =
     [
         new("bauleitung", "Bauleitung",
             "Bauakten anlegen und vollständig bearbeiten, Einsätze planen, Prüfungen und Freigaben. Belege und Beträge aus Lexware Office nur ansehen.",
         [
-            P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenAssign, P.ContactsRead, P.ContactsEdit,
-            P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.DocumentsApprove, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit, P.PlanningRead,
+            P.BauaktenRead, P.BauaktenReadUnassigned, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenAssign, P.ContactsRead, P.ContactsEdit,
+            P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.DocumentsRead, P.DocumentsApprove, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit, P.PlanningRead,
             P.PlanningManage, P.CalendarRead, P.CalendarEdit, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.TimesheetsOwn, P.MaterialsRead, P.MaterialsRequest, P.FuelRecord,
             P.InvoicesRead, P.LexwareOpen, P.SalesInvoicesRead, P.QuotationsRead, P.PurchasesRead, P.ChatUse, P.DevicesSelfEnroll, P.NotificationsSend,
         ]),
         new("buero", "Büro",
             "Kunden, Bauakten, Planung, Stundenzettel und Material verwalten. Lexware Office vollständig: Belege sehen, öffnen, zuordnen und Kunden übernehmen.",
         [
-            P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign, P.ContactsRead,
-            P.ContactsEdit, P.ContactsDelete, P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
+            P.BauaktenRead, P.BauaktenReadUnassigned, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign, P.ContactsRead,
+            P.ContactsEdit, P.ContactsDelete, P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.DocumentsRead, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
             P.PlanningRead, P.PlanningManage, P.CalendarRead, P.CalendarEdit, P.CalendarAdmin, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
             P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.LexwareOpen,
             P.InvoicesAssign, P.LexwareContacts, P.LexwareArticles, P.QuotationsRead, P.QuotationsPrepare, P.OrderConfirmationsRead, P.OrderConfirmationsEdit,
@@ -48,7 +51,10 @@ public static class RoleTemplates
             .. Field, P.BauaktenCreate, P.BauaktenAssign, P.InspectionsWrite, P.WorkEdit, P.TimesheetsPiecework,
         ]),
         new("baustelle", "Mitarbeiter Baustelle",
-            "Zugeteilte Bauakten dokumentieren (Fotos, Notizen, Bautagebuch), Material anfordern, eigene Stundenzettel und Tankbelege. Ohne Lexware Office und ohne Beträge.",
+            "Bauakten sehen und zugeteilte dokumentieren (Fotos, Notizen, Bautagebuch), Material anfordern, eigene Stundenzettel und Tankbelege. Ohne Lexware Office und ohne Beträge.",
             Field),
+        new("bauarbeiter", "Bauarbeiter",
+            "Nur eingeplante Bauakten lesen (Baustelleninfos, Fotos, eigene Einsätze), Tagesberichte schreiben und Material anfordern. Keine Stammdaten, Dokumente, Preise oder Kunden.",
+            Worker),
     ];
 }

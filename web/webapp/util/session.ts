@@ -108,7 +108,7 @@ class Session {
 		// Kalender: Einladungen und Zusagen (Standard aus).
 		this.model.setProperty("/calendarInvitations", settings?.settings.calendar?.invitationsEnabled === true);
 		this.model.setProperty("/materialMasterHidden", materialMasterHidden(modules, settings?.settings.materials?.showMaterialMasterWithLexware, settings?.settings.materials?.ordersFromLexwareOnly));
-		this.model.setProperty("/permissions", Object.fromEntries(filterPermissions(modules, list).map((p) => [p, true])));
+		this.model.setProperty("/permissions", Object.fromEntries(withImpliedPermissions(filterPermissions(modules, list)).map((p) => [p, true])));
 	}
 
 	/** Nach dem Speichern der Einstellungen: Module und Rechte neu anwenden. */
@@ -213,3 +213,14 @@ export function cookieProblem(location: Pick<Location, "protocol" | "host"> = wi
 }
 
 export const session = new Session();
+
+/**
+ * Rechte, die ein umfassenderes Recht einschließt (wie auf dem Server): „Planung sehen“ zeigt auch die eigenen Einsätze,
+ * „Alle Bauakten offline“ auch alle Bauakten.
+ */
+export function withImpliedPermissions(list: string[]): string[] {
+	const all = new Set(list);
+	if (all.has("planning.read")) all.add("planning.own");
+	if (all.has("bauakten.read_all")) all.add("bauakten.read_unassigned");
+	return [...all];
+}

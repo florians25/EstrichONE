@@ -44,7 +44,7 @@
 					<VBox renderType="Bare" class="eoDayMain">
 						<MessageStrip text="{view>/myAbsence}" type="Warning" showIcon="true" visible="{= !!${view>/myAbsence} }" class="eoDayAllClear"/>
 						<MessageStrip text="{view>/holiday}" type="Information" showIcon="true" visible="{= !!${view>/holiday} }" class="eoDayAllClear"/>
-						<f:Card id="mineCard" class="eoDayCard" visible="{= ${session>/permissions/planning.read} === true }">
+						<f:Card id="mineCard" class="eoDayCard" visible="{= ${session>/permissions/planning.own} === true }">
 							<f:header>
 								<card:Header title="{view>/mineTitle}" subtitle="{view>/mineSubtitle}"/>
 							</f:header>
@@ -89,7 +89,7 @@
 								</VBox>
 							</f:content>
 						</f:Card>
-						<f:Card id="upcomingCard" class="eoDayCard" visible="{= ${session>/permissions/planning.read} === true }">
+						<f:Card id="upcomingCard" class="eoDayCard" visible="{= ${session>/permissions/planning.own} === true }">
 							<f:header>
 								<card:Header title="Nächste Einsätze" subtitle="Ihre Einsätze der nächsten 14 Tage"/>
 							</f:header>
@@ -238,7 +238,7 @@
 								</List>
 							</f:content>
 						</f:Card>
-						<f:Card class="eoDayCard" visible="{= ${session>/permissions/bauakten.read} === true &amp;&amp; ${view>/approvals}.length > 0 }">
+						<f:Card class="eoDayCard" visible="{= ${session>/permissions/documents.read} === true &amp;&amp; ${view>/approvals}.length > 0 }">
 							<f:header>
 								<card:Header title="Freigaben für mich" subtitle="Dokumente warten auf Ihre Entscheidung"
 									statusText="{= String(${view>/approvals}.length) }" press=".onToApprovals"/>

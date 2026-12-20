@@ -7143,7 +7143,7 @@
         "tags": [
           "Bauakten"
         ],
-        "summary": "„Mich als Beteiligten eintragen“: jede sichtbare Bauakte; danach darf man sie bearbeiten. Protokolliert, Leitung und Disposition werden benachrichtigt",
+        "summary": "„Mich als Beteiligten eintragen“ (Recht „Alle Bauakten sehen“): jede sichtbare Bauakte; danach darf man sie bearbeiten. Protokolliert, Leitung und Disposition werden benachrichtigt",
         "operationId": "AssignBauakteToMe",
         "parameters": [
           {

@@ -34,7 +34,7 @@ const groups: { label: string; tiles: Tile[] }[] = [
 		{ label: "Bauakten", icon: "sap-icon://folder-full", to: "/bauakten", permission: "bauakten.read" },
 		{ label: "Neue Bauakte", icon: "sap-icon://add-document", to: "/bauakten?neu=bauakte", permission: "bauakten.create" },
 		{ label: "Anfragen", icon: "sap-icon://inbox", to: "/anfragen", permission: "contacts.read" },
-		{ label: "Baustellenkarte", icon: "sap-icon://map-2", to: "/bauakten/karte", permission: "bauakten.read" },
+		{ label: "Baustellenkarte", icon: "sap-icon://map-2", to: "/bauakten/karte", permission: "bauakten.read_unassigned" },
 	] },
 	{ label: "Planung", tiles: [
 		{ label: "Kolonnenplanung", icon: "sap-icon://gantt-bars", to: "/planung", permission: "planning.read" },
@@ -142,14 +142,15 @@ export default class Start extends BaseController {
 
 		const cards: StartCard[] = [];
 		if (this.has("work.read")) cards.push(this.card("work", "Meine Aufgaben", "offen", "sap-icon://task", "/tagesuebersicht", "Keine offenen Aufgaben."));
-		if (this.has("planning.read")) cards.push(this.card("assignments", this.has("planning.manage") ? "Einsätze heute" : "Meine Einsätze heute", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }), "sap-icon://appointment-2", "/tagesuebersicht", this.has("planning.manage") ? "Heute ist nichts eingeplant." : "Heute sind Sie für keinen Einsatz eingeteilt."));
-		if (this.has("bauakten.read") && session.moduleOn("approvals")) cards.push(this.card("approvals", "Warten auf Genehmigung", "Freigaben für mich", "sap-icon://approvals", "/dokumente?reiter=freigaben", "Keine Freigaben offen."));
+		if (this.has("planning.own")) cards.push(this.card("assignments", this.has("planning.manage") ? "Einsätze heute" : "Meine Einsätze heute", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }), "sap-icon://appointment-2", "/tagesuebersicht", this.has("planning.manage") ? "Heute ist nichts eingeplant." : "Heute sind Sie für keinen Einsatz eingeteilt."));
+		if (this.has("documents.read") && session.moduleOn("approvals")) cards.push(this.card("approvals", "Warten auf Genehmigung", "Freigaben für mich", "sap-icon://approvals", "/dokumente?reiter=freigaben", "Keine Freigaben offen."));
 		// Helpdesk-Bearbeitung sieht offene Tickets, alle anderen an dieser Stelle ihr Postfach (sechs Karten = volle Raster-Zeilen).
 		if (this.has("helpdesk.agent")) cards.push(this.card("tickets", "Offene Tickets", "Helpdesk", "sap-icon://headset", "/it-center/helpdesk", "Keine offenen Tickets."));
 		else cards.push(this.card("inbox", "Benachrichtigungen", "ungelesen", "sap-icon://bell", "/benachrichtigungen", "Alles gelesen."));
-		cards.push(this.card("deadlines", "Fristen", "nächste 7 Tage", "sap-icon://lateness",
+		// Fristen aus Aufgaben und Personal; Bauarbeiter ohne diese Rechte sehen die Karte nicht.
+		if (this.has("work.read") || this.has("hr.read")) cards.push(this.card("deadlines", "Fristen", "nächste 7 Tage", "sap-icon://lateness",
 			this.has("hr.read") ? "/personal/urlaub?reiter=fristen" : "/tagesuebersicht", "Keine Fristen in den nächsten 7 Tagen."));
-		if (this.has("bauakten.read")) cards.push(this.card("newFiles", "Neue Bauakten", "im Status Anfrage", "sap-icon://add-folder", "/bauakten?status=inquiry", "Keine neuen Anfragen."));
+		if (this.has("bauakten.read_unassigned")) cards.push(this.card("newFiles", "Neue Bauakten", "im Status Anfrage", "sap-icon://add-folder", "/bauakten?status=inquiry", "Keine neuen Anfragen."));
 		m.setProperty("/cards", cards);
 		const set = (key: string, patch: Partial<StartCard>) => {
 			const index = cards.findIndex((c) => c.key === key);
@@ -185,7 +186,7 @@ export default class Start extends BaseController {
 				});
 			}).catch(failed("work")),
 			// Planung: alle Einsätze des Tages mit Besetzung; alle anderen: eigene Einsätze aus der Tagesbesetzung.
-			this.has("planning.read") ? get<TodayPlan>("planning/today", { day: today }).then((plan) => {
+			this.has("planning.own") ? get<TodayPlan>("planning/today", { day: today }).then((plan) => {
 				const list = plan.overview?.assignments ?? plan.mine;
 				const unstaffed = plan.overview?.unstaffed ?? 0;
 				const conflicts = plan.overview?.withConflicts ?? list.filter((a) => a.conflicts.length).length;
@@ -242,7 +243,7 @@ export default class Start extends BaseController {
 					rows: rows.slice(0, CARD_ROWS),
 				});
 			}).catch(failed("deadlines")),
-			this.has("bauakten.read") ? get<BauaktePage>("bauakten", { status: "inquiry", limit: 100 }).then((p) => {
+			this.has("bauakten.read_unassigned") ? get<BauaktePage>("bauakten", { status: "inquiry", limit: 100 }).then((p) => {
 				set("newFiles", {
 					value: count(p), state: "Neutral", details: p.items[0] ? `zuletzt ${shortDay(isoDay(new Date(p.items[0].updatedAt)))}` : "",
 					rows: p.items.slice(0, CARD_ROWS).map((b) => ({

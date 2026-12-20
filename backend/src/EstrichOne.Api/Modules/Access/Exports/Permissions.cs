@@ -8,6 +8,12 @@ public static class Permissions
 {
     public const string BauaktenRead = "bauakten.read";
     public const string BauaktenReadAll = "bauakten.read_all";
+
+    /// <summary>
+    /// Auch Bauakten ohne Zuteilung sehen (Liste, Suche, Karte, Dokumente) und sich selbst als Beteiligter eintragen. Ohne dieses
+    /// Recht zeigt <see cref="BauaktenRead"/> nur zugeteilte Bauakten (zuständig, Beteiligter, eingeplant).
+    /// </summary>
+    public const string BauaktenReadUnassigned = "bauakten.read_unassigned";
     public const string BauaktenCreate = "bauakten.create";
     public const string BauaktenEdit = "bauakten.edit";
     public const string BauaktenEditAll = "bauakten.edit_all";
@@ -23,6 +29,9 @@ public static class Permissions
     public const string FilesUpload = "files.upload";
     public const string FilesDelete = "files.delete";
     public const string DocumentsApprove = "documents.approve";
+
+    /// <summary>Dokumente der Bauakte sehen (Pläne, Protokolle, Schriftverkehr). Fotos und Videos sieht jeder, der die Bauakte sieht.</summary>
+    public const string DocumentsRead = "documents.read";
     public const string NotesWrite = "notes.write";
     public const string DiaryWrite = "diary.write";
     public const string InspectionsWrite = "inspections.write";
@@ -30,6 +39,9 @@ public static class Permissions
     public const string WorkEdit = "work.edit";
     public const string PlanningRead = "planning.read";
     public const string PlanningManage = "planning.manage";
+
+    /// <summary>Nur eigene Einsätze („Meine Einsätze“, Heute), ohne die Planung der Kollegen (<see cref="PlanningRead"/>).</summary>
+    public const string PlanningOwn = "planning.own";
     public const string CalendarRead = "calendar.read";
     public const string CalendarEdit = "calendar.edit";
     public const string CalendarAdmin = "calendar.admin";
@@ -133,8 +145,9 @@ public static class Permissions
 
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
-        new(BauaktenRead, "Bauakten", "Alle Bauakten sehen und sich selbst als Beteiligter eintragen (Handy und Tablet speichern nur zugeteilte offline)", "Bauakten sehen"),
-        new(BauaktenReadAll, "Bauakten", "Alle Bauakten auf Handy und Tablet offline speichern (nicht nur zugeteilte)", "Alle Bauakten offline"),
+        new(BauaktenRead, "Bauakten", "Zugeteilte Bauakten sehen: zuständig, als Beteiligter eingetragen oder eingeplant (Einsätze der letzten 30 Tage und alle künftigen). Weitere Bauakten nur mit „Alle Bauakten sehen“", "Bauakten sehen"),
+        new(BauaktenReadUnassigned, "Bauakten", "Auch Bauakten ohne Zuteilung sehen (Liste, Suche, Karte, Dokumentensuche) und sich selbst als Beteiligter eintragen (zusätzlich „Bauakten sehen“). Für Mitarbeiter auf der Baustelle in der Regel nicht vergeben", "Alle Bauakten sehen"),
+        new(BauaktenReadAll, "Bauakten", "Alle Bauakten auf Handy und Tablet offline speichern (nicht nur zugeteilte; schließt „Alle Bauakten sehen“ ein)", "Alle Bauakten offline"),
         new(BauaktenCreate, "Bauakten", "Bauakten anlegen", "Bauakten anlegen"),
         new(BauaktenEdit, "Bauakten", "Bauakten bearbeiten, denen man zugeteilt ist (zuständig, Beteiligter oder eingeplant)", "Zugeteilte Bauakten bearbeiten"),
         new(BauaktenEditAll, "Bauakten", "Alle Bauakten bearbeiten, auch ohne Zuteilung (Büro, Disposition)", "Alle Bauakten bearbeiten"),
@@ -147,13 +160,15 @@ public static class Permissions
         new(ContactsAnonymize, "Kontakte", "Kunden mit Altdaten anonymisieren (DSGVO: Name und Kontaktdaten werden unwiderruflich ersetzt)", "Kontakte anonymisieren"),
         new(FilesUpload, "Dokumentation", "Fotos, Videos und Dokumente hochladen", "Dateien hochladen"),
         new(FilesDelete, "Dokumentation", "Fotos, Videos und Dokumente löschen", "Dateien löschen"),
+        new(DocumentsRead, "Dokumentation", "Dokumente der Bauakte sehen und öffnen (Pläne, Protokolle, Schriftverkehr, Belege) sowie die Dokumentensuche. Fotos und Videos sieht jeder, der die Bauakte sieht; eigene Uploads immer", "Dokumente sehen"),
         new(DocumentsApprove, "Dokumentation", "Über alle Dokumentfreigaben entscheiden (auch fremde)", "Dokumente freigeben"),
         new(NotesWrite, "Dokumentation", "Notizen schreiben", "Notizen schreiben"),
         new(DiaryWrite, "Dokumentation", "Bautagebuch führen", "Bautagebuch führen"),
         new(InspectionsWrite, "Dokumentation", "Prüfungen erfassen (Erstbegehung, CM-Messung)", "Prüfungen erfassen"),
         new(WorkRead, "Aufgaben", "Aufgaben und Mängel sehen", "Aufgaben sehen"),
         new(WorkEdit, "Aufgaben", "Aufgaben und Mängel anlegen und bearbeiten", "Aufgaben bearbeiten"),
-        new(PlanningRead, "Planung", "Einsatzplanung sehen", "Planung sehen"),
+        new(PlanningOwn, "Planung", "Eigene Einsätze sehen (Heute, Meine Einsätze in Web und Apps), ohne die Einsätze der Kollegen", "Eigene Einsätze sehen"),
+        new(PlanningRead, "Planung", "Einsatzplanung sehen (alle Einsätze, Plantafel, Disposition; schließt „Eigene Einsätze sehen“ ein)", "Planung sehen"),
         new(PlanningManage, "Planung", "Einsätze planen", "Einsätze planen"),
         new(CalendarRead, "Kalender", "Kalender nutzen: eigener Kalender, gemeinsame und freigegebene Kalender sehen, Einladungen beantworten, Baustellenplanung einblenden (alle Einsätze zusätzlich mit „Planung sehen“)", "Kalender nutzen"),
         new(CalendarEdit, "Kalender", "Termine in gemeinsamen Kalendern (Firma, Kolonnen, Fahrzeuge) anlegen, ändern und löschen", "Gemeinsame Termine bearbeiten"),

@@ -70,8 +70,8 @@ public sealed class CalendarAssignmentTests(PostgresFixture postgres) : IAsyncLi
     public async Task AssignmentFromCalendar_IsRealAssignment_InOverlayBauakteAndWeek_MoveChangesIt()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         var bauakte = await BauakteAsync(office, "Wohnanlage Süd");
         var hub = _factory.Services.GetRequiredService<CalendarHub>();
@@ -156,7 +156,7 @@ public sealed class CalendarAssignmentTests(PostgresFixture postgres) : IAsyncLi
     public async Task AssignmentColors_ByBauakteCrewOrLayer_Validated()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var first = await BauakteAsync(office, "Halle Nord");
         var second = await BauakteAsync(office, "Schule Ost");
         var crew = Guid.CreateVersion7();

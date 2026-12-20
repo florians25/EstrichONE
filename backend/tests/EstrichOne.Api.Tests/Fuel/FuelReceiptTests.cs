@@ -68,7 +68,7 @@ public sealed class FuelReceiptTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task OfflineReceiptFromTheApp_IsNumbered_PrefilledWithTodaysVehicle_AndThePhotoIsArchivedAsReceipt()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         var lukas = await MeAsync(worker);
         var sprinter = await VehicleAsync(office, "Sprinter 3", "LA-EB 300", tank: 80);
         await VehicleAsync(office, "Pritsche 1", "LA-EB 100");
@@ -170,8 +170,8 @@ public sealed class FuelReceiptTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Review_ChecksRejectsAndSettles_WithRights_AndSettledReceiptsAreLocked()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
-        using var colleague = await _factory.CreateClientAsAsync("anna", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
+        using var colleague = await _factory.CreateClientAsAsync("anna", TestRoles.FieldLeadId);
         var sprinter = await VehicleAsync(office, "Sprinter 3", "LA-EB 300");
         var own = await SaveAsync(worker, Receipt(sprinter, Today, 1000, 40, 68.5m, payment: "private"));
         var card = await SaveAsync(worker, Receipt(sprinter, Today.AddDays(-1), 900, 30, 51));
@@ -255,7 +255,7 @@ public sealed class FuelReceiptTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task ModuleSwitchedOff_BlocksEndpoints_AndRejectsOfflineReceipts()
     {
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         var sprinter = await VehicleAsync(admin, "Sprinter 3", "LA-EB 300");
         var modules = (await admin.GetFromJsonAsync<EstrichOne.Api.Modules.Organization.ModulesResponse>("/api/v1/settings/modules", TestJson.Options, Ct))!;
         var fuel = modules.Modules.Single(m => m.Key == "fuel");

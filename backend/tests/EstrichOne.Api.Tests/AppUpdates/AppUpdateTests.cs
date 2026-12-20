@@ -278,7 +278,7 @@ public sealed class AppUpdateTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Geraeteuebersicht_FuehrtAppVersionNachUndFordertZumUpdateAuf()
     {
-        await _factory.CreateUserAsync("baustelle", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("baustelle", roleIds: TestRoles.FieldLeadId);
         using var phone = _factory.CreateClient();
         var tokens = await phone.LoginOkAsync("baustelle", clientKind: "android");
         phone.WithToken(tokens.AccessToken);

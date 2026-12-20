@@ -24,7 +24,7 @@ struct BauakteContent {
     var names: [UUID: String] = [:]
     /// Einstellung „Hinweis Erstbegehung fehlt“ des Büros (zwischengespeichert).
     var warnMissingInspection = true
-    /// Recht „Bauakte bearbeiten“ (nur für die Oberfläche; der Server prüft selbst).
+    /// Recht „Bauakte bearbeiten“ (Stammdaten, Status, Abschnitte; nur für die Oberfläche, der Server prüft selbst).
     var canEditBauakte = false
     /// Auf dem Gerät, aber nicht zugeteilt (nur mit „alle Bauakten offline“): nur ansehen, Eintragen anbieten.
     var viewOnly = false
@@ -62,7 +62,8 @@ struct BauakteContent {
         if let store = model.active?.sync?.store {
             content.warnMissingInspection = await InspectionHintSetting(store: store).cached()
             content.viewOnly = (try? await store.isViewOnly(bauakte: id)) ?? false
-            content.canEditBauakte = await MyPermissions(store: store).cached().contains("bauakten.edit") && !content.viewOnly
+            let granted = await MyPermissions(store: store).cached()
+            content.canEditBauakte = BauakteRights(permissions: granted).editsMasterData && !content.viewOnly
             let today = CalendarDay.string(.now)
             content.assignments = (await MyPlanning(store: store).cached())?.range.assignments
                 .filter { $0.bauakteId == id && $0.day >= today }

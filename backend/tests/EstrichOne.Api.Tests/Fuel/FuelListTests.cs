@@ -74,7 +74,7 @@ public sealed class FuelListTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Receipt_WithVehicleAndCanister_TimeAndNoVehicle_IsStored_AndPricesAreChecked()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         var day = Today.AddDays(-3);
 
         var both = await SaveAsync(worker, Receipt(day, [Item("diesel", 81.20m, 40.00m, stated: 2.03m), Item("diesel", 50.75m, 25.00m, "canister")],
@@ -132,7 +132,7 @@ public sealed class FuelListTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Odometer_IsComparedPerVehicle_OrPerPersonWithoutVehicle()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         var day = Today.AddDays(-10);
         await SaveAsync(worker, Receipt(day, [Item("diesel", 100m, 50m)], km: 10_000));
         var backwards = await SaveAsync(worker, Receipt(day.AddDays(2), [Item("diesel", 100m, 50m)], km: 9_000));
@@ -215,7 +215,7 @@ public sealed class FuelListTests(PostgresFixture postgres) : IAsyncLifetime
         PdfText.Of(fuelPdf, "tankliste").ShouldContain("Tankliste");
 
         // Rechte: Baustelle sieht weder Auswertung noch Ausgabe.
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         (await worker.GetAsync(new Uri("/api/v1/fuel-receipts/summary", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await worker.GetAsync(new Uri("/api/v1/fuel-receipts/list.xlsx", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -353,7 +353,7 @@ public sealed class FuelListTests(PostgresFixture postgres) : IAsyncLifetime
         using var junk = new ByteArrayContent(Encoding.UTF8.GetBytes("Datum;Name"));
         using var invalid = await office.PostAsync(new Uri("/api/v1/fuel-receipts/import/preview", UriKind.Relative), junk, Ct);
         invalid.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         using var forbidden = new ByteArrayContent(CustomerList(month));
         (await worker.PostAsync(new Uri("/api/v1/fuel-receipts/import/preview", UriKind.Relative), forbidden, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -361,7 +361,7 @@ public sealed class FuelListTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task AppSync_AcceptsPositionsTimeAndNoVehicle_AndOldPayloadsStillWork()
     {
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
         var result = await worker.PushAsync(SyncClient.Op("fuelReceipt.create", Guid.CreateVersion7(), new
         {
             date = Today, time = "07:12:00", odometerKm = 48_210, paymentMethod = "fuelCard", station = "Tankstelle Nord", source = "android",

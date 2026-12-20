@@ -131,6 +131,8 @@ import java.time.LocalDate
 
 /** Bauakte nur ansehen (nicht zugeteilt): keine Erfassen- und Bearbeiten-Knöpfe. */
 val LocalViewOnly = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** Stammdaten der Bauakte gesperrt: nur ansehen oder ohne Recht „Bauakten bearbeiten“ (Bauarbeiter). */
+val LocalMasterLocked = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @Composable
 fun AreaScreen(bauakteId: String, area: AreaKind) {

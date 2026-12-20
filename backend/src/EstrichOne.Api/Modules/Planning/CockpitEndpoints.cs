@@ -109,7 +109,7 @@ internal static class CockpitEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningManage);
         planning.MapGet("/today", TodayAsync).WithName("GetToday")
             .WithSummary("Heute: eigene Einsätze aus der Tagesbesetzung, nächste Einsätze und für die Planung die Tagesübersicht aller Einsätze mit Besetzung")
-            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequireAnyPermission(Permissions.PlanningRead, Permissions.PlanningOwn);
         planning.MapPost("/releases", ReleaseAsync).WithName("ReleasePlan")
             .WithSummary("Plan für Tage freigeben (Mitarbeiter sehen ihn als verbindlich, spätere Änderungen werden markiert)")
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningManage);

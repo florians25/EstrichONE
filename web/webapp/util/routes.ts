@@ -7,6 +7,8 @@ import { timesheetsAny } from "./timesheets";
 export const purchasesRead = ["purchases.read", "purchases.edit"];
 /** Kalender: „Kalender nutzen“ oder (ältere Rollen) „Planung sehen“. */
 export const calendarRead = ["calendar.read", "planning.read"];
+/** Alle Bauakten (auch ohne Zuteilung): Karte und alte Bauakten. Bauarbeiter sehen nur zugeteilte Bauakten. */
+export const bauaktenUnassigned = ["bauakten.read_unassigned", "bauakten.read_all"];
 export const salesRead = ["quotations.read", "quotations.prepare", "orderconfirmations.read", "salesinvoices.read", "creditnotes.read"];
 
 export const routes: RouteDef[] = [
@@ -31,11 +33,11 @@ export const routes: RouteDef[] = [
 	{ name: "password", pattern: "/konto/passwort", view: "auth.ChangePassword", title: "password.title" },
 	{ name: "security", pattern: "/konto/sicherheit", view: "auth.Security", title: "security.title" },
 	{ name: "today", pattern: "/tagesuebersicht", view: "Today", permission: "bauakten.read", nav: "today", title: "nav.today" },
-	{ name: "siteMap", pattern: "/bauakten/karte", view: "SiteMap", permission: "bauakten.read", nav: "siteMap", title: "nav.siteMap" },
+	{ name: "siteMap", pattern: "/bauakten/karte", view: "SiteMap", anyPermission: bauaktenUnassigned, nav: "siteMap", title: "nav.siteMap" },
 	{ name: "bauakten", pattern: "/bauakten", view: "bauakte.Fcl", permission: "bauakten.read", nav: "bauakten", title: "nav.bauakten" },
 	{ name: "bauakte", pattern: "/bauakten/:id", view: "bauakte.Fcl", permission: "bauakten.read", nav: "bauakten", title: "nav.bauakten" },
 	{ name: "bauakteItem", pattern: "/bauakten/:id/:section/:item", view: "bauakte.Fcl", permission: "bauakten.read", nav: "bauakten", title: "nav.bauakten" },
-	{ name: "documents", pattern: "/dokumente", view: "Documents", permission: "bauakten.read", nav: "documents", title: "nav.documents" },
+	{ name: "documents", pattern: "/dokumente", view: "Documents", permission: "documents.read", nav: "documents", title: "nav.documents" },
 	{ name: "fuelReceipts", pattern: "/tankbelege", view: "office.FuelReceipts", permission: "fuel.record", nav: "fuelReceipts", title: "nav.fuelReceipts" },
 	{ name: "calls", pattern: "/anrufe", view: "office.Calls", permission: "contacts.read", nav: "calls", title: "nav.calls" },
 	{ name: "inquiries", pattern: "/anfragen", view: "office.Inquiries", permission: "contacts.read", nav: "inquiries", title: "nav.inquiries" },
@@ -75,7 +77,7 @@ export const routes: RouteDef[] = [
 	{ name: "devices2", pattern: "/planung/geraete", view: "planning.Resources", permission: "planning.read", nav: "vehicles", title: "nav.vehicles" },
 	{ name: "resources", pattern: "/planung/ressourcen", view: "planning.Resources", permission: "planning.read", nav: "crews", title: "nav.crews" },
 	{ name: "adminHub", pattern: "/verwaltung", view: "admin.Overview", nav: "adminHub", title: "nav.adminHub" },
-	{ name: "masterData", pattern: "/verwaltung/stammdaten", view: "admin.MasterData", permission: "bauakten.read", nav: "masterData", title: "nav.masterData" },
+	{ name: "masterData", pattern: "/verwaltung/stammdaten", view: "admin.MasterData", anyPermission: bauaktenUnassigned, nav: "masterData", title: "nav.masterData" },
 	{ name: "roles", pattern: "/verwaltung/rollen", view: "admin.Roles", permission: "users.manage", nav: "roles", title: "nav.roles" },
 	{ name: "subcontractors", pattern: "/verwaltung/subunternehmer", view: "admin.Subcontractors", permission: "subcontractors.manage", nav: "subcontractors",
 		title: "nav.subcontractors" },
@@ -101,7 +103,7 @@ export const routes: RouteDef[] = [
 	{ name: "mail", pattern: "/system/e-mail", view: "admin.Mail", permission: "settings.manage", nav: "mail", title: "nav.mail" },
 	{ name: "teamsSettings", pattern: "/system/microsoft-teams", view: "admin.Teams", permission: "settings.integrations", nav: "teamsSettings", title: "nav.teamsSettings" },
 	{ name: "lexwareSettings", pattern: "/system/lexware-office", view: "admin.Lexware", permission: "lexware.settings", nav: "lexwareSettings", title: "nav.lexwareSettings" },
-	{ name: "dossiers", pattern: "/system/aktenarchiv", view: "admin.Dossiers", permission: "bauakten.read", nav: "dossiers", title: "nav.dossiers" },
+	{ name: "dossiers", pattern: "/system/aktenarchiv", view: "admin.Dossiers", anyPermission: bauaktenUnassigned, nav: "dossiers", title: "nav.dossiers" },
 	{ name: "monitoring", pattern: "/system/ueberwachung", view: "admin.Monitoring", permission: "backup.manage", nav: "monitoring", title: "nav.monitoring" },
 	{ name: "notices", pattern: "/system/hinweise", view: "admin.Notices", permission: "settings.manage", nav: "notices", title: "nav.notices" },
 	{ name: "company", pattern: "/system/firmendaten", view: "admin.Company", permission: "settings.manage", nav: "company", title: "nav.company" },
@@ -140,10 +142,10 @@ export const navigation: NavEntry[] = [
 		key: "groupOrders", children: [
 			{ key: "today", path: "/tagesuebersicht", icon: "sap-icon://date-time", permission: "bauakten.read" },
 			{ key: "bauakten", path: "/bauakten", icon: "sap-icon://folder-full", permission: "bauakten.read" },
-			{ key: "documents", path: "/dokumente", icon: "sap-icon://documents", permission: "bauakten.read" },
+			{ key: "documents", path: "/dokumente", icon: "sap-icon://documents", permission: "documents.read" },
 			{ key: "inquiries", path: "/anfragen", icon: "sap-icon://inbox", permission: "contacts.read" },
-			{ key: "siteMap", path: "/bauakten/karte", icon: "sap-icon://map-2", permission: "bauakten.read" },
-			{ key: "oldFiles", path: "/bauakten?status=old", icon: "sap-icon://attachment-zip-file", permission: "bauakten.read" },
+			{ key: "siteMap", path: "/bauakten/karte", icon: "sap-icon://map-2", anyPermission: bauaktenUnassigned },
+			{ key: "oldFiles", path: "/bauakten?status=old", icon: "sap-icon://attachment-zip-file", anyPermission: bauaktenUnassigned },
 		],
 	},
 	// Planung: alles unter /planung, auch die Ressourcen (Kolonnen, Geräte & Fahrzeuge).

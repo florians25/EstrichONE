@@ -189,7 +189,7 @@ public sealed class CustomerDeletionTests(PostgresFixture postgres) : IAsyncLife
     public async Task Permissions_DeleteForOfficeAndAdmin_AnonymizeOnlyAdmin_SiteWorkerNothing()
     {
         var customer = await CreateAsync("Recht Prüfung");
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         (await DeleteAsync(site, customer, customer.CustomerNumber)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await site.PostAsync(new Uri($"/api/v1/contacts/{customer.Id}/archive", UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await site.GetAsync(new Uri($"/api/v1/contacts/{customer.Id}/references", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);

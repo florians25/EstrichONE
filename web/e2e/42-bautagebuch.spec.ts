@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
+import { adminPassword, apiCall, fieldLeadRole, openSection, signIn, toast } from './helpers';
 import { fetchPdfText } from './pdfText';
 
 // Tagesbericht für die Baustelle: drei Texte (gemacht, noch zu tun, Anmerkungen) mit Fotos, darunter höchstens drei Kurzfragen aus den
@@ -45,7 +45,7 @@ test('Stammdaten: Kurzfragen im Tagesbericht (höchstens drei) und eigene Felder
 test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun in der Bauakte', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   const user = await apiCall<{ user: { id: string } }>(page, 'POST', '/api/v1/users', { displayName: 'Bernd Tagebuch', userName: 'b.tagebuch', roleIds: [site.id] });
   expect(user.status).toBe(201);
   ids.worker = user.json.user.id;

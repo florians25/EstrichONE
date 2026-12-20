@@ -108,7 +108,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task WithoutConfiguration_EverythingWorksAsBefore()
     {
-        var (worker, workerId) = await UserAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await UserAsync("baustelle", TestRoles.FieldLeadId);
         var status = (await worker.GetFromJsonAsync<TeamsStatusResponse>("/api/v1/teams/status", TestJson.Options, Ct))!;
         status.ChatMode.ShouldBe(TeamsChatMode.EstrichOne);
         status.Available.ShouldBeFalse();
@@ -209,8 +209,8 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task UserMapping_AutomaticByEmail_ManualCorrectionKept()
     {
         await ConfigureAsync();
-        var (_, anna) = await UserAsync("anna", StandardRoles.SiteWorkerId, "aad-anna");
-        var (_, bernd) = await UserAsync("bernd", StandardRoles.SiteWorkerId);
+        var (_, anna) = await UserAsync("anna", TestRoles.FieldLeadId, "aad-anna");
+        var (_, bernd) = await UserAsync("bernd", TestRoles.FieldLeadId);
         _graph.Users["b.mueller@firma.de"] = ("aad-bernd", "Bernd Müller");
 
         using var match = await _admin.PostAsync(new Uri("/api/v1/settings/integrations/teams/users/match", UriKind.Relative), null, Ct);
@@ -238,7 +238,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Channel_CreatedDespiteThrottling_TeamMembersAdded_DeepLinks()
     {
         await ConfigureAsync();
-        var (worker, workerId) = await UserAsync("anna", StandardRoles.SiteWorkerId, "aad-anna");
+        var (worker, workerId) = await UserAsync("anna", TestRoles.FieldLeadId, "aad-anna");
         using (await _admin.PostAsync(new Uri("/api/v1/settings/integrations/teams/users/match", UriKind.Relative), null, Ct))
         {
         }
@@ -277,10 +277,10 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task GroupChat_MembersFollowTeam_OnlyOwnAdditionsRemoved()
     {
         await ConfigureAsync(defaultLinkKind: "groupChat");
-        var (_, anna) = await UserAsync("anna", StandardRoles.SiteWorkerId, "aad-anna");
-        var (_, bernd) = await UserAsync("bernd", StandardRoles.SiteWorkerId, "aad-bernd");
-        var (_, carla) = await UserAsync("carla", StandardRoles.SiteWorkerId, "aad-carla");
-        var (_, dora) = await UserAsync("dora", StandardRoles.SiteWorkerId, "aad-dora");
+        var (_, anna) = await UserAsync("anna", TestRoles.FieldLeadId, "aad-anna");
+        var (_, bernd) = await UserAsync("bernd", TestRoles.FieldLeadId, "aad-bernd");
+        var (_, carla) = await UserAsync("carla", TestRoles.FieldLeadId, "aad-carla");
+        var (_, dora) = await UserAsync("dora", TestRoles.FieldLeadId, "aad-dora");
         using (await _admin.PostAsync(new Uri("/api/v1/settings/integrations/teams/users/match", UriKind.Relative), null, Ct))
         {
         }
@@ -326,7 +326,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task ExistingConversation_LinkedByUrl_UnlinkKeepsItInTeams()
     {
-        var (_, anna) = await UserAsync("anna", StandardRoles.SiteWorkerId);
+        var (_, anna) = await UserAsync("anna", TestRoles.FieldLeadId);
         var bauakte = await BauakteAsync("Altbau Link", anna);
 
         // Ohne App-Registrierung: Verknüpfen per Link geht trotzdem (nur „In Teams öffnen“).
@@ -355,7 +355,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var hook = $"{_graph.Url}/webhook/baustellen";
         await ConfigureAsync(postVia: "webhook", webhookUrl: hook);
-        var (_, anna) = await UserAsync("anna", StandardRoles.SiteWorkerId, "aad-anna");
+        var (_, anna) = await UserAsync("anna", TestRoles.FieldLeadId, "aad-anna");
         var bauakte = await BauakteAsync("EFH Karte", anna);
 
         using (var test = await _admin.PostAsJsonAsync("/api/v1/settings/integrations/teams/webhook/test", new { }, Ct))
@@ -402,7 +402,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
             row.ProtectedSenderToken.ShouldNotContain("refresh-1");
         }
 
-        var (_, bernd) = await UserAsync("bernd", StandardRoles.SiteWorkerId, "aad-bernd");
+        var (_, bernd) = await UserAsync("bernd", TestRoles.FieldLeadId, "aad-bernd");
         using (await _admin.PostAsync(new Uri("/api/v1/settings/integrations/teams/users/match", UriKind.Relative), null, Ct))
         {
         }
@@ -429,7 +429,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task FilesViaTeams_DefaultOff_UploadRejectedClearly_TeamsTargetInStatusAndConversation()
     {
         var (office, officeId) = await UserAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await UserAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await UserAsync("baustelle", TestRoles.FieldLeadId);
         using (var enable = await office.PutAsJsonAsync("/api/v1/chat/admin/settings", new { enabled = true, retentionDays = 90 }, Ct))
         {
             enable.EnsureSuccessStatusCode();
@@ -503,7 +503,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task TeamsMode_ChatBecomesReadOnlyArchive_ExportStillWorks()
     {
         var (office, officeId) = await UserAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await UserAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await UserAsync("baustelle", TestRoles.FieldLeadId);
         using (var enable = await office.PutAsJsonAsync("/api/v1/chat/admin/settings", new { enabled = true, retentionDays = 90 }, Ct))
         {
             enable.EnsureSuccessStatusCode();
@@ -584,7 +584,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
         await using var factory = await ApiFactory.CreateMigratedAsync(postgres, settings);
         using var admin = await factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         await SaveAsync(admin, new { chatMode = "both", tenantId = Tenant, clientId = Client, authKind = "secret", clientSecret = FakeGraphServer.Secret });
-        await factory.CreateUserAsync("dora", roleIds: StandardRoles.SiteWorkerId);
+        await factory.CreateUserAsync("dora", roleIds: TestRoles.FieldLeadId);
         _graph.Slow["/v1.0/"] = TimeSpan.FromSeconds(60);
 
         var watch = Stopwatch.StartNew();
@@ -614,7 +614,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
         await ConfigureAsync();
         for (var i = 0; i < 25; i++)
         {
-            await _factory.CreateUserAsync($"nutzer{i}", roleIds: StandardRoles.SiteWorkerId);
+            await _factory.CreateUserAsync($"nutzer{i}", roleIds: TestRoles.FieldLeadId);
             _graph.Users[$"nutzer{i}@example.org"] = ($"aad-{i}", $"Nutzer {i}");
         }
 
@@ -636,7 +636,7 @@ public sealed class TeamsTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task MicrosoftErrors_NeverBadGateway_UnexpectedAnswersReadable()
     {
         await ConfigureAsync();
-        var (_, anna) = await UserAsync("anna", StandardRoles.SiteWorkerId, "aad-anna");
+        var (_, anna) = await UserAsync("anna", TestRoles.FieldLeadId, "aad-anna");
 
         // Fehlende Berechtigung: 424 mit Grund – nie 502/504 (Cloudflare ersetzt solche Antworten durch eine eigene Fehlerseite).
         _graph.Forbidden.Add("/v1.0/users");

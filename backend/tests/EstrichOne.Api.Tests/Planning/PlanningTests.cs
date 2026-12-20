@@ -35,7 +35,7 @@ public sealed class PlanningTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task PlanPdf_ForWeekAndDay_ByCrewsOrPeople()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var crewId = Guid.CreateVersion7();
         await PutAsync<CrewResponse>(office, $"/api/v1/planning/crews/{crewId}", new { name = "Kolonne Nord", leaderUserId = lukas.Id, memberUserIds = Array.Empty<Guid>() });
         var halle = await BauakteAsync(office, "Halle Nord");
@@ -63,8 +63,8 @@ public sealed class PlanningTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task WeekPlan_WarnsAboutDoubleBookingAndAbsence_AndWorkerSeesOwnAssignments()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         var crewId = Guid.CreateVersion7();
         var crew = await PutAsync<CrewResponse>(office, $"/api/v1/planning/crews/{crewId}", new
         {
@@ -131,7 +131,7 @@ public sealed class PlanningTests(PostgresFixture postgres) : IAsyncLifetime
         using var tooLong = await office.GetAsync(new Uri("/api/v1/planning/range?from=2026-01-01&to=2026-12-31", UriKind.Relative), Ct);
         using var backwards = await office.PutAsJsonAsync($"/api/v1/planning/absences/{Guid.CreateVersion7()}", new
         {
-            userId = (await _factory.CreateUserAsync("x", roleIds: StandardRoles.SiteWorkerId)).Id, from = "2026-11-05", to = "2026-11-01", kind = "sick",
+            userId = (await _factory.CreateUserAsync("x", roleIds: TestRoles.FieldLeadId)).Id, from = "2026-11-05", to = "2026-11-01", kind = "sick",
         }, Ct);
 
         noPeople.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
