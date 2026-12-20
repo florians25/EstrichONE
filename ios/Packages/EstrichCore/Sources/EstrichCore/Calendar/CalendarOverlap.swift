@@ -6,7 +6,7 @@ import Foundation
 /// gleichzeitig beginnen (weniger als `titleMinutes` auseinander), würden sich die Titel verdecken und stehen deshalb
 /// nebeneinander in einer Reihe.
 ///
-/// Jede Kachel trägt Text: keine ist schmaler als `minimumWidth` (Einzug wird begrenzt), keine kürzer als eine Textzeile
+/// Jede Kachel trägt Text: keine ist schmaler als `minimumWidth` (Einzug höchstens ein Viertel der Breite), keine kürzer als eine Textzeile
 /// (`CalendarDayLayout.minimumMinutes`). Passen in einer Reihe nicht alle Termine in Mindestbreite nebeneinander, fasst
 /// die letzte Kachel der Reihe die übrigen mit Text zusammen („+3“). `z` ist die Zeichenreihenfolge (größer liegt oben).
 public enum CalendarOverlap {
@@ -45,6 +45,13 @@ public enum CalendarOverlap {
     public static func indent(width: Double) -> Double {
         guard width.isFinite, width > 0 else { return 0 }
         return max(8, min(24, width * 0.125))
+    }
+
+    /// Größter Einzug: ein Viertel der Breite, damit auch tief gestapelte Kacheln in schmalen Spalten (Woche) breit
+    /// genug für ihren Titel bleiben; nie mehr, als die Mindestbreite zulässt.
+    public static func maximumIndent(total: Double, minimum: Double) -> Double {
+        guard total.isFinite, total > 0 else { return 0 }
+        return max(0, min(total * 0.25, total - max(0, minimum)))
     }
 
     private struct Item {
@@ -116,8 +123,9 @@ public enum CalendarOverlap {
             }
             let row: Row
             if let parent = active.last {
-                // Darüberlegen: eine Ebene eingerückt, aber nie schmaler als die Mindestbreite.
-                row = Row(base: min(parent.base + step, max(0, total - minimum)), depth: parent.depth + 1, start: item.start)
+                // Darüberlegen: eine Ebene eingerückt, höchstens bis zu einem Viertel der Breite und nie schmaler als die
+                // Mindestbreite (die Titelzeile der unteren bleibt ohnehin frei, weil die obere später beginnt).
+                row = Row(base: min(parent.base + step, maximumIndent(total: total, minimum: minimum)), depth: parent.depth + 1, start: item.start)
             } else {
                 row = Row(base: 0, depth: 0, start: item.start)
             }

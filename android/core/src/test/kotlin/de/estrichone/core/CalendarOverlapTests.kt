@@ -108,13 +108,18 @@ class CalendarOverlapTests {
     }
 
     @Test
-    fun `Viele Ebenen, Einzug endet an der Mindestbreite`() {
+    fun `Viele Ebenen, Einzug endet bei einem Viertel der Breite bzw an der Mindestbreite`() {
         val spans = (0 until 10).map { span("e$it", String.format("%02d:%02d", 8 + it / 2, (it % 2) * 30), "20:00") }
         val tiles = CalendarOverlap.layoutSpans(spans, 100f, 40f, 22)
         check(tiles, 100f, 40f, 22)
         assertEquals(10, tiles.size)
-        assertEquals(60f, tiles.maxOf { it.leading })
+        assertEquals(25f, tiles.maxOf { it.leading })
+        assertEquals(75f, tiles.minOf { it.width })
         assertEquals((0 until 10).toList(), tiles.map { it.depth })
+        // Schmale Spalte: die Mindestbreite begrenzt stärker als das Viertel.
+        assertEquals(10f, CalendarOverlap.maximumIndent(50f, 40f))
+        assertEquals(25f, CalendarOverlap.maximumIndent(100f, 40f))
+        assertEquals(0f, CalendarOverlap.maximumIndent(Float.NaN, 40f))
     }
 
     @Test
