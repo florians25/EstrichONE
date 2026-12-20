@@ -899,6 +899,8 @@ li[data-dot] { display: flex; align-items: center; }
 .eoTodayFree { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; border-top: 1px solid var(--sapList_BorderColor); }
 .eoTodayMine .eoAssignSite.sapMTitle { font-size: var(--sapFontLargeSize); }
 .eoPrintOnly { display: none !important; }
+.eoAbsencePrint { display: none !important; }
+@media print { .eoAbsencePrint { display: inline-block !important; } }
 @media (max-width: 600px) {
 	.eoDayNav .eoDayPicker { width: 9rem !important; }
 }

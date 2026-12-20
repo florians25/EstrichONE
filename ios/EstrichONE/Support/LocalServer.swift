@@ -339,6 +339,14 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         case "/api/v1/planning/staffing/copy" where demo != nil:
             let (status, result) = planning.copyStaffing(body)
             return json(status, result)
+        case "/api/v1/planning/areas" where demo != nil:
+            return json(200, planning.areaList())
+        case "/api/v1/planning/internal" where demo != nil && method == "POST":
+            let (status, result) = planning.planInternal(body)
+            return json(status, result)
+        case let internalPath where demo != nil && internalPath.hasPrefix("/api/v1/planning/internal/"):
+            let (status, result) = planning.saveInternal(String(internalPath.dropFirst("/api/v1/planning/internal/".count)), method == "DELETE" ? nil : body)
+            return status == 204 ? (204, "") : json(status, result)
         case "/api/v1/planning/batch" where demo != nil:
             let (status, result) = planning.batch(body)
             return json(status, result)

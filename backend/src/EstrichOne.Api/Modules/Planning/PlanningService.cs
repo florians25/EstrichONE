@@ -52,9 +52,11 @@ public sealed record AbsenceView(Guid Id, Guid UserId, string UserName, DateOnly
 }
 
 /// <param name="Appointments">Termine aus den Kalendern mit Teilnehmern oder Kolonnen (Termine ohne Bauvorhaben im Plan).</param>
+/// <param name="Internal">Einplanungen auf interne Bereiche (z. B. VERW), ohne Bauakte.</param>
 public sealed record PlanningRange(
     DateOnly From, DateOnly To, IReadOnlyList<AssignmentView> Assignments, IReadOnlyList<AbsenceView> Absences,
-    IReadOnlyList<CalendarOccurrence>? Appointments = null, IReadOnlyList<Holiday>? Holidays = null);
+    IReadOnlyList<CalendarOccurrence>? Appointments = null, IReadOnlyList<Holiday>? Holidays = null,
+    IReadOnlyList<InternalAssignmentView>? Internal = null);
 
 /// <summary>Einsätze lesen und auf Konflikte prüfen (Doppelbelegung von Personen und Geräten, Abwesenheiten).</summary>
 public sealed class PlanningService(EstrichOneDbContext db, CalendarService calendar, HrService hr, ISystemSettings systemSettings)
@@ -88,10 +90,14 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         IReadOnlyList<Guid> ResourcesOf(Assignment a) => a.CrewId is { } c && rosters.TryGetValue((c, a.Day), out var r)
             ? a.ResourceIds.Union(r.ResourceIds).ToList() : a.ResourceIds;
 
+        var allInternal = await db.Set<InternalAssignment>().AsNoTracking().Where(a => a.Day >= from && a.Day <= to).ToListAsync(cancellationToken);
+        var internals = allInternal;
+        var areas = await db.Set<InternalArea>().AsNoTracking().ToDictionaryAsync(a => a.Id, cancellationToken);
         if (onlyForUser is { } userId)
         {
             assignments = assignments.Where(a => PeopleOf(a).Contains(userId)).ToList();
             absences = absences.Where(a => a.UserId == userId).ToList();
+            internals = internals.Where(a => a.UserIds.Contains(userId)).ToList();
         }
 
         // Termine der Beteiligten (für Konflikte alle, angezeigt nur die sichtbaren mit Teilnehmern/Kolonnen).
@@ -113,7 +119,7 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         var types = await hr.TypesAsync(cancellationToken);
         var holidays = Enumerable.Range(from.Year, to.Year - from.Year + 1).SelectMany(y => GermanHolidays.For(y, settings.State))
             .Where(h => h.Date >= from && h.Date <= to).ToList();
-        var userIds = assignments.SelectMany(PeopleOf).Concat(absences.Select(a => a.UserId)).Distinct().ToList();
+        var userIds = assignments.SelectMany(PeopleOf).Concat(absences.Select(a => a.UserId)).Concat(internals.SelectMany(a => a.UserIds)).Distinct().ToList();
         var users = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
         var resourceIds = assignments.SelectMany(ResourcesOf).Distinct().ToList();
         var resources = await db.Set<Resource>().AsNoTracking().Where(r => resourceIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, cancellationToken);
@@ -160,6 +166,13 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
                     warnings.Add(text);
                     conflicts.Add(new StaffingConflict(person, "double", text, twice.Id));
                 }
+                else if (allInternal.FirstOrDefault(other => other.Day == a.Day && other.UserIds.Contains(person) && SpansOverlap(other.Span(), (spanFrom, spanTo)))
+                    is { } office)
+                {
+                    var text = $"{Name(person)} ist zur selben Zeit für {AreaCode(office.AreaId)} eingeplant.";
+                    warnings.Add(text);
+                    conflicts.Add(new StaffingConflict(person, "double", text));
+                }
 
                 if (allAbsences.FirstOrDefault(abs => abs.UserId == person && abs.Covers(a.Day)) is { } absence)
                 {
@@ -200,9 +213,66 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
                 bauakte?.Phase, conflicts);
         }).ToList();
 
+        // Interne Bereiche: Konflikte mit Einsätzen, anderen Bereichen, Abwesenheiten und Terminen wie bei Baustellen.
+        var internalViews = internals.OrderBy(i => i.Day).ThenBy(i => i.StartTime ?? TimeOnly.MinValue).ThenBy(i => areas.GetValueOrDefault(i.AreaId)?.SortOrder ?? 0)
+            .Select(i =>
+            {
+                var warnings = new List<string>();
+                var conflicts = new List<StaffingConflict>();
+                var span = i.Span();
+                var dayStart = i.Day.ToDateTime(span.From);
+                var dayEnd = span.To == TimeOnly.MaxValue ? i.Day.AddDays(1).ToDateTime(TimeOnly.MinValue) : i.Day.ToDateTime(span.To);
+                foreach (var person in i.UserIds)
+                {
+                    if (allOfDays.FirstOrDefault(other => other.Day == i.Day && PeopleOf(other).Contains(person) && SpansOverlap(other.Span(), span)) is { } job)
+                    {
+                        var site = bauakten.GetValueOrDefault(job.BauakteId)?.Title;
+                        var text = site is null
+                            ? $"{Name(person)} ist zur selben Zeit auf einer Baustelle eingeplant."
+                            : $"{Name(person)} ist zur selben Zeit auf der Baustelle „{site}“ eingeplant.";
+                        warnings.Add(text);
+                        conflicts.Add(new StaffingConflict(person, "double", text, job.Id));
+                    }
+                    else if (allInternal.FirstOrDefault(other => other.Id != i.Id && other.Day == i.Day && other.UserIds.Contains(person)
+                        && SpansOverlap(other.Span(), span)) is { } twice)
+                    {
+                        var text = $"{Name(person)} ist zur selben Zeit für {AreaCode(twice.AreaId)} eingeplant.";
+                        warnings.Add(text);
+                        conflicts.Add(new StaffingConflict(person, "double", text));
+                    }
+
+                    if (allAbsences.FirstOrDefault(abs => abs.UserId == person && abs.Covers(i.Day)) is { } absence)
+                    {
+                        var half = (i.Day == absence.From && absence.HalfDayStart) || (i.Day == absence.To && absence.HalfDayEnd);
+                        var text = $"{Name(person)} ist {AbsenceNames[seen.Kind(absence.UserId, absence.Kind)]}{(half ? " (halber Tag)" : string.Empty)}.";
+                        warnings.Add(text);
+                        conflicts.Add(new StaffingConflict(person, "absence", text));
+                    }
+
+                    if (busy.FirstOrDefault(o => o.Start < dayEnd && dayStart < o.End && o.People.Any(p => p.Id == person)) is { } appointment)
+                    {
+                        var text = appointment.CalendarId == Guid.Empty
+                            ? $"{Name(person)} hat zur selben Zeit einen privaten Termin."
+                            : $"{Name(person)} hat zur selben Zeit den Termin „{appointment.Title}“.";
+                        warnings.Add(text);
+                        conflicts.Add(new StaffingConflict(person, "appointment", text));
+                    }
+                }
+
+                var area = areas.GetValueOrDefault(i.AreaId);
+                return new InternalAssignmentView(i.Id, i.AreaId, area?.Code ?? "INTERN", area?.Name ?? "Interner Bereich", area?.Color, i.Day, i.StartTime, i.EndTime,
+                    i.UserIds.Select(id => new PersonRef(id, Name(id))).OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList(), i.Notes,
+                    warnings.Distinct().ToList(), conflicts, i.Version);
+            }).ToList();
+
         return new PlanningRange(from, to, views,
-            absences.OrderBy(a => a.From).Select(a => AbsenceView.Of(a, Name(a.UserId), seen, types)).ToList(), shown, holidays);
+            absences.OrderBy(a => a.From).Select(a => AbsenceView.Of(a, Name(a.UserId), seen, types)).ToList(), shown, holidays, internalViews);
+
+        string AreaCode(Guid areaId) => areas.GetValueOrDefault(areaId)?.Code ?? "einen internen Bereich";
     }
+
+    /// <summary>Zwei Zeiträume eines Tages überschneiden sich.</summary>
+    internal static bool SpansOverlap((TimeOnly From, TimeOnly To) a, (TimeOnly From, TimeOnly To) b) => a.From < b.To && b.From < a.To;
 
     public static bool TryParseDay(string? value, out DateOnly day) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);

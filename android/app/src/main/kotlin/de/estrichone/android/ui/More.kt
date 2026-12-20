@@ -634,17 +634,26 @@ fun WeekScreen() {
             if (plan == null) item { LoadView(Load.Loading) {} }
             (0L..6L).map { today.plusDays(it) }.forEach { day ->
                 val jobs = plan?.assignments?.filter { it.day == day.toString() }.orEmpty()
+                val internal = plan?.internalOn(day.toString()).orEmpty()
                 val absent = plan?.absences?.filter { it.userId == session.user.id && it.from <= day.toString() && it.to >= day.toString() }.orEmpty()
                 item { GroupLabel("${Dates.weekdayName(day)}, ${Dates.dayMonth(day)}${if (day == today) ", Heute" else ""}") }
                 item {
                     SectionCard {
                         when {
                             absent.isNotEmpty() -> RowItem("Abwesend", icon = Icons.Outlined.CalendarMonth, subtitle = absent.first().note ?: absent.first().kind)
-                            jobs.isEmpty() -> RowItem("Nichts eingeplant", icon = Icons.Outlined.CalendarMonth, iconTint = tones.textTertiary, iconBackground = tones.fill)
-                            else -> jobs.forEachIndexed { i, job ->
-                                if (i > 0) RowDivider()
-                                RowItem(job.bauakteTitle, icon = Icons.Filled.Apartment, subtitle = "${job.time}, ${job.activity}${job.crewName?.let { ", $it" } ?: ""}",
-                                    showChevron = true, onClick = { nav.push(Route.Bauakte(job.bauakteId)) })
+                            jobs.isEmpty() && internal.isEmpty() ->
+                                RowItem("Nichts eingeplant", icon = Icons.Outlined.CalendarMonth, iconTint = tones.textTertiary, iconBackground = tones.fill)
+                            else -> {
+                                jobs.forEachIndexed { i, job ->
+                                    if (i > 0) RowDivider()
+                                    RowItem(job.bauakteTitle, icon = Icons.Filled.Apartment, subtitle = "${job.time}, ${job.activity}${job.crewName?.let { ", $it" } ?: ""}",
+                                        showChevron = true, onClick = { nav.push(Route.Bauakte(job.bauakteId)) })
+                                }
+                                // Interne Bereiche (z. B. VERW): ohne Bauakte, daher ohne Pfeil und ohne Route.
+                                internal.forEachIndexed { i, slot ->
+                                    if (i > 0 || jobs.isNotEmpty()) RowDivider()
+                                    RowItem(slot.label, icon = Icons.Outlined.CalendarMonth, subtitle = "Interner Bereich, ${slot.timeText}")
+                                }
                             }
                         }
                     }

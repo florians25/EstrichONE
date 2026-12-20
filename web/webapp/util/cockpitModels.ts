@@ -31,6 +31,24 @@ export interface CockpitCrew {
 export interface CockpitBoard {
 	from: string; to: string; days: CockpitDay[]; crews: CockpitCrew[]; assignments: PlanAssignment[]; absences: AbsenceView[];
 	appointments: CalendarOccurrence[]; canPlan: boolean;
+	/** Einplanungen auf interne Bereiche (z. B. VERW). */
+	internal?: InternalEntry[] | null;
+	/** Aktive interne Bereiche (Zeilen unter den Kolonnen). */
+	areas?: PlanArea[] | null;
+}
+
+/** Interner Planbereich (Stammdaten), z. B. VERW Verwaltung. */
+export interface PlanArea { id: string; code: string; name: string; color: string | null; isActive: boolean; sortOrder: number; version: number }
+
+/** Einplanung auf einen internen Bereich an einem Tag (ohne Uhrzeit: ganztägig). */
+export interface InternalEntry {
+	id: string; areaId: string; areaCode: string; areaName: string; areaColor: string | null; day: string; startTime: string | null; endTime: string | null;
+	people: PersonRef[]; notes: string | null; warnings: string[]; conflicts: StaffingConflict[]; version: number;
+}
+
+/** Speicherbare Form einer Einplanung auf einen internen Bereich. */
+export function toSaveInternal(e: InternalEntry, people: string[] = e.people.map((p) => p.id)): Record<string, unknown> {
+	return { areaId: e.areaId, day: e.day, startTime: e.startTime, endTime: e.endTime, userIds: people, notes: e.notes };
 }
 
 export interface DayPlanStop {
@@ -45,7 +63,7 @@ export interface DayPlanCrew {
 }
 export interface DayPlan {
 	day: string; holiday: string | null; release: PlanReleaseInfo | null; canPlan: boolean; myCrewIds: string[]; crews: DayPlanCrew[];
-	withoutCrew: DayPlanStop[]; absent: CockpitMember[]; free: PersonRef[];
+	withoutCrew: DayPlanStop[]; absent: CockpitMember[]; free: PersonRef[]; internal?: InternalEntry[] | null;
 }
 
 /**
@@ -82,12 +100,13 @@ export function withPerson(ids: string[], id: string, present: boolean): string[
 export interface PersonDay { id: string; name: string; state: "absent" | "busy" | "free"; text: string }
 
 export function personDay(person: { id: string; name: string }, day: string, absences: AbsenceView[], assignments: PlanAssignment[],
-	absenceText: (a: AbsenceView) => string): PersonDay {
+	absenceText: (a: AbsenceView) => string, internal: InternalEntry[] = []): PersonDay {
 	const absence = absences.find((a) => a.userId === person.id && a.from <= day && day <= a.to);
 	if (absence) return { ...person, state: "absent", text: absenceText(absence) };
 	const sites = assignments.filter((a) => a.day === day && a.people.some((p) => p.id === person.id));
-	if (sites.length) {
-		const names = [...new Set(sites.map((a) => a.crewName ?? a.bauakteTitle))];
+	const areas = internal.filter((i) => i.day === day && i.people.some((p) => p.id === person.id));
+	if (sites.length || areas.length) {
+		const names = [...new Set([...sites.map((a) => a.crewName ?? a.bauakteTitle), ...areas.map((i) => i.areaCode)])];
 		return { ...person, state: "busy", text: `eingeteilt: ${names.join(", ")}` };
 	}
 	return { ...person, state: "free", text: "frei" };

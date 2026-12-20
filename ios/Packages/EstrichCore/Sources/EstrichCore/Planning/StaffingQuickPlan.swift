@@ -57,8 +57,9 @@ public enum StaffingQuickPlan {
         }
     }
 
-    /// Hinweise zu den gewählten Personen am Tag: abwesend, Termin oder schon bei einer anderen Baustelle.
-    public static func hints(for people: [StaffingDay.Person], bauakteId: UUID, in staffing: StaffingDay) -> [String] {
+    /// Hinweise zu den gewählten Personen am Tag: abwesend, Termin, schon bei einer anderen Baustelle oder auf einem
+    /// internen Bereich (z. B. VERW). Ziel ist eine Baustelle (`bauakteId`) oder ein interner Bereich (`areaId`).
+    public static func hints(for people: [StaffingDay.Person], bauakteId: UUID?, areaId: UUID? = nil, in staffing: StaffingDay) -> [String] {
         people.flatMap { person -> [String] in
             var list: [String] = []
             if let absent = staffing.absent.first(where: { $0.id == person.id }) {
@@ -67,8 +68,21 @@ public enum StaffingQuickPlan {
             for other in staffing.jobs where other.bauakteId != bauakteId && other.contains(person.id) {
                 list.append(DailyStaffing.doubleText(person.name, other))
             }
+            for slot in staffing.internalSlots where slot.areaId != areaId && slot.contains(person.id) {
+                list.append(internalText(person.name, slot))
+            }
             return list
         }
+    }
+
+    /// „Max Huber ist für VERW eingeplant (ganztags).“
+    public static func internalText(_ name: String, _ slot: InternalSlot) -> String {
+        "\(name) ist für \(slot.areaCode) eingeplant (\(slot.timeText))."
+    }
+
+    /// Bestätigung für einen internen Bereich: „2 Personen auf VERW eingeplant“, „Max Huber für 3 Tage auf VERW eingeplant“.
+    public static func internalConfirmation(people: [StaffingDay.Person], area: String, days: Int) -> String {
+        "\(peopleText(people))\(days > 1 ? " für \(days) Tage" : "") auf \(area) eingeplant"
     }
 
     /// Bestätigung: „2 Personen für 3 Tage eingeplant“, „Max Huber eingeplant“.

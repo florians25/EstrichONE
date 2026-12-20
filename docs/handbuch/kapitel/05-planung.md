@@ -52,6 +52,46 @@ Im Vorrat schaltet **Personen** auf die Liste der Mitarbeiter um. Für den gewä
 - Doppelt eingeteilte Personen (zwei Kolonnen zur gleichen Zeit) und Abwesenheiten erscheinen als Konflikt, Einsätze ohne
   Besetzung mit dem Hinweis „Noch niemand eingeteilt“.
 
+### Personen wieder entplanen
+
+Eingeteilte Personen stehen in der Tageszelle der Kolonne (bzw. im internen Bereich) als kleines Namensschild. Sie nehmen
+eine Person mit einem Handgriff wieder heraus:
+
+- **x** am Namensschild anklicken,
+- das Namensschild markieren (Tab oder Klick) und **Entf** drücken,
+- Rechtsklick auf das Namensschild und **Entplanen** wählen (im Menü eines Einsatzes unter **Person entplanen**),
+- oder das Namensschild zurück in die Liste **Personen** ziehen. Ziehen Sie es auf eine andere Kolonne, einen anderen
+  Tag oder einen internen Bereich, wird die Person in einem Schritt umgesetzt.
+
+Es gibt keine Rückfrage: Unten bzw. oben rechts erscheint die Meldung „… entplant“ mit **Rückgängig** (einige Sekunden
+lang, außerdem **Strg+Z**). Das Entplanen gilt für den einen Tag. Ist die Person an mehreren Tagen hintereinander auf
+derselben Baustelle bzw. im selben Bereich eingeplant, fragt EstrichONE kurz **Nur dieser Tag** (Standard) oder
+**Ganzer Einsatz**. Die letzte Person eines Einsatzes ohne Kolonne lässt sich nicht entplanen; entfernen Sie dann den
+Einsatz. Personenzahl, Auslastung und Konflikte werden sofort neu berechnet. War der Tag freigegeben, erhält die Person
+mit der nächsten Freigabe die Benachrichtigung **Nicht mehr eingeplant**.
+
+![Person entplanen mit Rückgängig](bilder/cockpit-entplanen.png "Person per x entplant, Meldung mit Rückgängig (erfundene Beispieldaten)")
+
+### Interne Bereiche (Bürozeit, Lager, Schulung)
+
+Unter den Kolonnen stehen die **internen Bereiche** als eigene Zeilen, ab Werk **VERW Verwaltung**; weitere wie LAGER,
+WERKST oder SCHULUNG legen Sie in den Stammdaten an (Kapitel 9). Darauf planen Sie Personen ohne Baustelle, z. B. die
+Bürozeit:
+
+- Person aus der Liste **Personen** auf die Zeile **VERW** am gewünschten Tag ziehen: ganztägig an diesem Tag.
+- **+ Person** in der Zelle bzw. **Intern einplanen** in der Werkzeugleiste öffnet den Dialog: Bereich, mehrere Personen,
+  Tag oder Zeitraum (von bis, ohne Wochenende, wenn es ausgeblendet ist), **Ganztägig** oder Uhrzeit von bis, Hinweis.
+- Ein Klick auf den Eintrag öffnet ihn zum Ändern oder **Entfernen**.
+
+Konflikte gelten wie bei Baustellen: Wer zur selben Zeit auf einer Baustelle und auf VERW steht, ist doppelt eingeplant;
+Abwesenheiten und Termine erscheinen als Hinweis. In der Personenliste gilt die Person als **eingeteilt: VERW**. Interne
+Einträge erscheinen im Wochenplan als eigene Zeile mit Kürzel und Zeit, in Plantafel und Tageseinteilung als eigene
+Karte bzw. Zeile, im Kalender als Eintrag der Ebene Baustellenplanung (ohne Bauakte und Route) und in den Apps unter
+Heute und Meine Woche. Stundenzettel übernehmen nur Baustelleneinsätze; interne Zeiten tragen Mitarbeitende dort bei
+Bedarf selbst ein.
+
+![Planungs-Cockpit mit VERW](bilder/planung-web-verw.png "Interner Bereich VERW im Planungs-Cockpit (erfundene Beispieldaten)")
+
 ### Planen mit der Maus
 
 | Aktion | Wirkung |
@@ -126,17 +166,20 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben
   Feiertage sind grau hinterlegt und tragen ihren Namen im Kopf. Mehrere Wochen (Arbeitsplan) stehen untereinander, je
   Woche mit Überschrift „KW“.
 - Jede **Karte** zeigt Uhrzeit und Bauvorhaben-Nummer, den Namen der Baustelle, den Ort, die Art mit Kürzel und die
-  Tätigkeit sowie die **Tagesbesetzung** als Personenkürzel (z. B. „AA BB CE“), darunter die Geräte und kursiv kurz die
+  Tätigkeit sowie die **Tagesbesetzung** als Personenkürzel (z. B. „AA BB CE“), darunter die Geräte und kurz die
   Baustellenbedingungen (z. B. „kein Sattelzug, Wasser ja, Strom nein“). Der farbige Balken
   links zeigt die Art (z. B. EST Estrich, CM CM-Messung, ABN Abnahme). Eine Kolonne ohne Einsatz, aber mit eingeteilten
-  Personen, zeigt eine graue Karte **VB Vorbesetzung**.
+  Personen, zeigt eine graue Karte **VB Vorbesetzung**. Interne Bereiche (z. B. **VERW Verwaltung**) stehen nach
+  Kolonnen als eigene Zeile, nach Mitarbeitern als Karte mit dem Kürzel des Bereichs.
 - Ein rotes **!** weist auf einen Konflikt hin (Doppelbelegung, Abwesenheit, Termin oder noch niemand eingeteilt). Lange
   Angaben werden mit „…“ gekürzt, nie abgeschnitten; passen nicht alle Karten in eine Zeile, steht dort **+n weitere**.
   Der Arbeitsplan eines einzelnen Tages zeigt die Einsätze ausführlich mit Adresse, allen Baustellenbedingungen (Zugang
   zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand), Besetzung mit vollen Namen, Geräten, Hinweisen und
   Konflikttexten.
-- **Abwesenheiten** stehen nach Kolonnen in der Fußzeile **Abwesend** je Tag (z. B. „C. Eiche U“), nach Mitarbeitern
-  direkt in der Zeile der Person (grau hinterlegt, z. B. „Urlaub“). Krankheit erscheint in der Planung nur als „abwesend“.
+- **Abwesenheiten** stehen nach Kolonnen in der Fußzeile **Abwesend** je Tag (z. B. „C. Eiche A“), nach Mitarbeitern
+  direkt in der Zeile der Person (grau hinterlegt, „Abwesend“). Gedruckte Pläne hängen aus: Sie nennen nie den Grund
+  (Urlaub, Krankheit, Schule, Gleitzeit), auch nicht als Kürzel oder Farbe, sondern nur neutral **Abwesend**. Alle
+  Planausdrucke kommen ohne Kursivschrift und ohne gestrichelte Rahmen aus.
 - Der Kopf jeder Seite wiederholt die Tagesspalten; die laufende Kopfzeile ab Seite 2 nennt Titel, Zeitraum und
   **Stand** (Datum und Uhrzeit des Ausdrucks). Am Ende erklärt die **Legende** Farben, Zeichen, Abwesenheitskürzel und
   die Personenkürzel.
@@ -160,6 +203,8 @@ Beginn:
 | Personen | eingeteilte Personen untereinander, ohne Einteilung „nicht besetzt“ |
 | Was wird gemacht | Art und Tätigkeit, eine Notiz zum Einsatz gekürzt als „Hinweis“ |
 
+Interne Bereiche (z. B. VERW) stehen als eigene Zeile mit Kürzel, Bezeichnung, Zeit und Personen.
+
 Der Kopf nennt den Tag (grau hinterlegt), Erstellungsdatum, Ersteller und die Zahl der Einsätze und Personen.
 Baustellenbedingungen, Geräte und Konflikte stehen bewusst nicht in der Tageseinteilung, sondern im Arbeitsplan und in
 „Wer fährt wohin“.
@@ -180,9 +225,12 @@ Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schw
   Linien, die letzte Stundenlinie ist die rechte Kante.
 - Jeder **Einsatz** ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und Ende rechts. Mehrere
   Einsätze am Tag stehen nebeneinander, die Lücke dazwischen bleibt leer; überlappende Einsätze stehen in
-  einer weiteren Zeile. Ein Einsatz ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
-- **Abwesenheiten** erscheinen als hellgrauer Balken über das ganze Stundenraster mit **Abwesend**; die Art (z. B.
-  „Abwesend (Urlaub)“) steht nur im Druck für Berechtigte.
+  einer weiteren Zeile. Alle Kästchen haben einen dünnen, durchgezogenen Rahmen, nichts ist gestrichelt oder kursiv.
+  Ein Einsatz ohne Uhrzeit wird als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
+- **Interne Bereiche** (z. B. Bürozeit auf VERW) erscheinen als eigenes, leicht grau hinterlegtes Kästchen mit dem
+  Kürzel fett und der Bezeichnung, z. B. „07:00 **VERW** Verwaltung 15:30“; sie zählen wie Einsätze zu den Stunden.
+- **Abwesenheiten** erscheinen als hellgrauer Balken über das ganze Stundenraster mit **Abwesend**, für alle Arten
+  gleich und ohne Grund.
 - **Pause** (Spalte **Pa.**) wird automatisch nach § 4 Arbeitszeitgesetz berechnet: bei mehr als 6 bis 9 Stunden
   Arbeitszeit mindestens 0:30, bei mehr als 9 Stunden mindestens 0:45, bis 6 Stunden keine. Maßgeblich ist die
   Arbeitszeit nach Abzug der Pause, nicht die Anwesenheit: 06:00 bis 12:30 ergibt 0:30 Pause und 6:00 Stunden, 06:00

@@ -33,6 +33,14 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
 
     private data class ReleaseInfo(val at: Instant, val by: String, val note: String?)
 
+    private data class InternalEntry(val area: String, val day: String, val start: String?, val end: String?, val people: List<String>)
+
+    /** Interne Bereiche (Stammdaten): VERW für Bürozeit, LAGER. */
+    private val areas = listOf(
+        Triple("01a20000-0000-7000-8000-000000000001", "VERW", "Verwaltung") to "#5C6BC0", Triple(id(7002), "LAGER", "Lager") to "#8D6E63",
+    )
+    private val internalEntries = linkedMapOf<String, InternalEntry>()
+
     private val people = linkedMapOf(
         DemoData.USER_ID to DemoData.USER_NAME, id(4002) to "Lukas Brandl", id(4003) to "Anna Koller", id(4004) to "Tobias Lang",
         id(4005) to "Emre Kaya", id(4006) to "Jonas Wirth", id(4007) to "Felix Gruber", id(4008) to "Stefan Moser",
@@ -104,6 +112,12 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
             method == "POST" && p.size == 3 && p[0] == "days" && p[2] == "swap-crews" -> 200 to swapCrews(p[1], body)
             method == "POST" && p == listOf("releases") -> release(body)
             method == "POST" && p == listOf("staffing", "copy") -> copyStaffing(body)
+            method == "GET" && p == listOf("areas") -> 200 to areas.mapIndexed { index, (area, color) ->
+                mapOf("id" to area.first, "code" to area.second, "name" to area.third, "color" to color, "isActive" to true, "sortOrder" to index, "version" to 1)
+            }
+            method == "POST" && p == listOf("internal") -> planInternal(body)
+            method == "PUT" && p.size == 2 && p[0] == "internal" -> saveInternal(p[1], body)
+            method == "DELETE" && p.size == 2 && p[0] == "internal" -> { internalEntries.remove(p[1]); 204 to null }
             method == "DELETE" && p.size == 2 && p[0] == "releases" -> { releases.remove(p[1]); 204 to null }
             method == "POST" && p.size == 3 && p[0] == "assignments" && p[2] == "next-free-day" -> nextFreeDay(p[1].lowercase())
             else -> null
@@ -419,10 +433,11 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
                 "conflicts" to found, "change" to null, "isMine" to (DemoData.USER_ID in team), "version" to a.version,
             )
         }
-        val busy = jobs.flatMap { staff(it.value) }.toSet()
+        val busy = (jobs.flatMap { staff(it.value) } + internalEntries.values.filter { it.day == day }.flatMap { it.people }).toSet()
         val absent = people.keys.filter { absence(it, day) != null }.sortedBy { people[it] }
         val free = people.keys.filter { it !in busy && absence(it, day) == null }.sortedBy { people[it] }
         val overview = mapOf(
+            "internal" to internalEntries.filter { it.value.day == day }.mapNotNull { internalView(it.key) },
             "assignments" to items, "unstaffed" to items.count { (it["people"] as List<*>).isEmpty() },
             "withConflicts" to items.count { (it["conflicts"] as List<*>).isNotEmpty() },
             "absent" to absent.map { mapOf("id" to it, "name" to people[it], "absenceNote" to absence(it, day)) },
@@ -430,6 +445,42 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
         )
         return json("day" to day, "holiday" to null, "released" to (releases[day] != null), "myAbsence" to null, "mine" to emptyList<Any>(),
             "upcoming" to emptyList<Any>(), "overview" to overview, "canPlan" to true)
+    }
+
+    private fun internalView(id: String): Map<String, Any?>? {
+        val entry = internalEntries[id] ?: return null
+        val (area, color) = areas.firstOrNull { it.first.first == entry.area } ?: return null
+        return mapOf("id" to id, "areaId" to area.first, "areaCode" to area.second, "areaName" to area.third, "areaColor" to color, "day" to entry.day,
+            "startTime" to entry.start, "endTime" to entry.end, "people" to entry.people.map { mapOf("id" to it, "name" to people[it]) }, "notes" to null,
+            "warnings" to emptyList<String>(), "conflicts" to emptyList<Any>(), "version" to 1)
+    }
+
+    /** `POST /planning/internal`: je Tag ein Eintrag (gleicher Bereich und gleiche Zeit werden ergänzt). */
+    private fun planInternal(body: JsonObject): Pair<Int, Any?> {
+        val area = body.str("areaId")?.lowercase()
+        val users = (body["userIds"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+        val days = (body["days"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+        if (area == null || areas.none { it.first.first == area } || users.isEmpty() || days.isEmpty()) {
+            return 422 to mapOf("status" to 422, "title" to "Ungültige Angaben", "detail" to "Bereich, Personen und Tage angeben.", "code" to "VALIDATION_FAILED")
+        }
+        val start = body.str("startTime")
+        val end = body.str("endTime")
+        val items = days.mapNotNull { day ->
+            val key = internalEntries.entries.firstOrNull { it.value.area == area && it.value.day == day && it.value.start == start && it.value.end == end }?.key
+                ?: Ids.v7()
+            val entry = internalEntries[key] ?: InternalEntry(area, day, start, end, emptyList())
+            internalEntries[key] = entry.copy(people = entry.people + users.filter { it !in entry.people })
+            internalView(key)
+        }
+        return 200 to mapOf("items" to items, "warnings" to emptyList<String>(), "dryRun" to false)
+    }
+
+    /** `PUT /planning/internal/{id}`: Personen ersetzen (z. B. eine herausnehmen). */
+    private fun saveInternal(id: String, body: JsonObject): Pair<Int, Any?> {
+        val entry = internalEntries[id] ?: return 404 to mapOf("status" to 404, "title" to "Nicht gefunden", "code" to "NOT_FOUND")
+        val users = (body["userIds"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        internalEntries[id] = entry.copy(people = users ?: entry.people)
+        return 200 to internalView(id)
     }
 
     /** `POST /planning/staffing/copy`: Besetzung der Kolonnen vom Quelltag auf ihre Einsätze am Zieltag übernehmen. */

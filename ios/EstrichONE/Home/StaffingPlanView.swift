@@ -185,7 +185,7 @@ struct StaffingPlanView: View {
             statusSection
             if let day {
                 let groups = DailyStaffing.groups(day)
-                if groups.isEmpty {
+                if groups.isEmpty && day.internalSlots.isEmpty {
                     Section {
                         ContentUnavailableView("Nichts eingeplant", systemImage: "calendar.badge.exclamationmark",
                                                description: Text("Für diesen Tag ist noch kein Einsatz geplant. Mit „Einplanen“ planen Sie Mitarbeiter direkt auf eine Baustelle."))
@@ -200,6 +200,7 @@ struct StaffingPlanView: View {
                         groupHeader(group)
                     }
                 }
+                internalSection(day)
                 if !isSplit {
                     freeSection(day)
                     absentSection(day)
@@ -330,6 +331,65 @@ struct StaffingPlanView: View {
             }
         }
         .accessibilityIdentifier("staffingPerson-\(person.name)")
+    }
+
+    // MARK: Interne Bereiche (z. B. VERW)
+
+    /// Einplanungen auf interne Bereiche ohne Baustelle: Uhrzeit bzw. ganztags und Personen; Herausnehmen per Wischen.
+    @ViewBuilder
+    private func internalSection(_ day: StaffingDay) -> some View {
+        if !day.internalSlots.isEmpty {
+            Section("Interne Bereiche") {
+                ForEach(day.internalSlots) { slot in
+                    HStack(spacing: Space.m) {
+                        RoundedRectangle(cornerRadius: 2).fill(Color(hexString: slot.areaColor) ?? Theme.accent).frame(width: 4, height: 20)
+                            .accessibilityHidden(true)
+                        Text(slot.label).font(Typo.bodyStrong)
+                        Spacer(minLength: 0)
+                        Text(slot.timeText).font(Typo.subhead).foregroundStyle(Theme.textSecondary).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("staffingInternal-\(slot.areaCode)")
+                    ForEach(slot.people) { person in
+                        HStack(spacing: Space.m) {
+                            Image(systemName: "person.fill").foregroundStyle(Color.secondary).frame(width: 22).accessibilityHidden(true)
+                            Text(person.name)
+                        }
+                        .padding(.leading, Space.l)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Zum Herausnehmen nach links wischen")
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button("Herausnehmen", systemImage: "person.badge.minus", role: .destructive) {
+                                Task { await removeInternal(person, from: slot) }
+                            }
+                        }
+                        .contextMenu {
+                            Button("Herausnehmen", systemImage: "person.badge.minus", role: .destructive) {
+                                Task { await removeInternal(person, from: slot) }
+                            }
+                        }
+                        .accessibilityIdentifier("staffingInternalPerson-\(person.name)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Person aus einem internen Bereich nehmen (nur mit Verbindung); danach den Tag neu laden.
+    private func removeInternal(_ person: StaffingDay.Person, from slot: InternalSlot) async {
+        guard let active = model.active else { return }
+        if active.sync?.isReadOnly == true {
+            toast = .warning("Nur Ansicht: Planen ist gerade gesperrt.")
+            return
+        }
+        do throws(APIError) {
+            try await active.client.removeFromInternal(slot, person: person.id)
+            toast = .success("\(person.name) aus \(slot.areaCode) herausgenommen")
+            await load()
+        } catch {
+            toast = error == .offline ? .warning("Keine Verbindung. Interne Bereiche lassen sich nur mit Verbindung ändern.")
+                                      : .error(error.serverMessage ?? error.message)
+        }
     }
 
     // MARK: Personen
@@ -597,7 +657,7 @@ struct StaffingPlanView: View {
             picking = day.jobs.first { $0.isUnstaffed } ?? day.jobs.first
         case "besetzung-uebernehmen":
             copyScope = .previousWorkday
-        case "besetzung-einplanen":
+        case "besetzung-einplanen", "besetzung-verw":
             quickPlanning = true
         default:
             break

@@ -147,12 +147,23 @@ Einträge:
 | **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
 | **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch, Kurzfragen im Tagesbericht und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
+| **Planung** | **Interne Planbereiche** wie VERW (Verwaltung), Lager, Werkstatt oder Schulung |
 | **Stammdaten in anderen Bereichen** | Verweise auf Materialstamm, Lieferanten, Artikel, Kolonnen, Geräte, Status der Bauakte und Module |
 
 Das Suchfeld durchsucht alle Stammdaten, auch die Einträge der Listen: „Zement“ findet die Liste **Estricharten**, in der
 die Treffer dann gleich hervorgehoben sind. Ein Klick öffnet die Liste rechts daneben; mit der Vollbild-Schaltfläche
 nutzen Sie die ganze Breite, das Kreuz schließt sie wieder. Die Adresse merkt sich die gewählte Liste (z. B.
 `/verwaltung/stammdaten?bereich=liste-screedType`), Lesezeichen und Links führen direkt dorthin.
+
+**Interne Planbereiche.** Damit planen Sie Zeit, die nicht auf einer Baustelle anfällt, zum Beispiel Bürozeit,
+Lager oder Schulung. Jeder Bereich hat einen **Code** (höchstens sechs Zeichen, etwa VERW), einen **Namen**, eine
+**Farbe**, die Kennzeichnung **Aktiv** und eine Reihenfolge. **VERW Verwaltung** ist von Anfang an angelegt, weitere
+Bereiche legen Sie mit **Bereich anlegen** an. Die Änderungen gelten sofort und brauchen das Recht
+`settings.manage`. Löschen lässt sich ein Bereich erst nach dem Deaktivieren und nur, solange niemand auf ihn eingeplant ist; inaktive Bereiche stehen
+nicht mehr zur Auswahl, bestehende Einplanungen bleiben sichtbar. Wie Personen auf einen Bereich geplant werden,
+beschreibt Kapitel 5 („Interne Bereiche“).
+
+![Interne Planbereiche](bilder/stammdaten-bereiche.png "Stammdaten: Interne Planbereiche mit Code, Name, Farbe und Aktiv")
 
 **Bearbeiten direkt in der Tabelle.** Bezeichnung und Kurzform ändern Sie direkt in der Zeile, **Eintrag hinzufügen**
 hängt eine neue Zeile an. Die Reihenfolge ändern Sie mit den Pfeilen oder indem Sie eine Zeile an die neue Stelle

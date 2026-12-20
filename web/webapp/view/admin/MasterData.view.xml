@@ -1,5 +1,5 @@
 <mvc:View controllerName="estrichone.controller.admin.MasterData" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
-	xmlns:dnd="sap.ui.core.dnd" height="100%">
+	xmlns:dnd="sap.ui.core.dnd" xmlns:ctl="estrichone.control" height="100%">
 	<!-- Stammdaten als List Report mit Detailseite: links alle Stammdaten in Gruppen mit Suche, rechts das gewählte Stammdatum. -->
 	<f:FlexibleColumnLayout id="fcl" layout="{view>/layout}" backgroundDesign="Solid" class="eoAdmin eoMasterData">
 		<f:beginColumnPages>
@@ -282,6 +282,49 @@
 									<ColumnListItem>
 										<CheckBox selected="{view>selected}" enabled="{view>/canManage}" select=".onDailyChange"/>
 										<Text text="{= ${view>label} + (${view>collapsed} ? ' (eingeklappt)' : '') }"/>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</VBox>
+
+						<!-- Interne Planbereiche (z. B. VERW): Bearbeiten im Dialog, Aktiv und Reihenfolge direkt in der Tabelle; Löschen nur ohne Einplanungen. -->
+						<VBox id="areaPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'planAreas' }">
+							<MessageStrip text="Auf diese Bereiche planen Sie Personen ohne Baustelle, z. B. Bürozeit auf VERW. Sie erscheinen in Planungs-Cockpit, Wochenplan, Plantafel und den Apps."
+								showIcon="true" class="sapUiSmallMarginBottom"/>
+							<Table id="areaTable" items="{path: 'view>/areaRows', templateShareable: false}" noDataText="Noch keine Bereiche." popinLayout="GridSmall"
+								class="eoDenseTable eoMdTable">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<ToolbarSpacer/>
+										<Text text="{view>/rowsInfo}" class="eoMuted"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<columns>
+									<Column width="7rem"><Text text="Kürzel"/></Column>
+									<Column><Text text="Bezeichnung"/></Column>
+									<Column width="6rem"><Text text="Farbe"/></Column>
+									<Column width="5rem" hAlign="Center"><Text text="Aktiv"/></Column>
+									<Column width="11rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem type="{= ${view>/canManage} ? 'Active' : 'Inactive' }" press=".onEditArea">
+										<ObjectIdentifier title="{view>code}"/>
+										<Text text="{view>name}"/>
+										<ctl:Swatch color="{view>color}" tooltip="{view>color}"/>
+										<Switch state="{path: 'view>isActive', mode: 'OneWay'}" change=".onToggleArea" enabled="{view>/canManage}" customTextOn=" " customTextOff=" "
+											tooltip="{= ${view>isActive} ? 'Aktiv: zum Deaktivieren tippen' : 'Inaktiv: zum Aktivieren tippen' }"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>code} nach oben" press=".onMoveArea"
+												enabled="{= ${view>position} > 1 }">
+												<customData><core:CustomData key="dir" value="-1"/></customData>
+											</Button>
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>code} nach unten" press=".onMoveArea"
+												enabled="{= ${view>position} &lt; ${view>/areaRows}.length }">
+												<customData><core:CustomData key="dir" value="1"/></customData>
+											</Button>
+											<Button icon="sap-icon://edit" type="Transparent" tooltip="{view>code} bearbeiten" press=".onEditArea"/>
+											<Button icon="sap-icon://delete" type="Transparent" tooltip="{view>code} löschen" press=".onDeleteArea" visible="{= !${view>isActive} }"/>
+										</HBox>
 									</ColumnListItem>
 								</items>
 							</Table>

@@ -250,6 +250,8 @@ final class ScreenshotDirector {
         if scene == "bauakte-einplanen" || scene == "bauakte-mitarbeiter" { return 4200 }
         // Blatt „Mitarbeiter einplanen“ aus der Tagesbesetzung: Tag laden, Blatt öffnen, Tagesbesetzung im Blatt laden.
         if scene == "besetzung-einplanen" { return 4400 }
+        // Dasselbe Blatt mit internem Bereich (VERW): zusätzlich die Bereiche laden.
+        if scene == "besetzung-verw" { return 5600 }
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
         if scene.hasPrefix("bauakte-anforderung") || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
         // Rechnungsplan: Bauakte, dann Lexware Office und Plan online, dann die Seite.

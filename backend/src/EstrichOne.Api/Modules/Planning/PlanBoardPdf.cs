@@ -11,11 +11,13 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <param name="StaffNames">Tagesbesetzung ausgeschrieben (Tagesansicht).</param>
 /// <param name="Crew">Kolonne (Mitarbeiteransicht).</param>
 /// <param name="Hints">Hinweise wie Doppelbelegung oder Abwesenheit; in der Karte als „!“, in der Tagesansicht ausgeschrieben.</param>
+/// <param name="AreaCode">Interner Bereich (z. B. VERW) statt Baustelle: Kürzel anstelle der Art, Balken in der Farbe des Bereichs.</param>
 /// <param name="Conditions">Baustellenbedingungen der Bauakte; in der Tagesansicht ausgeschrieben, im Wochenraster kurz (Sattelzug, Wasser, Strom).</param>
 internal sealed record PlanBoardCard(
     DateOnly Day, TimeOnly? Start, TimeOnly? End, string? Number, string Site, string? Place, AssignmentKind Kind, string? Activity,
     IReadOnlyList<string> Staff, IReadOnlyList<string> StaffNames, IReadOnlyList<string> Resources, string? Crew, IReadOnlyList<string> Hints,
-    string? Notes = null, string? Address = null, bool Roster = false, IReadOnlyList<Bauakten.Exports.SiteCondition>? Conditions = null);
+    string? Notes = null, string? Address = null, bool Roster = false, IReadOnlyList<Bauakten.Exports.SiteCondition>? Conditions = null,
+    string? AreaCode = null, string? AreaColor = null);
 
 /// <summary>Zeile der Plantafel: Kolonne oder Mitarbeiter mit Karten und (Mitarbeiteransicht) Abwesenheiten je Tag.</summary>
 internal sealed record PlanBoardLane(string Name, IReadOnlyList<PlanBoardCard> Cards, IReadOnlyDictionary<DateOnly, string> Absences);
@@ -207,7 +209,6 @@ internal static class PlanBoardPdf
                     p.Format.Font.Name = PdfErp.Font;
                     p.Format.Font.Size = 7.5;
                     p.Format.Font.Bold = true;
-                    p.Format.Font.Italic = true;
                     p.Format.SpaceAfter = Unit.FromPoint(2);
                     budget -= LineHeight + 2;
                 }
@@ -280,6 +281,15 @@ internal static class PlanBoardPdf
 
     private static double CardText(double widthCm) => Inner(widthCm) - BarWidth - BarGap - 3;
 
+    /// <summary>Kürzel der Art bzw. des internen Bereichs.</summary>
+    private static string KindCode(PlanBoardCard card) => card.AreaCode ?? Kinds[card.Kind].Code;
+
+    private static Color BarColor(PlanBoardCard card) =>
+        card.AreaCode is not null
+            ? card.AreaColor is { Length: 7 } hex && hex[0] == '#' ? Color.FromRgb(Convert.ToByte(hex[1..3], 16), Convert.ToByte(hex[3..5], 16), Convert.ToByte(hex[5..7], 16))
+                : Kinds[AssignmentKind.Other].Color
+            : Kinds[card.Kind].Color;
+
     private static string Time(PlanBoardCard card) =>
         card.Start is { } s ? card.End is { } e ? $"{s:HH\\:mm}-{e:HH\\:mm}" : $"{s:HH\\:mm}" : string.Empty;
 
@@ -322,7 +332,7 @@ internal static class PlanBoardPdf
 
         // Mitarbeiteransicht: Art mit Kolonne statt Tätigkeit (kompakter), ohne Kolonne die Tätigkeit.
         var what = card.Crew is { } crew && card.Activity is not null && crew != "ohne Kolonne" ? crew : card.Activity;
-        lines.Add((Ellipsis($"{Kinds[card.Kind].Code} {what}".Trim(), width), false, card.Crew is not null && what == card.Crew, false));
+        lines.Add((Ellipsis($"{KindCode(card)} {what}".Trim(), width), false, card.Crew is not null && what == card.Crew, false));
 
         if (card.Staff.Count > 0)
         {
@@ -406,7 +416,9 @@ internal static class PlanBoardPdf
 
             var run = p.AddFormattedText(text);
             run.Bold = bold;
-            run.Italic = italic;
+            // Kein Kursivdruck in Druckplänen: frühere Kursivzeilen (Geräte, Bedingungen) erscheinen grau.
+            run.Italic = false;
+            _ = italic;
             if (muted)
             {
                 run.Color = PdfReport.Muted;
@@ -432,7 +444,7 @@ internal static class PlanBoardPdf
         p.Format.Borders.Width = 0.25;
         p.Format.Borders.Color = PdfErp.Grid;
         p.Format.Borders.Left.Width = BarWidth;
-        p.Format.Borders.Left.Color = card.Roster ? RosterColor : Kinds[card.Kind].Color;
+        p.Format.Borders.Left.Color = card.Roster ? RosterColor : BarColor(card);
         p.Format.Borders.DistanceFromLeft = Unit.FromPoint(BarGap);
         p.Format.Borders.DistanceFromRight = Unit.FromPoint(1);
         p.Format.Borders.DistanceFromTop = Unit.FromPoint(1.5);
@@ -524,7 +536,7 @@ internal static class PlanBoardPdf
         p.AddTab();
         p.AddText(Ellipsis(card.Place, columns[2] - 6));
         p.AddTab();
-        p.AddText(Ellipsis(card.Roster ? string.Empty : $"{Kinds[card.Kind].Code} {card.Activity}".Trim(), columns[3] - 6));
+        p.AddText(Ellipsis(card.Roster ? string.Empty : $"{KindCode(card)} {card.Activity}".Trim(), columns[3] - 6));
         p.AddTab();
         // Besetzung ausgeschrieben, Zeilen am Komma so umbrochen, dass sie in die letzte Spalte passen.
         var staffWidth = columns[4] - 4;
@@ -575,7 +587,7 @@ internal static class PlanBoardPdf
         detail.Format.Borders.Color = PdfErp.Grid;
         detail.Format.Borders.Top.Visible = false;
         detail.Format.Borders.Left.Width = BarWidth;
-        detail.Format.Borders.Left.Color = card.Roster ? RosterColor : Kinds[card.Kind].Color;
+        detail.Format.Borders.Left.Color = card.Roster ? RosterColor : BarColor(card);
         detail.Format.Borders.DistanceFromLeft = Unit.FromPoint(BarGap);
         detail.Format.Borders.DistanceFromRight = Unit.FromPoint(1);
         detail.Format.Borders.DistanceFromBottom = Unit.FromPoint(1.5);
@@ -670,7 +682,8 @@ internal static class PlanBoardPdf
             + "… gekürzt (vollständig in der Tageseinteilung), grau hinterlegt: Feiertag bzw. abwesend, letzte Zeile kursiv: Sattelzug, Wasser und Strom "
             + "der Baustelle (alle Baustellenbedingungen in der Tageseinteilung). ");
         signs.AddFormattedText("Abwesenheiten: ", TextFormat.Bold);
-        var absenceCodes = board.ShowAbsenceReasons ? AbsenceCodes.Values : [AbsenceCodes[AbsenceKind.Other]];
+        // Druckpläne nennen nie den Abwesenheitsgrund (nur „A abwesend“).
+        IEnumerable<(string Code, string Name)> absenceCodes = [AbsenceCodes[AbsenceKind.Other]];
         signs.AddText(string.Join(", ", absenceCodes.DistinctBy(a => a.Code).Select(a => $"{a.Code} {a.Name}")) + ", ½ halber Tag.");
 
         if (codes && board.People.Count > 0)

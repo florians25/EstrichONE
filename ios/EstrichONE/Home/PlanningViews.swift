@@ -27,10 +27,11 @@ struct MyWeekView: View {
             } else {
             ForEach(days, id: \.self) { day in
                 let items = snapshot?.assignments(on: day) ?? []
+                let slots = snapshot?.internalSlots(on: day) ?? []
                 Section {
                     if !loaded {
                         SkeletonBar(height: 16).pulsing()
-                    } else if items.isEmpty {
+                    } else if items.isEmpty && slots.isEmpty {
                         Text("Nichts eingeplant")
                             .font(Typo.subhead)
                             .foregroundStyle(Theme.textTertiary)
@@ -54,6 +55,9 @@ struct MyWeekView: View {
                             }
                             .padding(.vertical, Space.xs)
                         }
+                    }
+                    ForEach(slots) { slot in
+                        InternalSlotRow(slot: slot, me: model.active?.user.id)
                     }
                 } header: {
                     Text(title(of: day))
@@ -165,5 +169,41 @@ struct MyTasksView: View {
         try? await model.active?.service?.setStatus(item.isDone ? .open : .done, of: item.id)
         model.active?.sync?.localChangeMade()
         await reload()
+    }
+}
+
+/// Interner Bereich als Zeile (Heute, Meine Woche): Zeit bzw. ganztags, „VERW Verwaltung“, wer noch dabei ist.
+/// Keine Bauakte, keine Route und kein Anrufen.
+struct InternalSlotRow: View {
+    let slot: InternalSlot
+    var me: UUID?
+
+    private var others: [String] { slot.people.filter { $0.id != me }.map(\.name) }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Text(slot.startTime.map { String($0.prefix(5)) } ?? "ganztägig")
+                .font(slot.startTime == nil ? Typo.subhead : Typo.bodyStrong.monospacedDigit())
+                .fixedSize()
+                .frame(minWidth: 52, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Space.s) {
+                    Text(slot.areaCode)
+                        .font(Typo.subheadStrong.monospaced())
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(hexString: slot.areaColor) ?? Theme.accent, lineWidth: 1.5))
+                    Text(slot.areaName).font(Typo.body)
+                }
+                Text(["Interner Bereich, \(slot.timeText)", slot.notes].compactMap { $0 }.joined(separator: ", "))
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textSecondary)
+                if !others.isEmpty {
+                    Text("mit \(others.joined(separator: ", "))").font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                }
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("internalSlot-\(slot.areaCode)")
     }
 }

@@ -10002,6 +10002,125 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("hr_settings", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.InternalArea", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_internal_areas");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_internal_areas_code");
+
+                    b.ToTable("internal_areas", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.InternalAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.PrimitiveCollection<List<Guid>>("UserIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("user_ids");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_internal_assignments");
+
+                    b.HasIndex("AreaId")
+                        .HasDatabaseName("ix_internal_assignments_area_id");
+
+                    b.HasIndex("Day")
+                        .HasDatabaseName("ix_internal_assignments_day");
+
+                    b.HasIndex("UserIds")
+                        .HasDatabaseName("ix_internal_assignments_user_ids");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("UserIds"), "gin");
+
+                    b.ToTable("internal_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_internal_assignments_end", "end_time IS NULL OR start_time IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.PlanRelease", b =>
                 {
                     b.Property<DateOnly>("Day")
@@ -12645,6 +12764,16 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_google_calendar_links_google_calendar_connections_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.InternalAssignment", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.InternalArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_internal_assignments_internal_areas_area_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.Resource", b =>

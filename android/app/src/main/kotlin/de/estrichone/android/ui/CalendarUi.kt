@@ -713,6 +713,7 @@ internal fun CalendarDetailSheet(
         if (item != null) {
             DetailLine(Icons.Filled.Event, when {
                 item.layer != "planning" -> "Abwesenheit (nur lesen)"
+                item.kind == "internal" -> "Interner Bereich (keine Baustelle)"
                 onMove != null -> "Einsatz der Baustellenplanung"
                 else -> "Baustellenplanung (nur lesen)"
             })

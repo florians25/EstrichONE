@@ -46,6 +46,17 @@ public struct PlanningRange: Codable, Equatable, Sendable {
     public let from: String
     public let to: String
     public let assignments: [Assignment]
+    /// Eigene Einplanungen auf interne Bereiche (z. B. VERW Bürozeit); ältere Server liefern keine.
+    public var internalSlots: [InternalSlot]? = nil
+
+    public init(from: String, to: String, assignments: [Assignment], internalSlots: [InternalSlot]? = nil) {
+        self.from = from
+        self.to = to
+        self.assignments = assignments
+        self.internalSlots = internalSlots
+    }
+
+    private enum CodingKeys: String, CodingKey { case from, to, assignments, internalSlots = "internal" }
 }
 
 /// „Mein Einsatz“: online vom Server, zuletzt geladener Stand bleibt offline sichtbar (mit Zeitpunkt).
@@ -65,6 +76,11 @@ public struct MyPlanning: Sendable {
 
         public func assignments(on day: String) -> [Assignment] {
             range.assignments.filter { $0.day == day }.sorted { ($0.startTime ?? "99") < ($1.startTime ?? "99") }
+        }
+
+        /// Interne Bereiche des Tages (z. B. VERW), ganztägige zuerst.
+        public func internalSlots(on day: String) -> [InternalSlot] {
+            (range.internalSlots ?? []).filter { $0.day == day }.sorted { ($0.startTime ?? "") < ($1.startTime ?? "") }
         }
     }
 

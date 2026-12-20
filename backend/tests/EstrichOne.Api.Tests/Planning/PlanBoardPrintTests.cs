@@ -50,6 +50,8 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
         ("Seniorenwohnen Am Park", "Parkstraße 21", "84144 Geisenhausen"),
     ];
 
+    private static readonly string[] OfficeDays = ["2026-12-07", "2026-12-09"];
+
     private static readonly string[] Kinds = ["screed", "screed", "screed", "cmMeasurement", "screed", "acceptance", "survey", "delivery", "customerAppointment", "secondInspection"];
 
     private static readonly string[] Activities =
@@ -163,6 +165,16 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
         await PutAsync(office, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new { userId = people[2], from = "2026-12-07", to = "2026-12-11", kind = "vacation" });
         await PutAsync(office, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new { userId = people[13], from = "2026-12-09", to = "2026-12-10", kind = "sick" });
         await PutAsync(office, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new { userId = people[21], from = "2026-12-10", to = "2026-12-10", kind = "school" });
+
+        // Bürozeit auf dem internen Bereich VERW: erscheint im Wochenplan als eigener Balken mit Kürzel und Uhrzeit.
+        using (var verw = await office.PostAsJsonAsync("/api/v1/planning/internal", new
+        {
+            areaId = StandardInternalAreas.Administration, userIds = new[] { people[5] }, days = OfficeDays,
+            startTime = "07:00:00", endTime = "12:00:00",
+        }, Ct))
+        {
+            verw.EnsureSuccessStatusCode();
+        }
 
         // Dünne Woche: drei Einsätze.
         foreach (var (day, crew, site) in new[] { ("2026-12-14", 0, 2), ("2026-12-16", 4, 5), ("2026-12-16", 0, 7) })
