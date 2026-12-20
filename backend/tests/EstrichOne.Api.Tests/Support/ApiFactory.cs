@@ -53,6 +53,7 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
             services.Replace(ServiceDescriptor.Singleton<EstrichOne.Api.Modules.Bauakten.IGeocoder>(Geocoder));
             RemoveAuthorizationPolicyCache(services);
+            services.AddScoped<IDataInitializer, TestRoleSeed>();
             configureServices?.Invoke(services);
         });
         builder.UseSetting("ConnectionStrings:Default", connectionString);

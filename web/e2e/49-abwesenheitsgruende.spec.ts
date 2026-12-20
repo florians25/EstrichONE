@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, pageTitle, signIn } from './helpers';
+import { adminPassword, apiCall, fieldLeadRole, pageTitle, signIn } from './helpers';
 import { fetchPdfText } from './pdfText';
 
 // Datenschutz bei Abwesenheiten: Die Art (Urlaub, Sonderurlaub, Krankheit …) und die Bemerkung sieht nur, wer „Abwesenheitsgründe sehen“
@@ -36,7 +36,7 @@ test('Einrichten: Sonderurlaub mit Bemerkung, Büro ohne Recht „Abwesenheitsgr
   const officeRole = roles.find((r) => r.name === 'Büro und Bauleitung')!;
   expect(officeRole.permissions).not.toContain('absence.reasons');
   expect(roles.find((r) => r.name === 'Administrator')!.permissions).toContain('absence.reasons');
-  const site = roles.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
 
   const created = await apiCall<{ oneTimePassword: string }>(page, 'POST', '/api/v1/users', { displayName: office.name, userName: office.login, roleIds: [officeRole.id] });
   expect(created.status).toBe(201);

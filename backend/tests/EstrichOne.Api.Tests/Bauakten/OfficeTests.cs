@@ -76,7 +76,7 @@ public sealed class OfficeTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task SiteWorker_SeesRoomsOfForeignBauakte_ButCannotChangeThem()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateAsync(office, new { id = Guid.CreateVersion7(), title = "Halle" });
 
         using var response = await worker.GetAsync(new Uri($"/api/v1/bauakten/{bauakte.Id}/rooms", UriKind.Relative), Ct);
@@ -91,7 +91,7 @@ public sealed class OfficeTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task NotesAndWorkItems_FromTheBrowser()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var worker = await _factory.CreateUserAsync("baustelle", roleIds: StandardRoles.SiteWorkerId);
+        var worker = await _factory.CreateUserAsync("baustelle", roleIds: TestRoles.FieldLeadId);
         var bauakte = await CreateAsync(office, new { id = Guid.CreateVersion7(), title = "EFH Berger" });
         var note = Guid.CreateVersion7();
 

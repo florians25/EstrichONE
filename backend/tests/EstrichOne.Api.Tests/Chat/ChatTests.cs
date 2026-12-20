@@ -49,7 +49,7 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
         list.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await list.Content.ReadAsStringAsync(Ct)).ShouldContain("MODULE_DISABLED");
 
-        var (worker, _) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, _) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         using var settings = await worker.GetAsync(new Uri("/api/v1/chat/admin/settings", UriKind.Relative), Ct);
         settings.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -58,7 +58,7 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task DirectChat_EncryptedAtRest_DeliveredAndRead_NotificationWithoutContent()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
 
         var contacts = (await worker.GetFromJsonAsync<List<ChatPerson>>("/api/v1/chat/contacts", TestJson.Options, Ct))!;
@@ -120,7 +120,7 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
         (await office.GetFromJsonAsync<UnreadCountResponse>("/api/v1/notifications/unread-count", TestJson.Options, Ct))!.Count.ShouldBe(0);
 
         // Fremde sehen die Unterhaltung nicht.
-        var (other, _) = await AsAsync("andere", StandardRoles.SiteWorkerId);
+        var (other, _) = await AsAsync("andere", TestRoles.FieldLeadId);
         using var foreign = await other.GetAsync(new Uri($"/api/v1/chat/conversations/{conversation.Id}/messages", UriKind.Relative), Ct);
         foreign.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
@@ -135,8 +135,8 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Groups_OnlyChatAdmin_MembersSeeMessages_MutedGetNoNotification()
     {
         var (office, _) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
-        var (second, secondId) = await AsAsync("zweite", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
+        var (second, secondId) = await AsAsync("zweite", TestRoles.FieldLeadId);
         await EnableAsync(office);
 
         using var denied = await worker.PostAsJsonAsync("/api/v1/chat/conversations", new { title = "Kolonne 1", memberIds = new[] { secondId } }, Ct);
@@ -166,7 +166,7 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task DataSubjectRights_ExportAndErase_RetentionDeletesOldMessages()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
         using var start = await worker.PostAsJsonAsync("/api/v1/chat/conversations/direct", new { userId = officeId }, Ct);
         var conversation = (await start.Content.ReadFromJsonAsync<ChatConversationSummary>(TestJson.Options, Ct))!;
@@ -202,7 +202,7 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Preferences_UnsubscribeEvent_MandatoryCannotBeTurnedOff()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, _) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, _) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
 
         var prefs = (await office.GetFromJsonAsync<NotificationPreferencesResponse>("/api/v1/notifications/preferences", TestJson.Options, Ct))!;

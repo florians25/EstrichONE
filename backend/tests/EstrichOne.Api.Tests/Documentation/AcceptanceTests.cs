@@ -130,7 +130,7 @@ public sealed class AcceptanceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task FirstSiteActivity_StartsWork_UnlessSwitchedToManual()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         var first = await CreateBauakteAsync(site);
         Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = first, day = "2026-10-20", text = "Estrich EG" })));

@@ -131,7 +131,7 @@ public sealed class RoomSyncTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var bauakte = await BauakteAsync();
         using var it = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         var denied = (await it.PushAsync(SyncClient.Op("room.create", Guid.CreateVersion7(), new { bauakteId = bauakte, name = "Bad" }))).Results.Single();
         denied.Code.ShouldBe("PERMISSION_DENIED");

@@ -28,7 +28,7 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Modules_AreReadableForEveryone_AllOnByDefault_OnlyAdminsSwitch()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var modules = (await site.GetFromJsonAsync<ModulesResponse>("/api/v1/settings/modules", TestJson.Options, Ct))!;
         // Lexware Office braucht einen API-Schlüssel und ist deshalb mit seinen Zusatzmodulen zunächst aus.
         string[] lexware = [AppModules.Lexware, AppModules.LexwareArticles, AppModules.Quotations, AppModules.LexwareStatus, AppModules.Sales,

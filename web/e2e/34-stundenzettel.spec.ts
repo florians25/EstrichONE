@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, choose, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, choose, fieldLeadRole, pageTitle, signIn, toast } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -39,7 +39,7 @@ let pieceOneTime = '';
 test('Stundenzettel: Büro erfasst wie in Excel und übergibt an die Akkordpflege', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { timesheets: true } })).status).toBe(200);
-  const paul = await newUser(page, worker, 'Baustelle');
+  const paul = await newUser(page, worker, (await fieldLeadRole(page)).name);
   paulUserId = paul.user.id;
   pieceOneTime = (await newUser(page, piece, 'Akkordpflege')).oneTimePassword;
   const employee = await apiCall<{ id: string }>(page, 'PUT', `/api/v1/staff/employees/${crypto.randomUUID()}`, {

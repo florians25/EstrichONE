@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminNav, adminPassword, apiCall, choose, dialogFitIssues, pageTitle, signIn, toast } from './helpers';
+import { adminNav, adminPassword, apiCall, choose, dialogFitIssues, fieldLeadRole, pageTitle, signIn, toast } from './helpers';
 import { LexwareStub, STUB_KEY } from './lexwareStub';
 
 // Lexware Office mit feinen Rechten: Rechtevergabe nach Bereichen mit Vorlagen, Baustellenrollen ohne Lexware (Web blendet alles
@@ -135,7 +135,7 @@ test('Rollen und Rechte: Bereiche mit Beschreibung, Vorlage als Ausgangspunkt, g
 test('Baustelle ohne Lexware Office: nichts zu sehen, der Server lehnt ab', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   const created = await apiCall<{ oneTimePassword: string }>(page, 'POST', '/api/v1/users', { displayName: worker.name, userName: worker.login, roleIds: [site.id] });
   expect(created.status).toBe(201);
   const customer = (await apiCall<{ customerId: string | null }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.customerId;

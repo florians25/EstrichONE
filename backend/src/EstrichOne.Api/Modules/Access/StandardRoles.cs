@@ -21,25 +21,32 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
 
     public int Order => 10;
 
+    /// <summary>Beschreibung der Rolle „Baustelle“ (auch für die Migration <c>BaustellenRechte</c>).</summary>
+    public const string BaustelleDescription =
+        "Bauarbeiter: nur eingeplante Bauakten lesen (Baustelleninfos, Fotos, eigene Einsätze), Tagesberichte schreiben und Material anfordern.";
+
+    /// <summary>
+    /// Strenge Vorgabe für gewerbliche Mitarbeiter: lesen nur zugeteilte Bauakten ohne Dokumente, Preise und Kundendaten;
+    /// schreiben nur Bautagebuch (mit Fotos und Videos) und Materialanforderungen. Der Betrieb kann in der Verwaltung mehr freigeben.
+    /// </summary>
+    public static string[] BaustellePermissions { get; } =
+        [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.DevicesSelfEnroll];
+
     public static IReadOnlyList<(Guid Id, string Name, string Description, string[] Permissions)> Definitions { get; } =
     [
         (AdministratorId, "Administrator", "Alle Rechte. Mindestens ein aktiver Benutzer muss diese Rolle haben.",
             P.All.Select(p => p.Code).ToArray()),
         (OfficeId, "Büro und Bauleitung", "Bauakten, Kontakte, Planung und Aufgaben vollständig bearbeiten.",
         [
-            P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign,
-            P.ContactsRead, P.ContactsEdit, P.ContactsDelete, P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
+            P.BauaktenRead, P.BauaktenReadUnassigned, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign,
+            P.ContactsRead, P.ContactsEdit, P.ContactsDelete, P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.DocumentsRead, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
             P.PlanningRead, P.PlanningManage, P.CalendarRead, P.CalendarEdit, P.CalendarAdmin, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.DevicesRead, P.DevicesSelfEnroll,
             P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign, P.LexwareOpen, P.LexwareContacts, P.LexwareArticles,
             P.QuotationsPrepare, P.QuotationsRead, P.OrderConfirmationsRead, P.OrderConfirmationsEdit, P.SalesInvoicesRead, P.SalesInvoicesEdit,
             P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage, P.ConfirmationsRequest,
             P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
         ]),
-        (SiteWorkerId, "Baustelle", "Alle Bauakten sehen; zugeteilte anlegen, bearbeiten und dokumentieren.",
-        [
-            P.BauaktenRead, P.BauaktenCreate, P.BauaktenEdit, P.ContactsRead, P.FilesUpload, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite,
-            P.WorkRead, P.WorkEdit, P.PlanningRead, P.CalendarRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.TimesheetsOwn, P.MaterialsRequest,
-        ]),
+        (SiteWorkerId, "Baustelle", BaustelleDescription, BaustellePermissions),
         (ItAdministratorId, "IT-Administration", "Geräte, Support und Backups verwalten.",
         [
             P.DevicesRead, P.DevicesManage, P.DevicesWipe, P.DevicesSelfEnroll, P.HelpdeskAgent, P.HelpdeskManage, P.FeedbackManage, P.BackupManage,

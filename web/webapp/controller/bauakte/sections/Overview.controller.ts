@@ -135,9 +135,14 @@ export default class Overview extends SectionBase {
 			m.setProperty("/documentCount", String(docs.length));
 			m.setProperty("/documentFooter", docs.length ? `zuletzt ${date(docs.map((d) => d.createdAt).sort().pop() ?? null)}` : "noch keine");
 		}
-		void get<{ items: { file: { id: string; originalName: string }; approvalAssignee: string | null }[] }>("documents", { bauakteId: id, approval: "pending" })
-			.then((r) => m.setProperty("/approvals", r.items.map((i) => ({ id: i.file.id, name: i.file.originalName, assignee: i.approvalAssignee ?? "" }))))
-			.catch(() => m.setProperty("/approvals", []));
+		// Freigaben gehören zu Dokumenten: ohne „Dokumente sehen“ (Bauarbeiter) keine Abfrage.
+		if (session.has("documents.read")) {
+			void get<{ items: { file: { id: string; originalName: string }; approvalAssignee: string | null }[] }>("documents", { bauakteId: id, approval: "pending" })
+				.then((r) => m.setProperty("/approvals", r.items.map((i) => ({ id: i.file.id, name: i.file.originalName, assignee: i.approvalAssignee ?? "" }))))
+				.catch(() => m.setProperty("/approvals", []));
+		} else {
+			m.setProperty("/approvals", []);
+		}
 		if (work.status === "fulfilled") {
 			const open = work.value.filter((w) => w.status !== "done");
 			const overdue = open.filter((w) => w.dueDate && w.dueDate < today).length;

@@ -23,7 +23,7 @@ public sealed class BauakteHistoryTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public async Task History_ListsChangesNewestFirstWithReadableTexts()
     {
-        using var client = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var client = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = Guid.CreateVersion7();
         var task = Guid.CreateVersion7();
 
@@ -73,8 +73,8 @@ public sealed class BauakteHistoryTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public async Task History_OfForeignBauakte_IsVisible_UnknownIsNotFound()
     {
-        using var owner = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var owner = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         var bauakte = Guid.CreateVersion7();
         Applied(await owner.PushAsync(SyncClient.Op("bauakte.create", bauakte, new { title = "Halle" })));
 
@@ -91,7 +91,7 @@ public sealed class BauakteHistoryTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task Directory_ListsNamesForEverySignedInUser()
     {
         var office = await _factory.CreateUserAsync("buero", roleIds: StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         var users = await worker.GetFromJsonAsync<List<DirectoryUser>>("/api/v1/directory/users", TestJson.Options, TestContext.Current.CancellationToken);
         using var anonymous = _factory.CreateClient();

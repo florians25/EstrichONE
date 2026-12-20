@@ -64,8 +64,8 @@ public sealed class CalendarPrivacyCategoryTests(PostgresFixture postgres) : IAs
     [Fact]
     public async Task NewCalendar_VisibleToAll_PrivateCalendar_NeverReachesOthers()
     {
-        var lukasUser = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
-        var annaUser = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var lukasUser = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
+        var annaUser = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         var bueroUser = await _factory.CreateUserAsync("buero", roleIds: StandardRoles.OfficeId);
         using var lukas = await LoginAsync("lukas");
         using var anna = await LoginAsync("anna");
@@ -154,7 +154,7 @@ public sealed class CalendarPrivacyCategoryTests(PostgresFixture postgres) : IAs
     [Fact]
     public async Task Categories_DefaultsMaintainedByAdmins_EventColorFromCategory_Filter()
     {
-        await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         await _factory.CreateUserAsync("buero", roleIds: StandardRoles.OfficeId);
         using var lukas = await LoginAsync("lukas");
         using var buero = await LoginAsync("buero");

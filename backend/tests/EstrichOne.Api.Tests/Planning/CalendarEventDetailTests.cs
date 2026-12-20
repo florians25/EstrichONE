@@ -88,7 +88,7 @@ public sealed class CalendarEventDetailTests(PostgresFixture postgres) : IAsyncL
     [Fact]
     public async Task Description_Formatting_IsSanitized_PlainTextForAppsAndFeed_AppSaveKeepsFormatting()
     {
-        await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var lukas = await LoginAsync("lukas");
         var calendar = await CalendarAsync(lukas, "Montage Lukas");
         var id = Guid.CreateVersion7();
@@ -143,9 +143,9 @@ public sealed class CalendarEventDetailTests(PostgresFixture postgres) : IAsyncL
     [Fact]
     public async Task Attachments_AtMostThree_OwnFiles_ReadableLikeTheEvent_NeverInFeed()
     {
-        await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         await _factory.CreateUserAsync("anna", roleIds: StandardRoles.OfficeId);
-        await _factory.CreateUserAsync("paul", roleIds: StandardRoles.SiteWorkerId);
+        await _factory.CreateUserAsync("paul", roleIds: TestRoles.FieldLeadId);
         using var lukas = await LoginAsync("lukas");
         using var anna = await LoginAsync("anna");
         using var paul = await LoginAsync("paul");
@@ -207,7 +207,7 @@ public sealed class CalendarEventDetailTests(PostgresFixture postgres) : IAsyncL
     [Fact]
     public async Task PrivateEvent_OthersSeeOnlyBusy_InListDetailSearchAndFeed_FreeIsKept()
     {
-        var lukasUser = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukasUser = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         await _factory.CreateUserAsync("anna", roleIds: StandardRoles.OfficeId);
         using var lukas = await LoginAsync("lukas");
         using var anna = await LoginAsync("anna");

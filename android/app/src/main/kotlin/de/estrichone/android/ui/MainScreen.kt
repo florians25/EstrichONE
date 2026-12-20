@@ -218,6 +218,9 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
     val chatAvailable = chat?.isAvailable == true
     val chatBadge = chat?.takeIf { it.isAvailable }?.unreadCount ?: 0
     val moreBadge = unreadTickets
+    // Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); ohne geladene Rechte sichtbar.
+    val permissions by session.permissions.collectAsState()
+    val seesCustomers = de.estrichone.core.BauakteRights.orUnknown(permissions).seesCustomer
 
     val banner by model.banner.collectAsState()
     // Angetippte Mitteilung: Ziel öffnen (Bauakte mit Bereich, Chat, Urlaub, Postfach …).
@@ -246,7 +249,7 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
             de.estrichone.core.QuickShortcut.DEFECT -> SiteTask.Defect
             else -> SiteTask.Photo
         }
-        if (!task.isAvailable(session.modules.value)) return@LaunchedEffect
+        if (!task.isAvailable(session.modules.value, session.permissions.value)) return@LaunchedEffect
         val target = de.estrichone.core.QuickShortcut.target(session.cachedPlan(), java.time.LocalDate.now(de.estrichone.core.Dates.zone), Live.clock())
             ?.takeIf { session.service.bauakte(it) != null && session.service.canEdit(it) }
         if (target != null) nav.captureIn(target, task) else nav.captureTask = task.with(null)
@@ -257,7 +260,8 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
       Box(Modifier.fillMaxSize()) {
         NavigationSuiteScaffold(
             navigationSuiteItems = {
-                Tab.entries.filter { it != Tab.Chat || chatAvailable || nav.tab == Tab.Chat }.forEach { tab ->
+                Tab.entries.filter { it != Tab.Chat || chatAvailable || nav.tab == Tab.Chat }
+                    .filter { it != Tab.Customers || seesCustomers || nav.tab == Tab.Customers }.forEach { tab ->
                     val badge = when (tab) {
                         Tab.Chat -> chatBadge
                         Tab.More -> moreBadge

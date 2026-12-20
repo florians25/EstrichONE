@@ -236,6 +236,8 @@ struct BauakteCaptureSheet: View {
     var body: some View {
         let modules = model.active?.sync?.modules ?? .allOn
         let material = MaterialAccess(modules: modules, permissions: permissions, cancelled: bauakte.status == .cancelled)
+        // Nur anbieten, was die Rolle darf (Bauarbeiter: Tagesbericht, Fotos, Material).
+        let rights = BauakteRights.orUnknown(permissions)
         NavigationStack {
             List {
                 Section {
@@ -257,19 +259,22 @@ struct BauakteCaptureSheet: View {
                     Text("Wird auch ohne Verbindung gespeichert.")
                 }
                 Section("Häufig") {
-                    if modules.isOn(AppModules.diary) { row(.diary) }
-                    row(.photo)
-                    row(.video)
-                    row(.note)
-                    if modules.isOn(AppModules.acceptance) { row(.acceptance) }
-                    row(.scan)
+                    if modules.isOn(AppModules.diary), rights.writesDiary { row(.diary) }
+                    if rights.uploadsPhotos {
+                        row(.photo)
+                        row(.video)
+                    }
+                    if rights.writesNotes { row(.note) }
+                    if modules.isOn(AppModules.acceptance), rights.writesInspections { row(.acceptance) }
+                    if rights.uploadsPhotos, rights.seesDocuments { row(.scan) }
                 }
-                let more = modules.anyOn(AppModules.defects, AppModules.tasks, AppModules.inspections) || material.offersRequest
-                if more {
+                let work = rights.editsWork && modules.anyOn(AppModules.defects, AppModules.tasks)
+                let inspections = rights.writesInspections && modules.isOn(AppModules.inspections)
+                if work || inspections || material.offersRequest {
                     Section("Weitere") {
-                        if modules.isOn(AppModules.defects) { row(.defect) }
-                        if modules.isOn(AppModules.tasks) { row(.task) }
-                        if modules.isOn(AppModules.inspections) {
+                        if rights.editsWork, modules.isOn(AppModules.defects) { row(.defect) }
+                        if rights.editsWork, modules.isOn(AppModules.tasks) { row(.task) }
+                        if inspections {
                             row(.inspection)
                             row(.measurement)
                         }

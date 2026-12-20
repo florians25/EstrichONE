@@ -71,7 +71,7 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task Attachments_CompressedAndEncrypted_SentWithMessage_CopiedIntoBauakte_DeletedForAll()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, _) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, _) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
         var conversation = await DirectAsync(worker, officeId);
 
@@ -140,7 +140,7 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task ReplyReactEditPinForward_SearchFindsDecryptedText()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
         var conversation = await DirectAsync(worker, officeId);
         var first = await SendAsync(worker, conversation.Id, new { text = "Wann kommt der Estrichpumpe?" });
@@ -191,7 +191,7 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
         var search = (await worker.GetFromJsonAsync<ChatSearchResponse>("/api/v1/chat/search?q=estrichpumpe", TestJson.Options, Ct))!;
         search.Items.Count.ShouldBe(2);
         search.Items.ShouldContain(h => h.ConversationTitle == "Disposition");
-        var (stranger, _) = await AsAsync("fremd", StandardRoles.SiteWorkerId);
+        var (stranger, _) = await AsAsync("fremd", TestRoles.FieldLeadId);
         (await stranger.GetFromJsonAsync<ChatSearchResponse>("/api/v1/chat/search?q=estrichpumpe", TestJson.Options, Ct))!.Items.ShouldBeEmpty();
     }
 
@@ -199,8 +199,8 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task Notifications_PerMessage_ThreadedReplacingInbox_MentionBreaksMute_AnnouncementOnlyAdmins()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
-        var (second, secondId) = await AsAsync("zweite", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
+        var (second, secondId) = await AsAsync("zweite", TestRoles.FieldLeadId);
         await EnableAsync(office, showPreview: false);
 
         using var create = await office.PostAsJsonAsync("/api/v1/chat/conversations",
@@ -250,8 +250,8 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task GroupAdmins_ManageGroup_LeaveHandsOverAdmin_BlockedCannotWrite_ReadReceiptsOff()
     {
         var (office, _) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
-        var (second, secondId) = await AsAsync("zweite", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
+        var (second, secondId) = await AsAsync("zweite", TestRoles.FieldLeadId);
         await EnableAsync(office);
         using var create = await office.PostAsJsonAsync("/api/v1/chat/conversations",
             new { title = "Kolonne Süd", memberIds = new[] { workerId, secondId }, adminIds = new[] { workerId } }, Ct);
@@ -302,7 +302,7 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task BauakteGroup_TeamJoinsAutomatically_LinkForBauakte()
     {
         var (office, _) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
         using var created = await worker.PostAsJsonAsync("/api/v1/bauakten",
             new { id = Guid.CreateVersion7(), title = "EFH Berger", street = "Hauptstr. 3", postalCode = "84028", city = "Landshut" }, Ct);
@@ -334,7 +334,7 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task Realtime_ServerSentEvents_DeliverMessageAndTypingEvents()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, _) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, _) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         await EnableAsync(office);
         var conversation = await DirectAsync(worker, officeId);
 

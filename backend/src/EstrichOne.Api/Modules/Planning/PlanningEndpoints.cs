@@ -91,7 +91,7 @@ internal static class PlanningEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
         planning.MapGet("/mine", MineAsync).WithName("GetMyPlanning")
             .WithSummary("Eigene Einsätze („Meine Einsätze“) aus der Tagesbesetzung der Einsätze")
-            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequireAnyPermission(Permissions.PlanningRead, Permissions.PlanningOwn);
         planning.MapPut("/assignments/{id:guid}", SaveAssignmentAsync).WithName("SaveAssignment")
             .WithSummary("Einsatz anlegen oder ändern; Antwort enthält Konflikthinweise")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)

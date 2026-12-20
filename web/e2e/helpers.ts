@@ -409,3 +409,26 @@ export async function setCalendarInvitations(page: Page, on: boolean) {
   });
   expect(saved.status).toBe(200);
 }
+
+/** Rechte der früheren Standardrolle „Baustelle“ (alle Bauakten sehen, zugeteilte bearbeiten und dokumentieren). */
+export const fieldLeadPermissions = [
+  'bauakten.read', 'bauakten.read_unassigned', 'bauakten.create', 'bauakten.edit', 'contacts.read', 'files.upload', 'documents.read', 'notes.write',
+  'diary.write', 'inspections.write', 'work.read', 'work.edit', 'planning.read', 'calendar.read', 'absence.request', 'devices.self_enroll', 'chat.use',
+  'fuel.record', 'timesheets.own', 'materials.request',
+];
+
+/**
+ * Rolle „Kolonne E2E“ mit den Rechten der früheren Rolle „Baustelle“ für Tests der Baustellenabläufe (die Standardrolle „Baustelle“
+ * ist seit 1.0.83 die strenge Vorgabe für Bauarbeiter); wird bei Bedarf angelegt. Angemeldet als Administrator aufrufen.
+ */
+export async function fieldLeadRole(page: Page): Promise<{ id: string; name: string }> {
+  const name = 'Kolonne E2E';
+  const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
+  const existing = roles.json.find((r) => r.name === name);
+  if (existing) return existing;
+  const id = crypto.randomUUID();
+  const saved = await apiCall<{ id: string; name: string }>(page, 'PUT', `/api/v1/access/roles/${id}`,
+    { name, description: 'Frühere Rolle Baustelle für Tests', permissions: fieldLeadPermissions });
+  if (saved.status !== 200 && saved.status !== 201) throw new Error(`Rolle ${name} nicht angelegt: ${saved.status}`);
+  return { id: saved.json.id ?? id, name };
+}

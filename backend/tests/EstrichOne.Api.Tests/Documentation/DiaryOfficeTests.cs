@@ -34,7 +34,7 @@ public sealed class DiaryOfficeTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Office_CompletesAndReviewsForeignEntry_ReportShowsIt()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var bauakte = Guid.CreateVersion7();
         Single(await site.PushAsync(SyncClient.Op("bauakte.create", bauakte, new { title = "EFH Sonnenhang" }))).Status.ShouldBe(SyncOperationStatus.Applied);
@@ -91,7 +91,7 @@ public sealed class DiaryOfficeTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task DailyReport_DefaultsToTodaysForm_IsSavedAndReachesTheSchema()
     {
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         var initial = await site.GetFromJsonAsync<DailyReportConfig>("/api/v1/forms/bautagebuch/daily-report", TestJson.Options, Ct);
         initial!.IsDefault.ShouldBeTrue();

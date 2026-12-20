@@ -115,7 +115,7 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
     [Fact]
     public async Task Sync_OlderApp_SiteAccessIsAppendedToTheNotesOfTheSameOperation()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
         // Anlage: neue Apps senden siteNotes, ältere project.siteAccess; beides zusammen wird nicht doppelt gespeichert.
         var created = (await worker.PushAsync(SyncClient.Op("bauakte.create", id,

@@ -85,7 +85,7 @@ public sealed class NotificationTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Office_SendsToRoleAndPerson_RecipientsSeeInbox_HistoryShowsDeliveryStatus()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         var (it, _) = await AsAsync("it", StandardRoles.ItAdministratorId);
 
         using var device = await worker.PostAsJsonAsync("/api/v1/notifications/devices",
@@ -95,12 +95,12 @@ public sealed class NotificationTests(PostgresFixture postgres) : IAsyncLifetime
         using var send = await office.PostAsJsonAsync("/api/v1/notifications/send", new
         {
             title = "Morgen Treffpunkt 6:30 Lager", body = "Bitte Messgeräte mitnehmen.", link = "/planung/wer-faehrt-wohin", urgency = "high",
-            roleIds = new[] { StandardRoles.SiteWorkerId }, userIds = new[] { officeId },
+            roleIds = new[] { TestRoles.FieldLeadId }, userIds = new[] { officeId },
         }, Ct);
         send.StatusCode.ShouldBe(HttpStatusCode.OK, await send.Content.ReadAsStringAsync(Ct));
         var broadcast = (await send.Content.ReadFromJsonAsync<BroadcastResponse>(TestJson.Options, Ct))!;
         broadcast.Recipients.ShouldBe(2);
-        broadcast.Audience.ShouldBe("1 Person, Rolle Baustelle");
+        broadcast.Audience.ShouldBe("1 Person, Rolle Kolonne (Test)");
 
         await DispatchAsync();
         var inbox = (await worker.GetFromJsonAsync<NotificationInbox>("/api/v1/notifications", TestJson.Options, Ct))!;
@@ -122,7 +122,7 @@ public sealed class NotificationTests(PostgresFixture postgres) : IAsyncLifetime
         (await office.GetFromJsonAsync<List<BroadcastResponse>>("/api/v1/notifications/sent", TestJson.Options, Ct))!.ShouldHaveSingleItem();
 
         var audiences = (await office.GetFromJsonAsync<NotificationAudiences>("/api/v1/notifications/audiences", TestJson.Options, Ct))!;
-        audiences.Roles.Single(r => r.Name == "Baustelle").Members.ShouldBe(1);
+        audiences.Roles.Single(r => r.Name == "Kolonne (Test)").Members.ShouldBe(1);
         audiences.ActiveUsers.ShouldBe(3);
 
         using var forbidden = await worker.PostAsJsonAsync("/api/v1/notifications/send", new { title = "x", all = true }, Ct);
@@ -136,8 +136,8 @@ public sealed class NotificationTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Devices_ValidateTokens_MoveBetweenUsers_AndUnregisterByToken()
     {
-        var (anna, _) = await AsAsync("anna", StandardRoles.SiteWorkerId);
-        var (max, _) = await AsAsync("max", StandardRoles.SiteWorkerId);
+        var (anna, _) = await AsAsync("anna", TestRoles.FieldLeadId);
+        var (max, _) = await AsAsync("max", TestRoles.FieldLeadId);
         var key = Convert.ToBase64String(new byte[65].Select((_, i) => i == 0 ? (byte)4 : (byte)i).ToArray());
 
         using var http = await anna.PostAsJsonAsync("/api/v1/notifications/devices",
@@ -205,7 +205,7 @@ public sealed class NotificationTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TestNotification_LandsInOwnInbox_AndReadAllClearsCount()
     {
-        var (anna, _) = await AsAsync("anna", StandardRoles.SiteWorkerId);
+        var (anna, _) = await AsAsync("anna", TestRoles.FieldLeadId);
         (await anna.PostAsync(new Uri("/api/v1/notifications/test", UriKind.Relative), null, Ct)).EnsureSuccessStatusCode();
         (await anna.PostAsync(new Uri("/api/v1/notifications/test", UriKind.Relative), null, Ct)).EnsureSuccessStatusCode();
         (await anna.GetFromJsonAsync<UnreadCountResponse>("/api/v1/notifications/unread-count", TestJson.Options, Ct))!.Count.ShouldBe(2);
@@ -219,7 +219,7 @@ public sealed class NotificationTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task AssigningBauakteMember_NotifiesNewMember_ButNotTheActor()
     {
         var (office, officeId) = await AsAsync("buero", StandardRoles.OfficeId);
-        var (worker, workerId) = await AsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var (worker, workerId) = await AsAsync("baustelle", TestRoles.FieldLeadId);
         using var created = await office.PostAsJsonAsync("/api/v1/bauakten", new { id = Guid.CreateVersion7(), title = "Neubau Halle Ost", city = "Landshut" }, Ct);
         created.EnsureSuccessStatusCode();
         var bauakte = (await created.Content.ReadFromJsonAsync<EstrichOne.Api.Modules.Bauakten.BauakteDetail>(TestJson.Options, Ct))!;

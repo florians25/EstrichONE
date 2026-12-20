@@ -104,6 +104,7 @@ import de.estrichone.android.support.Videos
 import de.estrichone.android.support.DeviceLocation
 import de.estrichone.core.FeedbackKind
 import de.estrichone.core.AppModules
+import de.estrichone.core.BauakteRights
 import de.estrichone.core.MaterialAccess
 import androidx.compose.material.icons.outlined.Inventory2
 import de.estrichone.core.PhotoKind
@@ -150,15 +151,24 @@ enum class SiteTask(val title: String, val icon: ImageVector) {
 
     fun with(bauakteId: String?) = CaptureRequest(this, bauakteId)
 
-    /** Gehört zu einem eingeschalteten Modul (Systemeinstellungen › Module)? „Material anfordern“ braucht zusätzlich das Recht dazu. */
-    fun isAvailable(modules: AppModules, permissions: Set<String> = emptySet()): Boolean = when (this) {
-        Diary -> modules.isOn(AppModules.DIARY)
-        Inspection, Measurement -> modules.isOn(AppModules.INSPECTIONS)
-        Acceptance -> modules.isOn(AppModules.ACCEPTANCE)
-        Defect -> modules.isOn(AppModules.DEFECTS)
-        Task -> modules.isOn(AppModules.TASKS)
-        Material -> MaterialAccess.of(modules, permissions).offersRequest
-        else -> true
+    /**
+     * Gehört zu einem eingeschalteten Modul (Systemeinstellungen › Module) und erlaubt es die Rolle? Der Bauarbeiter sieht nur
+     * Tagesbericht, Fotos, Videos und „Material anfordern“. Ohne geladene Rechte wird alles angeboten (der Server entscheidet).
+     */
+    fun isAvailable(modules: AppModules, permissions: Set<String> = emptySet()): Boolean {
+        val rights = BauakteRights.orUnknown(permissions)
+        return when (this) {
+            Diary -> modules.isOn(AppModules.DIARY) && rights.writesDiary
+            Photo, Video, Gallery -> rights.uploadsPhotos
+            Note -> rights.writesNotes
+            Scan, Upload -> rights.uploadsPhotos && rights.seesDocuments
+            Inspection, Measurement -> modules.isOn(AppModules.INSPECTIONS) && rights.writesInspections
+            Acceptance -> modules.isOn(AppModules.ACCEPTANCE) && rights.writesInspections
+            Defect -> modules.isOn(AppModules.DEFECTS) && rights.editsWork
+            Task -> modules.isOn(AppModules.TASKS) && rights.editsWork
+            Material -> MaterialAccess.of(modules, permissions).offersRequest
+            else -> true
+        }
     }
 }
 

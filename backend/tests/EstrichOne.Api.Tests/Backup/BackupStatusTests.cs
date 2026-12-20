@@ -75,7 +75,7 @@ public sealed class BackupEndpointTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public async Task Status_RequiresBackupPermission()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var it = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
 
         (await worker.GetAsync(new Uri("/api/v1/backup/status", UriKind.Relative), TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);

@@ -174,7 +174,7 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
     val stacked = LocalDensity.current.fontScale >= 1.5f
     Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.content()).testTag("bauakteOnSite"),
         verticalArrangement = Arrangement.spacedBy(Space.l)) {
-        OnSiteHeader(b, session, canChangeStatus = !viewOnly, onAllDetails)
+        OnSiteHeader(b, session, canChangeStatus = !LocalMasterLocked.current, onAllDetails)
         OnSiteSteps(OnSiteBoard.steps(input), stacked, runStep) {
             DropdownMenu(choosingCall, { choosingCall = false }) {
                 callTargets.forEach { (name, role, phone) ->

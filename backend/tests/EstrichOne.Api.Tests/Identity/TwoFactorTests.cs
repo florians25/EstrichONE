@@ -204,7 +204,7 @@ public sealed class TwoFactorTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var (chefin, _, _) = await EnabledAsync("chefin", StandardRoles.AdministratorId);
         var admin = await _factory.CreateClientAsAsync("zweite", StandardRoles.AdministratorId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         // Wer die Pflicht einschaltet, muss sie selbst erfüllen (sonst sperrt man sich aus).
         var settings = (await admin.GetFromJsonAsync<JsonObject>("/api/v1/settings", TestJson.Options, Ct))!;
@@ -247,7 +247,7 @@ public sealed class TwoFactorTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         using var it = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
-        var (user, _, _) = await EnabledAsync("m.huber", StandardRoles.SiteWorkerId);
+        var (user, _, _) = await EnabledAsync("m.huber", TestRoles.FieldLeadId);
         var users = (await admin.GetFromJsonAsync<List<UserListItem>>("/api/v1/users", TestJson.Options, Ct))!;
         var target = users.Single(u => u.UserName == "m.huber");
         target.TwoFactorEnabled.ShouldBeTrue();

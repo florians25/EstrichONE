@@ -56,7 +56,7 @@ public sealed class AbsencePrivacyTests(PostgresFixture postgres) : IAsyncLifeti
 
     private async Task<User> UserAsync(string userName, string displayName, params Guid[] roles)
     {
-        var user = await _factory.CreateUserAsync(userName, roleIds: roles.Length == 0 ? [StandardRoles.SiteWorkerId] : roles);
+        var user = await _factory.CreateUserAsync(userName, roleIds: roles.Length == 0 ? [TestRoles.FieldLeadId] : roles);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
         var tracked = await db.Set<User>().SingleAsync(u => u.Id == user.Id, Ct);

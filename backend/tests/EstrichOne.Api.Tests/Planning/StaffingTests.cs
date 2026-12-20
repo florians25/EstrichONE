@@ -43,7 +43,7 @@ public sealed class StaffingTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<User> UserAsync(string userName, string displayName)
     {
-        var user = await _factory.CreateUserAsync(userName, roleIds: StandardRoles.SiteWorkerId);
+        var user = await _factory.CreateUserAsync(userName, roleIds: TestRoles.FieldLeadId);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
         var tracked = await db.Set<User>().SingleAsync(u => u.Id == user.Id, Ct);

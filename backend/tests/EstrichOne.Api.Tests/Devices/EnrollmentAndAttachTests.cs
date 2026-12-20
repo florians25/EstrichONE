@@ -119,7 +119,7 @@ public sealed class EnrollmentAndAttachTests(PostgresFixture postgres) : IAsyncL
     [Fact]
     public async Task CreatingEnrollmentCodes_RequiresDeviceManagement()
     {
-        using var worker = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
 
         using var response = await worker.PostAsJsonAsync("/api/v1/devices/enrollment-codes", new { kind = "pool" }, Ct);
 
@@ -210,7 +210,7 @@ public sealed class EnrollmentAndAttachTests(PostgresFixture postgres) : IAsyncL
     {
         if (createUser)
         {
-            await _factory.CreateUserAsync(userName, roleIds: StandardRoles.SiteWorkerId);
+            await _factory.CreateUserAsync(userName, roleIds: TestRoles.FieldLeadId);
         }
 
         var client = _factory.CreateClient();

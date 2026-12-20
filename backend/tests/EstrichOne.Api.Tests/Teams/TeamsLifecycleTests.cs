@@ -132,7 +132,7 @@ public sealed class TeamsLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task Channel_Archive_Unarchive_Delete_OnlyWithPermission_AndConfirmation()
     {
         await ConfigureAsync();
-        var (worker, workerId) = await UserAsync("monteur", StandardRoles.SiteWorkerId, "aad-monteur");
+        var (worker, workerId) = await UserAsync("monteur", TestRoles.FieldLeadId, "aad-monteur");
         await MatchAsync();
         var (bauakte, number) = await BauakteAsync("EFH Kanal", workerId);
         var link = await LinkAsync(bauakte, "channel");
@@ -194,9 +194,9 @@ public sealed class TeamsLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task GroupChat_Delete_ArchiveNotPossible_MissingPermissionReadable()
     {
         await ConfigureAsync(defaultLinkKind: "groupChat");
-        var (_, a) = await UserAsync("anna", StandardRoles.SiteWorkerId, "aad-anna");
-        var (_, b) = await UserAsync("bernd", StandardRoles.SiteWorkerId, "aad-bernd");
-        var (_, c) = await UserAsync("carla", StandardRoles.SiteWorkerId, "aad-carla");
+        var (_, a) = await UserAsync("anna", TestRoles.FieldLeadId, "aad-anna");
+        var (_, b) = await UserAsync("bernd", TestRoles.FieldLeadId, "aad-bernd");
+        var (_, c) = await UserAsync("carla", TestRoles.FieldLeadId, "aad-carla");
         await MatchAsync();
         var (bauakte, number) = await BauakteAsync("MFH Chat", a, b, c);
         var link = await LinkAsync(bauakte, "groupChat");
@@ -251,7 +251,7 @@ public sealed class TeamsLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task ClosingBauakte_ArchivesChannel_ReopenRestores_DeleteSettingDeletes()
     {
         await ConfigureAsync(closeAction: "archive");
-        var (_, workerId) = await UserAsync("kolonne", StandardRoles.SiteWorkerId, "aad-kolonne");
+        var (_, workerId) = await UserAsync("kolonne", TestRoles.FieldLeadId, "aad-kolonne");
         await MatchAsync();
         var (first, _) = await BauakteAsync("Abschluss archivieren", workerId);
         var link = await LinkAsync(first, "channel");
@@ -293,9 +293,9 @@ public sealed class TeamsLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task ChatLinks_DeepLinkByUpn_UnmappedExplained_OneOnOneViaGraph()
     {
         await ConfigureAsync(rolloutNotice: true);
-        var (worker, workerId) = await UserAsync("clara", StandardRoles.SiteWorkerId, "aad-clara");
-        var (_, dieterId) = await UserAsync("dieter", StandardRoles.SiteWorkerId, "aad-dieter");
-        var (_, egonId) = await UserAsync("egon", StandardRoles.SiteWorkerId); // ohne Microsoft-Konto
+        var (worker, workerId) = await UserAsync("clara", TestRoles.FieldLeadId, "aad-clara");
+        var (_, dieterId) = await UserAsync("dieter", TestRoles.FieldLeadId, "aad-dieter");
+        var (_, egonId) = await UserAsync("egon", TestRoles.FieldLeadId); // ohne Microsoft-Konto
         await MatchAsync();
 
         var status = (await worker.GetFromJsonAsync<TeamsStatusResponse>("/api/v1/teams/status", TestJson.Options, Ct))!;
@@ -365,7 +365,7 @@ public sealed class TeamsLifecycleTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task LinkAll_RunsInBackground_ReportsProgress_SkipsLinkedAndClosed()
     {
         await ConfigureAsync();
-        var (_, workerId) = await UserAsync("fritz", StandardRoles.SiteWorkerId, "aad-fritz");
+        var (_, workerId) = await UserAsync("fritz", TestRoles.FieldLeadId, "aad-fritz");
         await MatchAsync();
         var (open1, _) = await BauakteAsync("Offen eins", workerId);
         var (open2, _) = await BauakteAsync("Offen zwei");

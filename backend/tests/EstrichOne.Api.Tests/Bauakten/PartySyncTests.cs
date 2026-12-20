@@ -40,7 +40,7 @@ public sealed class PartySyncTests(PostgresFixture postgres) : IAsyncLifetime
         change.Data.Text("bauakteId").ShouldBe(bauakte.ToString());
 
         // Für die Baustelle (nicht zugewiesen) unsichtbar.
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         (await site.PullAsync()).Changes.ShouldNotContain(c => c.Id == manager);
 
         (await office.DeleteAsync(new Uri($"/api/v1/bauakten/{bauakte}/parties/{manager}", UriKind.Relative), Ct)).StatusCode
@@ -77,7 +77,7 @@ public sealed class PartySyncTests(PostgresFixture postgres) : IAsyncLifetime
         invalid.Code.ShouldBe("VALIDATION_FAILED");
 
         // Baustelle ohne Zuweisung: Bauakte unsichtbar.
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         (await site.PushAsync(SyncClient.Op("bauakteParty.delete", party, new { }))).Results.Single().Code.ShouldBe("BAUAKTE_NOT_ASSIGNED");
 
         (await office.PushAsync(SyncClient.Op("bauakteParty.delete", party, new { }))).Results.Single().Status.ShouldBe(SyncOperationStatus.Applied);

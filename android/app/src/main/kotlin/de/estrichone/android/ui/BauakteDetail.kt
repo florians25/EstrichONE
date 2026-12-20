@@ -230,8 +230,10 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     // Schnelldisposition: Planer sehen den nächsten Einsatz jeder Kolonne und planen von hier aus ein bzw. verschieben.
     val permissions by session.permissions.collectAsState()
     val planner = modules.isOn(AppModules.PLANNING) && DispatchDesk.PERMISSION_MANAGE in permissions && b.status != BauakteStatus.Cancelled
-    // Baustellenadresse bearbeiten: Recht „Bauakten bearbeiten“ wie im Web, nicht bei Bauakten nur zum Ansehen.
-    val canEditAddress = !viewOnly && "bauakten.edit" in permissions
+    // Stammdaten (Basisdaten, Abschnitte, Status, Baustellenadresse): Recht „Bauakten bearbeiten“ wie im Web, nicht bei
+    // Bauakten nur zum Ansehen. Der Bauarbeiter erfasst nur Tagesberichte, Fotos und Material.
+    val masterLocked = viewOnly || !de.estrichone.core.BauakteRights(permissions).editsMasterData
+    val canEditAddress = !masterLocked
     val desk = remember(session) { DispatchDesk(session.api, session.store.backend) }
     val planChanged = nav.planChanged
     val appointment by produceState<SiteAppointment?>(null, id, planner, planChanged) {
@@ -284,7 +286,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             if (viewOnly) {
                 DropdownMenuItem(text = { Text(BauakteNotAssignedException.JOIN) }, onClick = { menu = false; join() })
             }
-            if (!viewOnly) {
+            if (!masterLocked) {
                 DropdownMenuItem(text = { Text("Basisdaten erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                     onClick = { menu = false; nav.push(Route.Basics(id)) })
                 if (b.description.isNullOrBlank()) {
@@ -329,7 +331,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                     }
                 })
             }
-            if (!viewOnly) {
+            if (!masterLocked) {
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text("Bauakte stornieren", color = tones.danger) }, enabled = b.status != BauakteStatus.Cancelled,
                     onClick = { menu = false; cancelling = true })
@@ -337,10 +339,10 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         }
     }) { padding ->
         if (onSite) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly, LocalMasterLocked provides masterLocked) {
                 BauakteOnSite(b, session, viewOnly, padding) { setOnSite(false) }
             }
-        } else androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly) {
+        } else androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly, LocalMasterLocked provides masterLocked) {
         LazyColumn(state = listState, contentPadding = padding.content(), modifier = Modifier.readable().testTag("bauakteDetailList")) {
             if (viewOnly) {
                 item(key = "viewOnly") {
@@ -350,24 +352,24 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             }
             // 1. Kopf und Aktionsleiste
             item(key = "head") {
-                Header(b, session, viewOnly, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
+                Header(b, session, masterLocked, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
                 ActionBar(b, session, teamsLink, onPlan = if (planner) plan else null)
             }
             // 2. Direkt unter dem Kopf die Kennwerte: Wichtigste Angaben kompakt (Bezeichnung links, Wert rechts), „Alle Basisdaten“
             item(key = "keyData") { KeyData(session, b) }
             // Danach vor Ort: Standort, was auf der Baustelle gilt, Bemerkungen, Bilder.
             // 3. Standort: Karte und Herkunft des Standorts
-            item(key = "location") { SiteLocationCard(b, session, viewOnly) }
+            item(key = "location") { SiteLocationCard(b, session, masterLocked) }
             // 4. Hinweise und Zugang als eigener Hinweisblock (Warnfarbe, Punkte)
-            item(key = "siteNotes") { SiteNotesCard(b, viewOnly) }
+            item(key = "siteNotes") { SiteNotesCard(b, masterLocked) }
             // 5. Baustellenbedingungen als ruhige Karte (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
             item(key = "conditions") { SiteConditionsCard(session, b) }
             // 6. Bemerkungen (nur mit Text)
-            item(key = "remarks") { Remarks(b, viewOnly) }
+            item(key = "remarks") { Remarks(b, masterLocked) }
             // 7. Fotos und Videos: Vorschauleiste, „Alle anzeigen“, „Foto aufnehmen“
             item(key = "media") { MediaStrip(session, b, viewOnly) }
             // 8. Weitere Hinweise (Freitexte des Büros, angeheftete Notiz, fehlende Erstbegehung) und „Noch zu tun“ aus dem Tagesbericht
-            item(key = "texts") { DescriptionAndHints(session, b, viewOnly) }
+            item(key = "texts") { DescriptionAndHints(session, b, masterLocked) }
             item(key = "openTasks") { OpenTasksFromDiary(session, b) }
             // 9. Kontakte mit Anrufen
             item(key = "contacts") { ContactSection(b, session) }
@@ -774,7 +776,7 @@ private fun KeyData(session: Session, b: Bauakte) {
     val rooms by session.local(b.id) { session.service.rooms(b.id) }
     var expanded by remember(b.id) { mutableStateOf(false) }
     var quickField by remember(b.id) { mutableStateOf<de.estrichone.core.FormField?>(null) }
-    val viewOnlyFacts = LocalViewOnly.current
+    val viewOnlyFacts = LocalMasterLocked.current
     quickField?.let { field -> QuickFieldDialog(b.id, field) { quickField = null } }
     fun value(field: de.estrichone.core.FormField): String? =
         field.display(if (field.path.startsWith("project.")) de.estrichone.core.FreeText.projectValue(b, field.path) else b.entity.data[field.path], lists)
@@ -803,7 +805,7 @@ private fun KeyData(session: Session, b: Bauakte) {
     // Nur die Wichtigsten Angaben bearbeiten (Blatt); ohne festgelegte Felder die Basisdaten im Schritt Objekt.
     var editingFacts by remember(b.id) { mutableStateOf(false) }
     if (editingFacts) SectionEditSheet(b.id, BauakteSection.KeyFacts) { editingFacts = false }
-    SectionHeader("Wichtigste Angaben", action = if (LocalViewOnly.current) null else "Bearbeiten",
+    SectionHeader("Wichtigste Angaben", action = if (LocalMasterLocked.current) null else "Bearbeiten",
         onAction = { if (keyFields.isNotEmpty()) editingFacts = true else nav.push(Route.Basics(b.id, "object")) })
     SectionCard(Modifier.testTag("keyFacts")) {
         if (facts.isEmpty() && rest.isEmpty() && roomsText == null) {
@@ -910,7 +912,7 @@ private fun SiteConditionsCard(session: Session, b: Bauakte) {
     val points = de.estrichone.core.OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.lines(b.project, lists), b.siteNotesAndAccess)
     val mixing = schema?.fields.orEmpty().firstOrNull { it.key == "mixingSite" && it.photoKey != null }
     val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
-    val viewOnly = LocalViewOnly.current
+    val viewOnly = LocalMasterLocked.current
     if (points.isEmpty() && ids.isEmpty()) return
     var editing by remember(b.id) { mutableStateOf(false) }
     if (editing) SectionEditSheet(b.id, BauakteSection.Conditions) { editing = false }

@@ -53,7 +53,7 @@ public sealed class CallTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Call_WithoutAnyCaller_IsRejected_AndWorkerCannotWrite()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
 
         using var empty = await office.PutAsJsonAsync($"/api/v1/calls/{id}", new { id, kind = "call", notes = "?" }, Ct);

@@ -216,7 +216,7 @@ public sealed class OffloadTests(PostgresFixture postgres) : IAsyncLifetime
         health.Banners.ShouldContain(b => b.Key == "offload" && b.Severity == "warning" && b.AdminOnly);
         var adminBanner = await _admin.GetFromJsonAsync<JsonElement>("/api/v1/system/health-banner", Json);
         adminBanner.GetProperty("banners").EnumerateArray().ShouldContain(b => b.GetProperty("key").GetString() == "offload");
-        using var worker = await _factory.CreateClientAsAsync("monteur", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("monteur", TestRoles.FieldLeadId);
         var workerBanner = await worker.GetFromJsonAsync<JsonElement>("/api/v1/system/health-banner", Json);
         workerBanner.GetProperty("banners").EnumerateArray().ShouldNotContain(b => b.GetProperty("key").GetString() == "offload");
         var down = (await OverviewAsync()).GetProperty("status");

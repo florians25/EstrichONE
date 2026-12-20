@@ -45,11 +45,15 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
     ///   - permissions: eigene Rechte (zuletzt bekannter Stand).
     ///   - chatAvailable: Chat eingeschaltet und erlaubt.
     public static func available(modules: AppModules, permissions: Set<String>, chatAvailable: Bool) -> [StartTile] {
-        allCases.filter { tile in
+        // Bauarbeiter: keine Kunden; ohne geladene Rechte alles anbieten (der Server entscheidet).
+        let rights = BauakteRights.orUnknown(permissions)
+        return allCases.filter { tile in
             switch tile {
             case .jobs: modules.isOn(AppModules.planning)
-            case .bauakten, .photo, .customers: true
-            case .diary: modules.isOn(AppModules.diary)
+            case .bauakten: true
+            case .photo: rights.uploadsPhotos
+            case .customers: rights.seesCustomer
+            case .diary: modules.isOn(AppModules.diary) && rights.writesDiary
             case .material: MaterialAccess(modules: modules, permissions: permissions).offersRequest
             case .calendar: modules.isOn(AppModules.calendar) && (permissions.contains("calendar.read") || permissions.contains("planning.read"))
             case .chat: chatAvailable

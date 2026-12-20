@@ -241,7 +241,7 @@ public sealed class CustomerMailTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await SmtpAsync();
         var (bauakte, _) = await BauakteAsync();
-        using var worker = await _factory.CreateClientAsAsync("monteur", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("monteur", TestRoles.FieldLeadId);
         using var compose = await worker.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/mail/compose", UriKind.Relative));
         compose.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         using var send = await worker.PostAsJsonAsync($"/api/v1/bauakten/{bauakte}/mail",

@@ -56,7 +56,7 @@ public sealed class BackupCenterTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Banner_RotNurWennEingerichtetUndVeraltet_TextExakt()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         // Noch nie gesichert, kein Ziel: gilt als nicht eingerichtet – kein Banner.
         var none = await worker.GetFromJsonAsync<HealthBannerResponse>("/api/v1/system/health-banner", TestJson.Options, Ct);
@@ -76,7 +76,7 @@ public sealed class BackupCenterTests(PostgresFixture postgres) : IAsyncLifetime
         stale.Banners.Single().ShouldBe(new HealthBanner("backup", "critical",
             "Backup-Ziel nicht erreichbar. Letzte erfolgreiche Sicherung: 15.01.2030 22:30 Uhr. Bitte Backup-Ziele und Backup-Dienst unter System › Sicherung prüfen.", AdminOnly: true));
 
-        using var later = await _factory.CreateClientAsAsync("polier", StandardRoles.SiteWorkerId);
+        using var later = await _factory.CreateClientAsAsync("polier", TestRoles.FieldLeadId);
         var cached = await later.GetFromJsonAsync<HealthBannerResponse>("/api/v1/system/health-banner", TestJson.Options, Ct);
         // Benutzer sehen Ausfälle nicht (nur Administratoren).
         cached!.Banners.ShouldBeEmpty();
@@ -159,7 +159,7 @@ public sealed class BackupCenterTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Notfallblatt_IstPdf_NurMitBackupRecht()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var admin = await _factory.CreateClientAsAsync("it", StandardRoles.ItAdministratorId);
         (await worker.GetAsync(new Uri("/api/v1/backup/emergency-sheet", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var pdf = await admin.GetByteArrayAsync(new Uri("/api/v1/backup/emergency-sheet", UriKind.Relative), Ct);

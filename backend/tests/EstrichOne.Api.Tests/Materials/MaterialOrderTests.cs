@@ -140,7 +140,7 @@ public sealed class MaterialOrderTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task SupplierWithOpenOrders_CannotBeDeleted_AndWorkerHasNoAccess()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var (supplier, material) = await MasterDataAsync(office);
         var id = Guid.CreateVersion7();
         await PutAsync<OrderResponse>(office, $"/api/v1/material-orders/{id}", new

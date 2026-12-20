@@ -23,7 +23,7 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
     public async ValueTask InitializeAsync()
     {
         _factory = await ApiFactory.CreateMigratedAsync(postgres);
-        _worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        _worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
     }
 
     public async ValueTask DisposeAsync()
@@ -65,7 +65,7 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         document.PageCount.ShouldBeGreaterThanOrEqualTo(3); // Deckblatt, Übersicht …, Fotodokumentation
         pdf.Length.ShouldBeGreaterThan(30_000); // Schrift und Foto eingebettet
 
-        using var other = await _factory.CreateClientAsAsync("fremd", StandardRoles.SiteWorkerId);
+        using var other = await _factory.CreateClientAsAsync("fremd", TestRoles.FieldLeadId);
         // Alle mit Bauakten-Zugriff sehen alle Bauakten – auch den Bericht; ohne Rolle nicht.
         (await other.GetAsync(new Uri($"/api/v1/bauakten/{bauakte.Id}/report.pdf", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         using var nobody = await _factory.CreateClientAsAsync("ohne.rolle");

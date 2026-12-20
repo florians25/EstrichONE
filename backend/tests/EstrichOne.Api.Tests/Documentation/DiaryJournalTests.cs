@@ -61,7 +61,7 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Diary_KeepsJournal_CustomValuesAndSignature_AndPrintsReport()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var entry = Guid.CreateVersion7();
         var userId = Guid.CreateVersion7();
@@ -157,7 +157,7 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Diary_WithoutAnyContent_IsRejected_ButStaffAloneIsEnough()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var empty = Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = bauakte, day = "2026-12-09", text = " " })));
         empty.Status.ShouldBe(SyncOperationStatus.Rejected);
@@ -268,7 +268,7 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task QuickReport_KeepsThreeTexts_AnswersAndMedia_AndPrintsThemFirst()
     {
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateBauakteAsync(site);
         var questions = await site.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
         questions!.KeyFields.ShouldBe(QuickDefaults);

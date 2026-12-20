@@ -52,7 +52,7 @@ public sealed class StaffTests(PostgresFixture postgres) : IAsyncLifetime
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var crewId = Guid.CreateVersion7();
         await PutAsync<CrewResponse>(admin, $"/api/v1/planning/crews/{crewId}", new { name = "Kolonne Nord" });
         var truck = Guid.CreateVersion7();
@@ -153,7 +153,7 @@ public sealed class StaffTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Validation_DuplicateUserLink_NumberTaken_ImportFromUsers_ExitedEmployees()
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         await PutAsync<EmployeeDetail>(admin, $"/api/v1/staff/employees/{Guid.CreateVersion7()}", new { lastName = "Berger", userId = lukas.Id });
 
         using var twice = await admin.PutAsJsonAsync($"/api/v1/staff/employees/{Guid.CreateVersion7()}", new { lastName = "Zweiter", userId = lukas.Id }, Ct);

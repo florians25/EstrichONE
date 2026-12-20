@@ -43,8 +43,8 @@ public sealed class HrTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task VacationRequest_ApprovedBecomesAbsence_WithCrewConflictAndRemaining_RejectAndCancel()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         await SendAsync<CrewResponse>(office, HttpMethod.Put, $"/api/v1/planning/crews/{Guid.CreateVersion7()}", new
         {
@@ -137,7 +137,7 @@ public sealed class HrTests(PostgresFixture postgres) : IAsyncLifetime
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_factory.Clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).DateTime);
         await SendAsync<EmployeeDetail>(admin, HttpMethod.Put, $"/api/v1/staff/employees/{Guid.CreateVersion7()}", new
         {

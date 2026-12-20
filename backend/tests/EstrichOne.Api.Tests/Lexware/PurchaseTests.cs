@@ -258,7 +258,7 @@ public sealed class PurchaseTests(PostgresFixture postgres) : IAsyncLifetime
 
         (await UploadAsync(office, Encoding.UTF8.GetBytes(Ubl), "r.xml")).Status.ShouldNotBe(HttpStatusCode.Created);
         await ConfigureAsync();
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using (var denied = await worker.GetAsync("/api/v1/purchases/vouchers", Ct))
         {
             denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

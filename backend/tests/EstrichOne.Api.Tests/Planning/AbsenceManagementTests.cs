@@ -166,8 +166,8 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
-        var ben = await _factory.CreateUserAsync("ben", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
+        var ben = await _factory.CreateUserAsync("ben", roleIds: TestRoles.FieldLeadId);
         var employee = await SendAsync<EmployeeDetail>(admin, HttpMethod.Put, $"/api/v1/staff/employees/{Guid.CreateVersion7()}", new
         {
             firstName = "Anna", lastName = "Kraus", userId = anna.Id, vacationDaysPerYear = 30m, entryDate = $"{Today.Year - 3}-01-01",
@@ -294,9 +294,9 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
     public async Task CrewLeaderApproval_MinimumStaff_Rights_AndIdor()
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
-        var lead = await _factory.CreateUserAsync("lead", roleIds: StandardRoles.SiteWorkerId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
-        var carl = await _factory.CreateUserAsync("carl", roleIds: StandardRoles.SiteWorkerId);
+        var lead = await _factory.CreateUserAsync("lead", roleIds: TestRoles.FieldLeadId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
+        var carl = await _factory.CreateUserAsync("carl", roleIds: TestRoles.FieldLeadId);
         var crew = await SendAsync<CrewResponse>(admin, HttpMethod.Put, $"/api/v1/planning/crews/{Guid.CreateVersion7()}", new
         {
             name = "Kolonne Süd", leaderUserId = lead.Id, memberUserIds = new[] { anna.Id, carl.Id }, minimumStaff = 3,
@@ -390,7 +390,7 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         var year = Today.Year + 1;
         var employee = await SendAsync<EmployeeDetail>(admin, HttpMethod.Put, $"/api/v1/staff/employees/{Guid.CreateVersion7()}", new
         {

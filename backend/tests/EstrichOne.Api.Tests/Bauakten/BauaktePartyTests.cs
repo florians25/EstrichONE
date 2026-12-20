@@ -50,7 +50,7 @@ public sealed class BauaktePartyTests(PostgresFixture postgres) : IAsyncLifetime
         history!.Select(h => h.Text).ShouldContain(t => t.EndsWith("hat „Baustoffe Maier“ (Lieferant) entfernt.", StringComparison.Ordinal));
 
         // Fremde Bauakte: wie nicht vorhanden.
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         // Alle sehen alle Bauakten samt Beteiligten; ändern nur Zugeteilte.
         (await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/parties", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await site.DeleteAsync(new Uri($"/api/v1/bauakten/{bauakte}/parties/{Guid.CreateVersion7()}", UriKind.Relative), Ct)).StatusCode

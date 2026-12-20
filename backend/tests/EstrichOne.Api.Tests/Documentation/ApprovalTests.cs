@@ -22,7 +22,7 @@ public sealed class ApprovalTests(PostgresFixture postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _factory = await ApiFactory.CreateMigratedAsync(postgres);
-        _worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        _worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         _officeUserId = (await _factory.CreateUserAsync("buero", roleIds: StandardRoles.OfficeId)).Id;
         _office = _factory.CreateClient().WithToken((await _factory.CreateClient().LoginOkAsync("buero")).AccessToken);
         using var response = await _worker.PostAsJsonAsync("/api/v1/bauakten", new { id = Guid.CreateVersion7(), title = "EFH Freigaben" }, Ct);

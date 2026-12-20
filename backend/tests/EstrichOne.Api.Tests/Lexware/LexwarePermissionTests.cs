@@ -78,7 +78,9 @@ public sealed class LexwarePermissionTests(PostgresFixture postgres) : IAsyncLif
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
-        var role = Role.Create(Guid.CreateVersion7(), "Rolle " + name, "", isSystem: false, permissions);
+        // „Bauakten sehen“ gilt nur für zugeteilte Bauakten; die Prüfungen hier betreffen Lexware, nicht die Zuteilung.
+        string[] grants = permissions.Contains(Permissions.BauaktenRead) ? [.. permissions, Permissions.BauaktenReadUnassigned] : permissions;
+        var role = Role.Create(Guid.CreateVersion7(), "Rolle " + name, "", isSystem: false, grants);
         db.Add(role);
         await db.SaveChangesAsync(Ct);
         return await _factory.CreateClientAsAsync(name, role.Id);
@@ -103,9 +105,9 @@ public sealed class LexwarePermissionTests(PostgresFixture postgres) : IAsyncLif
         }
 
         var templates = await SendAsync<List<RoleTemplate>>(_admin, HttpMethod.Get, "/api/v1/access/role-templates");
-        templates.Select(t => t.Name).ShouldBe(["Bauleitung", "Büro", "Kolonnenführer", "Mitarbeiter Baustelle"]);
+        templates.Select(t => t.Name).ShouldBe(["Bauleitung", "Büro", "Kolonnenführer", "Mitarbeiter Baustelle", "Bauarbeiter"]);
         templates.SelectMany(t => t.Permissions).ShouldAllBe(p => Permissions.Exists(p));
-        foreach (var site in templates.Where(t => t.Key is "kolonnenfuehrer" or "baustelle"))
+        foreach (var site in templates.Where(t => t.Key is "kolonnenfuehrer" or "baustelle" or "bauarbeiter"))
         {
             site.Permissions.Intersect(Permissions.LexwareData).ShouldBeEmpty(site.Name);
         }

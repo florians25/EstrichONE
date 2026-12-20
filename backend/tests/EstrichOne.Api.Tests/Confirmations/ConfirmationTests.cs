@@ -390,7 +390,7 @@ public sealed partial class ConfirmationTests(PostgresFixture postgres) : IAsync
         }
 
         // Baustellenrolle hat das Recht nicht.
-        using var worker = await _factory.CreateClientAsAsync("monteur", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("monteur", TestRoles.FieldLeadId);
         using (var forbidden = await worker.PostAsJsonAsync($"/api/v1/bauakten/{bauakte}/confirmations", new { fileId = pdf, recipients = new[] { new { email = "a@example.org" } } }, Ct))
         {
             forbidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

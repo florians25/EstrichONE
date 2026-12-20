@@ -5,7 +5,8 @@ namespace EstrichOne.Api.Modules.Bauakten.Exports;
 /// <summary>
 /// Sichtbarkeit und Bearbeitbarkeit von Bauakten für den angemeldeten Benutzer (docs/reengineering/03, Abschnitt 6).
 /// <list type="bullet">
-/// <item><b>Lesen</b>: Wer Bauakten sehen darf (<c>bauakten.read</c>), sieht alle Bauakten – Liste, Suche, Detail.</item>
+/// <item><b>Lesen</b>: Mit <c>bauakten.read</c> die zugeteilten Bauakten, mit <c>bauakten.read_unassigned</c> („Alle Bauakten sehen“)
+/// oder <c>bauakten.read_all</c> alle Bauakten (Liste, Suche, Detail).</item>
 /// <item><b>Zugeteilt</b>: zuständig, als Beteiligter eingetragen oder über Einsatz/Kolonne eingeplant.</item>
 /// <item><b>Schreiben</b>: nur zugeteilt – oder mit <c>bauakten.edit_all</c> („Alle Bauakten bearbeiten“, Büro).</item>
 /// <item><b>Offline-Abgleich</b>: zugeteilte Bauakten (mit <c>bauakten.read_all</c> alle) – damit die Apps nicht jede
@@ -17,7 +18,7 @@ public interface IBauakteAccess
 {
     Task<bool> CanReadAsync(Guid bauakteId, CancellationToken cancellationToken);
 
-    /// <summary>Filtert eine Abfrage auf die für den Benutzer sichtbaren Bauakten (mit Lesezugriff: alle).</summary>
+    /// <summary>Filtert eine Abfrage auf die für den Benutzer sichtbaren Bauakten (zugeteilte; mit „Alle Bauakten sehen“ alle).</summary>
     Task<IQueryable<Bauakte>> VisibleAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken);
 
     /// <summary>Nur Bauakten, denen der Benutzer zugeteilt ist (zuständig, Beteiligter oder eingeplant).</summary>
@@ -34,6 +35,9 @@ public interface IBauakteAccess
 
     async Task<bool> CanWriteAsync(Guid bauakteId, CancellationToken cancellationToken) =>
         await CheckWriteAsync(bauakteId, cancellationToken) == BauakteWriteCheck.Allowed;
+
+    /// <summary>Sieht der Benutzer auch nicht zugeteilte Bauakten („Alle Bauakten sehen“ oder „Alle Bauakten offline“)?</summary>
+    Task<bool> CanSeeUnassignedAsync(CancellationToken cancellationToken);
 
     /// <summary>Hat der Benutzer „Alle Bauakten bearbeiten“?</summary>
     Task<bool> CanEditAllAsync(CancellationToken cancellationToken);

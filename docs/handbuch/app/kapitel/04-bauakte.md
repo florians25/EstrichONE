@@ -686,7 +686,7 @@ Ist im Büro kein E-Mail-Konto eingerichtet, sagt das Blatt das und bietet kein 
 
 ## Nur ansehen oder bearbeiten {#beteiligter}
 
-Alle sehen alle Bauakten. **Auf dem Gerät** liegen aber nur die Bauakten, denen Sie **zugeteilt** sind: als
+Mit dem Recht **Alle Bauakten sehen** sehen Sie alle Bauakten (Bauarbeiter nur die eingeplanten, siehe unten). **Auf dem Gerät** liegen aber nur die Bauakten, denen Sie **zugeteilt** sind: als
 zuständige Person, als eingetragener Beteiligter oder über einen Einsatz bzw. Ihre Kolonne. So bleibt der Speicher auf
 dem iPhone klein und die Daten für unterwegs vollständig.
 
@@ -718,5 +718,15 @@ auf **„+“** (oder **Weitere Aktionen** → **Erfassen**) und wählen Sie ein
   Unterschrift),
 - unter **Material**: **Material anfordern** (Materialbedarf der Baustelle im Vollbild, Abschnitt „Materialbedarf“).
 
-Einträge abgeschalteter Module erscheinen nicht. Nach dem Speichern bestätigt die App kurz, z. B. „Foto gespeichert“.
+Einträge abgeschalteter Module erscheinen nicht, ebenso Einträge, für die Ihre Rolle kein Recht hat. Nach dem Speichern
+bestätigt die App kurz, z. B. „Foto gespeichert“.
+
+### Bauarbeiter (Rolle „Baustelle“)
+
+Mit der Standardrolle **Baustelle** sehen Sie nur die Bauakten, auf denen Sie eingeplant sind (Einsätze der letzten 30
+Tage und alle künftigen), und dort die Baustelleninformationen: Adresse, Hinweise und Zugang, Baustellenbedingungen,
+Bemerkungen, Fotos und Videos, Bautagebuch und Material. **Erfassen** bietet nur **Tagesbericht**, **Foto**, **Video**
+und **Material anfordern**. Basisdaten, Status und Adresse lassen sich nicht ändern, Kunden, Dokumente, Preise und die
+Planung anderer erscheinen nicht. Lehnt der Server dennoch eine Änderung ab, steht sie unter **Mehr** →
+**Synchronisation** mit dem Grund; die App läuft normal weiter.
 Für den heutigen Einsatz geht es schneller: **Foto** und **Tagebuch** stehen auf der Heute-Seite direkt in der Karte.

@@ -195,4 +195,4 @@ Einkaufspreise kommen nur aus dem Materialstamm; Verkaufspreise aus Lexware Offi
 | **Material sehen** | Bestellungen, Materialanforderungen und Lieferanten sehen |
 | **Material bestellen** | Materialstamm pflegen, Anforderungen disponieren, bestellen, Wareneingang |
 
-Die Standardrolle **Baustelle** erhält **Material anfordern**, **Büro und Bauleitung** alle drei Rechte.
+Die Standardrolle **Baustelle** erhält **Material anfordern** (der Katalog zeigt ihr keine Preise), **Büro und Bauleitung** alle drei Rechte.

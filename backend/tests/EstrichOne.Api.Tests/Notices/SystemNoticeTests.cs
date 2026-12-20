@@ -117,7 +117,7 @@ public sealed class SystemNoticeEndpointTests(PostgresFixture postgres) : IAsync
     [Fact]
     public async Task Wartung_SperrtBenutzer_AdministratorenArbeitenWeiter()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         (await worker.GetAsync(new Uri("/api/v1/bauakten", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -142,7 +142,7 @@ public sealed class SystemNoticeEndpointTests(PostgresFixture postgres) : IAsync
     [Fact]
     public async Task InstanzAdmins_SetzenEigeneHinweise_KonsoleBleibtGetrennt_ZielgruppeNachRolle()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         (await PutAsync(new { announcements = new[] { new { id = "konsole", title = "Betreiber", text = "Update", severity = "info" } } }, Token))
             .ShouldBe(HttpStatusCode.NoContent);

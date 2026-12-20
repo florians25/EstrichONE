@@ -109,6 +109,7 @@ final class ScreenshotDirector {
             let (base, landscape, narrow) = Self.parse(scene)
             requestOrientation(landscape: landscape)
             prepare(base, model: model())
+            await applyRole(base, model: model())
             if base == "uebertragung" || base == "sync-warteschlange" { await queueSamples(model: model()) }
             width = narrow && UIDevice.current.userInterfaceIdiom == .pad ? Self.narrowWidth : nil
             current = base
@@ -166,6 +167,15 @@ final class ScreenshotDirector {
             sync?.simulateHealth(nil)
             sync?.simulateOutage(minutes: nil)
         }
+    }
+
+    /// „…-bauarbeiter“: als Bauarbeiter (Standardrolle „Baustelle“) ohne Bearbeiten, Kunden und Dokumente; danach wieder
+    /// die Rechte der Demo (Bauleitung).
+    private func applyRole(_ scene: String, model: AppModel?) async {
+        let worker = scene.hasSuffix("-bauarbeiter")
+        guard worker != DemoSwitches.shared.siteWorker, let store = model?.active?.sync?.store else { return }
+        DemoSwitches.shared.siteWorker = worker
+        _ = await MyPermissions(store: store).load(using: model?.active?.client)
     }
 
     /// „uebertragung“, „sync-warteschlange“: ohne Verbindung warten drei Fotos und ein Tagebucheintrag auf dem Gerät.

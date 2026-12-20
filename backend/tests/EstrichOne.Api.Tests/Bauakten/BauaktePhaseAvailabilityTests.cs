@@ -32,7 +32,7 @@ public sealed class BauaktePhaseAvailabilityTests(PostgresFixture postgres) : IA
     {
         _factory = await ApiFactory.CreateMigratedAsync(postgres, new Dictionary<string, string> { ["EstrichOne:Bauakten:DryingPhases"] = "false" });
         _office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        _site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        _site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
     }
 
     public async ValueTask DisposeAsync()

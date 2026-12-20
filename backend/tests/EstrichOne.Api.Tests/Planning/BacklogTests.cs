@@ -32,7 +32,7 @@ public sealed class BacklogTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Backlog_ShowsPlannedSitesWithAreaAndScreed_AndWhetherTheyAreScheduled()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var me = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var me = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var free = await BauakteAsync(office, "EFH frei");
         var scheduled = await BauakteAsync(office, "Halle verplant");
         await BauakteAsync(office, "Nur Anfrage", "inquiry");
@@ -65,7 +65,7 @@ public sealed class BacklogTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Assignment_KeepsKindAndEndTime_AndRejectsEndBeforeStart()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var me = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var me = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var bauakte = await BauakteAsync(office, "EFH");
         var id = Guid.CreateVersion7();
 

@@ -6,13 +6,18 @@ import Testing
 struct TabletStartTests {
     @Test("Kacheln nur für eingeschaltete Module und vorhandene Rechte, feste Reihenfolge")
     func tiles() {
-        let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request"], chatAvailable: true)
+        let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read"],
+                                      chatAvailable: true)
         #expect(all == [.jobs, .bauakten, .photo, .diary, .material, .calendar, .customers, .chat])
         #expect(all.map(\.title) == ["Meine Einsätze", "Baustellen", "Fotos erfassen", "Tagesbericht", "Material", "Kalender", "Kunden", "Chat"])
 
         let minimal = StartTile.available(modules: AppModules(states: [AppModules.planning: false, AppModules.diary: false]),
                                           permissions: [], chatAvailable: false)
         #expect(minimal == [.bauakten, .photo, .customers])
+
+        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden und kein Kalender.
+        let worker: Set<String> = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own"]
+        #expect(StartTile.available(modules: .allOn, permissions: worker, chatAvailable: false) == [.jobs, .bauakten, .photo, .diary, .material])
 
         // Kalender auch mit dem älteren Recht „Planung sehen“, aber nicht bei abgeschaltetem Modul.
         #expect(StartTile.available(modules: .allOn, permissions: ["planning.read"], chatAvailable: false).contains(.calendar))

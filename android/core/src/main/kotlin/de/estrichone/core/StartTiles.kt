@@ -21,10 +21,14 @@ enum class StartTile(val title: String, val detail: String) {
     companion object {
         /** Kacheln in fester Reihenfolge: zuerst die Arbeit des Tages, dann Nachschlagen und Austausch. */
         fun available(modules: AppModules, permissions: Set<String>, chatAvailable: Boolean): List<StartTile> = entries.filter { tile ->
+            // Bauarbeiter: keine Kunden; ohne geladene Rechte alles anbieten (der Server entscheidet).
+            val rights = BauakteRights.orUnknown(permissions)
             when (tile) {
                 StartTile.Jobs -> modules.isOn(AppModules.PLANNING)
-                StartTile.Bauakten, StartTile.Photo, StartTile.Customers -> true
-                StartTile.Diary -> modules.isOn(AppModules.DIARY)
+                StartTile.Bauakten -> true
+                StartTile.Photo -> rights.uploadsPhotos
+                StartTile.Customers -> rights.seesCustomer
+                StartTile.Diary -> modules.isOn(AppModules.DIARY) && rights.writesDiary
                 StartTile.Material -> MaterialAccess.of(modules, permissions).offersRequest
                 StartTile.Calendar -> modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
                 StartTile.Chat -> chatAvailable

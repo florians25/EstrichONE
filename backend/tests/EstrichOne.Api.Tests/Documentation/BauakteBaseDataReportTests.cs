@@ -181,7 +181,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         text.ShouldContain("CM-Messungen (Belegreife)");
 
         // Ohne Recht „Rechnungen sehen“ (Baustelle) kein Block Lexware Office, Einsatzplanung bleibt
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var site = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var siteText = Text(await ReportAsync(site, id));
         siteText.ShouldNotContain("Lexware Office");
         siteText.ShouldNotContain("AN-1001");

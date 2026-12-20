@@ -190,7 +190,7 @@
 					<Text text="{ov>dayText}"/><Text text="{ov>time}"/><Text text="{ov>kind}" wrapping="false"/><Text text="{ov>crew}" wrapping="false"/>
 				</ColumnListItem></items>
 			</Table>
-			<Table items="{ov>/latestDocs}" noDataText="Noch keine Dokumente." class="eoDenseTable">
+			<Table items="{ov>/latestDocs}" noDataText="Noch keine Dokumente." class="eoDenseTable" visible="{= ${session>/permissions/documents.read} === true }">
 				<headerToolbar><OverflowToolbar style="Clear"><Title text="Neueste Dokumente" level="H3"/><ToolbarSpacer/>
 					<Button text="Alle" type="Transparent" press=".onToDocuments"/></OverflowToolbar></headerToolbar>
 				<columns><Column><Text text="Dokument"/></Column><Column width="9rem" hAlign="End"><Text text="Abgelegt"/></Column></columns>

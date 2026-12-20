@@ -60,7 +60,7 @@ public sealed class ModuleInspectionDryingTests(PostgresFixture postgres) : IAsy
 
     private async Task<HttpResponseMessage> PlanAsync(Guid bauakteId, Guid id, string kind, DateOnly day)
     {
-        if (_worker == Guid.Empty) _worker = (await _factory.CreateUserAsync("monteur", roleIds: StandardRoles.SiteWorkerId)).Id;
+        if (_worker == Guid.Empty) _worker = (await _factory.CreateUserAsync("monteur", roleIds: TestRoles.FieldLeadId)).Id;
         return await _admin.PutAsJsonAsync($"/api/v1/planning/assignments/{id}",
             new { bauakteId, day, activity = "Termin", startTime = "08:00:00", kind, userIds = new[] { _worker } }, Ct);
     }

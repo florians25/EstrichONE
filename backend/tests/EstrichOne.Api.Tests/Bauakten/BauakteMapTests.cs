@@ -21,7 +21,7 @@ public sealed class BauakteMapTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Map_ListsOnlyVisibleSitesWithLocation_AndHidesFinishedUnlessAll()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var located = Guid.CreateVersion7();
         var noLocation = Guid.CreateVersion7();
         var completed = Guid.CreateVersion7();

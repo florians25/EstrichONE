@@ -36,7 +36,7 @@ public sealed class BauakteAssignmentTests(PostgresFixture postgres) : IAsyncLif
 
     private async Task<(Guid UserId, HttpClient Client)> WorkerAsync(string name = "lukas")
     {
-        var user = await _factory.CreateUserAsync(name, roleIds: StandardRoles.SiteWorkerId);
+        var user = await _factory.CreateUserAsync(name, roleIds: TestRoles.FieldLeadId);
         var client = _factory.CreateClient();
         var tokens = await client.LoginOkAsync(name);
         return (user.Id, client.WithToken(tokens.AccessToken));

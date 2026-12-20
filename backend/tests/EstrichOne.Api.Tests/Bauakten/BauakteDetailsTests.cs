@@ -97,7 +97,7 @@ public sealed class BauakteDetailsTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task Members_GrantEditing_AndAreListedWithResponsible()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var workerId = (await worker.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
         var bauakte = await CreateAsync(office, "MFH Lindenstraße");
         (await worker.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{bauakte.Id}", TestJson.Options, Ct))!.CanEdit.ShouldBe(false);
@@ -120,8 +120,8 @@ public sealed class BauakteDetailsTests(PostgresFixture postgres) : IAsyncLifeti
     public async Task AssignDialog_ChangesResponsibleAndMembers_AsTheWebSendsIt()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var lead = await _factory.CreateClientAsAsync("bauleitung", StandardRoles.SiteWorkerId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var lead = await _factory.CreateClientAsAsync("bauleitung", TestRoles.FieldLeadId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var officeId = (await office.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
         var leadId = (await lead.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
         var workerId = (await worker.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
@@ -170,7 +170,7 @@ public sealed class BauakteDetailsTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public async Task Sync_UpdatesSiteNotes_ButCannotCancel()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
         (await worker.PushAsync(SyncClient.Op("bauakte.create", id, new { title = "Bad" }))).Results.Single().Status.ShouldBe(SyncOperationStatus.Applied);
 

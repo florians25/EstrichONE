@@ -2,6 +2,7 @@ using EstrichOne.Api.Modules.Organization.Exports;
 using System.Text.Json.Nodes;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
+using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Sync.Exports;
 using Microsoft.EntityFrameworkCore;
 
@@ -146,13 +147,15 @@ internal sealed class FileSync(FileService files, EstrichOneDbContext db, IUserP
     }
 }
 
-internal sealed class FileSource(EstrichOneDbContext db) : ISyncEntitySource
+internal sealed class FileSource(EstrichOneDbContext db, IUserPermissions permissions, ICurrentUser currentUser) : ISyncEntitySource
 {
     public string EntityType => "file";
 
     public string? RequiredPermission => null;
 
+    /// <summary>Ohne „Dokumente sehen“ fehlen fremde Dokumente; die Apps behandeln sie wie gelöscht.</summary>
     public async Task<IReadOnlyDictionary<Guid, JsonNode>> LoadAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
-        (await db.Set<FileRecord>().AsNoTracking().Where(f => ids.Contains(f.Id)).ToListAsync(cancellationToken))
+        (await (await FileEndpoints.VisibleKindsAsync(db.Set<FileRecord>().AsNoTracking(), permissions, currentUser, cancellationToken))
+            .Where(f => ids.Contains(f.Id)).ToListAsync(cancellationToken))
             .ToDictionary(f => f.Id, f => SyncPayload.ToNode(FileEndpoints.ToResponse(f))!);
 }

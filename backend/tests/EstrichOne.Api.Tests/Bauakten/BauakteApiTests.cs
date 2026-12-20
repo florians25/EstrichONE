@@ -19,7 +19,7 @@ public sealed class BauakteApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Create_WithOnlyTitle_AssignsNumberAndIsIdempotent()
     {
-        using var client = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var client = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var request = new { id = Guid.CreateVersion7(), title = "EFH Müller, Neubau" };
 
         using var first = await client.PostAsJsonAsync("/api/v1/bauakten", request, TestContext.Current.CancellationToken);
@@ -38,7 +38,7 @@ public sealed class BauakteApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Create_SameIdDifferentContent_IsConflict()
     {
-        using var client = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var client = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var id = Guid.CreateVersion7();
         (await client.PostAsJsonAsync("/api/v1/bauakten", new { id, title = "Halle Nord" }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
@@ -51,7 +51,7 @@ public sealed class BauakteApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Create_WithUnknownCustomer_IsRejected()
     {
-        using var client = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var client = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
 
         using var response = await client.PostAsJsonAsync("/api/v1/bauakten",
             new { id = Guid.CreateVersion7(), title = "Schule", customerId = Guid.CreateVersion7() }, TestContext.Current.CancellationToken);
@@ -63,8 +63,8 @@ public sealed class BauakteApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task EveryoneSeesAllBauakten_OnlyOwnAreEditable()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
-        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", TestRoles.FieldLeadId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var mine = await CreateAsync(worker, "Meine Baustelle");
         var foreign = await CreateAsync(colleague, "Fremde Baustelle");
@@ -98,7 +98,7 @@ public sealed class BauakteApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Update_RequiresMatchingVersion()
     {
-        using var client = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var client = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var bauakte = await CreateAsync(client, "Reihenhaus");
         var change = new { title = "Reihenhaus Mitte", status = "inProgress", street = "Musterstr. 12", postalCode = "84028", city = "Landshut",
             latitude = (double?)null, longitude = (double?)null, description = (string?)null, customerId = (Guid?)null,
@@ -122,7 +122,7 @@ public sealed class BauakteApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Delete_RequiresPermissionAndHidesBauakte()
     {
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var bauakte = await CreateAsync(worker, "Garage");
 

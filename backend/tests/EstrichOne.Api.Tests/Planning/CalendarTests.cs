@@ -35,7 +35,7 @@ public sealed class CalendarTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Calendars_SharedSeededAndPersonalCreatedOnFirstUse_PersonalVisibleToAllReadOnly()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
 
         var calendars = (await office.GetFromJsonAsync<List<CalendarResponse>>("/api/v1/calendar/calendars", TestJson.Options, Ct))!;
         calendars.Where(c => c.Kind == CalendarKind.Shared).Select(c => c.Name).ShouldBe(["Firmenkalender", "Kundentermine"]);
@@ -140,7 +140,7 @@ public sealed class CalendarTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Participants_SeeEvent_AndPlanningWarnsAboutAppointmentConflict()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var crewId = Guid.CreateVersion7();
         await SendAsync<CrewResponse>(office, HttpMethod.Put, $"/api/v1/planning/crews/{crewId}", new { name = "Kolonne Nord", leaderUserId = lukas.Id });
         using var created = await office.PostAsJsonAsync("/api/v1/bauakten", new { id = Guid.CreateVersion7(), title = "Halle Nord", city = "Landshut" }, Ct);

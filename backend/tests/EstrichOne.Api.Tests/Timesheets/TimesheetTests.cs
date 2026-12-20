@@ -75,7 +75,7 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         await EnableAsync(admin);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         var employee = await SendAsync<EmployeeDetail>(admin, HttpMethod.Put, $"/api/v1/staff/employees/{Guid.CreateVersion7()}", new
         {
             firstName = "Anna", lastName = "Beispiel", userId = anna.Id, vacationDaysPerYear = 30m, entryDate = $"{Year}-01-01", weeklyHours = 40m,

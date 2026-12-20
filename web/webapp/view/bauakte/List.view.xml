@@ -6,8 +6,9 @@
 				<f:heading><Title id="listTitle" text="{= ${view>/status} === 'inquiry' ? ${i18n>bauakten.inquiries} : ${i18n>nav.bauakten} }" level="H1"/></f:heading>
 				<f:expandedContent><Text text="{i18n>bauakten.subtitle}"/></f:expandedContent>
 				<f:actions>
-					<Button text="{i18n>bauakten.map}" icon="sap-icon://map-2" press=".onMap"/>
-					<Button text="{i18n>bauakten.export}" icon="sap-icon://excel-attachment" press=".onExport" tooltip="{i18n>bauakten.exportTooltip}"/>
+					<Button text="{i18n>bauakten.map}" icon="sap-icon://map-2" press=".onMap" visible="{= ${session>/permissions/bauakten.read_unassigned} === true }"/>
+					<Button text="{i18n>bauakten.export}" icon="sap-icon://excel-attachment" press=".onExport" tooltip="{i18n>bauakten.exportTooltip}"
+						visible="{= ${session>/permissions/bauakten.read_unassigned} === true }"/>
 					<Button text="{i18n>bauakten.newInquiry}" icon="sap-icon://inbox" press=".onNewInquiry" visible="{= ${session>/permissions/bauakten.create} === true }"/>
 					<Button text="{i18n>bauakten.new}" icon="sap-icon://add-document" type="Emphasized" press=".onNew" visible="{= ${session>/permissions/bauakten.create} === true }"/>
 				</f:actions>
@@ -25,11 +26,12 @@
 							<Label text="{i18n>bauakten.responsible}" labelFor="listResponsible"/>
 							<Select id="listResponsible" selectedKey="{view>/responsible}" change=".onFilter" width="14rem" forceSelection="true"/>
 						</VBox>
-						<VBox class="sapUiSmallMarginEnd">
+						<VBox class="sapUiSmallMarginEnd" visible="{= ${session>/permissions/contacts.read} === true }">
 							<Label text="{i18n>bauakten.customer}" labelFor="listCustomerHost"/>
 							<HBox id="listCustomerHost" width="16rem"/>
 						</VBox>
-						<VBox class="sapUiSmallMarginEnd">
+						<!-- Ohne „Alle Bauakten sehen“ (Bauarbeiter) zeigt die Liste ohnehin nur zugeteilte Bauakten. -->
+						<VBox class="sapUiSmallMarginEnd" visible="{= ${session>/permissions/bauakten.read_unassigned} === true }">
 							<Label text="{i18n>bauakten.scope}" labelFor="listScope"/>
 							<SegmentedButton id="listScope" selectedKey="{view>/scope}" selectionChange=".onScope">
 								<items>

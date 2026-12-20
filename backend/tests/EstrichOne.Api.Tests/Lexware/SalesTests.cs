@@ -400,7 +400,7 @@ public sealed class SalesTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await ConfigureAsync("salesFinalize");
         var (customer, _) = await LinkedCustomerAsync();
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         using (var denied = await worker.GetAsync(new Uri("/api/v1/sales/vouchers", UriKind.Relative), Ct))
         {
             denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

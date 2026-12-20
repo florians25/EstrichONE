@@ -117,7 +117,7 @@ public sealed class BauakteKeyFieldsTests(PostgresFixture postgres) : IAsyncLife
     [Fact]
     public async Task SiteWorker_CanRead_ButNotChange()
     {
-        using var worker = await _factory.CreateClientAsAsync("kolonne", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("kolonne", TestRoles.FieldLeadId);
         using var read = await worker.GetAsync("/api/v1/forms/bauakte/key-fields", Ct);
         read.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var write = await worker.PutAsJsonAsync("/api/v1/forms/bauakte/key-fields", new { keyFields = Priority }, Ct);

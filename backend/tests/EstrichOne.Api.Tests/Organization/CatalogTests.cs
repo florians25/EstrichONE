@@ -21,7 +21,7 @@ public sealed class CatalogTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Catalog_StoresTextBlocksFolderAndBauakteTemplates_WithValidation_AndOnlyAdminsEdit()
     {
         using var admin = await _factory.CreateClientAsAsync("chef", StandardRoles.AdministratorId);
-        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
         var text = Guid.CreateVersion7();
         (await admin.PutAsJsonAsync($"/api/v1/catalog/{text}", new { kind = "textBlock", name = "Untergrund", content = new { text = "Untergrund besenrein übergeben." } }, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.OK);

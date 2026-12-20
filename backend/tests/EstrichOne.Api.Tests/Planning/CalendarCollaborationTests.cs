@@ -73,7 +73,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     public async Task RestrictedCalendar_VisibleOnlyWithShare_EditShareAllowsWriting_PersonalShare()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
 
         var id = Guid.CreateVersion7();
@@ -135,7 +135,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     public async Task Preferences_HideCalendarAndLayer_OwnColor_OverlayShowsPlanningFilteredByCrew()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
 
         var layers = (await office.GetFromJsonAsync<List<CalendarLayerResponse>>("/api/v1/calendar/layers", TestJson.Options, Ct))!;
@@ -203,7 +203,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var settings = (await office.GetFromJsonAsync<JsonObject>("/api/v1/settings", Ct))!;
         settings["settings"]!["calendar"]!["invitationsEnabled"]!.GetValue<bool>().ShouldBeFalse("Vorgabe: ohne Einladungen und Zusagen");
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         var firm = (await CalendarsAsync(office)).First(c => c.Name == "Firmenkalender");
         var id = Guid.CreateVersion7();
@@ -235,7 +235,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
             await SetInvitationsAsync(admin, true);
         }
 
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         var firm = (await CalendarsAsync(office)).First(c => c.Name == "Firmenkalender");
         var id = Guid.CreateVersion7();
@@ -375,8 +375,8 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
             await SetInvitationsAsync(admin, true);
         }
 
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
-        var max = await _factory.CreateUserAsync("max", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
+        var max = await _factory.CreateUserAsync("max", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         using var other = await LoginAsync("max");
         var firm = (await CalendarsAsync(office)).First(c => c.Name == "Firmenkalender");
@@ -409,7 +409,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
             await SetInvitationsAsync(admin, true);
         }
 
-        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         using var worker = await LoginAsync("lukas");
         var own = (await CalendarsAsync(worker)).Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
         var firm = (await CalendarsAsync(worker)).First(c => c.Name == "Firmenkalender");

@@ -200,8 +200,8 @@ public sealed class AbsenceWarningTests(PostgresFixture postgres) : IAsyncLifeti
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         using var office = await _factory.CreateClientAsAsync("dispo", StandardRoles.OfficeId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
-        var carl = await _factory.CreateUserAsync("carl", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
+        var carl = await _factory.CreateUserAsync("carl", roleIds: TestRoles.FieldLeadId);
         var crewId = Guid.CreateVersion7();
         await SendAsync<CrewResponse>(admin, HttpMethod.Put, $"/api/v1/planning/crews/{crewId}", new
         {
@@ -310,7 +310,7 @@ public sealed class AbsenceWarningTests(PostgresFixture postgres) : IAsyncLifeti
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         var hrColleague = await _factory.CreateUserAsync("personal", roleIds: StandardRoles.AdministratorId);
-        var anna = await _factory.CreateUserAsync("anna", roleIds: StandardRoles.SiteWorkerId);
+        var anna = await _factory.CreateUserAsync("anna", roleIds: TestRoles.FieldLeadId);
         await SendAsync<SickNoteView>(admin, HttpMethod.Put, $"/api/v1/hr/sick-notes/{Guid.CreateVersion7()}", new
         {
             userId = anna.Id, from = Now.AddDays(-5), to = Now.AddDays(2),

@@ -33,7 +33,7 @@ public sealed class SyncVisibilityTests(PostgresFixture postgres) : IAsyncLifeti
 
     private async Task<(EstrichOne.Api.Modules.Identity.Exports.User User, HttpClient Client)> WorkerAsync()
     {
-        var user = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        var user = await _factory.CreateUserAsync("lukas", roleIds: TestRoles.FieldLeadId);
         var client = _factory.CreateClient();
         var tokens = await client.LoginOkAsync("lukas");
         return (user, client.WithToken(tokens.AccessToken));

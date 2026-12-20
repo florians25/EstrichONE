@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, choose, dialogReady, signIn, toast } from './helpers';
+import { adminPassword, apiCall, choose, dialogReady, fieldLeadRole, signIn, toast } from './helpers';
 
 // Einsatz direkt im Kalender planen: echter Einsatz der Baustellenplanung (Bauakte, Wochenplan, Kalender), Farben je Bauakte,
 // Verschieben im Kalender ändert den Einsatz.
@@ -45,7 +45,7 @@ async function shot(page: Page, name: string) {
 test('Kalender: Einsatz (Baustelle) anlegen, steht in Bauakte und Wochenplan, Verschieben ändert den Einsatz', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
-  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  const site = await fieldLeadRole(page);
   const worker = await apiCall<{ user: { id: string } }>(page, 'POST', '/api/v1/users', { displayName: 'Karla Kalender', userName: 'k.kalender', roleIds: [site.id] });
   // Bei wiederholtem Lauf gegen dieselbe Datenbank gibt es die Mitarbeiterin schon.
   if (worker.status === 409) {

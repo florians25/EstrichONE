@@ -111,7 +111,7 @@ struct BauakteDetailView: View {
                             if showsOnSite {
                                 // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
                                 BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
-                                                  statusMenu: content.viewOnly ? nil : AnyView(statusMenuItems(content.bauakte)),
+                                                  statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
                                                   showsMaterial: material.canSee,
                                                   width: proxy.size.width) { onSite($0) }
                             } else {
@@ -284,7 +284,7 @@ struct BauakteDetailView: View {
                 // Direkt unter dem Kopf die Kennwerte, dann vor Ort: Standort, was auf der Baustelle gilt, Bemerkungen, Bilder.
                 keyData(content, wide: wide)
                 highlights(content)
-                BauakteLocationSection(bauakte: content.bauakte, canEdit: !content.viewOnly) { await locationFromAddress() }
+                BauakteLocationSection(bauakte: content.bauakte, canEdit: content.canEditBauakte) { await locationFromAddress() }
                 siteNotesAndAccess(content)
                 conditions(content)
                 remarks(content)
@@ -351,7 +351,7 @@ struct BauakteDetailView: View {
                 }
                 if !large { Spacer(minLength: Space.s) }
                 statusMenu(bauakte)
-                    .disabled(content.viewOnly)
+                    .disabled(!content.canEditBauakte)
             }
             Text(bauakte.title)
                 .font(Typo.title)
@@ -771,7 +771,7 @@ struct BauakteDetailView: View {
                 sectionTitleLayout {
                     Text("Hinweise und Zugang")
                     if !typeSize.isAccessibilitySize { Spacer() }
-                    if !content.viewOnly {
+                    if content.canEditBauakte {
                         Button("Bearbeiten") { action = .sectionSiteNotes }
                             .font(Typo.subhead)
                             .textCase(nil)
@@ -816,7 +816,7 @@ struct BauakteDetailView: View {
                 sectionTitleLayout {
                     Text("Baustellenbedingungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
-                    if !content.viewOnly {
+                    if content.canEditBauakte {
                         Button("Bearbeiten") { action = .sectionConditions }
                             .font(Typo.subhead)
                             .textCase(nil)
@@ -940,11 +940,11 @@ struct BauakteDetailView: View {
             if facts.isEmpty && items.isEmpty {
                 Button("Basisdaten erfassen", systemImage: "pencil") { action = .project }
                     .frame(minHeight: Size.minTap)
-                    .disabled(content.viewOnly)
+                    .disabled(!content.canEditBauakte)
                     .id("keyData")
             } else {
                 ForEach(Array(facts.enumerated()), id: \.element.id) { index, item in
-                    let field = content.viewOnly ? nil : editableKeyField(at: index, of: content.bauakte)
+                    let field = content.canEditBauakte ? editableKeyField(at: index, of: content.bauakte) : nil
                     Button {
                         quickField = field
                     } label: {
@@ -994,7 +994,7 @@ struct BauakteDetailView: View {
             sectionTitleLayout {
                 Text("Wichtigste Angaben")
                 if !typeSize.isAccessibilitySize { Spacer() }
-                if !content.viewOnly {
+                if content.canEditBauakte {
                     Button("Bearbeiten") { action = schema?.keyFields.isEmpty == false ? .sectionKeyFacts : .projectObject }
                         .font(Typo.subhead)
                         .textCase(nil)
@@ -1022,7 +1022,7 @@ struct BauakteDetailView: View {
                 sectionTitleLayout {
                     Text("Bemerkungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
-                    if !content.viewOnly {
+                    if content.canEditBauakte {
                         Button("Bearbeiten") { action = .sectionRemarks }
                             .font(Typo.subhead)
                             .textCase(nil)
@@ -1382,6 +1382,8 @@ struct BauakteDetailView: View {
                 if let url = MapsLink.url(for: bauakte) {
                     Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { openURL(url) }
                 }
+                // Stammdaten nur mit „Bauakten bearbeiten“ (der Server lehnt sonst ab).
+                if content?.canEditBauakte == true {
                 Button("Basisdaten bearbeiten", systemImage: "pencil") { action = .project }
                 // Leere Abschnitte sind ausgeblendet: hier lassen sie sich zuerst erfassen.
                 if FreeText.clean(bauakte.description) == nil {
@@ -1396,9 +1398,8 @@ struct BauakteDetailView: View {
                     Button("Baustellenbedingungen erfassen", systemImage: "exclamationmark.triangle") { action = .sectionConditions }
                         .accessibilityIdentifier("addConditionsMenuItem")
                 }
-                if content?.canEditBauakte == true {
-                    Button("Baustellenadresse bearbeiten", systemImage: "mappin.and.ellipse") { action = .siteAddress }
-                        .accessibilityIdentifier("editSiteAddressMenuItem")
+                Button("Baustellenadresse bearbeiten", systemImage: "mappin.and.ellipse") { action = .siteAddress }
+                    .accessibilityIdentifier("editSiteAddressMenuItem")
                 }
                 Button("Verlauf", systemImage: "clock.arrow.circlepath") { show(.notes) }
             }
@@ -1570,7 +1571,7 @@ struct BauakteDetailView: View {
             case "basisdaten-fbh": if quickField == nil { quickField = schema?.fields.first { $0.key == "underfloorHeating" } }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
-            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material
+            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile", "bauakte-anforderung-bauarbeiter": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "bauakte-mitarbeiter": if planning == nil { planning = .staff }
