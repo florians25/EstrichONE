@@ -247,7 +247,7 @@ final class DemoPlanning {
             "crews": crewJSON, "withoutCrew": single.enumerated().map { index, entry in stop(entry.key, entry.value, order: index + 1, crew: nil) },
             "absent": absent.map { ["id": $0, "name": people[$0] ?? "", "absenceNote": absence($0, on: day) ?? ""] as [String: Any] },
             "free": free.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] },
-            "internal": inside,
+            "internal": internalOn(day),
         ]
     }
 
@@ -444,6 +444,7 @@ final class DemoPlanning {
             "withConflicts": items.filter { ($0["conflicts"] as? [Any])?.isEmpty == false }.count,
             "absent": absent.map { ["id": $0, "name": people[$0] ?? "", "absenceNote": absence($0, on: day) ?? ""] as [String: Any] },
             "free": free.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] },
+            "internal": inside,
         ]
         return ["day": day, "holiday": NSNull(), "released": releases[day] != nil, "myAbsence": NSNull(), "mine": [Any](), "upcoming": [Any](),
                 "overview": overview, "canPlan": true]
