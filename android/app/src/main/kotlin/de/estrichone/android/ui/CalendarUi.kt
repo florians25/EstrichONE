@@ -408,60 +408,89 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modif
         .then(if (outlined) Modifier.border(BorderStroke(1.5.dp, tint), shape) else Modifier)
         .clickable(onClick = onClick)
         .clearAndSetSemantics { contentDescription = listOfNotNull(CalendarSelection.title(entry), entry.timeText(day), entry.subtitle).joinToString(", ") }) {
-        // Kurze Termine: Schrift so weit kleiner, dass eine Zeile in die Mindesthöhe passt (nie nur Farbe).
-        val base = if (compact) 11.sp else 12.sp
-        val fitting = with(density) { ((maxHeight - 2.dp) / 1.24f).toSp() }
-        val size = if (fitting.value < base.value) maxOf(9f, fitting.value).sp else base
-        val measure = rememberCalendarMeasure(size)
-        val timeMeasure = rememberCalendarMeasure(size * 0.92f, FontWeight.Normal)
-        val line = with(density) { (size * 1.24f).toDp() }
-        val width = maxWidth.value
-        val horizontal = if (width < 50f) 3f else 5f
-        val vertical = minOf(if (compact) 2f else 3f, maxOf(0f, (maxHeight.value - line.value) / 2f))
-        val rows = ((maxHeight.value - 2 * vertical) / line.value).toInt().coerceAtLeast(1)
-        val available = maxOf(1f, width - 2 * horizontal - 1f)
-        val start = CalendarPhone.clock(entry.start)
-        val title = if (compact) CalendarSelection.shortTitle(entry) else CalendarSelection.title(entry)
-        val short = CalendarSelection.shortTitle(entry)
-        // Kurz (eine Zeile): Titel, im breiten Raster mit Beginn dahinter.
-        val inlineTime = rows < 2 && showsTime && !compact && width >= 110f
-        val timeRows = if (showsTime && rows >= 2 && width >= 44f) 1 else 0
-        val subtitleRows = if (!compact && !entry.subtitle.isNullOrBlank() && rows >= timeRows + 3) 1 else 0
-        val titleRows = maxOf(1, rows - timeRows - subtitleRows)
-        val fit = remember(title, short, available, titleRows, inlineTime, measure) {
-            CalendarTextFit.title(title, short, maxOf(1f, available - (if (inlineTime) measure(" $start") + 4f else 0f)), titleRows, measure)
-        }
-        if (fit is CalendarTextFit.Result.Lines) {
-            Column(Modifier.padding(horizontal = horizontal.dp, vertical = vertical.dp)) {
-                if (inlineTime) {
-                    Row(verticalAlignment = Alignment.Bottom) {
+        if (maxWidth.value < CalendarColumns.TEXT_MINIMUM_WIDTH - 2f) {
+            CalendarNarrowText(entry, maxWidth.value, maxHeight.value, color, decoration)
+        } else {
+            // Kurze Termine: Schrift so weit kleiner, dass eine Zeile in die Mindesthöhe passt (nie nur Farbe).
+            val base = if (compact) 11.sp else 12.sp
+            val fitting = with(density) { ((maxHeight - 2.dp) / 1.24f).toSp() }
+            val size = if (fitting.value < base.value) maxOf(9f, fitting.value).sp else base
+            val measure = rememberCalendarMeasure(size)
+            val timeMeasure = rememberCalendarMeasure(size * 0.92f, FontWeight.Normal)
+            val line = with(density) { (size * 1.24f).toDp() }
+            val width = maxWidth.value
+            val horizontal = if (width < 50f) 3f else 5f
+            val vertical = minOf(if (compact) 2f else 3f, maxOf(0f, (maxHeight.value - line.value) / 2f))
+            val rows = ((maxHeight.value - 2 * vertical) / line.value).toInt().coerceAtLeast(1)
+            val available = maxOf(1f, width - 2 * horizontal - 1f)
+            val start = CalendarPhone.clock(entry.start)
+            val title = if (compact) CalendarSelection.shortTitle(entry) else CalendarSelection.title(entry)
+            val short = CalendarSelection.shortTitle(entry)
+            // Kurz (eine Zeile): Titel, im breiten Raster mit Beginn dahinter.
+            val inlineTime = rows < 2 && showsTime && !compact && width >= 110f
+            val timeRows = if (showsTime && rows >= 2 && width >= 44f) 1 else 0
+            val subtitleRows = if (!compact && !entry.subtitle.isNullOrBlank() && rows >= timeRows + 3) 1 else 0
+            val titleRows = maxOf(1, rows - timeRows - subtitleRows)
+            val fit = remember(title, short, available, titleRows, inlineTime, measure) {
+                CalendarTextFit.title(title, short, maxOf(1f, available - (if (inlineTime) measure(" $start") + 4f else 0f)), titleRows, measure)
+            }
+            if (fit is CalendarTextFit.Result.Lines) {
+                Column(Modifier.padding(horizontal = horizontal.dp, vertical = vertical.dp)) {
+                    if (inlineTime) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            CalendarFittedLines(fit.lines, size * fit.scale, color, decoration)
+                            Spacer(Modifier.width(4.dp))
+                            Text(start, color = color.copy(alpha = 0.9f), fontSize = size * 0.92f, lineHeight = size * 1.24f, maxLines = 1, softWrap = false)
+                        }
+                    } else {
                         CalendarFittedLines(fit.lines, size * fit.scale, color, decoration)
-                        Spacer(Modifier.width(4.dp))
-                        Text(start, color = color.copy(alpha = 0.9f), fontSize = size * 0.92f, lineHeight = size * 1.24f, maxLines = 1, softWrap = false)
                     }
-                } else {
-                    CalendarFittedLines(fit.lines, size * fit.scale, color, decoration)
-                }
-                if (timeRows > 0) {
-                    val full = entry.timeText(day)
-                    val label = when {
-                        timeMeasure(full) <= available -> full
-                        timeMeasure(start) <= available -> start
-                        else -> null
+                    if (timeRows > 0) {
+                        val full = entry.timeText(day)
+                        val label = when {
+                            timeMeasure(full) <= available -> full
+                            timeMeasure(start) <= available -> start
+                            else -> null
+                        }
+                        label?.let {
+                            Text(it, color = color.copy(alpha = 0.9f), fontSize = size * 0.92f, lineHeight = size * 1.24f, maxLines = 1, softWrap = false,
+                                overflow = TextOverflow.Clip)
+                        }
                     }
-                    label?.let {
-                        Text(it, color = color.copy(alpha = 0.9f), fontSize = size * 0.92f, lineHeight = size * 1.24f, maxLines = 1, softWrap = false,
-                            overflow = TextOverflow.Clip)
-                    }
-                }
-                if (subtitleRows > 0) {
-                    val subtitle = CalendarTextFit.fit(entry.subtitle.orEmpty(), available, 1, timeMeasure, shorten = false)
-                    if (subtitle is CalendarTextFit.Result.Lines) {
-                        Text(subtitle.lines.joinToString(" "), color = color.copy(alpha = 0.9f), fontSize = size * 0.92f * subtitle.scale,
-                            lineHeight = size * 1.24f, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    if (subtitleRows > 0) {
+                        val subtitle = CalendarTextFit.fit(entry.subtitle.orEmpty(), available, 1, timeMeasure, shorten = false)
+                        if (subtitle is CalendarTextFit.Result.Lines) {
+                            Text(subtitle.lines.joinToString(" "), color = color.copy(alpha = 0.9f), fontSize = size * 0.92f * subtitle.scale,
+                                lineHeight = size * 1.24f, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Schmale Kachel (Woche am Telefon, zwei oder mehr Termine nebeneinander, wie `narrowContent` auf iOS): Titel in
+ * Wortstücken über mehrere Zeilen, kleine Schrift (große Systemschrift bis 10 dp), mindestens zwei Buchstaben je Zeile
+ * (`CalendarTextFit.narrowTitle`).
+ */
+@Composable
+private fun CalendarNarrowText(entry: CalendarEntry, width: Float, height: Float, color: Color, decoration: TextDecoration?) {
+    val density = LocalDensity.current
+    val size = (minOf(10f, 9f * density.fontScale) / density.fontScale).sp
+    val measure = rememberCalendarMeasure(size)
+    val line = with(density) { (size * 1.24f).toDp() }.value
+    val horizontal = 1.5f
+    val vertical = minOf(2f, maxOf(0f, (height - line) / 2f))
+    val rows = ((height - 2 * vertical) / line).toInt().coerceAtLeast(1)
+    val available = width - 2 * horizontal - 1f
+    val full = CalendarSelection.title(entry)
+    val short = CalendarSelection.shortTitle(entry)
+    val fit = remember(full, short, available, rows, measure) { CalendarTextFit.narrowTitle(full, short, available, rows, measure) }
+    if (fit is CalendarTextFit.Result.Lines) {
+        Column(Modifier.padding(horizontal = horizontal.dp, vertical = vertical.dp)) {
+            CalendarFittedLines(fit.lines, size * fit.scale, color, decoration)
         }
     }
 }
@@ -477,16 +506,24 @@ internal fun CalendarMoreTile(count: Int, compact: Boolean, modifier: Modifier, 
     BoxWithConstraints(modifier.clip(shape).background(tones.fillStrong).border(1.dp, tones.separator, shape).clickable(onClick = onClick)
         .clearAndSetSemantics { contentDescription = if (count == 1) "1 weiterer Termin" else "$count weitere Termine" }
         .testTag("calendarMoreTile")) {
+        // Schmal (Woche am Telefon): „+“ über der Zahl, mittig.
+        val narrow = maxWidth.value < 30f
         val base = if (compact) 11.sp else 12.sp
         val fitting = with(density) { ((maxHeight - 2.dp) / 1.24f).toSp() }
-        val size = if (fitting.value < base.value) maxOf(9f, fitting.value).sp else base
+        val size = if (narrow) (minOf(10f, 9f * density.fontScale) / density.fontScale).sp
+            else if (fitting.value < base.value) maxOf(9f, fitting.value).sp else base
         val measure = rememberCalendarMeasure(size)
-        val long = CalendarColumns.moreText(count, long = true)
-        val text = if (measure(long) <= maxWidth.value - 8f) long else CalendarColumns.moreText(count, long = false)
         val line = with(density) { (size * 1.24f).toDp() }
-        Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = size, lineHeight = size * 1.24f, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            softWrap = false, overflow = TextOverflow.Clip,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = minOf(3.dp, maxOf(0.dp, (maxHeight - line) / 2))))
+        val horizontal = if (narrow) 0.5f else 4f
+        val rows = ((maxHeight.value - 2f) / line.value).toInt().coerceAtLeast(1)
+        val lines = CalendarColumns.moreLines(count, maxWidth.value - 2 * horizontal - 1f, rows, measure)
+        Column(Modifier.fillMaxWidth().padding(horizontal = horizontal.dp, vertical = minOf(3.dp, maxOf(0.dp, (maxHeight - line) / 2))),
+            horizontalAlignment = if (narrow) Alignment.CenterHorizontally else Alignment.Start) {
+            lines.forEach { text ->
+                Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = size, lineHeight = size * 1.24f, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            }
+        }
     }
 }
 

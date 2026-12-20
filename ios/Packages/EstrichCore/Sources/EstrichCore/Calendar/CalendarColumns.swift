@@ -2,10 +2,11 @@ import Foundation
 
 /// Gleichzeitige Termine im Zeitraster nach dem Prinzip „Spalten mit Mindestbreite“: Termine, die sich (auch über andere)
 /// überschneiden, bilden eine Gruppe; jeder bekommt die erste freie Spalte und wird nach rechts verbreitert, solange dort
-/// zur selben Zeit nichts steht. Jede Kachel trägt Text: keine ist schmaler als `textMinimumWidth` und keine kürzer als
-/// eine Textzeile (`CalendarDayLayout.minimumMinutes` bei kleinster Stundenhöhe). Passen nicht alle Spalten in
-/// Mindestbreite nebeneinander, zeigt die Gruppe so viele Spalten wie passen und rechts daneben eine Sammelkachel mit
-/// Text („+3“), die die übrigen Termine zusammenfasst; Tippen darauf öffnet die Liste des Tages.
+/// zur selben Zeit nichts steht. Jede Kachel trägt Text: keine ist schmaler als die Mindestbreite der Ansicht
+/// (`minimumWidth`, in der Woche am Telefon `narrowMinimumWidth` mit Titel in Wortstücken) und keine kürzer als eine
+/// Textzeile (`CalendarDayLayout.minimumMinutes` bei kleinster Stundenhöhe). Passen nicht alle Spalten in Mindestbreite
+/// nebeneinander, zeigt die Gruppe so viele Spalten wie neben der Sammelkachel passen und rechts daneben die
+/// Sammelkachel mit Text („+3“), die nur die übrigen Termine zusammenfasst; Tippen darauf öffnet die Liste des Tages.
 public enum CalendarColumns {
     public struct Tile: Equatable, Sendable {
         /// Kennung des Termins; bei einer Sammelkachel `more:` und die Kennung des ersten zusammengefassten Termins.
@@ -25,19 +26,39 @@ public enum CalendarColumns {
         public var isMore: Bool { !hidden.isEmpty }
     }
 
-    /// Kleinste Kachelbreite mit lesbarem Kurztitel bzw. „+3“.
+    /// Kleinste Kachelbreite mit lesbarem Kurztitel in ganzen Wörtern bzw. „+3“ (Tag, 3 Tage, iPad).
     public static let textMinimumWidth = 40.0
+    /// Woche am Telefon (Tagesspalte etwa 50): kleinste Kachelbreite mit Titel in Wortstücken, mindestens zwei Buchstaben
+    /// je Zeile in 9 pt (`CalendarTextFit.pieces`). So stehen zwei Termine nebeneinander und daneben noch „+n“.
+    public static let narrowMinimumWidth = 17.0
+    /// Woche am Telefon: schmale Sammelkachel, „+“ und Zahl untereinander (`moreLines`).
+    public static let narrowMoreWidth = 12.0
     /// Kleinste Kachelhöhe: eine Textzeile in der Rasterschrift.
     public static let textMinimumHeight = 16.0
 
-    /// Mindestbreite je Spalte: in breiten Spalten (Tag) 56, sonst `textMinimumWidth`; nie breiter als die Spalte.
-    public static func minimumWidth(columnWidth: Double) -> Double {
+    /// Mindestbreite je Spalte: Woche am Telefon `narrowMinimumWidth`, sonst in breiten Spalten (Tag) 56 und
+    /// `textMinimumWidth`; nie breiter als die Spalte.
+    public static func minimumWidth(columnWidth: Double, phoneWeek: Bool = false) -> Double {
         guard columnWidth.isFinite, columnWidth > 0 else { return 0 }
+        if phoneWeek { return min(columnWidth, narrowMinimumWidth) }
         return min(columnWidth, columnWidth >= 200 ? 56 : textMinimumWidth)
     }
 
+    /// Breite der Sammelkachel: Woche am Telefon `narrowMoreWidth`, sonst wie eine Spalte (`nil`).
+    public static func moreWidth(phoneWeek: Bool) -> Double? { phoneWeek ? narrowMoreWidth : nil }
+
     /// Text der Sammelkachel: „+3 Termine“, wenn es passt, sonst „+3“.
     public static func moreText(_ count: Int, long: Bool) -> String { long ? "+\(count) " + (count == 1 ? "Termin" : "Termine") : "+\(count)" }
+
+    /// Zeilen der Sammelkachel: „+3 Termine“, sonst „+3“, in schmaler Kachel „+“ über „3“ (wenn zwei Zeilen Platz haben).
+    /// Immer mit Text.
+    public static func moreLines(_ count: Int, available: Double, maxLines: Int, measure: (String) -> Double) -> [String] {
+        let long = moreText(count, long: true)
+        if available.isFinite, measure(long) <= available { return [long] }
+        let short = moreText(count, long: false)
+        if !available.isFinite || measure(short) <= available || maxLines < 2 { return [short] }
+        return ["+", "\(count)"]
+    }
 
     private struct Item {
         let id: String
@@ -46,7 +67,7 @@ public enum CalendarColumns {
     }
 
     /// Kacheln eines Tages, nach Spalte und Beginn sortiert; keine überdeckt eine andere.
-    public static func layout(_ entries: [CalendarEntry], day: Date, width: Double, minimumWidth: Double,
+    public static func layout(_ entries: [CalendarEntry], day: Date, width: Double, minimumWidth: Double, moreWidth: Double? = nil,
                               calendar: Calendar = .current) -> [Tile] {
         let items: [Item] = CalendarEntry.unique(entries).compactMap { entry in
             guard entry.touches(day: day, calendar: calendar), !entry.inHeader(calendar: calendar) else { return nil }
@@ -55,22 +76,25 @@ public enum CalendarColumns {
             let end = min(CalendarGridMath.minutesPerDay, max(span.end, start + CalendarDayLayout.minimumMinutes))
             return Item(id: entry.id, start: max(0, start), end: end)
         }
-        return layout(items, width: width, minimumWidth: minimumWidth)
+        return layout(items, width: width, minimumWidth: minimumWidth, moreWidth: moreWidth)
     }
 
-    /// Kern der Anordnung ohne Kalender (für Tests): `items` als (Kennung, Beginn, Ende) in Minuten.
-    public static func layout(spans: [(id: String, start: Int, end: Int)], width: Double, minimumWidth: Double) -> [Tile] {
+    /// Kern der Anordnung ohne Kalender (für Tests): `items` als (Kennung, Beginn, Ende) in Minuten. `moreWidth`: Breite der
+    /// Sammelkachel (`nil`: wie eine Spalte).
+    public static func layout(spans: [(id: String, start: Int, end: Int)], width: Double, minimumWidth: Double,
+                              moreWidth: Double? = nil) -> [Tile] {
         var seen = Set<String>()
         let items = spans.filter { seen.insert($0.id).inserted }.map { span -> Item in
             let start = max(0, min(span.start, CalendarGridMath.minutesPerDay - CalendarDayLayout.minimumMinutes))
             return Item(id: span.id, start: start, end: min(CalendarGridMath.minutesPerDay, max(span.end, start + CalendarDayLayout.minimumMinutes)))
         }
-        return layout(items, width: width, minimumWidth: minimumWidth)
+        return layout(items, width: width, minimumWidth: minimumWidth, moreWidth: moreWidth)
     }
 
-    private static func layout(_ unsorted: [Item], width: Double, minimumWidth: Double) -> [Tile] {
+    private static func layout(_ unsorted: [Item], width: Double, minimumWidth: Double, moreWidth: Double?) -> [Tile] {
         let total = width.isFinite ? max(0, width) : 0
-        let minimum = minimumWidth.isFinite ? max(min(textMinimumWidth, total), min(total, minimumWidth)) : min(textMinimumWidth, total)
+        let minimum = minimumWidth.isFinite ? max(min(narrowMinimumWidth, total), min(total, minimumWidth)) : min(textMinimumWidth, total)
+        let moreMinimum = moreWidth.map { $0.isFinite ? max(min(narrowMoreWidth, total), min(minimum, $0)) : minimum } ?? minimum
         let capacity = minimum > 0 ? max(1, Int((total / minimum).rounded(.down))) : 1
         let items = unsorted.sorted { ($0.start, -$0.end, $0.id) < ($1.start, -$1.end, $1.id) }
 
@@ -101,10 +125,19 @@ public enum CalendarColumns {
                 }
             }
             let count = max(1, columnEnds.count)
-            // Passen alle Spalten, stehen sie nebeneinander; sonst `capacity - 1` Spalten und eine Sammelkachel.
-            let shown = count <= capacity ? count : capacity
-            let visible = count <= capacity ? count : capacity - 1
-            let unit = total / Double(shown)
+            // Passen alle Spalten, stehen sie nebeneinander; sonst so viele Spalten, wie neben der Sammelkachel
+            // (`moreMinimum`) in Mindestbreite passen, und die Sammelkachel. Reicht der Platz, sind alle gleich breit.
+            let visible: Int
+            let unit: Double
+            if count <= capacity {
+                visible = count
+                unit = total / Double(count)
+            } else {
+                visible = minimum > 0 ? max(0, min(count - 1, Int(((total - moreMinimum) / minimum).rounded(.down)))) : 0
+                let equal = total / Double(visible + 1)
+                unit = visible == 0 || (equal >= minimum && equal >= moreMinimum) ? equal : (total - moreMinimum) / Double(visible)
+            }
+            let shown = count <= capacity ? count : visible + 1
             var hidden: [Item] = []
             for (item, column) in assigned {
                 guard column < visible else {
@@ -199,6 +232,81 @@ public enum CalendarTextFit {
         if !whole.lines.isEmpty { return whole }
         let shortest = short.split(separator: " ").isEmpty ? full : short
         return fit(shortest, available: available, maxLines: maxLines, measure: measure)
+    }
+
+    /// Schrift in schmalen Kacheln (Woche am Telefon): Grundgröße, notfalls etwas kleiner, damit je Zeile mindestens zwei
+    /// Buchstaben stehen.
+    public static let pieceScales: [Double] = [1, 0.9]
+
+    /// Titel für eine schmale Kachel (Woche am Telefon): der volle Titel oder der Kurztitel, wenn er in ganzen Wörtern ganz
+    /// passt; sonst der Kurztitel in Wortstücken (`pieces`). So bleiben in 15 bis 20 Punkten Breite mehrere Zeilen mit
+    /// je zwei bis drei Buchstaben lesbar, etwa „Rü“, „ck“, „ruf“, statt eines einzelnen Buchstabens mit „…“.
+    public static func narrowTitle(_ full: String, short: String, available: Double, maxLines: Int, measure: (String) -> Double) -> Result {
+        func count(_ text: String) -> Int { text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).count }
+        for text in [full, short] where count(text) > 0 {
+            let whole = fit(text, available: available, maxLines: maxLines, shorten: false, measure: measure)
+            if count(whole.lines.joined(separator: " ")) == count(text) { return whole }
+        }
+        return pieces(count(short) > 0 ? short : full, available: available, maxLines: maxLines, measure: measure)
+    }
+
+    /// Text in Wortstücken: Wörter, die in eine Zeile passen, bleiben ganz; längere werden zeichenweise auf mehrere Zeilen
+    /// verteilt. Höchstens `maxLines` Zeilen. Die Schrift wird nur kleiner (`pieceScales`), wenn sonst weniger als zwei
+    /// Buchstaben in die erste Zeile passten. Ergibt immer Text, wenn es einen gibt (mindestens den ersten Buchstaben).
+    public static func pieces(_ text: String, available: Double, maxLines: Int, measure: (String) -> Double) -> Result {
+        let words = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map(String.init)
+        guard !words.isEmpty, available.isFinite, available > 0, maxLines > 0 else { return .colorOnly }
+        let wanted = min(2, words[0].count)
+        var first: [String] = []
+        for scale in pieceScales {
+            let lines = chunked(words, limit: available / scale, maxLines: maxLines, measure: measure)
+            if first.isEmpty { first = lines }
+            if (lines.first?.count ?? 0) >= wanted { return .lines(lines, scale: scale) }
+        }
+        return .lines(first, scale: 1)
+    }
+
+    static func chunked(_ words: [String], limit: Double, maxLines: Int, measure: (String) -> Double) -> [String] {
+        func fits(_ value: String) -> Bool {
+            let size = measure(value)
+            return size.isFinite && size <= limit
+        }
+        var lines: [String] = []
+        var current = ""
+        for word in words {
+            if lines.count >= maxLines { break }
+            let joined = current.isEmpty ? word : current + " " + word
+            if fits(joined) {
+                current = joined
+                continue
+            }
+            if !current.isEmpty {
+                lines.append(current)
+                current = ""
+                if lines.count >= maxLines { break }
+            }
+            if fits(word) {
+                current = word
+                continue
+            }
+            // Zu langes Wort: zeichenweise, jede Zeile mit mindestens einem Zeichen.
+            for character in word {
+                let next = current + String(character)
+                if current.isEmpty || fits(next) {
+                    current = next
+                } else {
+                    lines.append(current)
+                    current = String(character)
+                    if lines.count >= maxLines { break }
+                }
+            }
+            if lines.count >= maxLines {
+                current = ""
+                break
+            }
+        }
+        if !current.isEmpty, lines.count < maxLines { lines.append(current) }
+        return lines
     }
 
     /// Längster Anfang des Wortes mit „…“, der in `limit` passt; mindestens der erste Buchstabe.

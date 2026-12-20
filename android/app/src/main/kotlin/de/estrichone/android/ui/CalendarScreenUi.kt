@@ -1485,7 +1485,11 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                     }) {
                     Box(Modifier.fillMaxHeight().width(0.5.dp).background(tones.separator))
                     val usable = maxOf(0f, columnWidth.value - 3f)
-                    val tiles = remember(dayEntries, usable) { CalendarColumns.layout(dayEntries, day, usable, CalendarColumns.minimumWidth(usable)) }
+                    // Woche am Telefon: schmalere Kacheln mit Titel in Wortstücken, damit mehr Titel nebeneinander stehen.
+                    val phoneWeek = !showsTime
+                    val tiles = remember(dayEntries, usable, phoneWeek) {
+                        CalendarColumns.layout(dayEntries, day, usable, CalendarColumns.minimumWidth(usable, phoneWeek), CalendarColumns.moreWidth(phoneWeek))
+                    }
                     val byId = remember(dayEntries) { dayEntries.associateBy { it.id } }
                     tiles.forEachIndexed { order, tile ->
                         if (tile.isMore) {

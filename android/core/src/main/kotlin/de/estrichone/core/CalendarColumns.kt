@@ -9,10 +9,11 @@ import kotlin.math.ceil
 /**
  * Gleichzeitige Termine im Zeitraster nach dem Prinzip „Spalten mit Mindestbreite“ (wie `CalendarColumns` in EstrichCore):
  * Termine, die sich (auch über andere) überschneiden, bilden eine Gruppe; jeder bekommt die erste freie Spalte und wird
- * nach rechts verbreitert, solange dort zur selben Zeit nichts steht. Jede Kachel trägt Text: keine ist schmaler als
- * [TEXT_MINIMUM_WIDTH] und keine kürzer als eine Textzeile. Passen nicht alle Spalten in Mindestbreite nebeneinander, zeigt
- * die Gruppe so viele Spalten wie passen und rechts daneben eine Sammelkachel mit Text („+3“) für die übrigen Termine;
- * Tippen darauf öffnet die Liste des Tages.
+ * nach rechts verbreitert, solange dort zur selben Zeit nichts steht. Jede Kachel trägt Text: keine ist schmaler als die
+ * Mindestbreite der Ansicht ([minimumWidth], in der Woche am Telefon [NARROW_MINIMUM_WIDTH] mit Titel in Wortstücken) und
+ * keine kürzer als eine Textzeile. Passen nicht alle Spalten in Mindestbreite nebeneinander, zeigt die Gruppe so viele
+ * Spalten wie neben der Sammelkachel passen und rechts daneben die Sammelkachel mit Text („+3“), die nur die übrigen
+ * Termine zusammenfasst; Tippen darauf öffnet die Liste des Tages.
  */
 object CalendarColumns {
     data class Tile(
@@ -32,40 +33,75 @@ object CalendarColumns {
         val isMore: Boolean get() = hidden.isNotEmpty()
     }
 
-    /** Kleinste Kachelbreite mit lesbarem Kurztitel bzw. „+3“. */
+    /** Kleinste Kachelbreite mit lesbarem Kurztitel in ganzen Wörtern bzw. „+3“ (Tag, 3 Tage, Tablet). */
     const val TEXT_MINIMUM_WIDTH = 40f
+    /**
+     * Woche am Telefon (Tagesspalte etwa 50): kleinste Kachelbreite mit Titel in Wortstücken, mindestens zwei Buchstaben je
+     * Zeile in 9 sp ([CalendarTextFit.pieces]). So stehen zwei Termine nebeneinander und daneben noch „+n“.
+     */
+    const val NARROW_MINIMUM_WIDTH = 17f
+    /** Woche am Telefon: schmale Sammelkachel, „+“ und Zahl untereinander ([moreLines]). */
+    const val NARROW_MORE_WIDTH = 12f
     /** Kleinste Kachelhöhe: eine Textzeile in der Rasterschrift. */
     const val TEXT_MINIMUM_HEIGHT = 16f
 
-    /** Mindestbreite je Spalte: in breiten Spalten (Tag) 56, sonst [TEXT_MINIMUM_WIDTH]; nie breiter als die Spalte. */
-    fun minimumWidth(columnWidth: Float): Float {
+    /**
+     * Mindestbreite je Spalte: Woche am Telefon [NARROW_MINIMUM_WIDTH], sonst in breiten Spalten (Tag) 56 und
+     * [TEXT_MINIMUM_WIDTH]; nie breiter als die Spalte.
+     */
+    fun minimumWidth(columnWidth: Float, phoneWeek: Boolean = false): Float {
         if (columnWidth.isNaN() || columnWidth.isInfinite() || columnWidth <= 0f) return 0f
+        if (phoneWeek) return minOf(columnWidth, NARROW_MINIMUM_WIDTH)
         return minOf(columnWidth, if (columnWidth >= 200f) 56f else TEXT_MINIMUM_WIDTH)
     }
 
+    /** Breite der Sammelkachel: Woche am Telefon [NARROW_MORE_WIDTH], sonst wie eine Spalte (null). */
+    fun moreWidth(phoneWeek: Boolean): Float? = if (phoneWeek) NARROW_MORE_WIDTH else null
+
     /** Text der Sammelkachel: „+3 Termine“, wenn es passt, sonst „+3“. */
     fun moreText(count: Int, long: Boolean): String = if (long) "+$count " + (if (count == 1) "Termin" else "Termine") else "+$count"
+
+    /**
+     * Zeilen der Sammelkachel: „+3 Termine“, sonst „+3“, in schmaler Kachel „+“ über „3“ (wenn zwei Zeilen Platz haben).
+     * Immer mit Text.
+     */
+    fun moreLines(count: Int, available: Float, maxLines: Int, measure: (String) -> Float): List<String> {
+        val finite = !available.isNaN() && !available.isInfinite()
+        val long = moreText(count, long = true)
+        if (finite && measure(long) <= available) return listOf(long)
+        val short = moreText(count, long = false)
+        if (!finite || measure(short) <= available || maxLines < 2) return listOf(short)
+        return listOf("+", "$count")
+    }
 
     data class Span(val id: String, val start: Int, val end: Int)
 
     private data class Item(val id: String, val start: Int, val end: Int)
 
     /** Kacheln eines Tages, nach Spalte und Beginn sortiert; keine überdeckt eine andere. */
-    fun layout(entries: List<CalendarEntry>, day: LocalDate, width: Float, minimumWidth: Float): List<Tile> {
+    fun layout(entries: List<CalendarEntry>, day: LocalDate, width: Float, minimumWidth: Float, moreWidth: Float? = null): List<Tile> {
         val dayStart = day.atStartOfDay()
         val spans = entries.uniqueEntries().filter { it.touches(day) && !it.inHeader }.map { entry ->
             val start = ChronoUnit.MINUTES.between(dayStart, entry.start).coerceIn(0L, MINUTES_PER_DAY.toLong()).toInt()
             val end = ChronoUnit.MINUTES.between(dayStart, entry.end).coerceIn(start.toLong(), MINUTES_PER_DAY.toLong()).toInt()
             Span(entry.id, start, end)
         }
-        return layoutSpans(spans, width, minimumWidth)
+        return layoutSpans(spans, width, minimumWidth, moreWidth)
     }
 
-    /** Kern der Anordnung ohne Kalender (für Tests): Beginn und Ende in Minuten ab Tagesbeginn. */
-    fun layoutSpans(spans: List<Span>, width: Float, minimumWidth: Float): List<Tile> {
+    /**
+     * Kern der Anordnung ohne Kalender (für Tests): Beginn und Ende in Minuten ab Tagesbeginn. [moreWidth]: Breite der
+     * Sammelkachel (null: wie eine Spalte).
+     */
+    fun layoutSpans(spans: List<Span>, width: Float, minimumWidth: Float, moreWidth: Float? = null): List<Tile> {
         val total = if (width.isNaN() || width.isInfinite()) 0f else maxOf(0f, width)
-        val textMinimum = minOf(TEXT_MINIMUM_WIDTH, total)
-        val minimum = if (minimumWidth.isNaN() || minimumWidth.isInfinite()) textMinimum else maxOf(textMinimum, minOf(total, minimumWidth))
+        val minimum = if (minimumWidth.isNaN() || minimumWidth.isInfinite()) minOf(TEXT_MINIMUM_WIDTH, total)
+            else maxOf(minOf(NARROW_MINIMUM_WIDTH, total), minOf(total, minimumWidth))
+        val moreMinimum = when {
+            moreWidth == null -> minimum
+            moreWidth.isNaN() || moreWidth.isInfinite() -> minimum
+            else -> maxOf(minOf(NARROW_MORE_WIDTH, total), minOf(minimum, moreWidth))
+        }
         val capacity = if (minimum > 0f) maxOf(1, (total / minimum).toInt()) else 1
         val seen = HashSet<String>()
         val items = spans.filter { seen.add(it.id) }.map { span ->
@@ -100,9 +136,19 @@ object CalendarColumns {
                 }
             }
             val count = maxOf(1, columnEnds.size)
-            val shown = if (count <= capacity) count else capacity
-            val visible = if (count <= capacity) count else capacity - 1
-            val unit = total / shown
+            // Passen alle Spalten, stehen sie nebeneinander; sonst so viele Spalten, wie neben der Sammelkachel
+            // (moreMinimum) in Mindestbreite passen, und die Sammelkachel. Reicht der Platz, sind alle gleich breit.
+            val visible: Int
+            val unit: Float
+            if (count <= capacity) {
+                visible = count
+                unit = total / count
+            } else {
+                visible = if (minimum > 0f) ((total - moreMinimum) / minimum).let { if (it <= 0f) 0 else it.toInt() }.coerceIn(0, count - 1) else 0
+                val equal = total / (visible + 1)
+                unit = if (visible == 0 || (equal >= minimum && equal >= moreMinimum)) equal else (total - moreMinimum) / visible
+            }
+            val shown = if (count <= capacity) count else visible + 1
             val hidden = mutableListOf<Item>()
             for ((item, column) in assigned) {
                 if (column >= visible) {
@@ -192,6 +238,81 @@ object CalendarTextFit {
         if (brief.lines.isNotEmpty()) return brief
         if (whole.lines.isNotEmpty()) return whole
         return fit(if (words(short) == 0) full else short, available, maxLines, measure)
+    }
+
+    /** Schrift in schmalen Kacheln (Woche am Telefon): Grundgröße, notfalls etwas kleiner für zwei Buchstaben je Zeile. */
+    val PIECE_SCALES = listOf(1f, 0.9f)
+
+    /**
+     * Titel für eine schmale Kachel (Woche am Telefon) wie `CalendarTextFit.narrowTitle` in EstrichCore: der volle Titel
+     * oder der Kurztitel, wenn er in ganzen Wörtern ganz passt; sonst der Kurztitel in Wortstücken ([pieces]).
+     */
+    fun narrowTitle(full: String, short: String, available: Float, maxLines: Int, measure: (String) -> Float): Result {
+        fun words(text: String) = text.split(' ', '\n', '\t').count { it.isNotEmpty() }
+        for (text in listOf(full, short)) {
+            if (words(text) == 0) continue
+            val whole = fit(text, available, maxLines, measure, shorten = false)
+            if (words(whole.lines.joinToString(" ")) == words(text)) return whole
+        }
+        return pieces(if (words(short) > 0) short else full, available, maxLines, measure)
+    }
+
+    /**
+     * Text in Wortstücken wie `CalendarTextFit.pieces` in EstrichCore: Wörter, die in eine Zeile passen, bleiben ganz;
+     * längere werden zeichenweise auf mehrere Zeilen verteilt, höchstens [maxLines]. Die Schrift wird nur kleiner
+     * ([PIECE_SCALES]), wenn sonst weniger als zwei Buchstaben in die erste Zeile passten. Immer Text, wenn es einen gibt.
+     */
+    fun pieces(text: String, available: Float, maxLines: Int, measure: (String) -> Float): Result {
+        val words = text.split(' ', '\n', '\t').filter { it.isNotEmpty() }
+        if (words.isEmpty() || available.isNaN() || available.isInfinite() || available <= 0f || maxLines <= 0) return Result.ColorOnly
+        val wanted = minOf(2, words.first().length)
+        var first: List<String> = emptyList()
+        for (scale in PIECE_SCALES) {
+            val lines = chunked(words, available / scale, maxLines, measure)
+            if (first.isEmpty()) first = lines
+            if ((lines.firstOrNull()?.length ?: 0) >= wanted) return Result.Lines(lines, scale)
+        }
+        return Result.Lines(first, 1f)
+    }
+
+    internal fun chunked(words: List<String>, limit: Float, maxLines: Int, measure: (String) -> Float): List<String> {
+        fun fits(value: String): Boolean = measure(value).let { !it.isNaN() && !it.isInfinite() && it <= limit }
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            if (lines.size >= maxLines) break
+            val joined = if (current.isEmpty()) word else "$current $word"
+            if (fits(joined)) {
+                current = joined
+                continue
+            }
+            if (current.isNotEmpty()) {
+                lines += current
+                current = ""
+                if (lines.size >= maxLines) break
+            }
+            if (fits(word)) {
+                current = word
+                continue
+            }
+            // Zu langes Wort: zeichenweise, jede Zeile mit mindestens einem Zeichen.
+            for (character in word) {
+                val next = current + character
+                if (current.isEmpty() || fits(next)) {
+                    current = next
+                } else {
+                    lines += current
+                    current = character.toString()
+                    if (lines.size >= maxLines) break
+                }
+            }
+            if (lines.size >= maxLines) {
+                current = ""
+                break
+            }
+        }
+        if (current.isNotEmpty() && lines.size < maxLines) lines += current
+        return lines
     }
 
     /** Längster Anfang des Wortes mit „…“, der in [limit] passt; mindestens der erste Buchstabe. */

@@ -169,7 +169,10 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   in Spalten nebeneinander, jede breit genug für einen Titel. Wird es dafür zu eng, fasst eine graue Kachel die übrigen
   zusammen, etwa **+3 Termine**; ein Tippen darauf zeigt alle Termine des Tages. Jeder Termin trägt seinen Titel,
   umbrochen an Wortgrenzen; ist er zu lang, steht der Kurztitel da. Auch kurze Termine sind mindestens eine Zeile hoch.
-  In der Woche auf dem Handy steht keine Uhrzeit im Termin. Mit zwei Fingern ändern Sie die Stundenhöhe, sie bleibt
+  In der Woche auf dem Handy steht keine Uhrzeit im Termin. Dort stehen zwei gleichzeitige Termine schmal
+  nebeneinander, der Titel in kleiner Schrift über mehrere Zeilen, notfalls in Wortstücken (etwa „Rü“, „ck“, „ruf“);
+  erst ab dem dritten gleichzeitigen Termin fasst rechts eine schmale graue Kachel den Rest zusammen, etwa **+3**.
+  Mit zwei Fingern ändern Sie die Stundenhöhe, sie bleibt
   gespeichert. Ganztägige Einträge stehen oben in einer Leiste; bei vielen Einträgen klappt der Pfeil links sie auf.
 - **Anlegen im Raster.** Ein Tippen in freie Zeit setzt einen Entwurf auf die Viertelstunde; langes Drücken und Ziehen
   zeichnet ihn gleich in der gewünschten Länge. Den Entwurf verschieben Sie mit dem Finger (auch auf einen anderen Tag),
