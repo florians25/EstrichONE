@@ -129,10 +129,9 @@ public sealed class PdfFollowPageTests
             "Erdgeschoss", "08.12.2026", "Max Beispiel", items, "14.12.2026", "Parkallee 12, 84028 Landshut", "Frau Beispiel\n0871 99999", "Zufahrt über den Hof."));
         AssertFollowPages(list, "r114-materialliste-lang", "MATERIALLISTE", "Blatt");
 
-        var blocks = Enumerable.Range(1, 6).Select(b => new PickingBlock($"2026-0{10 + b} Bauvorhaben Beispiel {b}", "Musterweg 12, 12345 Beispielstadt",
-            "14.12.2026", "Herr Muster\n0123 456789", null,
+        var blocks = Enumerable.Range(1, 6).Select(b => new PickingBlock($"2026-0{10 + b}", $"Bauvorhaben Beispiel {b}", "Beispielstadt", null, null,
             [.. Enumerable.Range(1, 12).Select(i => new PickingItem($"K{i}", $"Material {i}, Bauvorhaben {b}", null, $"ART-{i:00}", i * 2, "Sack"))])).ToList();
-        var picking = PickingListForm.Render(new PickingSheet(Company, "08.12.2026", "Max Beispiel", "Angefordert", blocks));
+        var picking = PickingListForm.Render(new PickingSheet(Company, "08.12.2026", "Lager, Werkstraße 1, 12345 Beispielstadt", "Erstellt am 08.12.2026", blocks));
         AssertFollowPages(picking, "r114-kommissionierliste-lang", "KOMMISSIONIERLISTE", "Blatt");
     }
 

@@ -199,6 +199,35 @@
         ]
       }
     },
+    "/api/v1/company/warehouse": {
+      "get": {
+        "tags": [
+          "Firmendaten"
+        ],
+        "summary": "Wirksames Lager (eigene Anschrift oder Firmensitz) mit Standort, für alle Angemeldeten lesbar",
+        "operationId": "GetWarehouse",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/contacts/mailing": {
       "post": {
         "tags": [
@@ -317,6 +346,75 @@
                   "items": {
                     "$ref": "#/components/schemas/ScreedTypeResponse"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/map/locate": {
+      "post": {
+        "tags": [
+          "Karte"
+        ],
+        "summary": "Standort einer Anschrift ermitteln (z. B. Lager), ohne zu speichern",
+        "operationId": "LocateAddress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocateAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocateAddressResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -57719,6 +57817,49 @@
           }
         }
       },
+      "LocateAddressRequest": {
+        "type": "object",
+        "properties": {
+          "street": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "maxLength": 10,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LocateAddressResponse": {
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "LoginRequest": {
         "required": [
           "login",
@@ -58735,6 +58876,12 @@
             "type": "number",
             "format": "double",
             "default": 19
+          },
+          "storageLocation": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -60685,6 +60832,24 @@
             ]
           },
           "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hours": {
             "type": [
               "null",
               "string"
@@ -68081,6 +68246,13 @@
                 "$ref": "#/components/schemas/MaterialSalesRequest"
               }
             ]
+          },
+          "storageLocation": {
+            "maxLength": 50,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -71653,6 +71825,9 @@
           },
           "calendar": {
             "$ref": "#/components/schemas/CalendarSettings"
+          },
+          "warehouse": {
+            "$ref": "#/components/schemas/WarehouseSettings"
           }
         }
       },
@@ -77008,6 +77183,143 @@
           "failed"
         ]
       },
+      "WarehouseResponse": {
+        "required": [
+          "name",
+          "atCompanyAddress",
+          "street",
+          "postalCode",
+          "city",
+          "phone",
+          "contactName",
+          "hours",
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "atCompanyAddress": {
+            "type": "boolean"
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hours": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "WarehouseSettings": {
+        "type": "object",
+        "properties": {
+          "useCompanyAddress": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hours": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "WebLoginRequest": {
         "required": [
           "login",
@@ -77198,10 +77510,16 @@
       "name": "Verzeichnis"
     },
     {
+      "name": "Firmendaten"
+    },
+    {
       "name": "Kontakte"
     },
     {
       "name": "Bauakten"
+    },
+    {
+      "name": "Karte"
     },
     {
       "name": "Dateien"
@@ -77262,9 +77580,6 @@
     },
     {
       "name": "Was gibt's Neues"
-    },
-    {
-      "name": "Firmendaten"
     },
     {
       "name": "Stammdaten"

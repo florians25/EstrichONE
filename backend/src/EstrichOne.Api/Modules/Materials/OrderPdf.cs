@@ -16,7 +16,7 @@ namespace EstrichOne.Api.Modules.Materials;
 /// Datum, Ihr Zeichen, Ansprechpartner, Durchwahl und Versand, Lieferangaben, Positionstabelle (Pos. 10, 20 …) und kurzer Schlusstext.
 /// </summary>
 internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IBauakteReportSource bauakten, IGeneratedDocuments generated,
-    TimeProvider clock)
+    TimeProvider clock, IWarehouses warehouses)
 {
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
@@ -52,8 +52,11 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
             "hiermit bestellen wir die nachstehend aufgeführten Positionen.");
 
         // Lieferangaben als gerahmtes Feldraster (ERP-Formularstil), Liefertermin hervorgehoben.
-        var target = order.DeliveryTarget == DeliveryTarget.Site && akte is not null ? $"Baustelle {akte.Title}" : null;
-        var where = string.Join("\n", new[] { target, order.DeliveryStreet, $"{order.DeliveryPostalCode} {order.DeliveryCity}".Trim() }
+        // Ins Lager: Bezeichnung des Lagers über der Anschrift, darunter die Öffnungs- bzw. Ladezeiten (Warenannahme).
+        var warehouse = order.DeliveryTarget == DeliveryTarget.Warehouse ? await warehouses.GetAsync(cancellationToken) : null;
+        var target = order.DeliveryTarget == DeliveryTarget.Site && akte is not null ? $"Baustelle {akte.Title}" : warehouse?.Name;
+        var where = string.Join("\n", new[] { target, order.DeliveryStreet, $"{order.DeliveryPostalCode} {order.DeliveryCity}".Trim(),
+                warehouse?.Hours is { } hours ? $"Warenannahme: {hours}" : null }
             .Where(v => !string.IsNullOrWhiteSpace(v)));
         if (string.IsNullOrWhiteSpace(order.DeliveryStreet) && string.IsNullOrWhiteSpace(order.DeliveryCity))
         {

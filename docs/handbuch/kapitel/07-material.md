@@ -8,7 +8,8 @@ erhalten.
 
 **Material** → **Materialstamm** enthält die Artikel, die Sie verbauen und bestellen: Bezeichnung, Artikelnummer,
 **Kategorie** (Estrichmörtel, Bindemittel, Zuschlag, Dämmung, Folie/Abdeckung, Randdämmstreifen, Zusatzmittel,
-Sonstiges), **Einheit**, Standardlieferant und Einkaufspreis je Einheit.
+Sonstiges), **Einheit**, **Lagerplatz** (z. B. „A1-02“ oder „Halle 2, Regal 4“), Standardlieferant und Einkaufspreis je
+Einheit. Nach dem Lagerplatz ordnet die Kommissionierliste ihre Positionen.
 
 ![Materialstamm](bilder/material.png "Der Materialstamm mit Kategorie, Einheit, Lieferant und Preis")
 
@@ -96,16 +97,23 @@ Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
   Lieferanten. Lieferung auf die **Baustelle** (nur bei Positionen einer Bauakte), ins **Lager** oder an eine **andere
   Adresse**. Es entsteht ein Entwurf, der mit den Anforderungen verknüpft bleibt.
 - **Weitere**: **Erledigt**, **Ablehnen** oder **Zurück auf angefordert**.
-- **Kommissionierliste (PDF)**: die gefilterten Positionen als Formular fürs Lager, gestaltet wie die Materialliste. Oben stehen
-  Betrieb, Ladetag / Datum, Erstellt von und die Auswahl (Stand, Suche, Zahl der Bauakten und Positionen); Fahrzeug / Kolonne und
-  Listen-Nr. bleiben zum Ausfüllen frei. Je Bauakte folgt ein gerahmter Block mit Bauvorhaben, Liefertermin (frühester Termin der
-  Zeilen, rechts daneben die Bauvorhaben-Nr. als Strichcode zum Scannen beim Verladen), Lieferadresse, Ansprechpartner vor Ort, Hinweisen (Notizen der Anforderungen, Hinweise und Zugang der Baustelle) und
-  **Anlieferung und Baustelle** (Zugang zum Gebäude, Sattelzug, Mischplatz, Restsand, soweit erfasst),
-  darunter die Positionen mit Nr., Bezeichnung (klein darunter Stand, Lagerhinweis der Disposition, Bemerkung), Art.-Nr., Menge,
-  Einheit und der Ankreuzspalte **Gepackt**. Geht ein Block über das Blattende, stehen seine Angaben und der Tabellenkopf auch oben
-  auf dem nächsten Blatt. Am Ende fasst die **Zusammenstellung** gleiches Material über alle Bauakten zusammen (Gesamtmenge je
-  Artikel und Einheit, Zahl der Bauakten, Ankreuzspalte **Bereit**). Danach folgen das Hinweisfeld und die Unterschriften
-  „Kommissioniert durch“ und „Geprüft / verladen durch“, unten rechts „Blatt x von y“.
+- **Kommissionierliste (PDF)**: die gefilterten Positionen zum schnellen Zusammensuchen im Lager. Das Blatt enthält nur, was
+  dafür nötig ist; Anschriften, Ansprechpartner und Preise stehen auf Materialliste, Bestellung und Lieferschein.
+  - **Kopf**: Titel, rechts der Firmenname fett, darunter **Liefer- / Abholtermin** (frühester Termin der Positionen), **Lager**
+    (Bezeichnung und Anschrift, siehe Kapitel 9, Lager) und **Blatt x von y**, klein Umfang und Erstellung.
+  - **Je Bauvorhaben ein Block**: grau hinterlegter Kopf mit Bauvorhaben-Nr. und Bezeichnung groß, dahinter klein Ort,
+    abweichender Termin und Notizen der Anforderungen, rechts die Bauvorhaben-Nr. als Strichcode zum Scannen beim Verladen.
+    Darunter je Artikel eine Zeile: **Kästchen zum Abhaken**, **Menge** und **Einheit** groß und fett, **Artikel** mit
+    Artikelnummer und Lagerhinweis klein darunter und, sobald im Materialstamm gepflegt, der **Lagerplatz**.
+  - **Reihenfolge**: gleiche Artikel eines Bauvorhabens stehen in einer Zeile (Mengen addiert). Sortiert wird nach
+    Lagerplatz, Artikel ohne Lagerplatz danach nach Kategorie und Bezeichnung, damit Sie das Lager in einem Weg ablaufen.
+  - **Seiten**: Ein Block bleibt auf einem Blatt, solange er darauf passt; der nächste beginnt dann auf einem neuen Blatt.
+    Längere Blöcke wiederholen Kopf und Spaltenkopf auf dem Folgeblatt.
+  - **Abschluss**: unter dem letzten Bauvorhaben „Kommissioniert von …“ mit Datum und „Geladen von …“.
+  - **Sammelliste**: Bei mehreren Bauvorhaben folgt zum Schluss die Gesamtmenge je Artikel über alle Bauvorhaben,
+    darunter die Aufteilung je Bauvorhaben-Nr. So holen Sie jeden Artikel nur einmal aus dem Regal.
+
+![Kommissionierliste](bilder/kommissionierliste.png "Kommissionierliste: Block je Bauvorhaben mit Abhakkästchen, Menge groß, Lagerplatz und Strichcode")
 
 Der Wareneingang einer Bestellung setzt die Anforderung auf **Geliefert**. Wird eine Bestellung storniert oder gelöscht,
 sind die Positionen wieder **angefordert**. Alle Schritte stehen im Verlauf der Bauakte.
@@ -123,8 +131,10 @@ die **Objektseite** der Bestellung.
 Bestellungen entstehen aus Materialanforderungen (siehe oben) oder über **Material bestellen** in der Liste:
 
 1. **Lieferant**, optional **Ihr Zeichen** (z. B. Angebotsnummer des Lieferanten) und **Bauakte**.
-2. **Liefern an**: **Baustelle** (Adresse der Bauakte), **Lager** (Lageradresse aus den Einstellungen, sonst die
-   Firmenanschrift) oder **Andere Adresse**; dazu **Ansprechpartner vor Ort**.
+2. **Liefern an**: **Baustelle** (Adresse der Bauakte), **Lager** (Anschrift des Lagers aus den Systemeinstellungen,
+   Firma, Lager; wie Firmensitz oder eigene Anschrift) oder **Andere Adresse**; dazu **Ansprechpartner vor Ort**. Beim
+   Lager sind Ansprechpartner und Telefon des Lagers vorbelegt, im Bestell-PDF stehen Bezeichnung und Warenannahmezeiten
+   des Lagers über bzw. unter der Lieferadresse.
 3. **Liefertermin**, **Zeitfenster** und **Versandart** (z. B. „Lieferung frei Baustelle“, „Abholung“).
 4. **Artikel hinzufügen** übernimmt Artikel aus der Suche; mit eingeschalteter Einstellung auch **Freie Position**.
 5. **Hinweise an den Lieferanten**, dann **Weiter zur Vorschau** oder **Als Entwurf speichern**.
@@ -172,7 +182,7 @@ Unter **Systemeinstellungen** → **Module** → **Materialstamm, Lexware Office
 mit Lexware Office abgeglichenen Artikeln (Artikel und Leistungen, Art „Material“), der Materialstamm ist ausgeblendet.
 **Freie Positionen erlauben** lässt zusätzlich Positionen ohne Artikel zu. Bestehende Bestellungen mit Positionen aus dem
 Materialstamm bleiben lesbar. Der Schalter wirkt nur mit den Modulen **Lexware Office** und **Lexware Office: Artikel**;
-ohne Lexware Office gilt der Materialstamm wie bisher. Dort hinterlegen Sie auch die **Lageradresse**.
+ohne Lexware Office gilt der Materialstamm wie bisher. Die **Lageradresse** pflegen Sie unter **Firma** → **Lager**.
 
 Einkaufspreise kommen nur aus dem Materialstamm; Verkaufspreise aus Lexware Office werden nicht in Bestellungen übernommen.
 

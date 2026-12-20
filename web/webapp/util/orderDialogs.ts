@@ -179,7 +179,8 @@ export async function openOrderEditor(editing: OrderEditing): Promise<EditorResu
 		target: (o?.deliveryTarget ?? (o ? (o.bauakteId ? "site" : "other") : preset ? "site" : "warehouse")) as DeliveryTarget,
 		hasBauakte: !!(o?.bauakteId ?? preset?.id),
 		siteAddress: preset?.address ?? (o?.deliveryTarget === "site" ? [o.deliveryStreet, [o.deliveryPostalCode, o.deliveryCity].filter(Boolean).join(" ")].filter(Boolean).join(", ") : ""),
-		warehouse: [cat.warehouse.name, cat.warehouse.street, [cat.warehouse.postalCode, cat.warehouse.city].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+		warehouse: [cat.warehouse.name, cat.warehouse.street, [cat.warehouse.postalCode, cat.warehouse.city].filter(Boolean).join(" "),
+			cat.warehouse.hours ? `Warenannahme ${cat.warehouse.hours}` : null].filter(Boolean).join(", "),
 	});
 	model.setSizeLimit(1000);
 	const supplierItems = cat.suppliers.map((s) => new Item({ key: s.id, text: s.name }));
