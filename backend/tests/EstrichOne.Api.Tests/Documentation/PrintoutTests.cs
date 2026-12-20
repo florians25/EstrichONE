@@ -99,7 +99,11 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         }))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
         var files = (await office.GetFromJsonAsync<List<FileResponse>>($"/api/v1/bauakten/{bauakte}/files", TestJson.Options, Ct))!;
         var protocol = files.First(f => f.OriginalName.StartsWith("Abnahmeprotokoll", StringComparison.Ordinal));
-        var acceptance = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/files/{protocol.Id}/content", UriKind.Relative), Ct), "abnahmeprotokoll", form: true);
+        var acceptancePdf = await office.GetByteArrayAsync(new Uri($"/api/v1/files/{protocol.Id}/content", UriKind.Relative), Ct);
+        var acceptance = Text(acceptancePdf, "abnahmeprotokoll", form: true);
+        // Keine Dopplungen: Bauvorhaben und Firma (Auftragnehmer) nur im Kopf, der Ort der Abnahme nur, wenn er von der Baustelle abweicht.
+        PdfText.Duplicates(acceptancePdf).ShouldBeEmpty();
+        acceptance.ShouldNotContain("Ort der Abnahme");
         foreach (var expected in new[] { "Abnahmeprotokoll", "Heizestrich EG und OG", "Herr Kraus", "M. Huber", "Firmenstempel", "Ort, Datum" })
         {
             acceptance.ShouldContain(expected);

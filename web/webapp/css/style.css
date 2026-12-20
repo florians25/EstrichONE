@@ -93,6 +93,8 @@
 .eoMiniMap { width: 18rem; height: 9rem; border-radius: 0.5rem; overflow: hidden; border: 1px solid var(--sapGroup_ContentBorderColor); }
 .eoMap { width: 100%; height: 100%; min-height: 12rem; }
 .eoMap .leaflet-container { font: inherit; }
+/* Lager auf der Karte: dunkles Quadrat mit weißem Rand, unterscheidet sich von den runden Baustellenpunkten. */
+.eoMapWarehouse { background: #1D2D3E; border: 3px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); box-sizing: border-box; }
 .eoHero { width: 100%; height: 15rem; object-fit: cover; border-radius: 0.5rem; }
 
 /* Fotos */
@@ -496,10 +498,14 @@ li[data-dot] { display: flex; align-items: center; }
 .eoKpiFigure.sapMObjStatusActive:hover .sapMObjStatusText { text-decoration: underline !important; }
 .eoKpiBar { column-gap: 2rem; }
 .eoKpiItem { max-width: 12rem; }
+/* Kopf der Bauakte: Titel behält eine Mindestbreite, sonst gibt er vor den Knöpfen Platz ab (areaShrinkRatio) */
+.eoAkteHeaderTitle .sapFDynamicPageTitleMainHeading { min-width: 15rem; }
 /* Kopf der Bauakte: langer Titel bricht um, statt die Aktionen (Status, Abschließen, Bearbeiten) ins Überlaufmenü zu drängen */
 .eoAkteTitle, .eoTitleLine, .eoTitleLine > .sapMFlexItem { min-width: 0; }
-/* Angelegt und geändert: nimmt die Breite des Titels ein, verbreitert ihn aber nicht (sonst rutschen Aktionen wie Bearbeiten ins Überlaufmenü) */
-.eoAkteStamp { display: flex; flex-wrap: wrap; column-gap: 1.5rem; row-gap: 0.125rem; margin-top: 0.25rem; width: 0; min-width: 100%; }
+/* Angelegt und geändert (oben im Kopfbereich): volle Breite, verbreitert den Kopf aber nicht (sonst rutschen Aktionen ins Überlaufmenü) */
+.eoAkteStamp { display: flex; flex-wrap: wrap; column-gap: 2rem; row-gap: 0.125rem; margin: -0.5rem 0 0.5rem; width: 0; min-width: 100%; }
+/* Jede Angabe genau eine Zeile: nie umbrechen, bei Platzmangel mit „…“ kürzen (voller Text im Tooltip) */
+.eoAkteStamp > .sapMText { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eoTitleLine .sapMTitle { white-space: normal; }
 
 /* Helpdesk: Master-Detail (Liste links, Ticket rechts) */

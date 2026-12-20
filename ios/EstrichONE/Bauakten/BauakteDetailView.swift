@@ -314,17 +314,19 @@ struct BauakteDetailView: View {
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
                 // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen, Angelegt und geändert (unter Wichtigste Angaben)
-                // bzw. unten (Kontakte, Aufgaben, Verlauf).
+                // bzw. unten (Kontakte, Aufgaben, Verlauf), „bauakte-termin“ der Nächste Termin mit den Knöpfen der Planung.
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
                     : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions"
-                    : shotScene == "bauakte-angelegt" ? "roomsRow" : nil else { return }
+                    : shotScene == "bauakte-angelegt" ? "roomsRow" : shotScene == "bauakte-termin-gross" ? "planButtons"
+                    : shotScene == "bauakte-termin" ? "appointment" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
-                try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
+                try? await Task.sleep(for: .milliseconds(target == "materialSection" || target == "appointment" || target == "planButtons" ? 1500 : 300))
                 // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
                 proxy.scrollTo(target, anchor: .top)
-                guard target == "siteConditions" || target == "media" || target == "roomsRow" else { return }
+                guard target == "siteConditions" || target == "media" || target == "roomsRow" || target == "appointment" || target == "planButtons" else { return }
                 try? await Task.sleep(for: .milliseconds(500))
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" ? UnitPoint(x: 0.5, y: 0.3) : .center)
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3)
+                    : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : .center)
             }
         }
     }
@@ -570,6 +572,7 @@ struct BauakteDetailView: View {
                 .padding(.vertical, Space.xs)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("bauakteAppointment")
+                .id("appointment")
                 if content.assignments.count > 1 {
                     let later = content.assignments.count - 1
                     Text(later == 1 ? "1 weiterer Termin geplant" : "\(later) weitere Termine geplant")
@@ -597,23 +600,21 @@ struct BauakteDetailView: View {
 
     /// Für die Planung: „Einplanen“ und, wenn schon ein Einsatz steht, „Verschieben“ des nächsten Einsatzes.
     private func planButtons(moving: Bool) -> some View {
-        HStack(spacing: Space.s) {
-            Button("Einplanen") { planning = .plan }
-                .estrichButton(.secondary)
+        ActionButtonRow {
+            Button { planning = .plan } label: { Label("Einplanen", systemImage: "calendar.badge.plus") }
+                .accessibilityLabel("Einsatz einplanen")
                 .accessibilityIdentifier("planBauakteButton")
-            Button("Mitarbeiter") { planning = .staff }
-                .estrichButton(.secondary)
+            Button { planning = .staff } label: { Label("Mitarbeiter", systemImage: "person.badge.plus") }
                 .accessibilityLabel("Mitarbeiter einplanen")
                 .accessibilityIdentifier("staffBauakteButton")
             if moving {
-                Button("Verschieben") { planning = .move }
-                    .estrichButton(.secondary)
+                Button { planning = .move } label: { Label("Verschieben", systemImage: "calendar.badge.clock") }
                     .accessibilityLabel("Nächsten Einsatz verschieben")
                     .accessibilityIdentifier("moveAssignmentButton")
             }
-            Spacer(minLength: 0)
         }
         .padding(.vertical, Space.xxs)
+        .id("planButtons")
     }
 
     @ViewBuilder
@@ -905,15 +906,23 @@ struct BauakteDetailView: View {
     /// auch ohne Wert; ältere Server ohne Auswahl: Vorgabe. Ohne Schema die ersten fünf Kennwerte.
     private func keyFacts(_ bauakte: Bauakte) -> [InfoItem] {
         guard let schema else { return Array(projectItems(bauakte).prefix(FormSchema.maxKeyFields)) }
+        let project = bauakte.projectData
         return shownKeyFields(schema, bauakte).map { field in
-            InfoItem(label: field.label, value: FormSchema.display(field, FormSchema.value(field, in: bauakte.projectData), lists: lists) ?? "",
-                     symbol: field.builtinSymbol)
+            // Ja/Nein mit Feldern „nur bei Ja“ in einer Zeile: „Fußbodenheizung: Ja, Warmwasser-Fußbodenheizung“.
+            let details = schema.fields.filter { $0.showIf == field.key && schema.isShown($0, in: project) }
+                .compactMap { FormSchema.display($0, FormSchema.value($0, in: project), lists: lists, short: true) }
+            let value = FormSchema.display(field, FormSchema.value(field, in: project), lists: lists)
+            return InfoItem(label: field.label, value: ([value].compactMap { $0 } + details).joined(separator: ", "), symbol: field.builtinSymbol)
         }
     }
 
-    /// Wichtigste Angaben ohne Felder „nur bei Ja“, deren Ja/Nein-Feld nicht auf „ja“ steht (z. B. Art der Fußbodenheizung).
+    /// Wichtigste Angaben ohne Felder „nur bei Ja“, deren Ja/Nein-Feld nicht auf „ja“ steht (z. B. Art der Fußbodenheizung). Steht
+    /// das Ja/Nein-Feld selbst in den Wichtigsten Angaben, erscheint der Wert dort mit (keine doppelte Zeile).
     private func shownKeyFields(_ schema: FormSchema, _ bauakte: Bauakte) -> [FormSchema.Field] {
-        schema.keyFields.filter { schema.isShown($0, in: bauakte.projectData) }
+        let keys = Set(schema.keyFields.map(\.key))
+        return schema.keyFields.filter { field in
+            schema.isShown(field, in: bauakte.projectData) && !(field.showIf.map { keys.contains($0) } ?? false)
+        }
     }
 
     /// Feld der Wichtigsten Angabe an dieser Stelle (wie angezeigt, also ohne ausgeblendete Felder „nur bei Ja“).
@@ -1558,6 +1567,7 @@ struct BauakteDetailView: View {
             case "abschnitt-bedingungen": action = .sectionConditions
             case "abschnitt-adresse": action = .siteAddress
             case "basisdaten-schnell": if quickField == nil { quickField = schema?.keyFields.first }
+            case "basisdaten-fbh": if quickField == nil { quickField = schema?.fields.first { $0.key == "underfloorHeating" } }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
             case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material

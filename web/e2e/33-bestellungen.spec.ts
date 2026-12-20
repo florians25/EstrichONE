@@ -190,13 +190,11 @@ test('Einstellungen: Material ausschließlich aus Lexware Office', async ({ page
   await lexwareOnly.scrollIntoViewIfNeeded();
   await expect(page.locator('[data-sap-ui$="--setFreeOrderLines"]')).toHaveAttribute('aria-disabled', 'true');
   await lexwareOnly.click();
-  await page.locator('[data-sap-ui$="--setWarehouseStreet"] input').fill('Industriestraße 4');
   if (shots) await page.screenshot({ path: `${shots}/einstellungen.png` });
   await page.locator('[data-sap-ui$="--settingsSaveFooter"]').click();
   await expect(toast(page)).toBeVisible();
-  const settings = await apiCall<{ settings: { materials: { ordersFromLexwareOnly: boolean; warehouseStreet: string } } }>(page, 'GET', '/api/v1/settings');
+  const settings = await apiCall<{ settings: { materials: { ordersFromLexwareOnly: boolean } } }>(page, 'GET', '/api/v1/settings');
   expect(settings.json.settings.materials.ordersFromLexwareOnly).toBe(true);
-  expect(settings.json.settings.materials.warehouseStreet).toBe('Industriestraße 4');
 
   // Nur abgeglichene Artikel aus Lexware Office; der lokale Eintrag ohne Verknüpfung und der Materialstamm stehen nicht zur Wahl.
   const catalog = await apiCall<{ source: string; articles: { source: string }[] }>(page, 'GET', '/api/v1/material-orders/catalog');

@@ -3,6 +3,7 @@ package de.estrichone.android.ui
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.outlined.Groups
@@ -372,7 +373,9 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "contacts") { ContactSection(b, session) }
             // 10. Heute bzw. nächster Termin
             if (modules.isOn(AppModules.PLANNING)) {
-                item(key = "next") { NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onMove = move) }
+                item(key = "next") {
+                    NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onStaff = { staffingQuick = true }, onMove = move)
+                }
             }
             // 11. Offene Aufgaben und Mängel
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
@@ -602,7 +605,8 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
  * Woche; Planer sehen mit [planned] den nächsten Einsatz jeder Kolonne und darunter „Einplanen“ und „Verschieben“.
  */
 @Composable
-private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointment?, refresh: Int, onPlan: (() -> Unit)?, onMove: (SiteAppointment) -> Unit) {
+private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointment?, refresh: Int, onPlan: (() -> Unit)?, onStaff: () -> Unit,
+                            onMove: (SiteAppointment) -> Unit) {
     val today = remember { LocalDate.now(Dates.zone) }
     val own by produceState<PlannedJob?>(null, b.id, refresh) {
         value = session.weekPlan()?.assignments?.let { SiteList.nextJobs(it, today.toString())[b.id.lowercase()] }
@@ -645,10 +649,16 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
         }
         if (onPlan != null) {
             RowDivider(16.dp)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onPlan, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (planned == null && job == null) "Einplanen" else "Weiteren Einsatz einplanen") }
-                if (planned != null) TextButton(onClick = { onMove(planned) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Verschieben") }
-            }
+            // Gleich breite Aktionen mit Symbol über einzeiliger Beschriftung (ActionButtonRow, wie die Schnellaktionen im Kopf).
+            ActionButtonRow(
+                listOfNotNull(
+                    RowAction(Icons.Filled.EventAvailable, "Einplanen", "bauakteNextPlan",
+                        if (planned == null && job == null) "Einsatz einplanen" else "Weiteren Einsatz einplanen", onPlan),
+                    RowAction(Icons.Filled.PersonAdd, "Mitarbeiter", "bauakteNextStaff", "Mitarbeiter einplanen", onStaff),
+                    planned?.let { RowAction(Icons.Filled.EditCalendar, "Verschieben", "bauakteNextMove", "Nächsten Einsatz verschieben") { onMove(it) } },
+                ),
+                Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            )
         }
     }
 }
@@ -769,13 +779,19 @@ private fun KeyData(session: Session, b: Bauakte) {
     fun value(field: de.estrichone.core.FormField): String? =
         field.display(if (field.path.startsWith("project.")) de.estrichone.core.FreeText.projectValue(b, field.path) else b.entity.data[field.path], lists)
     // Wichtigste Angaben „nur bei Ja“ (z. B. Art der Fußbodenheizung) entfallen, solange das Ja/Nein-Feld nicht auf „ja“ steht.
-    val keyFields = schema?.keyFieldList().orEmpty().filter { schema?.isShown(it, b.project) != false }
-    val keyKeys = keyFields.map { it.key }.toSet()
+    // Steht das Ja/Nein-Feld selbst in den Wichtigsten Angaben, erscheint der Wert dort mit („Fußbodenheizung: Ja, Warmwasser-…“).
+    val chosenKeys = schema?.keyFieldList().orEmpty().map { it.key }.toSet()
+    val keyFields = schema?.keyFieldList().orEmpty().filter { schema?.isShown(it, b.project) != false && it.showIf !in chosenKeys }
+    val keyKeys = chosenKeys
     // Mehrzeilige Freitexte stehen als eigene Textblöcke (Hinweise); Wichtigste Angaben nur oben.
     // Angaben „nur bei Ja“ (Ort Wasser- und Stromanschluss, Art der Fußbodenheizung) nur bei „ja“.
     val all = schema?.fields.orEmpty().filter { it.type != "textarea" && schema?.isShown(it, b.project) != false }
         .mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
-    val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }
+    fun withDetails(field: de.estrichone.core.FormField): String? {
+        val details = schema?.fields.orEmpty().filter { it.showIf == field.key && schema?.isShown(it, b.project) == true }.mapNotNull { value(it) }
+        return (listOfNotNull(value(field)) + details).joinToString(", ").ifEmpty { null }
+    }
+    val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to withDetails(it) }
         else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
     // Wunschtermin steht im Kopf, Baustellenbedingungen im eigenen Abschnitt.
     val rest = all.filter { it.first !in keyKeys && it.first !in de.estrichone.core.FormSchema.SITE_CONDITION_KEYS && it.first != "desiredDate" }

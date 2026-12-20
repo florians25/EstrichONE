@@ -22,7 +22,7 @@ struct CalendarPhoneTests {
                              source: .event(occurrence))
     }
 
-    @Test("Zuletzt gewählte Ansicht: gespeicherter Wert, sonst Liste am Telefon und Woche am Tablet")
+    @Test("Zuletzt gewählte Ansicht: gespeicherter Wert, sonst überall die Liste; am Telefon nie die Woche")
     func restoresLastView() {
         #expect(CalendarViewKind.restore("month", regular: false) == .month)
         #expect(CalendarViewKind.restore("threeDays", regular: true) == .threeDays)
@@ -30,11 +30,28 @@ struct CalendarPhoneTests {
         #expect(CalendarViewKind.restore("ThreeDays", regular: false) == .threeDays)
         #expect(CalendarViewKind.restore("Agenda", regular: true) == .agenda)
         #expect(CalendarViewKind.restore(nil, regular: false) == .agenda)
-        #expect(CalendarViewKind.restore("", regular: true) == .week)
+        #expect(CalendarViewKind.restore(nil, regular: true) == .agenda)
+        #expect(CalendarViewKind.restore("", regular: true) == .agenda)
         #expect(CalendarViewKind.restore("unbekannt", regular: false) == .agenda)
-        for kind in CalendarViewKind.allCases {
+        // Gespeicherte Woche: auf dem iPad weiter die Woche, am Telefon die Liste.
+        #expect(CalendarViewKind.restore("week", regular: true) == .week)
+        #expect(CalendarViewKind.restore("week", regular: false) == .agenda)
+        #expect(CalendarViewKind.restore("Week", regular: false) == .agenda)
+        for kind in CalendarViewKind.allCases where kind != .week {
             #expect(CalendarViewKind.restore(kind.stored, regular: false) == kind)
         }
+        for kind in CalendarViewKind.allCases {
+            #expect(CalendarViewKind.restore(kind.stored, regular: true) == kind)
+        }
+    }
+
+    @Test("Ansichten je Gerät: Telefon Liste, Tag, 3 Tage und Monat; iPad zusätzlich die Woche")
+    func availableViews() {
+        #expect(CalendarViewKind.available(regular: false) == [.agenda, .day, .threeDays, .month])
+        #expect(CalendarViewKind.available(regular: true) == [.agenda, .day, .threeDays, .week, .month])
+        #expect(CalendarViewKind.week.shown(regular: false) == .agenda)
+        #expect(CalendarViewKind.week.shown(regular: true) == .week)
+        #expect(CalendarViewKind.day.shown(regular: false) == .day)
     }
 
     @Test("Tagesliste: nur Einträge des Tages, jeder einmal, ganztägige zuerst, dann nach Beginn")

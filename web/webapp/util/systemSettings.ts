@@ -28,14 +28,10 @@ export interface SystemSettings {
 		/** Auf diesem Server vorerst deaktivierte Status (Serverschalter, z. B. Trocknung und Belegreif); nicht wählbar, nicht gespeichert. */
 		unavailablePhases?: string[] | null;
 	};
-	/**
-	 * Materialstamm neben Lexware Office wieder einblenden; Bestellungen: Material ausschließlich aus Lexware Office, freie Positionen,
-	 * Lageradresse (leer: Firmenanschrift).
-	 */
-	materials?: {
-		showMaterialMasterWithLexware: boolean; ordersFromLexwareOnly?: boolean; allowFreeOrderLines?: boolean; warehouseName?: string | null;
-		warehouseStreet?: string | null; warehousePostalCode?: string | null; warehouseCity?: string | null;
-	};
+	/** Materialstamm neben Lexware Office wieder einblenden; Bestellungen: Material ausschließlich aus Lexware Office, freie Positionen. */
+	materials?: { showMaterialMasterWithLexware: boolean; ordersFromLexwareOnly?: boolean; allowFreeOrderLines?: boolean };
+	/** Lager (Hauptlager): wie Firmensitz oder eigene Anschrift; ältere Server liefern es nicht. */
+	warehouse?: WarehouseSettings;
 	approvals: { defaultDueDays: number; defaultRoleId: string | null; requireCommentOnApprove: boolean };
 	notifications: { approvalRequested: boolean; approvalDecided: boolean; helpdeskUpdates: boolean; newUserLetterByEmail: boolean };
 	appearance: { defaultTheme: string; density: "compact" | "cozy"; showCompanyLogo: boolean };
@@ -55,6 +51,34 @@ export interface SystemSettings {
 	calendar?: { invitationsEnabled: boolean };
 	/** Archivserver/Backup-Ziele: Ausfall erst nach so vielen Minuten ohne Verbindung melden (0–60, Standard 3). */
 	monitoring?: { outageGraceMinutes: number };
+}
+
+/** Lager: Abholort der Kommissionierliste, Ziel „Lieferung ins Lager“, Ausgangspunkt auf der Baustellenkarte. */
+export interface WarehouseSettings {
+	useCompanyAddress: boolean;
+	name: string | null;
+	street: string | null;
+	postalCode: string | null;
+	city: string | null;
+	phone: string | null;
+	contactName: string | null;
+	hours: string | null;
+	latitude: number | null;
+	longitude: number | null;
+}
+
+/** Wirksames Lager (GET company/warehouse): eigene Anschrift oder die des Firmensitzes. */
+export interface WarehouseLocation {
+	name: string;
+	atCompanyAddress: boolean;
+	street: string | null;
+	postalCode: string | null;
+	city: string | null;
+	phone: string | null;
+	contactName: string | null;
+	hours: string | null;
+	latitude: number | null;
+	longitude: number | null;
 }
 
 export interface SystemSettingsResponse {

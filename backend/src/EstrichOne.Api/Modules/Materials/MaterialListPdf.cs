@@ -13,15 +13,15 @@ namespace EstrichOne.Api.Modules.Materials;
 /// die Kommissionierliste der Disposition im selben Formularstil (<see cref="PickingListForm"/>: Block je Bauakte, Zusammenstellung je Material).
 /// </summary>
 internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding branding, IBauakteReportSource bauakten, ICurrentUser currentUser,
-    TimeProvider clock, IBauakteSiteConditions siteConditions)
+    TimeProvider clock, IBauakteSiteConditions siteConditions, IWarehouses warehouses)
 {
     /// <summary>Was für Anlieferung und Kommissionierung zählt (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</summary>
     private static string? Delivery(BauakteSiteConditions? conditions) =>
         conditions?.Lines.Where(l => SiteConditions.DeliveryKeys.Contains(l.Key)).ToList() is { Count: > 0 } lines
             ? string.Join("\n", SiteConditions.Inline(lines)) : null;
 
-    public async Task<(byte[] Pdf, string FileName)> RenderAsync(Guid? bauakteId, IReadOnlyList<MaterialRequestLineView> lines, string? status,
-        CancellationToken cancellationToken, string? search = null, DateOnly? neededTo = null)
+    public async Task<(byte[] Pdf, string FileName)> RenderAsync(Guid? bauakteId, IReadOnlyList<MaterialRequestLineView> lines,
+        CancellationToken cancellationToken)
     {
         var company = await branding.GetAsync(cancellationToken);
         var user = await db.Set<User>().AsNoTracking().Where(u => u.Id == currentUser.UserId).Select(u => new { u.DisplayName, u.Phone }).SingleOrDefaultAsync(cancellationToken);
@@ -33,99 +33,65 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
             return (MaterialListForm.Render(sheet), Sanitize($"Materialliste {akte.Number} {akte.Title}".Trim()) + ".pdf");
         }
 
-        var picking = await PickingAsync(company, user?.DisplayName, today, lines, status, search, neededTo, cancellationToken);
+        var picking = await PickingAsync(company, user?.DisplayName, today, lines, cancellationToken);
         return (PickingListForm.Render(picking), Sanitize($"Kommissionierliste {today}") + ".pdf");
     }
 
     /// <summary>
-    /// Inhalt der Kommissionierliste: je Bauakte (in der Reihenfolge der Disposition) ein Block mit Bauvorhaben, Anschrift der Baustelle,
-    /// frühestem Termin der Zeilen, Ansprechpartner vor Ort sowie Notizen der Anforderungen und Hinweisen zur Baustelle; Artikelnummern aus dem
-    /// Materialstamm, falls die Zeile keine eigene hat. Fahrzeug, Kolonne und Listen-Nr. sind nirgends hinterlegt und bleiben zum Ausfüllen frei.
+    /// Inhalt der Kommissionierliste: je Bauakte (in der Reihenfolge der Disposition) ein Block mit Bauvorhaben-Nr., Bezeichnung, Ort und den Notizen
+    /// der Anforderungen; Positionen mit Artikelnummer, Lagerplatz und Warengruppe aus dem Materialstamm. Termin der Liste ist der früheste Liefer- bzw.
+    /// Benötigt-Termin; Bauvorhaben mit anderem Termin zeigen ihren eigenen. Lager aus den Einstellungen (wie Firmensitz oder eigene Anschrift).
     /// </summary>
     private async Task<PickingSheet> PickingAsync(PdfCompany company, string? createdBy, string today, IReadOnlyList<MaterialRequestLineView> lines,
-        string? status, string? search, DateOnly? neededTo, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         var materials = await MaterialsAsync(lines, cancellationToken);
         var ids = lines.Select(v => v.BauakteId).Distinct().ToList();
         var sites = await db.Set<Bauakte>().AsNoTracking().Where(b => ids.Contains(b.Id))
-            .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City, b.SiteContactName, b.SiteContactPhone, b.SiteNotes })
+            .Select(b => new { b.Id, b.Number, b.Title, b.City })
             .ToDictionaryAsync(b => b.Id, cancellationToken);
-        var conditions = await siteConditions.GetAsync(ids, cancellationToken);
+        var dated = lines.GroupBy(v => v.BauakteId).ToDictionary(g => g.Key,
+            g => g.Select(v => v.Line.DeliveryDate ?? v.NeededBy).OfType<DateOnly>().Order().Cast<DateOnly?>().FirstOrDefault());
+        DateOnly? first = dated.Values.OfType<DateOnly>().Order().Cast<DateOnly?>().FirstOrDefault();
         var blocks = lines.GroupBy(v => v.BauakteId).Select(group =>
         {
             var site = sites.GetValueOrDefault(group.Key);
-            DateOnly? delivery = group.Select(v => v.Line.DeliveryDate ?? v.NeededBy).OfType<DateOnly>().Order().Cast<DateOnly?>().FirstOrDefault();
             var items = group.Select(view =>
             {
                 var l = view.Line;
                 var material = l.MaterialId is { } id ? materials.GetValueOrDefault(id) : default;
                 var article = string.IsNullOrWhiteSpace(l.ArticleNumber) ? material.ArticleNumber : l.ArticleNumber.Trim();
-                var detail = new List<string>();
-                if (l.Status != MaterialRequestStatus.Requested)
-                {
-                    detail.Add(l.StatusText);
-                }
-
-                if (!string.IsNullOrWhiteSpace(l.DecisionNote))
-                {
-                    detail.Add(l.DecisionNote.Trim());
-                }
-
-                if (l.OrderNumber is { } number)
-                {
-                    detail.Add($"Bestellung {number}{(l.SupplierName is null ? "" : $", {l.SupplierName}")}");
-                }
-
-                if (view.NeededBy is { } needed && needed != delivery)
-                {
-                    detail.Add($"benötigt bis {PdfReport.Date(needed)}");
-                }
-
-                if (!string.IsNullOrWhiteSpace(l.Notes))
-                {
-                    detail.Add(l.Notes.Trim());
-                }
+                // Nur, was beim Zusammensuchen hilft: Lagerhinweis der Disposition und Bemerkung der Anforderung.
+                var note = string.Join(", ", new[] { l.DecisionNote?.Trim(), l.Notes?.Trim() }.Where(v => !string.IsNullOrEmpty(v)));
 
                 // Gleiches Material: gleiche Artikelnummer, sonst gleicher Stammsatz, sonst gleiche Bezeichnung.
                 var key = !string.IsNullOrWhiteSpace(article) ? "A:" + article.ToUpperInvariant()
                     : l.MaterialId is { } m ? "M:" + m : l.CatalogItemId is { } c ? "C:" + c : "D:" + l.Description.Trim().ToUpperInvariant();
-                return new PickingItem(key, l.Description, detail.Count == 0 ? null : string.Join(", ", detail), article, l.Quantity, l.Unit);
+                return new PickingItem(key, l.Description, note.Length == 0 ? null : note, article, l.Quantity, l.Unit, material.StorageLocation,
+                    material.Category is { } category ? (int)category : int.MaxValue);
             }).ToList();
             var number = site?.Number ?? group.First().BauakteNumber;
-            var title = site?.Title ?? group.First().BauakteTitle;
-            var address = site is null ? group.First().BauakteAddress
-                : string.Join(", ", new[] { site.Street, $"{site.PostalCode} {site.City}".Trim() }.Where(v => !string.IsNullOrWhiteSpace(v)));
-            var contact = site is null ? null
-                : string.Join("\n", new[] { site.SiteContactName, site.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim()));
-            var notes = group.Select(v => v.RequestNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Distinct()
-                .Append(site?.SiteNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Cast<string>().ToList();
-            return new PickingBlock($"{number} {title}".Trim(), string.IsNullOrEmpty(address) ? null : address,
-                delivery is { } day ? PdfReport.Date(day) : null, string.IsNullOrEmpty(contact) ? null : contact,
-                notes.Count == 0 ? null : string.Join("\n", notes), items, Delivery(conditions.GetValueOrDefault(group.Key)), site?.Number ?? group.First().BauakteNumber);
+            var title = site?.Title ?? group.First().BauakteTitle ?? string.Empty;
+            var notes = group.Select(v => v.RequestNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Distinct().ToList();
+            var date = dated.GetValueOrDefault(group.Key);
+            return new PickingBlock(number, title, string.IsNullOrWhiteSpace(site?.City) ? null : site.City.Trim(),
+                date is { } day && day != first ? PdfReport.Date(day) : null, notes.Count == 0 ? null : string.Join(", ", notes), items);
         }).ToList();
 
-        var selection = new List<string> { Selection(status) };
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            selection.Add($"Suche: {search.Trim()}");
-        }
-
-        if (neededTo is { } to)
-        {
-            selection.Add($"benötigt bis {PdfReport.Date(to)}");
-        }
-
-        return new PickingSheet(company, today, createdBy, string.Join(", ", selection), blocks);
+        var warehouse = await warehouses.GetAsync(cancellationToken);
+        return new PickingSheet(company, first is { } termin ? PdfReport.Date(termin) : null, warehouse.Label,
+            $"Erstellt am {today}{(string.IsNullOrWhiteSpace(createdBy) ? "" : $" von {createdBy}")}", blocks);
     }
 
     /// <summary>Artikelnummer, Nummer und Lieferant der verknüpften Materialstammsätze.</summary>
-    private async Task<Dictionary<Guid, (string? ArticleNumber, Guid? SupplierId)>> MaterialsAsync(IReadOnlyList<MaterialRequestLineView> lines,
-        CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, (string? ArticleNumber, Guid? SupplierId, string? StorageLocation, MaterialCategory? Category)>> MaterialsAsync(
+        IReadOnlyList<MaterialRequestLineView> lines, CancellationToken cancellationToken)
     {
         var ids = lines.Select(v => v.Line.MaterialId).OfType<Guid>().Distinct().ToList();
         return (await db.Set<Material>().AsNoTracking().IgnoreQueryFilters([QueryFilters.NotDeleted]).Where(m => ids.Contains(m.Id))
-                .Select(m => new { m.Id, m.ArticleNumber, m.Number, m.SupplierId }).ToListAsync(cancellationToken))
-            .ToDictionary(m => m.Id, m => (string.IsNullOrWhiteSpace(m.ArticleNumber) ? m.Number : m.ArticleNumber, m.SupplierId));
+                .Select(m => new { m.Id, m.ArticleNumber, m.Number, m.SupplierId, m.StorageLocation, m.Category }).ToListAsync(cancellationToken))
+            .ToDictionary(m => m.Id, m => (string.IsNullOrWhiteSpace(m.ArticleNumber) ? m.Number : m.ArticleNumber, m.SupplierId, m.StorageLocation,
+                (MaterialCategory?)m.Category));
     }
 
     /// <summary>
@@ -189,14 +155,6 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
             address.Length == 0 ? null : address, contact.Length == 0 ? null : contact, notes.Count == 0 ? null : string.Join("\n", notes),
             Delivery(conditions.GetValueOrDefault(akte.Id)), akte.Number);
     }
-
-    /// <summary>Stand der Auswahl wie in der Disposition: ohne Angabe die offenen (angeforderten) Positionen.</summary>
-    private static string Selection(string? status) => status switch
-    {
-        "all" => "alle Stände",
-        _ when Enum.TryParse<MaterialRequestStatus>(status, true, out var s) => MaterialRequest.Labels.Of(s),
-        _ => MaterialRequest.Labels.Of(MaterialRequestStatus.Requested),
-    };
 
     private static string Sanitize(string name)
     {

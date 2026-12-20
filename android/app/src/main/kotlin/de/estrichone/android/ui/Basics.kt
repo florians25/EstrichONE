@@ -463,7 +463,7 @@ private fun FieldGroups(guide: BasicsGuide, step: BasicsStep, values: Map<String
  */
 @Composable
 fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, values: Map<String, JsonElement>, bauakteId: String?,
-                     onChange: (Map<String, JsonElement>) -> Unit, onCamera: ((FormField) -> Unit)?) {
+                     onChange: (Map<String, JsonElement>) -> Unit, onCamera: ((FormField) -> Unit)?, offersNone: Boolean = false) {
     val schema = guide.schema
     val current = schema.valueOf(field, values)
     val primitive = current as? JsonPrimitive
@@ -484,7 +484,9 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
             }
         }
         when (BasicsGuide.input(field, lists)) {
-            BasicsInput.Tiles -> ChoiceTiles(lists.items(field.list ?: "").map { it.key to it.label }, text) { key -> set(if (key == text) null else JsonPrimitive(key)) }
+            // Mit [offersNone] eine eigene Kachel „Keine Angabe“ (Schnelländerung, z. B. Art der Fußbodenheizung unter „Ja“).
+            BasicsInput.Tiles -> ChoiceTiles(lists.items(field.list ?: "").map { it.key to it.label } + if (offersNone) listOf("" to "Keine Angabe") else emptyList(),
+                if (offersNone) text ?: "" else text) { key -> set(if (key == text || key.isEmpty()) null else JsonPrimitive(key)) }
             BasicsInput.List -> SelectField("Auswählen", text, listOf("" to "Keine Angabe") + lists.items(field.list ?: "").map { it.key to it.label }) {
                 set(if (it.isEmpty()) null else JsonPrimitive(it))
             }
@@ -631,8 +633,11 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
     AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("quickField"),
         title = { Text(field.label) },
         text = {
+            // Felder „nur bei Ja“ direkt darunter, z. B. bei Fußbodenheizung „Ja“ die Art der Fußbodenheizung.
+            val dependents = schema.fields.filter { it.showIf == field.key && schema.isShown(it, values) }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicsFieldInput(field, guide, lists, values, null, { values = it }, null)
+                dependents.forEach { dependent -> BasicsFieldInput(dependent, guide, lists, values, null, { values = it }, null, offersNone = !dependent.required) }
                 error?.let { Text(it, color = tones.danger, style = MaterialTheme.typography.bodyMedium) }
                 Secondary("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")
                 if (step != null) TextButton(onClick = { onDismiss(); nav.push(Route.Basics(bauakteId, step.raw)) },
@@ -647,8 +652,9 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
                     return@TextButton
                 }
                 val latest = session.service.bauakte(bauakteId)?.project ?: bauakte.project
-                // Nur dieses Feld übernehmen (Fotos und andere Angaben könnten sich inzwischen geändert haben).
-                val merged = schema.clearingHidden(BasicsGuide.setting(field, schema.valueOf(field, cleaned), latest))
+                // Nur dieses Feld und seine Felder „nur bei Ja“ übernehmen (Fotos und andere Angaben könnten sich inzwischen geändert haben).
+                val dependents = schema.fields.filter { it.showIf == field.key }
+                val merged = schema.clearingHidden((listOf(field) + dependents).fold<FormField, Map<String, JsonElement>>(latest) { acc, f -> BasicsGuide.setting(f, schema.valueOf(f, cleaned), acc) })
                 if (BasicsDraft.normalized(merged) != BasicsDraft.normalized(latest)) {
                     session.service.updateBauakte(bauakteId, mapOf("project" to JsonObject(merged)))
                     model.message("${field.label} gespeichert.")

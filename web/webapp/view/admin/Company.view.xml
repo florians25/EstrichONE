@@ -64,6 +64,35 @@
 								<Text text="PNG, JPEG oder WebP, am besten quer mit transparentem Hintergrund." class="eoMuted sapUiTinyMarginTop"/>
 							</VBox>
 						</form:SimpleForm>
+						<form:SimpleForm id="warehouseForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" maxContainerCols="1" width="52rem"
+							class="sapUiMediumMarginTop" visible="{= !!${view>/s} }">
+							<core:Title text="Lager"/>
+							<Label text="Anschrift wie Firmensitz" labelFor="whSame"/>
+							<VBox>
+								<Switch id="whSame" state="{view>/s/warehouse/useCompanyAddress}" customTextOn=" " customTextOff=" " change=".onWarehouseAddress"/>
+								<Text class="eoMuted" text="An: Das Lager liegt am Firmensitz (Anschrift oben). Aus: Das Lager hat eine eigene Anschrift. Der Firmensitz bleibt für Briefkopf, Fußzeile und Rechtliches; das Lager gilt für Kommissionierliste und Abholung, „Lieferung ins Lager“ in Bestellungen und als Ausgangspunkt auf der Baustellenkarte."/>
+							</VBox>
+							<Label text="Bezeichnung" labelFor="whName"/><Input id="whName" value="{view>/s/warehouse/name}" placeholder="Lager" maxLength="100"/>
+							<Label text="Straße" labelFor="whStreet" visible="{= ${view>/s/warehouse/useCompanyAddress} === false }"/>
+							<Input id="whStreet" value="{view>/s/warehouse/street}" maxLength="200" visible="{= ${view>/s/warehouse/useCompanyAddress} === false }" change=".onWarehouseAddress"/>
+							<Label text="PLZ" labelFor="whPostal" visible="{= ${view>/s/warehouse/useCompanyAddress} === false }"/>
+							<Input id="whPostal" value="{view>/s/warehouse/postalCode}" maxLength="10" visible="{= ${view>/s/warehouse/useCompanyAddress} === false }" change=".onWarehouseAddress"/>
+							<Label text="Ort" labelFor="whCity" visible="{= ${view>/s/warehouse/useCompanyAddress} === false }"/>
+							<Input id="whCity" value="{view>/s/warehouse/city}" maxLength="100" visible="{= ${view>/s/warehouse/useCompanyAddress} === false }" change=".onWarehouseAddress"/>
+							<Label text="Telefon" labelFor="whPhone"/>
+							<Input id="whPhone" value="{view>/s/warehouse/phone}" maxLength="50" placeholder="{= ${view>/s/warehouse/useCompanyAddress} === false ? '' : 'leer = Telefon der Firma' }"/>
+							<Label text="Ansprechpartner" labelFor="whContact"/><Input id="whContact" value="{view>/s/warehouse/contactName}" maxLength="100"/>
+							<Label text="Öffnungs- und Ladezeiten" labelFor="whHours"/>
+							<Input id="whHours" value="{view>/s/warehouse/hours}" maxLength="200" placeholder="z. B. Mo bis Fr 6:30 bis 16:00 Uhr"/>
+							<Label text="Standort" labelFor="whLocate"/>
+							<VBox>
+								<HBox alignItems="Center" class="eoEntryRow">
+									<Text text="{= ${view>/s/warehouse/latitude} !== null &amp;&amp; ${view>/s/warehouse/latitude} !== undefined ? 'Breite ' + ${view>/s/warehouse/latitude} + ', Länge ' + ${view>/s/warehouse/longitude} : 'noch nicht ermittelt' }" class="sapUiSmallMarginEnd"/>
+									<Button id="whLocate" text="Standort ermitteln" icon="sap-icon://map" press=".onWarehouseLocate"/>
+								</HBox>
+								<Text class="eoMuted" text="Das Lager erscheint damit auf der Baustellenkarte. Beim Speichern wird der Standort ermittelt, wenn er fehlt oder sich die Anschrift geändert hat (wie bei Baustellen)."/>
+							</VBox>
+						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="bauakte" text="Bauakten">
 						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" maxContainerCols="1" width="56rem">
@@ -474,17 +503,9 @@
 								<Switch id="setFreeOrderLines" state="{view>/s/materials/allowFreeOrderLines}" enabled="{= ${view>/s/materials/ordersFromLexwareOnly} === true }" customTextOn=" " customTextOff=" "/>
 								<Text class="eoMuted" text="Zusätzlich Positionen ohne Artikel (Bezeichnung frei eingeben), z. B. für Sonderanfertigungen. Ohne „ausschließlich aus Lexware Office“ sind freie Positionen immer möglich."/>
 							</VBox>
-							<Label text="Lager: Bezeichnung" labelFor="setWarehouseName"/>
-							<Input id="setWarehouseName" value="{view>/s/materials/warehouseName}" placeholder="Lager" maxLength="100"/>
-							<Label text="Lager: Straße" labelFor="setWarehouseStreet"/>
-							<Input id="setWarehouseStreet" value="{view>/s/materials/warehouseStreet}" placeholder="leer = Firmenanschrift" maxLength="200"/>
-							<Label text="Lager: PLZ und Ort" labelFor="setWarehousePostalCode"/>
-							<HBox renderType="Bare">
-								<Input id="setWarehousePostalCode" value="{view>/s/materials/warehousePostalCode}" width="7rem" maxLength="10" class="sapUiTinyMarginEnd" ariaLabelledBy="warehouseCityLabel"/>
-								<Input id="setWarehouseCity" value="{view>/s/materials/warehouseCity}" width="100%" maxLength="100" ariaLabelledBy="warehouseCityLabel"/>
-							</HBox>
+							<Label text="Lager"/>
+							<Text class="eoMuted" text="Bezeichnung und Anschrift des Lagers für „Lieferung ins Lager“ pflegen Sie im Bereich Firma unter „Lager“."/>
 						</form:SimpleForm>
-						<core:InvisibleText id="warehouseCityLabel" text="Lager: PLZ und Ort"/>
 					</IconTabFilter>
 					<IconTabFilter key="system" text="Weitere Bereiche">
 						<List>

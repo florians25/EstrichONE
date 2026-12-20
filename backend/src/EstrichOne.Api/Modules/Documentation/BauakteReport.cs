@@ -157,7 +157,8 @@ internal sealed class BauakteReportBuilder(
                 new("Baustelle", Address(info.Street, info.PostalCode, info.City, "\n")),
                 new("Kunde", info.Customer?.Name), new("Ausführung", Period(info.PlannedStart, info.PlannedEnd)),
                 new("Fläche", info.Rooms.Count > 0 ? $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {RoomCount(info.Rooms.Count)}" : null),
-                new("Inhalt", content), new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
+                // Die Anlage steht bei Auszügen schon im Kopf („Angelegt am … von …“).
+                new("Inhalt", content), new("Angelegt", inspectionId is null ? null : $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
             ]);
         }
 
@@ -408,7 +409,8 @@ internal sealed class BauakteReportBuilder(
         [new("Erstellt am", PdfReport.DateTime(printed))],
         [],
         project: new(info.Number ?? "ohne Nummer", info.Title, CreatedNote(info)), barcode: info.Number);
-        var note = section.AddParagraph($"Angaben, die bei der Anlage der Bauakte erfasst wurden. Protokoll erstellt am {PdfReport.DateTime(printed)} Uhr.");
+        // Erstellungszeitpunkt nur im Kopf („Erstellt am“).
+        var note = section.AddParagraph("Angaben, die bei der Anlage der Bauakte erfasst wurden.");
         note.Format.SpaceAfter = Unit.FromPoint(8);
         var sheet = new PdfErpSheet(section);
         var (render, photoIds) = await BaseDataAsync(info, cancellationToken, creation: true);
@@ -508,19 +510,22 @@ internal sealed class BauakteReportBuilder(
 
     /// <summary>
     /// Basisdaten auf Seite 1 des Bauakte-Berichts im Stil eines ERP-Lieferscheins, in der Reihenfolge, in der ein Estrichleger liest:
-    /// oben der Steckbrief als zweispaltiges Feldraster (Wichtigste Angaben, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig,
-    /// Ausführung, Wunschtermin, nächster Einsatz, Fläche, Estrich, Heizestrich, offene Punkte, Belegreife), direkt darunter die Kennwerte
-    /// (Gruppen und Reihenfolge des Formulars) und die Flächen nach Geschoss, dann Termine und Prüfungen, Baustellenbedingungen (Zugang,
-    /// Anlieferung, Mischplatz mit kleinen Fotos, Wasser, Strom, Restsand; <see cref="SiteConditions"/>) und Baustelle, Kunde und Beteiligte,
-    /// die übrigen Angaben zum Bauvorhaben, Bemerkungen (im Bericht immer, auch leer), Lexware Office und Erfassung.
+    /// oben der Steckbrief mit dem Organisatorischen (Wichtigste Angaben außer Estrich, Status, Baustelle, Kunde, Ansprechpartner vor Ort,
+    /// Zuständig, Ausführung, Wunschtermin, nächster Einsatz, offene Punkte) und den Angaben zum Bauvorhaben (Team, Bauabschnitte, Gruppe
+    /// „Bauvorhaben“ des Formulars), direkt darunter die Kennwerte: zuerst der Abschnitt „Estrich“ mit allen Angaben zum Estrich (Art und
+    /// Klasse, Dicke, Konstruktion und Dämmung, Heizung, Flächen, Belegreife; nur dort), danach die übrigen Gruppen des Formulars. Direkt
+    /// darunter die Baustellenbedingungen (Zugang, Anlieferung, Mischplatz mit kleinen Fotos, Wasser, Strom, Restsand;
+    /// <see cref="SiteConditions"/>), dann Flächen nach Geschoss, Termine und Prüfungen, Baustelle, Kunde und Beteiligte, Bemerkungen (im
+    /// Bericht immer, auch leer), Lexware Office und Erfassung. Nummer, Bezeichnung und Anlage („Angelegt am … von …“) stehen nur im Kopf.
     /// Jede Angabe steht nur einmal; leere Angaben entfallen, „nicht erfasst“ nur dort, wo das Fehlen auf der Baustelle zählt.
     /// Einsatzplanung, Aufgaben und Mängel und Lexware Office nur mit eingeschaltetem Modul und Leserecht, Erstbegehung und Belegreife nur
     /// mit Modul. Preise und Beträge enthält die Seite nicht.
     /// </summary>
     /// <param name="creation">
     /// Anlageprotokoll: nur die bei der Anlage erfassten Angaben, unabhängig von den Rechten eines Benutzers (läuft im Hintergrund).
-    /// Ohne Einsatzplanung, Aufgaben und Mängel, Prüfungen und Lexware Office; „Status“ heißt „Angelegt als“, Anlage und Erstellung stehen
-    /// im Steckbrief, Bemerkungen nur mit Inhalt, die Fotos zum Mischplatz erscheinen zum Schluss groß mit Beschriftung.
+    /// Ohne Einsatzplanung, Aufgaben und Mängel, Prüfungen und Lexware Office; „Status“ heißt „Angelegt als“, die Anlage steht im Kopf,
+    /// der Abschnitt „Estrich“ der Kennwerte wie im Bericht, Bemerkungen nur mit Inhalt, die Fotos zum Mischplatz erscheinen zum Schluss
+    /// groß mit Beschriftung.
     /// </param>
     /// <returns>Ausgabe und die IDs der vollständig hochgeladenen Fotos zum Mischplatz, die eingeflossen sind.</returns>
     private async Task<(Action<PdfErpSheet, string?> Render, IReadOnlyList<Guid> MixingPhotoIds)> BaseDataAsync(BauakteReportInfo info,
@@ -576,19 +581,14 @@ internal sealed class BauakteReportBuilder(
                 ? (planned.Count == 0 ? "nicht eingeplant" : "kein weiterer geplant")
                 : Join("\n", Join(", ", next.Day.ToString("ddd dd.MM.yyyy", German), next.StartTime is { } t ? $"{t:HH\\:mm} Uhr" : null),
                     next.Activity, next.CrewName)),
-            new("Fläche", rooms.Count == 0 ? null : $"{Number(rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {RoomCount(rooms.Count)}"),
-            new("Estrich", screeds.Count > 0 ? string.Join("\n", screeds) : null),
-            new("Heizestrich", rooms.Count == 0 ? null : heated.Count > 0 ? $"{Number(heated.Sum(r => r.AreaSquareMeters ?? 0))} m²" : "ohne"),
             new("Offene Punkte", showWork ? (open.Count == 0 ? "nichts offen"
                 : Join(", ", $"{openDefects} {(openDefects == 1 ? "Mangel" : "Mängel")}",
                     $"{open.Count - openDefects} {(open.Count - openDefects == 1 ? "Aufgabe" : "Aufgaben")}",
                     overdue > 0 ? $"{overdue} überfällig" : null)) : null),
-            new("Belegreif", checks is null ? null : ready is not null ? $"ja, seit {Date(DateOnly.FromDateTime(ready.PerformedAt.UtcDateTime))}"
-                : cm.Count > 0 ? "noch nicht" : null),
         };
 
         // Wichtigste Angaben (Verwaltung, Stammdaten; bis zu fünf, geordnet) stehen im Steckbrief zuerst und nur dort. Ausführung von
-        // und bis erscheinen zusammen als „Ausführung“.
+        // und bis erscheinen zusammen als „Ausführung“. Angaben zum Estrich stehen dagegen immer im Block „Kennwerte“ (Abschnitt „Estrich“).
         var keyFields = await forms.KeyFieldsAsync(cancellationToken);
         var keyKeys = keyFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         var keyLists = await valueLists.GetAllAsync(cancellationToken);
@@ -598,10 +598,16 @@ internal sealed class BauakteReportBuilder(
         // Bedingung „nur bei Ja“ (z. B. Art der Fußbodenheizung): nur drucken, wenn das Ja/Nein-Feld auf „ja“ steht; der Wert bleibt gespeichert.
         System.Text.Json.JsonElement? ProjectValue(FormFieldInfo field) =>
             field.Path is { } p && p.StartsWith("project.", StringComparison.Ordinal) && projectJson is { } pv ? Read(pv, p["project.".Length..]) : null;
+        // Angaben zum Estrich: eingebaute Felder (wo immer sie im Formular stehen) und eigene Felder der Gruppe mit der Estrichart.
+        var screedGroup = allFields.FirstOrDefault(f => f.Key == "screedType")?.Group ?? "Estrich";
+        var screedKeys = ScreedFields.Concat(allFields
+                .Where(f => f.Group == screedGroup && f.Type != "textarea" && f.Path is { } sp && sp.StartsWith("project.", StringComparison.Ordinal))
+                .Select(f => f.Key))
+            .ToHashSet(StringComparer.Ordinal);
         var key = new List<Field>();
         foreach (var f in keyFields)
         {
-            if (!FormFieldVisibility.Shown(f, allFields, ProjectValue))
+            if (screedKeys.Contains(f.Key) || !FormFieldVisibility.Shown(f, allFields, ProjectValue))
             {
                 continue;
             }
@@ -654,7 +660,8 @@ internal sealed class BauakteReportBuilder(
         // Abschnitte in fester Reihenfolge; Kennwerte und eigene Felder in Gruppen und Reihenfolge des Formulars.
         var project = new List<Field>
         {
-            new("Team", info.Team.Count > 0 ? string.Join(", ", info.Team) : null),
+            // Team ohne die zuständige Person (steht unter „Zuständig“).
+            new("Team", info.Team.Where(t => t != info.ResponsibleName).ToList() is { Count: > 0 } team ? string.Join(", ", team) : null),
             new("Bauabschnitte", data is { Sections.Count: > 0 } ? string.Join(", ", data.Sections) : null),
         };
         var site = new List<Field>
@@ -663,6 +670,49 @@ internal sealed class BauakteReportBuilder(
             new("Koordinaten", data is { Latitude: { } lat, Longitude: { } lon }
                 ? $"{lat.ToString("0.00000", German)}, {lon.ToString("0.00000", German)}" : null),
         };
+        // Abschnitt „Estrich“ der Kennwerte: alle Angaben zum Estrich an einer Stelle, geordnet nach Art und Klasse, Dicke, Konstruktion
+        // und Dämmung, Heizung, eigenen Feldern der Gruppe, Flächen und Belegreife. Werte aus den Räumen ergänzen die Angaben des Formulars;
+        // Wichtigste Angaben ohne Wert als „nicht erfasst“.
+        var screedPerFloor = rooms.Select(r => r.ScreedType ?? string.Empty).Distinct().Count() > 1;
+        var screed = new List<Field>();
+        void AddScreed(string fieldKey)
+        {
+            if (allFields.FirstOrDefault(f => f.Key == fieldKey) is not { Path: { } path } f || !path.StartsWith("project.", StringComparison.Ordinal)
+                || !FormFieldVisibility.Shown(f, allFields, ProjectValue))
+            {
+                return;
+            }
+
+            var text = ProjectValue(f) is { } v ? Format(f, v, keyLists) : null;
+            screed.Add(new(f.Label, text ?? (keyKeys.Contains(fieldKey) ? Missing : null)));
+        }
+
+        AddScreed("screedType");
+        AddScreed("strengthClass");
+        screed.Add(new("Estrich der Räume", screedPerFloor ? "verschieden, siehe Flächen nach Geschoss" : screeds.Count == 1 ? screeds[0] : null));
+        AddScreed("nominalThicknessMm");
+        screed.Add(new("Estrichdicke der Räume", Range(rooms.Select(r => r.ThicknessMillimeters))));
+        AddScreed("construction");
+        AddScreed("insulation");
+        AddScreed("insulationThicknessMm");
+        screed.Add(new("Dämmdicke der Räume", Range(rooms.Select(r => r.InsulationMillimeters))));
+        AddScreed("underfloorHeating");
+        AddScreed("heatingType");
+        foreach (var f in allFields.Where(f => screedKeys.Contains(f.Key) && !ScreedFields.Contains(f.Key)))
+        {
+            AddScreed(f.Key);
+        }
+
+        AddScreed("totalArea");
+        screed.Add(new("Fläche der Räume", rooms.Count == 0 ? null : $"{Number(rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {RoomCount(rooms.Count)}"));
+        screed.Add(new("Heizestrich", rooms.Count == 0 ? null : heated.Count > 0 ? $"{Number(heated.Sum(r => r.AreaSquareMeters ?? 0))} m²" : "ohne"));
+        var latest = ready ?? (cm.Count > 0 ? cm[^1] : null);
+        screed.Add(new("Belegreife (CM-Messung)", latest is null ? null
+            : Join("\n", Join(", ", ready is not null ? "belegreif" : "noch nicht belegreif",
+                latest.MeasuredCmPercent is { } percent ? $"{Number(percent, 1)} CM-%" : null), PdfReport.DateTime(latest.PerformedAt))));
+
+        // Wichtigste Angaben stehen im Steckbrief (Anlageprotokoll: nur die Termine unter „Termine“, die übrigen in ihrer Gruppe).
+        var shownKeys = creation ? keyFields.Where(f => f.Type == "date").Select(f => f.Key).ToHashSet(StringComparer.Ordinal) : keyKeys;
         var figures = new List<(string Group, List<Field> Items)>();
         if (data is not null)
         {
@@ -672,8 +722,8 @@ internal sealed class BauakteReportBuilder(
             foreach (var group in fields.Where(f => f.Path is { } path && path.StartsWith("project.", StringComparison.Ordinal)).GroupBy(f => f.Group ?? "Weitere Angaben"))
             {
                 var items = new List<Field>();
-                // Wunschtermin und Baustellenbedingungen stehen im Steckbrief bzw. im eigenen Block.
-                foreach (var f in group.Where(f => !keyKeys.Contains(f.Key) && !(conditionFields.Contains(f.Key) && f.Path == $"project.{f.Key}")
+                // Wunschtermin und Baustellenbedingungen stehen im Steckbrief bzw. im eigenen Block, Angaben zum Estrich im Abschnitt „Estrich“.
+                foreach (var f in group.Where(f => !shownKeys.Contains(f.Key) && !screedKeys.Contains(f.Key) && !(conditionFields.Contains(f.Key) && f.Path == $"project.{f.Key}")
                     && FormFieldVisibility.Shown(f, fields, ProjectValue)))
                 {
                     if (Read(json, f.Path!["project.".Length..]) is not { } v)
@@ -772,8 +822,6 @@ internal sealed class BauakteReportBuilder(
                 : info.InitialInspectionWaiver is { } waiver
                     ? Join("\n", "nicht erforderlich", Join(", ", waiver.ByName, waiver.At is { } at ? PdfReport.DateTime(at) : null), waiver.Reason is null ? null : $"Begründung: {waiver.Reason}")
                     : "erforderlich, noch offen"));
-            dates.Add(new("CM-Messung", ready is not null ? $"{Number(ready.MeasuredCmPercent, 1)} CM-%\n{PdfReport.DateTime(ready.PerformedAt)}"
-                : cm.Count > 0 ? $"zuletzt {Number(cm[^1].MeasuredCmPercent, 1)} CM-%\n{PdfReport.DateTime(cm[^1].PerformedAt)}" : null));
         }
 
         // Anlageprotokoll: „Erstbegehung nicht erforderlich“, sofern schon bei der Anlage vermerkt (nur mit Modul „Erstbegehung“).
@@ -782,31 +830,28 @@ internal sealed class BauakteReportBuilder(
             dates.Add(new("Erstbegehung", Join("\n", "nicht erforderlich", creationWaiver.Reason is null ? null : $"Begründung: {creationWaiver.Reason}")));
         }
 
-        // Anlageprotokoll: Der Steckbrief nennt nur, was und für wen angelegt wurde (Art, Baustelle, Kunde, Ansprechpartner, Zuständig, Anlage).
-        // Die Wichtigsten Angaben stehen vorne in den Kennwerten, Termine (Wunschtermin, Ausführung) im Block „Termine“.
-        var leading = new List<Field>();
+        // Anlageprotokoll: Der Steckbrief nennt nur, was und für wen angelegt wurde (Art, Baustelle, Kunde, Ansprechpartner, Zuständig) und
+        // die Angaben zum Bauvorhaben; die Anlage steht im Kopf.
+        // Termine (Wunschtermin, Ausführung) stehen im Block „Termine“, Angaben zum Estrich in den Kennwerten, die übrigen Wichtigsten
+        // Angaben in ihrer Gruppe des Formulars.
         if (creation)
         {
             var dateLabels = keyFields.Where(f => f.Type == "date").Select(f => f.Label).Append(period.Label).Append("Wunschtermin")
                 .ToHashSet(StringComparer.Ordinal);
             dates.InsertRange(0, profile.Where(f => dateLabels.Contains(f.Label)));
-            leading.AddRange(key.Where(f => !dateLabels.Contains(f.Label)));
-            leading.AddRange(profile.Where(f => f.Label is "Fläche" or "Estrich" or "Heizestrich"));
-            profile =
-            [
-                .. profile.Where(f => f.Label is "Angelegt als" or "Baustelle" or "Kunde" or "Ansprechpartner vor Ort" or "Zuständig"),
-                new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
-            ];
+            profile = [.. profile.Where(f => f.Label is "Angelegt als" or "Baustelle" or "Kunde" or "Ansprechpartner vor Ort" or "Zuständig")];
         }
 
-        // Flächen nach Geschoss und Estrich (Tabelle mit Summe) und Kennzahlen der Räume
-        var floors = rooms.GroupBy(r => (Floor: r.Floor ?? string.Empty, Screed: r.ScreedType ?? string.Empty))
+        // Angaben zum Bauvorhaben (Team, Bauabschnitte, Gruppe „Bauvorhaben“ des Formulars) stehen im Steckbrief, kein eigener Block.
+        // Nummer, Bezeichnung und Anlage stehen nur im Kopf.
+        profile.AddRange(project);
+
+        // Flächen nach Geschoss (Tabelle mit Summe), der Estrich je Geschoss nur, wenn er sich unterscheidet; Dicken stehen in den Kennwerten.
+        var floors = rooms.GroupBy(r => (Floor: r.Floor ?? string.Empty, Screed: screedPerFloor ? r.ScreedType ?? string.Empty : string.Empty))
             .Select(g => (g.Key.Floor, g.Key.Screed, Count: g.Count(), Area: g.Sum(r => r.AreaSquareMeters ?? 0), Heated: g.Where(r => r.UnderfloorHeating).Sum(r => r.AreaSquareMeters ?? 0)))
             .ToList();
         var roomFacts = rooms.Count == 0 ? [] : new List<Field>
         {
-            new("Estrichdicke", Range(rooms.Select(r => r.ThicknessMillimeters))),
-            new("Dämmdicke", Range(rooms.Select(r => r.InsulationMillimeters))),
             new("Stand der Räume", string.Join(", ", rooms.GroupBy(r => r.Status).Select(g => $"{g.Count()} {g.Key}"))),
         };
 
@@ -817,17 +862,22 @@ internal sealed class BauakteReportBuilder(
             lexware = await lexwareLinks.GetAsync(info.Id, data?.Customer?.Id, cancellationToken);
         }
 
-        // Reihenfolge, wie ein Estrichleger liest: Steckbrief, Kennwerte (Aufbau laut Formular, Flächen), Termine, Baustellenbedingungen,
-        // Kunde und Beteiligte, übrige Basisdaten, Bemerkungen; im Anlageprotokoll zuletzt die Fotos zum Mischplatz.
+        // Reihenfolge, wie ein Estrichleger liest: Steckbrief, Kennwerte (Estrich zuerst), Baustellenbedingungen, Flächen nach Geschoss,
+        // Termine, Kunde und Beteiligte, übrige Basisdaten, Bemerkungen; im Anlageprotokoll zuletzt die Fotos zum Mischplatz.
         void Render(PdfErpSheet sheet, string? content)
         {
             sheet.Block("Steckbrief");
             sheet.Fields(profile);
 
-            if (Filled(leading).Count > 0 || figures.Any(f => Filled(f.Items).Count > 0))
+            if (Filled(screed).Count > 0 || figures.Any(f => Filled(f.Items).Count > 0))
             {
                 sheet.Block("Kennwerte");
-                sheet.Fields(leading);
+                if (Filled(screed).Count > 0)
+                {
+                    sheet.Sub("Estrich");
+                    sheet.Fields(screed);
+                }
+
                 foreach (var (group, items) in figures.Where(f => Filled(f.Items).Count > 0))
                 {
                     sheet.Sub(group);
@@ -835,23 +885,7 @@ internal sealed class BauakteReportBuilder(
                 }
             }
 
-            if (floors.Count > 0)
-            {
-                sheet.Block("Flächen nach Geschoss");
-                var table = sheet.Table(sheet.Columns(("Geschoss", 2.6, R.Left), ("Estrich", 4.4, R.Left), ("Räume", 2.0, R.Right), ("Fläche", 3.5, R.Right),
-                    ("davon Heizestrich", 4.0, R.Right)));
-                foreach (var f in floors)
-                {
-                    PdfErp.Line(table, f.Floor, f.Screed, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null);
-                }
-
-                PdfErp.Total(table, "Summe", null, rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²");
-                sheet.Close(table);
-                sheet.Fields(roomFacts);
-            }
-
-            Block(creation ? "Termine" : "Termine und Prüfungen", dates);
-
+            // Baustellenbedingungen direkt unter den Kennwerten.
             if (conditions.Count > 0 || mixingPhotos.Count > 0)
             {
                 sheet.Block("Baustellenbedingungen");
@@ -890,6 +924,27 @@ internal sealed class BauakteReportBuilder(
                 }
             }
 
+            if (floors.Count > 0)
+            {
+                sheet.Block("Flächen nach Geschoss");
+                var table = screedPerFloor
+                    ? sheet.Table(sheet.Columns(("Geschoss", 2.6, R.Left), ("Estrich", 4.4, R.Left), ("Räume", 2.0, R.Right), ("Fläche", 3.5, R.Right),
+                        ("davon Heizestrich", 4.0, R.Right)))
+                    : sheet.Table(sheet.Columns(("Geschoss", 7.0, R.Left), ("Räume", 2.0, R.Right), ("Fläche", 3.5, R.Right), ("davon Heizestrich", 4.0, R.Right)));
+                foreach (var f in floors)
+                {
+                    string?[] cells = [f.Floor, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null];
+                    PdfErp.Line(table, screedPerFloor ? [cells[0], f.Screed, .. cells[1..]] : cells);
+                }
+
+                string?[] total = ["Summe", rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²"];
+                PdfErp.Total(table, screedPerFloor ? [total[0], null, .. total[1..]] : total);
+                sheet.Close(table);
+                sheet.Fields(roomFacts);
+            }
+
+            Block(creation ? "Termine" : "Termine und Prüfungen", dates);
+
             Block("Baustelle", site);
             if (customer.Count > 0 || persons.Count > 0)
             {
@@ -921,8 +976,6 @@ internal sealed class BauakteReportBuilder(
 
                 sheet.Close(table);
             }
-
-            Block("Bauvorhaben", project);
 
             // Bemerkungen: im Bauakte-Bericht immer als eigener Block (auch leer), im Anlageprotokoll nur mit Inhalt.
             if (!creation || Filled(remarks).Count > 0)
@@ -959,7 +1012,7 @@ internal sealed class BauakteReportBuilder(
                 }
             }
 
-            // Anlageprotokoll: Die Anlage steht im Steckbrief, die Fotos zum Mischplatz groß mit Beschriftung zum Schluss.
+            // Anlageprotokoll: Die Anlage steht im Kopf, die Fotos zum Mischplatz groß mit Beschriftung zum Schluss.
             if (creation)
             {
                 if (mixingLarge.Count > 0)
@@ -972,7 +1025,6 @@ internal sealed class BauakteReportBuilder(
             {
                 Block("Erfassung",
                 [
-                    new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
                     new("Zuletzt geändert", data is null ? null : PdfReport.DateTime(data.UpdatedAt)),
                     new("Inhalt", content),
                 ]);
@@ -994,6 +1046,15 @@ internal sealed class BauakteReportBuilder(
 
         return (Render, mixingStored);
     }
+
+    /// <summary>
+    /// Eingebaute Felder zum Estrich: stehen im PDF nur im Block „Kennwerte“, Abschnitt „Estrich“ (nie im Steckbrief oder in anderen Gruppen).
+    /// </summary>
+    private static readonly HashSet<string> ScreedFields = new(StringComparer.Ordinal)
+    {
+        "screedType", "strengthClass", "nominalThicknessMm", "construction", "insulation", "insulationThicknessMm", "underfloorHeating", "heatingType",
+        "totalArea",
+    };
 
     /// <summary>Angaben mit Wert.</summary>
     private static List<Field> Filled(IEnumerable<Field> fields) => [.. fields.Where(f => !string.IsNullOrWhiteSpace(f.Value))];

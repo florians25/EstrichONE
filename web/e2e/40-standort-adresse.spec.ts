@@ -101,6 +101,50 @@ test('Unbekannte Adresse und laufende Ermittlung: verständliche Hinweise', asyn
   await shot(page, 'web-standort-ermittlung-hell');
 });
 
+test('Lager mit eigener Anschrift: Standort ermitteln, Bestellung „ins Lager“ und Baustellenkarte', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await useStub(page, { geocodingEnabled: true, geocoderUrl: serviceUrl, geocoderCountries: 'de' });
+  await page.goto('/system/firmendaten?bereich=firma');
+  const same = page.locator('[data-sap-ui$="--whSame"]');
+  await same.scrollIntoViewIfNeeded();
+  await expect(same).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-sap-ui$="--whStreet"]')).toHaveCount(0);
+  await same.click();
+  await page.locator('[data-sap-ui$="--whName"] input').fill('Lager Beispielpark');
+  await page.locator('[data-sap-ui$="--whStreet"] input').fill('Ahornweg 9');
+  await page.locator('[data-sap-ui$="--whPostal"] input').fill('84028');
+  await page.locator('[data-sap-ui$="--whCity"] input').fill('Landshut');
+  await page.locator('[data-sap-ui$="--whHours"] input').fill('Mo bis Fr 6:30 bis 16:00 Uhr');
+  await page.locator('[data-sap-ui$="--whContact"] input').fill('Max Beispiel');
+  await page.getByRole('button', { name: 'Standort ermitteln' }).click();
+  await expect(toast(page)).toContainText('Standort des Lagers ermittelt');
+  await expect(page.locator('[id$="warehouseForm"]')).toContainText('Breite 48.5372');
+  await page.locator('[data-sap-ui$="--warehouseForm"]').scrollIntoViewIfNeeded();
+  if (process.env['SCREENSHOTS']) {
+    await page.locator('[id$="warehouseForm"]').first().screenshot({ path: `${process.env['SCREENSHOT_DIR'] ?? 'test-results/screenshots'}/stammdaten-lager.png` });
+  }
+  await page.locator('[id$="settingsSaveFooter"]').click();
+  await expect(toast(page)).toContainText('Einstellungen gespeichert');
+
+  // Wirksames Lager: eigene Anschrift mit Standort; Bestellkatalog liefert es für „Lieferung ins Lager“.
+  const warehouse = (await apiCall<Record<string, unknown>>(page, 'GET', '/api/v1/company/warehouse')).json;
+  expect(warehouse).toMatchObject({ name: 'Lager Beispielpark', atCompanyAddress: false, street: 'Ahornweg 9', postalCode: '84028', city: 'Landshut',
+    contactName: 'Max Beispiel', hours: 'Mo bis Fr 6:30 bis 16:00 Uhr', latitude: 48.5372, longitude: 12.1521 });
+  const catalog = await apiCall<{ warehouse: Record<string, unknown> }>(page, 'GET', '/api/v1/material-orders/catalog');
+  if (catalog.status === 200) expect(catalog.json.warehouse).toMatchObject({ name: 'Lager Beispielpark', street: 'Ahornweg 9', hours: 'Mo bis Fr 6:30 bis 16:00 Uhr' });
+
+  // Baustellenkarte: Lager als Quadrat.
+  await page.goto('/bauakten/karte');
+  await expect(page.locator('.eoMapWarehouse')).toHaveCount(1, { timeout: 30_000 });
+
+  // Zurück auf „wie Firmensitz“ für die folgenden Tests.
+  const current = (await apiCall<Settings>(page, 'GET', '/api/v1/settings')).json;
+  const reset = await apiCall(page, 'PUT', '/api/v1/settings', { settings: { ...current.settings, warehouse: { useCompanyAddress: true } }, version: current.version });
+  expect(reset.status).toBe(200);
+  const back = (await apiCall<Record<string, unknown>>(page, 'GET', '/api/v1/company/warehouse')).json;
+  expect(back).toMatchObject({ name: 'Lager', atCompanyAddress: true, latitude: null });
+});
+
 test('Einstellungen: Dienst, Länder und Schalter unter „Darstellung und Karte“', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await useStub(page, { geocodingEnabled: true, geocoderUrl: 'https://nominatim.openstreetmap.org', geocoderCountries: 'de,at,ch' });

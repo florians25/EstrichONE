@@ -709,8 +709,7 @@ struct CalendarTimeGrid: View {
     /// Entwurf verschoben bzw. in der Länge geändert (neuer Beginn, neues Ende).
     let movePlaceholder: (Date, Date) -> Void
 
-    /// Angehobener Termin beim Ziehen. Als Gestenzustand setzt er sich von selbst zurück, auch wenn das System die Geste
-    /// abbricht (Scrollen, Anruf, Blatt): kein Termin bleibt angehoben hängen.
+    /// Angehobener Termin beim Ziehen.
     private struct Lift: Equatable {
         let id: String
         var delta: CGSize
@@ -723,8 +722,12 @@ struct CalendarTimeGrid: View {
         var currentY: CGFloat
     }
 
-    @GestureState private var lift: Lift? = nil
-    @GestureState private var sketch: Sketch? = nil
+    /// Angehobener Termin bzw. gezeichneter Entwurf. Die UIKit-Gesten melden immer ein Ende oder einen Abbruch
+    /// (`CalendarTouchSurface`), danach ist der Zustand wieder leer: nichts bleibt angehoben hängen.
+    @State private var lift: Lift?
+    @State private var sketch: Sketch?
+    /// Zuletzt angetippter Termin liegt oben (auch wenn er teils von einem späteren verdeckt war).
+    @State private var front: String?
     /// Termin mit Griff für die Dauer (nach dem Anheben).
     @State private var active: String?
     @State private var resizeDelta: CGFloat = 0
@@ -733,6 +736,8 @@ struct CalendarTimeGrid: View {
     /// Stundenhöhe während der Zwei-Finger-Geste (gespeichert wird erst am Ende).
     @State private var liveHour: Double?
     @State private var zoomBase: Double?
+
+    @Environment(\.shotScene) private var shotScene
 
     private var hour: CGFloat { CGFloat(liveHour ?? CalendarGridMath.clampedHourHeight(hourHeight)) }
     private var lifted: String? { lift?.id }
@@ -782,16 +787,19 @@ struct CalendarTimeGrid: View {
                     }
                 }
                 .frame(height: header)
+                // Kopf: Blättern mit SwiftUI (keine ScrollView darin); im Raster blättert `CalendarTouchSurface`.
+                .modifier(CalendarSwipePaging(offset: $pagerOffset, width: width, enabled: lift == nil && active == nil && sketch == nil, onPage: page))
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
                         HStack(alignment: .top, spacing: 0) {
                             hourLabels(metrics)
                             CalendarPager(offset: pagerOffset, width: width) { offset in
-                                AnyView(gridPage(daysFor(offset), interactive: offset == 0, metrics: metrics))
+                                AnyView(gridPage(daysFor(offset), interactive: offset == 0, metrics: metrics, pageWidth: width))
                             }
                         }
                         .frame(height: hour * 24)
+                        .background { CalendarScrollPinch { zoom($0) } }
                         // Mit Entwurf Platz unter 24 Uhr: auch ein später Entwurf lässt sich über das kurze Anlegen holen.
                         .padding(.bottom, placeholder == nil ? 0 : 320)
                     }
@@ -810,14 +818,14 @@ struct CalendarTimeGrid: View {
                         withAnimation(.snappy) { proxy.scrollTo(max(0, hourOfDay - 1), anchor: .top) }
                     }
                 }
-                .simultaneousGesture(zoom)
             }
-            .modifier(CalendarSwipePaging(offset: $pagerOffset, width: width, enabled: lift == nil && active == nil && sketch == nil, onPage: page))
         }
         .background(Theme.surface)
         // Große Schrift: Raster bleibt lesbar (nur ganze Wörter); voller Text im Detail und für VoiceOver.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .sensoryFeedback(.impact(weight: .medium), trigger: lifted) { _, new in new != nil }
+        // Nach dem Blättern gilt die Reihenfolge der Kacheln wieder wie angeordnet.
+        .onChange(of: days.first) { front = nil }
         .sensoryFeedback(.impact(weight: .medium), trigger: sketch?.day) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: dragStep)
     }
@@ -841,21 +849,22 @@ struct CalendarTimeGrid: View {
 
     private func startHour(_ height: CGFloat) -> Int {
         let visible = Int(max(1, min(24, Double(height) / Double(max(1, hour)))))
+        // Screenshot „gescrollt“: der späte Tag bis Mitternacht (zeigt, dass die Tagesansicht ganz durchscrollt).
+        if shotScene == "kalender-tag-gescrollt" { return max(0, 24 - visible) }
         return CalendarGridMath.startHour(days: days, now: CalendarClock.now, calendar: calendar, visibleHours: visible)
     }
 
-    private var zoom: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                let base = zoomBase ?? CalendarGridMath.clampedHourHeight(hourHeight)
-                if zoomBase == nil { zoomBase = base }
-                liveHour = CalendarGridMath.zoomed(base: base, magnification: Double(value.magnification))
-            }
-            .onEnded { _ in
-                if let liveHour { hourHeight = liveHour }
-                liveHour = nil
-                zoomBase = nil
-            }
+    /// Zwei Finger: Stundenhöhe live ändern, gespeichert wird am Ende (`scale` nil).
+    private func zoom(_ scale: CGFloat?) {
+        guard let scale else {
+            if let liveHour { hourHeight = liveHour }
+            liveHour = nil
+            zoomBase = nil
+            return
+        }
+        let base = zoomBase ?? CalendarGridMath.clampedHourHeight(hourHeight)
+        if zoomBase == nil { zoomBase = base }
+        liveHour = CalendarGridMath.zoomed(base: base, magnification: Double(scale))
     }
 
     /// Auf- und Zuklappen der ganztägigen Leiste (links in der Zeitspalte).
@@ -993,7 +1002,7 @@ struct CalendarTimeGrid: View {
         .zIndex(1)
     }
 
-    private func gridPage(_ days: [Date], interactive: Bool, metrics: Metrics) -> some View {
+    private func gridPage(_ days: [Date], interactive: Bool, metrics: Metrics, pageWidth: CGFloat) -> some View {
         GeometryReader { geometry in
             let column = CGFloat(CalendarGridMath.columnWidth(total: Double(geometry.size.width), count: days.count))
             ZStack(alignment: .topLeading) {
@@ -1005,7 +1014,8 @@ struct CalendarTimeGrid: View {
                 if column > 0 {
                     HStack(spacing: 0) {
                         ForEach(Array(days.enumerated()), id: \.offset) { position, day in
-                            AnyView(dayColumn(day, position: position, days: days, column: column, interactive: interactive, compact: metrics.compact))
+                            AnyView(dayColumn(day, position: position, days: days, column: column, interactive: interactive, compact: metrics.compact,
+                                              pageWidth: pageWidth))
                                 .frame(width: column)
                                 .overlay(alignment: .leading) { Rectangle().fill(Theme.separator).frame(width: 0.5) }
                                 .zIndex(holdsActive(day) ? 10 : 0)
@@ -1075,23 +1085,20 @@ struct CalendarTimeGrid: View {
         return (begin, end)
     }
 
-    private func dayColumn(_ day: Date, position: Int, days: [Date], column: CGFloat, interactive: Bool, compact: Bool) -> some View {
+    private func dayColumn(_ day: Date, position: Int, days: [Date], column: CGFloat, interactive: Bool, compact: Bool,
+                           pageWidth: CGFloat) -> some View {
         let dayEntries = index.entries(on: day)
         let usable = max(0, Double(column) - 3)
-        // Woche am Telefon: schmalere Kacheln mit Titel in Wortstücken, damit mehr Titel nebeneinander stehen.
-        let phoneWeek = !CalendarGridMath.showsTime(dayCount: days.count, phone: isPhone)
-        let tiles = CalendarColumns.layout(dayEntries, day: day, width: usable,
-                                           minimumWidth: CalendarColumns.minimumWidth(columnWidth: usable, phoneWeek: phoneWeek),
-                                           moreWidth: CalendarColumns.moreWidth(phoneWeek: phoneWeek), calendar: calendar)
+        // Gleichzeitige Termine überlappend (`CalendarOverlap`): spätere eingerückt darüber, jede Kachel mit Titel.
+        let tiles = CalendarOverlap.layout(dayEntries, day: day, width: usable, minimumWidth: CalendarColumns.minimumWidth(columnWidth: usable),
+                                           titleMinutes: CalendarOverlap.titleMinutes(hourHeight: Double(hour)), calendar: calendar)
         let byId = Dictionary(dayEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let swipe: (CalendarSwipe) -> Void = { value in if interactive { self.swipe(value, width: pageWidth) } }
         return ZStack(alignment: .topLeading) {
-            // Freie Zeit: Antippen legt einen Entwurf an, langes Drücken und Ziehen zeichnet ihn.
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture(coordinateSpace: .local) { location in if interactive { tapFree(day, y: location.y) } }
-                .gesture(interactive ? sketchGesture(day) : nil)
-                .accessibilityHidden(true)
-            ForEach(Array(tiles.enumerated()), id: \.element.id) { order, tile in
+            // Freie Zeit: Antippen legt einen Entwurf an, langes Drücken und Ziehen zeichnet ihn; senkrecht scrollt es.
+            CalendarTouchSurface(tap: { location in if interactive { tapFree(day, y: location.y) } },
+                                 press: interactive ? { sketchPress(day, $0) } : nil, swipe: swipe)
+            ForEach(tiles, id: \.id) { tile in
                 let minutes = max(0, tile.endMinute - tile.startMinute)
                 let height = CGFloat(CalendarGridMath.length(CalendarGridMath.points(minutes: Double(minutes), hourHeight: Double(hour)) - 1,
                                                              minimum: CalendarColumns.textMinimumHeight))
@@ -1100,15 +1107,17 @@ struct CalendarTimeGrid: View {
                 if tile.isMore {
                     CalendarMoreTile(count: tile.hidden.count, width: width, height: height, compact: compact)
                         .frame(width: width, height: height, alignment: .top)
+                        .overlay { CalendarTouchSurface(tap: { _ in if interactive { showMore(day) } }, swipe: swipe) }
+                        .accessibilityAction { if interactive { showMore(day) } }
+                        .stackedTile(tile.isStacked, compact: compact)
                         .offset(x: CGFloat(CalendarGridMath.length(tile.leading)) + 1, y: top)
-                        .onTapGesture { if interactive { showMore(day) } }
-                        .zIndex(Double(order))
+                        .zIndex(Double(tile.z))
                 } else if let entry = byId[tile.id] {
                     AnyView(eventBlock(entry, day: day, position: position, days: days, column: column, height: height, width: width,
-                                       interactive: interactive, compact: compact))
+                                       interactive: interactive, compact: compact, stacked: tile.isStacked, swipe: swipe))
                         .frame(width: width, height: height, alignment: .top)
                         .offset(x: CGFloat(CalendarGridMath.length(tile.leading)) + 1, y: top)
-                        .zIndex(tile.id == lifted || tile.id == active ? 200 : Double(order))
+                        .zIndex(tile.id == lifted || tile.id == active ? 200 : tile.id == front ? 150 : Double(tile.z))
                 }
             }
             if let sketch, calendar.isDate(sketch.day, inSameDayAs: day), let range = sketchRange(sketch) {
@@ -1122,30 +1131,63 @@ struct CalendarTimeGrid: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func sketchGesture(_ day: Date) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-            .updating($sketch) { value, state, _ in
-                guard case let .second(true, drag) = value, let drag else { return }
-                if state == nil {
-                    state = Sketch(day: day, startY: drag.startLocation.y, currentY: drag.location.y)
-                } else {
-                    state?.currentY = drag.location.y
-                }
-            }
-            .onEnded { value in
-                guard case let .second(true, drag) = value, let drag else { return }
-                if active != nil { active = nil }
-                if let range = sketchRange(Sketch(day: day, startY: drag.startLocation.y, currentY: drag.location.y)) {
-                    create(range.start, range.end)
-                }
-            }
+    /// Langes Drücken und Ziehen in freier Zeit: Entwurf von der Druckstelle bis zum Finger.
+    private func sketchPress(_ day: Date, _ value: CalendarPress) {
+        switch value {
+        case let .began(point):
+            if active != nil { active = nil }
+            sketch = Sketch(day: day, startY: point.y, currentY: point.y)
+        case let .changed(point, _):
+            sketch?.currentY = point.y
+        case let .ended(point, _):
+            guard let current = sketch else { return }
+            sketch = nil
+            if let range = sketchRange(Sketch(day: day, startY: current.startY, currentY: point.y)) { create(range.start, range.end) }
+        case .cancelled:
+            sketch = nil
+        }
+    }
+
+    /// Langes Drücken auf einen Termin: anheben, ziehen (Minuten senkrecht, Tage waagrecht), loslassen verschiebt ihn.
+    private func liftPress(_ entry: CalendarEntry, position: Int, days: [Date], column: CGFloat, _ value: CalendarPress) {
+        switch value {
+        case .began:
+            lift = Lift(id: entry.id, delta: .zero)
+        case let .changed(_, delta):
+            lift = Lift(id: entry.id, delta: delta)
+        case let .ended(_, translation):
+            lift = nil
+            let minuteChange = CalendarGridMath.snapped(points: Double(translation.height), hourHeight: Double(hour))
+            let dayChange = CalendarGridMath.dayShift(translation: Double(translation.width), column: Double(column), index: position, count: days.count)
+            withAnimation(.snappy) { active = entry.id }
+            guard let moved = CalendarGridMath.shifted(start: entry.start, end: entry.end, days: dayChange, minutes: minuteChange,
+                                                        calendar: calendar) else { return }
+            move(entry, moved.start, moved.end)
+        case .cancelled:
+            lift = nil
+        }
+    }
+
+    /// Waagrechtes Wischen im Raster: folgt dem Finger und rastet auf den Nachbarzeitraum ein (nicht beim Ziehen eines Termins).
+    private func swipe(_ value: CalendarSwipe, width: CGFloat) {
+        let busy = lift != nil || active != nil || sketch != nil
+        switch value {
+        case let .changed(translation):
+            guard !busy else { return }
+            pagerOffset = translation
+        case let .ended(translation, predicted):
+            let direction = busy || width <= 0 ? 0 : CalendarGridMath.pageDirection(translation: Double(translation), predicted: Double(predicted),
+                                                                                    width: Double(width))
+            CalendarSwipePaging.settle(offset: $pagerOffset, width: width, direction: direction, onPage: page)
+        case .cancelled:
+            CalendarSwipePaging.settle(offset: $pagerOffset, width: width, direction: 0, onPage: page)
+        }
     }
 
     /// Termin mit Antippen (Detail) und, wenn änderbar, Anheben, Ziehen und Griff für die Dauer.
     @ViewBuilder
     private func eventBlock(_ entry: CalendarEntry, day: Date, position: Int, days: [Date], column: CGFloat, height: CGFloat,
-                            width: CGFloat, interactive: Bool, compact: Bool) -> some View {
+                            width: CGFloat, interactive: Bool, compact: Bool, stacked: Bool, swipe: @escaping (CalendarSwipe) -> Void) -> some View {
         let isLifted = lift?.id == entry.id
         let isActive = active == entry.id
         let movable = interactive && canMove(entry)
@@ -1160,6 +1202,13 @@ struct CalendarTimeGrid: View {
         let block = CalendarEventBlock(entry: entry, day: day, height: shown, width: width, compact: compact,
                                        showsTime: CalendarGridMath.showsTime(dayCount: days.count, phone: isPhone), calendar: calendar)
             .frame(height: shown, alignment: .top)
+            .stackedTile(stacked, compact: compact)
+            // Antippen öffnet (und holt den Termin nach vorn), langes Drücken hebt ihn an; senkrecht scrollt es weiter.
+            .overlay {
+                CalendarTouchSurface(tap: { _ in tapEntry(entry) },
+                                     press: movable ? { liftPress(entry, position: position, days: days, column: column, $0) } : nil,
+                                     swipe: swipe)
+            }
             .overlay(alignment: .bottom) {
                 if isActive, movable { resizeHandle(entry) }
             }
@@ -1179,29 +1228,10 @@ struct CalendarTimeGrid: View {
                 }
             }
             .contentShape(Rectangle())
-            .onTapGesture {
-                if active != nil, active != entry.id { withAnimation(.snappy) { active = nil } }
-                select(entry)
-            }
+            .accessibilityAction { tapEntry(entry) }
             .accessibilityIdentifier("calendarEventBlock")
         if movable {
             block
-                // Erst nach dem langen Drücken anheben: ein kurzes Antippen öffnet nur den Termin und verändert nichts.
-                .gesture(LongPressGesture(minimumDuration: 0.35)
-                    .sequenced(before: DragGesture(minimumDistance: 0))
-                    .updating($lift) { value, state, _ in
-                        if case let .second(true, drag) = value { state = Lift(id: entry.id, delta: drag?.translation ?? .zero) }
-                    }
-                    .onEnded { value in
-                        guard case let .second(true, drag) = value else { return }
-                        let translation = drag?.translation ?? .zero
-                        let minuteChange = CalendarGridMath.snapped(points: Double(translation.height), hourHeight: Double(hour))
-                        let dayChange = CalendarGridMath.dayShift(translation: Double(translation.width), column: Double(column), index: position, count: days.count)
-                        withAnimation(.snappy) { active = entry.id }
-                        guard let moved = CalendarGridMath.shifted(start: entry.start, end: entry.end, days: dayChange, minutes: minuteChange,
-                                                                    calendar: calendar) else { return }
-                        move(entry, moved.start, moved.end)
-                    })
                 .accessibilityAction(named: "Eine Viertelstunde später") {
                     if let moved = CalendarGridMath.shifted(start: entry.start, end: entry.end, days: 0, minutes: CalendarGridMath.snapMinutes, calendar: calendar) {
                         move(entry, moved.start, moved.end)
@@ -1215,6 +1245,13 @@ struct CalendarTimeGrid: View {
         } else {
             block
         }
+    }
+
+    /// Termin angetippt: nach vorn holen und öffnen (ein angehobener anderer Termin wird losgelassen).
+    private func tapEntry(_ entry: CalendarEntry) {
+        if active != nil, active != entry.id { withAnimation(.snappy) { active = nil } }
+        front = entry.id
+        select(entry)
     }
 
     /// Griff am unteren Rand: Dauer in 15-Minuten-Schritten ändern (mindestens 15 Minuten).
@@ -1519,3 +1556,196 @@ struct CalendarEventBlock: View {
     }
 }
 
+
+extension View {
+    /// Überlappende Kachel: Rand in Flächenfarbe und leichter Schatten, damit sie sich von der darunter abhebt.
+    @ViewBuilder
+    func stackedTile(_ stacked: Bool, compact: Bool) -> some View {
+        if stacked {
+            overlay {
+                RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous).strokeBorder(Theme.surface, lineWidth: 1.5)
+            }
+            .shadow(color: .black.opacity(0.22), radius: 3, x: -1, y: 1)
+        } else {
+            self
+        }
+    }
+}
+
+/// Langes Drücken im Zeitraster: Beginn (Lage in der Fläche), Bewegung (Lage und Verschiebung seit dem Beginn), Ende.
+enum CalendarPress {
+    case began(CGPoint)
+    case changed(CGPoint, CGSize)
+    case ended(CGPoint, CGSize)
+    case cancelled
+}
+
+/// Waagrechtes Wischen im Zeitraster: Verschiebung, am Ende mit der vorhergesagten Verschiebung (Schwung).
+enum CalendarSwipe {
+    case changed(CGFloat)
+    case ended(CGFloat, predicted: CGFloat)
+    case cancelled
+}
+
+/// Berührungen im Zeitraster über UIKit-Gesten statt SwiftUI-Gesten. Eine SwiftUI-Geste aus langem Drücken und Ziehen
+/// (`LongPressGesture.sequenced(before: DragGesture)`) in einer `ScrollView` übernimmt ab iOS 18 jede Berührung, die
+/// senkrechte Bewegung erreicht die ScrollView dann nicht mehr: Tag und 3 Tage ließen sich nicht scrollen, weil die ganze
+/// freie Fläche und jeder Termin eine solche Geste trugen.
+///
+/// UIKit regelt den Vorrang wie in der Kalender-App: Bewegt sich der Finger vor 0,35 Sekunden, scheitert das lange Drücken
+/// und die ScrollView scrollt; bleibt er liegen, beginnt das lange Drücken (Anlegen bzw. Verschieben) und das Scrollen
+/// ruht, bis der Finger loslässt. Antippen wartet nur so lange, bis das lange Drücken gescheitert ist (beim Loslassen).
+/// Waagrechtes Wischen blättert (nur bei überwiegend waagrechter Bewegung) und läuft gleichzeitig mit der ScrollView.
+struct CalendarTouchSurface: UIViewRepresentable {
+    var tap: ((CGPoint) -> Void)?
+    var press: ((CalendarPress) -> Void)?
+    var swipe: ((CalendarSwipe) -> Void)?
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        // Für VoiceOver und UI-Tests zählen die Termine darüber, nicht diese Fläche.
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
+        let coordinator = context.coordinator
+        let long = UILongPressGestureRecognizer(target: coordinator, action: #selector(Coordinator.pressed(_:)))
+        long.minimumPressDuration = 0.35
+        long.allowableMovement = 10
+        long.delegate = coordinator
+        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.require(toFail: long)
+        let pan = UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.panned(_:)))
+        pan.delegate = coordinator
+        coordinator.long = long
+        coordinator.pan = pan
+        [long, tap, pan].forEach(view.addGestureRecognizer)
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.surface = self
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var surface: CalendarTouchSurface
+        weak var long: UILongPressGestureRecognizer?
+        weak var pan: UIPanGestureRecognizer?
+        private var origin: CGPoint = .zero
+
+        init(_ surface: CalendarTouchSurface) { self.surface = surface }
+
+        @objc func tapped(_ recognizer: UITapGestureRecognizer) {
+            guard recognizer.state == .ended else { return }
+            surface.tap?(recognizer.location(in: recognizer.view))
+        }
+
+        @objc func pressed(_ recognizer: UILongPressGestureRecognizer) {
+            let local = recognizer.location(in: recognizer.view)
+            // Verschiebung im Fenster: Die Fläche eines angehobenen Termins wandert mit, ihre eigenen Koordinaten nicht.
+            let global = recognizer.location(in: nil)
+            let delta = CGSize(width: global.x - origin.x, height: global.y - origin.y)
+            switch recognizer.state {
+            case .began:
+                origin = global
+                surface.press?(.began(local))
+            case .changed: surface.press?(.changed(local, delta))
+            case .ended: surface.press?(.ended(local, delta))
+            default: surface.press?(.cancelled)
+            }
+        }
+
+        @objc func panned(_ recognizer: UIPanGestureRecognizer) {
+            let translation = recognizer.translation(in: nil).x
+            switch recognizer.state {
+            case .changed: surface.swipe?(.changed(translation))
+            case .ended: surface.swipe?(.ended(translation, predicted: translation + recognizer.velocity(in: nil).x * 0.2))
+            case .cancelled, .failed: surface.swipe?(.cancelled)
+            default: break
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            if recognizer === long { return surface.press != nil }
+            guard recognizer === pan, surface.swipe != nil, let pan else { return true }
+            // Nur überwiegend waagrecht: senkrecht bleibt es beim Scrollen.
+            let velocity = pan.velocity(in: nil)
+            return abs(velocity.x) > abs(velocity.y) * 1.2
+        }
+
+        /// Blättern läuft neben dem Scrollen der ScrollView her (wie bisher mit der SwiftUI-Geste); sonst nichts gleichzeitig.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            recognizer === pan && other.view is UIScrollView
+        }
+    }
+}
+
+/// Zwei Finger im Zeitraster: Pinch-Geste direkt an der ScrollView, damit sie überall greift, auch wenn die Finger auf
+/// verschiedenen Terminen bzw. Tagen liegen (Gesten der einzelnen Flächen sähen nur ihre eigenen Finger). Liefert den
+/// Faktor seit Beginn der Geste, am Ende `nil`.
+struct CalendarScrollPinch: UIViewRepresentable {
+    let onChange: (CGFloat?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onChange) }
+
+    func makeUIView(context: Context) -> PinchHost {
+        let view = PinchHost()
+        view.coordinator = context.coordinator
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
+        return view
+    }
+
+    func updateUIView(_ view: PinchHost, context: Context) {
+        context.coordinator.onChange = onChange
+    }
+
+    static func dismantleUIView(_ view: PinchHost, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    /// Unsichtbare Ansicht in der ScrollView: hängt die Pinch-Geste an die nächste umgebende ScrollView.
+    final class PinchHost: UIView {
+        weak var coordinator: Coordinator?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var parent = superview
+            while let current = parent, !(current is UIScrollView) { parent = current.superview }
+            if let scroll = parent as? UIScrollView { coordinator?.attach(to: scroll) }
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onChange: (CGFloat?) -> Void
+        private var recognizer: UIPinchGestureRecognizer?
+
+        init(_ onChange: @escaping (CGFloat?) -> Void) { self.onChange = onChange }
+
+        func attach(to scroll: UIScrollView) {
+            guard recognizer?.view !== scroll else { return }
+            detach()
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
+            pinch.delegate = self
+            scroll.addGestureRecognizer(pinch)
+            recognizer = pinch
+        }
+
+        func detach() {
+            if let recognizer { recognizer.view?.removeGestureRecognizer(recognizer) }
+            recognizer = nil
+        }
+
+        @objc func pinched(_ recognizer: UIPinchGestureRecognizer) {
+            switch recognizer.state {
+            case .began, .changed: onChange(recognizer.scale)
+            default: onChange(nil)
+            }
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}

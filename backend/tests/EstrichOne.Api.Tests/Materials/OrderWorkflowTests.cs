@@ -504,11 +504,14 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         picking.StatusCode.ShouldBe(HttpStatusCode.OK);
         picking.Content.Headers.ContentDisposition!.FileNameStar!.ShouldStartWith("Kommissionierliste");
         var pickingText = PdfText.Of(await picking.Content.ReadAsByteArrayAsync(Ct), "kommissionierliste");
-        foreach (var expected in new[] { "KOMMISSIONIERLISTE", "Kantenschutz", "MFH Lindenstraße", "Lindenstraße 5", "GEPACKT", "ZUSAMMENSTELLUNG", "Kommissioniert durch",
-            "Geprüft / verladen durch", "Blatt 1 von 1" })
+        foreach (var expected in new[] { "KOMMISSIONIERLISTE", "Kantenschutz", "MFH Lindenstraße", "Landshut", "LAGER", "Kommissioniert von", "Geladen von", "1 von 1" })
         {
             pickingText.ShouldContain(expected);
         }
+
+        // Schlank: keine Baustellenanschrift, keine Ansprechpartner und keine Zusammenstellung mehr auf dem Blatt.
+        pickingText.ShouldNotContain("Lindenstraße 5");
+        pickingText.ShouldNotContain("ZUSAMMENSTELLUNG");
 
         // Zurückziehen, solange nicht disponiert.
         using var deleted = await worker.DeleteAsync(new Uri($"/api/v1/material-requests/{id}", UriKind.Relative), Ct);

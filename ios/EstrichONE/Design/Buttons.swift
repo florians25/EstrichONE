@@ -120,6 +120,58 @@ private struct VerticalLabelStyle: LabelStyle {
     }
 }
 
+/// Reihe gleichrangiger Aktionen in einer Karte (z. B. Einplanen, Mitarbeiter, Verschieben): alle Knöpfe gleich breit und gleich
+/// hoch, Symbol über einzeiliger Beschriftung (`ActionTileStyle`), nie getrennt. Bei sehr großer Schrift (Bedienungshilfen)
+/// stehen die Knöpfe untereinander über die ganze Breite, Symbol links neben dem Text.
+struct ActionButtonRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: Space.s) { content }
+                .buttonStyle(ActionRowButtonStyle())
+        } else {
+            HStack(alignment: .top, spacing: Space.s) { content }
+                .buttonStyle(ActionTileStyle())
+        }
+    }
+}
+
+/// Aktion über die ganze Breite, Symbol links neben dem Text (gestapelte `ActionButtonRow` bei großer Schrift).
+struct ActionRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ActionRowButtonBody(configuration: configuration)
+    }
+}
+
+private struct ActionRowButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let pressed = configuration.isPressed
+        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+        configuration.label
+            .labelStyle(TightLabelStyle())
+            .font(Typo.subheadStrong)
+            .foregroundStyle(Theme.accent)
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .frame(maxWidth: .infinity, minHeight: Size.tile, alignment: .leading)
+            .background { shape.fill(pressed ? Theme.fillStrong : Theme.fill) }
+            .contentShape(shape)
+            .hoverEffect(.highlight)
+            .opacity(isEnabled ? 1 : 0.4)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: pressed) { _, isPressed in isPressed }
+    }
+}
+
 /// Runde Symbolschaltfläche (44 pt), z. B. Anrufen oder Route in einer Zeile.
 struct IconButtonStyle: ButtonStyle {
     var rank: ButtonRank = .secondary

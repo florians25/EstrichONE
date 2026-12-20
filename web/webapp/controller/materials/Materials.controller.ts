@@ -126,6 +126,8 @@ export default class Materials extends BaseController {
 				{ key: "articleNumber", label: "Artikelnummer", maxLength: 50,
 					help: session.moduleOn("lexware") ? "Wird mit der Artikelnummer in Lexware Office abgeglichen." : undefined },
 				{ key: "unit", label: "Einheit", type: "combo", required: true, options: units.map((u) => ({ key: u, text: u })) },
+				{ key: "storageLocation", label: "Lagerplatz", maxLength: 50, placeholder: "z. B. A1-02 oder Halle 2, Regal 4",
+					help: "Die Kommissionierliste ordnet die Positionen nach Lagerplatz (Weg durchs Lager)." },
 				{ key: "price", label: "Einkaufspreis je Einheit (netto)", type: "number", unit: "€", min: 0 },
 				{ key: "supplierId", label: "Standardlieferant", type: "select", options: this.suppliers.map((s) => ({ key: s.id, text: s.name })) },
 				{ key: "notes", label: "Hinweise", type: "textarea", rows: 2, placeholder: "z. B. Verbrauch ca. 20 kg/m² je cm" },
@@ -138,7 +140,7 @@ export default class Materials extends BaseController {
 			submit: async (v) => {
 				const id = item?.id ?? uuidv7();
 				await put(`materials/${id}`, { id, number: v.number || null, name: v.name, articleNumber: v.articleNumber || null, category: v.category, unit: v.unit,
-					supplierId: v.supplierId || null, price: v.price ?? null, notes: v.notes || null, isActive: !!v.isActive,
+					supplierId: v.supplierId || null, price: v.price ?? null, notes: v.notes || null, isActive: !!v.isActive, storageLocation: v.storageLocation ?? "",
 					sales: { description: v.description || null, salesPrice: v.salesPrice ?? null, taxRate: Number(v.taxRate ?? 19) } });
 				return true;
 			},

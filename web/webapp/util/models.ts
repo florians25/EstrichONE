@@ -718,6 +718,8 @@ export interface MaterialResponse {
   supplierId: string | null;
   supplierName: string | null;
   price: number | null;
+  /** Lagerplatz im eigenen Lager (ordnet die Kommissionierliste); ältere Server liefern ihn nicht. */
+  storageLocation?: string | null;
   notes: string | null;
   isActive: boolean;
   version: number;
@@ -889,7 +891,8 @@ export interface OrderCatalogResponse {
   lexwareOnlyRequested: boolean;
   suppliers: OrderSupplierOption[];
   articles: OrderArticle[];
-  warehouse: { name: string; street: string | null; postalCode: string | null; city: string | null };
+  /** Wirksames Lager (Einstellungen › Firma › Lager); Telefon, Ansprechpartner und Zeiten liefern ältere Server nicht. */
+  warehouse: { name: string; street: string | null; postalCode: string | null; city: string | null; phone?: string | null; contactName?: string | null; hours?: string | null };
   mailConfigured: boolean;
   shippingMethods: string[];
   canManage: boolean;

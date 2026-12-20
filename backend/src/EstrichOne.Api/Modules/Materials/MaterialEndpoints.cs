@@ -32,7 +32,8 @@ public sealed record SaveSupplierRequest(
 
 public sealed record MaterialResponse(
     Guid Id, string Name, string? ArticleNumber, MaterialCategory Category, string Unit, Guid? SupplierId, string? SupplierName, decimal? Price,
-    string? Notes, bool IsActive, long Version, string? Number = null, string? Description = null, decimal? SalesPrice = null, decimal TaxRate = 19m);
+    string? Notes, bool IsActive, long Version, string? Number = null, string? Description = null, decimal? SalesPrice = null, decimal TaxRate = 19m,
+    string? StorageLocation = null);
 
 /// <summary>Angaben für den Verkauf (abgeglichen mit dem Artikel in Lexware Office).</summary>
 /// <param name="SalesPrice">Verkaufspreis je Einheit netto (nicht der Einkaufspreis).</param>
@@ -52,7 +53,8 @@ public sealed record SaveMaterialRequest(
     [property: MaxLength(2000)] string? Notes = null,
     bool IsActive = true,
     [property: MaxLength(30)] string? Number = null,
-    MaterialSalesRequest? Sales = null);
+    MaterialSalesRequest? Sales = null,
+    [property: MaxLength(50)] string? StorageLocation = null);
 
 /// <summary>Lieferanten und Materialstamm. Lesen mit „Material sehen“, Pflegen mit „Material bestellen“.</summary>
 /// <summary>Mehrere Artikel des Materialstamms entfernen (höchstens <see cref="MaterialEndpoints.MaxBulk"/> je Aufruf).</summary>
@@ -308,6 +310,12 @@ internal static class MaterialEndpoints
         {
             material.Update(request.Name, request.ArticleNumber, request.Category, request.Unit, request.SupplierId, request.Price, request.Notes,
                 request.IsActive);
+            // Lagerplatz: ohne Angabe (ältere Oberflächen) unverändert, leer entfernt ihn.
+            if (request.StorageLocation is { } location)
+            {
+                material.SetStorageLocation(location);
+            }
+
             if (request.Sales is { } sales)
             {
                 material.UpdateSales(sales.Description, sales.SalesPrice, sales.TaxRate);
@@ -352,7 +360,7 @@ internal static class MaterialEndpoints
             .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
         return rows.Select(m => new MaterialResponse(m.Id, m.Name, m.ArticleNumber, m.Category, m.Unit, m.SupplierId,
             m.SupplierId is { } sid ? names.GetValueOrDefault(sid) : null, m.Price, m.Notes, m.IsActive, m.Version, m.Number, m.Description, m.SalesPrice,
-            m.TaxRate)).ToList();
+            m.TaxRate, m.StorageLocation)).ToList();
     }
 }
 

@@ -30,6 +30,7 @@ import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import type { RouteMatch } from "../../util/router";
 import { del, get, post, put } from "../../util/api";
+import { loadWarehouse, warehouseMarker } from "../../util/warehouse";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
 import { absenceKinds, assignmentKinds, bauaktePhase, offeredAssignmentKinds, phaseOf, visiblePhases } from "../../util/labels";
@@ -1506,6 +1507,8 @@ export default class CockpitController extends BaseController {
 
 	private async openMap(day: string): Promise<void> {
 		let plan: DayPlan;
+		// Lager als Ausgangspunkt der Kolonnen (Quadrat), sofern sein Standort bekannt ist.
+		const warehouse = warehouseMarker(await loadWarehouse());
 		try {
 			plan = await get<DayPlan>(`planning/day/${day}`);
 		} catch (error) {
@@ -1524,7 +1527,7 @@ export default class CockpitController extends BaseController {
 					popup: [{ text: s.title, href: `/bauakten/${s.bauakteId}`, strong: true }, { text: `${c?.name ?? "Ohne Kolonne"}, ${s.order}. Station${s.startTime ? `, ${hhmm(s.startTime)}` : ""}` },
 						{ text: s.address ?? "" }],
 				}));
-			map.setProperty("markers", markers);
+			map.setProperty("markers", [...warehouse, ...markers]);
 			side.destroyItems();
 			for (const c of p.crews.filter((x) => x.stops.length)) {
 				side.addItem(new Title({ text: `${c.name}${c.vehicles.length ? `, ${c.vehicles.map((v) => v.name).join(", ")}` : ""}`, level: "H3", wrapping: true }).addStyleClass("sapUiSmallMarginTop"));
