@@ -34,6 +34,8 @@ data class StaffingDay(
     val jobs: List<Job> = emptyList(),
     val absent: List<Absent> = emptyList(),
     val free: List<Person> = emptyList(),
+    /** Einplanungen auf interne Bereiche (z. B. VERW Bürozeit); ältere Server und gespeicherte Stände liefern keine. */
+    @kotlinx.serialization.SerialName("internal") val internalSlots: List<InternalSlot> = emptyList(),
 ) {
     @Serializable
     data class Person(val id: String, val name: String = "")
@@ -112,6 +114,7 @@ internal data class TodayPlanWire(val day: String, val holiday: String? = null, 
         val assignments: List<Item> = emptyList(),
         val absent: List<StaffingDay.Absent> = emptyList(),
         val free: List<StaffingDay.Person> = emptyList(),
+        @kotlinx.serialization.SerialName("internal") val internalSlots: List<InternalSlot> = emptyList(),
     )
 
     @Serializable
@@ -140,7 +143,8 @@ internal data class TodayPlanWire(val day: String, val holiday: String? = null, 
     }
 
     /** Tagesbesetzung; `null` ohne Planungsrecht (der Server liefert dann keine Übersicht). */
-    fun staffingDay(): StaffingDay? = overview?.let { StaffingDay(day.take(10), holiday, it.assignments.map(Item::job), it.absent, it.free) }
+    fun staffingDay(): StaffingDay? =
+        overview?.let { StaffingDay(day.take(10), holiday, it.assignments.map(Item::job), it.absent, it.free, it.internalSlots) }
 
     companion object {
         const val UNSTAFFED_NOTE = "Noch niemand eingeteilt."
@@ -185,7 +189,7 @@ object DailyStaffing {
 
     /** Alle bekannten Personen des Tages (eingeteilt, abwesend, frei), nach Namen. */
     fun people(day: StaffingDay): List<StaffingDay.Person> =
-        (day.jobs.flatMap { it.people } + day.free + day.absent.map { StaffingDay.Person(it.id, it.name) })
+        (day.jobs.flatMap { it.people } + day.internalSlots.flatMap { it.people } + day.free + day.absent.map { StaffingDay.Person(it.id, it.name) })
             .distinctBy { it.id }.sortedWith(compareBy(byName) { it.name })
 
     /** Wo eine Person am Tag steht. */
@@ -196,13 +200,16 @@ object DailyStaffing {
         val jobs: List<StaffingDay.Job>,
         /** Abwesenheit oder Termin (leer = abwesend ohne Angabe), `null` = verfügbar. */
         val absence: String?,
+        /** Interne Bereiche (Kürzel), auf denen die Person am Tag eingeplant ist, z. B. „VERW“. */
+        val areas: List<String> = emptyList(),
     ) {
-        val kind: Kind get() = if (absence != null) Kind.Absent else if (jobs.isEmpty()) Kind.Free else Kind.Assigned
+        val kind: Kind get() = if (absence != null) Kind.Absent else if (jobs.isEmpty() && areas.isEmpty()) Kind.Free else Kind.Assigned
 
         /** „Frei“, „Eingeteilt: EFH Schneider“, „Abwesend: Urlaub“, „Termin: Kundentermin“ (abwesend und eingeteilt: beides). */
         val text: String
             get() {
-                val assigned = if (jobs.isEmpty()) null else "Eingeteilt: " + jobs.joinToString(", ") { it.title }
+                val places = jobs.map { it.title } + areas
+                val assigned = if (places.isEmpty()) null else "Eingeteilt: " + places.joinToString(", ")
                 return when (kind) {
                     Kind.Free -> "Frei"
                     Kind.Assigned -> assigned ?: "Eingeteilt"
@@ -218,7 +225,8 @@ object DailyStaffing {
     }
 
     fun status(person: String, day: StaffingDay): Status =
-        Status(day.jobs.filter { it.contains(person) }.sortedBy { it.order }, day.absent.firstOrNull { it.id == person }?.let { it.absenceNote ?: "" })
+        Status(day.jobs.filter { it.contains(person) }.sortedBy { it.order }, day.absent.firstOrNull { it.id == person }?.let { it.absenceNote ?: "" },
+            day.internalSlots.filter { it.contains(person) }.map { it.areaCode })
 
     /**
      * Hinweise, bevor eine Person einem Einsatz zugeteilt wird: abwesend, Termin, schon bei einem anderen Einsatz (Einsätze
@@ -297,7 +305,7 @@ object DailyStaffing {
                 if (job.assignmentId != change.id) job else job.copy(people = change.userIds.distinct().mapNotNull { names[it] })
             }
         }
-        val busy = jobs.flatMap { it.people }.map { it.id }.toSet()
+        val busy = (jobs.flatMap { it.people } + day.internalSlots.flatMap { it.people }).map { it.id }.toSet()
         val absentIds = day.absent.map { it.id }.toSet()
         val free = names.values.filter { it.id !in busy && it.id !in absentIds }.sortedWith(compareBy(byName) { it.name })
         val staged = day.copy(jobs = jobs, free = free)
@@ -506,12 +514,17 @@ object StaffingQuickPlan {
     fun candidates(day: StaffingDay): List<StaffingDay.Person> =
         DailyStaffing.people(day).sortedBy { DailyStaffing.status(it.id, day).kind.ordinal }
 
-    /** Hinweise zu den gewählten Personen: abwesend, Termin oder schon bei einer anderen Baustelle. */
-    fun hints(people: List<StaffingDay.Person>, bauakteId: String, day: StaffingDay): List<String> = people.flatMap { person ->
+    /**
+     * Hinweise zu den gewählten Personen: abwesend, Termin, schon bei einer anderen Baustelle oder auf einem internen Bereich
+     * (z. B. VERW). Ziel ist eine Baustelle ([bauakteId]) oder ein interner Bereich ([areaId]).
+     */
+    fun hints(people: List<StaffingDay.Person>, bauakteId: String?, day: StaffingDay, areaId: String? = null): List<String> = people.flatMap { person ->
         val list = mutableListOf<String>()
         day.absent.firstOrNull { it.id == person.id }?.let { list += DailyStaffing.absenceConflict(person.name, it).text }
         day.jobs.filter { !it.bauakteId.equals(bauakteId, ignoreCase = true) && it.contains(person.id) }
             .forEach { list += DailyStaffing.doubleText(person.name, it) }
+        day.internalSlots.filter { !it.areaId.equals(areaId, ignoreCase = true) && it.contains(person.id) }
+            .forEach { list += InternalPlanning.text(person.name, it) }
         list
     }
 

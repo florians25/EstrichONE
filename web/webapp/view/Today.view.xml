@@ -162,6 +162,26 @@
 								</VBox>
 							</f:content>
 						</f:Card>
+						<f:Card id="internalCard" class="eoDayCard" visible="{= ${view>/internal}.length > 0 }">
+							<f:header>
+								<card:Header title="Intern" subtitle="Bürozeit und andere interne Bereiche, ohne Baustelle"
+									statusText="{= String(${view>/internal}.length) }"/>
+							</f:header>
+							<f:content>
+								<List items="{view>/internal}" showSeparators="Inner" class="eoDayList">
+									<CustomListItem>
+										<HBox alignItems="Center" justifyContent="SpaceBetween" class="eoCardRow eoDayRow" renderType="Bare">
+											<VBox class="eoCardRowMain" renderType="Bare">
+												<Text text="{view>code} {view>name}"/>
+												<Text text="{view>people}" class="eoDayItemSub"/>
+												<Text text="{view>notes}" visible="{= !!${view>notes} }" class="eoDayItemSub"/>
+											</VBox>
+											<Text text="{view>time}" class="eoNoShrink"/>
+										</HBox>
+									</CustomListItem>
+								</List>
+							</f:content>
+						</f:Card>
 						<f:Card class="eoDayCard" visible="{= ${view>/absences}.length > 0 }">
 							<f:header>
 								<card:Header title="Abwesend" subtitle="{view>/absenceSubtitle}"
@@ -175,7 +195,9 @@
 												<Avatar initials="{path: 'view>userName', formatter: 'fmt.initials'}" displaySize="XS" backgroundColor="Accent10"/>
 												<Text text="{view>userName}"/>
 											</HBox>
-											<ObjectStatus text="{view>kindText}" state="{view>state}" class="eoNoShrink"/>
+											<ObjectStatus text="{view>kindText}" state="{view>state}" class="eoNoShrink eoNoPrint"/>
+											<!-- Gedruckt hängt der Plan aus: nur „Abwesend“ bzw. „Termin“, nie der Grund. -->
+											<Text text="{view>printText}" class="eoNoShrink eoAbsencePrint"/>
 										</HBox>
 									</CustomListItem>
 								</List>

@@ -4,7 +4,7 @@
  * und Bearbeiten in Tabellen. Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
 
-export type MasterDataKind = "valueList" | "form" | "keyFields" | "dailyReport" | "catalog" | "link";
+export type MasterDataKind = "valueList" | "form" | "keyFields" | "dailyReport" | "catalog" | "planAreas" | "link";
 
 export interface MasterDataGroup { key: string; title: string }
 
@@ -35,6 +35,7 @@ export const masterDataGroups: MasterDataGroup[] = [
 	{ key: "lists", title: "Auswahllisten" },
 	{ key: "forms", title: "Formulare der Bauakte" },
 	{ key: "templates", title: "Vorlagen und Texte" },
+	{ key: "planning", title: "Planung" },
 	{ key: "elsewhere", title: "Stammdaten in anderen Bereichen" },
 ];
 
@@ -62,6 +63,8 @@ export interface MasterDataOptions {
 	inspections: boolean;
 	/** Modul „Bautagebuch“ eingeschaltet (Formular „Bautagebuch“ für die Tagesdoku). */
 	diary?: boolean;
+	/** Modul „Planung“ eingeschaltet (interne Planbereiche wie VERW). */
+	planning?: boolean;
 	has: (permission: string) => boolean;
 	/** Seite erreichbar (Module). */
 	reachable: (path: string) => boolean;
@@ -104,6 +107,10 @@ export function masterDataEntries(options: MasterDataOptions): MasterDataEntry[]
 		{ key: "bauakten-vorlagen", group: "templates", kind: "catalog", catalog: "bauakteTemplate", title: "Bauakten-Vorlagen", icon: "sap-icon://copy",
 			description: "Beschreibung und Räume für neue Bauakten", keywords: "vorlage räume anlage assistent" },
 	);
+	if (options.planning && options.has("planning.read")) {
+		entries.push({ key: "interne-bereiche", group: "planning", kind: "planAreas", title: "Interne Planbereiche", icon: "sap-icon://building",
+			description: "Bereiche ohne Baustelle, z. B. VERW für Bürozeit", keywords: "verw verwaltung büro lager werkstatt schulung intern planung bereich" });
+	}
 	const links: MasterDataEntry[] = [
 		{ key: "material", group: "elsewhere", kind: "link", path: "/material", permission: "materials.read", title: "Materialstamm", icon: "sap-icon://product",
 			description: "Artikel mit Einheit, Preis und Lieferant", keywords: "material artikel einheit preis" },

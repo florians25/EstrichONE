@@ -46,7 +46,7 @@ internal static class DispatchPrint
                 {
                     var job = site.Crews.First(c => c.Id == crew.Id);
                     var who = string.Join("\n", new[] { crew.Name, crew.LeaderName is null ? null : $"Leitung: {crew.LeaderName}",
-                        crew.AbsentMembers.Count > 0 ? "Fehlt: " + string.Join(", ", crew.AbsentMembers.Select(a => $"{a.Name} ({a.Note})")) : null }
+                        crew.AbsentMembers.Count > 0 ? "Fehlt: " + string.Join(", ", crew.AbsentMembers.Select(a => $"{a.Name} ({Neutral(a.Note)})")) : null }
                         .Where(v => v is not null));
                     var vehicles = site.Crews.Count == 1 && site.Vehicles.Count > 0 ? site.Vehicles.Select(v => v.Name) : crew.Vehicles.Select(v => v.Name);
                     var row = PdfErp.Line(table, who, job.StartTime is { } start ? $"{start:HH\\:mm}" : null, SiteText(site), Contact(site),
@@ -87,7 +87,7 @@ internal static class DispatchPrint
 
         AddList("Kolonnen ohne Einsatz", board.Crews.Where(c => c.SiteIds.Count == 0).Select(c => c.Name).ToList());
         var free = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is null).Select(p => p.Name).ToList();
-        var away = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is not null).Select(p => $"{p.Name} ({p.Note})").ToList();
+        var away = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is not null).Select(p => $"{p.Name} ({Neutral(p.Note)})").ToList();
         var idle = board.Vehicles.Where(v => v.SiteIds.Count == 0).Select(v => v.Name).ToList();
         AddList("Noch nicht eingeteilt", free);
         AddList("Abwesend oder Termine", away);
@@ -128,4 +128,8 @@ internal static class DispatchPrint
 
     private static string Time(DispatchJob job) =>
         job.StartTime is { } s ? $"{s:HH\\:mm}{(job.EndTime is { } e ? $" bis {e:HH\\:mm}" : string.Empty)}" : string.Empty;
+
+    /// <summary>Druckpläne nennen keinen Abwesenheitsgrund: Termine bleiben, alles andere heißt „abwesend“.</summary>
+    internal static string Neutral(string? note) =>
+        note is { } n && n.StartsWith("Termin", StringComparison.Ordinal) ? n : "abwesend";
 }

@@ -26,7 +26,7 @@ im Menü **⋮** der Einsatzkarte; sie öffnen die Bauakte und erfassen dort, **
 | **Kunden** | Kundenliste mit Suche, Kundenakte mit **Anrufen**, **E-Mail**, **Route**, **Anschrift bearbeiten** (mit dem Recht **Kunden bearbeiten**) und Bauakten |
 | **Mehr** | Benachrichtigungen, Microsoft Teams, **Planung** (**Disposition** bzw. **Wer fährt wohin**, für Planer **Tagesbesetzung**, **Meine Woche**), Urlaub, Tankbelege, IT-Service/Helpdesk, Problem melden, Synchronisation, Einstellungen |
 | **Disposition** | Für Planer wie auf dem iPhone: Tagesleiste mit Kalender, Freigabestand, Kolonnen mit Einsätzen in Fahrtreihenfolge, Menü **⋮** je Einsatz, **Anpassen** je Kolonne (Baustelle zuweisen, Reihenfolge ändern, Mitarbeiter, Fahrzeug oder Kolonnen tauschen), **Freigabe**; oben rechts **Tagesbesetzung planen** für den gewählten Tag; ohne Verbindung vorgemerkt (Kapitel 6) |
-| **Tagesbesetzung** | Für Planer: Personen je Tag den Einsätzen zuteilen, mit Vortag und Folgetag, Einsätzen nach Kolonne, Auswahl mit Suche und Status, **Besetzung übernehmen** und **Ohne Einsatz**; auf Tablets zweispaltig mit Ziehen und Ablegen (siehe unten) |
+| **Tagesbesetzung** | Für Planer: Personen je Tag den Einsätzen zuteilen, mit Vortag und Folgetag, Einsätzen nach Kolonne, Auswahl mit Suche und Status, **Besetzung übernehmen**, **Ohne Einsatz** und **Intern einplanen** (Symbol Gebäude: Bereich wie VERW, Personen, ganztägig oder Uhrzeit; Kreuz nimmt heraus); auf Tablets zweispaltig mit Ziehen und Ablegen (siehe unten) |
 
 Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie, indem Sie die Seite nach unten ziehen.
 

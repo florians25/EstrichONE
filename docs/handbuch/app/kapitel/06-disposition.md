@@ -113,6 +113,9 @@ Tagesbesetzung auf einer eigenen Seite, mit denselben Daten wie das Planungs-Coc
   Kolonne am Tag gelten als Tour und nicht als Doppelbelegung.
 - **Herausnehmen**: auf der Person nach links wischen. **Umsetzen**: lange drücken → **Umsetzen nach** und den Einsatz
   wählen.
+- Unter **Intern** stehen Einteilungen auf interne Bereiche wie **VERW** (Verwaltung), Lager oder Schulung mit Code,
+  Uhrzeit und Personen. Auch hier nimmt Wischen nach links (Android: das Kreuz) eine Person heraus; war sie die letzte,
+  entfällt der Eintrag.
 - Unter **Ohne Einsatz** stehen alle verfügbaren Personen ohne Einsatz an dem Tag, darunter die abwesenden. Das Plus
   neben einer Person teilt sie einem Einsatz zu.
 - **Besetzung übernehmen** (Symbol oben rechts) übernimmt wie im Web die Besetzung **vom vorherigen Arbeitstag** auf den
@@ -135,7 +138,7 @@ Sie erreichen das Blatt auf der Heute-Seite unter **Alle Einsätze heute** (**Mi
 Tagesbesetzung und in der Disposition über **Einplanen** oben rechts sowie in der Bauakte unter **Nächster Termin**
 mit **Mitarbeiter** (auch unter **Weitere Aktionen**). Aus der Bauakte ist die Baustelle schon gewählt.
 
-1. Wählen Sie die **Baustelle**. Oben stehen die Baustellen, die an dem Tag schon geplant sind, darunter alle Bauakten
+1. Wählen Sie die **Baustelle** oder einen internen Bereich. Oben stehen die Baustellen, die an dem Tag schon geplant sind, darunter alle Bauakten
    auf dem Gerät mit Suche.
 2. Wählen Sie den **Tag** und bei Bedarf die Zahl der **Tage**. Das Wochenende lässt die App auf Wunsch aus.
 3. Kreuzen Sie die **Mitarbeiter** an. Freie stehen oben, darunter eingeteilte und abwesende, jeweils mit ihrem Stand.
@@ -143,6 +146,13 @@ mit **Mitarbeiter** (auch unter **Weitere Aktionen**). Aus der Bauakte ist die B
    Baustelle erscheinen in Orange unter der Liste.
 4. **Tätigkeit** und **Uhrzeit** gelten für Tage, an denen die Baustelle noch keinen Einsatz hat.
 5. Tippen Sie auf **Einplanen**.
+
+**Interne Bereiche.** Unter **Baustelle oder Bereich** stehen nach den Baustellen die **Internen Bereiche** der Firma,
+zum Beispiel **VERW** für Büro und Verwaltung. Ist ein Bereich gewählt, entfallen Tätigkeit und Baustelle; stattdessen
+legen Sie fest, ob die Zeit **Ganztägig** gilt oder **von** bis **bis** Uhr. Die Personen erscheinen dann im
+Wochenplan, im Kalender und auf der Heute-Seite mit dem Code des Bereichs, aber ohne Bauakte. Konflikte wie abwesend
+oder schon auf einer Baustelle zeigt die App wie bei Baustellen in Orange. Interne Einteilungen brauchen eine
+Verbindung.
 
 Hat die Baustelle an einem Tag schon einen Einsatz, ergänzt die App dort die gewählten Personen; Uhrzeit, Tätigkeit und
 Kolonne bleiben. Sonst legt sie einen Einsatz ohne Kolonne mit dieser Besetzung an, den Sie in der Disposition einer

@@ -234,7 +234,17 @@ data class PlannedJob(
 data class AbsenceEntry(val id: String, val userId: String, val userName: String, val from: String, val to: String, val kind: String, val note: String? = null)
 
 @Serializable
-data class MyPlanning(val from: String, val to: String, val assignments: List<PlannedJob> = emptyList(), val absences: List<AbsenceEntry> = emptyList())
+data class MyPlanning(
+    val from: String,
+    val to: String,
+    val assignments: List<PlannedJob> = emptyList(),
+    val absences: List<AbsenceEntry> = emptyList(),
+    /** Eigene Einplanungen auf interne Bereiche (z. B. VERW Bürozeit); ältere Server liefern keine. */
+    @kotlinx.serialization.SerialName("internal") val internalSlots: List<InternalSlot> = emptyList(),
+) {
+    /** Interne Bereiche eines Tages, ganztägige zuerst. */
+    fun internalOn(day: String): List<InternalSlot> = internalSlots.filter { it.day.take(10) == day }.sortedBy { it.startTime.orEmpty() }
+}
 
 suspend fun EstrichOneApi.myPlan(from: String, to: String): MyPlanning = send("GET", "planning/mine", null, query = mapOf("from" to from, "to" to to))
 

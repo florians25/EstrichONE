@@ -630,7 +630,7 @@ internal static class CockpitEndpoints
         var released = await cockpit.ReleaseAsync(request.From, request.To, request.Note, cancellationToken);
         await PlanningNotifications.ReleasedAsync(planning, notifier, request.From, request.To,
             previous.Count == 0 ? null : previous.SelectMany(r => r.Items()).GroupBy(i => i.AssignmentId).ToDictionary(g => g.Key, g => g.First().Version),
-            cancellationToken, teams);
+            cancellationToken, teams, [.. previous.SelectMany(r => r.Items().Select(i => (r.Day, i)))]);
         return TypedResults.Ok(released);
     }
 

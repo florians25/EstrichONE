@@ -31,9 +31,12 @@ public sealed record CockpitCrew(
     IReadOnlyList<CockpitCell> Cells);
 
 /// <summary>Disponenten-Cockpit: Kolonnen × Tage mit Kapazität, Konflikten und Freigabestand; Einsätze wie in <c>/planning/range</c>.</summary>
+/// <param name="Internal">Einplanungen auf interne Bereiche (z. B. VERW) im Zeitraum.</param>
+/// <param name="Areas">Aktive interne Bereiche als Zeilen unter den Kolonnen.</param>
 public sealed record CockpitBoard(
     DateOnly From, DateOnly To, IReadOnlyList<CockpitDay> Days, IReadOnlyList<CockpitCrew> Crews, IReadOnlyList<AssignmentView> Assignments,
-    IReadOnlyList<AbsenceView> Absences, IReadOnlyList<CalendarOccurrence> Appointments, bool CanPlan);
+    IReadOnlyList<AbsenceView> Absences, IReadOnlyList<CalendarOccurrence> Appointments, bool CanPlan,
+    IReadOnlyList<InternalAssignmentView>? Internal = null, IReadOnlyList<InternalAreaView>? Areas = null);
 
 /// <summary>Station einer Kolonne am Tag („Wer fährt wohin“): Baustelle mit Reihenfolge, Uhrzeit, Adresse, Ansprechpartner.</summary>
 /// <param name="Order">Position in der Fahrtreihenfolge (1 = erste Baustelle).</param>
@@ -50,10 +53,12 @@ public sealed record DayPlanCrew(
 
 /// <summary>„Wer fährt wohin“ je Kolonne für einen Tag (Web-Cockpit, iOS/Android): Besetzung, Fahrzeuge, Stationen, Freigabe.</summary>
 /// <param name="WithoutCrew">Einsätze einzelner Mitarbeiter ohne Kolonne.</param>
-/// <param name="Free">Aktive Mitarbeiter ohne Einsatz und ohne Abwesenheit.</param>
+/// <param name="Free">Aktive Mitarbeiter ohne Einsatz, ohne internen Bereich und ohne Abwesenheit.</param>
+/// <param name="Internal">Einplanungen auf interne Bereiche (z. B. VERW) an dem Tag.</param>
 public sealed record DayPlan(
     DateOnly Day, string? Holiday, PlanReleaseInfo? Release, bool CanPlan, IReadOnlyList<Guid> MyCrewIds, IReadOnlyList<DayPlanCrew> Crews,
-    IReadOnlyList<DayPlanStop> WithoutCrew, IReadOnlyList<CockpitMember> Absent, IReadOnlyList<PersonRef> Free);
+    IReadOnlyList<DayPlanStop> WithoutCrew, IReadOnlyList<CockpitMember> Absent, IReadOnlyList<PersonRef> Free,
+    IReadOnlyList<InternalAssignmentView>? Internal = null);
 
 /// <summary>Einsatz auf der Seite „Heute“: Baustelle mit Adresse und Navigation, Uhrzeit, eingeteilte Personen, Kolonne und Fahrzeuge als Nebeninfo.</summary>
 /// <param name="Order">Position am Tag für die angemeldete Person bzw. in der Tagesübersicht (1 = zuerst).</param>
@@ -69,7 +74,8 @@ public sealed record TodayAssignment(
 /// <param name="WithConflicts">Einsätze mit Konflikten (doppelt eingeteilt, abwesend, Termin).</param>
 /// <param name="Free">Aktive Mitarbeiter ohne Einsatz und ohne Abwesenheit.</param>
 public sealed record TodayOverview(
-    IReadOnlyList<TodayAssignment> Assignments, int Unstaffed, int WithConflicts, IReadOnlyList<CockpitMember> Absent, IReadOnlyList<PersonRef> Free);
+    IReadOnlyList<TodayAssignment> Assignments, int Unstaffed, int WithConflicts, IReadOnlyList<CockpitMember> Absent, IReadOnlyList<PersonRef> Free,
+    IReadOnlyList<InternalAssignmentView>? Internal = null);
 
 /// <summary>
 /// Seite „Heute“ (Web, iOS, Android): „Meine Einsätze heute“ aus der Tagesbesetzung, danach die nächsten eigenen Einsätze;
@@ -77,9 +83,12 @@ public sealed record TodayOverview(
 /// </summary>
 /// <param name="MyAbsence">Eigene Abwesenheit an dem Tag (z. B. „Urlaub“), sonst leer.</param>
 /// <param name="Released">Der Plan des Tages ist freigegeben.</param>
+/// <param name="MineInternal">Eigene Einplanungen auf interne Bereiche an dem Tag (z. B. VERW, ohne Baustelle).</param>
+/// <param name="UpcomingInternal">Eigene Einplanungen auf interne Bereiche der nächsten 14 Tage (höchstens 10).</param>
 public sealed record TodayPlan(
     DateOnly Day, string? Holiday, bool Released, string? MyAbsence, IReadOnlyList<TodayAssignment> Mine, IReadOnlyList<TodayAssignment> Upcoming,
-    TodayOverview? Overview, bool CanPlan);
+    TodayOverview? Overview, bool CanPlan, IReadOnlyList<InternalAssignmentView>? MineInternal = null,
+    IReadOnlyList<InternalAssignmentView>? UpcomingInternal = null);
 
 public sealed class CockpitService(
     EstrichOneDbContext db, PlanningService planning, HrService hr, ICurrentUser currentUser, IUserPermissions permissions, TimeProvider clock)
@@ -250,7 +259,9 @@ public sealed class CockpitService(
         return new CockpitBoard(from, to,
             days.Select(d => new CockpitDay(d, Workday(d, holidays), holidays.FirstOrDefault(h => h.Date == d)?.Name, ReleaseOf(ctx, d))).ToList(),
             crews, ctx.Range.Assignments, ctx.Range.Absences, ctx.Range.Appointments ?? [],
-            await permissions.HasAsync(Permissions.PlanningManage, cancellationToken));
+            await permissions.HasAsync(Permissions.PlanningManage, cancellationToken), ctx.Range.Internal ?? [],
+            (await db.Set<InternalArea>().AsNoTracking().Where(a => a.IsActive).OrderBy(a => a.SortOrder).ThenBy(a => a.Code).ToListAsync(cancellationToken))
+                .Select(InternalAreaView.Of).ToList());
     }
 
     public async Task<DayPlan> DayAsync(DateOnly day, CancellationToken cancellationToken)
@@ -282,7 +293,7 @@ public sealed class CockpitService(
                 cell.RosterChanged, cell.RosterNote, mine, jobs, cell.Warnings);
         }).ToList();
         var withoutCrew = Ordered(ctx.Range.Assignments.Where(a => a.CrewId is null)).Select((a, i) => Stop(a, i + 1)).ToList();
-        var busy = ctx.Range.Assignments.SelectMany(a => a.People.Select(p => p.Id)).ToHashSet();
+        var busy = ctx.Range.Assignments.SelectMany(a => a.People.Select(p => p.Id)).Concat(BusyInternal(ctx)).ToHashSet();
         var absent = ctx.Names.Keys.Select(id => new CockpitMember(id, ctx.Names[id], NoteOf(ctx, id, day))).Where(m => m.AbsenceNote is not null)
             .OrderBy(m => m.Name, StringComparer.CurrentCulture).ToList();
         var absentIds = absent.Select(a => a.Id).ToHashSet();
@@ -290,7 +301,7 @@ public sealed class CockpitService(
             .OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
         return new DayPlan(day, holidays.FirstOrDefault(h => h.Date == day)?.Name, ReleaseOf(ctx, day),
             await permissions.HasAsync(Permissions.PlanningManage, cancellationToken),
-            crews.Where(c => c.IsMine).Select(c => c.Id).ToList(), crews, withoutCrew, absent, free);
+            crews.Where(c => c.IsMine).Select(c => c.Id).ToList(), crews, withoutCrew, absent, free, ctx.Range.Internal ?? []);
     }
 
     public const int UpcomingDays = 14;
@@ -330,18 +341,23 @@ public sealed class CockpitService(
         if (canPlan)
         {
             var items = ByTime(ctx.Range.Assignments).Select((a, i) => Item(a, i + 1)).ToList();
-            var busy = ctx.Range.Assignments.SelectMany(a => a.People.Select(p => p.Id)).ToHashSet();
+            var busy = ctx.Range.Assignments.SelectMany(a => a.People.Select(p => p.Id)).Concat(BusyInternal(ctx)).ToHashSet();
             var absent = ctx.Names.Keys.Select(id => new CockpitMember(id, ctx.Names[id], NoteOf(ctx, id, day))).Where(m => m.AbsenceNote is not null)
                 .OrderBy(m => m.Name, StringComparer.CurrentCulture).ToList();
             var absentIds = absent.Select(a => a.Id).ToHashSet();
             var free = ctx.Names.Where(n => !busy.Contains(n.Key) && !absentIds.Contains(n.Key)).Select(n => new PersonRef(n.Key, n.Value))
                 .OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
-            overview = new TodayOverview(items, items.Count(i => i.People.Count == 0), items.Count(i => i.Conflicts.Count > 0), absent, free);
+            overview = new TodayOverview(items, items.Count(i => i.People.Count == 0), items.Count(i => i.Conflicts.Count > 0), absent, free,
+                ctx.Range.Internal ?? []);
         }
 
         return new TodayPlan(day, ctx.Range.Holidays?.FirstOrDefault(h => h.Date == day)?.Name, ctx.Releases.ContainsKey(day), myAbsence, mine, upcoming,
-            overview, canPlan);
+            overview, canPlan, (ctx.Range.Internal ?? []).Where(i => i.People.Any(p => p.Id == me)).ToList(),
+            (upcomingRange.Internal ?? []).Take(10).ToList());
     }
+
+    /// <summary>Personen, die auf einen internen Bereich geplant sind (nicht frei).</summary>
+    private static IEnumerable<Guid> BusyInternal(Context ctx) => (ctx.Range.Internal ?? []).SelectMany(i => i.People.Select(p => p.Id));
 
     /// <summary>Tage freigeben: Stand der Einsätze festhalten; spätere Änderungen werden markiert.</summary>
     public async Task<IReadOnlyList<PlanReleaseInfo>> ReleaseAsync(DateOnly from, DateOnly to, string? note, CancellationToken cancellationToken)
@@ -360,7 +376,8 @@ public sealed class CockpitService(
             }
 
             release.Release(now, currentUser.UserId, name, note,
-                range.Assignments.Where(a => a.Day == day).Select(a => new PlanReleaseItem(a.Id, a.Version, a.BauakteTitle, a.CrewName, a.Activity)).ToList());
+                range.Assignments.Where(a => a.Day == day)
+                    .Select(a => new PlanReleaseItem(a.Id, a.Version, a.BauakteTitle, a.CrewName, a.Activity, [.. a.People.Select(p => p.Id)])).ToList());
         }
 
         await db.SaveChangesAsync(cancellationToken);

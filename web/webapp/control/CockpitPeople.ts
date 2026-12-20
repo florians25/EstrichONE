@@ -22,6 +22,10 @@ export default class CockpitPeople extends Control {
 			rm.class("eoCkPeople");
 			rm.attr("role", "list");
 			rm.attr("aria-label", "Personen zum Einteilen");
+			// Ablageziel: eine eingeteilte Person hierher ziehen nimmt sie an dem Tag wieder heraus (entplanen).
+			rm.attr("data-drop", "1");
+			rm.attr("data-unplan", "1");
+			rm.attr("data-drop-label", "Verfügbar");
 			rm.openEnd();
 			rm.close("div");
 		},

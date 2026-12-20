@@ -88,6 +88,9 @@ struct HomeView: View {
                       me: model.active?.user.id)
     }
 
+    /// Eigene Einplanungen auf interne Bereiche heute (z. B. VERW Bürozeit).
+    private var internalToday: [InternalSlot] { planning?.internalSlots(on: CalendarDay.string(.now)) ?? [] }
+
     /// „Ihr Tag“ aus den Einsätzen, der Disposition und den Flächen der Baustellen.
     private var overview: TodayOverview {
         let list = jobs
@@ -265,6 +268,7 @@ struct HomeView: View {
         startSection
         if modules.isOn(AppModules.planning) {
             jobsSection
+            internalSection
             upcomingSection
             if canPlan { staffingSection }
         }
@@ -544,6 +548,8 @@ struct HomeView: View {
                     TodayJobRow.placeholder
                 }
             }
+        } else if jobs.isEmpty && !internalToday.isEmpty {
+            EmptyView()
         } else if jobs.isEmpty {
             Section("Meine Einsätze heute") {
                 ContentUnavailableView {
@@ -573,6 +579,20 @@ struct HomeView: View {
                 Text(list.count == 1 ? "Meine Einsätze heute" : "Meine Einsätze heute (\(list.count))")
             }
             .accessibilityIdentifier("todayAssignments")
+        }
+    }
+
+    /// Heute auf einem internen Bereich (z. B. VERW): Bereich, Zeit, Kolleginnen und Kollegen; ohne Bauakte und Route.
+    @ViewBuilder
+    private var internalSection: some View {
+        let slots = internalToday
+        if loaded, !slots.isEmpty {
+            Section("Intern heute") {
+                ForEach(slots) { slot in
+                    InternalSlotRow(slot: slot, me: model.active?.user.id)
+                }
+            }
+            .accessibilityIdentifier("todayInternal")
         }
     }
 

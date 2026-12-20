@@ -353,6 +353,22 @@ internal static partial class CalendarEndpoints
                     a.CrewId, a.CrewName, a.People, a.Resources.Select(r => r.Name).ToList(), a.Activity, a.Kind.ToString(), a.People.Any(p => p.Id == userId),
                     a.Warnings, a.Notes, editable, a.StartTime, a.EndTime));
             }
+
+            // Interne Bereiche (z. B. VERW Bürozeit): ohne Bauakte, Adresse und Route; nicht im Kalender verschiebbar.
+            if (!filter.StartsWith("crew:", StringComparison.Ordinal))
+            {
+                foreach (var i in range.Internal ?? [])
+                {
+                    var timed = i.StartTime is not null;
+                    var begin = i.Day.ToDateTime(i.StartTime ?? TimeOnly.MinValue);
+                    var finish = timed
+                        ? i.Day.ToDateTime(i.EndTime is { } e && e > i.StartTime!.Value ? e : i.StartTime!.Value.AddHours(2))
+                        : i.Day.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                    items.Add(new CalendarOverlayItem("planning", i.Id, $"{i.AreaCode} {i.AreaName}", string.IsNullOrWhiteSpace(i.Notes) ? "Interner Bereich" : i.Notes,
+                        i.Day, begin, finish, !timed, i.AreaColor ?? planningColor ?? PlanningColor, null, null, null, null, null, null, i.People, [], null, "internal",
+                        i.People.Any(p => p.Id == userId), i.Warnings, i.Notes, false, i.StartTime, i.EndTime));
+                }
+            }
         }
 
         if (showAbsences)

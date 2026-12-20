@@ -125,14 +125,29 @@ public struct StaffingDay: Codable, Equatable, Sendable {
     public var jobs: [Job]
     public var absent: [Absent]
     public var free: [Person]
+    /// Einplanungen auf interne Bereiche (z. B. VERW Bürozeit); ältere Server und gespeicherte Stände liefern keine.
+    public var internalSlots: [InternalSlot]
 
-    public init(day: String, holiday: String? = nil, jobs: [Job], absent: [Absent], free: [Person]) {
+    public init(day: String, holiday: String? = nil, jobs: [Job], absent: [Absent], free: [Person], internalSlots: [InternalSlot] = []) {
         self.day = day
         self.holiday = holiday
         self.jobs = jobs
         self.absent = absent
         self.free = free
+        self.internalSlots = internalSlots
     }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = try c.decode(String.self, forKey: .day)
+        holiday = try c.decodeIfPresent(String.self, forKey: .holiday)
+        jobs = try c.decodeIfPresent([Job].self, forKey: .jobs) ?? []
+        absent = try c.decodeIfPresent([Absent].self, forKey: .absent) ?? []
+        free = try c.decodeIfPresent([Person].self, forKey: .free) ?? []
+        internalSlots = try c.decodeIfPresent([InternalSlot].self, forKey: .internalSlots) ?? []
+    }
+
+    private enum CodingKeys: String, CodingKey { case day, holiday, jobs, absent, free, internalSlots = "internal" }
 
     public func job(_ id: UUID) -> Job? { jobs.first { $0.assignmentId == id } }
 }
@@ -145,15 +160,17 @@ struct TodayPlanWire: Decodable, Sendable {
         let assignments: [Item]
         let absent: [StaffingDay.Absent]
         let free: [StaffingDay.Person]
+        let internalSlots: [InternalSlot]
 
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             assignments = try c.decodeIfPresent([Item].self, forKey: .assignments) ?? []
             absent = try c.decodeIfPresent([StaffingDay.Absent].self, forKey: .absent) ?? []
             free = try c.decodeIfPresent([StaffingDay.Person].self, forKey: .free) ?? []
+            internalSlots = try c.decodeIfPresent([InternalSlot].self, forKey: .internalSlots) ?? []
         }
 
-        private enum CodingKeys: String, CodingKey { case assignments, absent, free }
+        private enum CodingKeys: String, CodingKey { case assignments, absent, free, internalSlots = "internal" }
     }
 
     struct Item: Decodable, Sendable {
@@ -223,7 +240,8 @@ struct TodayPlanWire: Decodable, Sendable {
     /// Tagesbesetzung; `nil` ohne Planungsrecht (der Server liefert dann keine Übersicht).
     var staffingDay: StaffingDay? {
         overview.map { overview in
-            StaffingDay(day: day, holiday: holiday, jobs: overview.assignments.map(\.job), absent: overview.absent, free: overview.free)
+            StaffingDay(day: day, holiday: holiday, jobs: overview.assignments.map(\.job), absent: overview.absent, free: overview.free,
+                        internalSlots: overview.internalSlots)
         }
     }
 }
@@ -297,7 +315,8 @@ public enum DailyStaffing {
     /// Alle bekannten Personen des Tages (eingeteilt, abwesend, frei), nach Namen.
     public static func people(_ day: StaffingDay) -> [StaffingDay.Person] {
         var seen = Set<UUID>()
-        let all = day.jobs.flatMap(\.people) + day.free + day.absent.map { StaffingDay.Person(id: $0.id, name: $0.name) }
+        let all = day.jobs.flatMap(\.people) + day.internalSlots.flatMap(\.people) + day.free
+            + day.absent.map { StaffingDay.Person(id: $0.id, name: $0.name) }
         return all.filter { seen.insert($0.id).inserted }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -309,12 +328,15 @@ public enum DailyStaffing {
         public let jobs: [StaffingDay.Job]
         /// Abwesenheit oder Termin.
         public let absence: String?
+        /// Interne Bereiche (Kürzel), auf denen die Person am Tag eingeplant ist, z. B. „VERW“.
+        public var areas: [String] = []
 
-        public var kind: Kind { absence != nil ? .absent : (jobs.isEmpty ? .free : .assigned) }
+        public var kind: Kind { absence != nil ? .absent : (jobs.isEmpty && areas.isEmpty ? .free : .assigned) }
 
         /// „Frei“, „Eingeteilt: EFH Schneider“, „Urlaub“, „Termin: Kundentermin“ (abwesend und eingeteilt: beides).
         public var text: String {
-            let assigned = jobs.isEmpty ? nil : "Eingeteilt: " + jobs.map(\.title).joined(separator: ", ")
+            let places = jobs.map(\.title) + areas
+            let assigned = places.isEmpty ? nil : "Eingeteilt: " + places.joined(separator: ", ")
             switch kind {
             case .free: return "Frei"
             case .assigned: return assigned ?? "Eingeteilt"
@@ -328,7 +350,8 @@ public enum DailyStaffing {
 
     public static func status(of person: UUID, in day: StaffingDay) -> Status {
         Status(jobs: day.jobs.filter { $0.contains(person) }.sorted { $0.order < $1.order },
-               absence: day.absent.first { $0.id == person }.map { $0.absenceNote ?? "" })
+               absence: day.absent.first { $0.id == person }.map { $0.absenceNote ?? "" },
+               areas: day.internalSlots.filter { $0.contains(person) }.map(\.areaCode))
     }
 
     /// Hinweise, bevor eine Person einem Einsatz zugeteilt wird: abwesend, Termin, schon bei einem anderen Einsatz

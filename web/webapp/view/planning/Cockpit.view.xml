@@ -59,6 +59,9 @@
 					<Button text="Karte" icon="sap-icon://map-2" type="Transparent" press=".onMap" tooltip="Einsätze des Tages auf der Karte, Fahrtreihenfolge je Kolonne">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 					</Button>
+					<Button text="Intern einplanen" icon="sap-icon://building" type="Transparent" press=".onPlanInternal" visible="{view>/canPlan}" tooltip="Personen auf einen internen Bereich wie VERW (Bürozeit) einplanen">
+						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+					</Button>
 					<MenuButton text="Drucken" icon="sap-icon://print" type="Transparent">
 						<menu>
 							<Menu>
@@ -183,7 +186,7 @@
 				</VBox>
 				<VBox class="eoCkMain" renderType="Bare" busy="{view>/busy}" busyIndicatorDelay="400">
 					<eo:Cockpit id="cockpit" data="{view>/render}" drop=".onDrop" open=".onOpen" select=".onSelect" menu=".onMenu" extend=".onExtend"
-						retime=".onRetime" dayPress=".onDayPress" add=".onAdd" cellInfo=".onCellInfo"/>
+						retime=".onRetime" dayPress=".onDayPress" add=".onAdd" cellInfo=".onCellInfo" unplan=".onUnplan" areaAdd=".onAreaAdd" areaOpen=".onAreaOpen"/>
 					<HBox class="eoCkSelBar" alignItems="Center" visible="{= ${view>/selectedCount} > 1 }" renderType="Bare">
 						<Text text="{= ${view>/selectedCount} + ' Einsätze ausgewählt' }" class="eoCkSelText" wrapping="false"/>
 						<Button text="Einen Tag früher" icon="sap-icon://close-command-field" press=".onShiftBack" type="Transparent" visible="{view>/canPlan}"/>

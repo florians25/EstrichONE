@@ -79,6 +79,11 @@ final class DemoPlanning {
     /// Freigegebene Tage: Zeitpunkt, von wem, Hinweis.
     private var releases: [String: (at: Date, by: String, note: String?)] = [:]
     private let today: String
+    /// Interne Bereiche (Stammdaten) und Einplanungen darauf: Eintrag → (Bereich, Tag, Beginn, Ende, Personen).
+    private let areas: [(id: String, code: String, name: String, color: String)] = [
+        ("01a20000-0000-7000-8000-000000000001", "VERW", "Verwaltung", "#5C6BC0"), (id(7002), "LAGER", "Lager", "#8D6E63"),
+    ]
+    private var internalEntries: [String: (area: String, day: String, start: String?, end: String?, people: [String])] = [:]
 
     init(now: Date = Date()) {
         let calendar = Calendar.current
@@ -105,6 +110,60 @@ final class DemoPlanning {
         for (key, value) in assignments where value.day == today && key != Self.id(3008) { released[key] = value.version }
         // Freigegeben, danach im Büro entfernt (erscheint als „Entfallen“).
         released[Self.id(3010)] = 1
+    }
+
+    // MARK: Interne Bereiche
+
+    /// `GET /planning/areas`
+    func areaList() -> [[String: Any]] {
+        areas.enumerated().map { index, area in
+            ["id": area.id, "code": area.code, "name": area.name, "color": area.color, "isActive": true, "sortOrder": index, "version": 1]
+        }
+    }
+
+    private func internalView(_ id: String) -> [String: Any]? {
+        guard let entry = internalEntries[id], let area = areas.first(where: { $0.id == entry.area }) else { return nil }
+        return ["id": id, "areaId": area.id, "areaCode": area.code, "areaName": area.name, "areaColor": area.color, "day": entry.day,
+                "startTime": entry.start ?? NSNull(), "endTime": entry.end ?? NSNull(),
+                "people": entry.people.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] }, "notes": NSNull(), "warnings": [String](),
+                "conflicts": [Any](), "version": 1]
+    }
+
+    private func internalOn(_ day: String) -> [[String: Any]] {
+        internalEntries.filter { $0.value.day == day }.sorted { ($0.value.start ?? "", $0.key) < ($1.value.start ?? "", $1.key) }
+            .compactMap { internalView($0.key) }
+    }
+
+    /// `POST /planning/internal`: je Tag ein Eintrag (gleicher Bereich und gleiche Zeit werden ergänzt).
+    func planInternal(_ body: [String: Any]) -> (Int, [String: Any]) {
+        guard let area = body["areaId"] as? String, areas.contains(where: { $0.id == area.lowercased() || $0.id == area }),
+              let users = body["userIds"] as? [String], !users.isEmpty, let days = body["days"] as? [String], !days.isEmpty else {
+            return (422, ["status": 422, "title": "Ungültige Angaben", "detail": "Bereich, Personen und Tage angeben.", "code": "VALIDATION_FAILED"])
+        }
+        let start = body["startTime"] as? String
+        let end = body["endTime"] as? String
+        var items: [[String: Any]] = []
+        for day in days {
+            let key = internalEntries.first { $0.value.area == area && $0.value.day == day && $0.value.start == start && $0.value.end == end }?.key
+                ?? UUID.v7().uuidString.lowercased()
+            var entry = internalEntries[key] ?? (area: area, day: day, start: start, end: end, people: [String]())
+            entry.people += users.filter { !entry.people.contains($0) }
+            internalEntries[key] = entry
+            if let view = internalView(key) { items.append(view) }
+        }
+        return (200, ["items": items, "warnings": [String](), "dryRun": false])
+    }
+
+    /// `PUT /planning/internal/{id}` (Personen ersetzen) bzw. `DELETE`.
+    func saveInternal(_ id: String, _ body: [String: Any]?) -> (Int, [String: Any]) {
+        guard var entry = internalEntries[id] else { return (404, ["status": 404, "title": "Nicht gefunden", "code": "NOT_FOUND"]) }
+        guard let body else {
+            internalEntries[id] = nil
+            return (204, [:])
+        }
+        entry.people = body["userIds"] as? [String] ?? entry.people
+        internalEntries[id] = entry
+        return (200, internalView(id) ?? [:])
     }
 
     // MARK: Lesen
@@ -188,6 +247,7 @@ final class DemoPlanning {
             "crews": crewJSON, "withoutCrew": single.enumerated().map { index, entry in stop(entry.key, entry.value, order: index + 1, crew: nil) },
             "absent": absent.map { ["id": $0, "name": people[$0] ?? "", "absenceNote": absence($0, on: day) ?? ""] as [String: Any] },
             "free": free.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] },
+            "internal": inside,
         ]
     }
 
@@ -375,7 +435,8 @@ final class DemoPlanning {
                 "warnings": warnings, "conflicts": found, "change": NSNull(), "isMine": team.contains(DemoContent.userId), "version": a.version,
             ]
         }
-        let busy = Set(jobs.flatMap { staff(of: $0.value) })
+        let inside = internalOn(day)
+        let busy = Set(jobs.flatMap { staff(of: $0.value) } + internalEntries.values.filter { $0.day == day }.flatMap(\.people))
         let absent = people.keys.filter { absence($0, on: day) != nil }.sorted { people[$0]! < people[$1]! }
         let free = people.keys.filter { !busy.contains($0) && absence($0, on: day) == nil }.sorted { people[$0]! < people[$1]! }
         let overview: [String: Any] = [
