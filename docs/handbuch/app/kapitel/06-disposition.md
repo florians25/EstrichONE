@@ -202,7 +202,7 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   hat (ab Werk aus). Dann steht im Termin **Ihre Antwort** mit Zusagen, Vielleicht und Absagen, und offene Einladungen
   erscheinen im Kalender umrandet.
 
-![Woche](bilder/iphone-kalender-woche.jpg "Woche: jeder Termin mit Titel; was nebeneinander nicht passt, steht in einer Kachel wie +3")
+![Woche](bilder/iphone-kalender-woche.jpg "Woche: jeder Termin mit Titel, gleichzeitige schmal nebeneinander in Wortstücken, der Rest in einer schmalen Kachel wie +3")
 ![Monat](bilder/iphone-kalender-monat.jpg "Monat: Titel je Tag, darunter die Termine des gewählten Tages")
 ![Entwurf](bilder/iphone-kalender-platzhalter.jpg "Neuer Termin: Entwurf im Raster, darunter das kurze Anlegen")
 ![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit mit Wiederholung darunter, Ort mit Route, Bauakte, Teilnehmer und Notiz")
