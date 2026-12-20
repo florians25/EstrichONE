@@ -64,6 +64,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         // „Was gibt's Neues“: Versionshinweise für Benutzer und der eigene Gesehen-Stand.
         "GET /api/v1/release-notes/", "GET /api/v1/release-notes/whats-new", "PUT /api/v1/release-notes/seen",
         "GET /api/v1/system/health-banner", "GET /api/v1/settings/", "GET /api/v1/settings/modules/", "GET /api/v1/company/", "GET /api/v1/company/logo/info",
+        "GET /api/v1/company/warehouse", // Lager für Bestellung ins Lager und Karten; Anschrift wie die Firmendaten
         "POST /api/v1/auth/logout", "GET /api/v1/auth/me", "POST /api/v1/auth/change-password", "GET /api/v1/access/me/permissions",
         "GET /api/v1/auth/two-factor/", "POST /api/v1/auth/two-factor/setup", "POST /api/v1/auth/two-factor/enable",
         "POST /api/v1/auth/two-factor/recovery-codes", "POST /api/v1/auth/two-factor/disable",

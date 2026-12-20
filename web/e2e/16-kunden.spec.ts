@@ -139,7 +139,9 @@ test('Bauakte › Kontakte: nach Rolle gruppiert, Schnellaktionen, vorhandenen K
   await openSection(page, 'Kontakte');
   const card = page.locator('.eoContactCard').filter({ hasText: 'Lena Vogt' }).first();
   await expect(card).toContainText('Kunde (Auftraggeber)');
-  await expect(card.getByRole('button', { name: 'Anrufen: 0171 9876543' })).toBeVisible();
+  // Keine eigene Funktion „Anrufen“ in der Bauakte: die Telefonnummer ist ein tel:-Link auf der Karte.
+  await expect(card.getByRole('button', { name: /^Anrufen/ })).toHaveCount(0);
+  await expect(card.locator('a[href^="tel:"]').filter({ hasText: '0171 9876543' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Kontaktdaten kopieren: Lena Vogt' })).toBeVisible();
 
   // Neuer Kontakt mit Namen eines Kunden im Kundenstamm: Treffer wird angeboten und verknüpft.

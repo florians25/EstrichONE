@@ -102,7 +102,8 @@ Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
   - **Kopf**: Titel, rechts der Firmenname fett, darunter **Liefer- / Abholtermin** (frühester Termin der Positionen), **Lager**
     (Bezeichnung und Anschrift, siehe Kapitel 9, Lager) und **Blatt x von y**, klein Umfang und Erstellung.
   - **Je Bauvorhaben ein Block**: grau hinterlegter Kopf mit Bauvorhaben-Nr. und Bezeichnung groß, dahinter klein Ort,
-    abweichender Termin und Notizen der Anforderungen, rechts die Bauvorhaben-Nr. als Strichcode zum Scannen beim Verladen.
+    abweichender Termin und Notizen der Anforderungen sowie, falls in der Bauakte gepflegt, **Anlieferung und Baustelle**
+    (Fahrzeug, Zugang, Mischplatz, Restsand), rechts die Bauvorhaben-Nr. als Strichcode zum Scannen beim Verladen.
     Darunter je Artikel eine Zeile: **Kästchen zum Abhaken**, **Menge** und **Einheit** groß und fett, **Artikel** mit
     Artikelnummer und Lagerhinweis klein darunter und, sobald im Materialstamm gepflegt, der **Lagerplatz**.
   - **Reihenfolge**: gleiche Artikel eines Bauvorhabens stehen in einer Zeile (Mengen addiert). Sortiert wird nach
