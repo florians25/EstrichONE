@@ -295,14 +295,13 @@ object CalendarTextFit {
                 current = word
                 continue
             }
-            // Zu langes Wort: zeichenweise, jede Zeile mit mindestens einem Zeichen.
-            for (character in word) {
-                val next = current + character
-                if (current.isEmpty() || fits(next)) {
-                    current = next
+            // Zu langes Wort: in gleich lange Stücke, jede Zeile mit mindestens einem Zeichen.
+            val parts = split(word, ::fits)
+            for ((index, part) in parts.withIndex()) {
+                if (index == parts.size - 1) {
+                    current = part
                 } else {
-                    lines += current
-                    current = character.toString()
+                    lines += part
                     if (lines.size >= maxLines) break
                 }
             }
@@ -313,6 +312,35 @@ object CalendarTextFit {
         }
         if (current.isNotEmpty() && lines.size < maxLines) lines += current
         return lines
+    }
+
+    /**
+     * Wort in Stücke, die je in eine Zeile passen: so wenige wie zeichenweise nötig, möglichst gleich lang („Nor“, „dri“,
+     * „ng“ statt „Nor“, „drin“, „g“).
+     */
+    internal fun split(word: String, fits: (String) -> Boolean): List<String> {
+        val greedy = mutableListOf<String>()
+        var current = ""
+        for (character in word) {
+            val next = current + character
+            if (current.isEmpty() || fits(next)) {
+                current = next
+            } else {
+                greedy += current
+                current = character.toString()
+            }
+        }
+        if (current.isNotEmpty()) greedy += current
+        val count = greedy.size
+        if (count <= 1) return greedy
+        val even = mutableListOf<String>()
+        var index = 0
+        for (part in 0 until count) {
+            val size = word.length / count + if (part < word.length % count) 1 else 0
+            even += word.substring(index, index + size)
+            index += size
+        }
+        return if (even.all(fits)) even else greedy
     }
 
     /** Längster Anfang des Wortes mit „…“, der in [limit] passt; mindestens der erste Buchstabe. */

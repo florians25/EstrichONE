@@ -289,14 +289,13 @@ public enum CalendarTextFit {
                 current = word
                 continue
             }
-            // Zu langes Wort: zeichenweise, jede Zeile mit mindestens einem Zeichen.
-            for character in word {
-                let next = current + String(character)
-                if current.isEmpty || fits(next) {
-                    current = next
+            // Zu langes Wort: in gleich lange Stücke, jede Zeile mit mindestens einem Zeichen.
+            let parts = split(word, fits: fits)
+            for (index, part) in parts.enumerated() {
+                if index == parts.count - 1 {
+                    current = part
                 } else {
-                    lines.append(current)
-                    current = String(character)
+                    lines.append(part)
                     if lines.count >= maxLines { break }
                 }
             }
@@ -307,6 +306,34 @@ public enum CalendarTextFit {
         }
         if !current.isEmpty, lines.count < maxLines { lines.append(current) }
         return lines
+    }
+
+    /// Wort in Stücke, die je in eine Zeile passen: so wenige wie zeichenweise nötig, möglichst gleich lang („Nor“, „dri“,
+    /// „ng“ statt „Nor“, „drin“, „g“).
+    static func split(_ word: String, fits: (String) -> Bool) -> [String] {
+        let characters = Array(word)
+        var greedy: [String] = []
+        var current = ""
+        for character in characters {
+            let next = current + String(character)
+            if current.isEmpty || fits(next) {
+                current = next
+            } else {
+                greedy.append(current)
+                current = String(character)
+            }
+        }
+        if !current.isEmpty { greedy.append(current) }
+        let count = greedy.count
+        guard count > 1 else { return greedy }
+        var even: [String] = []
+        var index = 0
+        for part in 0 ..< count {
+            let size = characters.count / count + (part < characters.count % count ? 1 : 0)
+            even.append(String(characters[index ..< index + size]))
+            index += size
+        }
+        return even.allSatisfy(fits) ? even : greedy
     }
 
     /// Längster Anfang des Wortes mit „…“, der in `limit` passt; mindestens der erste Buchstabe.

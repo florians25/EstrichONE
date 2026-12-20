@@ -207,8 +207,10 @@ struct CalendarColumnsTests {
     func textPieces() {
         let measure: (String) -> Double = { Double($0.count) * 6 }
         #expect(CalendarTextFit.pieces("Rückruf Lieferant", available: 14, maxLines: 4, measure: measure).lines == ["Rü", "ck", "ru", "f"])
-        #expect(CalendarTextFit.pieces("Rückruf Lieferant", available: 20, maxLines: 3, measure: measure).lines == ["Rüc", "kru", "f"])
-        #expect(CalendarTextFit.pieces("Abnahme EG", available: 20, maxLines: 4, measure: measure).lines == ["Abn", "ahm", "e", "EG"])
+        #expect(CalendarTextFit.pieces("Rückruf Lieferant", available: 20, maxLines: 3, measure: measure).lines == ["Rüc", "kr", "uf"])
+        #expect(CalendarTextFit.pieces("Abnahme EG", available: 20, maxLines: 4, measure: measure).lines == ["Abn", "ah", "me", "EG"])
+        // Gleich lange Stücke statt eines einzelnen Buchstabens am Ende.
+        #expect(CalendarTextFit.pieces("Nordring", available: 20, maxLines: 4, measure: measure).lines == ["Nor", "dri", "ng"])
         // Weniger als zwei Buchstaben in Grundgröße: etwas kleiner.
         if case let .lines(lines, scale) = CalendarTextFit.pieces("Wartung", available: 11, maxLines: 2, measure: measure) {
             #expect(lines == ["Wa", "rt"])
