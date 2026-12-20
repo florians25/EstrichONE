@@ -687,7 +687,7 @@ Im **Microsoft Entra Admin Center** (entra.microsoft.com) mit einem Konto „Anw
 Weitere Einstellungen: **Neue Unterhaltung als** (Kanal oder Gruppenchat), **Neue Bauakten automatisch verknüpfen**
 und **Mitglieder abgleichen**. Zuständige und Mitglieder der Bauakte werden aufgenommen; im Gruppenchat entfernt
 EstrichONE nur Personen, die es selbst hinzugefügt hat, aus dem Team „Baustellen“ niemanden. Hinweise zum Abgleich (z. B.
-Person ohne Microsoft-Konto) zeigt die Bauakte als Hinweis am Knopf **In Teams öffnen** (Tooltip).
+Person ohne Microsoft-Konto) zeigt die Bauakte als Tooltip am Untermenü **Aktionen** → **Teamchat**.
 
 **Teams-Chats anlegen** (Anwendungsberechtigung `Chat.Create`, für den Abgleich `ChatMember.ReadWrite.All`): In der
 Bauakte **Teams-Chat anlegen …** mit frei gewählten Teilnehmern (Bauakten-Team, Kolonnen, Gruppen = Benutzerrollen,

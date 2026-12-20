@@ -170,13 +170,12 @@ public sealed class AcceptanceService(
         var company = await branding.GetAsync(cancellationToken);
         var (document, section) = PdfErp.Create("Abnahmeprotokoll", $"Abnahme {info.Number} {info.Title}", company);
         var width = PdfReport.Usable(section);
-        var project = $"{info.Number ?? "ohne Nummer"} {info.Title}".Trim();
         var address = string.Join(", ", new[] { info.Street, string.Join(' ', new[] { info.PostalCode, info.City }.Where(v => !string.IsNullOrWhiteSpace(v))) }
             .Where(v => !string.IsNullOrWhiteSpace(v)));
         PdfErp.Head(section, company, "Abnahmeprotokoll",
         [
+            // Auftragnehmer ist die Firma im Kopf links.
             new("Erstellt am", PdfReport.DateTime(clock.GetUtcNow())), new("Grundlage", "§ 12 VOB/B bzw. § 640 BGB"),
-            new("Auftragnehmer", p.ContractorName ?? company.Name),
         ],
         [
             new("Abnahme am", blankForm ? "__________________" : PdfReport.DateTime(p.PerformedAt), Highlight: true),
@@ -185,9 +184,11 @@ public sealed class AcceptanceService(
 
         PdfErp.Fields(section, "Angaben zur Abnahme",
         [
-            new("Bauvorhaben", project), new("Baustelle", string.IsNullOrEmpty(address) ? "nicht erfasst" : address),
-            new("Ort der Abnahme", p.Location ?? (string.IsNullOrEmpty(address) ? null : address)), new("Auftraggeber", info.Customer?.Name),
-            new("Für den Auftraggeber", p.ClientName ?? p.CustomerDecisionName), new("Für den Auftragnehmer", p.ContractorName ?? company.Name),
+            // Bauvorhaben, Auftraggeber und Auftragnehmer (Firma) stehen im Kopf; der Ort der Abnahme nur, wenn er von der Baustelle abweicht.
+            new("Baustelle", string.IsNullOrEmpty(address) ? "nicht erfasst" : address),
+            new("Ort der Abnahme", p.Location is { } location && location != address ? location : null),
+            new("Für den Auftraggeber", p.ClientName ?? p.CustomerDecisionName),
+            new("Für den Auftragnehmer", p.ContractorName is { } contractor && contractor != company.Name ? contractor : null),
         ], columns: 3, keepEmpty: blankForm);
 
         var rooms = info.Rooms.Where(r => p.RoomIds.Count == 0 || p.RoomIds.Contains(r.Id)).ToList();

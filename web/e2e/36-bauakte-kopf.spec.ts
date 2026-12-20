@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, signIn, toast } from './helpers';
+import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
 
 // Kopf der Bauakte: Statuszeile ohne Trocknung und Belegreif (vorerst deaktiviert), darunter „Nächster Schritt“ und eine
 // ausgerichtete Attributzeile. Keine Chip-Zeile mit Merkmalen; Priorität nur, wenn hoch; Erstbegehung als ein ruhiger Hinweis
@@ -104,4 +104,54 @@ test('Status: Trocknung und Belegreif nicht wählbar, In Ausführung führt zu A
   await page.goto('/bauakten');
   await expect(page.locator('[id$="statusTabs"]')).not.toContainText('Trocknung');
   await expect(page.locator('[id$="statusTabs"]')).not.toContainText('Belegreif');
+});
+
+test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anrufen, alle Knöpfe ohne Überlauf', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto(`/bauakten/${id}`);
+  await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 30_000 });
+  const dir = process.env['SCREENSHOT_DIR'];
+  const header = page.locator('[id$="headerTitle"]').filter({ visible: true }).first();
+
+  // „Angelegt …“ und „Zuletzt geändert …“: jede Angabe genau eine Zeile, nie umbrochen; der Tooltip trägt den vollen Text.
+  const created = page.locator('[id$="akteCreated"]').filter({ visible: true }).first();
+  await expect(created).toHaveText(/^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von \S/);
+  await expect(created).toHaveAttribute('title', new RegExp(`^${(await created.textContent())!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(`));
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(500);
+    for (const text of await page.locator('.eoAkteStamp > .sapMText').filter({ visible: true }).all()) {
+      const box = await text.evaluate((el) => ({ nowrap: getComputedStyle(el).whiteSpace, height: el.getBoundingClientRect().height,
+        line: parseFloat(getComputedStyle(el).lineHeight) || 16 }));
+      expect(box.nowrap).toBe('nowrap');
+      expect(box.height).toBeLessThan(box.line * 1.5);
+    }
+    // Ruhiger Kopf: Status, Bearbeiten und Aktionen sichtbar, kein Überlaufmenü, kein Teams- und kein Anrufen-Knopf.
+    await expect(header.locator('[id$="-overflowButton"]').filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator('[id$="statusButton"]').filter({ visible: true })).toHaveCount(1);
+    await expect(header.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Aktionen' })).toBeVisible();
+    await expect(page.locator('[id$="akteTeamsButton"]')).toHaveCount(0);
+    if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 320 } });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Menü „Aktionen“: keine Funktion „Anrufen“; Teamchat nur mit Microsoft Teams (hier eingebauter Chat, daher nicht da).
+  await header.getByRole('button', { name: 'Aktionen' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Letzte Aktivitäten …' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Anrufen/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Teamchat' })).toHaveCount(0);
+  if (dir) await page.screenshot({ path: `${dir}/aktionen-menue.png`, clip: { x: 640, y: 0, width: 800, height: 900 } });
+  await page.keyboard.press('Escape');
+
+  // Übersicht, Karte „Termine“: keine Zeilen „Angelegt“ und „Geändert“ mehr (stehen im Kopf).
+  const dates = page.locator('[id$="coreDates"]').filter({ visible: true }).first();
+  await expect(dates).toContainText('Ausführung');
+  await expect(dates).not.toContainText('Angelegt');
+  await expect(dates).not.toContainText('Geändert');
+  if (dir) await dates.screenshot({ path: `${dir}/termine-karte.png` });
+
+  // Kontakte: kein Knopf „Anrufen“ an den Karten (Telefonnummern bleiben als Links).
+  await openSection(page, 'Kontakte');
+  await expect(page.getByRole('button', { name: /^Anrufen/ })).toHaveCount(0);
 });

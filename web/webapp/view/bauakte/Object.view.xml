@@ -5,7 +5,8 @@
 		headerContentPinnable="true" toggleHeaderOnTitleClick="true" navigate=".onSectionNavigate" showEditHeaderButton="false"
 		sectionTitleLevel="H2" enableLazyLoading="false">
 		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle id="headerTitle" areaShrinkRatio="3:1:0.3">
+			<!-- Titel gibt Platz ab, bevor Knöpfe ins Überlaufmenü wandern (Mindestbreite des Titels: eoAkteHeaderTitle) -->
+			<uxap:ObjectPageDynamicHeaderTitle id="headerTitle" areaShrinkRatio="20:1:0.1" class="eoAkteHeaderTitle">
 				<uxap:breadcrumbs>
 					<Breadcrumbs currentLocationText="{= ${akte>/bauakte/number} || 'Neue Bauakte' }">
 						<Link text="{i18n>nav.bauakten}" href="/bauakten"/>
@@ -21,12 +22,6 @@
 								icon="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseIcon'}"/>
 						</HBox>
 						<Text text="{akte>/subtitle}" class="eoMuted" visible="{= !!${akte>/subtitle} }"/>
-						<!-- Wer hat die Akte wann angelegt und zuletzt geändert: Datum und Uhrzeit, relative Angabe als Tooltip -->
-						<HBox id="akteStamp" wrap="Wrap" renderType="Bare" class="eoAkteStamp" visible="{= !!${akte>/stamp} }">
-							<Text id="akteCreated" text="{akte>/stamp/createdText}" tooltip="{akte>/stamp/createdTooltip}" class="eoMuted" wrapping="true"/>
-							<Text id="akteUpdated" text="{akte>/stamp/updatedText}" tooltip="{akte>/stamp/updatedTooltip}" class="eoMuted" wrapping="true"
-								visible="{= !!${akte>/stamp/updatedText} }"/>
-						</HBox>
 					</VBox>
 				</uxap:expandedHeading>
 				<uxap:snappedHeading>
@@ -41,9 +36,9 @@
 				</uxap:snappedContent>
 				<uxap:actions>
 					<!-- Status (Phase) wählen: Dialog mit allen Phasen in Gruppen und Hinweis auf die automatischen Wechsel -->
-					<!-- Sichtbar nur die Phase (Fahne als Zeichen für Status), damit Bearbeiten und Aktionen auch bei „In Ausführung“ Platz haben;
+					<!-- Kurz „Status“ mit Fahne: die Phase steht schon als Kennzeichen am Titel, so behalten alle Knöpfe auch bei 1280 px ihren Platz;
 					     Screenreader hören „Status: …“ über statusLabel. -->
-					<Button id="statusButton" text="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"
+					<Button id="statusButton" text="Status"
 						icon="sap-icon://flag" tooltip="Status ändern" enabled="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }" press=".onStatusDialog"
 						ariaLabelledBy="statusLabel"/>
 					<Button text="{i18n>akte.takeOver}" type="Emphasized" icon="sap-icon://accept" press=".onTakeOver"
@@ -52,31 +47,15 @@
 						visible="{= ${akte>/canEdit} &amp;&amp; ['ordered','planned','inProgress','drying','readyForCovering','accepted','invoiced','review','paused'].indexOf(${akte>/phase}) >= 0 }"/>
 					<Button id="assignMeButton" text="{i18n>akte.join}" icon="sap-icon://add-employee" press=".onAssignMe"
 						type="{= ${akte>/readOnly} ? 'Emphasized' : 'Default' }" visible="{= ${akte>/canAssignMe} === true }"/>
-					<!-- Bearbeiten vor Chat, Teams und Material: bei wenig Platz wandern zuerst die Aktionen rechts davon ins Überlaufmenü -->
+					<!-- Bearbeiten vor Chat und Material: bei wenig Platz wandern zuerst die Aktionen rechts davon ins Überlaufmenü -->
 					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
-					<Button id="chatGroupButton" text="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat' : 'Baustellen-Chat anlegen' }"
+					<OverflowToolbarButton id="chatGroupButton" text="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat' : 'Baustellen-Chat anlegen' }"
 						icon="sap-icon://discussion" press=".onChatGroup"
 						visible="{= !!${akte>/chatGroup} &amp;&amp; (${akte>/chatGroup/member} || ${akte>/chatGroup/canCreate}) }"
-						tooltip="{= ${akte>/chatGroup/conversationId} ? 'Gruppe mit Team und Bauleitung (' + ${akte>/chatGroup/members} + ' Mitglieder)' : 'Chatgruppe mit Team und Bauleitung dieser Bauakte anlegen' }">
-						<!-- Wenig Platz (z. B. 1680 × 1050 mit 125 %): der Baustellen-Chat zuerst ins Überlaufmenü, damit Bearbeiten und Aktionen sichtbar bleiben -->
+						tooltip="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat: Gruppe mit Team und Bauleitung (' + ${akte>/chatGroup/members} + ' Mitglieder)' : 'Baustellen-Chat anlegen: Chatgruppe mit Team und Bauleitung dieser Bauakte' }">
+						<!-- Im Kopf nur das Symbol (Name im Tooltip), im Überlaufmenü mit Text; bei wenig Platz wandert er zuerst dorthin -->
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
-					</Button>
-					<!-- Microsoft Teams (Chat-Modus „Teams“ oder „beides“): öffnen, anlegen, per Link verknüpfen, löschen – Abgleich läuft automatisch -->
-					<MenuButton id="akteTeamsButton" text="{akte>/teams/buttonText}" icon="sap-icon://collaborate" visible="{= ${akte>/teams/visible} === true }"
-						buttonMode="Split" useDefaultActionOnly="true" defaultAction=".onTeamsOpen"
-						tooltip="{akte>/teams/tooltip}" type="{= ${akte>/teams/warning} ? 'Attention' : 'Default' }">
-						<menu>
-							<Menu itemSelected=".onTeamsMenu">
-								<MenuItem text="In Teams öffnen" key="open" icon="sap-icon://action" visible="{= !!${akte>/teams/link} }"/>
-								<MenuItem text="Teams-Chat anlegen …" key="create" icon="sap-icon://add" visible="{= !${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) }"/>
-								<MenuItem text="Per Link verknüpfen …" key="link" icon="sap-icon://chain-link" visible="{= !${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) }"/>
-								<MenuItem text="Teams-Chat löschen …" key="delete" icon="sap-icon://delete" startsSection="true"
-									visible="{= !!${akte>/teams/link} &amp;&amp; ${akte>/teams/canDelete} === true }"/>
-								<MenuItem text="Verknüpfung lösen" key="unlink" icon="sap-icon://broken-link" startsSection="true"
-									visible="{= !!${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${akte>/teams/canDelete} !== true }"/>
-							</Menu>
-						</menu>
-					</MenuButton>
+					</OverflowToolbarButton>
 					<Button id="orderMaterialButton" text="{i18n>material.order}" icon="sap-icon://cart" press=".onOrderMaterial"
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
@@ -84,6 +63,21 @@
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
 						<menu>
 							<Menu>
+								<!-- Microsoft Teams (Chat-Modus „Teams“ oder „beides“): öffnen, anlegen, per Link verknüpfen, löschen; Abgleich läuft automatisch -->
+								<MenuItem id="akteTeamsMenu" text="Teamchat" icon="sap-icon://collaborate" visible="{= ${akte>/teams/visible} === true }"
+									tooltip="{akte>/teams/tooltip}">
+									<items>
+										<MenuItem text="In Teams öffnen" key="open" icon="sap-icon://action" press=".onTeamsMenu" visible="{= !!${akte>/teams/link} }"/>
+										<MenuItem text="Teams-Chat anlegen …" key="create" icon="sap-icon://add" press=".onTeamsMenu"
+											visible="{= !${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) }"/>
+										<MenuItem text="Per Link verknüpfen …" key="link" icon="sap-icon://chain-link" press=".onTeamsMenu"
+											visible="{= !${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) }"/>
+										<MenuItem text="Teams-Chat löschen …" key="delete" icon="sap-icon://delete" press=".onTeamsMenu" startsSection="true"
+											visible="{= !!${akte>/teams/link} &amp;&amp; ${akte>/teams/canDelete} === true }"/>
+										<MenuItem text="Verknüpfung lösen" key="unlink" icon="sap-icon://broken-link" press=".onTeamsMenu" startsSection="true"
+											visible="{= !!${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${akte>/teams/canDelete} !== true }"/>
+									</items>
+								</MenuItem>
 								<MenuItem text="Letzte Aktivitäten …" icon="sap-icon://history" press=".onActivities"/>
 								<MenuItem text="Abnahmeprotokoll erstellen …" icon="sap-icon://signature" press=".onAcceptance"
 									visible="{= (${session>/permissions/inspections.write} === true &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${session>/modules/acceptance} !== false }"/>
@@ -97,7 +91,6 @@
 								<MenuItem text="{i18n>akte.acceptanceSheet}" icon="sap-icon://approvals" press=".onAcceptanceSheet"/>
 								<MenuItem text="{i18n>akte.sheet}" icon="sap-icon://document-text" press=".onSheet"/>
 								<MenuItem text="{i18n>akte.route}" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${akte>/routeUrl} }" startsSection="true"/>
-								<MenuItem text="{i18n>akte.call} ({akte>/phone})" icon="sap-icon://call" press=".onCall" visible="{= !!${akte>/phone} }"/>
 								<MenuItem text="{i18n>akte.mail}" icon="sap-icon://email" press=".onMail" visible="{= !!${akte>/mail} }"/>
 								<MenuItem text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onReload"/>
 								<MenuItem text="{i18n>akte.cancel}" icon="sap-icon://cancel" press=".onCancel" startsSection="true"
@@ -122,6 +115,14 @@
 		</uxap:headerTitle>
 		<uxap:headerContent>
 			<VBox width="100%">
+			<!-- Wer hat die Akte wann angelegt und zuletzt geändert, direkt unter dem Titel über die volle Breite (der Titel bleibt schmal,
+			     die Knöpfe behalten ihren Platz): jede Angabe genau eine Zeile (nie umbrochen, sonst mit „…“ gekürzt), beide nebeneinander,
+			     bei wenig Platz die zweite darunter; voller Text mit relativer Angabe als Tooltip -->
+			<HBox id="akteStamp" wrap="Wrap" renderType="Bare" class="eoAkteStamp" visible="{= !!${akte>/stamp} }">
+				<Text id="akteCreated" text="{akte>/stamp/createdText}" tooltip="{akte>/stamp/createdTooltip}" class="eoMuted" wrapping="false"/>
+				<Text id="akteUpdated" text="{akte>/stamp/updatedText}" tooltip="{akte>/stamp/updatedTooltip}" class="eoMuted" wrapping="false"
+					visible="{= !!${akte>/stamp/updatedText} }"/>
+			</HBox>
 			<!-- Nicht zugeteilt: nur ansehen; Eintragen schaltet das Bearbeiten frei (Server prüft: 403 BAUAKTE_NOT_ASSIGNED) -->
 			<MessageStrip id="readOnlyStrip" type="Information" showIcon="true" visible="{= ${akte>/readOnly} === true }"
 				text="{i18n>akte.readOnly}" class="sapUiTinyMarginBottom">
@@ -165,12 +166,12 @@
 							<Button icon="sap-icon://map" type="Transparent" press=".onShowMap" tooltip="Karte"/>
 						</HBox>
 					</VBox>
-					<!-- Ansprechpartner vor Ort (sonst Telefon des Kunden): direkt anrufen -->
+					<!-- Ansprechpartner vor Ort (sonst Telefon des Kunden) mit Telefonnummer -->
 					<VBox id="siteContactField" class="eoHeadField" visible="{= !!${akte>/bauakte/siteContactName} || !!${akte>/phone} }">
 						<Label text="Ansprechpartner"/>
 						<Text id="siteContactHead" text="{akte>/bauakte/siteContactName}" visible="{= !!${akte>/bauakte/siteContactName} }" wrapping="true" maxLines="2"
 							tooltip="{akte>/bauakte/siteContactName}"/>
-						<Link text="{akte>/phone}" href="tel:{akte>/phone}" visible="{= !!${akte>/phone} }" tooltip="{i18n>akte.call}"/>
+						<Link text="{akte>/phone}" href="tel:{akte>/phone}" visible="{= !!${akte>/phone} }" tooltip="Telefon"/>
 					</VBox>
 					<VBox class="eoHeadField">
 						<Label text="Zuständig"/>

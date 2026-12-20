@@ -1,8 +1,8 @@
 import EstrichCore
 import SwiftUI
 
-/// Kalender wie eine gewohnte Kalender-App: Terminübersicht (fortlaufend, nach Tagen gruppiert), Tag, 3 Tage, Woche und
-/// Monat. Eine einzige, kompakte Kopfzeile: Monat mit aufklappbarer Monatsübersicht, Suche, Heute und Ansicht. Auf dem
+/// Kalender wie eine gewohnte Kalender-App: Terminübersicht (fortlaufend, nach Tagen gruppiert, die Vorgabe), Tag, 3 Tage
+/// und Monat, auf dem iPad zusätzlich die Woche (am iPhone wären sieben Spalten zu schmal für lesbare Termine). Eine einzige, kompakte Kopfzeile: Monat mit aufklappbarer Monatsübersicht, Suche, Heute und Ansicht. Auf dem
 /// iPad zusätzlich eine Seitenleiste mit Monatsübersicht und Kalendern.
 ///
 /// Beim Öffnen steht immer heute da, sofort mit dem gespeicherten Stand (kein Ladebildschirm); der aktuelle Stand kommt
@@ -117,14 +117,19 @@ struct CalendarView: View {
 
     private var calendar: Calendar { CalendarGrid.calendar }
     private var mode: Mode {
-        // Zuletzt gewählte Ansicht, sonst Liste am Telefon und Woche auf dem iPad (`CalendarViewKind` im Kern).
-        chosenMode ?? shotMode ?? Mode(rawValue: CalendarViewKind.restore(shotScene == nil ? storedMode : nil, regular: sizeClass == .regular).rawValue) ?? .agenda
+        // Zuletzt gewählte Ansicht, sonst die Liste (`CalendarViewKind` im Kern). Ohne iPad-Breite (iPhone, geteilte Ansicht)
+        // nie die Woche: sie wird dann zur Liste.
+        let wanted = chosenMode ?? shotMode ?? Mode(rawValue: CalendarViewKind.restore(shotScene == nil ? storedMode : nil, regular: regular).rawValue) ?? .agenda
+        return Mode(rawValue: (CalendarViewKind(rawValue: wanted.rawValue) ?? .agenda).shown(regular: regular).rawValue) ?? .agenda
     }
+    private var regular: Bool { sizeClass == .regular }
+    /// Ansichten im Menü: am iPhone ohne Woche.
+    private var modes: [Mode] { CalendarViewKind.available(regular: regular).compactMap { Mode(rawValue: $0.rawValue) } }
     /// Screenshots: Ansicht sofort (nicht erst nach dem Laden).
     private var shotMode: Mode? {
         switch shotScene ?? "" {
         case "kalender-woche", "kalender-woche-gross": .week
-        case "kalender-tag", "kalender-platzhalter": .day
+        case "kalender-tag", "kalender-tag-gescrollt", "kalender-platzhalter": .day
         case "kalender-3tage": .threeDays
         case "kalender-monat", "kalender-monat-leer": .month
         case "kalender-liste": .agenda
@@ -237,7 +242,8 @@ struct CalendarView: View {
                                             ? { day in afterSheet = { openStaffing = day }; selected = nil } : nil,
                                         loadRepeatText: { await repeatText(entry) })
             }
-            .presentationDetents([.medium, .large])
+            // Antippen öffnet das Detail sofort ganz (auch Einsätze und Abwesenheiten), nicht erst halb.
+            .presentationDetents([.large])
         }
         .sheet(item: Binding(get: { dayList.map(IdentifiedDay.init) }, set: { dayList = $0?.date }), onDismiss: runAfterSheet) { day in
             NavigationStack {
@@ -249,7 +255,7 @@ struct CalendarView: View {
                     dayList = nil
                 }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
         .sheet(isPresented: Binding(get: { quickDraft != nil }, set: { if !$0 { quickDraft = nil } }), onDismiss: runAfterSheet) {
             // Keine erzwungen entpackte Bindung: Beim Schließen (Sichern, Weitere Optionen) ist der Entwurf schon leer, während
@@ -410,7 +416,7 @@ struct CalendarView: View {
     private var modeMenu: some View {
         Menu {
             Picker("Ansicht", selection: Binding(get: { mode }, set: { setMode($0) })) {
-                ForEach(Mode.allCases) { item in
+                ForEach(modes) { item in
                     Label(item.title, systemImage: item.symbol).tag(item)
                 }
             }
@@ -721,6 +727,8 @@ struct CalendarView: View {
     private func start() async {
         // Zurück aus einer Folgeseite: Stand und Position bleiben.
         guard agendaPages == nil else { return }
+        // Älterer Stand: Am iPhone gibt es keine Woche mehr, gespeichert wird dort die Liste.
+        if shotScene == nil, !regular, CalendarViewKind.restore(storedMode, regular: true) == .week { storedMode = CalendarViewKind.agenda.stored }
         // Aus einer Benachrichtigung: der Tag des Termins statt heute.
         let today = calendar.startOfDay(for: focus)
         let initial = CalendarPaging.initialPages(today: today, calendar: calendar)
@@ -1090,7 +1098,7 @@ struct CalendarView: View {
         sceneApplied = true
         switch shotScene {
         case "kalender-woche", "kalender-woche-gross": chosenMode = .week
-        case "kalender-tag": chosenMode = .day
+        case "kalender-tag", "kalender-tag-gescrollt": chosenMode = .day
         case "kalender-3tage": chosenMode = .threeDays
         case "kalender-monat": chosenMode = .month
         case "kalender-monat-leer":

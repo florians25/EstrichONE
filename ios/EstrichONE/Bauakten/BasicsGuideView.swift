@@ -576,6 +576,8 @@ struct BasicsFieldInput: View {
     var dictation = false
     var bauakteId: UUID?
     var onCamera: (() -> Void)?
+    /// Auswahl als Kacheln mit eigener Kachel „Keine Angabe“ (Schnelländerung, z. B. Art der Fußbodenheizung unter „Ja“).
+    var offersNone = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -652,6 +654,13 @@ struct BasicsFieldInput: View {
                     set(selected ? .null : .string(item.key))
                 }
                 .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
+            }
+            if offersNone {
+                ChoiceButton(title: "Keine Angabe", symbol: isEmpty ? "checkmark.circle.fill" : "circle", isSelected: isEmpty, tone: .neutral,
+                             layout: rows ? .row : .tile) {
+                    set(.null)
+                }
+                .accessibilityIdentifier("basicsOption-\(field.key)-none")
             }
         }
     }
@@ -838,6 +847,11 @@ struct QuickFieldEditView: View {
 
     private var guide: BasicsGuide { BasicsGuide(schema: schema) }
 
+    /// Felder „nur bei Ja“ zu diesem Ja/Nein-Feld, solange es auf „Ja“ steht.
+    private var dependents: [FormSchema.Field] {
+        schema.fields.filter { $0.showIf == field.key && schema.isShown($0, in: values) }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -845,6 +859,12 @@ struct QuickFieldEditView: View {
                     BasicsFieldInput(field: field, schema: schema, lists: lists, values: $values,
                                      important: guide.importantKeys.contains(field.key), dictation: guide.offersDictation(field),
                                      bauakteId: bauakte.id)
+                    // Felder „nur bei Ja“ direkt darunter, z. B. bei Fußbodenheizung „Ja“ die Art der Fußbodenheizung.
+                    ForEach(dependents, id: \.key) { dependent in
+                        BasicsFieldInput(field: dependent, schema: schema, lists: lists, values: $values,
+                                         important: guide.importantKeys.contains(dependent.key), dictation: guide.offersDictation(dependent),
+                                         bauakteId: bauakte.id, offersNone: !dependent.required)
+                    }
                 } footer: {
                     Text("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")
                 }
@@ -861,9 +881,18 @@ struct QuickFieldEditView: View {
                 }
             }
             .errorBanner($error)
+            .animation(.default, value: dependents.map(\.key))
             .navigationTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Titel zwischen „Abbrechen“ und „Sichern“ ganz lesbar: einzeilig, bei Bedarf etwas kleiner statt abgeschnitten.
+                ToolbarItem(placement: .principal) {
+                    Text(field.label)
+                        .font(Typo.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") { Task { await save() } }

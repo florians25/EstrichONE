@@ -1,5 +1,5 @@
 /**
- * Bauakte ↔ Microsoft Teams: ein Knopf mit Menü – „In Teams öffnen“, „Teams-Chat anlegen …“, „Per Link verknüpfen …“,
+ * Bauakte ↔ Microsoft Teams: Untermenü „Teamchat“ im Menü „Aktionen“ mit „In Teams öffnen“, „Teams-Chat anlegen …“, „Per Link verknüpfen …“,
  * „Teams-Chat löschen …“ (bzw. „Verknüpfung lösen“). Mitgliederabgleich, Archivieren und Karten laufen automatisch
  * bzw. über die Einstellungen; die Bauakte-Ansicht bindet nur an „akte>/teams“.
  */

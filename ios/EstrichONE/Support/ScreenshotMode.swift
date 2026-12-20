@@ -219,7 +219,7 @@ final class ScreenshotDirector {
         // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
         // Kalender: Blätter (Termin, Neu, Auswahl, Suche) erscheinen nach dem ersten Stand und brauchen ihre Animation.
         if scene.hasPrefix("kalender") {
-            let views = ["kalender", "kalender-liste", "kalender-tag", "kalender-3tage", "kalender-woche", "kalender-woche-gross", "kalender-monat", "kalender-monat-leer", "kalender-monate"]
+            let views = ["kalender", "kalender-liste", "kalender-tag", "kalender-tag-gescrollt", "kalender-3tage", "kalender-woche", "kalender-woche-gross", "kalender-monat", "kalender-monat-leer", "kalender-monate"]
             return views.contains(scene) ? 3600 : 5200
         }
         if scene.hasSuffix("-filter") { return 3200 }
@@ -247,7 +247,7 @@ final class ScreenshotDirector {
         if scene.hasPrefix("bereich-") || scene == "protokoll" || scene == "tagesberichte-liste" || scene.hasPrefix("chat") { return 2800 }
         // Bauakte: Inhalt, Formular und Planung laden nacheinander (sonst stand teils noch der Platzhalter im Bild).
         // Blatt „Einplanen“: Kolonnen und Auslastung des Tages laden nach dem Öffnen.
-        if scene == "bauakte-einplanen" || scene == "bauakte-mitarbeiter" { return 4200 }
+        if scene == "bauakte-einplanen" || scene == "bauakte-mitarbeiter" || scene.hasPrefix("bauakte-termin") { return 4200 }
         // Blatt „Mitarbeiter einplanen“ aus der Tagesbesetzung: Tag laden, Blatt öffnen, Tagesbesetzung im Blatt laden.
         if scene == "besetzung-einplanen" { return 4400 }
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
