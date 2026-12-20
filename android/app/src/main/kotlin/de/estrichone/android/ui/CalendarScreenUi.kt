@@ -132,6 +132,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import de.estrichone.core.CalendarColumns
+import de.estrichone.core.CalendarOverlap
+import de.estrichone.core.CalendarViewKind
 import de.estrichone.core.CalendarDayIndex
 import de.estrichone.core.CalendarMonthLayout
 import de.estrichone.core.CalendarTextFit
@@ -229,23 +231,34 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
     val agenda = remember(session) { CalendarAgenda(session.store, session.api) }
     val desk = remember(session) { DispatchDesk(session.api, session.store.backend) }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
+    // Woche nur auf dem Tablet (wie auf dem iPad); am Telefon wären sieben Spalten zu schmal für lesbare Termine.
+    val tablet = isTabletLayout()
     val today = remember { LocalDate.now(Dates.zone) }
 
-    var mode by remember {
+    var chosenMode by remember {
         mutableStateOf(
             when (scene) {
                 "kalender-woche", "kalender-verschieben" -> CalendarMode.Week
                 "kalender-monat", "kalender-monat-leer" -> CalendarMode.Month
-                "kalender-tag", "kalender-platzhalter" -> CalendarMode.Day
+                "kalender-tag", "kalender-tag-gescrollt", "kalender-platzhalter" -> CalendarMode.Day
                 "kalender-3tage" -> CalendarMode.ThreeDays
                 "kalender-liste", "kalender-monate" -> CalendarMode.Agenda
-                null -> CalendarMode.restore(prefs.getString("mode", null), wide)
-                else -> if (wide) CalendarMode.Week else CalendarMode.Agenda
+                // Zuletzt gewählte Ansicht, sonst überall die Liste.
+                null -> CalendarMode.restore(prefs.getString("mode", null), tablet)
+                else -> CalendarMode.Agenda
             },
         )
     }
+    // Ohne Tabletbreite nie die Woche (auch nach dem Drehen bzw. in geteilter Ansicht): dann die Liste.
+    val mode = CalendarMode.of(chosenMode.kind.shown(tablet))
+    LaunchedEffect(tablet) {
+        // Älterer Stand: Am Telefon gibt es keine Woche mehr, gespeichert wird dort die Liste.
+        if (scene == null && !tablet && prefs.getString("mode", null)?.lowercase() == CalendarViewKind.Week.stored) {
+            prefs.edit().putString("mode", CalendarViewKind.Agenda.stored).apply()
+        }
+    }
     fun chooseMode(value: CalendarMode) {
-        mode = value
+        chosenMode = value
         if (scene == null) prefs.edit().putString("mode", value.kind.stored).apply()
     }
     var hourHeight by remember { mutableFloatStateOf(CalendarGridMath.clampedHourHeight(prefs.getFloat("hourHeight", CalendarGridMath.DEFAULT_HOUR_HEIGHT))) }
@@ -651,7 +664,7 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
                 Icon(modeIcon(mode), "Ansicht, ${modeTitle(mode)}")
             }
             DropdownMenu(expanded = showsMenu, onDismissRequest = { showsMenu = false }) {
-                CalendarMode.entries.forEach { option ->
+                CalendarMode.available(tablet).forEach { option ->
                     DropdownMenuItem(text = { Text(modeTitle(option), fontWeight = if (option == mode) FontWeight.SemiBold else FontWeight.Normal) },
                         leadingIcon = { Icon(modeIcon(option), null) },
                         onClick = {
@@ -791,7 +804,8 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
             pick(entry.start.toLocalDate())
             sheet = CalendarSheet.Detail(entry)
         }
-        is CalendarSheet.Detail -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState()) {
+        // Antippen öffnet das Detail sofort ganz (auch Einsätze und Abwesenheiten), nicht erst halb.
+        is CalendarSheet.Detail -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             val editable = canPlan && open.entry.overlay?.editable == true && !open.entry.pending
             // Wiederholung als Satz aus dem Termin mit allen Angaben (offline der zuletzt geladene).
             val repeatText by produceState<String?>(null, open.entry.id) {
@@ -1280,7 +1294,7 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
                 }
             }
             HorizontalDivider(color = tones.separator)
-            Row(Modifier.fillMaxSize().verticalScroll(scroll, enabled = lifted == null)
+            Row(Modifier.fillMaxSize().testTag("calendarTimeGrid").verticalScroll(scroll, enabled = lifted == null)
                 .pointerInput(Unit) {
                     // Zwei Finger: Stundenhöhe ändern; ein Finger bleibt beim Scrollen.
                     awaitEachGesture {
@@ -1386,6 +1400,14 @@ private fun CalendarBannerRow(days: List<LocalDate>, index: CalendarDayIndex, ca
     }
 }
 
+/** Überlappende Kachel: Rand in Flächenfarbe und leichter Schatten, damit sie sich von der darunter abhebt. */
+@Composable
+private fun Modifier.stackedTile(stacked: Boolean, compact: Boolean): Modifier {
+    if (!stacked) return this
+    val shape = RoundedCornerShape(if (compact) 4.dp else 6.dp)
+    return shadow(3.dp, shape, clip = false).border(1.5.dp, tones.card, shape)
+}
+
 /** Fängt das Aufsetzen ab, damit die freie Fläche darunter kein Anlegen startet (Entwurf, Griffe). */
 private fun Modifier.consumeDowns(): Modifier = pointerInput(Unit) {
     awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
@@ -1412,6 +1434,8 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
     var resize by remember { mutableFloatStateOf(0f) }
     var draftDelta by remember { mutableStateOf(Offset.Zero) }
     var draftResize by remember { mutableFloatStateOf(0f) }
+    /** Zuletzt angetippter Termin liegt oben (auch wenn er teils von einem späteren verdeckt war). */
+    var front by remember(days.first()) { mutableStateOf<String?>(null) }
     /** Gezeichneter Entwurf: Tag, Druckstelle und aktuelle Fingerhöhe. */
     var sketch by remember { mutableStateOf<Triple<LocalDate, Float, Float>?>(null) }
     fun snapped(px: Float): Int = CalendarGridMath.snapped(px, hourPx, SnapMinutes)
@@ -1485,24 +1509,25 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                     }) {
                     Box(Modifier.fillMaxHeight().width(0.5.dp).background(tones.separator))
                     val usable = maxOf(0f, columnWidth.value - 3f)
-                    // Woche am Telefon: schmalere Kacheln mit Titel in Wortstücken, damit mehr Titel nebeneinander stehen.
-                    val phoneWeek = !showsTime
-                    val tiles = remember(dayEntries, usable, phoneWeek) {
-                        CalendarColumns.layout(dayEntries, day, usable, CalendarColumns.minimumWidth(usable, phoneWeek), CalendarColumns.moreWidth(phoneWeek))
+                    // Gleichzeitige Termine überlappend (`CalendarOverlap`): spätere eingerückt darüber, jede Kachel mit Titel.
+                    val titleMinutes = CalendarOverlap.titleMinutes(hour.value)
+                    val tiles = remember(dayEntries, usable, titleMinutes) {
+                        CalendarOverlap.layout(dayEntries, day, usable, CalendarColumns.minimumWidth(usable), titleMinutes)
                     }
                     val byId = remember(dayEntries) { dayEntries.associateBy { it.id } }
-                    tiles.forEachIndexed { order, tile ->
+                    tiles.forEach { tile ->
                         if (tile.isMore) {
                             androidx.compose.runtime.key(tile.id) {
                                 CalendarMoreTile(tile.hidden.size, compact,
                                     Modifier.offset(x = (tile.leading + 1f).dp, y = hour * (tile.startMinute / 60f))
                                         .width(maxOf(4.dp, (tile.width - 1f).dp))
                                         .height(maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, hour * ((tile.endMinute - tile.startMinute) / 60f) - 1.dp))
-                                        .zIndex(order.toFloat())) { if (interactive) onMore(day) }
+                                        .zIndex(tile.z.toFloat())
+                                        .stackedTile(tile.isStacked, compact)) { if (interactive) onMore(day) }
                             }
-                            return@forEachIndexed
+                            return@forEach
                         }
-                        val entry = byId[tile.id] ?: return@forEachIndexed
+                        val entry = byId[tile.id] ?: return@forEach
                         androidx.compose.runtime.key(tile.id) {
                             val top = hour * (tile.startMinute / 60f)
                             val baseHeight = maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, hour * ((tile.endMinute - tile.startMinute) / 60f) - 1.dp)
@@ -1516,9 +1541,10 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                             val height = maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, baseHeight + extra)
                             Box(Modifier.offset(x = (tile.leading + 1f).dp + columnWidth * dayShift, y = top + hour * (minuteShift / 60f))
                                 .width(width).height(height)
-                                .zIndex(if (isLifted || isActive) 200f else order.toFloat())
+                                .zIndex(if (isLifted || isActive) 200f else if (front == entry.id) 150f else tile.z.toFloat())
                                 .graphicsLayer { if (isLifted) { scaleX = 1.04f; scaleY = 1.04f } }
                                 .shadow(if (isLifted || isActive) 8.dp else 0.dp, RoundedCornerShape(6.dp))
+                                .stackedTile(tile.isStacked && !isLifted && !isActive, compact)
                                 .then(if (movable) Modifier.pointerInput(entry.id, entry.start, entry.end) {
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = {
@@ -1556,6 +1582,8 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                                 .testTag("calendarEventBlock")) {
                                 CalendarBlock(entry, day, Modifier.fillMaxSize(), compact = compact, showsTime = showsTime) {
                                     if (active != null && active != entry.id) active = null
+                                    // Teils verdeckt: nach vorn holen und öffnen.
+                                    front = entry.id
                                     onOpen(entry)
                                 }
                                 if (isLifted) {

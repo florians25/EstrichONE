@@ -32,7 +32,7 @@ final class CalendarUITests: XCTestCase {
         return app
     }
 
-    /// Ansicht über das Menü wählen (Liste, Tag, 3 Tage, Woche, Monat).
+    /// Ansicht über das Menü wählen (Liste, Tag, 3 Tage, Monat; am iPad zusätzlich Woche).
     @MainActor
     private func choose(_ mode: String, in app: XCUIApplication) {
         app.tap("calendarModeMenu")
@@ -49,6 +49,46 @@ final class CalendarUITests: XCTestCase {
             RunLoop.current.run(until: Date.now.addingTimeInterval(0.25))
         }
         return false
+    }
+
+    /// Tag und 3 Tage scrollen senkrecht: nach oben wischen bewegt das Raster, bis die späten Stunden sichtbar sind; langes
+    /// Drücken (Anlegen) und Verschieben dürfen das Scrollen nicht blockieren.
+    @MainActor
+    private func assertScrollsToLateHours(_ mode: String, in app: XCUIApplication) {
+        choose(mode, in: app)
+        let grid = app.element("calendarTimeGrid")
+        XCTAssertTrue(grid.waitForExistence(timeout: 15))
+        // Zuerst ganz nach oben (unabhängig von der Uhrzeit beim Testlauf), dann nach unten scrollen.
+        grid.swipeDown()
+        grid.swipeDown()
+        let noon = app.staticTexts["12:00"].firstMatch
+        XCTAssertTrue(noon.waitForExistence(timeout: 5), app.debugDescription)
+        let before = noon.frame.minY
+        grid.swipeUp()
+        let deadline = Date.now.addingTimeInterval(5)
+        while noon.frame.minY > before - 80, Date.now < deadline { RunLoop.current.run(until: Date.now.addingTimeInterval(0.25)) }
+        XCTAssertLessThan(noon.frame.minY, before - 80, "Raster scrollt nicht (\(mode)): \(app.debugDescription)")
+        let late = app.staticTexts["23:00"].firstMatch
+        for _ in 0 ..< 6 where !late.isHittable { grid.swipeUp() }
+        XCTAssertTrue(app.waitUntilHittable(late, timeout: 5), "23 Uhr nicht erreicht (\(mode)): \(app.debugDescription)")
+        // Kein Entwurf und kein Detail durch das Wischen.
+        XCTAssertFalse(app.element("calendarPlaceholder").exists)
+    }
+
+    @MainActor
+    func testDayViewScrollsToLateHours() {
+        let app = launchCalendar()
+        assertScrollsToLateHours("Tag", in: app)
+        assertScrollsToLateHours("3 Tage", in: app)
+    }
+
+    @MainActor
+    func testPhoneHasNoWeekView() {
+        let app = launchCalendar()
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        app.tap("calendarModeMenu")
+        XCTAssertTrue(app.buttons["Liste"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Woche"].firstMatch.exists, app.debugDescription)
     }
 
     @MainActor

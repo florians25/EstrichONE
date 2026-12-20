@@ -1,16 +1,28 @@
 import Foundation
 
-/// Ansichten des Kalenders. Am Telefon ist die Liste die Vorgabe, auf dem Tablet die Woche; die zuletzt gewählte Ansicht
-/// bleibt gespeichert (gleiche Schlüssel auf iOS und Android).
+/// Ansichten des Kalenders. Vorgabe ist überall die Liste; die zuletzt gewählte Ansicht bleibt gespeichert (gleiche Schlüssel
+/// auf iOS und Android). Die Woche gibt es nur auf dem iPad bzw. Tablet (breite Ansicht): Am Telefon wären sieben Spalten zu
+/// schmal für lesbare Termine, eine gespeicherte Woche öffnet dort als Liste.
 public enum CalendarViewKind: String, CaseIterable, Sendable {
     case agenda, day, threeDays, week, month
 
-    /// Gespeicherte Ansicht oder die Vorgabe des Geräts. Unbekannte oder leere Werte ergeben die Vorgabe; Groß- und
-    /// Kleinschreibung spielt keine Rolle (ältere Android-Fassungen speicherten „Agenda“, „ThreeDays“ usw.).
+    /// Ansichten, die das Gerät anbietet: am Telefon ohne Woche.
+    public static func available(regular: Bool) -> [CalendarViewKind] {
+        regular ? allCases : allCases.filter { $0 != .week }
+    }
+
+    /// Ansicht, die tatsächlich gezeigt wird: am Telefon wird die Woche zur Liste (etwa nach dem Wechsel in die geteilte
+    /// Ansicht des iPad oder aus einem älteren gespeicherten Stand).
+    public func shown(regular: Bool) -> CalendarViewKind {
+        Self.available(regular: regular).contains(self) ? self : .agenda
+    }
+
+    /// Gespeicherte Ansicht oder die Liste. Unbekannte oder leere Werte ergeben die Liste; Groß- und Kleinschreibung spielt
+    /// keine Rolle (ältere Android-Fassungen speicherten „Agenda“, „ThreeDays“ usw.). Am Telefon nie die Woche.
     public static func restore(_ stored: String?, regular: Bool) -> CalendarViewKind {
         let text = (stored ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-        if let match = allCases.first(where: { $0.rawValue.lowercased() == text }) { return match }
-        return regular ? .week : .agenda
+        guard let match = allCases.first(where: { $0.rawValue.lowercased() == text }) else { return .agenda }
+        return match.shown(regular: regular)
     }
 
     /// Wert zum Speichern.

@@ -158,28 +158,28 @@ Auf iPhone und Android ist der Kalender für eine Hand gebaut; beide Apps verhal
 zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünner Balken oben).
 
 - **Kopfzeile.** Links steht der Monat; ein Tippen klappt die Monatsübersicht auf. Rechts stehen **Suche**, **Heute**
-  (das Symbol zeigt den heutigen Tag) und das Menü **Ansicht** mit **Liste**, **Tag**, **3 Tage**, **Woche** und
-  **Monat**. Darunter steht **Kalender auswählen**: ein Blatt mit allen Kalendern und ihren Farben, ein Tippen blendet
+  (das Symbol zeigt den heutigen Tag) und das Menü **Ansicht** mit **Liste**, **Tag**, **3 Tage** und **Monat**
+  (die **Woche** gibt es auf iPad und Android-Tablet, am Handy wären sieben Spalten zu schmal). Darunter steht **Kalender auswählen**: ein Blatt mit allen Kalendern und ihren Farben, ein Tippen blendet
   einen Kalender ein oder aus. Die zuletzt gewählte Ansicht bleibt beim nächsten Öffnen erhalten.
-- **Liste (Terminplan)** ist die Vorgabe auf dem Handy: links Wochentag und Tageszahl (heute im gefüllten Kreis),
+- **Liste (Terminplan)** ist die Vorgabe, beim ersten Öffnen und auch auf iPad und Tablet: links Wochentag und Tageszahl (heute im gefüllten Kreis),
   rechts jeder Termin als Karte in der Farbe seines Kalenders mit Titel, darunter Zeit und Ort. Über jeder Woche steht
   ihr Zeitraum, über jedem Monat sein Name; Tage ohne Termine sind zu einer Zeile zusammengefasst. Die Liste lässt sich
   in beide Richtungen endlos scrollen.
-- **Tag**, **3 Tage** und **Woche** zeigen das Zeitraster mit einer roten Linie für jetzt. Gleichzeitige Termine stehen
-  in Spalten nebeneinander, jede breit genug für einen Titel. Wird es dafür zu eng, fasst eine graue Kachel die übrigen
-  zusammen, etwa **+3 Termine**; ein Tippen darauf zeigt alle Termine des Tages. Jeder Termin trägt seinen Titel,
-  umbrochen an Wortgrenzen; ist er zu lang, steht der Kurztitel da. Auch kurze Termine sind mindestens eine Zeile hoch.
-  In der Woche auf dem Handy steht keine Uhrzeit im Termin. Dort stehen zwei gleichzeitige Termine schmal
-  nebeneinander, der Titel in kleiner Schrift über mehrere Zeilen, notfalls in Wortstücken (etwa „Rü“, „ck“, „ruf“);
-  erst ab dem dritten gleichzeitigen Termin fasst rechts eine schmale graue Kachel den Rest zusammen, etwa **+3**.
-  Mit zwei Fingern ändern Sie die Stundenhöhe, sie bleibt
-  gespeichert. Ganztägige Einträge stehen oben in einer Leiste; bei vielen Einträgen klappt der Pfeil links sie auf.
+- **Tag** und **3 Tage** zeigen das Zeitraster mit einer roten Linie für jetzt. Mit einem Finger scrollen Sie senkrecht
+  durch den ganzen Tag bis Mitternacht, auch wenn der Finger auf einem Termin aufsetzt; erst langes Drücken legt an
+  bzw. verschiebt. Gleichzeitige Termine liegen überlappend wie in gängigen Kalendern: Ein später beginnender Termin
+  liegt leicht eingerückt über dem früheren, mit hellem Rand und Schatten, und der frühere behält oben seinen Titel.
+  Termine, die fast zur selben Zeit beginnen, stehen nebeneinander. Wird es dafür zu eng, fasst eine graue Kachel die
+  übrigen zusammen, etwa **+3 Termine**; ein Tippen darauf zeigt alle Termine des Tages. Ein Tippen auf einen teils
+  verdeckten Termin holt ihn nach vorn und öffnet ihn. Jeder Termin trägt seinen Titel, umbrochen an Wortgrenzen; ist er
+  zu lang, steht der Kurztitel da. Auch kurze Termine sind mindestens eine Zeile hoch. Mit zwei Fingern ändern Sie die
+  Stundenhöhe, sie bleibt gespeichert. Ganztägige Einträge stehen oben in einer Leiste; bei vielen Einträgen klappt der Pfeil links sie auf.
 - **Anlegen im Raster.** Ein Tippen in freie Zeit setzt einen Entwurf auf die Viertelstunde; langes Drücken und Ziehen
   zeichnet ihn gleich in der gewünschten Länge. Den Entwurf verschieben Sie mit dem Finger (auch auf einen anderen Tag),
   der Griff unten ändert die Länge, jeweils in 15-Minuten-Schritten mit spürbarer Rückmeldung. Darunter erscheint das
   kurze Anlegen mit Titel, Zeit und Kalender.
 - **Verschieben.** Langes Drücken auf einen Termin hebt ihn an; ziehen Sie ihn auf eine andere Zeit oder in der Woche
-  auf einen anderen Tag. Danach ändert der Griff unten die Dauer. **Rückgängig** steht einige Sekunden unten bereit.
+  auf einen anderen Tag des Zeitraums. Danach ändert der Griff unten die Dauer. **Rückgängig** steht einige Sekunden unten bereit.
 - **Monat** zeigt so viele Wochen, wie der Monat braucht, und je Tag die Termine als kleine farbige Zeilen mit Titel,
   bei mehr Terminen **+1**, **+2** usw. Ein Tippen wählt den Tag und zeigt seine Termine unter dem Monat, ein zweites
   Tippen öffnet den Tag.
@@ -192,7 +192,7 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   **Jährlich** und **Benutzerdefiniert**. Benutzerdefiniert klappt darunter auf: **Wiederholen alle** n Tage, Wochen,
   Monate oder Jahre, bei Wochen die **Wochentage**, dann **Endet** nie, am gewählten letzten Tag oder nach einer
   Anzahl von Terminen. Darunter steht die Wiederholung als Satz, etwa „Wöchentlich am Mittwoch, bis 28.04.2027.“
-- Ein Tippen auf einen Termin öffnet ihn als Blatt mit Zeit, bei Serien direkt darunter die Wiederholung (z. B.
+- Ein Tippen auf einen Termin öffnet ihn sofort als ganzes Blatt (auch Einsätze und Abwesenheiten) mit Zeit, bei Serien direkt darunter die Wiederholung (z. B.
   „Werktags (Mo bis Fr)“), Ort mit **Route**, Bauakte, Teilnehmern, Notiz und Anhängen; von dort bearbeiten oder
   löschen Sie ihn. Bei einem Serientermin fragt die App, was gelten soll: **Nur diesen Termin**, **Diesen und alle
   folgenden** oder **Alle Termine der Serie**. Ändern Sie die ganze Serie aus einem späteren Termin heraus, behält sie
@@ -202,11 +202,20 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   hat (ab Werk aus). Dann steht im Termin **Ihre Antwort** mit Zusagen, Vielleicht und Absagen, und offene Einladungen
   erscheinen im Kalender umrandet.
 
-![Woche](bilder/iphone-kalender-woche.jpg "Woche: jeder Termin mit Titel, gleichzeitige schmal nebeneinander in Wortstücken, der Rest in einer schmalen Kachel wie +3")
+![Tag gescrollt](bilder/iphone-kalender-tag-gescrollt.jpg "Tag: bis in die späten Stunden gescrollt, überlappende Termine mit Titel")
 ![Monat](bilder/iphone-kalender-monat.jpg "Monat: Titel je Tag, darunter die Termine des gewählten Tages")
 ![Entwurf](bilder/iphone-kalender-platzhalter.jpg "Neuer Termin: Entwurf im Raster, darunter das kurze Anlegen")
 ![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit mit Wiederholung darunter, Ort mit Route, Bauakte, Teilnehmer und Notiz")
 ![Wiederholen](bilder/iphone-kalender-neu-benutzerdefiniert.jpg "Neuer Termin: Wiederholen direkt unter Beginn und Ende, Benutzerdefiniert mit Zusammenfassung")
+
+### Kalender auf dem iPad und Android-Tablet
+
+![Woche auf dem iPad](bilder/ipad-kalender-woche.jpg "iPad: Woche mit überlappenden Terminen, spätere eingerückt darüber, jede Kachel mit Titel")
+
+Auf dem iPad und dem Android-Tablet steht links eine Seitenleiste mit kleinem Monat und den Kalendern. Zusätzlich zu
+Liste, Tag, 3 Tage und Monat gibt es die **Woche**. Gleichzeitige Termine überlappen dort wie in Tag und 3 Tage: der
+spätere eingerückt darüber, jede Kachel mit lesbarem Titel. Ein Tippen auf eine teils verdeckte Kachel holt sie nach
+vorn und öffnet den Termin. Wird die App schmal (geteilte Ansicht), zeigt sie statt der Woche die Liste.
 
 ## Kalender: Einsatz planen und verschieben
 

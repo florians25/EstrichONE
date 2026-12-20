@@ -16,15 +16,30 @@ class CalendarPhoneTests {
     private val day = LocalDate.parse("2026-12-18")
 
     @Test
-    fun `Zuletzt gewählte Ansicht, sonst Liste am Telefon und Woche am Tablet`() {
+    fun `Zuletzt gewählte Ansicht, sonst überall die Liste, am Telefon nie die Woche`() {
         assertEquals(CalendarViewKind.Month, CalendarViewKind.restore("month", regular = false))
         assertEquals(CalendarViewKind.ThreeDays, CalendarViewKind.restore("threeDays", regular = true))
         assertEquals(CalendarViewKind.ThreeDays, CalendarViewKind.restore("ThreeDays", regular = false))
         assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore("Agenda", regular = true))
         assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore(null, regular = false))
-        assertEquals(CalendarViewKind.Week, CalendarViewKind.restore("", regular = true))
+        assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore(null, regular = true))
+        assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore("", regular = true))
         assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore("unbekannt", regular = false))
-        CalendarViewKind.entries.forEach { assertEquals(it, CalendarViewKind.restore(it.stored, regular = false)) }
+        // Gespeicherte Woche: auf dem Tablet weiter die Woche, am Telefon die Liste.
+        assertEquals(CalendarViewKind.Week, CalendarViewKind.restore("week", regular = true))
+        assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore("week", regular = false))
+        assertEquals(CalendarViewKind.Agenda, CalendarViewKind.restore("Week", regular = false))
+        CalendarViewKind.entries.filter { it != CalendarViewKind.Week }.forEach { assertEquals(it, CalendarViewKind.restore(it.stored, regular = false)) }
+        CalendarViewKind.entries.forEach { assertEquals(it, CalendarViewKind.restore(it.stored, regular = true)) }
+    }
+
+    @Test
+    fun `Ansichten je Gerät, Telefon ohne Woche`() {
+        assertEquals(listOf(CalendarViewKind.Agenda, CalendarViewKind.Day, CalendarViewKind.ThreeDays, CalendarViewKind.Month),
+            CalendarViewKind.available(regular = false))
+        assertEquals(CalendarViewKind.entries.toList(), CalendarViewKind.available(regular = true))
+        assertEquals(CalendarViewKind.Agenda, CalendarViewKind.Week.shown(regular = false))
+        assertEquals(CalendarViewKind.Week, CalendarViewKind.Week.shown(regular = true))
     }
 
     @Test
