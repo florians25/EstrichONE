@@ -39,7 +39,7 @@ public static class PdfFormLetter
     public static readonly Color Text = PdfReport.Text;
 
     public static (Document Document, Section Section) Create(string title, string? documentTitle, PdfCompany company, IReadOnlyList<string> recipient,
-        string? recipientContact, IReadOnlyList<(string Label, string? Value)> info, string subject, string? project = null)
+        string? recipientContact, IReadOnlyList<(string Label, string? Value)> info, string subject, string? project = null, string? barcode = null)
     {
         PdfReport.EnsureFonts();
         var (document, section) = PdfReport.Create(title, title, company);
@@ -81,7 +81,12 @@ public static class PdfFormLetter
         var subjectLine = section.AddParagraph(subject);
         PdfReport.Subject(subjectLine);
         subjectLine.Format.SpaceBefore = 0;
-        if (!string.IsNullOrWhiteSpace(project))
+        var code = company.ShowBarcodes && !string.IsNullOrWhiteSpace(barcode) ? barcode.Trim() : null;
+        if (code is not null && PdfBarcode.Width(code, usable * 10) is { } codeWidth)
+        {
+            ProjectWithBarcode(section, subjectLine, project?.Trim(), code, usable, (codeWidth / 10) + 0.05);
+        }
+        else if (!string.IsNullOrWhiteSpace(project))
         {
             Project(section, subjectLine, project.Trim(), usable);
         }
@@ -107,6 +112,42 @@ public static class PdfFormLetter
         text.Format.Font.Bold = true;
         text.Format.SpaceAfter = Unit.FromMillimeter(5);
         text.Format.KeepWithNext = true;
+    }
+
+    /// <summary>
+    /// Bauvorhaben unter dem Betreff wie <see cref="Project"/>, rechts daneben der Strichcode (<see cref="PdfBarcode"/>, z. B. Bestell- oder
+    /// Bauvorhaben-Nr.); die Bezeichnung bricht vor dem Code um. Ohne Bauvorhaben steht der Code allein rechts unter dem Betreff.
+    /// </summary>
+    private static void ProjectWithBarcode(Section section, Paragraph subjectLine, string? project, string code, double usableCm, double codeCm)
+    {
+        subjectLine.Format.SpaceAfter = Unit.FromPoint(3);
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.Rows.LeftIndent = 0;
+        table.LeftPadding = 0;
+        table.RightPadding = 0;
+        table.TopPadding = 0;
+        table.BottomPadding = 0;
+        var textCm = usableCm - codeCm;
+        table.AddColumn(Unit.FromCentimeter(textCm));
+        table.AddColumn(Unit.FromCentimeter(codeCm));
+        var row = table.AddRow();
+        row.VerticalAlignment = VerticalAlignment.Top;
+        row.BottomPadding = Unit.FromMillimeter(4);
+        row.KeepWith = 0;
+        if (!string.IsNullOrWhiteSpace(project))
+        {
+            var caption = row.Cells[0].AddParagraph("Bauvorhaben");
+            caption.Format.Font.Size = 8;
+            caption.Format.Font.Bold = true;
+            caption.Format.SpaceAfter = Unit.FromPoint(1);
+            var text = row.Cells[0].AddParagraph(PdfReport.Breakable(project, (textCm - 0.4) * 9.5 / PdfErp.ProjectSize));
+            text.Format.Font.Size = PdfErp.ProjectSize;
+            text.Format.Font.Bold = true;
+            text.Format.RightIndent = Unit.FromCentimeter(0.4);
+        }
+
+        PdfBarcode.AddTo(row.Cells[1], code, codeCm);
     }
 
     /// <summary>Briefkopf links: Firmenname fett, darunter Anschrift und Telefon (ohne Logo, E-Mail und Website).</summary>

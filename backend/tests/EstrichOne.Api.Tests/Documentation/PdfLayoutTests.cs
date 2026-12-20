@@ -58,6 +58,60 @@ public sealed class PdfLayoutTests
     }
 
     [Fact]
+    public void ErpHead_ShowsTheProjectNumberAsBarcode_RightInTheProjectRow_WithQuietZones_AndTheTextWrapsBeforeIt()
+    {
+        const string title = "Neubau Wohnanlage Beispielpark mit Tiefgarage, Haus A bis D, zweiter Bauabschnitt einschließlich Außenanlagen und Nebengebäuden";
+        byte[] Render(PdfCompany company, string? barcode)
+        {
+            var (document, section) = PdfErp.Create("Bauakte", "Test", company);
+            PdfErp.Head(section, company, "Bauakte", [new("Erstellt am", "19.12.2026, 08:00")], [new("Datum", "19.12.2026")],
+                project: new("2026-041", title, "Angelegt am 02.12.2026 von Max Beispiel"), barcode: barcode);
+            section.AddParagraph("Inhalt");
+            return PdfReport.Render(document);
+        }
+
+        var pdf = Render(Company, "2026-041");
+        Support.PdfText.Of(pdf, "erp-kopf-strichcode");
+        using var doc = PdfDocument.Open(pdf);
+        var page = doc.GetPage(1);
+        var code = Support.BarcodeReader.Read(page).ShouldHaveSingleItem();
+        code.Value.ShouldBe("2026-041");
+        // Maße: Modul mindestens 0,33 mm, Striche mindestens 12 mm hoch, Gesamtbreite mit Ruhezonen 40 bis 55 mm.
+        code.ModuleMm.ShouldBeGreaterThanOrEqualTo(0.33 - 0.005);
+        code.HeightMm.ShouldBeGreaterThanOrEqualTo(12 - 0.05);
+        var total = (code.Bars.Width / Support.BarcodeReader.Mm) + (2 * Code128.QuietZone * code.ModuleMm);
+        total.ShouldBeInRange(40, 55);
+
+        // Rechtsbündig in der Bauvorhaben-Zeile: unter dem Titel, rechte Ruhezone vor dem Rahmen, kein Text in den Ruhezonen.
+        var quiet = Code128.QuietZone * code.ModuleMm * Support.BarcodeReader.Mm;
+        var frame = page.Width - (PdfErp.Margin / 2.54 * 72);
+        (code.Bars.Right + quiet).ShouldBeLessThanOrEqualTo(frame);
+        (frame - code.Bars.Right).ShouldBeLessThan(quiet + (3 * Support.BarcodeReader.Mm));
+        var words = page.GetWords().ToList();
+        var heading = words.First(w => w.Text == "Bauakte" && w.Letters[0].PointSize > 12);
+        code.Bars.Top.ShouldBeLessThan(heading.BoundingBox.Bottom);
+        var number = words.First(w => w.Text == "2026-041" && w.Letters[0].PointSize > 12);
+        code.Bars.Top.ShouldBeGreaterThan(number.BoundingBox.Bottom - 20);
+        var zone = new UglyToad.PdfPig.Core.PdfRectangle(code.Bars.Left - quiet, code.Bars.Bottom, code.Bars.Right + quiet, code.Bars.Top);
+        words.Where(w => w.BoundingBox.Left < zone.Right && w.BoundingBox.Right > zone.Left && w.BoundingBox.Bottom < zone.Top && w.BoundingBox.Top > zone.Bottom)
+            .ShouldBeEmpty();
+        // Die lange Bezeichnung bricht vor dem Code um und bleibt vollständig; der Klartext steht unter den Strichen.
+        words.Where(w => Math.Abs(w.Letters[0].PointSize - PdfErp.ProjectSize) < 0.3).ShouldAllBe(w => w.BoundingBox.Right < zone.Left);
+        string.Join(' ', words.Select(w => w.Text)).Replace("\u00AD", "", StringComparison.Ordinal).ShouldContain("Nebengebäuden");
+        var label = words.Last(w => w.Text == "2026-041");
+        label.Letters[0].PointSize.ShouldBe(PdfBarcode.TextSize, 0.5);
+        label.BoundingBox.Top.ShouldBeLessThan(code.Bars.Bottom);
+        ((label.BoundingBox.Left + label.BoundingBox.Right) / 2).ShouldBe((code.Bars.Left + code.Bars.Right) / 2, 2);
+
+        // Ohne Nummer oder mit ausgeschalteten Strichcodes (Firmendaten) kein Code.
+        foreach (var plain in new[] { Render(Company, null), Render(Company with { ShowBarcodes = false }, "2026-041") })
+        {
+            using var none = PdfDocument.Open(plain);
+            Support.BarcodeReader.Read(none.GetPage(1)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
     public void Report_UsesOrderStyle_HeaderFooterPageNumbers_AndKeepsLongWordsInsideTheTable()
     {
         var (document, section) = PdfReport.Create("Beispielliste", "Test", Company);

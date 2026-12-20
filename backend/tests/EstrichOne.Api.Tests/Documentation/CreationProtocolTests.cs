@@ -260,7 +260,8 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         // „Angelegt am … von …“, durchgehend Liberation Sans.
         text.ShouldContain("Anlageprotokoll Seite 1 von");
         text.ShouldContain("EFH Beispiel, Neubau mit Garage Angelegt am ");
-        text.ShouldContain(" von Max Huber Angaben, die bei der Anlage der Bauakte erfasst wurden.");
+        // Rechts in der Bauvorhaben-Zeile der Strichcode mit der Bauvorhaben-Nr. (Klartext darunter).
+        text.ShouldMatch(@" von Max Huber (\S+ )?Angaben, die bei der Anlage der Bauakte erfasst wurden\.");
         document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal));
     }
 

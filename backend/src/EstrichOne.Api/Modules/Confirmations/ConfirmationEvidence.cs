@@ -30,7 +30,7 @@ internal static class ConfirmationEvidence
         [new("Dokument", request.DocumentName)],
         [new("Ergebnis", confirmed ? "Bestätigt" : "Abgelehnt", Highlight: true)],
         [new("Verfahren", "Einfache elektronische Signatur per E-Mail-Link")],
-        project: info is null ? new(null, "unbekannt") : new(info.Number ?? "ohne Nummer", info.Title));
+        project: info is null ? new(null, "unbekannt") : new(info.Number ?? "ohne Nummer", info.Title), barcode: info?.Number);
         var sheet = new PdfErpSheet(section);
 
         sheet.Block("Bestätigtes Dokument");

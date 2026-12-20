@@ -301,7 +301,7 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer (ab Werk **Systemeinstellung folgen** mit Quartz hell oder dunkel; Horizon und alle übrigen Themes wählbar, eigene Auswahl der Benutzer bleibt erhalten), Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
-| **PDF-Layout** | Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
+| **PDF-Layout** | Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Absenderzeile über der Anschrift (ein), Strichcode auf Formularen (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
@@ -337,6 +337,17 @@ Zusatz- und Vermerkzone von 17,7 mm mit der Absenderzeile, darunter 27,3 mm für
 125 mm auf Höhe des Anschriftfelds mit „Seite x von y“, Betreff ab 98,46 mm, Falzmarken bei 105 und 210 mm, Lochmarke bei
 148,5 mm, linker Rand 25 mm, rechter Rand 20 mm. Im Fensterbereich steht nur die Anschrift. Folgeseiten haben kein
 Anschriftfeld, sondern einen kompakten Kopf mit Belegtitel und Seitenzahl.
+
+**Strichcode auf Formularen.** Formulare mit Bauvorhaben tragen die Bauvorhaben-Nr. zusätzlich als Strichcode (Code 128),
+damit Lager und Büro sie mit einem handelsüblichen Handscanner erfassen können: Bauakte-PDF, Erstbegehungs-, Anlage-,
+Abnahme- und Behinderungsprotokoll, Bautagebuch-Bericht, Bestätigungsnachweis und Schreiben an Kunden. Er steht rechts in
+der Bauvorhaben-Zeile, die Bezeichnung bricht vorher um; in der Materialliste rechts im Kopf unter dem Datum, in der
+Kommissionierliste je Bauakte neben dem Liefertermin. Die Bestellung trägt die Bestell-Nr. rechts neben dem Bauvorhaben
+unter dem Betreff; Anschriftfeld und Informationsblock bleiben unverändert. Der Code ist als Vektorgrafik gezeichnet und
+druckt in jeder Auflösung scharf: Modulbreite 0,375 mm (mindestens 0,33 mm), Strichhöhe 12 mm, Ruhezone links und rechts
+je 10 Module, darunter die Nummer in Klarschrift. Für eine Nummer wie „2026-041“ ist er knapp 50 mm breit. Ohne Nummer
+entfällt der Code. Abschalten lässt er sich unter **Systemeinstellungen > PDF-Layout > Briefbogen** mit **Strichcode auf
+Formularen**.
 
 ### Status und Statuswechsel
 

@@ -101,7 +101,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
                 .Append(site?.SiteNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Cast<string>().ToList();
             return new PickingBlock($"{number} {title}".Trim(), string.IsNullOrEmpty(address) ? null : address,
                 delivery is { } day ? PdfReport.Date(day) : null, string.IsNullOrEmpty(contact) ? null : contact,
-                notes.Count == 0 ? null : string.Join("\n", notes), items, Delivery(conditions.GetValueOrDefault(group.Key)));
+                notes.Count == 0 ? null : string.Join("\n", notes), items, Delivery(conditions.GetValueOrDefault(group.Key)), site?.Number ?? group.First().BauakteNumber);
         }).ToList();
 
         var selection = new List<string> { Selection(status) };
@@ -187,7 +187,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         var conditions = await siteConditions.GetAsync([akte.Id], cancellationToken);
         return new MaterialListSheet(company, project, null, null, today, createdBy, items, delivery is { } day ? PdfReport.Date(day) : null,
             address.Length == 0 ? null : address, contact.Length == 0 ? null : contact, notes.Count == 0 ? null : string.Join("\n", notes),
-            Delivery(conditions.GetValueOrDefault(akte.Id)));
+            Delivery(conditions.GetValueOrDefault(akte.Id)), akte.Number);
     }
 
     /// <summary>Stand der Auswahl wie in der Disposition: ohne Angabe die offenen (angeforderten) Positionen.</summary>

@@ -18,9 +18,10 @@ internal sealed record MaterialListItem(string Description, string? Detail, stri
 /// <param name="Section">Gewerk oder Abschnitt.</param>
 /// <param name="Notes">Hinweise (Zufahrt, Kran, Lagerplatz), mehrzeilig.</param>
 /// <param name="Conditions">Baustellenbedingungen für die Anlieferung (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</param>
+/// <param name="ProjectNumber">Bauvorhaben-Nr. für den Strichcode im Belegkopf (ohne Nummer kein Strichcode).</param>
 internal sealed record MaterialListSheet(
     PdfCompany Company, string? Project, string? ListNumber, string? Section, string? Date, string? CreatedBy, IReadOnlyList<MaterialListItem> Items,
-    string? DeliveryDate, string? DeliveryAddress, string? SiteContact, string? Notes, string? Conditions = null);
+    string? DeliveryDate, string? DeliveryAddress, string? SiteContact, string? Notes, string? Conditions = null, string? ProjectNumber = null);
 
 /// <summary>
 /// Materialliste als Formular (A4 hoch, ERP-Formularstil, Liberation Sans): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, darunter
@@ -68,7 +69,7 @@ internal static class MaterialListForm
     private static Document Build(MaterialListSheet sheet, int blankRows)
     {
         var (document, section) = MaterialForm.Create("Materialliste", Subtitle, sheet.Company, sheet.Project);
-        MaterialForm.Head(section, sheet.Company, Title, Subtitle, [new("Datum", sheet.Date, Highlight: true)]);
+        MaterialForm.Head(section, sheet.Company, Title, Subtitle, [new("Datum", sheet.Date, Highlight: true)], sheet.ProjectNumber);
         MaterialForm.Fields(section,
         [
             ("BETRIEB", sheet.Company.Name), (MaterialForm.ProjectLabel, sheet.Project), ("LISTEN-NR.", sheet.ListNumber),

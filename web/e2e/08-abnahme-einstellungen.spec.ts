@@ -120,6 +120,24 @@ test('Systemeinstellungen: Bereich links wählen zeigt und markiert genau diesen
   await expect(material()).toHaveAttribute('aria-checked', 'true');
 });
 
+test('PDF-Layout: Strichcode auf Formularen ist ab Werk an, lässt sich ausschalten und wieder einschalten', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await settings(page, 'pdf');
+  const barcodes = () => page.getByRole('switch', { name: 'Strichcode auf Formularen' });
+  await expect(barcodes()).toHaveAttribute('aria-checked', 'true');
+  await barcodes().click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(toast(page)).toContainText('Einstellungen gespeichert');
+  const stored = await apiCall<{ settings: { pdf: { showBarcodes?: boolean } } }>(page, 'GET', '/api/v1/settings');
+  expect(stored.json.settings.pdf.showBarcodes).toBe(false);
+  await page.reload();
+  await expect(barcodes()).toHaveAttribute('aria-checked', 'false');
+  await barcodes().click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(toast(page)).toContainText('Einstellungen gespeichert');
+  expect((await apiCall<{ settings: { pdf: { showBarcodes?: boolean } } }>(page, 'GET', '/api/v1/settings')).json.settings.pdf.showBarcodes).toBe(true);
+});
+
 test('Abnahmeprotokoll: Freigabe per Link durch den Kunden, PDF unter „Abnahmen“', async ({ page, browser }) => {
   await signIn(page, 'admin', adminPassword);
   await openAkte(page);

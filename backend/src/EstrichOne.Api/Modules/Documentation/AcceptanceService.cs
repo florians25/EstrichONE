@@ -181,7 +181,7 @@ public sealed class AcceptanceService(
         [
             new("Abnahme am", blankForm ? "__________________" : PdfReport.DateTime(p.PerformedAt), Highlight: true),
         ],
-        [new("Auftraggeber", info.Customer?.Name)], project: new(info.Number ?? "ohne Nummer", info.Title));
+        [new("Auftraggeber", info.Customer?.Name)], project: new(info.Number ?? "ohne Nummer", info.Title), barcode: info.Number);
 
         PdfErp.Fields(section, "Angaben zur Abnahme",
         [

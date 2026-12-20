@@ -42,7 +42,7 @@ export interface SystemSettings {
 	pdf: {
 		showCompanyLogo: boolean; showEstrichOneLogo: boolean; accentColor: string; footerText: string | null; photosPerRow: number;
 		/** Briefbogen: Absenderzeile, Fußzeilenspalten Kontakt, Steuerdaten und Bankverbindung (leer: Spalte entfällt). */
-		showSenderLine?: boolean; fax?: string | null; vatId?: string | null; taxNumber?: string | null;
+		showSenderLine?: boolean; showBarcodes?: boolean; fax?: string | null; vatId?: string | null; taxNumber?: string | null;
 		registerCourt?: string | null; registerNumber?: string | null; managingDirectors?: string | null;
 		bankName?: string | null; iban?: string | null; bic?: string | null;
 	};

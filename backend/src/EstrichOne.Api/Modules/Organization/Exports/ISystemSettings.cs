@@ -849,6 +849,9 @@ public sealed record PdfSettings
     /// <summary>Absenderzeile über der Anschrift in Briefen und Bestellungen (Rücksendeangabe).</summary>
     public bool ShowSenderLine { get; init; } = true;
 
+    /// <summary>Strichcode mit Bauvorhaben- oder Bestellnummer auf Formularen (Code 128, zum Scannen im Lager und im Büro).</summary>
+    public bool ShowBarcodes { get; init; } = true;
+
     /// <summary>Faxnummer für die Spalte „Kontakt“ der Fußzeile.</summary>
     public string? Fax { get; init; }
 
