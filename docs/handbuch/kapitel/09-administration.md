@@ -147,12 +147,23 @@ Einträge:
 | **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
 | **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch, Kurzfragen im Tagesbericht und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
+| **Planung** | **Interne Planbereiche** wie VERW (Verwaltung), Lager, Werkstatt oder Schulung |
 | **Stammdaten in anderen Bereichen** | Verweise auf Materialstamm, Lieferanten, Artikel, Kolonnen, Geräte, Status der Bauakte und Module |
 
 Das Suchfeld durchsucht alle Stammdaten, auch die Einträge der Listen: „Zement“ findet die Liste **Estricharten**, in der
 die Treffer dann gleich hervorgehoben sind. Ein Klick öffnet die Liste rechts daneben; mit der Vollbild-Schaltfläche
 nutzen Sie die ganze Breite, das Kreuz schließt sie wieder. Die Adresse merkt sich die gewählte Liste (z. B.
 `/verwaltung/stammdaten?bereich=liste-screedType`), Lesezeichen und Links führen direkt dorthin.
+
+**Interne Planbereiche.** Damit planen Sie Zeit, die nicht auf einer Baustelle anfällt, zum Beispiel Bürozeit,
+Lager oder Schulung. Jeder Bereich hat einen **Code** (höchstens sechs Zeichen, etwa VERW), einen **Namen**, eine
+**Farbe**, die Kennzeichnung **Aktiv** und eine Reihenfolge. **VERW Verwaltung** ist von Anfang an angelegt, weitere
+Bereiche legen Sie mit **Bereich anlegen** an. Die Änderungen gelten sofort und brauchen das Recht
+`settings.manage`. Löschen lässt sich ein Bereich erst nach dem Deaktivieren und nur, solange niemand auf ihn eingeplant ist; inaktive Bereiche stehen
+nicht mehr zur Auswahl, bestehende Einplanungen bleiben sichtbar. Wie Personen auf einen Bereich geplant werden,
+beschreibt Kapitel 5 („Interne Bereiche“).
+
+![Interne Planbereiche](bilder/stammdaten-bereiche.png "Stammdaten: Interne Planbereiche mit Code, Name, Farbe und Aktiv")
 
 **Bearbeiten direkt in der Tabelle.** Bezeichnung und Kurzform ändern Sie direkt in der Zeile, **Eintrag hinzufügen**
 hängt eine neue Zeile an. Die Reihenfolge ändern Sie mit den Pfeilen oder indem Sie eine Zeile an die neue Stelle
@@ -282,6 +293,31 @@ höchstens 1,4 cm hoch. Ohne Firmenlogo steht dort Ihr Firmenname als Text. Ein 
 nächsten Ausdruck. **Entfernen** nimmt es wieder heraus. Änderungen übernehmen Sie mit **Speichern** oben
 rechts.
 
+### Lager {#lager}
+
+Das Lager kann an einem anderen Ort liegen als der Firmensitz. Unter **Firma** → **Lager** legen Sie fest, wo
+kommissioniert, abgeholt und angeliefert wird:
+
+- **Anschrift wie Firmensitz** (Standard): Das Lager liegt an der Firmenanschrift oben. So arbeiten bestehende
+  Installationen unverändert weiter.
+- Ausgeschaltet geben Sie die eigene Anschrift des Lagers an (**Straße**, **PLZ**, **Ort**).
+- **Bezeichnung** (leer: „Lager“), **Telefon** (leer und wie Firmensitz: Telefon der Firma), **Ansprechpartner** und
+  **Öffnungs- und Ladezeiten**, z. B. „Mo bis Fr 6:30 bis 16:00 Uhr“.
+- **Standort**: Koordinaten des Lagers. **Standort ermitteln** fragt denselben Kartendienst wie bei den Baustellen
+  (Darstellung und Karte). Fehlt der Standort oder ändert sich die Anschrift, wird er nach dem Speichern im Hintergrund
+  ermittelt.
+
+![Lager in den Systemeinstellungen](bilder/stammdaten-lager.png "Bereich Firma, Lager mit eigener Anschrift, Ladezeiten und Standort")
+
+| Wo | Was gilt |
+|---|---|
+| Briefkopf, Fußzeile, Absenderzeile, Impressum, Rechtliches | Firmensitz |
+| Kommissionierliste (Kopf **Lager**) | Lager |
+| Bestellung mit **Liefern an: Lager** (Lieferadresse, Warenannahme, Ansprechpartner) | Lager |
+| Baustellenkarte und Karte der Tageseinteilung im Cockpit (Ausgangspunkt als Quadrat) | Lager, sofern der Standort bekannt ist |
+
+Routen in den Apps beginnen weiter am aktuellen Standort des Geräts.
+
 ## Systemeinstellungen {#systemeinstellungen}
 
 Die **Systemeinstellungen** gelten für alle Benutzer. Links stehen die Bereiche in vier Gruppen (Firma & Auftritt,
@@ -342,7 +378,7 @@ Anschriftfeld, sondern einen kompakten Kopf mit Belegtitel und Seitenzahl.
 damit Lager und Büro sie mit einem handelsüblichen Handscanner erfassen können: Bauakte-PDF, Erstbegehungs-, Anlage-,
 Abnahme- und Behinderungsprotokoll, Bautagebuch-Bericht, Bestätigungsnachweis und Schreiben an Kunden. Er steht rechts in
 der Bauvorhaben-Zeile, die Bezeichnung bricht vorher um; in der Materialliste rechts im Kopf unter dem Datum, in der
-Kommissionierliste je Bauakte neben dem Liefertermin. Die Bestellung trägt die Bestell-Nr. rechts neben dem Bauvorhaben
+Kommissionierliste je Bauvorhaben rechts im Blockkopf. Die Bestellung trägt die Bestell-Nr. rechts neben dem Bauvorhaben
 unter dem Betreff; Anschriftfeld und Informationsblock bleiben unverändert. Der Code ist als Vektorgrafik gezeichnet und
 druckt in jeder Auflösung scharf: Modulbreite 0,375 mm (mindestens 0,33 mm), Strichhöhe 12 mm, Ruhezone links und rechts
 je 10 Module, darunter die Nummer in Klarschrift. Für eine Nummer wie „2026-041“ ist er knapp 50 mm breit. Ohne Nummer
@@ -377,7 +413,7 @@ Ist Lexware Office mit **Artikel** (Artikelabgleich) oder **Verkauf** eingeschal
 Katalog für Angebote und Rechnungen. Der Eintrag **Materialstamm** verschwindet dann aus Navigation, Startseite und Suche
 (im Desktop zeigt das Menüband **Artikel und Leistungen**). Die Materialien bleiben erhalten; Bestellungen und das Material
 der Bauakte lesen und wählen sie weiter. Unter **Module** blendet **Materialstamm trotz Lexware Office zeigen** den Eintrag
-wieder ein (nach dem Speichern).
+wieder ein (nach dem Speichern). Die Anschrift des Lagers pflegen Sie unter **Firma** → **Lager** (siehe oben).
 
 ### Kalender: Einladungen und Zusagen
 

@@ -36,6 +36,49 @@ Vertrag: `contracts/openapi/` (Operation-IDs in Klammern).
 Bestehend und weiter gültig: `PUT /assignments/{id}` (anlegen/ändern), `POST /assignments/{id}/move`,
 `DELETE /assignments/{id}`, `GET/POST /dispatch/{day}` („Wer fährt wohin“ nach Baustellen, Ziehen von Personen/Fahrzeugen).
 
+### Interne Bereiche (VERW, LAGER, SCHULUNG)
+
+Interne Planbereiche sind Stammdaten je Mandant (`internal_areas`: `code` bis 6 Zeichen, Großbuchstaben und Ziffern,
+eindeutig; `name`, `color`, `isActive`, `sortOrder`). Ab Werk legt die Migration **VERW Verwaltung** an
+(`01a20000-0000-7000-8000-000000000001`). Einplanungen darauf liegen getrennt von den Einsätzen in
+`internal_assignments` (ein Eintrag je Bereich, Tag und Zeit mit `userIds[]`), damit ältere App-Versionen, die eine
+Bauakte je Einsatz erwarten, unverändert weiterlaufen.
+
+| Methode | Pfad | Recht | Zweck |
+|---|---|---|---|
+| GET | `/areas?all=` (`ListInternalAreas`) | `planning.read` | aktive Bereiche (mit `all=true` auch inaktive), sortiert |
+| PUT | `/areas/{id}` (`SaveInternalArea`) | `settings.manage` | anlegen oder ändern `{ code, name, color?, isActive, sortOrder }`; 409 `AREA_CODE_TAKEN` |
+| DELETE | `/areas/{id}` | `settings.manage` | 204; 409 `AREA_IN_USE`, solange Einplanungen bestehen (dann deaktivieren) |
+| GET | `/internal?from&to` | `planning.read` | Einplanungen im Zeitraum (≤ 62 Tage) |
+| POST | `/internal` (`PlanInternal`) | `planning.manage` | `{ areaId, userIds[], days[], startTime?, endTime?, notes?, dryRun, ids? }`: je Tag ein Eintrag, gleicher Bereich und gleiche Zeit werden ergänzt; Antwort `{ items[], warnings[], dryRun }`; 404 `AREA_NOT_FOUND` |
+| PUT | `/internal/{id}` (`SaveInternalAssignment`) | `planning.manage` | Eintrag anlegen oder ersetzen `{ areaId, day, startTime, endTime, userIds, notes }` (Person herausnehmen, Rückgängig) |
+| DELETE | `/internal/{id}` (`DeleteInternalAssignment`) | `planning.manage` | 204 |
+
+`InternalAssignmentView`: `id`, `areaId`, `areaCode`, `areaName`, `areaColor`, `day`, `startTime`/`endTime` (leer =
+ganztags), `people[]`, `notes`, `warnings[]`, `conflicts[]` (wie bei Einsätzen: `double` mit Baustelle oder anderem
+Bereich zur selben Zeit, `absence`, `appointment`), `version`. Die Einträge stehen zusätzlich in `/range` und `/mine`
+(`internal[]`, für `/mine` nur die eigenen), `/cockpit` (`internal[]`, `areas[]`), `/day/{day}` (`internal[]`),
+`/today` (`mineInternal[]`, `upcomingInternal[]`, `overview.internal[]`; Personen auf einem Bereich zählen nicht als
+frei) und in der Kalenderebene `planning` (`kind = "internal"`, ohne Bauakte, nicht verschiebbar). Einsätze melden
+eine Doppelbelegung mit einem Bereich als Konflikt `double` („… ist zur selben Zeit für VERW eingeplant.“). Alle
+Planausdrucke zeigen die Bereiche (Wochenplan als eigenes Kästchen mit Kürzel, Plantafel als Zeile bzw. Karte,
+Tageseinteilung als Zeile). Stundenzettel übernehmen sie nicht.
+
+### Entplanen und Benachrichtigung
+
+Entplanen ist im Web eine gewöhnliche Änderung: `move` mit `staffUserIds` ohne die Person (Batch), bei der Vorbesetzung
+`PUT /crews/{crewId}/days/{day}/roster`, bei Bereichen `PUT` bzw. `DELETE /internal/{id}`; Rückgängig stellt den vorigen
+Stand mit denselben Aufrufen wieder her. Die Freigabe (`POST /releases`) merkt sich je Einsatz die Besetzung (`people`
+im Stand); wer seit der letzten Freigabe aus einem Einsatz genommen wurde, erhält bei der nächsten Freigabe die
+Benachrichtigung **Nicht mehr eingeplant** (Kategorie Planung, Push und Postfach).
+
+### Datenschutz in Ausdrucken
+
+Alle Plan-PDFs (Plantafel, Wochenplan, Tageseinteilung, Arbeitsplan, „Wer fährt wohin“) und die Druckansicht der
+Tagesübersicht nennen bei Abwesenheiten nur neutral **Abwesend** (Kürzel „A“, einheitlich grau), nie die Art, auch
+nicht für Berechtigte; Termine bleiben „Termin“. Die Bildschirmansichten zeigen die Art weiter nach Recht
+(`absence.reasons`).
+
 ### Batch-Operationen (alles oder nichts)
 
 ```json

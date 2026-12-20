@@ -236,8 +236,9 @@ public sealed class AbsencePrivacyTests(PostgresFixture postgres) : IAsyncLifeti
         special.Label.ShouldBe("Sonderurlaub");
         visible.Absences.Single(a => a.UserId == max.Id).Masked.ShouldBeTrue("Krankheit nur für die Personalverwaltung.");
         visible.Assignments.ShouldHaveSingleItem().Warnings.ShouldContain("Lukas Lindner ist im Sonderurlaub.");
-        (await PdfAsync(personnel, $"/api/v1/planning/print.pdf?from={from}&rows=people")).ShouldContain("Sonderurlaub");
-        (await PdfAsync(personnel, $"/api/v1/planning/timeline.pdf?from={day}")).ShouldContain("Sonderurlaub");
+        // Gedruckte Pläne hängen aus: dort steht auch für Berechtigte nur „Abwesend“, nie die Art.
+        (await PdfAsync(personnel, $"/api/v1/planning/print.pdf?from={from}&rows=people")).ShouldNotContain("Sonderurlaub");
+        (await PdfAsync(personnel, $"/api/v1/planning/timeline.pdf?from={day}")).ShouldNotContain("Sonderurlaub");
         var personnelPlan = await SendAsync<VacationPlan>(personnel, HttpMethod.Get, $"/api/v1/hr/vacation-plan?from={from}&to={to}");
         personnelPlan.Rows.Single(r => r.UserId == lukas.Id).Entries.ShouldHaveSingleItem().TypeId.ShouldBe(StandardAbsenceTypes.SpecialLeave);
         personnelPlan.Rows.Single(r => r.UserId == max.Id).Entries.ShouldHaveSingleItem().Masked.ShouldBeTrue();

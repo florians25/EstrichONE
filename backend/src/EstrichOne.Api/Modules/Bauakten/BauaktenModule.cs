@@ -62,5 +62,6 @@ public sealed class BauaktenModule : IModule
         OfficeEndpoints.Map(api);
         BauakteTeamEndpoints.Map(api);
         BauaktePartyEndpoints.Map(api);
+        AddressLocateEndpoints.Map(api);
     }
 }

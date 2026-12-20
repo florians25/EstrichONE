@@ -28,7 +28,7 @@ import {
 
 const addTexts: Record<string, string> = {
 	valueList: "Eintrag hinzufügen", form: "Feld hinzufügen", textBlock: "Textbaustein anlegen", folderTemplate: "Ordnervorlage anlegen",
-	bauakteTemplate: "Vorlage anlegen",
+	bauakteTemplate: "Vorlage anlegen", planAreas: "Bereich anlegen",
 };
 const formHints: Record<string, string> = {
 	bauakte: "Der Anlage-Assistent, die Übersicht der Bauakte und die Apps zeigen diese Felder. Eingebaute Felder lassen sich umbenennen und verschieben, eigene Felder kommen hinzu.",
@@ -116,7 +116,8 @@ export default class MasterData extends BaseController {
 		invalidateCatalog();
 		this.catalogAll = all;
 		this.items = items;
-		this.entries = masterDataEntries({ lists: items.map((i) => i.list), inspections: session.moduleOn("inspections"), diary: session.moduleOn("diary"), has: (p) => this.has(p),
+		this.entries = masterDataEntries({ lists: items.map((i) => i.list), inspections: session.moduleOn("inspections"), diary: session.moduleOn("diary"),
+			planning: session.moduleOn("planning"), has: (p) => this.has(p),
 			reachable: (p) => session.pathEnabled(p) });
 		const schemas = await Promise.all([formSchema("bauakte", true), session.moduleOn("inspections") ? formSchema("erstbegehung", true) : Promise.resolve(null),
 			session.moduleOn("diary") ? formSchema("bautagebuch", true) : Promise.resolve(null)]);
@@ -216,6 +217,7 @@ export default class MasterData extends BaseController {
 		else if (entry.kind === "keyFields") await this.loadKeyFields();
 		else if (entry.kind === "dailyReport") await this.loadDailyReport();
 		else if (entry.kind === "catalog") this.showCatalog();
+		else if (entry.kind === "planAreas") await this.loadAreas();
 		this.applyFilter();
 	}
 
@@ -244,7 +246,8 @@ export default class MasterData extends BaseController {
 	onAdd(): void {
 		const entry = this.model().getProperty("/entry") as MasterDataEntry | null;
 		if (!entry) return;
-		if (entry.kind === "valueList") this.addValue();
+		if (entry.kind === "planAreas") void this.editArea(null);
+		else if (entry.kind === "valueList") this.addValue();
 		else if (entry.kind === "form") void this.onAddField();
 		else if (entry.kind === "catalog") void this.edit(entry.catalog!, null);
 	}
@@ -971,7 +974,83 @@ export default class MasterData extends BaseController {
 			await this.reloadCatalog();
 		}
 	}
+
+	// ---- Interne Planbereiche (z. B. VERW): Dialog, Änderungen gelten sofort ----------------------------------------------
+
+	private async loadAreas(): Promise<void> {
+		const areas = (await this.run(() => get<PlanArea[]>("planning/areas", { all: true }))) ?? [];
+		const rows = areas.map((a, n) => ({ ...a, position: n + 1, color: a.color ?? "#9E9E9E" }));
+		const m = this.model();
+		m.setProperty("/areaRows", rows);
+		const inactive = rows.filter((r) => !r.isActive).length;
+		m.setProperty("/rowsInfo", `${rows.length} Bereiche${inactive ? `, davon ${inactive} inaktiv` : ""}`);
+		this.contents["interne-bereiche"] = rows.map((r) => `${r.code} ${r.name}`);
+	}
+
+	private saveArea(area: PlanArea, changes: Partial<PlanArea>): Promise<PlanArea> {
+		const next = { ...area, ...changes };
+		return put<PlanArea>(`planning/areas/${area.id}`, { code: next.code, name: next.name, color: next.color, isActive: next.isActive, sortOrder: next.sortOrder });
+	}
+
+	async onToggleArea(e: Event): Promise<void> {
+		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as PlanArea;
+		const on = Boolean(e.getParameter("state" as never));
+		if (await this.run(() => this.saveArea(row, { isActive: on }))) this.toast(`${row.code} ${on ? "aktiviert" : "deaktiviert"}`);
+		await this.loadAreas();
+	}
+
+	async onMoveArea(e: Event): Promise<void> {
+		const src = e.getSource() as Control;
+		const rows = this.model().getProperty("/areaRows") as (PlanArea & { position: number })[];
+		const from = rows.indexOf(src.getBindingContext("view")?.getObject() as PlanArea & { position: number });
+		const moved = moveTo(rows, from, from + Number(src.data("dir")));
+		await this.run(() => Promise.all(moved.map((r, n) => (r.sortOrder === n * 10 ? null : this.saveArea(r, { sortOrder: n * 10 })))));
+		await this.loadAreas();
+	}
+
+	onEditArea(e: Event): void {
+		if (!this.model().getProperty("/canManage")) return;
+		void this.editArea((e.getSource() as Control).getBindingContext("view")?.getObject() as PlanArea);
+	}
+
+	async onDeleteArea(e: Event): Promise<void> {
+		const area = (e.getSource() as Control).getBindingContext("view")?.getObject() as PlanArea;
+		if (!(await this.confirm(`Bereich „${area.code} ${area.name}“ endgültig löschen? Bereiche mit Einplanungen lassen sich nur deaktivieren.`,
+			{ action: "Löschen", danger: true }))) return;
+		if (await this.run(async () => { await del(`planning/areas/${area.id}`); return true; })) {
+			this.toast("Gelöscht");
+			await this.loadAreas();
+		}
+	}
+
+	private async editArea(area: PlanArea | null): Promise<void> {
+		const rows = (this.model().getProperty("/areaRows") as PlanArea[] | undefined) ?? [];
+		const saved = await openForm<PlanArea>({
+			title: area ? `${area.code} bearbeiten` : "Bereich anlegen", submitText: "Speichern", width: "30rem",
+			initial: { code: area?.code ?? "", name: area?.name ?? "", color: area?.color ?? "#5C6BC0", isActive: area?.isActive ?? true },
+			fields: [
+				{ key: "code", label: "Kürzel", required: true, maxLength: 6, placeholder: "z. B. VERW",
+					help: "Bis 6 Buchstaben oder Ziffern; erscheint in Plantafel, Wochenplan und Apps.",
+					validate: (v) => (/^[A-Za-z0-9ÄÖÜäöü]{1,6}$/.test(String(v ?? "").trim()) ? null : "Bitte 1 bis 6 Buchstaben oder Ziffern.") },
+				{ key: "name", label: "Bezeichnung", required: true, maxLength: 60, placeholder: "z. B. Verwaltung" },
+				{ key: "color", label: "Farbe", type: "color" },
+				{ key: "isActive", label: "Aktiv", type: "switch" },
+			],
+			submit: (v) => put<PlanArea>(`planning/areas/${area?.id ?? uuidv7()}`, {
+				code: String(v.code).trim().toUpperCase(), name: String(v.name).trim(), color: v.color || null, isActive: v.isActive !== false,
+				sortOrder: area?.sortOrder ?? Math.max(0, ...rows.map((r) => r.sortOrder)) + 10,
+			}),
+		});
+		if (saved) {
+			this.toast("Gespeichert");
+			await this.loadAreas();
+			this.renderList();
+		}
+	}
 }
+
+/** Interner Planbereich (z. B. VERW Verwaltung). */
+interface PlanArea { id: string; code: string; name: string; color: string | null; isActive: boolean; sortOrder: number; version: number }
 
 /** Kurzer Inhalt eines Textbausteins bzw. einer Vorlage für die Tabelle. */
 function preview(c: CatalogEntry): string {

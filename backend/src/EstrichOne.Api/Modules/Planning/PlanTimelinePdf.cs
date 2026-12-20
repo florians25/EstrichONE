@@ -7,10 +7,12 @@ using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
 
 namespace EstrichOne.Api.Modules.Planning;
 
-/// <summary>Balken im Zeitstrahl: Einsatz (Bauvorhaben und Tätigkeit).</summary>
-/// <param name="Estimated">Uhrzeit nicht (vollständig) geplant: ganztags 07:00 bis 15:30, ohne Ende bis 16:00; Rahmen gestrichelt.</param>
-/// <param name="Code">Kennung der Art (z. B. EST), erscheint in der Mitte des Balkens, wenn keine Bezeichnung vorliegt.</param>
-internal sealed record TimelineBar(TimeOnly From, TimeOnly To, string Label, string? Code, bool Estimated = false, AssignmentKind Kind = AssignmentKind.Screed);
+/// <summary>Balken im Zeitstrahl: Einsatz (Bauvorhaben und Tätigkeit) oder interner Bereich (z. B. VERW).</summary>
+/// <param name="Estimated">Uhrzeit nicht (vollständig) geplant: ganztags 07:00 bis 15:30, ohne Ende bis 16:00; Rahmen durchgezogen, keine Kursivschrift.</param>
+/// <param name="Code">Kennung der Art (z. B. EST) bzw. Kürzel des Bereichs, erscheint in der Mitte des Balkens, wenn keine Bezeichnung vorliegt.</param>
+/// <param name="Internal">Interner Bereich ohne Baustelle: Kürzel fett, Kästchen hell getönt.</param>
+internal sealed record TimelineBar(TimeOnly From, TimeOnly To, string Label, string? Code, bool Estimated = false, AssignmentKind Kind = AssignmentKind.Screed,
+    bool Internal = false);
 
 /// <summary>
 /// Tag einer Person: Einsätze und optional eine Abwesenheit (Bezeichnung der Art wie „Urlaub“, halber Tag). <paramref name="AbsenceCode"/>
@@ -112,6 +114,9 @@ internal static class PlanTimelinePdf
 
     /// <summary>Hellgrau der Abwesenheit wie in der Plantafel.</summary>
     private static readonly Color AbsenceShade = Color.FromRgb(0xEC, 0xEC, 0xEC);
+
+    /// <summary>Sehr helles Grau für interne Bereiche (z. B. VERW), vom Weiß der Baustellen und vom Grau der Abwesenheit unterscheidbar.</summary>
+    private static readonly Color InternalShade = Color.FromRgb(0xF5, 0xF5, 0xF5);
 
     public static byte[] Render(TimelinePlan plan, PdfCompany company)
     {
@@ -453,7 +458,7 @@ internal static class PlanTimelinePdf
             var cell = rows[0].Cells[c + 1];
             cell.MergeDown = count - 1;
             var p = cell.AddParagraph(values[c]);
-            p.Format.Font.Italic = figures.Estimated && c < 2;
+            p.Format.Font.Italic = false;
         }
 
         for (var l = 0; l < lanes.Count; l++)
@@ -466,7 +471,7 @@ internal static class PlanTimelinePdf
             // Abwesenheit als hellgrauer Balken über das ganze Raster wie die Abwesenheit in der Plantafel, mittig „Abwesend“ bzw. mit Art.
             var row = rows[entry.Bars.Count > 0 ? count - 1 : 0];
             var total = hours * Slots;
-            Box(row.Cells[Column(first, 0)], total, slot, null, AbsenceText(absence, entry.HalfAbsence, plan.ShowAbsenceReason), null, false, AbsenceShade);
+            Box(row.Cells[Column(first, 0)], total, slot, null, AbsenceText(absence, entry.HalfAbsence, false), null, false, AbsenceShade);
         }
     }
 
@@ -512,7 +517,8 @@ internal static class PlanTimelinePdf
             }
 
             var center = string.IsNullOrWhiteSpace(bar.Label) ? bar.Code : bar.Label;
-            Box(row.Cells[Column(first, from)], to - from, slot, Short(bar.From), center, Short(bar.To), bar.Estimated);
+            Box(row.Cells[Column(first, from)], to - from, slot, Short(bar.From), center, Short(bar.To), bar.Estimated,
+                bar.Internal ? InternalShade : null, bar.Internal && bar.Code is { } code && center?.StartsWith(code, StringComparison.Ordinal) == true ? code.Length : 0);
             used = to;
         }
     }
@@ -527,9 +533,10 @@ internal static class PlanTimelinePdf
 
     /// <summary>
     /// Gerahmtes Kästchen über <paramref name="span"/> Viertelstunden, fast zeilenhoch wie in der Vorlage, weiß mit schwarzem Rahmen: Beginn
-    /// links, Bezeichnung mittig (gekürzt), Ende rechts; gestrichelt bei geschätzter Uhrzeit.
+    /// links, Bezeichnung mittig (gekürzt), Ende rechts; Rahmen immer durchgezogen, keine Kursivschrift (auch bei geschätzter Uhrzeit).
+    /// <paramref name="boldPrefix"/>: so viele Zeichen am Anfang der Bezeichnung fett (Kürzel eines internen Bereichs).
     /// </summary>
-    private static void Box(Cell cell, int span, double slot, string? left, string? center, string? right, bool estimated, Color? shade = null)
+    private static void Box(Cell cell, int span, double slot, string? left, string? center, string? right, bool estimated, Color? shade = null, int boldPrefix = 0)
     {
         cell.MergeRight = span - 1;
         const double inset = 0.6;
@@ -544,7 +551,7 @@ internal static class PlanTimelinePdf
         p.Format.RightIndent = Unit.FromPoint(inset + 1);
         p.Format.Borders.Width = BarRule;
         p.Format.Borders.Color = Ink;
-        p.Format.Borders.Style = estimated ? BorderStyle.DashSmallGap : BorderStyle.Single;
+        p.Format.Borders.Style = BorderStyle.Single;
         p.Format.Borders.DistanceFromLeft = Unit.FromPoint(1);
         p.Format.Borders.DistanceFromRight = Unit.FromPoint(1);
         p.Format.Borders.DistanceFromTop = Unit.FromPoint(1.3);
@@ -557,7 +564,7 @@ internal static class PlanTimelinePdf
         if (left is null && right is null)
         {
             p.Format.Alignment = ParagraphAlignment.Center;
-            p.AddText(Ellipsis(center, width, Font, BarSize));
+            Center(p, Ellipsis(center, width, Font, BarSize), boldPrefix);
             return;
         }
 
@@ -565,22 +572,35 @@ internal static class PlanTimelinePdf
         if (width < (2 * side) + 4)
         {
             // Zu schmal für Beginn und Ende: nur der Beginn.
-            p.AddFormattedText(Ellipsis(left, width, Font, BarSize)).Italic = estimated;
+            p.AddText(Ellipsis(left, width, Font, BarSize));
             return;
         }
 
-        p.AddFormattedText(left ?? string.Empty).Italic = estimated;
+        p.AddText(left ?? string.Empty);
         p.Format.TabStops.AddTabStop(Unit.FromPoint(width / 2), TabAlignment.Center);
         p.Format.TabStops.AddTabStop(Unit.FromPoint(width), TabAlignment.Right);
         p.AddTab();
         var room = width - (2 * side) - 8;
         if (center is not null && room > 8)
         {
-            p.AddText(Ellipsis(center, room, Font, BarSize));
+            Center(p, Ellipsis(center, room, Font, BarSize), boldPrefix);
         }
 
         p.AddTab();
-        p.AddFormattedText(right ?? string.Empty).Italic = estimated;
+        p.AddText(right ?? string.Empty);
+    }
+
+    /// <summary>Bezeichnung im Kästchen, die ersten <paramref name="boldPrefix"/> Zeichen fett (Kürzel des internen Bereichs).</summary>
+    private static void Center(Paragraph p, string text, int boldPrefix)
+    {
+        if (boldPrefix <= 0 || boldPrefix >= text.Length)
+        {
+            p.AddFormattedText(text).Bold = boldPrefix > 0;
+            return;
+        }
+
+        p.AddFormattedText(text[..boldPrefix]).Bold = true;
+        p.AddText(text[boldPrefix..]);
     }
 
     /// <summary>

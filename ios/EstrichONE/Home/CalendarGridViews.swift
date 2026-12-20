@@ -398,7 +398,7 @@ struct CalendarEntryRow: View {
     }
 
     private var source: String {
-        if let item = entry.overlayItem { return item.layer == "absences" ? "Abwesenheit" : "Baustellenplanung" }
+        if let item = entry.overlayItem { return item.layer == "absences" ? "Abwesenheit" : (item.kind == "internal" ? "Interner Bereich" : "Baustellenplanung") }
         return entry.occurrence?.calendarName ?? ""
     }
 }

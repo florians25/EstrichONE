@@ -20,6 +20,8 @@ struct StaffingQuickSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @State private var chosen: QuickPlanSheet.Target?
+    /// Interner Bereich statt Baustelle (z. B. VERW für Bürozeit).
+    @State private var area: InternalArea?
     @State private var start = Calendar.current.startOfDay(for: .now)
     @State private var dayCount = 1
     @State private var skipWeekends = true
@@ -55,7 +57,16 @@ struct StaffingQuickSheet: View {
 
     private var chosenPeople: [StaffingDay.Person] { people.filter { selected.contains($0.id) } }
 
-    private var existingJob: StaffingDay.Job? { current.flatMap { StaffingQuickPlan.existingJob(of: $0.id, in: staffing) } }
+    private var existingJob: StaffingDay.Job? {
+        guard area == nil else { return nil }
+        return current.flatMap { StaffingQuickPlan.existingJob(of: $0.id, in: staffing) }
+    }
+
+    /// Am ersten Tag schon auf dem gewählten Bereich eingeplant.
+    private func onArea(_ person: UUID) -> Bool {
+        guard let area else { return false }
+        return staffing?.internalSlots.contains { $0.areaId == area.id && $0.contains(person) } == true
+    }
 
     var body: some View {
         NavigationStack {
@@ -63,7 +74,7 @@ struct StaffingQuickSheet: View {
                 siteSection
                 daySection
                 peopleSection
-                jobSection
+                if area != nil { areaTimeSection } else { jobSection }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -91,8 +102,20 @@ struct StaffingQuickSheet: View {
 
     @ViewBuilder
     private var siteSection: some View {
-        Section("Baustelle") {
-            if let current {
+        Section(target == nil ? "Baustelle oder Bereich" : "Baustelle") {
+            if let area {
+                HStack(spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(area.label).font(Typo.bodyStrong).fixedSize(horizontal: false, vertical: true)
+                        Text("Interner Bereich ohne Baustelle").font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Button("Ändern") { self.area = nil }
+                        .font(Typo.subheadStrong)
+                        .buttonStyle(.borderless)
+                }
+                .accessibilityIdentifier("staffingQuickArea")
+            } else if let current {
                 HStack(spacing: Space.m) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(current.title).font(Typo.bodyStrong).fixedSize(horizontal: false, vertical: true)
@@ -110,12 +133,15 @@ struct StaffingQuickSheet: View {
                 .accessibilityIdentifier("staffingQuickSite")
             } else {
                 NavigationLink {
-                    StaffingSitePicker(staffing: staffing) { site in
+                    StaffingSitePicker(staffing: staffing, onPickArea: { picked in
+                        area = picked
+                        hasTime = false
+                    }) { site in
                         chosen = site
                         activity = QuickPlan.defaultActivity(for: site.status)
                     }
                 } label: {
-                    Label("Baustelle wählen", systemImage: "building.2")
+                    Label("Baustelle oder Bereich wählen", systemImage: "building.2")
                 }
                 .accessibilityIdentifier("staffingQuickChooseSite")
             }
@@ -172,8 +198,9 @@ struct StaffingQuickSheet: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: Space.xs) {
-                if let staffing, let current {
-                    ForEach(StaffingQuickPlan.hints(for: chosenPeople, bauakteId: current.id, in: staffing), id: \.self) { hint in
+                if let staffing, current != nil || area != nil {
+                    ForEach(StaffingQuickPlan.hints(for: chosenPeople, bauakteId: area == nil ? current?.id : nil, areaId: area?.id, in: staffing),
+                            id: \.self) { hint in
                         Label(hint, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(Color.orange)
                     }
@@ -187,7 +214,7 @@ struct StaffingQuickSheet: View {
 
     private func personRow(_ person: StaffingDay.Person, in staffing: StaffingDay) -> some View {
         let status = DailyStaffing.status(of: person.id, in: staffing)
-        let already = existingJob?.contains(person.id) == true
+        let already = existingJob?.contains(person.id) == true || onArea(person.id)
         let isOn = already || selected.contains(person.id)
         return Button {
             if selected.contains(person.id) { selected.remove(person.id) } else { selected.insert(person.id) }
@@ -246,6 +273,25 @@ struct StaffingQuickSheet: View {
         }
     }
 
+    /// Interner Bereich: ganztägig oder mit Uhrzeit, ohne Tätigkeit und Kolonne.
+    private var areaTimeSection: some View {
+        Section {
+            Toggle("Ganztägig", isOn: Binding(get: { !hasTime }, set: { hasTime = !$0 }).animation())
+                .accessibilityIdentifier("staffingQuickAllDay")
+            if hasTime {
+                DatePicker("Von", selection: $startTime, displayedComponents: .hourAndMinute)
+                Toggle("Ende festlegen", isOn: $hasEnd.animation())
+                if hasEnd {
+                    DatePicker("Bis", selection: $endTime, displayedComponents: .hourAndMinute)
+                }
+            }
+        } header: {
+            Text("Zeit")
+        } footer: {
+            Text("Interne Zeit ohne Bauakte, z. B. Büro, Lager oder Schulung. Erscheint im Wochenplan als eigene Zeile.")
+        }
+    }
+
     private var confirmBar: some View {
         Button {
             Task { await submit() }
@@ -255,7 +301,7 @@ struct StaffingQuickSheet: View {
                 .frame(maxWidth: .infinity)
         }
         .estrichButton(.primary, size: .regular, fullWidth: true)
-        .disabled(current == nil || selected.isEmpty || saving)
+        .disabled((current == nil && area == nil) || selected.isEmpty || saving)
         .accessibilityIdentifier("staffingQuickConfirm")
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
@@ -293,6 +339,10 @@ struct StaffingQuickSheet: View {
     }
 
     private func submit() async {
+        if let area {
+            await submit(area: area)
+            return
+        }
         guard let current, let active = model.active, !selected.isEmpty else { return }
         if active.sync?.isReadOnly == true {
             done(.warning("Nur Ansicht: Planen ist gerade gesperrt."))
@@ -347,9 +397,44 @@ struct StaffingQuickSheet: View {
         }
     }
 
+    /// Interner Bereich: direkt an den Server (`POST /planning/internal`), ohne Verbindung nicht möglich.
+    private func submit(area: InternalArea) async {
+        guard let active = model.active, !selected.isEmpty else { return }
+        if active.sync?.isReadOnly == true {
+            done(.warning("Nur Ansicht: Planen ist gerade gesperrt."))
+            return
+        }
+        saving = true
+        defer { saving = false }
+        let team = chosenPeople
+        let request = InternalPlanRequest(areaId: area.id, userIds: team.map(\.id), days: days,
+                                          startTime: hasTime ? PlanTime.text(startTime) : nil,
+                                          endTime: hasTime && hasEnd ? PlanTime.text(endTime) : nil)
+        do throws(APIError) {
+            let result = try await active.client.planInternal(request)
+            if let store = active.sync?.store {
+                _ = await MyPlanning(store: store).load(using: active.client)
+            }
+            let text = StaffingQuickPlan.internalConfirmation(people: team, area: area.code, days: days.count)
+            done(.success(text + (result.warnings.first.map { ". Hinweis: \($0)" } ?? "")))
+        } catch {
+            done(error == .offline ? .warning("Keine Verbindung. Interne Bereiche lassen sich nur mit Verbindung planen.")
+                                   : .error(error.serverMessage ?? error.message))
+        }
+    }
+
     /// Screenshot-Modus: Baustelle (falls offen) und zwei freie Personen vorwählen.
     private func applyShotScene() {
-        guard let shotScene, shotScene.hasSuffix("einplanen") || shotScene.hasSuffix("mitarbeiter"), selected.isEmpty, let staffing else { return }
+        guard let shotScene, shotScene.hasSuffix("einplanen") || shotScene.hasSuffix("mitarbeiter") || shotScene.hasSuffix("verw"), selected.isEmpty,
+              let staffing else { return }
+        if shotScene.hasSuffix("verw"), area == nil, target == nil {
+            Task {
+                if let first = try? await model.active?.client.internalAreas().first {
+                    area = first
+                    hasTime = false
+                }
+            }
+        }
         if current == nil, let job = staffing.jobs.first(where: \.isUnstaffed) ?? staffing.jobs.first {
             chosen = QuickPlanSheet.Target(id: job.bauakteId, title: [job.number, job.title].compactMap { $0 }.joined(separator: ", "), subtitle: job.address)
         }
@@ -360,12 +445,15 @@ struct StaffingQuickSheet: View {
 /// Baustelle für „Mitarbeiter einplanen“: am Tag geplante Baustellen zuerst, dann die Bauakten auf dem Gerät (Suche).
 struct StaffingSitePicker: View {
     let staffing: StaffingDay?
+    /// Interner Bereich gewählt (z. B. VERW); ohne Angabe nur Baustellen.
+    var onPickArea: ((InternalArea) -> Void)? = nil
     let onPick: (QuickPlanSheet.Target) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     @State private var local: [Bauakte] = []
+    @State private var areas: [InternalArea] = []
 
     private var planned: [QuickPlanSheet.Target] {
         var seen = Set<UUID>()
@@ -378,6 +466,29 @@ struct StaffingSitePicker: View {
     var body: some View {
         let plannedIds = Set(planned.map(\.id))
         List {
+            if let onPickArea, !areas.isEmpty, search.isEmpty {
+                Section {
+                    ForEach(areas) { area in
+                        Button {
+                            onPickArea(area)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: Space.m) {
+                                Text(area.code)
+                                    .font(Typo.subheadStrong.monospaced())
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(hexString: area.color) ?? Theme.accent, lineWidth: 1.5))
+                                Text(area.name).font(Typo.body).foregroundStyle(Theme.textPrimary)
+                            }
+                        }
+                        .accessibilityIdentifier("staffingArea-\(area.code)")
+                    }
+                } header: {
+                    Text("Interne Bereiche")
+                } footer: {
+                    Text("Für Bürozeit, Lager oder Schulung: ohne Bauakte, im Wochenplan als eigene Zeile.")
+                }
+            }
             if !planned.isEmpty {
                 Section("Am Tag geplant") {
                     ForEach(planned) { site in row(site) }
@@ -395,6 +506,10 @@ struct StaffingSitePicker: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Baustelle suchen")
         .navigationTitle("Baustelle wählen")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard onPickArea != nil else { return }
+            areas = (try? await model.active?.client.internalAreas()) ?? []
+        }
         .task(id: search) {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }

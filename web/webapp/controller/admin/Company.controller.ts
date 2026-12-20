@@ -5,8 +5,9 @@ import { api, del, get, post, put } from "../../util/api";
 import { catalog } from "../../util/catalog";
 import type { CompanyResponse, RoleResponse } from "../../util/models";
 import { resetCompany } from "../../util/orderDialogs";
+import { resetWarehouse } from "../../util/warehouse";
 import { session } from "../../util/session";
-import { loadSystemSettings, saveSystemSettings, type SystemSettings } from "../../util/systemSettings";
+import { loadSystemSettings, saveSystemSettings, type SystemSettings, type WarehouseSettings } from "../../util/systemSettings";
 import { themes } from "../../util/theme";
 import { dateTime } from "../../util/format";
 import { allPhases, autoPhaseRules, bauaktePhase, phaseGroups, requiredPhases } from "../../util/labels";
@@ -85,7 +86,7 @@ export function numberExample(pattern: string, year = new Date().getFullYear(), 
  * @namespace estrichone.controller.admin
  */
 const tabInfo: Record<string, { title: string; text: string }> = {
-	firma: { title: "Firma", text: "Briefkopf und Logo für Weboberfläche und alle PDF-Dokumente." },
+	firma: { title: "Firma", text: "Firmensitz für Briefkopf und alle PDF-Dokumente, Logo, Lager (Kommissionierung, Lieferung ins Lager, Karte)." },
 	darstellung: { title: "Darstellung und Karte", text: "Farbschema und Dichte als Vorgabe für neue Benutzer, Kartenkacheln für Baustellenkarte und Bauakten." },
 	pdf: { title: "PDF-Layout", text: "Logo, Akzentfarbe, Briefbogen mit Fußzeile (Kontakt, Steuerdaten, Bankverbindung) und Fotos je Zeile in Ausdrucken." },
 	bauakte: { title: "Bauakten", text: "Vorgaben für neue Bauakten." },
@@ -102,6 +103,8 @@ const tabInfo: Record<string, { title: string; text: string }> = {
 
 export default class Company extends BaseController {
 	private version = 0;
+	/** Lageranschrift, zu der der gespeicherte Standort gehört (geändert: beim Speichern neu ermitteln). */
+	private warehouseKey: string | null = null;
 	private modules: ModuleInfo[] = [];
 
 	onInit(): void {
@@ -262,6 +265,7 @@ export default class Company extends BaseController {
 			const m = this.model();
 			m.setProperty("/c", c);
 			m.setProperty("/s", this.editable(settings?.settings ?? null));
+			this.warehouseKey = JSON.stringify(this.warehouseAddress());
 			this.fillAutoPhase();
 			m.setProperty("/logo", logo);
 			m.setProperty("/logoUrl", `/api/v1/company/logo?v=${encodeURIComponent(logo.updatedAt ?? "")}`);
@@ -507,10 +511,12 @@ export default class Company extends BaseController {
 				this.saveChat(),
 			]);
 			resetCompany();
+			resetWarehouse();
 			this.version = savedSettings.version;
 			m.setProperty("/c", savedCompany);
 			m.setProperty("/s", this.editable(savedSettings.settings));
 			this.fillAutoPhase();
+			void this.locateAfterSave();
 			// Firmenname erscheint sofort in Kopfzeile, Statuszeile und Anmeldung (server-info liefert ihn als serverName).
 			await Promise.all([session.reloadPermissions(), session.loadServer(), this.loadModules()]);
 			m.setProperty("/dirty", false);
@@ -625,6 +631,83 @@ export default class Company extends BaseController {
 	}
 
 	/** Für die Auswahlfelder: „Keine Vorlage“/„Keine“ ist der Eintrag mit leerem Schlüssel (gespeichert wird null). */
+	/** Wirksame Lageranschrift für die Standortermittlung (wie Firmensitz oder eigene Anschrift). */
+	private warehouseAddress(): { street: string | null; postalCode: string | null; city: string | null } {
+		const m = this.model();
+		const w = m.getProperty("/s/warehouse") as WarehouseSettings | undefined;
+		const c = m.getProperty("/c") as CompanyResponse;
+		const source = w?.useCompanyAddress === false ? w : c;
+		const text = (v: string | null | undefined) => v?.trim() || null;
+		return { street: text(source?.street), postalCode: text(source?.postalCode), city: text(source?.city) };
+	}
+
+	/** Anschrift des Lagers geändert (Schalter oder Felder): Standort neu ermitteln lassen. */
+	onWarehouseAddress(): void {
+		this.model().setProperty("/s/warehouse/latitude", null);
+		this.model().setProperty("/s/warehouse/longitude", null);
+	}
+
+	/** „Standort ermitteln“: Koordinaten der Lageranschrift vom Kartendienst (wie bei Baustellen). */
+	async onWarehouseLocate(): Promise<void> {
+		const located = await this.locateWarehouse(true);
+		if (located?.latitude != null) {
+			this.model().setProperty("/s/warehouse", located);
+			this.model().setProperty("/dirty", true);
+			this.toast("Standort des Lagers ermittelt");
+		}
+	}
+
+	/**
+	 * Nach dem Speichern im Hintergrund: Fehlt der Standort des Lagers oder hat sich seine Anschrift geändert, wird er ermittelt und nachgetragen
+	 * (ohne Wartezeit beim Speichern; bleibt bei Fehlern still leer, „Standort ermitteln“ meldet den Grund).
+	 */
+	private async locateAfterSave(): Promise<void> {
+		const located = await this.locateWarehouse(false);
+		if (!located) {
+			this.warehouseKey = JSON.stringify(this.warehouseAddress());
+			return;
+		}
+		const m = this.model();
+		if (m.getProperty("/dirty")) return;
+		try {
+			const current = await loadSystemSettings(true);
+			if (!current) return;
+			const saved = await saveSystemSettings({ ...current.settings, warehouse: { ...current.settings.warehouse!, latitude: located.latitude, longitude: located.longitude } },
+				current.version);
+			if (m.getProperty("/dirty")) return;
+			this.version = saved.version;
+			m.setProperty("/s/warehouse", saved.settings.warehouse);
+			m.setProperty("/dirty", false);
+			resetWarehouse();
+		} catch {
+			// Standort bleibt leer; „Standort ermitteln“ zeigt den Grund.
+		}
+	}
+
+	/**
+	 * Standort des Lagers ermitteln, wenn er fehlt oder sich die Anschrift seit dem Laden geändert hat (mit force immer). Gibt das Lager mit Koordinaten
+	 * zurück, sonst null; ohne vollständige Anschrift oder bei Fehlern bleibt der Standort leer (beim Speichern ohne Meldung).
+	 */
+	private async locateWarehouse(force: boolean): Promise<WarehouseSettings | null> {
+		const w = this.model().getProperty("/s/warehouse") as WarehouseSettings | undefined;
+		if (!w) return null;
+		const address = this.warehouseAddress();
+		const key = JSON.stringify(address);
+		if (!force && w.latitude != null && key === this.warehouseKey) return null;
+		if (!address.street || !(address.postalCode || address.city)) {
+			if (force) this.toast("Für den Standort braucht die Anschrift Straße und PLZ oder Ort.");
+			return null;
+		}
+		try {
+			const result = await post<{ latitude: number; longitude: number }>("map/locate", address);
+			this.warehouseKey = key;
+			return { ...w, latitude: result.latitude, longitude: result.longitude };
+		} catch (error) {
+			if (force) this.showError(error);
+			return null;
+		}
+	}
+
 	private editable(settings: SystemSettings | null): SystemSettings | null {
 		return settings ? { ...settings, calendar: { invitationsEnabled: settings.calendar?.invitationsEnabled === true }, bauakte: { ...settings.bauakte, defaultTemplateId: settings.bauakte.defaultTemplateId ?? "" },
 			approvals: { ...settings.approvals, defaultRoleId: settings.approvals.defaultRoleId ?? "" } } : null;

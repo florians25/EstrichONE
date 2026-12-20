@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
@@ -84,6 +85,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -94,6 +96,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.window.core.layout.WindowWidthSizeClass
 import de.estrichone.core.ApiDate
+import de.estrichone.core.ApiException
+import de.estrichone.core.InternalSlot
+import de.estrichone.core.removeFromInternal
 import de.estrichone.core.DailyStaffing
 import de.estrichone.core.Dates
 import de.estrichone.core.DispatchDesk
@@ -147,6 +152,7 @@ fun StaffingScreen(initialDay: String? = null, scene: String? = null) {
     var showsPending by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var sceneShown by remember { mutableStateOf(false) }
+    var planningInternal by remember { mutableStateOf(false) }
     val drag = remember { StaffingDragState() }
     val day = state?.day?.takeIf { it.day == date.toString() }
     // Tablet: Fensterbreite „expanded“ (ab 840 dp) zweispaltig mit Ziehen und Ablegen.
@@ -224,6 +230,21 @@ fun StaffingScreen(initialDay: String? = null, scene: String? = null) {
         if (source != null) move(person, source, job) else choose(person, job)
     }
 
+    /** Person aus einem internen Bereich nehmen (nur mit Verbindung), danach den Tag neu laden. */
+    fun removeInternal(person: StaffingDay.Person, slot: InternalSlot) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { session.api.removeFromInternal(slot, person.id) } }
+                .onSuccess {
+                    model.message("${person.name} aus ${slot.areaCode} herausgenommen")
+                    load()
+                }
+                .onFailure { error ->
+                    if (error is ApiException && error.isOffline) model.message("Keine Verbindung. Interne Bereiche lassen sich nur mit Verbindung ändern.", FeedbackKind.Warning)
+                    else model.error(error.message ?: "Herausnehmen nicht möglich.")
+                }
+        }
+    }
+
     fun copy(selected: StaffingCopy.Scope, overwrite: Boolean) {
         copyScope = null
         scope.launch {
@@ -247,6 +268,7 @@ fun StaffingScreen(initialDay: String? = null, scene: String? = null) {
         when (scene) {
             "auswahl" -> picking = (current.jobs.firstOrNull { it.isUnstaffed } ?: current.jobs.firstOrNull())?.assignmentId
             "uebernehmen" -> copyScope = StaffingCopy.Scope.PreviousWorkday
+            "intern" -> planningInternal = true
             "ziehen" -> {
                 delay(600)
                 val target = DailyStaffing.groups(current).firstOrNull()?.jobs?.firstOrNull()?.assignmentId
@@ -263,9 +285,13 @@ fun StaffingScreen(initialDay: String? = null, scene: String? = null) {
         onMove = { person, source, job -> move(person, source, job) },
         onChoose = ::choose,
         onDrop = ::drop,
+        onRemoveInternal = ::removeInternal,
     )
 
     ScreenScaffold("Tagesbesetzung", actions = {
+        IconButton(onClick = { planningInternal = true }, enabled = day != null, modifier = Modifier.testTag("staffingPlanInternal")) {
+            Icon(Icons.Filled.Business, "Intern einplanen (z. B. VERW)")
+        }
         Box {
             IconButton(onClick = { copyMenu = true }, enabled = day != null) { Icon(Icons.Filled.ContentCopy, "Besetzung übernehmen") }
             DropdownMenu(expanded = copyMenu, onDismissRequest = { copyMenu = false }) {
@@ -341,6 +367,12 @@ fun StaffingScreen(initialDay: String? = null, scene: String? = null) {
         }
     }
 
+    if (planningInternal && day != null) {
+        InternalPlanSheet(day, onDismiss = { planningInternal = false }) {
+            planningInternal = false
+            scope.launch { load() }
+        }
+    }
     if (choosingDate) PlanDatePicker(date, null, onPick = { date = it }, onDismiss = { choosingDate = false })
     if (showsPending) {
         PendingSheet(pending, today, onDiscard = { id ->
@@ -396,6 +428,7 @@ private class StaffingActions(
     val onMove: (StaffingDay.Person, String?, StaffingDay.Job) -> Unit,
     val onChoose: (StaffingDay.Person, StaffingDay.Job) -> Unit,
     val onDrop: (StaffingDay.Person, String?, String) -> Unit,
+    val onRemoveInternal: (StaffingDay.Person, InternalSlot) -> Unit,
 )
 
 /**
@@ -488,7 +521,7 @@ private fun LazyListScope.jobsContent(day: StaffingDay?, loading: Boolean, messa
         day == null -> item(key = "empty") {
             EmptyState(Icons.Filled.PersonOff, "Keine Tagesbesetzung", message ?: "Für diesen Tag liegt keine Planung vor.")
         }
-        day.jobs.isEmpty() -> item(key = "nothing") {
+        day.jobs.isEmpty() && day.internalSlots.isEmpty() -> item(key = "nothing") {
             EmptyState(Icons.Filled.EventBusy, "Nichts eingeplant", "Für diesen Tag ist noch kein Einsatz geplant. Einsätze legen Sie in der Disposition an.")
         }
         else -> {
@@ -501,6 +534,12 @@ private fun LazyListScope.jobsContent(day: StaffingDay?, loading: Boolean, messa
                     SectionCard(Modifier.dropTarget(drag, split, job.assignmentId)) {
                         JobBlock(job, day, drag, split, actions)
                     }
+                }
+            }
+            if (day.internalSlots.isNotEmpty()) {
+                item(key = "internal-header") { SectionHeader("Interne Bereiche", Modifier.padding(top = Space.s)) }
+                items(day.internalSlots, key = { "internal-${it.id}" }) { slot ->
+                    SectionCard { InternalBlock(slot) { person -> actions.onRemoveInternal(person, slot) } }
                 }
             }
         }

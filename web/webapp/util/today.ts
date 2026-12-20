@@ -2,6 +2,7 @@
  * Heute und Tagesübersicht: Einsätze eines Tages je Kolonne gruppieren, eigene Einsätze aufbereiten, Tagesbezeichnungen bilden.
  * Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
+import type { InternalEntry } from "./cockpitModels";
 import { addDays } from "./days";
 import { time, weekdayDate } from "./format";
 import { assignmentKinds } from "./labels";
@@ -117,6 +118,8 @@ export interface TodayOverview {
 	withConflicts: number;
 	absent: { id: string; name: string; absenceNote: string | null }[];
 	free: { id: string; name: string }[];
+	/** Interne Bereiche des Tages (z. B. VERW Bürozeit). */
+	internal?: InternalEntry[] | null;
 }
 
 export interface TodayPlan {
@@ -128,6 +131,8 @@ export interface TodayPlan {
 	upcoming: TodayAssignment[];
 	overview: TodayOverview | null;
 	canPlan: boolean;
+	/** Eigene Einplanungen auf interne Bereiche am Tag. */
+	mineInternal?: InternalEntry[] | null;
 }
 
 export interface TodayRow extends TodayAssignment {

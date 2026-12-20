@@ -155,7 +155,8 @@ internal sealed class PlanningChangeInterceptor(CalendarHub hub) : SaveChangesIn
 
     private static void Inspect(DbContext? context)
     {
-        if (context is not null && context.ChangeTracker.Entries<Assignment>().Any(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        if (context is not null && (context.ChangeTracker.Entries<Assignment>().Any(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            || context.ChangeTracker.Entries<InternalAssignment>().Any(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)))
         {
             Pending.AddOrUpdate(context, true);
         }

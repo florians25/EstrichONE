@@ -41,7 +41,8 @@ public sealed class CrewDay : IVersionedEntity
 }
 
 /// <summary>Eintrag im Stand der Freigabe: welcher Einsatz in welcher Version freigegeben wurde.</summary>
-public sealed record PlanReleaseItem(Guid AssignmentId, long Version, string Title, string? CrewName, string Activity);
+/// <param name="People">Tagesbesetzung bei Freigabe (für „Nicht mehr eingeplant“; bei älteren Freigaben leer).</param>
+public sealed record PlanReleaseItem(Guid AssignmentId, long Version, string Title, string? CrewName, string Activity, IReadOnlyList<Guid>? People = null);
 
 /// <summary>
 /// Freigabe des Plans für einen Tag: Ab jetzt sehen Mitarbeiter den Plan als verbindlich („Wer fährt wohin“);

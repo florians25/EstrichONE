@@ -654,7 +654,7 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
                 val latest = session.service.bauakte(bauakteId)?.project ?: bauakte.project
                 // Nur dieses Feld und seine Felder „nur bei Ja“ übernehmen (Fotos und andere Angaben könnten sich inzwischen geändert haben).
                 val dependents = schema.fields.filter { it.showIf == field.key }
-                val merged = schema.clearingHidden((listOf(field) + dependents).fold(latest) { acc, f -> BasicsGuide.setting(f, schema.valueOf(f, cleaned), acc) })
+                val merged = schema.clearingHidden((listOf(field) + dependents).fold<FormField, Map<String, JsonElement>>(latest) { acc, f -> BasicsGuide.setting(f, schema.valueOf(f, cleaned), acc) })
                 if (BasicsDraft.normalized(merged) != BasicsDraft.normalized(latest)) {
                     session.service.updateBauakte(bauakteId, mapOf("project" to JsonObject(merged)))
                     model.message("${field.label} gespeichert.")

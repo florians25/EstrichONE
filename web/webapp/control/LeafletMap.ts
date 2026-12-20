@@ -11,6 +11,8 @@ export interface MapMarker {
 	longitude: number;
 	color?: string;
 	label: string;
+	/** Darstellung: Standard runder Punkt (Baustelle), "warehouse" Quadrat (Lager als Ausgangspunkt). */
+	kind?: "warehouse";
 	/** Zeilen im Popup; die erste mit `href` wird ein Link (z. B. zur Bauakte). */
 	popup?: { text: string; href?: string; strong?: boolean }[];
 }
@@ -125,7 +127,9 @@ export default class LeafletMap extends Control {
 		this.layer.clearLayers();
 		const markers = this.getMarkers() ?? [];
 		for (const m of markers) {
-			const marker = L.circleMarker([m.latitude, m.longitude], { radius: 9, color: "#fff", weight: 2, fillColor: m.color ?? "#0B2D5B", fillOpacity: 0.95 });
+			const marker = m.kind === "warehouse"
+				? L.marker([m.latitude, m.longitude], { icon: L.divIcon({ className: "eoMapWarehouse", iconSize: [20, 20], iconAnchor: [10, 10] }), keyboard: false, zIndexOffset: 1000 })
+				: L.circleMarker([m.latitude, m.longitude], { radius: 9, color: "#fff", weight: 2, fillColor: m.color ?? "#0B2D5B", fillOpacity: 0.95 });
 			marker.bindTooltip(m.label, { direction: "top", offset: [0, -8] });
 			if (m.popup?.length) {
 				const box = document.createElement("div");

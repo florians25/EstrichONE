@@ -105,7 +105,9 @@ als **erledigt** zu markieren; ein Tipp auf die Zeile öffnet die Einzelheiten. 
 ## Meine Woche
 
 **Meine Woche** zeigt Ihre Einsätze der kommenden Tage, nach Tagen gruppiert, mit Uhrzeit, Bauvorhaben, Tätigkeit,
-Kolonne und Adresse. Ein Tipp öffnet die Bauakte.
+Kolonne und Adresse. Ein Tipp öffnet die Bauakte. Einteilungen auf interne Bereiche wie **VERW** stehen mit Code,
+Name und Uhrzeit dazwischen; sie haben keine Bauakte. Steht für heute eine solche Einteilung an, zeigt die Heute-Seite
+sie im Abschnitt **Intern heute**.
 
 ## Wer fährt wohin
 

@@ -317,14 +317,16 @@ struct BauakteDetailView: View {
                 // bzw. unten (Kontakte, Aufgaben, Verlauf), „bauakte-termin“ der Nächste Termin mit den Knöpfen der Planung.
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
                     : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions"
-                    : shotScene == "bauakte-angelegt" ? "roomsRow" : shotScene?.hasPrefix("bauakte-termin") == true ? "appointment" : nil else { return }
+                    : shotScene == "bauakte-angelegt" ? "roomsRow" : shotScene == "bauakte-termin-gross" ? "planButtons"
+                    : shotScene == "bauakte-termin" ? "appointment" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
-                try? await Task.sleep(for: .milliseconds(target == "materialSection" || target == "appointment" ? 1500 : 300))
+                try? await Task.sleep(for: .milliseconds(target == "materialSection" || target == "appointment" || target == "planButtons" ? 1500 : 300))
                 // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
                 proxy.scrollTo(target, anchor: .top)
-                guard target == "siteConditions" || target == "media" || target == "roomsRow" || target == "appointment" else { return }
+                guard target == "siteConditions" || target == "media" || target == "roomsRow" || target == "appointment" || target == "planButtons" else { return }
                 try? await Task.sleep(for: .milliseconds(500))
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3) : .center)
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3)
+                    : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : .center)
             }
         }
     }
@@ -612,6 +614,7 @@ struct BauakteDetailView: View {
             }
         }
         .padding(.vertical, Space.xxs)
+        .id("planButtons")
     }
 
     @ViewBuilder

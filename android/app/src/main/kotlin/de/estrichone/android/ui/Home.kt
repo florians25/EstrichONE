@@ -85,6 +85,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -178,6 +179,7 @@ fun HomeScreen() {
             val showsTasks = modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)
             val todays = plan?.assignments?.filter { it.day == today.toString() }.orEmpty()
             val day = TodayOverview.plan(todays, clock)
+            val internalToday = plan?.internalOn(today.toString()).orEmpty()
             item(key = "status") {
                 OfflineBanner(session)
                 // Ruhiger Übertragungsstand: nur sichtbar, wenn etwas wartet oder gescheitert ist.
@@ -191,6 +193,7 @@ fun HomeScreen() {
             if (planning) {
                 when {
                     plan == null -> item(key = "loading") { SkeletonRows(3) }
+                    day.focus == null && internalToday.isNotEmpty() -> Unit
                     day.focus == null -> item(key = "free") {
                         SectionHeader("Meine Einsätze heute")
                         SectionCard { RowItem("Heute sind Sie für keinen Einsatz eingeteilt.", icon = Icons.Filled.EventBusy, iconTint = tones.textSecondary,
@@ -208,6 +211,27 @@ fun HomeScreen() {
                                         if (index > 0) RowDivider(16.dp)
                                         CompactJobRow(job, session, TodayGlance.phase(job.startTime, job.endTime, clock), me = session.user.id)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Heute auf einem internen Bereich (z. B. VERW Bürozeit): ohne Bauakte, Route und Anrufen.
+            if (planning && plan != null && internalToday.isNotEmpty()) {
+                item(key = "internal-label") { SectionHeader("Intern heute") }
+                item(key = "internal") {
+                    SectionCard(Modifier.testTag("todayInternal")) {
+                        internalToday.forEachIndexed { index, slot ->
+                            if (index > 0) RowDivider(16.dp)
+                            val others = slot.people.filter { it.id != session.user.id }.joinToString(", ") { it.name }
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AreaCode(slot.areaCode, slot.areaColor)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(slot.areaName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                    Secondary(listOfNotNull("Interner Bereich, ${slot.timeText}", slot.notes?.takeIf { it.isNotBlank() },
+                                        others.takeIf { it.isNotEmpty() }?.let { "mit $it" }).joinToString(", "), maxLines = 3)
                                 }
                             }
                         }

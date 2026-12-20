@@ -93,6 +93,8 @@
 .eoMiniMap { width: 18rem; height: 9rem; border-radius: 0.5rem; overflow: hidden; border: 1px solid var(--sapGroup_ContentBorderColor); }
 .eoMap { width: 100%; height: 100%; min-height: 12rem; }
 .eoMap .leaflet-container { font: inherit; }
+/* Lager auf der Karte: dunkles Quadrat mit weißem Rand, unterscheidet sich von den runden Baustellenpunkten. */
+.eoMapWarehouse { background: #1D2D3E; border: 3px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); box-sizing: border-box; }
 .eoHero { width: 100%; height: 15rem; object-fit: cover; border-radius: 0.5rem; }
 
 /* Fotos */
@@ -903,6 +905,8 @@ li[data-dot] { display: flex; align-items: center; }
 .eoTodayFree { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; border-top: 1px solid var(--sapList_BorderColor); }
 .eoTodayMine .eoAssignSite.sapMTitle { font-size: var(--sapFontLargeSize); }
 .eoPrintOnly { display: none !important; }
+.eoAbsencePrint { display: none !important; }
+@media print { .eoAbsencePrint { display: inline-block !important; } }
 @media (max-width: 600px) {
 	.eoDayNav .eoDayPicker { width: 9rem !important; }
 }

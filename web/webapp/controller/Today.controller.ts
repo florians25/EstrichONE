@@ -30,7 +30,7 @@ export default class Today extends BaseController {
 	onInit(): void {
 		this.local({ day: isoDay(new Date()), dayText: "", relText: "", isToday: true, busy: false, mine: [], upcoming: [], overview: [], canPlan: false,
 			mineTitle: "", mineSubtitle: "", myAbsence: "", holiday: "", released: false, emptyMineTitle: "", overviewTitle: "", overviewSubtitle: "", freeText: "",
-			absences: [], deliveries: [], due: [],
+			absences: [], internal: [], deliveries: [], due: [],
 			inquiries: [], work: [], recent: [], approvals: [], tickets: [], system: [], emptyAssignTitle: "",
 			absenceSubtitle: "", deliverySubtitle: "", systemSubtitle: "", emptyText: "", printedAt: "" });
 	}
@@ -130,8 +130,16 @@ export default class Today extends BaseController {
 		m.setProperty("/emptyAssignTitle", isToday ? "Heute ist nichts eingeplant." : `Am ${weekdayDate(day)} ist nichts eingeplant.`);
 		m.setProperty("/freeText", overview?.free.length ? overview.free.map((p) => p.name).join(", ") : "");
 		m.setProperty("/absences", (overview?.absent ?? []).map((a) => ({ userName: a.name, kindText: a.absenceNote ?? "abwesend",
+			printText: a.absenceNote?.startsWith("Termin") ? "Termin" : "Abwesend",
 			state: a.absenceNote?.startsWith("Termin") ? "Information" : "Warning" })));
 		m.setProperty("/absenceSubtitle", isToday ? "Heute nicht verfügbar" : `Am ${weekdayDate(day)} nicht verfügbar`);
+		// Interne Bereiche (z. B. VERW Bürozeit): für die Planung alle, sonst die eigenen; ohne Bauakte und Route.
+		const internal = overview ? overview.internal ?? [] : plan?.mineInternal ?? [];
+		m.setProperty("/internal", internal.map((i) => ({
+			code: i.areaCode, name: i.areaName,
+			time: i.startTime ? `${i.startTime.slice(0, 5)}${i.endTime ? ` bis ${i.endTime.slice(0, 5)}` : ""}` : "ganztags",
+			people: i.people.map((p) => p.name).join(", "), notes: i.notes ?? "",
+		})));
 		m.setProperty("/due", value(due, []).map((c) => ({ ...c, who: who(c) })));
 		m.setProperty("/inquiries", value(inquiries, []).map((c) => ({ ...c, who: who(c) })));
 		m.setProperty("/work", value(work, []).filter((w) => w.status !== "done").slice(0, 10));

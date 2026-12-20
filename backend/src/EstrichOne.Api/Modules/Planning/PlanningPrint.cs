@@ -89,7 +89,9 @@ internal static class PlanningPrint
         var employees = await db.Set<Employee>().AsNoTracking().Where(e => e.UserId != null).ToListAsync(cancellationToken);
         var activeCrews = crews.Where(c => c.IsActive && (crew is null || c.Id == crew.Id)).ToList();
         var crewMembers = activeCrews.SelectMany(c => c.MemberUserIds.Concat(c.LeaderUserId is { } l ? [l] : [])).ToHashSet();
-        var assigned = assignments.SelectMany(a => a.People.Select(p => p.Id)).ToHashSet();
+        var internals = range.Internal ?? [];
+        var assigned = assignments.SelectMany(a => a.People.Select(p => p.Id))
+            .Concat(crew is null ? internals.SelectMany(i => i.People.Select(p => p.Id)) : []).ToHashSet();
         var absent = range.Absences.Where(a => a.From <= printed[^1] && a.To >= printed[0]).Select(a => a.UserId).ToHashSet();
         var candidates = crew is null
             ? employees.Select(e => e.UserId!.Value).Concat(crewMembers).Concat(assigned).Concat(absent).ToHashSet()
@@ -108,6 +110,16 @@ internal static class PlanningPrint
                 : new TimelineBar(PlanTimelinePdf.AllDayFrom, PlanTimelinePdf.AllDayTo, label, code, true, a.Kind);
         }
 
+        // Interner Bereich (z. B. VERW): Kürzel und Bezeichnung, ganztägig wie ein Einsatz ohne Uhrzeit.
+        static TimelineBar InternalBar(InternalAssignmentView i)
+        {
+            var label = $"{i.AreaCode} {i.AreaName}";
+            return i.StartTime is { } s
+                ? new TimelineBar(s, i.EndTime is { } e && e > s ? e : (PlanTimelinePdf.OpenEnd > s ? PlanTimelinePdf.OpenEnd : s.AddHours(1)), label, i.AreaCode,
+                    i.EndTime is null, AssignmentKind.Other, Internal: true)
+                : new TimelineBar(PlanTimelinePdf.AllDayFrom, PlanTimelinePdf.AllDayTo, label, i.AreaCode, true, AssignmentKind.Other, Internal: true);
+        }
+
         var people = users.Select(u =>
         {
             var home = activeCrews.FirstOrDefault(c => c.LeaderUserId == u.Id || c.MemberUserIds.Contains(u.Id));
@@ -122,14 +134,15 @@ internal static class PlanningPrint
 
             foreach (var day in week)
             {
-                var bars = assignments.Where(a => a.Day == day && a.People.Any(p => p.Id == u.Id)).Select(BarOf).ToList();
+                var bars = assignments.Where(a => a.Day == day && a.People.Any(p => p.Id == u.Id)).Select(BarOf)
+                    .Concat(internals.Where(i => i.Day == day && i.People.Any(p => p.Id == u.Id)).Select(InternalBar)).ToList();
                 var absence = range.Absences.FirstOrDefault(a => a.UserId == u.Id && a.From <= day && day <= a.To);
-                var text = absence is null ? null
-                    : absence.Label is { Length: > 0 } label && absence.Kind != AbsenceKind.Other ? label : PlanBoardPdf.AbsenceCodes[absence.Kind].Name;
+                // Druckpläne nennen nie den Abwesenheitsgrund.
+                var text = absence is null ? null : "Abwesend";
                 var half = absence?.IsHalf(day) == true;
                 if (bars.Count > 0 || text is not null)
                 {
-                    entries[day] = new TimelineDay(bars, text, half, absence is null ? null : AbsenceCode(absence.Kind));
+                    entries[day] = new TimelineDay(bars, text, half);
                 }
 
                 if (target is not null && workDays.Contains(day.DayOfWeek) && !holidays.ContainsKey(day))
@@ -157,22 +170,11 @@ internal static class PlanningPrint
         var plan = new TimelinePlan(printed, week, people, holidays, fromHour, Math.Min(24, toHour),
             Grouped: string.Equals(group, "crews", StringComparison.OrdinalIgnoreCase), SortByStart: string.Equals(sort, "start", StringComparison.OrdinalIgnoreCase),
             Scope: crew?.Name ?? "Gesamtbetrieb", clock.GetUtcNow(), me, FormatOf(format),
-            ShowAbsenceReason: (await hr.VisibilityAsync(cancellationToken)).Reasons);
+            ShowAbsenceReason: false);
         var company = await branding.GetAsync(cancellationToken);
         var name = count == 1 ? $"Wochenplan {printed[0]:yyyy-MM-dd}.pdf" : $"Wochenplan KW {System.Globalization.ISOWeek.GetWeekOfYear(printed[0].ToDateTime(TimeOnly.MinValue))} {printed[0]:yyyy-MM-dd}.pdf";
         return TypedResults.File(PlanTimelinePdf.Render(plan, company), "application/pdf", name);
     }
-
-    /// <summary>Kurzzeichen einer Abwesenheit im Wochenplan (Krankheit sieht die Planung nur als „abwesend“).</summary>
-    private static string AbsenceCode(AbsenceKind kind) => kind switch
-    {
-        AbsenceKind.Vacation => "URL",
-        AbsenceKind.Sick => "KRANK",
-        AbsenceKind.Training => "SCHUL",
-        AbsenceKind.School => "BS",
-        AbsenceKind.SpecialLeave => "SURL",
-        _ => "ABW",
-    };
 
     /// <summary>Arbeitsplan: je Kalenderwoche ein Raster; mit Kolonne nur deren Zeile, mit „mine“ nur die eigene Zeile.</summary>
     private static async Task<FileContentHttpResult> WorkPlanAsync(
@@ -238,6 +240,11 @@ internal static class PlanningPrint
             .Select(a => new DaySheetRow(a.BauakteNumber, a.BauakteTitle, a.BauakteAddress, a.StartTime, a.EndTime,
                 [.. a.People.Select(p => p.Name).Order(StringComparer.CurrentCulture)], Work(a)))
             .ToList();
+        // Interne Bereiche (z. B. VERW): Kürzel statt Bauvorhaben-Nr., keine Adresse.
+        rows.AddRange((range.Internal ?? []).Where(i => i.Day == day).Select(i => new DaySheetRow(i.AreaCode, i.AreaName, null, i.StartTime, i.EndTime,
+            [.. i.People.Select(p => p.Name).Order(StringComparer.CurrentCulture)],
+            string.IsNullOrWhiteSpace(i.Notes) ? "Interner Bereich" : $"Interner Bereich\nHinweis: {i.Notes.Trim()}")));
+        rows = [.. rows.OrderBy(r => r.Start ?? PlanTimelinePdf.AllDayFrom)];
         var holiday = (range.Holidays ?? []).FirstOrDefault(h => h.Date == day)?.Name;
         return new DaySheet(day, holiday, rows, clock.GetUtcNow(), me);
     }
@@ -270,6 +277,7 @@ internal static class PlanningPrint
 
         // Personen: Tagesbesetzung, Vorbesetzungen und Stammbesetzung der gezeigten Kolonnen.
         var userIds = assignments.SelectMany(a => a.People.Select(p => p.Id))
+            .Concat(crewId is null ? (range.Internal ?? []).SelectMany(i => i.People.Select(p => p.Id)) : [])
             .Concat(rosters.Where(r => shownCrews.Any(c => c.Id == r.CrewId)).SelectMany(r => r.MemberUserIds))
             .Concat(people && onlyUser is null ? shownCrews.Where(c => c.IsActive).SelectMany(c => c.MemberUserIds.Concat(c.LeaderUserId is { } l ? [l] : [])) : [])
             .Concat(onlyUser is { } own ? [own] : [])
@@ -295,26 +303,35 @@ internal static class PlanningPrint
             [.. r.ResourceIds.Where(resources.ContainsKey).Select(id => resources[id])],
             forPerson ? crews.FirstOrDefault(c => c.Id == r.CrewId)?.Name : null, [], r.Note, null, Roster: true);
 
+        // Interner Bereich (z. B. VERW): Kürzel als „Nummer“, Bezeichnung als Ort der Einplanung, keine Baustellenangaben.
+        var internals = (range.Internal ?? []).Where(i => days.Contains(i.Day)).ToList();
+        PlanBoardCard InternalCard(InternalAssignmentView i, bool forPerson) => new(
+            i.Day, i.StartTime, i.EndTime, i.AreaCode, i.AreaName, null, AssignmentKind.Other, i.Notes ?? "Interner Bereich",
+            forPerson ? [] : [.. i.People.Select(p => Code(p.Id))], [.. i.People.Select(p => p.Name)], [], null, i.Warnings, i.Notes, null,
+            AreaCode: i.AreaCode, AreaColor: i.AreaColor);
+
         static IEnumerable<PlanBoardCard> Ordered(IEnumerable<PlanBoardCard> cards) => cards.OrderBy(c => c.Day).ThenBy(c => c.Roster).ThenBy(c => c.Start ?? TimeOnly.MinValue);
 
         List<PlanBoardLane> lanes;
         if (people)
         {
-            lanes = users.Values.Where(u => onlyUser is null ? u.IsActive || assignments.Any(a => a.People.Any(p => p.Id == u.Id)) : u.Id == onlyUser)
+            lanes = users.Values.Where(u => onlyUser is null
+                    ? u.IsActive || assignments.Any(a => a.People.Any(p => p.Id == u.Id)) || internals.Any(i => i.People.Any(p => p.Id == u.Id))
+                    : u.Id == onlyUser)
                 .OrderBy(u => PlanBoardPdf.LastFirst(u.DisplayName), StringComparer.CurrentCulture)
                 .Select(u =>
                 {
                     var cards = assignments.Where(a => a.People.Any(p => p.Id == u.Id)).Select(a => Card(a, true))
                         .Concat(rosters.Where(r => r.MemberUserIds.Contains(u.Id) && !assignments.Any(a => a.Day == r.Day && a.CrewId == r.CrewId))
-                            .Select(r => RosterCard(r, true)));
+                            .Select(r => RosterCard(r, true)))
+                        .Concat(internals.Where(i => i.People.Any(p => p.Id == u.Id)).Select(i => InternalCard(i, true)));
                     var absences = new Dictionary<DateOnly, string>();
                     foreach (var absence in range.Absences.Where(a => a.UserId == u.Id))
                     {
                         for (var d = Max(absence.From, from); d <= Min(absence.To, to); d = d.AddDays(1))
                         {
-                            var text = absence.Label is { Length: > 0 } label && absence.Kind != AbsenceKind.Other
-                                ? label : PlanBoardPdf.AbsenceCodes[absence.Kind].Name;
-                            absences[d] = absence.IsHalf(d) ? $"½ {text}" : char.ToUpper(text[0], German) + text[1..];
+                            // Druckpläne nennen nie den Abwesenheitsgrund.
+                            absences[d] = absence.IsHalf(d) ? "½ Abwesend" : "Abwesend";
                         }
                     }
 
@@ -332,10 +349,17 @@ internal static class PlanningPrint
             {
                 lanes.Add(new PlanBoardLane("Ohne Kolonne", [.. Ordered(assignments.Where(a => a.CrewId is null).Select(a => Card(a, false)))], empty));
             }
+
+            // Je internem Bereich mit Einplanungen eine eigene Zeile unter den Kolonnen, z. B. „VERW Verwaltung“.
+            if (crewId is null)
+            {
+                lanes.AddRange(internals.GroupBy(i => (i.AreaId, i.AreaCode, i.AreaName)).OrderBy(g => g.Key.AreaCode, StringComparer.Ordinal)
+                    .Select(g => new PlanBoardLane($"{g.Key.AreaCode} {g.Key.AreaName}", [.. Ordered(g.Select(i => InternalCard(i, false)))], empty)));
+            }
         }
 
         var absent = people ? null : range.Absences.Select(a => new PlanBoardAbsence(Max(a.From, from), Min(a.To, to),
-            PlanBoardPdf.Short(a.UserName), PlanBoardPdf.AbsenceCodes[a.Kind].Code)).ToList();
+            PlanBoardPdf.Short(a.UserName), PlanBoardPdf.AbsenceCodes[AbsenceKind.Other].Code)).ToList();
         var shownCodes = people ? [] : lanes.SelectMany(l => l.Cards).SelectMany(c => c.Staff).ToHashSet();
         var legend = people ? [] : codes.Where(c => shownCodes.Contains(c.Value)).OrderBy(c => c.Value, StringComparer.Ordinal)
             .Select(c => (c.Value, NameOf(c.Key))).ToList();
@@ -348,7 +372,7 @@ internal static class PlanningPrint
         };
         return new PlanBoard(title, subject, people ? "Mitarbeiter" : "Kolonne", days, lanes,
             (range.Holidays ?? []).ToDictionary(h => h.Date, h => h.Name), absent, legend, info, clock.GetUtcNow(),
-            A3: string.Equals(format, "a3", StringComparison.OrdinalIgnoreCase), AllDays: allDays, ShowAbsenceReasons: showReasons);
+            A3: string.Equals(format, "a3", StringComparison.OrdinalIgnoreCase), AllDays: allDays, ShowAbsenceReasons: false);
     }
 
     private static ProblemHttpResult Invalid(string code, string detail) => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
