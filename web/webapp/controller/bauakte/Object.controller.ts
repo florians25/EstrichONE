@@ -288,15 +288,9 @@ export default class ObjectController extends BaseController {
 		if (m.getProperty("/chatGroupFor") === bauakteId) m.setProperty("/chatGroup", group);
 	}
 
-	/** Microsoft Teams: Knopf „In Teams öffnen“ bzw. „Teams-Chat anlegen“. */
-	onTeamsOpen(): void {
-		const teams = this.m().getProperty("/teams") as BauakteTeams | null;
-		if (teams?.link) openTeamsLink(teams.link);
-		else if (teams?.canManage) void this.onTeamsMenuKey("create");
-	}
-
+	/** Microsoft Teams: Untermenü „Teamchat“ im Menü „Aktionen“ (öffnen, anlegen, verknüpfen, löschen, lösen). */
 	onTeamsMenu(event: Event): void {
-		const item = event.getParameter("item" as never) as unknown as MenuItem;
+		const item = event.getSource() as unknown as MenuItem;
 		void this.onTeamsMenuKey(item.getKey());
 	}
 
@@ -354,8 +348,6 @@ export default class ObjectController extends BaseController {
 		m.setProperty("/createdDate", b ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(b.createdAt)) : "");
 		const stamp = b ? bauakteStamp(b, (id) => session.name(id)) : null;
 		m.setProperty("/stamp", stamp);
-		m.setProperty("/createdText", stamp?.createdText.replace(/^Angelegt am /, "") ?? "");
-		m.setProperty("/updatedText", stamp?.updatedText.replace(/^Zuletzt geändert am /, "") ?? "");
 		m.setProperty("/assignedText", members.length === 0 ? responsible : members.length === 1 ? members[0].displayName : `${responsible} +${members.length - 1}`);
 		this.applyAccess();
 	}
@@ -776,10 +768,6 @@ export default class ObjectController extends BaseController {
 
 	onRoute(): void {
 		window.open(this.m().getProperty("/routeUrl"), "_blank", "noopener");
-	}
-
-	onCall(): void {
-		window.location.href = `tel:${this.m().getProperty("/phone")}`;
 	}
 
 	onMail(): void {

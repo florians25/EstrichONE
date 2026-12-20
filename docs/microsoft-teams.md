@@ -122,7 +122,7 @@ Hintergrund (alle 10 Minuten, wenn sich das Soll geändert hat, sonst täglich).
 - **Kanal (Standardkanal):** fehlende Personen werden ins Team „Baustellen“ aufgenommen; es wird niemand entfernt
   (das Team hat weitere Kanäle).
 - Fehler (z. B. fehlende Berechtigung, Person ohne Microsoft-Konto) stehen an der Verknüpfung (`lastSyncError`) und in der
-  Bauakte (Knopf „In Teams öffnen“ hervorgehoben, Menü „Details“).
+  Bauakte (Tooltip am Untermenü **Aktionen** › **Teamchat**).
 
 ### Karten bei Ereignissen
 
@@ -134,8 +134,8 @@ Verknüpfung.
 
 ## Teams-Chats aus der Bauakte und je Kolonne (ab 1.0.24)
 
-Bedienung (bewusst schlicht, SAP-Standard): Bauakte-Kopf **ein** Knopf (Split-MenuButton `akteTeamsButton`) – Standardaktion
-„In Teams öffnen“ bzw. „Teams-Chat anlegen“; Menü: **In Teams öffnen**, **Teams-Chat anlegen …**, **Per Link
+Bedienung (bewusst schlicht, SAP-Standard): kein eigener Knopf im Bauakte-Kopf, sondern das Untermenü **Aktionen** ›
+**Teamchat** (`akteTeamsMenu`) mit **In Teams öffnen**, **Teams-Chat anlegen …**, **Per Link
 verknüpfen …**, **Teams-Chat löschen …** (`teams.delete`) bzw. **Verknüpfung lösen** (ohne dieses Recht). Mitgliederabgleich,
 Archivieren und Karten laufen automatisch bzw. über die Einstellungen. Je Bauakte **ein** Chat (bzw. Kanal).
 Kolonnen (Planung › Kolonnen): Knopf **Teams-Chat** (öffnen bzw. anlegen), **…** › **Teams-Chat löschen …**. Apps: nur

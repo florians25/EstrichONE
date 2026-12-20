@@ -60,7 +60,6 @@
 									<core:HTML content="{ct>noteHtml}" sanitizeContent="false" preferDOM="false"/>
 								</VBox>
 								<OverflowToolbar design="Transparent" style="Clear" class="eoContactActions">
-									<Button icon="sap-icon://call" type="Transparent" tooltip="{= 'Anrufen: ' + ${ct>callText} }" press=".onCall" visible="{= !!${ct>callText} }"/>
 									<Button icon="sap-icon://email" type="Transparent" tooltip="{= 'E-Mail an ' + ${ct>mailText} }" press=".onMail" visible="{= !!${ct>mailText} }"/>
 									<Button icon="sap-icon://copy" type="Transparent" tooltip="{= 'Kontaktdaten kopieren: ' + ${ct>name} }" press=".onCopyCard" visible="{= ${ct>lines}.length > 0 }"/>
 									<ToolbarSpacer/>
