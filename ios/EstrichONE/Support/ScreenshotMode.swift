@@ -219,7 +219,7 @@ final class ScreenshotDirector {
         // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
         // Kalender: Blätter (Termin, Neu, Auswahl, Suche) erscheinen nach dem ersten Stand und brauchen ihre Animation.
         if scene.hasPrefix("kalender") {
-            let views = ["kalender", "kalender-liste", "kalender-tag", "kalender-3tage", "kalender-woche", "kalender-monat", "kalender-monat-leer", "kalender-monate"]
+            let views = ["kalender", "kalender-liste", "kalender-tag", "kalender-3tage", "kalender-woche", "kalender-woche-gross", "kalender-monat", "kalender-monat-leer", "kalender-monate"]
             return views.contains(scene) ? 3600 : 5200
         }
         if scene.hasSuffix("-filter") { return 3200 }

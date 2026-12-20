@@ -611,18 +611,26 @@ struct CalendarMoreTile: View {
     var compact = false
 
     var body: some View {
-        let size: CGFloat = max(9, min(compact ? 11 : 12, (height - 2) / 1.24))
+        // Schmal (Woche am Telefon): „+“ über der Zahl, mittig.
+        let narrow = width < 30
+        let size: CGFloat = narrow ? 9 : max(9, min(compact ? 11 : 12, (height - 2) / 1.24))
+        let line = ceil(size * 1.24)
+        let horizontal: CGFloat = narrow ? 0.5 : 4
         let measure = CalendarTextMeasure.measure(size: size, weight: .semibold)
-        let long = CalendarColumns.moreText(count, long: true)
-        let text = measure(long) <= Double(width) - 8 ? long : CalendarColumns.moreText(count, long: false)
-        Text(text)
-            .font(.system(size: size, weight: .semibold).monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+        let lines = CalendarColumns.moreLines(count, available: Double(width - 2 * horizontal) - 1,
+                                              maxLines: max(1, Int((height - 2) / line)), measure: measure)
+        VStack(alignment: narrow ? .center : .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, text in
+                Text(text)
+                    .font(.system(size: size, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
             .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, 4)
-            .padding(.vertical, min(3, max(0, (height - ceil(size * 1.24)) / 2)))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, horizontal)
+            .padding(.vertical, min(3, max(0, (height - line) / 2)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: narrow ? .top : .topLeading)
             .background(RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous).fill(Theme.fillStrong))
             .overlay(RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1))
             .contentShape(Rectangle())
@@ -1070,8 +1078,11 @@ struct CalendarTimeGrid: View {
     private func dayColumn(_ day: Date, position: Int, days: [Date], column: CGFloat, interactive: Bool, compact: Bool) -> some View {
         let dayEntries = index.entries(on: day)
         let usable = max(0, Double(column) - 3)
-        let tiles = CalendarColumns.layout(dayEntries, day: day, width: usable, minimumWidth: CalendarColumns.minimumWidth(columnWidth: usable),
-                                           calendar: calendar)
+        // Woche am Telefon: schmalere Kacheln mit Titel in Wortstücken, damit mehr Titel nebeneinander stehen.
+        let phoneWeek = !CalendarGridMath.showsTime(dayCount: days.count, phone: isPhone)
+        let tiles = CalendarColumns.layout(dayEntries, day: day, width: usable,
+                                           minimumWidth: CalendarColumns.minimumWidth(columnWidth: usable, phoneWeek: phoneWeek),
+                                           moreWidth: CalendarColumns.moreWidth(phoneWeek: phoneWeek), calendar: calendar)
         let byId = Dictionary(dayEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ZStack(alignment: .topLeading) {
             // Freie Zeit: Antippen legt einen Entwurf an, langes Drücken und Ziehen zeichnet ihn.
@@ -1429,7 +1440,36 @@ struct CalendarEventBlock: View {
             .contentShape(Rectangle())
     }
 
+    @ViewBuilder
     private func content(declined: Bool) -> some View {
+        if width < CGFloat(CalendarColumns.textMinimumWidth) - 2 {
+            narrowContent(declined: declined)
+        } else {
+            regularContent(declined: declined)
+        }
+    }
+
+    /// Schmale Kachel (Woche am Telefon, zwei oder mehr Termine nebeneinander): Titel in Wortstücken über mehrere Zeilen,
+    /// kleine Schrift (Dynamic Type bis 10 pt), mindestens zwei Buchstaben je Zeile (`CalendarTextFit.narrowTitle`).
+    private func narrowContent(declined: Bool) -> some View {
+        let size: CGFloat = min(10, max(9, captionSize - 3))
+        let horizontal: CGFloat = 1.5
+        let line = ceil(size * 1.24)
+        let vertical: CGFloat = min(2, max(0, (height - line) / 2))
+        let rows = CalendarGridMath.textRows(height: Double(height - 2 * vertical), lineHeight: Double(line), padding: 0)
+        let fit = CalendarTextFit.narrowTitle(CalendarSelection.title(entry), short: CalendarSelection.shortTitle(entry),
+                                              available: Double(width - 2 * horizontal) - 1, maxLines: rows,
+                                              measure: CalendarTextMeasure.measure(size: size, weight: .semibold))
+        return VStack(alignment: .leading, spacing: 0) {
+            if case let .lines(lines, scale) = fit {
+                CalendarFittedLines(lines: lines, size: size * CGFloat(scale), declined: declined)
+            }
+        }
+        .padding(.horizontal, horizontal)
+        .padding(.vertical, vertical)
+    }
+
+    private func regularContent(declined: Bool) -> some View {
         // Kurze Termine: Schrift so weit kleiner, dass eine Zeile in die Mindesthöhe passt (nie nur Farbe).
         let size: CGFloat = max(9, min(compact ? 11 : min(captionSize, 16), (height - 2) / 1.24))
         let horizontal: CGFloat = width < 50 ? 3 : 5

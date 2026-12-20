@@ -115,6 +115,90 @@ class CalendarColumnsTests {
     }
 
     @Test
+    fun `Woche am Telefon, zwei Titel nebeneinander, erst danach eine schmale Sammelkachel`() {
+        val five = (0 until 5).map { entry("t$it", "2026-12-18T09:00", "2026-12-18T10:00") }
+        assertEquals(17f, CalendarColumns.minimumWidth(49f, phoneWeek = true))
+        assertEquals(10f, CalendarColumns.minimumWidth(10f, phoneWeek = true))
+        assertEquals(12f, CalendarColumns.moreWidth(phoneWeek = true))
+        assertEquals(null, CalendarColumns.moreWidth(phoneWeek = false))
+        val tiles = CalendarColumns.layout(five, day, 49f, CalendarColumns.minimumWidth(49f, phoneWeek = true), CalendarColumns.moreWidth(phoneWeek = true))
+        check(tiles, 49f)
+        assertEquals(listOf("t0", "t1", "more:t2"), tiles.map { it.id })
+        assertTrue(kotlin.math.abs(tiles[0].width - 18.5f) < 0.001f && kotlin.math.abs(tiles[1].leading - 18.5f) < 0.001f)
+        assertTrue(kotlin.math.abs(tiles[2].leading - 37f) < 0.001f && kotlin.math.abs(tiles[2].width - 12f) < 0.001f)
+        assertEquals(listOf("t2", "t3", "t4"), tiles[2].hidden)
+        // Zwei gleichzeitige: je halbe Spalte, keine Sammelkachel.
+        val two = CalendarColumns.layout(five.take(2), day, 49f, 17f, 12f)
+        assertTrue(two.all { !it.isMore && kotlin.math.abs(it.width - 24.5f) < 0.001f })
+        // Etwas breitere Spalte (Telefon quer): drei nebeneinander.
+        val three = CalendarColumns.layout(five.take(3), day, 60f, 17f, 12f)
+        assertTrue(three.all { !it.isMore && kotlin.math.abs(it.width - 20f) < 0.001f })
+        // Ohne eigene Breite der Sammelkachel bleibt alles wie bisher (gleich breite Plätze).
+        val classic = CalendarColumns.layout(five, day, 115f, 40f, null)
+        assertEquals(listOf("t0", "more:t1"), classic.map { it.id })
+        assertTrue(classic.all { kotlin.math.abs(it.width - 57.5f) < 0.001f })
+        // Sammelkachel: „+3“ bzw. „+“ über „3“, immer Text.
+        val measure: (String) -> Float = { it.length * 6.5f }
+        assertEquals(listOf("+3 Termine"), CalendarColumns.moreLines(3, 100f, 2, measure))
+        assertEquals(listOf("+3"), CalendarColumns.moreLines(3, 14f, 2, measure))
+        assertEquals(listOf("+", "3"), CalendarColumns.moreLines(3, 10f, 2, measure))
+        assertEquals(listOf("+3"), CalendarColumns.moreLines(3, 10f, 1, measure))
+    }
+
+    @Test
+    fun `Regel Woche am Telefon, jede Kachel mit mindestens zwei Zeichen Text`() {
+        // Rasterschrift 9 sp, breite Zeichen; in der Kachel 1 dp Abstand zum Nachbarn und je 1,5 dp Innenabstand.
+        val measure: (String) -> Float = { it.length * 6.5f }
+        val title = "Rückruf Lieferant"
+        var width = 34f
+        while (width <= 80f) {
+            val minimum = CalendarColumns.minimumWidth(width, phoneWeek = true)
+            for (parallel in 1..8) {
+                val spans = (0 until parallel).map { CalendarColumns.Span("p$it", 9 * 60 + it * 5, 9 * 60 + it * 5 + if (it % 2 == 0) 10 else 90) } +
+                    CalendarColumns.Span("kurz", 13 * 60, 13 * 60)
+                val tiles = CalendarColumns.layoutSpans(spans, width, minimum, CalendarColumns.moreWidth(phoneWeek = true))
+                check(tiles, width)
+                val ids = tiles.flatMap { if (it.isMore) it.hidden else listOf(it.id) }
+                assertEquals(spans.map { it.id }.toSet(), ids.toSet(), "jeder Termin steht als Kachel oder in einer Sammelkachel")
+                assertEquals(ids.size, ids.toSet().size)
+                tiles.forEach { tile ->
+                    val height = (tile.endMinute - tile.startMinute) / 60f * CalendarGridMath.MINIMUM_HOUR_HEIGHT
+                    assertTrue(height >= CalendarColumns.TEXT_MINIMUM_HEIGHT - 0.001f, "Höhe $height")
+                    if (tile.isMore) {
+                        assertTrue(tile.width >= CalendarColumns.NARROW_MORE_WIDTH - 0.001f, "Sammelkachel ${tile.width} bei $width/$parallel")
+                        assertTrue(CalendarColumns.moreLines(tile.hidden.size, tile.width - 2f, 2, measure).joinToString("").length >= 2)
+                    } else {
+                        assertTrue(tile.width >= CalendarColumns.NARROW_MINIMUM_WIDTH - 0.001f, "Breite ${tile.width} bei $width/$parallel")
+                        val fit = CalendarTextFit.narrowTitle(title, title, tile.width - 5f, 1, measure)
+                        assertTrue((fit.lines.firstOrNull()?.length ?: 0) >= 2, "Text ${fit.lines} bei ${tile.width}")
+                    }
+                }
+                for (a in tiles) for (b in tiles) if (a !== b && a.startMinute < b.endMinute && b.startMinute < a.endMinute) {
+                    assertTrue(a.leading + a.width <= b.leading + 0.001f || b.leading + b.width <= a.leading + 0.001f, "$a überdeckt $b")
+                }
+            }
+            width += 1f
+        }
+    }
+
+    @Test
+    fun `Text in Wortstücken, ganze Wörter wenn sie passen, sonst zeichenweise`() {
+        val measure: (String) -> Float = { it.length * 6f }
+        assertEquals(listOf("Rü", "ck", "ru", "f"), CalendarTextFit.pieces("Rückruf Lieferant", 14f, 4, measure).lines)
+        assertEquals(listOf("Rüc", "kru", "f"), CalendarTextFit.pieces("Rückruf Lieferant", 20f, 3, measure).lines)
+        assertEquals(listOf("Abn", "ahm", "e", "EG"), CalendarTextFit.pieces("Abnahme EG", 20f, 4, measure).lines)
+        val small = CalendarTextFit.pieces("Wartung", 11f, 2, measure) as CalendarTextFit.Result.Lines
+        assertEquals(listOf("Wa", "rt"), small.lines)
+        assertTrue(small.scale < 1f)
+        assertEquals(listOf("Zahnarzt"), CalendarTextFit.narrowTitle("Zahnarzt", "Zahnarzt", 50f, 2, measure).lines)
+        assertEquals(listOf("Kita"), CalendarTextFit.narrowTitle("Baubesprechung Kita", "Kita", 30f, 2, measure).lines)
+        assertEquals(listOf("Rü", "ck"), CalendarTextFit.narrowTitle("Rückruf Statiker", "Rückruf", 14f, 2, measure).lines)
+        assertEquals(listOf("W"), CalendarTextFit.pieces("Wartung", 2f, 1, measure).lines)
+        assertEquals(CalendarTextFit.Result.ColorOnly, CalendarTextFit.pieces("", 20f, 2, measure))
+        assertEquals(CalendarTextFit.Result.ColorOnly, CalendarTextFit.pieces("Text", Float.NaN, 2, measure))
+    }
+
+    @Test
     fun `Randfälle ohne Absturz`() {
         val entries = listOf(
             entry("a", "2026-12-18T09:00", "2026-12-18T09:00"),

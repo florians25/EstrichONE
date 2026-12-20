@@ -123,7 +123,7 @@ struct CalendarView: View {
     /// Screenshots: Ansicht sofort (nicht erst nach dem Laden).
     private var shotMode: Mode? {
         switch shotScene ?? "" {
-        case "kalender-woche": .week
+        case "kalender-woche", "kalender-woche-gross": .week
         case "kalender-tag", "kalender-platzhalter": .day
         case "kalender-3tage": .threeDays
         case "kalender-monat", "kalender-monat-leer": .month
@@ -1089,7 +1089,7 @@ struct CalendarView: View {
         guard let shotScene, shotScene.hasPrefix("kalender"), !sceneApplied else { return }
         sceneApplied = true
         switch shotScene {
-        case "kalender-woche": chosenMode = .week
+        case "kalender-woche", "kalender-woche-gross": chosenMode = .week
         case "kalender-tag": chosenMode = .day
         case "kalender-3tage": chosenMode = .threeDays
         case "kalender-monat": chosenMode = .month
