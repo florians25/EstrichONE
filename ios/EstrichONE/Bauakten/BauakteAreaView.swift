@@ -668,19 +668,16 @@ struct BauakteAreaView: View {
     }
 
     private func contactActions(phone: String?, email: String?, address: String?) -> some View {
-        HStack(spacing: Space.s) {
+        ActionButtonRow {
             if let url = ContactLink.phone(phone) {
                 Button { openURL(url) } label: { Label("Anrufen", systemImage: "phone.fill") }
-                    .buttonStyle(ActionTileStyle())
                     .accessibilityIdentifier("callCustomerButton")
             }
             if let url = ContactLink.email(email) {
                 Button { openURL(url) } label: { Label("E-Mail", systemImage: "envelope.fill") }
-                    .buttonStyle(ActionTileStyle())
             }
             if let url = MapsLink.url(address: address) {
                 Button { openURL(url) } label: { Label("Route", systemImage: "car.fill") }
-                    .buttonStyle(ActionTileStyle())
             }
         }
         .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))

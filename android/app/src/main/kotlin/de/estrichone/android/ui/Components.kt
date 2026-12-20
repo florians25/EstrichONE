@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -263,11 +264,12 @@ fun CircleAction(icon: ImageVector, label: String, onClick: () -> Unit, tint: Co
  * die Navigationsleiste von Material 3. Mindestens 56 dp hoch (Tippfläche über 48 dp). Mehrere davon teilen sich eine Zeile gleichmäßig.
  */
 @Composable
-fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, onClick: () -> Unit) {
+fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, clickLabel: String? = null,
+                onClick: () -> Unit) {
     val container = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
     val content = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
     Column(
-        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel ?: label, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
@@ -275,8 +277,8 @@ fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier,
             Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -284,6 +286,43 @@ fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier,
 @Composable
 fun QuickActionRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top, content = content)
+}
+
+/** Eine Aktion für [ActionButtonRow]: Symbol, kurze Beschriftung, optional Testkennung und ausführliche Beschreibung für TalkBack. */
+data class RowAction(val icon: ImageVector, val label: String, val tag: String? = null, val description: String? = null, val onClick: () -> Unit)
+
+/**
+ * Reihe gleichrangiger Aktionen in einer Karte (Einplanen, Mitarbeiter, Verschieben): alle gleich breit und gleich hoch, Symbol über
+ * einzeiliger Beschriftung wie [QuickAction], nie umbrochen. Bei sehr großer Schrift stehen die Aktionen untereinander über die
+ * ganze Breite, Symbol links neben dem Text.
+ */
+@Composable
+fun ActionButtonRow(actions: List<RowAction>, modifier: Modifier = Modifier) {
+    if (actions.isEmpty()) return
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    if (stacked) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            actions.forEach { action ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                        .clickable(role = Role.Button, onClickLabel = action.description ?: action.label, onClick = action.onClick)
+                        .then(if (action.tag != null) Modifier.testTag(action.tag) else Modifier).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(action.icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(action.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+        }
+    } else {
+        QuickActionRow(modifier) {
+            actions.forEach { action ->
+                QuickAction(action.icon, action.label, Modifier.weight(1f).then(if (action.tag != null) Modifier.testTag(action.tag) else Modifier),
+                    clickLabel = action.description, onClick = action.onClick)
+            }
+        }
+    }
 }
 
 /** Kennzahl mit Beschriftung (Mein Tag): große Zahl, darunter kurze Beschriftung; antippbar. */
