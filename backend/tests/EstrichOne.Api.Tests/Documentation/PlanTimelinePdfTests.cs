@@ -133,7 +133,8 @@ public sealed class PlanTimelinePdfTests
         text.ShouldContain("Abwesend");
         text.ShouldNotContain("Krank");
         text.ShouldNotContain("Urlaub");
-        PdfText.Of(PlanTimelinePdf.Render(plan with { ShowAbsenceReason = true }, Company)).ShouldContain("Abwesend (Krank)");
+        // Gedruckte Pläne hängen aus: auch mit dem Recht, Gründe zu sehen, steht dort nur „Abwesend“.
+        PdfText.Of(PlanTimelinePdf.Render(plan with { ShowAbsenceReason = true }, Company)).ShouldNotContain("Krank");
         text.ShouldNotContain("PAUSE");
         text.ShouldNotContain("Besetzung");
     }
