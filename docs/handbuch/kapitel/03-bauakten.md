@@ -170,17 +170,19 @@ Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat drei Ebenen:
    Status hervorgehoben.
 2. **Nächster Schritt**: die sinnvollen nächsten Status zum direkten Anklicken (z. B. **Geplant**, **Pausieren**).
 3. **Angaben** in gleich breiten Spalten, so viele wie das Fenster Platz bietet: Kunde, Baustelle (mit Karte),
-   **Ansprechpartner** vor Ort mit Telefonnummer zum direkten Anrufen, Zuständig, nächster Einsatz, Wunschtermin,
+   **Ansprechpartner** vor Ort mit Telefonnummer, Zuständig, nächster Einsatz, Wunschtermin,
    **Aufgaben und Mängel** (z. B. „2 offen, 1 Mangel“; ein Klick öffnet den Reiter **Aufgaben & Mängel**) und Fläche.
    Nur wenn es zutrifft, kommen hinzu: **Priorität** (bei hoher oder dringender Priorität), **Erstbegehung** „Offen“,
    **Belegreife** (letzte CM-Messung), ausstehende **Freigaben** und **Hinweise** (z. B. Storno mit Grund, fehlende
    Adresse, Lieferungen; ein Klick zeigt alle). Leere Angaben entfallen, große Kennzahlen gibt es im Kopf nicht.
 
-Unter dem Titel steht, **wer die Bauakte wann angelegt** hat, z. B. „Angelegt am 18.12.2026 um 09:41 von Anna Admin“,
-daneben „Zuletzt geändert am … von …“. Fährt man mit der Maus darüber, erscheint die relative Angabe (z. B. „vor 2
-Tagen“). Bei älteren Bauakten ohne bekannten Ersteller steht nur das Datum. Als letzte Änderung zählen Änderungen an den
-Angaben der Bauakte durch einen Benutzer (im Büro oder in der App); automatische Abläufe wie die Standortermittlung
-ändern den genannten Bearbeiter nicht. Die Übersicht zeigt dieselben Angaben unter **Angelegt** und **Geändert**.
+Direkt unter dem Titel steht in einer Zeile, **wer die Bauakte wann angelegt** hat, z. B. „Angelegt am 18.12.2026 um
+09:41 von Anna Admin“, daneben mit etwas Abstand „Zuletzt geändert am … von …“. Jede Angabe bleibt einzeilig: Ist das
+Fenster zu schmal, rückt die zweite Angabe in die nächste Zeile, und was nicht passt, wird mit „…“ gekürzt. Fährt man mit
+der Maus darüber, erscheint der volle Text mit der relativen Angabe (z. B. „vor 2 Tagen“). Bei älteren Bauakten ohne
+bekannten Ersteller steht nur das Datum. Als letzte Änderung zählen Änderungen an den Angaben der Bauakte durch einen
+Benutzer (im Büro oder in der App); automatische Abläufe wie die Standortermittlung ändern den genannten Bearbeiter nicht.
+Diese Angaben stehen nur im Kopf, nicht noch einmal in der Übersicht.
 
 Die Kennwerte des Bauvorhabens wie Objektart, Estrichart, Nenndicke und Fußbodenheizung stehen nicht im Kopf, sondern in
 der Übersicht unter **Wichtigste Angaben** und **Alle Basisdaten**. Welche Felder dort oben stehen, legt die Administration
@@ -190,7 +192,7 @@ Fehlt die Erstbegehung, steht unter **Erstbegehung** der Hinweis **Offen**. Ein 
 **Erstbegehung erfassen …**, **Nicht erforderlich …** (mit optionaler Begründung, jederzeit rückgängig) und **Zum Reiter
 Erstbegehung**.
 
-Die Schaltflächen im Kopf:
+Die Schaltflächen im Kopf (bei üblicher Fensterbreite ab 1280 Pixel alle sichtbar, ohne Überlaufmenü):
 
 - **Status**: öffnet die Statusauswahl mit allen Status in Gruppen, jeweils mit kurzer Erklärung. Abschließen und
   Stornieren führen über ihre eigenen Dialoge.
@@ -203,9 +205,13 @@ Die Schaltflächen im Kopf:
   bearbeiten. Das Eintragen steht im Verlauf, die zuständige Person und die Disposition erhalten eine Benachrichtigung.
   Unter **Aktionen** → **Als Beteiligter austragen** tragen Sie sich wieder aus (die zuständige Person kann sich nicht
   austragen; sie übergibt zuerst die Zuständigkeit).
-- **Baustellen-Chat anlegen**: Gruppenchat mit allen Beteiligten der Baustelle (Abschnitt 8.2).
-- **In Teams öffnen** bzw. **Teams-Chat anlegen**, nur wenn Microsoft Teams eingerichtet ist (Abschnitt 9 „Microsoft
-  Teams“). Im Menü des Knopfs:
+- **Baustellen-Chat** (Sprechblasen-Symbol, der Name steht im Tooltip): öffnet bzw. legt den Gruppenchat mit allen
+  Beteiligten der Baustelle an (Abschnitt 8.2).
+- **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
+- **Material anfordern**: Materialbedarf der Baustelle erfassen (Kapitel 7).
+- **Aktionen**: alle Ausdrucke und weitere Funktionen, siehe Tabelle unten. Ist Microsoft Teams eingerichtet (Abschnitt 9
+  „Microsoft Teams“), steht hier ganz oben das Untermenü **Teamchat**:
+  - **In Teams öffnen**: öffnet den verknüpften Chat bzw. Kanal in Teams.
   - **Teams-Chat anlegen …**: Name (vorbelegt mit Bauaktennummer und Bauvorhaben) und **Teilnehmer**: Das
     **Bauakten-Team** (Zuständige und Mitarbeiter) ist vorausgewählt, dazu lassen sich **Kolonnen**, **Gruppen** und
     einzelne **Personen** auswählen. Sie selbst sind immer dabei. Ein Hinweis erscheint nur, wenn ausgewählte Personen kein
@@ -215,13 +221,15 @@ Die Schaltflächen im Kopf:
     kopieren** bzw. **Link zum Kanal abrufen**).
   - **Teams-Chat löschen …** (Recht `teams.delete`), löscht den Chat in Teams nach Eintippen der Bauaktennummer;
     **Nur Verknüpfung lösen** lässt ihn in Teams bestehen. Ohne dieses Recht steht hier **Verknüpfung lösen**.
-- **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
-- **Aktionen**: alle Ausdrucke und weitere Funktionen:
+
+Eine eigene Funktion „Anrufen“ gibt es in der Bauakte im Web nicht; Telefonnummern (im Kopf beim Ansprechpartner, in der
+Übersicht und unter **Kontakte**) sind Links, die Ihr Telefonprogramm öffnet.
 
 ![Menü Aktionen](bilder/bauakte-aktionen.png "Das Menü Aktionen der Bauakte"){halb}
 
 | Aktion | Wirkung |
 |---|---|
+| **Teamchat** | Untermenü für Microsoft Teams (nur wenn eingerichtet, siehe oben) |
 | **Letzte Aktivitäten …** | Wer hat zuletzt was in dieser Akte getan |
 | **Abnahmeprotokoll erstellen …** | Startet die digitale Abnahme (Abschnitt 3.10) |
 | **Erstbegehungsprotokoll (PDF)** | Protokoll der letzten Erstbegehung |
@@ -312,7 +320,7 @@ damit mehr Platz für den Inhalt bleibt.
    sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen) und eigene mehrzeilige Felder aus dem
    Formular.
 3. Drei gleich aufgebaute Blöcke nebeneinander: **Baustelle und Zugang** (Anschrift, Ansprechpartner, Telefon, E-Mail,
-   Koordinaten), **Termine** (Ausführung, Wunschtermin, nächster Einsatz, angelegt und geändert) und **Dokumentation**
+   Koordinaten), **Termine** (Ausführung, Wunschtermin, nächster Einsatz; wer die Akte wann angelegt und geändert hat, steht im Kopf) und **Dokumentation**
    (offene Aufgaben und Mängel, Prüfungen, Erstbegehung, Dokumente, Objektbilder, Bautagebuch). Nummer, Status und
    Zuständigkeit stehen im Kopf und werden hier nicht wiederholt.
 4. **Alle Basisdaten**: zuerst der Block **Baustellenbedingungen**, daneben je Gruppe des Formulars (z. B.

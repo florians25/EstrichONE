@@ -16,6 +16,12 @@ const shot = async (page: Page, name: string, keepOpen = false) => {
   if (!keepOpen) await page.setViewportSize({ width: 1440, height: 900 });
 };
 
+// Bauakte: Teamchat steht als Untermenü im Menü „Aktionen“ (kein eigener Knopf im Kopf).
+const teamsMenu = async (page: Page) => {
+  await page.getByRole('button', { name: 'Aktionen' }).click();
+  await page.getByRole('menuitem', { name: 'Teamchat' }).click();
+};
+
 test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, In Teams öffnen, Chat-Archiv', async ({ page, context }) => {
   // Teams selbst wird nicht aufgerufen: neue Fenster auf teams.microsoft.com bekommen eine leere Seite.
   await context.route('https://teams.microsoft.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Teams</title>Teams' }));
@@ -54,7 +60,7 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   await expect(page.getByRole('button', { name: 'In Teams öffnen' })).toBeVisible();
   await shot(page, 'navigation');
 
-  // Bauakte: ein Knopf „Teams-Chat anlegen“; Menü nur mit Anlegen und Per Link verknüpfen.
+  // Bauakte: kein Teams-Knopf im Kopf; „Aktionen“ > „Teamchat“ nur mit Anlegen und Per Link verknüpfen.
   const id = crypto.randomUUID();
   const created = await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'EFH Teams, Heizestrich', city: 'Landshut' });
   expect(created.status).toBe(201);
@@ -64,13 +70,14 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   const other = people.json.find((p) => p.upn && p.userId !== me.json.id);
   if (other) expect((await apiCall(page, 'PUT', `/api/v1/bauakten/${id}/members`, { userIds: [other.userId] })).status).toBe(200);
   await page.goto(`/bauakten/${id}`);
-  const button = page.locator('[id$="akteTeamsButton"]').filter({ visible: true }).first();
-  await expect(button).toContainText('Teams-Chat anlegen');
+  await expect(page.getByRole('heading', { name: 'EFH Teams, Heizestrich' })).toBeVisible();
+  await expect(page.locator('[id$="akteTeamsButton"]')).toHaveCount(0);
   await expect(page.locator('[id$="chatGroupButton"]').filter({ visible: true })).toHaveCount(0);
-  await button.locator('.sapMSBArrow, .sapMBtnInner').last().click();
+  await teamsMenu(page);
   await expect(page.getByRole('menuitem', { name: 'Teams-Chat anlegen …' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Per Link verknüpfen …' })).toBeVisible();
-  await expect(page.getByRole('menuitem')).toHaveCount(2);
+  await expect(page.getByRole('menuitem', { name: 'In Teams öffnen' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Verknüpfung lösen' })).toHaveCount(0);
   await shot(page, 'bauakte-menue', true);
 
   // „Teams-Chat anlegen …“: Name vorbelegt, Bauakten-Team vorausgewählt; ohne App-Registrierung öffnet sich Teams (nicht gespeichert).
@@ -90,22 +97,21 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   } else {
     await createDialog.getByRole('button', { name: 'Abbrechen' }).click();
   }
-  await expect(button).toContainText('Teams-Chat anlegen');
 
   // „Per Link verknüpfen …“: vorhandener Kanal → „In Teams öffnen“.
-  await button.locator('.sapMSBArrow, .sapMBtnInner').last().click();
+  await teamsMenu(page);
   await page.getByRole('menuitem', { name: 'Per Link verknüpfen …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Per Link verknüpfen' });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Link aus Teams').fill(TEAMS_LINK);
   await dialog.getByRole('button', { name: 'Verknüpfen' }).click();
   await expect(dialog).toBeHidden();
-  await expect(button).toContainText('In Teams öffnen');
   const link = await apiCall<{ link: { webUrl: string; appUrl: string; displayName: string } }>(page, 'GET', `/api/v1/bauakten/${id}/teams`);
   expect(link.json.link.displayName).toBe('E2E Teams');
   expect(link.json.link.appUrl).toMatch(/^msteams:\/l\/channel\//);
-  const [channel] = await Promise.all([page.waitForEvent('popup'), button.locator('.sapMSBText, .sapMBtnInner').first().click()]);
-  expect(channel.url()).toContain('/l/channel/');
+  await teamsMenu(page);
+  const [channel] = await Promise.all([page.waitForEvent('popup'), page.getByRole('menuitem', { name: 'In Teams öffnen' }).click()]);
+  await expect.poll(() => channel.url()).toContain('/l/channel/');
   await channel.close();
   await shot(page, 'bauakte');
 
@@ -130,7 +136,9 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
 
   // Bauakte ohne App-Registrierung: kein Löschen in Teams, nur „Verknüpfung lösen“.
   await page.goto(`/bauakten/${id}`);
-  await button.locator('.sapMSBArrow, .sapMBtnInner').last().click();
+  await expect(page.getByRole('heading', { name: 'EFH Teams, Heizestrich' })).toBeVisible();
+  await teamsMenu(page);
+  await expect(page.getByRole('menuitem', { name: 'In Teams öffnen' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Teams-Chat löschen …' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Verknüpfung lösen' })).toBeVisible();
   await page.keyboard.press('Escape');

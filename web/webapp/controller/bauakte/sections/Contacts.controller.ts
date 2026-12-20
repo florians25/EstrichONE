@@ -112,8 +112,7 @@ interface Card {
 	empty: string | null;
 	removable: boolean;
 	search: string;
-	/** Erste Telefonnummer (ohne Fax) und E-Mail-Adresse für die Schnellaktionen. */
-	callText: string;
+	/** Erste E-Mail-Adresse für die Schnellaktion „E-Mail“ (Telefonnummern stehen als Links auf der Karte). */
 	mailText: string;
 	/** Kartenlink der Anschrift (Kartenmenü der Baustelle). */
 	mapHref: string;
@@ -211,14 +210,13 @@ export default class Contacts extends SectionBase {
 		const card: Card = {
 			roleText: partyRoles[base.role].text, subtitle: "", initials: isCompany ? "" : initials(name), avatarIcon: isCompany ? "sap-icon://building" : "",
 			avatarColor: accentOf(name), isCompany, primary: false, linked: false, contactId: null, customerNumber: "", lines: [], note: null,
-			noteTitle: "", noteIcon: "", noteHtml: "", empty: null, removable: false, search: "", callText: "", mailText: "", mapHref: "", ...base,
+			noteTitle: "", noteIcon: "", noteHtml: "", empty: null, removable: false, search: "", mailText: "", mapHref: "", ...base,
 		};
 		// Hinweise vor Ort (Baustelle) bzw. Notiz zum Kontakt als eigener Block mit Überschrift, je Zeile ein Punkt.
 		card.noteHtml = notePointsHtml(card.note);
 		card.noteTitle = card.kind === "site" ? SITE_NOTES_LABEL : card.kind === "customer" ? "Notiz zum Kunden" : "Notiz";
 		card.noteIcon = card.kind === "site" ? "sap-icon://hint" : "sap-icon://notes";
 		card.mapHref = card.lines.find((l) => l.kind === "Anschrift")?.href ?? "";
-		card.callText = card.lines.find((l) => l.href?.startsWith("tel:"))?.text ?? "";
 		card.mailText = card.lines.find((l) => l.href?.startsWith("mailto:"))?.text ?? "";
 		card.search = [card.name, card.subtitle, card.roleText, card.note, ...card.lines.map((l) => l.text)].filter(Boolean).join(" ").toLowerCase();
 		return card;
@@ -291,12 +289,6 @@ export default class Contacts extends SectionBase {
 
 	onFilter(): void {
 		this.applyFilter();
-	}
-
-	onCall(event: Event): void {
-		const card = this.cardOf(event);
-		const line = card.lines.find((l) => l.href?.startsWith("tel:"));
-		if (line?.href) window.location.href = line.href;
 	}
 
 	onMail(event: Event): void {

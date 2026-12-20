@@ -318,6 +318,26 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         compose.onNodeWithTag("bauakteDetailList").performScrollToKey("conditions")
     }) { listOf(Route.Bauakte(DemoData.EFH)) }
 
+    /** Nächster Termin für Planer: Einplanen, Mitarbeiter und Verschieben gleich breit, Beschriftung einzeilig. */
+    @Test
+    fun bauakteTermin() = scene("bauakte-termin", Tab.Bauakten, {}, act = {
+        compose.onNodeWithTag("bauakteDetailList").performScrollToKey("next")
+    }) { listOf(Route.Bauakte(DemoData.EFH)) }
+
+    /** Wie [bauakteTermin] mit sehr großer Schrift: Aktionen untereinander über die ganze Breite. */
+    @Test
+    fun bauakteTerminGross() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("bauakte-termin-gross", act = { compose.onNodeWithTag("bauakteDetailList").performScrollToKey("next") }) {
+            val nav = remember { Nav(Tab.Bauakten).also { it.set(Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH))) } }
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f),
+            ) { MainScreen(model, session, nav) }
+        }
+    }
+
     @Test
     fun fotos() = main("fotos", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Photos)))
 
@@ -652,6 +672,13 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun basisdatenHeizung() = scene("basisdaten-heizung", Tab.Bauakten, {}, act = {
         compose.onNodeWithTag("basicsOption-thinLayer").performScrollTo().performClick()
     }) { listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")) }
+
+    /** Wichtigste Angaben, Fußbodenheizung antippen: bei „Ja“ direkt darunter die Art der Fußbodenheizung (mit „Keine Angabe“). */
+    @Test
+    fun basisdatenFbh() = scene("basisdaten-fbh", Tab.Bauakten, {}, act = {
+        compose.onNode(androidx.compose.ui.test.hasText("Fußbodenheizung") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("keyFacts")))
+            .performScrollTo().performClick()
+    }) { listOf(Route.Bauakte(DemoData.EFH)) }
 
     /** Basisdaten erfassen, Schritt Beteiligte. */
     @Test

@@ -108,8 +108,8 @@ Der **Chat** dient der schnellen Abstimmung zwischen Büro und Baustelle: Einzel
 
 ![Chat](bilder/chat.png "Gruppenchat „Baustelle Sonnenhof“")
 
-- **Neuer Einzelchat** und **Neue Gruppe** beginnen eine Unterhaltung. Aus einer Bauakte legen Sie mit
-  **Baustellen-Chat anlegen** eine Gruppe mit allen Beteiligten an; **Bauakte öffnen** springt zurück.
+- **Neuer Einzelchat** und **Neue Gruppe** beginnen eine Unterhaltung. Aus einer Bauakte legen Sie mit dem Knopf
+  **Baustellen-Chat** (Sprechblasen-Symbol im Kopf) eine Gruppe mit allen Beteiligten an; **Bauakte öffnen** springt zurück.
 - Nachrichten enthalten Text oder den Standort (**Standort teilen**: eigener Standort oder Baustellenadresse).
   **Dateien und Fotos tauschen Sie über Microsoft Teams aus**: Ein Hinweis über dem Eingabefeld erinnert daran, mit
   **In Teams öffnen** gelangen Sie direkt in den Teams-Chat der Baustelle (wenn verknüpft) bzw. nach Teams. Fotos zur
@@ -135,7 +135,7 @@ Betriebe ohne Microsoft Teams können Dateien und Fotos im EstrichONE-Chat wiede
 ### Chat und Microsoft Teams
 
 Nutzt Ihr Betrieb Microsoft Teams (Abschnitt 9 „Microsoft Teams“), erscheinen **Microsoft Teams** in der Navigation und
-auf der Startseite sowie **In Teams öffnen** an der Bauakte, im Browser öffnet sich Teams (bzw. die Teams-App, wenn sie
+auf der Startseite sowie in der Bauakte unter **Aktionen** → **Teamchat** → **In Teams öffnen**; im Browser öffnet sich Teams (bzw. die Teams-App, wenn sie
 installiert ist). Im Modus „Microsoft Teams“ heißt der Chat **Chat-Archiv**: Bisherige Unterhaltungen bleiben lesbar und
 lassen sich exportieren, geschrieben wird nur noch in Teams. Neue Chats starten Sie dann über das Teams-Symbol in der Kopfzeile
 (**Chat in Teams starten …**), im Chat-Archiv über **Neuer Chat in Microsoft Teams** oder über das Teams-Symbol bei einer

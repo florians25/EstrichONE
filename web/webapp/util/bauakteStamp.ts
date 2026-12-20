@@ -1,6 +1,7 @@
 /**
  * „Angelegt am 18.12.2026 um 09:41 von Anna Admin“ und „Zuletzt geändert am … von …“ für den Kopf der Bauakte.
- * Unbekannter Anlegender (ältere Bauakten) bzw. Änderungen ohne Benutzer: ohne „von“. Relative Angaben nur als Tooltip.
+ * Unbekannter Anlegender (ältere Bauakten) bzw. Änderungen ohne Benutzer: ohne „von“. Der Kopf zeigt jede Angabe einzeilig
+ * (gekürzt, wenn der Platz fehlt); der Tooltip trägt den vollen Text und dazu die relative Angabe in Klammern.
  */
 
 export interface StampSource {
@@ -53,12 +54,14 @@ export function bauakteStamp(b: StampSource, nameOf: (userId: string | null | un
 	const line = (prefix: string, iso: string, name: string | null) =>
 		`${prefix} am ${stampMoment(iso, timeZone)}${name ? ` von ${name}` : ""}`;
 	const creator = known(b.createdByName) ?? known(nameOf(b.createdByUserId));
+	const created = line("Angelegt", b.createdAt, creator);
 	const changed = !!b.updatedAt && Math.abs(new Date(b.updatedAt).getTime() - new Date(b.createdAt).getTime()) >= 60_000;
 	const editor = changed ? known(b.updatedByName) ?? (b.updatedByUserId ? known(nameOf(b.updatedByUserId)) : null) : null;
+	const updated = changed ? line("Zuletzt geändert", b.updatedAt!, editor) : "";
 	return {
-		createdText: line("Angelegt", b.createdAt, creator),
-		createdTooltip: `Angelegt ${stampAge(b.createdAt, now)}`,
-		updatedText: changed ? line("Zuletzt geändert", b.updatedAt!, editor) : "",
-		updatedTooltip: changed ? `Zuletzt geändert ${stampAge(b.updatedAt!, now)}` : "",
+		createdText: created,
+		createdTooltip: `${created} (${stampAge(b.createdAt, now)})`,
+		updatedText: updated,
+		updatedTooltip: updated ? `${updated} (${stampAge(b.updatedAt!, now)})` : "",
 	};
 }

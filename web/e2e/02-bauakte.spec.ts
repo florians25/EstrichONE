@@ -39,10 +39,10 @@ test('Anfrage mit neuem Kunden im Assistenten, Dublettenprüfung, als Auftrag ü
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('button', { name: /Status: Anfrage/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Familie Kraus' })).toBeVisible();
-  // Kopf: wer die Akte wann angelegt hat (Datum, Uhrzeit und Name, relative Angabe als Tooltip).
+  // Kopf: wer die Akte wann angelegt hat (Datum, Uhrzeit und Name; Tooltip mit vollem Text und relativer Angabe).
   const created = page.locator('[id$="akteCreated"]').filter({ visible: true }).first();
   await expect(created).toHaveText(/^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von \S/);
-  await expect(created).toHaveAttribute('title', /^Angelegt (gerade eben|vor 1 Minute)$/);
+  await expect(created).toHaveAttribute('title', /^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von .+ \((gerade eben|vor 1 Minute)\)$/);
   await page.getByRole('button', { name: 'Als Auftrag übernehmen' }).click();
   await expect(page.getByRole('button', { name: /Status: Beauftragt/ })).toBeVisible();
   // Kopf: Erstbegehung als ruhige Angabe „Offen“ in der Attributzeile (keine Chip-Zeile).
