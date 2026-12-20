@@ -32,6 +32,23 @@ final class CalendarUITests: XCTestCase {
         return app
     }
 
+    /// Demomodus ohne Server (Beispieltermine, Kalender freigeschaltet) und den Kalender unter „Mehr“ öffnen.
+    @MainActor
+    private func launchDemoCalendar() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ESTRICHONE_UITEST": "1", "ESTRICHONE_UITEST_KEEP": "0"]
+        app.launch()
+        XCTAssertTrue(app.element("welcomeTitle").waitForExistence(timeout: 20))
+        app.tap("tryDemoButton")
+        XCTAssertTrue(app.element("demoBanner").waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
+        app.tapElement(app.tabBars.buttons["Mehr"].firstMatch, "Reiter Mehr")
+        app.tapElement(app.reveal("calendarRow"), "Kalender")
+        XCTAssertTrue(app.element("calendarTitle").waitForExistence(timeout: 15), app.debugDescription)
+        return app
+    }
+
     /// Ansicht über das Menü wählen (Liste, Tag, 3 Tage, Monat; am iPad zusätzlich Woche).
     @MainActor
     private func choose(_ mode: String, in app: XCUIApplication) {
@@ -77,14 +94,14 @@ final class CalendarUITests: XCTestCase {
 
     @MainActor
     func testDayViewScrollsToLateHours() {
-        let app = launchCalendar()
+        let app = launchDemoCalendar()
         assertScrollsToLateHours("Tag", in: app)
         assertScrollsToLateHours("3 Tage", in: app)
     }
 
     @MainActor
     func testPhoneHasNoWeekView() {
-        let app = launchCalendar()
+        let app = launchDemoCalendar()
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         app.tap("calendarModeMenu")
         XCTAssertTrue(app.buttons["Liste"].firstMatch.waitForExistence(timeout: 5))

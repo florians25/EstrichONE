@@ -108,14 +108,19 @@ struct CalendarOverlapTests {
         #expect(tiles.last?.leading == 50)
     }
 
-    @Test("Viele Ebenen: Einzug endet an der Mindestbreite")
+    @Test("Viele Ebenen: Einzug endet bei einem Viertel der Breite bzw. an der Mindestbreite")
     func deepCascade() {
         let spans = (0 ..< 10).map { span("e\($0)", String(format: "%02d:%02d", 8 + $0 / 2, ($0 % 2) * 30), "20:00") }
         let tiles = CalendarOverlap.layout(spans: spans, width: 100, minimumWidth: 40, titleMinutes: 22)
         check(tiles, width: 100, minimum: 40, title: 22)
         #expect(tiles.count == 10)
-        #expect(tiles.map(\.leading).max() == 60)
+        #expect(tiles.map(\.leading).max() == 25)
+        #expect(tiles.map(\.width).min() == 75)
         #expect(tiles.map(\.depth) == Array(0 ..< 10))
+        // Schmale Spalte: die Mindestbreite begrenzt stärker als das Viertel.
+        #expect(CalendarOverlap.maximumIndent(total: 50, minimum: 40) == 10)
+        #expect(CalendarOverlap.maximumIndent(total: 100, minimum: 40) == 25)
+        #expect(CalendarOverlap.maximumIndent(total: .nan, minimum: 40) == 0)
     }
 
     @Test("Ungültige Werte ergeben gültige Kacheln")
