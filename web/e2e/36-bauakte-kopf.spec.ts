@@ -117,9 +117,24 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
   const created = page.locator('[id$="akteCreated"]').filter({ visible: true }).first();
   await expect(created).toHaveText(/^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von \S/);
   await expect(created).toHaveAttribute('title', new RegExp(`^${(await created.textContent())!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(`));
-  for (const width of [1440, 1280]) {
+  for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(500);
+    // „Nächster Schritt“ rechtsbündig unter dem Ende der Schrittleiste, in einer Zeile mit dem aktuellen Schritt (schmale Ansicht).
+    const next = page.locator('[id$="phaseNext"]').filter({ visible: true }).first();
+    const list = page.locator('.eoStepperList').filter({ visible: true }).first();
+    const nextBox = (await next.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
+    expect(Math.abs(nextBox.x + nextBox.width - (listBox.x + listBox.width))).toBeLessThan(4);
+    const current = page.locator('.eoStepperCurrent').filter({ visible: true });
+    if (await current.count()) {
+      const currentBox = (await current.first().boundingBox())!;
+      expect(Math.abs(currentBox.y + currentBox.height / 2 - (nextBox.y + nextBox.height / 2))).toBeLessThan(8);
+    }
+    if (width === 1000) {
+      if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 420 } });
+      continue;
+    }
     for (const text of await page.locator('.eoAkteStamp > .sapMText').filter({ visible: true }).all()) {
       const box = await text.evaluate((el) => ({ nowrap: getComputedStyle(el).whiteSpace, height: el.getBoundingClientRect().height,
         line: parseFloat(getComputedStyle(el).lineHeight) || 16 }));
@@ -132,7 +147,7 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
     await expect(header.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
     await expect(header.getByRole('button', { name: 'Aktionen' })).toBeVisible();
     await expect(page.locator('[id$="akteTeamsButton"]')).toHaveCount(0);
-    if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 320 } });
+    if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 420 } });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 

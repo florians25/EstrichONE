@@ -139,7 +139,8 @@
 				<Button id="reviewDismiss" text="Prüfung zurückstellen" type="Transparent" icon="sap-icon://undo" press=".onDismissReview"
 					tooltip="Zurück auf „Abgerechnet“. Die Prüfung kommt erneut, wenn sich der Zahlstatus der Rechnungen ändert."/>
 			</HBox>
-			<!-- Statusfluss: Stepper mit erledigten, aktuellen und folgenden Phasen; Sonderstatus abgesetzt. Darunter „Nächster Schritt“ als Knöpfe. -->
+			<!-- Statusfluss: Stepper mit erledigten, aktuellen und folgenden Phasen; Sonderstatus abgesetzt. Darunter in einer Zeile links
+			     der aktuelle Schritt (schmale Ansicht), rechtsbündig „Nächster Schritt“ als Knöpfe (CSS-Raster in eoPhaseFlow). -->
 			<VBox id="phaseFlow" class="eoPhaseFlow sapUiTinyMarginBottom" renderType="Bare">
 				<eo:PhaseStepper id="phaseStepper" steps="{akte>/flow}"/>
 				<HBox id="phaseNext" alignItems="Center" wrap="Wrap" class="eoPhaseNext" renderType="Bare"

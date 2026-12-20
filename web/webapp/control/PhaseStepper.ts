@@ -51,7 +51,8 @@ export default class PhaseStepper extends Control {
 			if (special) renderStep(rm, special, flow.length, flow.length);
 			rm.close("ol");
 
-			// Kompakte Ansicht: Beschriftung des aktuellen Schritts als eigene Zeile (nur sichtbar, wenn die Beschriftungen fehlen).
+			// Kompakte Ansicht: Beschriftung des aktuellen Schritts (nur sichtbar, wenn die Beschriftungen fehlen); in der Bauakte
+			// steht sie links in derselben Zeile wie „Nächster Schritt“.
 			if (current) {
 				rm.openStart("div");
 				rm.class("eoStepperCurrent");

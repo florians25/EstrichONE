@@ -168,7 +168,9 @@ Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat drei Ebenen:
 
 1. **Statusfluss**: der übliche Ablauf von der Anfrage bis zum Abschluss, erledigte Schritte gedämpft, der aktuelle
    Status hervorgehoben.
-2. **Nächster Schritt**: die sinnvollen nächsten Status zum direkten Anklicken (z. B. **Geplant**, **Pausieren**).
+2. **Nächster Schritt**: die sinnvollen nächsten Status zum direkten Anklicken (z. B. **Geplant**, **Pausieren**),
+   rechtsbündig unter dem Ende des Statusflusses. Im schmalen Fenster steht links in derselben Zeile der aktuelle Schritt
+   (z. B. „Schritt 5 von 9 In Ausführung“).
 3. **Angaben** in gleich breiten Spalten, so viele wie das Fenster Platz bietet: Kunde, Baustelle (mit Karte),
    **Ansprechpartner** vor Ort mit Telefonnummer, Zuständig, nächster Einsatz, Wunschtermin,
    **Aufgaben und Mängel** (z. B. „2 offen, 1 Mangel“; ein Klick öffnet den Reiter **Aufgaben & Mängel**) und Fläche.
