@@ -61407,6 +61407,9 @@
           "showSenderLine": {
             "type": "boolean"
           },
+          "showBarcodes": {
+            "type": "boolean"
+          },
           "fax": {
             "type": [
               "null",
