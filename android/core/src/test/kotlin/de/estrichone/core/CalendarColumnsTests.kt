@@ -185,8 +185,10 @@ class CalendarColumnsTests {
     fun `Text in Wortstücken, ganze Wörter wenn sie passen, sonst zeichenweise`() {
         val measure: (String) -> Float = { it.length * 6f }
         assertEquals(listOf("Rü", "ck", "ru", "f"), CalendarTextFit.pieces("Rückruf Lieferant", 14f, 4, measure).lines)
-        assertEquals(listOf("Rüc", "kru", "f"), CalendarTextFit.pieces("Rückruf Lieferant", 20f, 3, measure).lines)
-        assertEquals(listOf("Abn", "ahm", "e", "EG"), CalendarTextFit.pieces("Abnahme EG", 20f, 4, measure).lines)
+        assertEquals(listOf("Rüc", "kr", "uf"), CalendarTextFit.pieces("Rückruf Lieferant", 20f, 3, measure).lines)
+        assertEquals(listOf("Abn", "ah", "me", "EG"), CalendarTextFit.pieces("Abnahme EG", 20f, 4, measure).lines)
+        // Gleich lange Stücke statt eines einzelnen Buchstabens am Ende.
+        assertEquals(listOf("Nor", "dri", "ng"), CalendarTextFit.pieces("Nordring", 20f, 4, measure).lines)
         val small = CalendarTextFit.pieces("Wartung", 11f, 2, measure) as CalendarTextFit.Result.Lines
         assertEquals(listOf("Wa", "rt"), small.lines)
         assertTrue(small.scale < 1f)
