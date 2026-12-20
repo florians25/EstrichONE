@@ -12,7 +12,6 @@ EstrichONE bietet mehrere Ansichten auf dieselben Daten:
 |---|---|
 | **Planungs-Cockpit** | Die Plantafel für die Disposition: Vorrat einplanen, ziehen, Konflikte lösen, Plan freigeben |
 | **Kolonnenplanung** | Plantafel nach Kolonnen oder Mitarbeitern über Tag, Woche oder Monat, mit Wochen-PDF |
-| **Teamplaner** | Zeitachse in Stunden je Kolonne bzw. Mitarbeiter, mit Terminen und Abwesenheiten |
 | **Arbeitsplan** | Liste „wer ist wann wo“ für 7 oder 14 Tage, mit Navigation und Druck |
 
 ## Planungs-Cockpit {#cockpit}
@@ -27,8 +26,72 @@ EstrichONE bietet mehrere Ansichten auf dieselben Daten:
 2. **Konflikte**: Doppelbelegungen, abwesende Mitarbeiter, Geräte an zwei Orten oder überlastete Kolonnen. Die
    Schaltfläche zeigt die Anzahl; ein Klick öffnet die Liste.
 3. **Plan freigeben**: macht die Planung für die Mitarbeiter verbindlich.
-4. **Ansicht**: **Tag**, **Woche**, **2 Wochen** oder **Monat**; **Mo bis Fr** blendet das Wochenende aus. Mit **Heute**
-   und den Pfeilen wechseln Sie den Zeitraum.
+4. **Ansicht**: **Tag**, **Woche**, **2 Wochen** oder **Monat**; **Darstellung** blendet das Wochenende ein oder aus und
+   schaltet kompakte Karten. Mit **Heute** und den Pfeilen wechseln Sie den Zeitraum, ein Klick auf einen Tageskopf öffnet
+   diesen Tag.
+
+Die Kopfzeile ist bewusst knapp: **Rückgängig** und **Wiederholen**, **Konflikte**, **Besetzung übernehmen**,
+**Drucken**, **Weitere Aktionen** und **Plan freigeben**; bei schmalem Fenster stehen einzelne davon unter den drei
+Punkten am Ende der Zeile. **Einsatz planen** steht in der Werkzeugleiste neben dem Zeitraum. Unter **Weitere Aktionen** stehen die seltener
+gebrauchten Funktionen: **Intern einplanen**, **Standard-Arbeitsplan**, **Karte und Fahrtreihenfolge**, **Legende**,
+**Bedienung** und **Neu laden**. Meldungen erscheinen im Cockpit unten rechts und verdecken keine Schaltflächen.
+
+### Tagesansicht als Tafel
+
+Die Tagesansicht ist für ruhiges Planen gedacht, auch ohne viel Übung am PC. Standard ist die **Tafel**; über den
+Umschalter **Tafel | Zeitachse** wechseln Sie zur Stunden-Zeitachse (die Wahl bleibt gespeichert).
+
+- Je Kolonne steht ein Abschnitt mit Name, verplanten Stunden und Fahrzeug, darunter jede Baustelle des Tages als große
+  Karte mit Uhrzeit, Adresse und den eingeteilten Personen als gut lesbare Namensschilder.
+- **Person hinzufügen** öffnet eine Liste mit Suche. Freie Personen stehen oben, eingeteilte und abwesende sind
+  gekennzeichnet. Wer schon woanders eingeplant oder abwesend ist, wird vor dem Speichern genannt; erst ein zweiter Klick
+  auf **Trotzdem einplanen** teilt ein. Ziehen funktioniert weiterhin, ist aber nicht nötig.
+- **Weitere Tage** kopiert die Baustelle samt Personen auf andere Tage: Wochentage Mo bis Sa ankreuzen, auf Wunsch
+  **Auch nächste Woche**. Konflikte (Person abwesend oder schon eingeplant, Baustelle dort bereits geplant) stehen vor dem
+  Kopieren im Dialog.
+- **Bearbeiten** und **Entfernen** stehen an jeder Karte; jede Änderung lässt sich in der Meldung mit **Rückgängig**
+  zurücknehmen.
+- **Einsatz planen** und **Weitere Aktionen** stehen je Kolonne (Tagesbesetzung, Tag auf die Woche kopieren, Kolonnen
+  tauschen, Karte).
+- Darunter folgen die internen Bereiche (z. B. VERW) mit **Person hinzufügen** und **Standard-Arbeitsplan** sowie
+  **Nicht eingeteilt**: alle Personen, die an dem Tag noch frei oder abwesend sind.
+
+![Tagesansicht als Tafel](bilder/cockpit-tag.png "Tagesansicht als Tafel mit großen Karten und beschrifteten Schaltflächen (erfundene Beispieldaten)")
+
+### Baustellen an mehreren Tagen
+
+Viele Baustellen laufen mehrmals in der Woche. Dafür gibt es drei Wege, jeweils mit Konfliktprüfung vor dem Speichern:
+
+- Im Dialog **Einsatz planen** unter **Auch an diesen Tagen** weitere Wochentage ankreuzen (Mo bis Sa der Woche), auf
+  Wunsch **Auch nächste Woche**. Gespeichert wird je Tag ein eigener Einsatz mit denselben Personen.
+- An einer Karte der Tafel bzw. in der Schnellansicht unter **Weitere** die Funktion **Auf weitere Tage kopieren**.
+- **Besetzung übernehmen** → **Vortag übernehmen: Baustellen samt Personen** kopiert alle Einsätze des vorherigen
+  Arbeitstages auf den gewählten Tag; Personen, die dann abwesend oder schon eingeplant sind, werden vorher genannt.
+
+### Standard-Arbeitszeit
+
+Neue Einsätze ohne eigene Uhrzeit beginnen und enden zur **Tagesarbeitszeit** der Firma, ab Werk **06:30 bis
+15:00 Uhr**. Das gilt im Cockpit (Ziehen aus dem Vorrat, Einsatz planen, interne Bereiche), in der Kolonnenplanung und in
+den Apps. Die Zeit stellen Sie unter **Verwaltung** → **Firma** → **Planung** ein (Kapitel 9). Die Pausenregel bleibt das
+gesetzliche Minimum nach § 4 ArbZG.
+
+### Standard-Arbeitsplan (wiederkehrende Einplanung)
+
+Für Mitarbeitende mit festen Tagen, etwa „arbeitet montags und mittwochs von 09:00 bis 15:00 Uhr in der Verwaltung“,
+legen Sie einen **Standard-Arbeitsplan** an: **Weitere Aktionen** → **Standard-Arbeitsplan** bzw. die gleichnamige
+Schaltfläche am internen Bereich in der Tafel.
+
+- Eine Regel besteht aus Person, Bereich (z. B. VERW, LAGER), Wochentagen, Uhrzeit von bis oder ganztägig und optional
+  einem Zeitraum **gültig ab** und **gültig bis**.
+- Die Einträge erscheinen ohne weiteres Planen im Cockpit (mit der Kennzeichnung **Standard**), im Wochenplan, in der
+  Tageseinteilung, im Arbeitsplan, unter Heute und in den Apps.
+- **Vorrang**: Urlaub, Krankheit und andere Abwesenheiten, Feiertage sowie Einsätze auf Baustellen gehen vor. Wer an einem
+  Regeltag auf eine Baustelle eingeplant wird, erscheint an dem Tag nur dort, ohne Konflikt.
+- Entplanen Sie einen Standard-Eintrag (x, Entf, Ziehen), fragt EstrichONE **Nur dieser Tag** oder **Regel beenden**.
+  **Nur dieser Tag** legt eine Ausnahme an, **Regel beenden** lässt die Regel am Vortag enden. Beides lässt sich mit
+  **Rückgängig** zurücknehmen. Ändern Sie einen Standard-Eintrag über den Dialog, gilt die Änderung nur für diesen Tag.
+
+![Standard-Arbeitsplan](bilder/standardplan.png "Standard-Arbeitsplan pflegen: Regeln je Person und Bereich (erfundene Beispieldaten)")
 
 Oben stehen die Kennzahlen **Ungeplant**, **Einsätze** und **Auslastung** (geplante gegen verfügbare Stunden). Jede
 Kolonne zeigt die verantwortliche Person, die Stammbesetzung (als Vorschlag, „ohne feste Besetzung“, wenn keine
@@ -78,8 +141,9 @@ Unter den Kolonnen stehen die **internen Bereiche** als eigene Zeilen, ab Werk *
 WERKST oder SCHULUNG legen Sie in den Stammdaten an (Kapitel 9). Darauf planen Sie Personen ohne Baustelle, z. B. die
 Bürozeit:
 
-- Person aus der Liste **Personen** auf die Zeile **VERW** am gewünschten Tag ziehen: ganztägig an diesem Tag.
-- **+ Person** in der Zelle bzw. **Intern einplanen** in der Werkzeugleiste öffnet den Dialog: Bereich, mehrere Personen,
+- Person aus der Liste **Personen** auf die Zeile **VERW** am gewünschten Tag ziehen: zur Tagesarbeitszeit an diesem Tag.
+- In der Tafel **Person hinzufügen** am Bereich wählen: ebenfalls zur Tagesarbeitszeit.
+- **+ Person** in der Zelle bzw. **Weitere Aktionen** → **Intern einplanen** öffnet den Dialog: Bereich, mehrere Personen,
   Tag oder Zeitraum (von bis, ohne Wochenende, wenn es ausgeblendet ist), **Ganztägig** oder Uhrzeit von bis, Hinweis.
 - Ein Klick auf den Eintrag öffnet ihn zum Ändern oder **Entfernen**.
 
@@ -102,11 +166,13 @@ Bedarf selbst ein.
 | <kbd>Strg</kbd> + Ziehen | Einsatz kopieren |
 | Kante ziehen | Woche: auf weitere Tage ausdehnen, Zeitachse: Dauer ändern |
 | <kbd>Strg</kbd> + Klick | Mehrfachauswahl (gemeinsam ziehen, verschieben, löschen) |
-| Rechtsklick | Schnellaktionen für Einsatz bzw. Zelle (Tagesbesetzung, Kolonne tauschen …) |
+| Rechtsklick | Schnellaktionen für Einsatz bzw. Zelle (Tagesbesetzung, Kolonne tauschen …); dieselben Aktionen stehen in der Schnellansicht unter **Weitere** und in der Tafel unter **Weitere Aktionen** |
 | Person ziehen | Person aus der Liste **Personen** auf Einsatz bzw. Tag einteilen |
 | Vorrat ziehen | Bauvorhaben auf Kolonne und Tag einplanen |
 
-Jede Änderung meldet EstrichONE kurz unten am Bildschirm, mit Hinweisen, falls ein Konflikt entsteht. Mit
+Keine Funktion setzt Ziehen, Rechtsklick oder Tastatur voraus: Jede Aktion ist auch über eine beschriftete Schaltfläche
+erreichbar. Jede Änderung meldet EstrichONE kurz unten rechts, mit **Rückgängig** und mit Hinweisen, falls ein Konflikt
+entsteht. Mit
 <kbd>Strg</kbd> + <kbd>Z</kbd> nehmen Sie sie zurück, mit <kbd>Strg</kbd> + <kbd>Y</kbd> stellen Sie sie wieder her (auch
 über die Pfeilsymbole oben).
 
@@ -149,7 +215,7 @@ Spätere Änderungen werden markiert, bis Sie erneut freigeben.
 
 ### Weitere Funktionen
 
-- **Karte** zeigt die Baustellen des Zeitraums auf der Karte.
+- **Weitere Aktionen** → **Karte und Fahrtreihenfolge** zeigt die Baustellen des Tages auf der Karte.
 - **Drucken** erstellt den Plan als PDF (z. B. für den Aushang im Lager): **Plantafel Woche**, **Plantafel Woche A3**,
   **Plantafel Mitarbeiter** (siehe „Plantafel drucken“), **Tageseinteilung** (siehe „Tageseinteilung drucken“) sowie
   **Wochenplan Tag**, **Wochenplan Woche** und **Wochenplan Woche A3** (siehe „Wochenplan als Zeitstrahl“).
@@ -158,7 +224,7 @@ Spätere Änderungen werden markiert, bis Sie erneut freigeben.
 
 ### Plantafel drucken
 
-Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben dasselbe Raster im Querformat:
+Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Arbeitsplan) haben dasselbe Raster im Querformat:
 
 - **Zeilen** sind die Kolonnen (Ausdruck nach Kolonnen) oder die Mitarbeiter (Ausdruck nach Mitarbeitern, Name als
   „Nachname, Vorname“). Einsätze ohne Kolonne stehen in der Zeile **Ohne Kolonne**.
@@ -191,7 +257,7 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben
 
 ### Tageseinteilung drucken
 
-**Drucken** → **Tageseinteilung** im Cockpit (bzw. **Tages-PDF** in Kolonnenplanung und Teamplaner) gibt einen Tag als
+**Drucken** → **Tageseinteilung** im Cockpit (bzw. **Tages-PDF** in der Kolonnenplanung) gibt einen Tag als
 schlichtes Formular im Format A4 hoch aus. Die Tabelle hat genau fünf Spalten, eine Zeile je Einsatz, sortiert nach
 Beginn:
 
@@ -259,19 +325,6 @@ Baustelle, Tätigkeit, Gerät und Hinweisen (z. B. „Jonas Schmid ist im Urlaub
 - Die Filter oben grenzen nach Bauakte, Kolonne, Status und Terminart ein.
 - **Wochen-PDF** druckt die Plantafel mit den Zeilen der Ansicht, **Tages-PDF** die Tageseinteilung, **Baustellen-Vorrat** zeigt noch nicht eingeplante Bauvorhaben, **Cockpit** wechselt
   in das Planungs-Cockpit.
-
-## Teamplaner
-
-Der **Teamplaner** zeigt Kolonnen bzw. Mitarbeiter auf einer **Zeitachse in Stunden**, ideal, um mehrere kurze Termine
-an einem Tag zu planen (z. B. Erstbegehung um 8 Uhr, CM-Messung um 10:30 Uhr). Termine aus dem Kalender und
-Abwesenheiten werden mit angezeigt; die Legende unten erklärt die Farben der Terminarten.
-
-![Teamplaner](bilder/teamplaner.png "Der Teamplaner mit Stunden-Zeitachse je Kolonne")
-
-Ansichten: **Tag (Stunden)**, **Woche**, **2 Wochen**, **Monat**. **Einplanung** legt einen Einsatz an, **Tages-PDF**
-druckt die Tageseinteilung (siehe „Tageseinteilung drucken“). Ein Hinweis oben fasst Konflikte zusammen (**Anzeigen** listet sie auf). Einsätze ohne Kolonne stehen in
-der Zeile **Einzelne Mitarbeiter**. In der Ansicht je Mitarbeiter zeigt jede Zeile die Kolonnen, bei denen die Person an
-dem Tag eingeteilt ist; Abwesenheiten erscheinen bei einer Kolonne nur an Tagen, an denen die Person dort eingeteilt ist.
 
 ## Kalender
 

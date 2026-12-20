@@ -49,6 +49,8 @@ export interface SystemSettings {
 	appUpdates?: AppUpdateSettings;
 	/** Kalender: Einladungen und Zusagen verwenden (Standard aus: Teilnehmer sind nur zugeordnet); ältere Server liefern es nicht. */
 	calendar?: { invitationsEnabled: boolean };
+	/** Planung: Standard-Tagesarbeitszeit (HH:mm:ss, Vorgabe 06:30 bis 15:00), Pausenregel „law“ (§ 4 ArbZG). */
+	planning?: { dayStart: string; dayEnd: string; breakRule?: string };
 	/** Archivserver/Backup-Ziele: Ausfall erst nach so vielen Minuten ohne Verbindung melden (0–60, Standard 3). */
 	monitoring?: { outageGraceMinutes: number };
 }

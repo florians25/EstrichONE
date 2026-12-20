@@ -139,18 +139,53 @@ data class DayPlan(
 
 // Uhrzeiten
 
+/**
+ * Tagesarbeitszeit der Firma (Verwaltung › Firma › Planung, `settings.planning`): Vorgabe für Beginn und Ende, wenn beim Planen
+ * keine eigene Uhrzeit gewählt wird. Ohne Angabe 06:30 bis 15:00 Uhr wie auf dem Server.
+ */
+object PlanningWorkday {
+    val DEFAULT_START: LocalTime = LocalTime.of(6, 30)
+    val DEFAULT_END: LocalTime = LocalTime.of(15, 0)
+
+    @Volatile var start: LocalTime = DEFAULT_START
+        private set
+    @Volatile var end: LocalTime = DEFAULT_END
+        private set
+
+    /** Übernimmt die Werte des Servers (`HH:mm:ss`); ungültige oder fehlende Angaben setzen auf die Vorgabe zurück. */
+    fun remember(start: String?, end: String?) {
+        val s = start?.let { runCatching { LocalTime.parse(it.take(5)) }.getOrNull() }
+        val e = end?.let { runCatching { LocalTime.parse(it.take(5)) }.getOrNull() }
+        if (s != null && e != null && e.isAfter(s)) {
+            this.start = s
+            this.end = e
+        } else {
+            this.start = DEFAULT_START
+            this.end = DEFAULT_END
+        }
+    }
+
+    /** Für den Zwischenspeicher: `06:30-15:00`. */
+    fun encode(): String = "${PlanTime.clock(start)}-${PlanTime.clock(end)}"
+
+    fun restore(text: String?) {
+        val parts = text?.split('-') ?: return
+        if (parts.size == 2) remember(parts[0], parts[1])
+    }
+}
+
 /** Uhrzeiten der Planung: `HH:mm:ss` des Servers, Anzeige `HH:mm`. */
 object PlanTime {
-    fun parse(text: String?, fallback: LocalTime = LocalTime.of(7, 0)): LocalTime =
+    fun parse(text: String?, fallback: LocalTime = PlanningWorkday.start): LocalTime =
         text?.let { runCatching { LocalTime.parse(it.take(5)) }.getOrNull() } ?: fallback
 
     fun text(time: LocalTime): String = "%02d:%02d:00".format(time.hour, time.minute)
 
     fun clock(time: LocalTime): String = "%02d:%02d".format(time.hour, time.minute)
 
-    /** Beginn nach der letzten Station der Kolonne (sonst 07:00). */
-    fun suggestedStart(crew: DayPlanCrew?): LocalTime =
-        crew?.stops?.mapNotNull { it.endTime ?: it.startTime }?.maxOrNull()?.let { parse(it) } ?: LocalTime.of(7, 0)
+    /** Beginn nach der letzten Station der Kolonne (sonst Beginn der Tagesarbeitszeit der Firma). */
+    fun suggestedStart(crew: DayPlanCrew?, workdayStart: LocalTime = PlanningWorkday.start): LocalTime =
+        crew?.stops?.mapNotNull { it.endTime ?: it.startTime }?.maxOrNull()?.let { parse(it) } ?: workdayStart
 
     /** Vorschlag für das Ende: vier Stunden nach Beginn, höchstens 23:00. */
     fun suggestedEnd(start: LocalTime): LocalTime = if (start.hour >= 19) LocalTime.of(23, 0) else start.plusHours(4)

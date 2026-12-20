@@ -34,7 +34,12 @@ data class InternalSlot(
     val people: List<StaffingDay.Person> = emptyList(),
     val notes: String? = null,
     val warnings: List<String> = emptyList(),
+    /** Aus dem Standard-Arbeitsplan (wiederkehrend, ohne Speichern); sonst `null`. */
+    val standardRuleId: String? = null,
 ) {
+    /** „Interner Bereich“ bzw. „Standard-Arbeitsplan“ (wiederkehrend) */
+    val kindText: String get() = if (standardRuleId == null) "Interner Bereich" else "Standard-Arbeitsplan"
+
     /** „VERW Verwaltung“ */
     val label: String get() = if (areaName.isBlank()) areaCode else "$areaCode $areaName"
 

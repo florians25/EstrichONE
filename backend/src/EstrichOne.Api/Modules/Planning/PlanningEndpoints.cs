@@ -46,7 +46,7 @@ public sealed record SaveAssignmentRequest(
     [property: MaxLength(50)] IReadOnlyList<Guid>? StaffUserIds = null);
 
 /// <summary>
-/// Teamplaner: Einsatz per Ziehen verschieben bzw. Dauer ändern. Optional andere Kolonne (<see cref="ChangeCrew"/>)
+/// Kalender: Einsatz per Ziehen verschieben bzw. Dauer ändern. Optional andere Kolonne (<see cref="ChangeCrew"/>)
 /// oder Person tauschen (<see cref="FromUserId"/> → <see cref="ToUserId"/>).
 /// </summary>
 public sealed record MoveAssignmentRequest(
@@ -97,7 +97,7 @@ internal static class PlanningEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapPost("/assignments/{id:guid}/move", MoveAssignmentAsync).WithName("MoveAssignment")
-            .WithSummary("Teamplaner: Tag/Uhrzeit ändern (Ziehen, Dauer ziehen), Kolonne wechseln oder Person tauschen; Antwort mit Konflikthinweisen")
+            .WithSummary("Kalender: Tag/Uhrzeit ändern (Ziehen, Dauer ziehen), Kolonne wechseln oder Person tauschen; Antwort mit Konflikthinweisen")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapGet("/backlog", BacklogAsync).WithName("GetPlanningBacklog")

@@ -839,9 +839,10 @@ private fun QuickPlanSheet(
     var activity by remember { mutableStateOf(preferred) }
     var timed by remember { mutableStateOf(true) }
     var startEdited by remember { mutableStateOf(false) }
-    var start by remember { mutableStateOf(LocalTime.of(7, 0)) }
-    var hasEnd by remember { mutableStateOf(false) }
-    var end by remember { mutableStateOf(LocalTime.of(11, 0)) }
+    // Tagesarbeitszeit der Firma (Verwaltung › Firma › Planung), z. B. 06:30 bis 15:00 Uhr.
+    var start by remember { mutableStateOf(de.estrichone.core.PlanningWorkday.start) }
+    var hasEnd by remember { mutableStateOf(true) }
+    var end by remember { mutableStateOf(de.estrichone.core.PlanningWorkday.end) }
     var picking by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var backlog by remember { mutableStateOf<List<BacklogEntry>?>(null) }
@@ -869,7 +870,8 @@ private fun QuickPlanSheet(
         if (!startEdited) {
             val suggested = PlanTime.suggestedStart(crew)
             start = suggested
-            end = PlanTime.suggestedEnd(suggested)
+            val workdayEnd = de.estrichone.core.PlanningWorkday.end
+            end = if (suggested.isBefore(workdayEnd)) workdayEnd else PlanTime.suggestedEnd(suggested)
         }
     }
     LaunchedEffect(Unit) {

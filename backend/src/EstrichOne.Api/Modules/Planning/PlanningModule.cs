@@ -65,6 +65,7 @@ public sealed class PlanningModule : IModule
         DispatchEndpoints.Map(api);
         CockpitEndpoints.Map(api);
         InternalAreaEndpoints.Map(api);
+        StandardPlanEndpoints.Map(api);
         StaffEndpoints.Map(api);
         HrEndpoints.Map(api);
     }

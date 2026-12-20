@@ -1,5 +1,5 @@
 /**
- * Termin anlegen oder bearbeiten (Terminkalender, Teamplaner, Kolonnenplan „Termin ohne Bauvorhaben“): Titel und Art,
+ * Termin anlegen oder bearbeiten (Terminkalender, Kolonnenplan „Termin ohne Bauvorhaben“): Titel und Art,
  * Beginn und Ende mit Ganztägig und Wiederholung (Vorlagen oder benutzerdefiniert: Abstand, Wochentage, Ende), Ort,
  * Kalender, Kategorie, Farbe, Bauakte, Teilnehmer, Bemerkung, Anhänge und einklappbar weitere Optionen. Bei Serien: nur
  * dieser Termin, dieser und alle folgenden oder die ganze Serie. Einladungen und Zusagen nur, wenn in den Einstellungen

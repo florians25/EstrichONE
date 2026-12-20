@@ -12,6 +12,7 @@ import HBox from "sap/m/HBox";
 import MessageStrip from "sap/m/MessageStrip";
 import Item from "sap/ui/core/Item";
 import { addDays, parseDay } from "./days";
+import { session } from "./session";
 import type { InternalEntry, PersonDay, PlanArea } from "./cockpitModels";
 
 export interface AreaPlanOptions {
@@ -57,8 +58,8 @@ export function openAreaPlan(options: AreaPlanOptions): Promise<AreaPlanResult |
 		const from = new DatePicker({ value: entry?.day ?? options.day, valueFormat: "yyyy-MM-dd", displayFormat: "EEE, dd.MM.yyyy", width: "100%" });
 		const to = new DatePicker({ value: entry?.day ?? options.day, valueFormat: "yyyy-MM-dd", displayFormat: "EEE, dd.MM.yyyy", width: "100%", enabled: !entry });
 		const allDay = new Switch({ state: !entry?.startTime, customTextOn: "Ja", customTextOff: "Nein" });
-		const start = new TimePicker({ value: entry?.startTime ?? "07:00:00", valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
-		const end = new TimePicker({ value: entry?.endTime ?? "16:00:00", valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
+		const start = new TimePicker({ value: entry?.startTime ?? session.workday().start, valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
+		const end = new TimePicker({ value: entry?.endTime ?? session.workday().end, valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
 		const times = new HBox({ items: [start, end], renderType: "Bare", width: "100%", visible: !!entry?.startTime }).addStyleClass("eoDateTimePair");
 		allDay.attachChange(() => times.setVisible(!allDay.getState()));
 		const notes = new TextArea({ value: entry?.notes ?? "", rows: 2, width: "100%", maxLength: 500, placeholder: "z. B. Angebote, Schulung, Lager aufräumen" });

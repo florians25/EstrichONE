@@ -44,6 +44,19 @@ export interface PlanArea { id: string; code: string; name: string; color: strin
 export interface InternalEntry {
 	id: string; areaId: string; areaCode: string; areaName: string; areaColor: string | null; day: string; startTime: string | null; endTime: string | null;
 	people: PersonRef[]; notes: string | null; warnings: string[]; conflicts: StaffingConflict[]; version: number;
+	/** Eintrag aus dem Standard-Arbeitsplan (nicht gespeichert): Regel, aus der er stammt. */
+	standardRuleId?: string | null;
+}
+
+/** Regel des Standard-Arbeitsplans (GET planning/standard). Wochentage als Bitmaske: Mo = 1, Di = 2, Mi = 4 … So = 64. */
+export interface StandardRule {
+	id: string; userId: string; userName: string; areaId: string; areaCode: string; areaName: string; areaColor: string | null; weekdays: number;
+	startTime: string | null; endTime: string | null; validFrom: string | null; validTo: string | null; notes: string | null; summary: string; version: number;
+}
+
+/** Speicherbare Form einer Regel (für Rückgängig). */
+export function toSaveRule(r: StandardRule): Record<string, unknown> {
+	return { userId: r.userId, areaId: r.areaId, weekdays: r.weekdays, startTime: r.startTime, endTime: r.endTime, validFrom: r.validFrom, validTo: r.validTo, notes: r.notes };
 }
 
 /** Speicherbare Form einer Einplanung auf einen internen Bereich. */

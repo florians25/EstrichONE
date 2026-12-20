@@ -135,9 +135,12 @@ public sealed record InternalAreaView(Guid Id, string Code, string Name, string?
 
 /// <summary>Einplanung auf einen internen Bereich mit Konflikten (blockieren nicht, die Planung entscheidet).</summary>
 /// <param name="StartTime">Leer = ganztägig.</param>
+/// <param name="StandardRuleId">Eintrag aus dem Standard-Arbeitsplan (nicht gespeichert): Regel, aus der er stammt. Löschen über
+/// <c>/planning/internal/{id}</c> nimmt nur diesen Tag heraus, Ändern legt für den Tag einen eigenen Eintrag an.</param>
 public sealed record InternalAssignmentView(
     Guid Id, Guid AreaId, string AreaCode, string AreaName, string? AreaColor, DateOnly Day, TimeOnly? StartTime, TimeOnly? EndTime,
-    IReadOnlyList<PersonRef> People, string? Notes, IReadOnlyList<string> Warnings, IReadOnlyList<StaffingConflict> Conflicts, long Version);
+    IReadOnlyList<PersonRef> People, string? Notes, IReadOnlyList<string> Warnings, IReadOnlyList<StaffingConflict> Conflicts, long Version,
+    Guid? StandardRuleId = null);
 
 internal sealed class InternalAreaConfiguration : IEntityTypeConfiguration<InternalArea>
 {

@@ -388,7 +388,7 @@ public sealed class Assignment : IVersionedEntity
     /// <summary>Wer fährt wohin: Einsatz (mit Kolonne, Fahrzeugen, Tätigkeit) auf eine andere Baustelle verlegen.</summary>
     public void Relocate(Guid bauakteId) => BauakteId = bauakteId;
 
-    /// <summary>Uhrzeit ändern (Teamplaner: Ziehen, Dauer ziehen).</summary>
+    /// <summary>Uhrzeit ändern (Kalender: Ziehen, Dauer ziehen).</summary>
     public void Reschedule(DateOnly day, TimeOnly? startTime, TimeOnly? endTime)
     {
         if (startTime is { } start && endTime is { } end && end <= start)

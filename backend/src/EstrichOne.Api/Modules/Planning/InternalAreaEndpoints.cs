@@ -112,10 +112,11 @@ internal static class InternalAreaEndpoints
             return Problem(StatusCodes.Status404NotFound, "Nicht gefunden", null, "NOT_FOUND");
         }
 
-        if (await db.Set<InternalAssignment>().AnyAsync(a => a.AreaId == id, cancellationToken))
+        if (await db.Set<InternalAssignment>().AnyAsync(a => a.AreaId == id, cancellationToken)
+            || await db.Set<StandardPlanRule>().AnyAsync(r => r.AreaId == id, cancellationToken))
         {
             return Problem(StatusCodes.Status409Conflict, "Bereich wird verwendet",
-                "Auf diesen Bereich sind bereits Personen geplant. Bitte deaktivieren statt löschen.", "AREA_IN_USE");
+                "Auf diesen Bereich sind bereits Personen geplant oder ein Standard-Arbeitsplan verweist darauf. Bitte deaktivieren statt löschen.", "AREA_IN_USE");
         }
 
         db.Remove(area);
@@ -228,6 +229,12 @@ internal static class InternalAreaEndpoints
 
         var entry = await db.Set<InternalAssignment>().SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
         var created = entry is null;
+        if (created && await StandardOfAsync(db, id, cancellationToken) is { } standard)
+        {
+            // Eintrag aus dem Standard-Arbeitsplan ändern: für diesen Tag gilt die Regel nicht mehr, der geänderte Eintrag wird gespeichert.
+            await StandardPlanEndpoints.AddSkipAsync(db, standard.Rule.Id, standard.Day, cancellationToken);
+        }
+
         entry ??= InternalAssignment.Create(id);
         try
         {
@@ -253,13 +260,25 @@ internal static class InternalAreaEndpoints
         var entry = await db.Set<InternalAssignment>().SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
         if (entry is null)
         {
-            return Problem(StatusCodes.Status404NotFound, "Nicht gefunden", null, "NOT_FOUND");
+            // Eintrag aus dem Standard-Arbeitsplan: nur an diesem Tag herausnehmen (Ausnahme), die Regel bleibt.
+            if (await StandardOfAsync(db, id, cancellationToken) is not { } standard)
+            {
+                return Problem(StatusCodes.Status404NotFound, "Nicht gefunden", null, "NOT_FOUND");
+            }
+
+            await StandardPlanEndpoints.AddSkipAsync(db, standard.Rule.Id, standard.Day, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            return TypedResults.NoContent();
         }
 
         db.Remove(entry);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
     }
+
+    /// <summary>Regel und Tag, wenn die ID ein Eintrag des Standard-Arbeitsplans ist.</summary>
+    private static async Task<(StandardPlanRule Rule, DateOnly Day)?> StandardOfAsync(EstrichOneDbContext db, Guid id, CancellationToken cancellationToken) =>
+        StandardPlan.Resolve(id, await db.Set<StandardPlanRule>().AsNoTracking().ToListAsync(cancellationToken));
 
     private static async Task<bool> UnknownUsersAsync(EstrichOneDbContext db, List<Guid> userIds, CancellationToken cancellationToken) =>
         await db.Set<User>().CountAsync(u => userIds.Contains(u.Id) && !u.IsPortalUser, cancellationToken) != userIds.Count;

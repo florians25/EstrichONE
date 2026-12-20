@@ -105,7 +105,7 @@ public static class AppModules
         new(Map, "office", "Baustellenkarte", "Alle Baustellen auf der Karte (Web und Apps).", []),
 
         new(Planning, "planning", "Disposition und Kolonnenplanung",
-            "Cockpit, Kolonnenplanung, Teamplaner, Kalender, Arbeitsplan, Kolonnen und „Wer fährt wohin“ inklusive Planfreigabe und Push.", [],
+            "Cockpit, Kolonnenplanung, Kalender, Arbeitsplan, Kolonnen und „Wer fährt wohin“ inklusive Planfreigabe und Push.", [],
             NotificationEvents: ["planning.released", "planning.changed"]),
         new(Calendar, "planning", "Kalender",
             "Gemeinsame und persönliche Kalender in Web und Apps: Termine mit Teilnehmern, Erinnerungen und Wiederholung, Freigaben, Baustellenplanung und Abwesenheiten als einblendbare Ebenen, einmaliger Import aus anderen Kalendern (iCalendar) und Abo-Adressen für andere Kalender-Apps.",

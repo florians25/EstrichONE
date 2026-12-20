@@ -27,6 +27,8 @@ import de.estrichone.core.UpdateMaintenance
 import de.estrichone.core.UpdatePresentation
 import de.estrichone.core.UserSummary
 import de.estrichone.core.AppModules
+import de.estrichone.core.PlanningWorkday
+import de.estrichone.core.planningWorkday
 import de.estrichone.core.chatStatus
 import de.estrichone.core.TeamsStatus
 import de.estrichone.core.teamsStatus
@@ -138,6 +140,8 @@ class Session(
     val warnMissingInspection: StateFlow<Boolean> = _warnMissingInspection
 
     /** Aktivierte Status der Bauakte (Statuskonfiguration); `null`: alle (älterer Server oder noch nicht geladen). */
+    init { PlanningWorkday.restore(store.backend.meta("planning_workday")) }
+
     private val _enabledPhases = MutableStateFlow(store.backend.meta("enabled_phases")?.split(',')?.filter { it.isNotEmpty() }?.toSet())
     val enabledPhases: StateFlow<Set<String>?> = _enabledPhases
 
@@ -344,6 +348,11 @@ class Session(
         runCatching { api.enabledPhases() }.onSuccess {
             _enabledPhases.value = it
             store.backend.setMeta("enabled_phases", it?.joinToString(","))
+        }
+        // Tagesarbeitszeit der Firma als Vorgabe beim Planen (ältere Server: 06:30 bis 15:00 Uhr).
+        runCatching { api.planningWorkday() }.onSuccess { (start, end) ->
+            PlanningWorkday.remember(start, end)
+            store.backend.setMeta("planning_workday", PlanningWorkday.encode())
         }
     }
 

@@ -1,4 +1,4 @@
-/** Typen für Teamplaner, „Wer fährt wohin“, Terminkalender und Personalstamm (contracts/openapi/v1.json). */
+/** Typen für „Wer fährt wohin“, Terminkalender und Personalstamm (contracts/openapi/v1.json). */
 import type { AbsenceKind, AbsenceView, AssignmentKind } from "./models";
 import { navTo } from "./navigation";
 import { api, ApiError } from "./api";

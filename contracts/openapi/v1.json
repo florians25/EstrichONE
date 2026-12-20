@@ -13788,7 +13788,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Teamplaner: Tag/Uhrzeit ändern (Ziehen, Dauer ziehen), Kolonne wechseln oder Person tauschen; Antwort mit Konflikthinweisen",
+        "summary": "Kalender: Tag/Uhrzeit ändern (Ziehen, Dauer ziehen), Kolonne wechseln oder Person tauschen; Antwort mit Konflikthinweisen",
         "operationId": "MoveAssignment",
         "parameters": [
           {
@@ -16901,6 +16901,331 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/standard": {
+      "get": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Regeln des Standard-Arbeitsplans (optional userId); beendete nur mit all=true",
+        "operationId": "ListStandardPlanRules",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandardPlanRuleView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/standard/{id}": {
+      "put": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Regel anlegen oder ändern: Person, Bereich, Wochentage, Uhrzeit (leer = ganztägig), gültig ab/bis",
+        "operationId": "SaveStandardPlanRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStandardPlanRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardPlanRuleView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Planung"
+        ],
+        "operationId": "DeleteStandardPlanRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/standard/{id}/skip": {
+      "post": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Ausnahme: an diesem Tag gilt die Regel nicht (Entplanen „Nur dieser Tag“)",
+        "operationId": "SkipStandardPlanDay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandardPlanDayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/standard/{id}/skip/{day}": {
+      "delete": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Ausnahme wieder entfernen (Rückgängig)",
+        "operationId": "UnskipStandardPlanDay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/standard/{id}/end": {
+      "post": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Regel ab diesem Tag beenden (gilt bis zum Vortag)",
+        "operationId": "EndStandardPlanRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandardPlanDayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardPlanRuleView"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not Found",
@@ -55621,6 +55946,13 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "standardRuleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -62611,6 +62943,22 @@
             "items": {
               "$ref": "#/components/schemas/InternalAssignmentView"
             }
+          }
+        }
+      },
+      "PlanningSettings": {
+        "type": "object",
+        "properties": {
+          "dayStart": {
+            "type": "string",
+            "format": "time"
+          },
+          "dayEnd": {
+            "type": "string",
+            "format": "time"
+          },
+          "breakRule": {
+            "type": "string"
           }
         }
       },
@@ -70064,6 +70412,65 @@
           }
         }
       },
+      "SaveStandardPlanRuleRequest": {
+        "required": [
+          "userId",
+          "areaId",
+          "weekdays"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weekdays": {
+            "maximum": 127,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveSubcontractorRequest": {
         "required": [
           "name",
@@ -71437,6 +71844,112 @@
           }
         }
       },
+      "StandardPlanDayRequest": {
+        "required": [
+          "day"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "StandardPlanRuleView": {
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "areaId",
+          "areaCode",
+          "areaName",
+          "areaColor",
+          "weekdays",
+          "startTime",
+          "endTime",
+          "validFrom",
+          "validTo",
+          "notes",
+          "summary",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaCode": {
+            "type": "string"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "areaColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weekdays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "StartDirectChatRequest": {
         "required": [
           "userId"
@@ -72562,6 +73075,9 @@
           },
           "calendar": {
             "$ref": "#/components/schemas/CalendarSettings"
+          },
+          "planning": {
+            "$ref": "#/components/schemas/PlanningSettings"
           },
           "warehouse": {
             "$ref": "#/components/schemas/WarehouseSettings"

@@ -7,7 +7,8 @@ import IconPool from "sap/ui/core/IconPool";
 import { assignmentKinds } from "../util/labels";
 import { parseDay } from "../util/days";
 import {
-	hhmm, hours, isWeekend, minutes, ofTime, toTime, type CockpitCell, type CockpitCrew, type CockpitDay, type InternalEntry, type PlanArea, type PlanAssignment,
+	hhmm, hours, isWeekend, minutes, ofTime, toTime, type CockpitCell, type CockpitCrew, type CockpitDay, type InternalEntry, type PersonDay, type PlanArea,
+	type PlanAssignment,
 } from "../util/cockpitModels";
 
 export type CockpitMode = "week" | "twoWeeks" | "month" | "day";
@@ -34,6 +35,10 @@ export interface CockpitRender {
 	areas?: PlanArea[];
 	/** Einplanungen auf interne Bereiche. */
 	internal?: InternalEntry[];
+	/** Tagesansicht: einfache Tafel (Baustellen mit Personen) oder Zeitachse. */
+	dayStyle?: "board" | "timeline";
+	/** Tafel: Personen des Tages mit Status (nicht eingeteilt, abwesend). */
+	people?: PersonDay[];
 }
 
 export interface MenuItem { text: string; icon?: string; action?: () => void; danger?: boolean; disabled?: boolean; children?: MenuItem[] }
@@ -142,7 +147,7 @@ export default class Cockpit extends Control {
 		properties: { data: { type: "object" } },
 		events: {
 			drop: { parameters: { payload: { type: "object" }, crewId: { type: "string" }, day: { type: "string" }, copy: { type: "boolean" }, start: { type: "string" },
-				areaId: { type: "string" } } },
+				areaId: { type: "string" }, assignmentId: { type: "string" } } },
 			/** Person aus Kolonne, Einsatz oder internem Bereich an einem Tag herausnehmen (x am Namen, Entf, Kontextmenü, Ziehen auf „Verfügbar“). */
 			unplan: { parameters: { userId: { type: "string" }, origin: { type: "object" } } },
 			/** Personen auf einen internen Bereich planen (Dialog). */
@@ -157,6 +162,12 @@ export default class Cockpit extends Control {
 			dayPress: { parameters: { day: { type: "string" } } },
 			add: { parameters: { crewId: { type: "string" }, day: { type: "string" } } },
 			cellInfo: { parameters: { crewId: { type: "string" }, day: { type: "string" } } },
+			/**
+			 * Schaltflächen der Tafel und der Karten (statt nur Ziehen, Rechtsklick oder Tastatur): personAdd, edit, copyDays, remove, roster,
+			 * crewMenu, areaPerson, plan.
+			 */
+			action: { parameters: { action: { type: "string" }, id: { type: "string" }, crewId: { type: "string" }, day: { type: "string" },
+				areaId: { type: "string" }, x: { type: "int" }, y: { type: "int" } } },
 		},
 	};
 
@@ -198,7 +209,7 @@ export default class Cockpit extends Control {
 		if (!this.scroll || !data) return;
 		const { scrollLeft, scrollTop } = this.scroll;
 		const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
-		this.scroll.replaceChildren(data.mode === "day" ? this.timeline(data) : this.grid(data));
+		this.scroll.replaceChildren(data.mode === "day" ? (data.dayStyle === "timeline" ? this.timeline(data) : this.board(data)) : this.grid(data));
 		const key = `${data.mode}|${data.days[0]?.day}`;
 		if (key !== this.scrolledFor) {
 			// Neuer Zeitraum: an den Anfang bzw. zu heute (Monat, 2 Wochen) bzw. zur aktuellen Uhrzeit (Tag) scrollen.
@@ -272,6 +283,12 @@ export default class Cockpit extends Control {
 		grid.append(head);
 		for (const crew of data.crews) grid.append(this.crewRow(data, crew));
 		if (data.noCrewLane) grid.append(this.crewRow(data, null));
+		if ((data.areas ?? []).length) {
+			const section = el("div", "eoCkSectionRow");
+			section.setAttribute("role", "row");
+			section.append(el("span", "eoCkSectionTitle", "Interne Bereiche"), el("span", "eoCkSectionSub", "Büro, Lager und andere Einplanungen ohne Baustelle"));
+			grid.append(section);
+		}
 		for (const area of data.areas ?? []) grid.append(this.areaRow(data, area));
 		if (!data.crews.length && !data.noCrewLane) grid.append(el("div", "eoCkEmpty", "Keine Kolonnen in dieser Auswahl. Kolonnen werden unter Büro › Kolonnen angelegt."));
 		return grid;
@@ -729,6 +746,11 @@ export default class Cockpit extends Control {
 			row.append(track);
 			wrap.append(row);
 		}
+		if ((data.areas ?? []).length) {
+			const section = el("div", "eoCkSectionRow");
+			section.append(el("span", "eoCkSectionTitle", "Interne Bereiche"));
+			wrap.append(section);
+		}
 		for (const area of data.areas ?? []) wrap.append(this.areaTimelineRow(data, area, day, from, to));
 		return wrap;
 	}
@@ -816,7 +838,205 @@ export default class Cockpit extends Control {
 		const crew = target.dataset.crew ?? NO_CREW;
 		const start = payload.kind !== "person" && !target.dataset.area && target.classList.contains("eoCkTrack") ? toTime(this.dropStart(payload, target, event.clientX)) : "";
 		this.fireEvent("drop", { payload, crewId: crew === NO_CREW ? "" : crew, day: target.dataset.day ?? "", copy: event.ctrlKey || event.metaKey || event.altKey, start,
-			areaId: target.dataset.area ?? "" });
+			areaId: target.dataset.area ?? "", assignmentId: target.dataset.assignment ?? "" });
+	}
+
+	// ---- Tafel (Tagesansicht, einfach) -------------------------------------------------------------------------------
+
+	/** Beschriftete Schaltfläche (Symbol und Text, große Klickfläche). */
+	private button(text: string, iconName: string, run: (e: MouseEvent) => void, cls = "", tip = ""): HTMLButtonElement {
+		const b = el("button", `eoCkBtn${cls ? ` ${cls}` : ""}`);
+		b.type = "button";
+		b.append(icon(iconName), el("span", "eoCkBtnText", text));
+		if (tip) b.title = tip;
+		b.dataset.nodrag = "1";
+		b.addEventListener("pointerdown", (e) => e.stopPropagation());
+		b.addEventListener("click", (e) => { e.stopPropagation(); run(e); });
+		return b;
+	}
+
+	private act(action: string, values: { id?: string; crewId?: string | null; day?: string; areaId?: string; x?: number; y?: number }): void {
+		this.fireEvent("action", { action, id: values.id ?? "", crewId: values.crewId ?? "", day: values.day ?? "", areaId: values.areaId ?? "", x: values.x ?? 0, y: values.y ?? 0 });
+	}
+
+	/**
+	 * Tagesansicht als einfache Tafel: je Kolonne ihre Baustellen als große Karten mit Uhrzeit, Adresse und Personen; darunter die internen
+	 * Bereiche und die noch nicht eingeteilten Personen. Alles ist per Schaltfläche erreichbar („Person hinzufügen“, „Weitere Tage“ …);
+	 * Ziehen von Personen und Bauvorhaben funktioniert zusätzlich.
+	 */
+	private board(data: CockpitRender): HTMLElement {
+		const day = data.days[0];
+		const wrap = el("div", "eoCkBoard");
+		wrap.setAttribute("aria-label", `Tagesplan ${longDay(day.day)}`);
+		const lanes: (CockpitCrew | null)[] = [...data.crews, ...(data.noCrewLane ? [null] : [])];
+		for (const crew of lanes) wrap.append(this.boardGroup(data, crew, day));
+		if ((data.areas ?? []).length) {
+			const head = el("div", "eoCkBoardSection", "Interne Bereiche");
+			head.setAttribute("role", "heading");
+			head.setAttribute("aria-level", "3");
+			wrap.append(head);
+			for (const area of data.areas ?? []) wrap.append(this.boardArea(data, area, day));
+		}
+		const free = (data.people ?? []).filter((p) => p.state !== "busy");
+		if (free.length) {
+			const box = el("section", "eoCkBoardFree");
+			box.dataset.drop = "1";
+			box.dataset.unplan = "1";
+			box.dataset.day = day.day;
+			const title = el("div", "eoCkBoardSection", `Nicht eingeteilt (${free.filter((p) => p.state === "free").length} frei)`);
+			const chips = el("div", "eoCkBoardChips");
+			for (const p of free) {
+				const chip = el("span", `eoCkChip eoCkChipLg${p.state === "absent" ? " eoCkChipAbsent" : " eoCkChipFree"}`);
+				chip.append(el("span", "eoCkChipName", p.name));
+				if (p.state === "absent") chip.append(el("span", "eoCkChipNote", p.text));
+				chip.title = p.state === "absent" ? `${p.name}: ${p.text}` : `${p.name}: frei. Auf eine Baustelle ziehen oder dort „Person hinzufügen“ wählen.`;
+				if (data.canPlan && p.state === "free") {
+					chip.tabIndex = 0;
+					chip.addEventListener("pointerdown", (e) => startCockpitDrag(e, chip, { kind: "person", id: p.id, label: p.name }));
+				}
+				chips.append(chip);
+			}
+			box.append(title, chips);
+			wrap.append(box);
+		}
+		return wrap;
+	}
+
+	private boardGroup(data: CockpitRender, crew: CockpitCrew | null, day: CockpitDay): HTMLElement {
+		const crewId = crew?.id ?? null;
+		const jobs = this.inCell(data, crewId, day.day);
+		const info = crew?.cells.find((c) => c.day === day.day) ?? null;
+		const group = el("section", "eoCkBoardGroup");
+		group.dataset.drop = "1";
+		group.dataset.crew = crewId ?? NO_CREW;
+		group.dataset.day = day.day;
+		group.dataset.dropLabel = crew?.name ?? "Ohne Kolonne";
+		if (crew && safeColor(crew.color)) group.style.setProperty("--eo-crew", safeColor(crew.color));
+		const head = el("header", "eoCkBoardHead");
+		const name = el("h3", "eoCkBoardName");
+		const sw = el("span", "eoCkSwatch");
+		if (crew && safeColor(crew.color)) sw.style.background = safeColor(crew.color);
+		name.append(sw, document.createTextNode(crew?.name ?? "Ohne Kolonne"));
+		head.append(name);
+		const facts = el("span", "eoCkBoardFacts");
+		if (crew) {
+			const planned = jobs.reduce((s, a) => s + minutes(a.startTime, a.endTime), 0);
+			facts.textContent = [info?.capacityMinutes ? `${hours(planned)} von ${hours(info.capacityMinutes)} h verplant` : `${hours(planned)} h verplant`,
+				crew.vehicles.length ? crew.vehicles.map((v) => v.name).join(", ") : ""].filter(Boolean).join(", ");
+		} else facts.textContent = "Einsätze einzelner Mitarbeiter";
+		head.append(facts);
+		if (info?.warnings.length && jobs.length) head.append(this.conflictButton(info.warnings, crewId ?? "", day.day));
+		const tools = el("div", "eoCkBoardTools");
+		if (data.canPlan) {
+			tools.append(this.button("Einsatz planen", "sap-icon://add", () => this.act("plan", { crewId, day: day.day }), "eoCkBtnGhost"));
+			if (crew) {
+				tools.append(this.button("Weitere Aktionen", "sap-icon://overflow", (e) => {
+					const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+					this.act("crewMenu", { crewId, day: day.day, x: Math.round(r.left), y: Math.round(r.bottom + 4) });
+				}, "eoCkBtnGhost", "Tagesbesetzung, Kolonne tauschen, auf die Woche kopieren, Karte"));
+			}
+		}
+		head.append(tools);
+		group.append(head);
+		const absent = info?.members.filter((m) => m.absenceNote) ?? [];
+		if (absent.length) {
+			const note = el("div", "eoCkBoardNote");
+			note.append(icon("sap-icon://employee-rejections"), document.createTextNode(`Abwesend: ${absent.map((m) => `${m.name} (${m.absenceNote})`).join(", ")}`));
+			group.append(note);
+		}
+		const cards = el("div", "eoCkBoardCards");
+		for (const a of jobs) cards.append(this.boardCard(data, a));
+		if (!jobs.length) {
+			const empty = el("div", "eoCkBoardEmpty");
+			const members = info?.members ?? [];
+			empty.append(el("span", "", members.length
+				? `Kein Einsatz. Vorgesehen: ${members.map((m) => m.name).join(", ")}`
+				: crew ? "An diesem Tag ist für diese Kolonne nichts geplant." : "Keine Einsätze ohne Kolonne."));
+			cards.append(empty);
+		}
+		group.append(cards);
+		return group;
+	}
+
+	private boardCard(data: CockpitRender, a: PlanAssignment): HTMLElement {
+		const kind = assignmentKinds[a.kind];
+		const card = el("article", `eoCkBCard${a.warnings.length ? " eoCkWarn" : ""}${data.dimmed.includes(a.id) ? " eoCkDim" : ""}`);
+		card.dataset.id = a.id;
+		card.dataset.drop = "1";
+		card.dataset.crew = a.crewId ?? NO_CREW;
+		card.dataset.day = a.day;
+		card.dataset.assignment = a.id;
+		card.dataset.dropLabel = a.bauakteTitle;
+		if (safeColor(kind?.color)) card.style.setProperty("--eo-kind", safeColor(kind?.color));
+		const time = a.startTime ? `${hhmm(a.startTime)}${a.endTime ? ` bis ${hhmm(a.endTime)}` : ""} Uhr` : "ganztags";
+		const main = el("div", "eoCkBCardMain");
+		const top = el("div", "eoCkBCardTop");
+		top.append(el("span", "eoCkBCardTime", time));
+		if (kind) top.append(el("span", "eoCkBCardKind", kind.text));
+		if (a.change) top.append(el("span", `eoCkBCardChange eoCkChange-${a.change}`, a.change === "new" ? "neu seit Freigabe" : "geändert seit Freigabe"));
+		const title = el("button", "eoCkBCardTitle", `${a.bauakteTitle}`);
+		title.type = "button";
+		title.title = "Details und Aktionen";
+		title.addEventListener("click", (e) => { e.stopPropagation(); this.fireEvent("select", { id: a.id, toggle: false }); });
+		main.append(top, title, el("div", "eoCkBCardSub", [a.activity, a.bauakteAddress].filter(Boolean).join(", ")));
+		if (a.warnings.length) {
+			const w = el("div", "eoCkBCardWarn");
+			w.append(icon("sap-icon://alert"), document.createTextNode(a.warnings.join(" ")));
+			main.append(w);
+		}
+		const people = el("div", "eoCkBoardChips");
+		for (const p of a.people) {
+			const conflict = (a.conflicts ?? []).find((c) => c.userId === p.id && c.kind === "absence")?.text ?? null;
+			people.append(data.canPlan ? this.personChip({ ...p, absenceNote: conflict }, { crewId: a.crewId ?? null, day: a.day, assignmentId: a.id }, false, true)
+				: el("span", "eoCkChip eoCkChipLg", p.name));
+		}
+		if (!a.people.length) people.append(el("span", "eoCkBoardHint", "Noch niemand eingeteilt"));
+		if (data.canPlan) people.append(this.button("Person hinzufügen", "sap-icon://add-employee", () => this.act("personAdd", { id: a.id, day: a.day }), "eoCkBtnAdd"));
+		const actions = el("div", "eoCkBCardActions");
+		actions.append(this.button(data.canPlan ? "Bearbeiten" : "Ansehen", "sap-icon://edit", () => this.fireEvent("open", { id: a.id })));
+		if (data.canPlan) {
+			actions.append(this.button("Weitere Tage", "sap-icon://copy", () => this.act("copyDays", { id: a.id, day: a.day }), "",
+				"Baustelle samt Personen auf weitere Tage kopieren"));
+			actions.append(this.button("Entfernen", "sap-icon://delete", () => this.act("remove", { id: a.id, day: a.day }), "eoCkBtnDanger"));
+		}
+		card.append(main, people, actions);
+		card.addEventListener("dblclick", (e) => { if (!(e.target as HTMLElement).closest("button, .eoCkChip")) this.fireEvent("open", { id: a.id }); });
+		card.addEventListener("contextmenu", (e) => {
+			e.preventDefault();
+			this.fireEvent("menu", { assignmentId: a.id, crewId: a.crewId ?? "", day: a.day, x: e.clientX, y: e.clientY });
+		});
+		return card;
+	}
+
+	private boardArea(data: CockpitRender, area: PlanArea, day: CockpitDay): HTMLElement {
+		const entries = this.entriesOf(data, area.id, day.day);
+		const group = el("section", "eoCkBoardGroup eoCkBoardArea");
+		group.dataset.drop = "1";
+		group.dataset.area = area.id;
+		group.dataset.day = day.day;
+		group.dataset.dropLabel = `${area.code} ${area.name}`;
+		if (safeColor(area.color)) group.style.setProperty("--eo-crew", safeColor(area.color));
+		const head = el("header", "eoCkBoardHead");
+		const name = el("h3", "eoCkBoardName");
+		name.append(el("span", "eoCkAreaCode", area.code), document.createTextNode(area.name));
+		head.append(name, el("span", "eoCkBoardFacts", entries.length ? `${new Set(entries.flatMap((e) => e.people.map((p) => p.id))).size} Personen` : "niemand eingeplant"));
+		const tools = el("div", "eoCkBoardTools");
+		if (data.canPlan) {
+			tools.append(this.button("Person hinzufügen", "sap-icon://add-employee", () => this.act("areaPerson", { areaId: area.id, day: day.day }), "eoCkBtnGhost"));
+			tools.append(this.button("Standard-Arbeitsplan", "sap-icon://repeat", () => this.act("standard", { areaId: area.id, day: day.day }), "eoCkBtnGhost",
+				"Wiederkehrende Einplanungen auf diesen Bereich pflegen"));
+		}
+		head.append(tools);
+		group.append(head);
+		const cards = el("div", "eoCkBoardCards");
+		for (const entry of entries) {
+			const box = this.areaEntry(data, entry, false);
+			box.classList.add("eoCkBArea");
+			cards.append(box);
+		}
+		if (!entries.length) cards.append(el("div", "eoCkBoardEmpty", "Personen hierher ziehen oder „Person hinzufügen“ wählen."));
+		group.append(cards);
+		return group;
 	}
 
 	// ---- Personen entplanen und interne Bereiche ---------------------------------------------------------------------
@@ -825,8 +1045,8 @@ export default class Cockpit extends Control {
 	 * Eingeteilte Person als Name mit x: Klick auf x, Entf bzw. Rücktaste oder Kontextmenü „Entplanen“ nimmt sie an diesem Tag heraus;
 	 * Ziehen auf „Verfügbar“ ebenso, Ziehen auf eine andere Kolonne oder einen Bereich setzt sie um.
 	 */
-	private personChip(person: { id: string; name: string; absenceNote?: string | null }, origin: PersonOrigin, short: boolean): HTMLElement {
-		const chip = el("span", `eoCkChip${person.absenceNote ? " eoCkChipAbsent" : ""}`);
+	private personChip(person: { id: string; name: string; absenceNote?: string | null }, origin: PersonOrigin, short: boolean, large = false): HTMLElement {
+		const chip = el("span", `eoCkChip${large ? " eoCkChipLg" : ""}${person.absenceNote ? " eoCkChipAbsent" : ""}`);
 		chip.tabIndex = 0;
 		chip.dataset.person = person.id;
 		chip.setAttribute("role", "button");
@@ -835,6 +1055,7 @@ export default class Cockpit extends Control {
 		chip.title = `${person.name}${person.absenceNote ? `: ${person.absenceNote}` : ""}\nx oder Entf: entplanen, ziehen: umsetzen`;
 		const unplan = () => this.fireEvent("unplan", { userId: person.id, origin });
 		chip.append(el("span", "eoCkChipName", label));
+		if (large && person.absenceNote) chip.append(el("span", "eoCkChipNote", person.absenceNote));
 		const x = el("button", "eoCkChipX");
 		x.type = "button";
 		x.tabIndex = -1;
@@ -890,12 +1111,18 @@ export default class Cockpit extends Control {
 		const head = el("button", "eoCkAreaHead");
 		head.type = "button";
 		head.append(el("span", "eoCkAreaCode", entry.areaCode), el("span", "eoCkTime", time));
+		if (entry.standardRuleId) {
+			const tag = el("span", "eoCkStdTag", "Standard");
+			tag.title = "Aus dem Standard-Arbeitsplan (wiederkehrend). Entplanen fragt: nur dieser Tag oder Regel beenden.";
+			head.append(tag);
+			box.classList.add("eoCkStd");
+		}
 		if (entry.warnings.length) {
 			const w = icon("sap-icon://alert", "eoCkIcon eoCkWarnIcon");
 			w.title = entry.warnings.join("\n");
 			head.append(w);
 		}
-		head.title = [`${entry.areaCode} ${entry.areaName}, ${time}`, entry.notes ?? "", ...entry.warnings.map((w) => `Hinweis: ${w}`),
+		head.title = [`${entry.areaCode} ${entry.areaName}, ${time}`, entry.standardRuleId ? "Standard-Arbeitsplan" : "", entry.notes ?? "", ...entry.warnings.map((w) => `Hinweis: ${w}`),
 			data.canPlan ? "Klick: bearbeiten" : ""].filter(Boolean).join("\n");
 		head.setAttribute("aria-label", `${entry.areaCode} ${entry.areaName}, ${time}${entry.warnings.length ? `, ${entry.warnings.length} Hinweise` : ""}`);
 		head.addEventListener("click", (e) => { e.stopPropagation(); if (data.canPlan) this.fireEvent("areaOpen", { entryId: entry.id }); });

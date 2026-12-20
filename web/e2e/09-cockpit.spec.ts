@@ -63,7 +63,14 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await expect(toast(page)).toContainText('Plan freigegeben');
 
   // Legende und Bedienungshilfe (Taste ?).
-  await page.locator('.eoCkToolbar [title="Legende"]').click();
+  // Legende unter „Weitere Aktionen“ (bei schmaler Leiste im Überlauf).
+  const more = page.locator('[id$="--ckMore-internalBtn"]');
+  await expect(async () => {
+    if (!(await more.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click();
+    await more.click({ timeout: 3000 });
+    await expect(page.getByRole('menuitem', { name: 'Legende' })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
+  await page.getByRole('menuitem', { name: 'Legende' }).dispatchEvent('click');
   await expect(page.locator('.eoCkLegend')).toContainText('Terminarten');
   await page.keyboard.press('Escape');
   await page.locator('.eoCkTitleBlock').click();
@@ -96,8 +103,10 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await expect(page.locator('.eoCkToolbar').getByRole('button', { name: /Mo bis Fr/ })).toBeVisible();
   expect(await heads.count()).toBeLessThan(7);
 
-  // Zeitachse des Tages.
+  // Tagesansicht: ab Werk als Tafel, umschaltbar auf die Zeitachse.
   await page.getByRole('option', { name: 'Tag', exact: true }).click();
   await expect(page).toHaveURL(/ansicht=day/);
+  await expect(page.locator('.eoCkBoard')).toBeVisible();
+  await page.getByRole('option', { name: 'Zeitachse', exact: true }).click();
   await expect(page.locator('.eoCkTimeline')).toBeVisible();
 });

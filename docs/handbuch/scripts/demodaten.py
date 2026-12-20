@@ -131,7 +131,7 @@ def sync(kind, entity, payload):
 def make_receipt(name, station, when, fuel, liters, price):
     """Tankquittung als Foto (Papier leicht schräg auf dunkler Fläche)."""
     path = os.path.join(TMP, name)
-    lines = [station, "Landshut, Ottostraße 2", "", f"Datum {when:%d.%m.%Y}  07:{10 + liters % 40:02d}", "Säule 3", "", fuel,
+    lines = [station, "Landshut, Ottostraße 2", "", f"Datum {when:%d.%m.%Y}  07:{10 + int(liters) % 40:02d}", "Säule 3", "", fuel,
              f"{liters:.2f} l x {price:.3f} EUR/l".replace(".", ","), "", f"Summe EUR {liters * price:10.2f}".replace(".", ","), "",
              "Kartenzahlung", "Vielen Dank für Ihren Besuch"]
     args = ["-size", "620x980", "xc:#f7f6f1", "-fill", "#222222", "-font", "DejaVu-Sans-Mono", "-pointsize", "28"]
@@ -242,7 +242,7 @@ def main():
             ("person", "Josef Gruber", "K-10026", "Hauptstraße 3", "84155", "Bodenkirchen", "08741 98 76", None),
             ("company", "Gemeinde Altdorf, Bauamt", "K-10027", "Dekan-Wagner-Straße 13", "84032", "Altdorf", "0871 303 30", "bauamt@altdorf.example")]:
         cid = new_id()
-        call("POST", "contacts", {"id": cid, "kind": kind, "name": name, "customerNumber": number, "street": street, "postalCode": plz, "city": city,
+        call("POST", "contacts", {"id": cid, "kind": kind, "name": name, "street": street, "postalCode": plz, "city": city,
                                   "phone": phone, "email": mail,
                                   "phones": [{"kind": "office" if kind == "company" else "landline", "number": phone, "label": None}] if phone else [],
                                   "emails": [{"address": mail, "label": None}] if mail else []})
@@ -402,11 +402,20 @@ def main():
                     res = res + [resources[3]]
                 call("PUT", f"planning/assignments/{new_id()}", {"bauakteId": aid, "day": day(d), "startTime": start, "endTime": end, "activity": activity,
                                                                  "kind": kind, "crewId": crews[crew], "userIds": [], "resourceIds": res, "notes": None})
-    # Termin eines Bauleiters ohne Kolonne (Teamplaner: „Einzelne Mitarbeiter“)
+    # Termin eines Bauleiters ohne Kolonne (Cockpit: „Ohne Kolonne“)
     call("PUT", f"planning/assignments/{new_id()}", {"bauakteId": gruber, "day": day(3), "startTime": "08:00", "endTime": "12:00",
                                                      "activity": "Aufmaß Garage", "kind": "survey", "crewId": None, "userIds": [u("t.hofmann")], "resourceIds": [], "notes": None})
     call("PUT", f"planning/absences/{new_id()}", {"userId": u("j.schmid"), "from": day(7), "to": day(11), "kind": "vacation", "note": "Herbsturlaub"})
     call("PUT", f"planning/absences/{new_id()}", {"userId": u("p.zimmermann"), "from": str(TODAY), "to": str(TODAY + dt.timedelta(days=1)), "kind": "sick", "note": None})
+    # Standard-Arbeitsplan: Büro montags und mittwochs in der Verwaltung, Lager dienstags (erscheint ohne Planen im Cockpit)
+    areas = {x["code"]: x["id"] for x in call("GET", "planning/areas?all=true") or []}
+    if "LAGER" not in areas:
+        areas["LAGER"] = new_id()
+        call("PUT", f"planning/areas/{areas['LAGER']}", {"code": "LAGER", "name": "Lager", "color": "#8D6E63", "isActive": True, "sortOrder": 1})
+    for login_name, code, mask, start, end in [("m.keller", "VERW", 1 | 4, "09:00", "15:00"), ("t.hofmann", "LAGER", 2, None, None)]:
+        if areas.get(code) and u(login_name):
+            call("PUT", f"planning/standard/{new_id()}", {"userId": u(login_name), "areaId": areas[code], "weekdays": mask, "startTime": start, "endTime": end,
+                                                          "validFrom": None, "validTo": None, "notes": None})
     calendars = {c["name"]: c["id"] for c in call("GET", "calendar/calendars") or []}
     cal = calendars.get("Firmenkalender") or next(iter(calendars.values()), None)
     if cal:
@@ -427,7 +436,7 @@ def main():
                                                          ("Ali", "Demir", "P-110", "Estrichleger, Kolonnenführer", "a.demir", "Altdorf"),
                                                          ("Peter", "Zimmermann", "P-117", "Helfer", "p.zimmermann", "Kumhausen"),
                                                          ("Martina", "Keller", "P-102", "Büro / Disposition", "m.keller", "Ergolding")]:
-        call("PUT", f"staff/employees/{new_id()}", {"firstName": first, "lastName": last, "personnelNumber": number, "jobTitle": job,
+        call("PUT", f"staff/employees/{new_id()}", {"firstName": first, "lastName": last, "jobTitle": job,
                                                     "employmentType": "fullTime", "userId": u(login_name), "mobile": "0170 000 00 00".replace("00 00", number[-2:] + " 10"),
                                                     "city": city, "entryDate": "2019-04-01", "vacationDaysPerYear": 30, "vacationCarryOver": 2, "weeklyHours": 40,
                                                     "workDays": ["monday", "tuesday", "wednesday", "thursday", "friday"]})
@@ -441,7 +450,7 @@ def main():
                                                      ("Isar Transportbeton GmbH", "KD-2091", "Frau Lang", "0871 600 70", "dispo@isar-beton.example", "Essenbach"),
                                                      ("Dämmstoffe Süd GmbH", "KD-7733", "Herr Roth", "089 123 456", "auftrag@daemmstoffe-sued.example", "München")]:
         sid = new_id()
-        call("PUT", f"suppliers/{sid}", {"id": sid, "name": name, "customerNumber": number, "contactName": contact, "phone": phone, "email": mail,
+        call("PUT", f"suppliers/{sid}", {"id": sid, "name": name, "contactName": contact, "phone": phone, "email": mail,
                                          "city": city, "isActive": True})
         suppliers[name] = sid
     materials = {}

@@ -87,9 +87,10 @@ struct DayPlanTests {
         #expect(QuickPlan.activities.contains(QuickPlan.defaultActivity(for: .drying)))
         #expect(QuickPlan.loadText(kaya.stops.count) == "frei" && QuickPlan.loadText(1) == "1 Einsatz")
         #expect(QuickPlan.loadText(huber.stops.count) == "2 Einsätze")
-        // Beginn nach der letzten Station, ohne Station 07:00.
-        #expect(QuickPlan.suggestedStart(for: huber) == "11:00:00" && QuickPlan.suggestedStart(for: kaya) == "07:00:00")
-        #expect(QuickPlan.suggestedStart(for: nil) == "07:00:00")
+        // Beginn nach der letzten Station, ohne Station der Beginn der Tagesarbeitszeit.
+        #expect(QuickPlan.suggestedStart(for: huber) == "11:00:00" && QuickPlan.suggestedStart(for: kaya, workdayStart: "07:00:00") == "07:00:00")
+        #expect(QuickPlan.suggestedStart(for: nil, workdayStart: "06:30:00") == "06:30:00")
+        #expect(PlanningWorkday.normalized("06:30") == "06:30:00" && PlanningWorkday.normalized("25:00") == nil)
         // Vorbelegung: gewünschte Kolonne, sonst die eigene; unbekannte Kolonne zählt nicht.
         #expect(QuickPlan.preselectedCrew(in: plan, wanted: huber.id) == huber.id)
         #expect(QuickPlan.preselectedCrew(in: plan, wanted: nil) == kaya.id)

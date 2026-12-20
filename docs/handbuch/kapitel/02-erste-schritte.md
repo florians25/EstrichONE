@@ -89,7 +89,7 @@ Die Seitennavigation ist so aufgebaut (Sie sehen nur, wofür Sie Rechte haben un
 |---|---|
 | – | **Übersicht** (Startseite), **Chat** (bzw. **Chat-Archiv**), **Kalender**, **Microsoft Teams** (wenn Teams genutzt wird) |
 | **Auftragsbearbeitung** | Tagesübersicht, Bauakten, Dokumente, Anfragen, Baustellenkarte, Altakten |
-| **Planung** | Planungs-Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan, Kolonnen, Geräte & Fahrzeuge |
+| **Planung** | Planungs-Cockpit, Kolonnenplanung, Arbeitsplan, Kolonnen, Geräte & Fahrzeuge |
 | **Material** | Bestellungen, Materialstamm, Lieferanten |
 | **Büro** | Kunden, Anrufe, Nachrichten senden |
 | **Personal** | Mitarbeiter, Urlaubsplan, Urlaubsanträge, Krankmeldungen, Fristen & Qualifikationen, Mein Urlaub |

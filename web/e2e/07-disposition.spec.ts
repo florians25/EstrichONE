@@ -210,45 +210,6 @@ test('Kolonnenplanung: ohne Bauvorhaben wird ein Termin angelegt (C1) und ersche
   await second.getByRole('button', { name: 'Abbrechen' }).click();
 });
 
-test('Teamplaner: Zeilen je Kolonne und Mitarbeiter, Einsatz mit Uhrzeit, Verschieben auf andere Uhrzeit, Tages-PDF', async ({ page }) => {
-  await signIn(page, 'admin', adminPassword);
-  await page.goto(`/planung/teamplaner?datum=${monday()}`);
-  await expect(pageTitle(page)).toHaveText('Teamplaner');
-  const pc = page.locator('.eoPlanningCalendar');
-  await expect(pc.getByText('Kolonne Admin').first()).toBeVisible();
-  const appointment = pc.locator('.sapUiCalendarApp').filter({ hasText: 'Kraus' }).first();
-  await expect(appointment).toBeVisible();
-
-  // Öffnen und Uhrzeit ändern (Konflikte bleiben sichtbar).
-  await appointment.click();
-  const form = await dialog(page, 'Einsatz bearbeiten');
-  await form.getByLabel('Beginn').fill('09:00');
-  await form.getByLabel('Ende (optional)').fill('11:30');
-  await form.getByRole('heading', { name: 'Einsatz bearbeiten' }).click();
-  await form.getByRole('button', { name: 'Speichern' }).click();
-  const close = page.getByRole('dialog', { name: 'Einsatz bearbeiten' }).getByRole('button', { name: 'Schließen' });
-  await page.waitForTimeout(1000);
-  if (await close.isVisible().catch(() => false)) await close.click();
-
-  // Ziehen auf eine spätere Stunde (HTML5-Ziehen des PlanningCalendar) → Server verschiebt, Meldung mit neuer Uhrzeit.
-  const moved = pc.locator('.sapUiCalendarApp').filter({ hasText: 'Kraus' }).first();
-  const lane = moved.locator('xpath=ancestor::*[contains(@class,"sapUiCalendarRowApps")][1]');
-  const ab = (await moved.boundingBox())!;
-  const lb = (await lane.boundingBox())!;
-  const right = ab.x - lb.x + 170;
-  const targetX = right < lb.width - 30 ? right : Math.max(10, ab.x - lb.x - 120);
-  await moved.dragTo(lane, { sourcePosition: { x: 20, y: 20 }, targetPosition: { x: targetX, y: ab.y - lb.y + 20 } });
-  await expect(toast(page)).toContainText(/geplant|Konflikt/);
-
-  await page.getByRole('option', { name: 'Mitarbeiter', exact: true }).click();
-  await expect(page).toHaveURL(/zeilen=mitarbeiter/);
-  await expect(pc.getByText('Anna Admin').first()).toBeVisible();
-
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Tages-PDF' }).click();
-  expect((await download).suggestedFilename()).toMatch(/^Tageseinteilung \d{4}-\d{2}-\d{2}\.pdf$/);
-});
-
 test('Wer fährt wohin: nicht mehr im Web (Navigation, alte Links ins Cockpit), Planungs-API und PDF für die App bleiben', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await expect(page.getByText('Wer fährt wohin', { exact: true })).toHaveCount(0);

@@ -230,7 +230,7 @@ fun HomeScreen() {
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(slot.areaName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                    Secondary(listOfNotNull("Interner Bereich, ${slot.timeText}", slot.notes?.takeIf { it.isNotBlank() },
+                                    Secondary(listOfNotNull("${slot.kindText}, ${slot.timeText}", slot.notes?.takeIf { it.isNotBlank() },
                                         others.takeIf { it.isNotEmpty() }?.let { "mit $it" }).joinToString(", "), maxLines = 3)
                                 }
                             }

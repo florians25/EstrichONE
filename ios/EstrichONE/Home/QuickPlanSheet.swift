@@ -56,7 +56,7 @@ struct QuickPlanSheet: View {
     @State private var activity = QuickPlan.activities[0]
     @State private var hasTime = true
     @State private var timeEdited = false
-    @State private var start = PlanTime.date("07:00:00")
+    @State private var start = PlanTime.date(PlanningWorkday.start)
     @State private var warnings: [String]?
     @State private var checking = false
     @State private var newId = UUID.v7()
@@ -309,10 +309,15 @@ struct QuickPlanSheet: View {
 
     // MARK: Laden und Prüfen
 
+    /// Ende nach der Tagesarbeitszeit der Firma, solange der Beginn davor liegt (sonst offen).
+    private var autoEnd: String? {
+        PlanTime.text(start) < PlanningWorkday.end ? PlanningWorkday.end : nil
+    }
+
     private var change: PlanChange? {
         guard let current, let crewId, plan?.crew(crewId) != nil else { return nil }
         return .assign(id: newId, bauakteId: current.id, title: current.title, crewId: crewId, day: dayText, activity: activity,
-                       startTime: hasTime ? PlanTime.text(start) : nil, endTime: nil)
+                       startTime: hasTime ? PlanTime.text(start) : nil, endTime: hasTime ? autoEnd : nil)
     }
 
     private var result: Result? {

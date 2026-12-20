@@ -194,7 +194,7 @@ struct InternalSlotRow: View {
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(hexString: slot.areaColor) ?? Theme.accent, lineWidth: 1.5))
                     Text(slot.areaName).font(Typo.body)
                 }
-                Text(["Interner Bereich, \(slot.timeText)", slot.notes].compactMap { $0 }.joined(separator: ", "))
+                Text(["\(slot.kindText), \(slot.timeText)", slot.notes].compactMap { $0 }.joined(separator: ", "))
                     .font(Typo.subhead)
                     .foregroundStyle(Theme.textSecondary)
                 if !others.isEmpty {

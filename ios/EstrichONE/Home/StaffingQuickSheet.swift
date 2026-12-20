@@ -10,7 +10,7 @@ struct StaffingQuickSheet: View {
     /// Vorbelegte Baustelle; ohne Angabe wird sie im Blatt gewählt.
     var target: QuickPlanSheet.Target?
     var initialDay: Date = .now
-    /// Vorbelegte Uhrzeit (z. B. aus dem Kalender: Tippen ins Raster); ohne Angabe 07:00.
+    /// Vorbelegte Uhrzeit (z. B. aus dem Kalender: Tippen ins Raster); ohne Angabe die Tagesarbeitszeit der Firma.
     var initialTime: Date? = nil
     /// Titel des Blatts (aus dem Kalender: „Einsatz planen“).
     var title = "Mitarbeiter einplanen"
@@ -32,9 +32,10 @@ struct StaffingQuickSheet: View {
     @State private var selected: Set<UUID> = []
     @State private var activity = QuickPlan.activities[0]
     @State private var hasTime = true
-    @State private var startTime = PlanTime.date("07:00:00")
-    @State private var hasEnd = false
-    @State private var endTime = PlanTime.date("16:00:00")
+    // Tagesarbeitszeit der Firma (Verwaltung › Firma › Planung), z. B. 06:30 bis 15:00 Uhr.
+    @State private var startTime = PlanTime.date(PlanningWorkday.start)
+    @State private var hasEnd = true
+    @State private var endTime = PlanTime.date(PlanningWorkday.end)
     @State private var saving = false
     @State private var prepared = false
 
@@ -92,6 +93,8 @@ struct StaffingQuickSheet: View {
             if let initialTime {
                 startTime = initialTime
                 hasTime = true
+                // Ende der Tagesarbeitszeit nur, wenn der gewählte Beginn davor liegt.
+                hasEnd = PlanTime.text(initialTime) < PlanningWorkday.end
             }
             activity = QuickPlan.defaultActivity(for: target?.status)
         }

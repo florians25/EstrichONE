@@ -28,9 +28,9 @@ public enum QuickPlan {
         }
     }
 
-    /// Beginn nach der letzten Station der Kolonne, sonst 07:00 (`HH:mm:ss`).
-    public static func suggestedStart(for crew: DayPlan.Crew?) -> String {
-        crew?.stops.compactMap { $0.endTime ?? $0.startTime }.max() ?? "07:00:00"
+    /// Beginn nach der letzten Station der Kolonne, sonst der Beginn der Tagesarbeitszeit der Firma (`HH:mm:ss`).
+    public static func suggestedStart(for crew: DayPlan.Crew?, workdayStart: String = PlanningWorkday.start) -> String {
+        crew?.stops.compactMap { $0.endTime ?? $0.startTime }.max() ?? workdayStart
     }
 
     /// Vorbelegte Kolonne: die gewünschte (Disposition), sonst die einzige, sonst die eigene. Ohne eindeutige Vorgabe

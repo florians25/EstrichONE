@@ -55,14 +55,14 @@ import java.time.LocalDate
 /**
  * „Mitarbeiter einplanen“ aus der Bauakte (wie StaffingQuickSheet.swift): Tag wählen, Personen ankreuzen (frei zuerst,
  * mit Status und Hinweisen), „Einplanen“. Steht an dem Tag schon ein Einsatz der Baustelle, werden die Personen dort
- * ergänzt; sonst entsteht ein Einsatz ohne Kolonne ab 7:00 Uhr mit der Tätigkeit nach dem Stand der Bauakte. Ohne
+ * ergänzt; sonst entsteht ein Einsatz ohne Kolonne zur Tagesarbeitszeit der Firma (z. B. 06:30 bis 15:00 Uhr) mit der Tätigkeit nach dem Stand der Bauakte. Ohne
  * Verbindung vorgemerkt wie in der Tagesbesetzung.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffingQuickSheet(
     bauakteId: String, title: String, activity: String, initialDay: String?,
-    startTime: String = "07:00:00", heading: String = "Mitarbeiter einplanen", chooseActivity: Boolean = false,
+    startTime: String = de.estrichone.core.PlanTime.text(de.estrichone.core.PlanningWorkday.start), heading: String = "Mitarbeiter einplanen", chooseActivity: Boolean = false,
     onDismiss: () -> Unit, onDone: () -> Unit,
 ) {
     val session = LocalSession.current
@@ -97,7 +97,10 @@ fun StaffingQuickSheet(
 
     fun submit() {
         val current = day
-        val change = StaffingQuickPlan.change(bauakteId, title, date.toString(), current, chosen, task, if (existing == null) startTime else null, null)
+        // Neuer Einsatz: Ende der Tagesarbeitszeit der Firma, solange der Beginn davor liegt.
+        val workdayEnd = de.estrichone.core.PlanTime.text(de.estrichone.core.PlanningWorkday.end)
+        val endTime = if (existing == null && startTime < workdayEnd) workdayEnd else null
+        val change = StaffingQuickPlan.change(bauakteId, title, date.toString(), current, chosen, task, if (existing == null) startTime else null, endTime)
         if (change == null) {
             model.message("Die gewählten Personen sind dort bereits eingeteilt.", FeedbackKind.Info)
             onDismiss()

@@ -14,6 +14,9 @@ import { session } from "./session";
 import { uuidv7 } from "./ids";
 import { openEventDialog } from "./calendarDialog";
 import { parseLocal } from "./planningModels";
+import { expandDays, weekDays } from "./daysDialog";
+
+const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".,", ",");
 
 export interface AssignmentDraft {
 	id: string;
@@ -35,8 +38,8 @@ export interface AssignmentDraft {
 
 export function newDraft(day: string, crewId: string | null, bauakte?: { id: string; label: string }): AssignmentDraft {
 	return {
-		id: uuidv7(), existing: false, bauakteId: bauakte?.id ?? null, bauakteLabel: bauakte?.label ?? null, kind: "screed", day, startTime: "07:00:00",
-		endTime: null, activity: bauakte ? assignmentKinds.screed.activity : "", crewId, userIds: [], resourceIds: [], notes: "", warnings: [],
+		id: uuidv7(), existing: false, bauakteId: bauakte?.id ?? null, bauakteLabel: bauakte?.label ?? null, kind: "screed", day, startTime: session.workday().start,
+		endTime: session.workday().end, activity: bauakte ? assignmentKinds.screed.activity : "", crewId, userIds: [], resourceIds: [], notes: "", warnings: [],
 	};
 }
 
@@ -90,6 +93,9 @@ export async function openAssignment(draft: AssignmentDraft): Promise<void> {
 	const status = staffStatus(draft.day, range, draft.id);
 	if (!draft.existing && draft.crewId && draft.userIds.length === 0) draft.userIds = suggestStaff(draft.crewId, draft.day, crews, range, draft.id);
 	let current = draft;
+	// Neuer Einsatz: gleich an mehreren Tagen der Woche (und auf Wunsch der Folgewoche) planen.
+	const repeat = !draft.existing && canPlan;
+	let conflictsShown = "";
 	await openForm({
 		title: draft.existing ? "Einsatz bearbeiten" : "Einsatz planen",
 		width: "44rem",
@@ -105,6 +111,11 @@ export async function openAssignment(draft: AssignmentDraft): Promise<void> {
 					}
 				} },
 			{ key: "day", label: "Tag", type: "date", required: true },
+			...(repeat ? [
+				{ key: "moreDays", label: "Auch an diesen Tagen", type: "checks" as const, options: weekDays(draft.day).map((d) => ({ key: d, text: dayLabel(d) })),
+					help: "Baustellen mehrfach in der Woche: weitere Tage anhaken, der Einsatz wird für jeden Tag angelegt." },
+				{ key: "nextWeek", label: "Nächste Woche", type: "checkbox" as const, placeholder: "Gleiche Tage auch in der nächsten Woche" },
+			] : []),
 			{ key: "startTime", label: "Beginn", type: "time" },
 			{ key: "endTime", label: "Ende (optional)", type: "time",
 				validate: (v, all) => (v && all.startTime && String(v) <= String(all.startTime) ? "Ende nach Beginn" : null) },
@@ -131,7 +142,7 @@ export async function openAssignment(draft: AssignmentDraft): Promise<void> {
 					text: "Kein Bauvorhaben? Stattdessen Termin anlegen (z. B. Schulung, Werkstatt, Besprechung)",
 					press: () => {
 						dialog.close();
-						const start = parseLocal(`${draft.day}T${draft.startTime ?? "07:00:00"}`);
+						const start = parseLocal(`${draft.day}T${draft.startTime ?? session.workday().start}`);
 						const end = draft.endTime ? parseLocal(`${draft.day}T${draft.endTime}`) : new Date(start.getTime() + 2 * 3600_000);
 						void openEventDialog({ defaults: { start, end, crewIds: draft.crewId ? [draft.crewId] : [], participantUserIds: draft.userIds } });
 					},
@@ -160,10 +171,33 @@ export async function openAssignment(draft: AssignmentDraft): Promise<void> {
 			},
 		}) : undefined,
 		submit: async (v, { warn }) => {
-			const saved = await put<AssignmentView>(`planning/assignments/${current.id}`, {
-				bauakteId: v.bauakteId, kind: v.kind, day: v.day, startTime: v.startTime || null, endTime: v.endTime || null, activity: v.activity,
+			const body = (day: unknown) => ({
+				bauakteId: v.bauakteId, kind: v.kind, day, startTime: v.startTime || null, endTime: v.endTime || null, activity: v.activity,
 				crewId: v.crewId || null, userIds: [], staffUserIds: v.userIds ?? [], resourceIds: v.resourceIds ?? [], notes: v.notes || null,
 			});
+			const extra = repeat && !current.existing ? expandDays((v.moreDays as string[] | null) ?? [], v.nextWeek === true, String(v.day)) : [];
+			if (extra.length) {
+				// Konflikte an den weiteren Tagen vor dem Speichern zeigen; erneutes „Speichern“ plant trotzdem ein.
+				const other = await get<PlanningRange>("planning/range", { from: extra[0], to: extra[extra.length - 1] }).catch(() => null);
+				const names = new Map(people.map((p) => [p.id, p.displayName]));
+				const conflicts = extra.flatMap((d) => {
+					const s = staffStatus(d, other);
+					return ((v.userIds as string[] | null) ?? []).filter((id) => s.has(id)).map((id) => `${names.get(id) ?? "Person"} am ${dayLabel(d)}: ${s.get(id)}.`);
+				});
+				const key = `${extra.join()}|${conflicts.join()}`;
+				if (conflicts.length && conflictsShown !== key) {
+					conflictsShown = key;
+					warn([...conflicts, "Zum Einplanen trotz Konflikten erneut „Speichern“ wählen."]);
+					return KEEP_OPEN;
+				}
+			}
+			const saved = await put<AssignmentView>(`planning/assignments/${current.id}`, body(v.day));
+			for (const d of extra) await put<AssignmentView>(`planning/assignments/${uuidv7()}`, body(d));
+			if (extra.length) {
+				planningChanged();
+				showToast(`Einsatz an ${extra.length + 1} Tagen geplant`);
+				return true;
+			}
 			planningChanged();
 			current = { ...current, existing: true, warnings: saved.warnings };
 			if (saved.warnings.length > 0) {

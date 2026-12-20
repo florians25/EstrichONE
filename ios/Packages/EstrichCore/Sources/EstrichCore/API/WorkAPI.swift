@@ -79,7 +79,9 @@ public struct InspectionHintSetting: Sendable {
     struct Response: Decodable, Sendable {
         struct Settings: Decodable, Sendable {
             struct BauakteSettings: Decodable, Sendable { let warnMissingInspection: Bool?; let enabledPhases: [String]? }
+            struct PlanningSettings: Decodable, Sendable { let dayStart: String?; let dayEnd: String? }
             let bauakte: BauakteSettings?
+            let planning: PlanningSettings?
         }
         let settings: Settings?
     }
@@ -95,6 +97,8 @@ public struct InspectionHintSetting: Sendable {
             try? await store.setMeta("warn_missing_inspection", enabled ? "true" : "false")
             // Statuskonfiguration gleich mit zwischenspeichern (ältere Server liefern sie nicht: alle aktiviert).
             try? await store.setMeta(PhaseConfiguration.key, response.settings?.bauakte?.enabledPhases?.joined(separator: ",") ?? "")
+            // Tagesarbeitszeit der Firma als Vorgabe beim Planen (ältere Server: 06:30 bis 15:00 Uhr).
+            PlanningWorkday.remember(start: response.settings?.planning?.dayStart, end: response.settings?.planning?.dayEnd)
             return enabled
         }
         return await cached()

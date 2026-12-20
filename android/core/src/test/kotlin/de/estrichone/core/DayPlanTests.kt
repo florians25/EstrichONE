@@ -135,7 +135,8 @@ class DayPlanTests {
         assertEquals("Lindenstr. 8, 84137 Vilsbiburg, 38 m²", choices[0].subtitle)
         assertTrue(choices[0].isFree)
         assertEquals(listOf("b6"), PlanChoices.from(backlog, plan.crew("c1")!!, "kita").map { it.id })
-        assertEquals(LocalTime.of(7, 0), PlanTime.suggestedStart(plan.crew("c1")))
+        assertEquals(LocalTime.of(7, 0), PlanTime.suggestedStart(plan.crew("c1"), LocalTime.of(7, 0)))
+        assertEquals(LocalTime.of(6, 30), PlanTime.suggestedStart(null, LocalTime.of(6, 30)))
         assertEquals(LocalTime.of(12, 0), PlanTime.suggestedStart(brandl))
     }
 

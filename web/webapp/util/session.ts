@@ -27,7 +27,12 @@ export interface SessionData {
 	lexware?: LexwareStatus | null;
 	/** Materialstamm ausgeblendet (Lexware Office mit Artikeln oder Verkauf; Einstellungen › Module). */
 	materialMasterHidden?: boolean;
+	/** Standard-Tagesarbeitszeit beim Einplanen (Einstellungen › Planung), z. B. 06:30:00 bis 15:00:00. */
+	workday?: { start: string; end: string };
 }
+
+/** Vorgabe der Standard-Tagesarbeitszeit (ältere Server ohne Einstellung). */
+export const DEFAULT_WORKDAY = { start: "06:30:00", end: "15:00:00" } as const;
 
 const empty = (): SessionData => ({ ready: false, user: null, permissions: {}, mustChangePassword: false, server: null, people: [], modules: {} });
 
@@ -41,6 +46,11 @@ class Session {
 
 	has(permission: string): boolean {
 		return this.data.permissions[permission] === true;
+	}
+
+	/** Standard-Tagesarbeitszeit beim Einplanen (Einstellungen › Planung, Vorgabe 06:30 bis 15:00 Uhr). */
+	workday(): { start: string; end: string } {
+		return this.data.workday ?? { start: DEFAULT_WORKDAY.start, end: DEFAULT_WORKDAY.end };
 	}
 
 	/** Modul eingeschaltet (Einstellungen › Module)? */
@@ -107,6 +117,9 @@ class Session {
 		this.model.setProperty("/phases", Object.fromEntries(allPhases.map((p) => [p, phaseEnabled(p)])));
 		// Kalender: Einladungen und Zusagen (Standard aus).
 		this.model.setProperty("/calendarInvitations", settings?.settings.calendar?.invitationsEnabled === true);
+		// Planung: Standard-Tagesarbeitszeit (Vorgabe 06:30 bis 15:00 Uhr).
+		const planning = settings?.settings.planning;
+		this.model.setProperty("/workday", planning?.dayStart && planning.dayEnd ? { start: planning.dayStart, end: planning.dayEnd } : { ...DEFAULT_WORKDAY });
 		this.model.setProperty("/materialMasterHidden", materialMasterHidden(modules, settings?.settings.materials?.showMaterialMasterWithLexware, settings?.settings.materials?.ordersFromLexwareOnly));
 		this.model.setProperty("/permissions", Object.fromEntries(filterPermissions(modules, list).map((p) => [p, true])));
 	}

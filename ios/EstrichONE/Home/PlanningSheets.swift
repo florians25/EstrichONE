@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Uhrzeiten der Planung: `HH:mm:ss` ↔ `Date` (nur Stunde und Minute zählen).
 enum PlanTime {
-    static func date(_ text: String?, fallback: String = "07:00") -> Date {
+    static func date(_ text: String?, fallback: String = PlanningWorkday.start) -> Date {
         let parts = (text ?? fallback).split(separator: ":").compactMap { Int($0) }
         return Calendar.current.date(bySettingHour: parts.first ?? 7, minute: parts.dropFirst().first ?? 0, second: 0, of: .now) ?? .now
     }
@@ -113,7 +113,7 @@ struct MoveStopSheet: View {
                 changeTime = timeOnly
                 start = PlanTime.date(stop.startTime)
                 hasEnd = stop.endTime != nil
-                end = PlanTime.date(stop.endTime, fallback: "16:00")
+                end = PlanTime.date(stop.endTime, fallback: PlanningWorkday.end)
             }
             .task(id: "\(CalendarDay.string(targetDay))|\(targetCrew?.uuidString ?? "")|\(changeTime)|\(PlanTime.text(start))|\(hasEnd)") {
                 await check()

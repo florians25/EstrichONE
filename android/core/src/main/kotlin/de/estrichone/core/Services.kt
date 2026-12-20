@@ -173,6 +173,13 @@ suspend fun EstrichOneApi.myPermissions(): List<String> = send("GET", "access/me
 suspend fun EstrichOneApi.warnMissingInspection(): Boolean =
     (send<JsonElement>("GET", "settings", null) as? JsonObject)?.obj("settings")?.obj("bauakte")?.bool("warnMissingInspection") ?: true
 
+/** Tagesarbeitszeit der Firma (`settings.planning.dayStart`/`dayEnd`, `HH:mm:ss`); `null` bei älteren Servern. */
+suspend fun EstrichOneApi.planningWorkday(): Pair<String?, String?> =
+    (send<JsonElement>("GET", "settings", null) as? JsonObject)?.obj("settings")?.obj("planning").let { planning ->
+        (planning?.get("dayStart") as? kotlinx.serialization.json.JsonPrimitive)?.content to
+            (planning?.get("dayEnd") as? kotlinx.serialization.json.JsonPrimitive)?.content
+    }
+
 /**
  * Aktivierte Status der Bauakte (Einstellungen › Status und Statuswechsel, `settings.bauakte.enabledPhases`); `null`, wenn der
  * Server sie nicht liefert (älterer Server: alle aktiviert).

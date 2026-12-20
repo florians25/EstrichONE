@@ -752,9 +752,9 @@ struct CalendarAssignmentMoveView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var day = Date.now
     @State private var hasTime = true
-    @State private var start = PlanTime.date("07:00:00")
+    @State private var start = PlanTime.date(PlanningWorkday.start)
     @State private var hasEnd = false
-    @State private var end = PlanTime.date("16:00:00")
+    @State private var end = PlanTime.date(PlanningWorkday.end)
     @State private var prepared = false
 
     var body: some View {

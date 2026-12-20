@@ -106,7 +106,7 @@ internal static partial class CalendarEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
     {
-        // Grundfunktionen auch für die Planung (Termine im Teamplaner): Modul „Kalender“ oder „Disposition“.
+        // Grundfunktionen auch für die Planung (Termine im Planungs-Cockpit und Kalender): Modul „Kalender“ oder „Disposition“.
         var group = api.MapGroup("/calendar").WithTags("Kalender").RequireModule(AppModules.Calendar, AppModules.Planning);
         group.MapGet("/calendars", ListCalendarsAsync).WithName("ListCalendars")
             .WithSummary("Kalender mit Zugriff (eigener persönlicher Kalender wird bei Bedarf angelegt), mit eigener Sichtbarkeit und Farbe")

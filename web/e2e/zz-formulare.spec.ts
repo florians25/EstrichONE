@@ -119,7 +119,7 @@ test('Formular-Überschriften in allen Fenstern', async ({ page }) => {
   const routes: [string, string][] = [
     ['/start', 'Start'], ['/tagesuebersicht', 'Tagesübersicht'], ['/bauakten', 'Bauakten'], ['/dokumente', 'Dokumente'], ['/anfragen', 'Anfragen'],
     ['/anrufe', 'Anrufe'], ['/kunden', 'Kunden'], ['/bestellungen', 'Bestellungen'], ['/material', 'Material'], ['/lieferanten', 'Lieferanten'],
-    ['/planung/cockpit', 'Cockpit'], ['/planung', 'Kolonnenplanung'], ['/kalender', 'Kalender'], ['/planung/teamplaner', 'Teamplaner'],
+    ['/planung/cockpit', 'Cockpit'], ['/planung', 'Kolonnenplanung'], ['/kalender', 'Kalender'],
     ['/planung/wer-faehrt-wohin', 'Wer fährt wohin'], ['/planung/arbeitsplan', 'Arbeitsplan'], ['/planung/kolonnen', 'Kolonnen'],
     ['/planung/geraete', 'Fahrzeuge und Geräte'], ['/personal', 'Personal'], ['/personal/urlaub', 'Urlaub'], ['/chat', 'Chat'],
     ['/verwaltung/nachrichten', 'Nachrichten'], ['/verwaltung/stammdaten', 'Stammdaten'], ['/verwaltung/rollen', 'Rollen'],

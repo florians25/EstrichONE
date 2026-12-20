@@ -24,6 +24,9 @@ import MessageStrip from "sap/m/MessageStrip";
 import OverflowToolbar from "sap/m/OverflowToolbar";
 import ToolbarSpacer from "sap/m/ToolbarSpacer";
 import Switch from "sap/m/Switch";
+import MenuButton from "sap/m/MenuButton";
+import Menu from "sap/m/Menu";
+import MenuItemControl from "sap/m/MenuItem";
 import Icon from "sap/ui/core/Icon";
 import HTML from "sap/ui/core/HTML";
 import Item from "sap/ui/core/Item";
@@ -35,18 +38,21 @@ import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
 import { absenceKinds, assignmentKinds, bauaktePhase, offeredAssignmentKinds, phaseOf, visiblePhases } from "../../util/labels";
 import { uuidv7 } from "../../util/ids";
-import { draftOf, newDraft, openAssignment, planningLookups } from "../../util/assignmentDialog";
+import { draftOf, newDraft, openAssignment, planningLookups, staffStatus } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
 import { download } from "../../util/planningModels";
-import type { AbsenceView, BacklogItem, BauakteDetail, CrewResponse, DirectoryUser, ResourceResponse } from "../../util/models";
+import type { AbsenceView, BacklogItem, BauakteDetail, CrewResponse, DirectoryUser, PlanningRange, ResourceResponse } from "../../util/models";
 import type Cockpit from "../../control/Cockpit";
 import type { CockpitMode, CockpitPayload, CockpitRender, MenuItem, PersonOrigin } from "../../control/Cockpit";
 import { openAreaPlan } from "../../util/areaPlanDialog";
+import { openStandardPlan } from "../../util/standardPlanDialog";
+import { pickPeople } from "../../util/personPicker";
+import { pickDays } from "../../util/daysDialog";
 import type { BacklogCard, Urgency } from "../../control/CockpitBacklog";
 import LeafletMap from "../../control/LeafletMap";
 import {
 	cockpitDays, isWeekend, personDay, stepDay, toSaveInternal, visibleDays, hhmm, hours, minutes, ofTime, toSave, toTime, urgencyOf, withPerson, type CockpitBoard,
-	type DayPlan, type InternalEntry,
+	type DayPlan, type InternalEntry, type StandardRule, toSaveRule,
 	type PersonDay, type PlanAssignment, type PlanBatchResult, type PlanOperation, type PlanReleaseInfo, type SaveAssignment,
 } from "../../util/cockpitModels";
 
@@ -85,7 +91,7 @@ export default class CockpitController extends BaseController {
 			pool: { mode: "free", search: "", sort: "urgency", urgency: [] }, poolItems: [], poolCounts: {}, poolCount: 0, poolFacts: "", poolOpen: true,
 			poolTab: "sites", peopleFilter: { mode: "free", search: "" }, peopleItems: [], peopleHint: "",
 			kpi: { unplanned: 0, overdue: 0, assignments: 0, loadText: "–", loadState: "None", releaseText: "–", releaseState: "None", conflicts: 0, changed: 0 },
-			undoText: "", redoText: "", selectedCount: 0,
+			undoText: "", redoText: "", selectedCount: 0, dayStyle: "board",
 		});
 		this.model().setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...visiblePhases().map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
 		try {
@@ -94,14 +100,17 @@ export default class CockpitController extends BaseController {
 			const pool = window.localStorage.getItem("eo.cockpit.pool");
 			if (pool === "0" || (pool === null && window.innerWidth < 1000)) this.model().setProperty("/poolOpen", false);
 			if (window.localStorage.getItem("eo.cockpit.compact") === "1") this.model().setProperty("/compact", true);
+			if (window.localStorage.getItem("eo.cockpit.dayStyle") === "timeline") this.model().setProperty("/dayStyle", "timeline");
 		} catch { /* Speicher nicht verfügbar */ }
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
 		document.addEventListener("keydown", this.keyHandler);
+		this.getView()?.addEventDelegate({ onBeforeHide: () => document.body.classList.remove("eoCkActive") });
 	}
 
 	onExit(): void {
 		EventBus.getInstance().unsubscribe("estrichone", "planningChanged", this.changed, this);
 		document.removeEventListener("keydown", this.keyHandler);
+		document.body.classList.remove("eoCkActive");
 		this.quick?.destroy();
 	}
 
@@ -115,6 +124,8 @@ export default class CockpitController extends BaseController {
 		m.setProperty("/anchor", /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : isoDay(new Date()));
 		m.setProperty("/canPlan", session.has("planning.manage"));
 		m.setProperty("/weekend", this.readWeekend());
+		// Kurzmeldungen unten rechts, solange das Cockpit offen ist (verdecken sonst Ansichtsumschalter und Werkzeugleiste).
+		document.body.classList.add("eoCkActive");
 		void this.load(true, true);
 	}
 
@@ -254,7 +265,7 @@ export default class CockpitController extends BaseController {
 	/** Untertitel im Kopf: Ansicht, Kolonnen, Stand. */
 	private subtitle(): void {
 		const board = this.board;
-		const view = { day: "Zeitachse eines Tages", week: "Wochenplan", twoWeeks: "Zwei Wochen", month: "Monatsübersicht" }[this.mode()];
+		const view = { day: this.model().getProperty("/dayStyle") === "timeline" ? "Zeitachse eines Tages" : "Tagesplan als Tafel", week: "Wochenplan", twoWeeks: "Zwei Wochen", month: "Monatsübersicht" }[this.mode()];
 		const crews = board?.crews.length ?? 0;
 		const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 		this.model().setProperty("/subtitle", `${view}, ${crews} ${crews === 1 ? "Kolonne" : "Kolonnen"}, Stand ${time} Uhr${this.canPlan() ? "" : ", nur Ansicht"}`);
@@ -286,6 +297,7 @@ export default class CockpitController extends BaseController {
 			assignments: board.assignments, selected: this.selected, dimmed, canPlan: m.getProperty("/canPlan") === true, hours: [6, 19],
 			compact: m.getProperty("/compact") === true, weekend: this.showWeekend(),
 			areas: board.areas ?? [], internal: board.internal ?? [],
+			dayStyle: m.getProperty("/dayStyle") === "timeline" ? "timeline" : "board", people: mode === "day" ? this.peopleOn(days[0]?.day ?? this.anchor()) : [],
 		};
 		m.setProperty("/render", render);
 		this.cockpit()?.draw();
@@ -575,6 +587,10 @@ export default class CockpitController extends BaseController {
 			const all = board.internal ?? [];
 			const entry = all.find((i) => i.id === origin.entryId);
 			if (!entry) return;
+			if (entry.standardRuleId) {
+				await this.unplanStandard(entry, name, options.then);
+				return;
+			}
 			const chain = this.chain(all.filter((i) => has(i.people)), entry, (x) => x.areaId === entry.areaId);
 			const scope = options.then ? "day" : await this.askScope(name, chain.map((c) => c.day));
 			if (!scope) return;
@@ -722,17 +738,24 @@ export default class CockpitController extends BaseController {
 			status: (d) => this.peopleOn(d), showWeekend: this.showWeekend(),
 		});
 		if (!result) return;
+		// Eintrag aus dem Standard-Arbeitsplan: Löschen bzw. Ändern gilt nur für diesen Tag (Ausnahme); Rückgängig hebt die Ausnahme auf.
+		const rule = entry?.standardRuleId ?? null;
+		const unskip = async () => { if (rule && entry) await del(`planning/standard/${rule}/skip/${entry.day}`).catch(() => undefined); };
 		if (result.kind === "delete" && entry) {
-			await this.runAction(`${entry.areaCode} am ${short(entry.day)} entfernt`,
+			await this.runAction(`${entry.areaCode} am ${short(entry.day)} entfernt${rule ? " (nur dieser Tag)" : ""}`,
 				async () => { await del(`planning/internal/${entry.id}`); return true; },
-				async () => { await put(`planning/internal/${entry.id}`, toSaveInternal(entry)); return true; });
+				async () => { if (rule) await unskip(); else await put(`planning/internal/${entry.id}`, toSaveInternal(entry)); return true; });
 			return;
 		}
 		if (result.kind === "save" && entry) {
 			const next = { areaId: result.areaId, day: result.days[0], startTime: result.start, endTime: result.end, userIds: result.userIds, notes: result.notes };
-			await this.runAction(`${entry.areaCode} am ${short(entry.day)} geändert`,
+			await this.runAction(`${entry.areaCode} am ${short(entry.day)} geändert${rule ? " (nur dieser Tag)" : ""}`,
 				async () => { await put(`planning/internal/${entry.id}`, next); return true; },
-				async () => { await put(`planning/internal/${entry.id}`, toSaveInternal(entry)); return true; });
+				async () => {
+					if (rule) { await del(`planning/internal/${entry.id}`).catch(() => undefined); await unskip(); }
+					else await put(`planning/internal/${entry.id}`, toSaveInternal(entry));
+					return true;
+				});
 			return;
 		}
 		if (result.kind === "save") await this.planArea(result.areaId, result.userIds, result.days, { start: result.start, end: result.end }, result.notes);
@@ -831,8 +854,15 @@ export default class CockpitController extends BaseController {
 		if (!result) return;
 		this.pushUndo(action);
 		const warnings = result.warnings;
-		showToast(warnings.length ? `${label}. Hinweis: ${warnings.slice(0, 2).join(" ")}${warnings.length > 2 ? " …" : ""}` : `${label}. Strg+Z macht es rückgängig.`,
-			{ duration: warnings.length ? 5000 : 2500 });
+		showToast(warnings.length ? `${label}. Hinweis: ${warnings.slice(0, 2).join(" ")}${warnings.length > 2 ? " …" : ""}` : `${label}.`, {
+			duration: warnings.length ? 8000 : 6000,
+			action: {
+				text: "Rückgängig", press: () => {
+					if (this.undoStack.at(-1) === action) void this.onUndo();
+					else void action.undo().then((ok) => { if (ok) { showToast(`Rückgängig: ${label}`); void this.load(false); } });
+				},
+			},
+		});
 	}
 
 	private pushUndo(action: Action): void {
@@ -901,14 +931,22 @@ export default class CockpitController extends BaseController {
 			return;
 		}
 		const areaId = String(e.getParameter("areaId" as never) || "");
+		const onCard = this.find(String(e.getParameter("assignmentId" as never) || ""));
+		if (payload.kind === "person" && onCard && !areaId) {
+			// Tafel: Person auf eine Baustellenkarte gezogen, nur in diesen Einsatz.
+			if (payload.from?.assignmentId === onCard.id) return;
+			if (payload.from) await this.unplan(payload.id, payload.from, { then: async () => { await this.staffAssignment(onCard, [payload.id], false); } });
+			else await this.staffAssignment(onCard, [payload.id]);
+			return;
+		}
 		if (payload.kind === "person") {
 			if (payload.from && payload.from.day === day && (payload.from.entryId ? false : (payload.from.crewId ?? null) === crewId) && !areaId) return;
 			if (payload.from) {
 				// Umsetzen: an der alten Stelle heraus, an der neuen ein (ein Schritt, rückgängig machbar).
-				await this.unplan(payload.id, payload.from, { then: () => (areaId ? this.planArea(areaId, [payload.id], [day]) : this.staffPerson(payload.id, payload.label, crewId, day)) });
+				await this.unplan(payload.id, payload.from, { then: () => (areaId ? this.planArea(areaId, [payload.id], [day], this.workdayTime()) : this.staffPerson(payload.id, payload.label, crewId, day)) });
 				return;
 			}
-			if (areaId) await this.planArea(areaId, [payload.id], [day]);
+			if (areaId) await this.planArea(areaId, [payload.id], [day], this.workdayTime());
 			else await this.staffPerson(payload.id, payload.label, crewId, day);
 			return;
 		}
@@ -955,13 +993,13 @@ export default class CockpitController extends BaseController {
 		const label = b ? `${b.number ?? "neu"}, ${b.title}` : "Bauvorhaben";
 		if (!crewId) {
 			const draft = newDraft(day, null, { id: bauakteId, label });
-			if (start) draft.startTime = start;
+			if (start) { draft.startTime = start; draft.endTime = null; }
 			void openAssignment(draft);
 			return;
 		}
 		const id = uuidv7();
 		const assignment: SaveAssignment = {
-			bauakteId, day, startTime: start ?? "07:00:00", endTime: null, activity: "Estrich einbringen", crewId, userIds: [], resourceIds: [], notes: null, kind: "screed",
+			bauakteId, day, startTime: start ?? session.workday().start, endTime: start ? null : session.workday().end, activity: "Estrich einbringen", crewId, userIds: [], resourceIds: [], notes: null, kind: "screed",
 		};
 		const view = {
 			id, bauakteNumber: b?.number ?? null, bauakteTitle: b?.title ?? "…", bauakteAddress: b ? [b.street, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : null,
@@ -1027,6 +1065,41 @@ export default class CockpitController extends BaseController {
 	// ---- Schnellansicht (Popover) ------------------------------------------------------------------------------------
 
 	/** Schnellansicht eines Einsatzes an der Karte: Bauakte, Termin, Adresse mit Navigation, Kontakt, Fläche, Team, Notizen, Aktionen. */
+	/** „Weitere“ in der Schnellansicht: alle Aktionen des Kontextmenüs ohne Rechtsklick und ohne Tastatur. */
+	private quickMenu(a: PlanAssignment, close: () => void): MenuButton {
+		const can = this.canPlan();
+		const run = (fn: () => void) => () => { close(); fn(); };
+		const otherCrews = (this.board?.crews ?? []).filter((c) => c.id !== a.crewId);
+		const item = (text: string, icon: string, fn: () => void, enabled = can) => new MenuItemControl({ text, icon, enabled, press: run(fn) });
+		const select = () => { this.selected = [a.id]; this.selectionChanged(); };
+		return new MenuButton({
+			text: "Weitere", icon: "sap-icon://overflow", type: "Transparent", tooltip: "Verschieben, kopieren, andere Kolonne, Person entplanen, entfernen",
+			menu: new Menu({
+				items: [
+					item("Auf weitere Tage kopieren …", "sap-icon://copy", () => void this.copyToDays(a)),
+					item("Auf restliche Woche kopieren", "sap-icon://duplicate", () => void this.copyDayOfAssignment(a)),
+					item("Einen Tag früher", "sap-icon://close-command-field", () => { select(); void this.shiftSelected(-1); }),
+					item("Einen Tag später", "sap-icon://open-command-field", () => { select(); void this.shiftSelected(1); }),
+					item("Auf nächsten freien Tag", "sap-icon://appointment", () => void this.nextFree(a), can && !!a.crewId),
+					new MenuItemControl({
+						text: "Andere Kolonne", icon: "sap-icon://group", enabled: can && otherCrews.length > 0, startsSection: true,
+						items: otherCrews.map((c) => item(c.name, "", () => void this.perform(`„${a.bauakteTitle}“ → ${c.name}`,
+							[{ op: "move", id: a.id, changeCrew: true, crewId: c.id }], [this.restoreOp(a)]))),
+					}),
+					new MenuItemControl({
+						text: "Person entplanen", icon: "sap-icon://decline", enabled: can && a.people.length > 0,
+						items: a.people.map((p) => item(p.name, "", () => void this.unplan(p.id, { crewId: a.crewId ?? null, day: a.day, assignmentId: a.id }))),
+					}),
+					item("Zur Mehrfachauswahl hinzufügen", "sap-icon://multi-select", () => {
+						if (!this.selected.includes(a.id)) this.selected = [...this.selected, a.id];
+						this.selectionChanged();
+					}, true),
+					item("Entfernen", "sap-icon://delete", () => void this.removeAssignment(a)).setStartsSection(true),
+				],
+			}),
+		});
+	}
+
 	private openQuick(id: string): void {
 		const a = this.find(id);
 		const dom = this.cockpit()?.cardDom(id);
@@ -1073,10 +1146,8 @@ export default class CockpitController extends BaseController {
 				edit,
 				new Button({ text: "Bauakte", icon: "sap-icon://folder-blank", tooltip: "Bauakte öffnen", press: () => { close(); this.nav(`/bauakten/${a.bauakteId}`); } }),
 				new ToolbarSpacer(),
-				new Button({ icon: "sap-icon://close-command-field", type: "Transparent", tooltip: "Einen Tag früher (Alt+←)", enabled: can, press: () => { close(); void this.shiftSelected(-1); } }),
-				new Button({ icon: "sap-icon://open-command-field", type: "Transparent", tooltip: "Einen Tag später (Alt+→)", enabled: can, press: () => { close(); void this.shiftSelected(1); } }),
-				new Button({ icon: "sap-icon://appointment", type: "Transparent", tooltip: a.crewId ? "Auf nächsten freien Tag der Kolonne (N)" : "Nächster freier Tag nur mit Kolonne", enabled: can && !!a.crewId, press: () => { close(); void this.nextFree(a); } }),
-				new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: "Entfernen (Entf)", enabled: can, press: () => { close(); void this.onDeleteSelected(); } }),
+				new Button({ text: "Person hinzufügen", icon: "sap-icon://add-employee", enabled: can, press: () => { close(); void this.addPeople(a); } }),
+				this.quickMenu(a, close),
 			],
 		}).addStyleClass("eoCkQvFoot");
 		const popover = new Popover({
@@ -1117,7 +1188,7 @@ export default class CockpitController extends BaseController {
 
 	// ---- Legende und Bedienung -----------------------------------------------------------------------------------------
 
-	onLegend(e: Event): void {
+	onLegend(e?: Event): void {
 		if (this.legend?.isOpen()) {
 			this.legend.close();
 			return;
@@ -1137,23 +1208,32 @@ export default class CockpitController extends BaseController {
 				${sw("background:var(--sapCriticalElementColor);border-radius:50%;width:.5rem;height:.5rem", "Abwesenheit")}
 				${sw("background:var(--sapSelectedColor);border-radius:50%", "heute")}
 				${sw("background:color-mix(in srgb, var(--sapNeutralBackgroundColor, var(--sapList_AlternatingBackground)) 55%, transparent);box-shadow:inset 0 0 0 1px var(--sapList_BorderColor)", "Wochenende / Feiertag")}
+				${sw("box-shadow:inset 0 0 0 1px var(--sapContent_ForegroundBorderColor);border:1px dashed var(--sapContent_ForegroundBorderColor)", "Standard-Arbeitsplan (wiederkehrend)")}
 				${sw("box-shadow:inset 0 0 0 2px var(--sapContent_FocusColor)", "Ablageziel beim Ziehen")}
 				${sw("background:var(--sapPositiveElementColor)", "Kopieren (Strg beim Ziehen)")}</div>
 			<div class="eoCkLegendTitle">Freigabe (Tageskopf)</div><div class="eoCkLegendGrid">
 				<div class="eoCkLegendItem"><span class="eoCkRelease">✓ freigegeben</span></div><div class="eoCkLegendItem"><span class="eoCkRelease eoCkReleaseChanged">✎ n geändert</span></div>
 				<div class="eoCkLegendItem"><span class="eoCkRelease eoCkReleaseDraft">Entwurf</span></div></div>
-			<div class="eoCkLegendTitle">Wochenende</div><div class="eoCkLegendText">Standardmäßig Mo bis Fr (umschalten unter „Mo bis Fr“ oder mit Taste W). Samstage und Sonntage mit Einsätzen werden trotzdem angezeigt und als „Wochenende“ markiert.</div></div>`;
+			<div class="eoCkLegendTitle">Wochenende</div><div class="eoCkLegendText">Standardmäßig Mo bis Fr (umschalten unter „Darstellung“ oder mit Taste W). Samstage und Sonntage mit Einsätzen werden trotzdem angezeigt und als „Wochenende“ markiert.</div></div>`;
 		const popover = new Popover({
 			title: "Legende", placement: "Bottom", contentWidth: "22rem", content: [new HTML({ content: html, sanitizeContent: false })],
 			afterClose: () => { popover.destroy(); if (this.legend === popover) this.legend = null; },
 		});
 		this.legend = popover;
 		this.v().addDependent(popover);
-		popover.openBy(e.getSource() as Button);
+		popover.openBy((e?.getSource() as Button | undefined) ?? (this.byId("ckFilterBtn") as Button));
 	}
+
+	/** Legende aus „Weitere Aktionen“: an der Werkzeugleiste öffnen. */
+	onLegendMenu(): void { this.onLegend(); }
 
 	onKeys(): void {
 		const rows: [string, string][] = [
+			["#Ohne Maus-Kniffe", ""],
+			["Tagesansicht „Tafel“", "Große Karten je Baustelle mit Schaltflächen: „Person hinzufügen“, „Weitere Tage“, „Bearbeiten“, „Entfernen“"],
+			["„Einsatz planen“", "Neuer Einsatz; im Dialog „Auch an diesen Tagen“ für mehrere Tage der Woche"],
+			["„Besetzung übernehmen“", "Besetzung oder ganze Einsätze vom Vortag übernehmen"],
+			["Schnellansicht", "Klick auf einen Einsatz; dort „Weitere“ mit allen Aktionen des Kontextmenüs"],
 			["#Maus", ""],
 			["Klick", "Schnellansicht mit Details und Aktionen"],
 			["Doppelklick", "Einsatz bearbeiten; in einer leeren Zelle: neuen Einsatz planen"],
@@ -1333,10 +1413,20 @@ export default class CockpitController extends BaseController {
 			this.cockpit().showMenu(x, y, items, many ? `${this.selected.length} Einsätze` : a.bauakteTitle);
 			return;
 		}
+		this.cellMenu(crewId, day, x, y);
+	}
+
+	/** Aktionen für Kolonne und Tag (Rechtsklick auf die Zelle bzw. „Weitere Aktionen“ auf der Tafel). */
+	private cellMenu(crewId: string | null, day: string, x: number, y: number): void {
+		const can = this.canPlan();
+		const otherCrews = (this.board?.crews ?? []).filter((c) => c.id !== crewId);
 		const crew = this.board?.crews.find((c) => c.id === crewId);
+		const timeline = this.mode() === "day" && this.model().getProperty("/dayStyle") === "timeline";
 		const items: MenuItem[] = [
 			{ text: "Einsatz planen …", icon: "sap-icon://add", disabled: !can, action: () => void openAssignment(this.draftFor(day, crewId)) },
-			{ text: "Zeitachse dieses Tages", icon: "sap-icon://gantt-bars", action: () => this.go({ ansicht: "day", datum: day }) },
+			this.mode() === "day"
+				? { text: timeline ? "Als Tafel zeigen" : "Als Zeitachse zeigen", icon: timeline ? "sap-icon://grid" : "sap-icon://gantt-bars", action: () => this.setDayStyle(timeline ? "board" : "timeline") }
+				: { text: "Zeitachse dieses Tages", icon: "sap-icon://gantt-bars", action: () => { this.setDayStyle("timeline"); this.go({ ansicht: "day", datum: day }); } },
 			{ text: "Karte und Fahrtreihenfolge", icon: "sap-icon://map-2", action: () => void this.openMap(day) },
 		];
 		if (crew) {
@@ -1364,6 +1454,213 @@ export default class CockpitController extends BaseController {
 		const copies = targets.map((d) => this.copyOp(a, d, a.crewId));
 		return this.perform(`„${a.bauakteTitle}“ auf ${targets.length} weitere Tage kopiert`, copies.map((c) => c.op),
 			copies.map((c) => ({ op: "delete", id: c.op.id }) as PlanOperation), copies.map((c) => c.view));
+	}
+
+	// ---- Einfache Planung per Schaltfläche (Tafel, Schnellansicht, Kopf) ------------------------------------------------
+
+	/** Tagesarbeitszeit der Firma (Verwaltung › Firma › Planung), z. B. 06:30 bis 15:00 Uhr. */
+	private workdayTime(): { start: string | null; end: string | null } {
+		const w = session.workday();
+		return { start: w.start, end: w.end };
+	}
+
+	private setDayStyle(style: "board" | "timeline"): void {
+		this.model().setProperty("/dayStyle", style);
+		this.onDayStyle();
+	}
+
+	onDayStyle(): void {
+		try { window.localStorage.setItem("eo.cockpit.dayStyle", String(this.model().getProperty("/dayStyle"))); } catch { /* Speicher nicht verfügbar */ }
+		this.render();
+	}
+
+	/** Kopf „Einsatz planen“: gewählter Tag (Tagesansicht) bzw. heute oder der erste Tag des Zeitraums. */
+	onPlanNew(): void {
+		if (!this.canPlan()) return;
+		const today = isoDay(new Date());
+		const days = this.days();
+		void openAssignment(this.draftFor(this.mode() === "day" || !days.includes(today) ? days[0] : today, null));
+	}
+
+	onStandardPlan(): void { void this.openStandard(); }
+
+	private async openStandard(areaId?: string): Promise<void> {
+		await openStandardPlan({ areas: this.board?.areas ?? [], people: this.people.map((p) => ({ id: p.id, name: p.displayName })), areaId });
+	}
+
+	/** Schaltflächen der Tafel (Control `action`). */
+	onAction(e: Event): void {
+		const action = String(e.getParameter("action" as never));
+		const id = String(e.getParameter("id" as never) || "");
+		const crewId = String(e.getParameter("crewId" as never) || "") || null;
+		const day = String(e.getParameter("day" as never) || "");
+		const areaId = String(e.getParameter("areaId" as never) || "");
+		const a = id ? this.find(id) : undefined;
+		if (action === "standard") { void this.openStandard(areaId || undefined); return; }
+		if (!this.canPlan()) return;
+		switch (action) {
+			case "plan": void openAssignment(this.draftFor(day, crewId)); break;
+			case "crewMenu": this.cellMenu(crewId, day, Number(e.getParameter("x" as never)), Number(e.getParameter("y" as never))); break;
+			case "personAdd": if (a) void this.addPeople(a); break;
+			case "copyDays": if (a) void this.copyToDays(a); break;
+			case "remove": if (a) void this.removeAssignment(a); break;
+			case "areaPerson": void this.addAreaPeople(areaId, day); break;
+			default: break;
+		}
+	}
+
+	/** Personen in genau einen Einsatz aufnehmen (Tagesbesetzung), rückgängig machbar. */
+	private async staffAssignment(a: PlanAssignment, userIds: string[], undoable = true): Promise<void> {
+		const ids = a.people.map((p) => p.id);
+		const add = userIds.filter((u) => !ids.includes(u));
+		const names = add.map((u) => this.people.find((p) => p.id === u)?.displayName ?? "Person");
+		if (!add.length) {
+			showToast("Schon eingeteilt.");
+			return;
+		}
+		const forward: PlanOperation[] = [{ op: "move", id: a.id, staffUserIds: [...ids, ...add] }];
+		const label = `${names.length === 1 ? names[0] : `${names.length} Personen`} eingeteilt: ${a.bauakteTitle}, ${short(a.day)}`;
+		if (!undoable) {
+			await this.send(forward);
+			return;
+		}
+		await this.perform(label, forward, [{ op: "move", id: a.id, staffUserIds: ids }]);
+	}
+
+	/** „Person hinzufügen“ an einer Baustelle: Liste mit Suche, frei bzw. belegt sichtbar, Konflikte vor dem Speichern. */
+	private async addPeople(a: PlanAssignment): Promise<void> {
+		const picked = await pickPeople({
+			title: "Person hinzufügen", subtitle: `${a.bauakteTitle}, ${longDay(a.day)}`, people: this.peopleOn(a.day),
+			exclude: a.people.map((p) => p.id), confirmText: "Hinzufügen",
+		});
+		if (picked?.length) await this.staffAssignment(a, picked);
+	}
+
+	/** „Person hinzufügen“ in einem internen Bereich: mit der Tagesarbeitszeit der Firma. */
+	private async addAreaPeople(areaId: string, day: string): Promise<void> {
+		const area = this.board?.areas?.find((x) => x.id === areaId);
+		const present = this.entriesOfArea(areaId, day).flatMap((i) => i.people.map((p) => p.id));
+		const w = this.workdayTime();
+		const picked = await pickPeople({
+			title: "Person hinzufügen", subtitle: `${area ? `${area.code} ${area.name}` : "Bereich"}, ${longDay(day)}, ${hhmm(w.start)} bis ${hhmm(w.end)} Uhr`,
+			people: this.peopleOn(day), exclude: present, confirmText: "Einplanen",
+		});
+		if (picked?.length) await this.planArea(areaId, picked, [day], w);
+	}
+
+	private entriesOfArea(areaId: string, day: string): InternalEntry[] {
+		return (this.board?.internal ?? []).filter((i) => i.areaId === areaId && i.day === day);
+	}
+
+	private async removeAssignment(a: PlanAssignment): Promise<void> {
+		this.selected = this.selected.filter((id) => id !== a.id);
+		await this.perform(`„${a.bauakteTitle}“ am ${short(a.day)} entfernt`, [{ op: "delete", id: a.id }],
+			[{ op: "upsert", id: a.id, assignment: toSave(a), sequence: a.sequence ?? 0 }], [], [a]);
+	}
+
+	/** Konflikte der Personen eines Einsatzes an anderen Tagen (abwesend, schon eingeteilt) als Sätze. */
+	private conflictsOn(range: PlanningRange | null, people: { id: string; name: string }[], days: string[], same?: (x: { day: string; bauakteId: string; crewId: string | null }) => boolean): string[] {
+		const out: string[] = [];
+		for (const d of days) {
+			if (same && (range?.assignments ?? []).some((x) => x.day === d && same({ day: x.day, bauakteId: x.bauakteId, crewId: x.crewId ?? null }))) {
+				out.push(`${short(d)}: Baustelle ist dort schon geplant und wird übersprungen.`);
+				continue;
+			}
+			const status = staffStatus(d, range);
+			for (const p of people) {
+				const text = status.get(p.id);
+				if (text) out.push(`${p.name} am ${short(d)}: ${text}`);
+			}
+		}
+		return out;
+	}
+
+	/** „Weitere Tage“: Baustelle samt Personen auf gewählte Tage dieser (und der nächsten) Woche kopieren. */
+	private async copyToDays(a: PlanAssignment): Promise<void> {
+		const monday = mondayOf(a.day);
+		const range = await get<PlanningRange>("planning/range", { from: monday, to: addDays(monday, 13) }).catch(() => null);
+		const same = (x: { bauakteId: string; crewId: string | null }) => x.bauakteId === a.bauakteId && x.crewId === (a.crewId ?? null);
+		const days = await pickDays({
+			title: "Auf weitere Tage kopieren",
+			subtitle: `${a.bauakteTitle}, ${a.crewName ?? "ohne Kolonne"}, ${a.people.length ? a.people.map((p) => p.name).join(", ") : "noch ohne Personen"}`,
+			day: a.day, check: (list) => this.conflictsOn(range, a.people, list, same), confirmText: "Kopieren",
+		});
+		if (!days?.length) return;
+		const targets = days.filter((d) => !(range?.assignments ?? []).some((x) => x.day === d && same({ bauakteId: x.bauakteId, crewId: x.crewId ?? null })));
+		if (!targets.length) {
+			showToast("An diesen Tagen ist die Baustelle bereits geplant.");
+			return;
+		}
+		const copies = targets.map((d) => this.copyOp(a, d, a.crewId ?? null));
+		await this.perform(`„${a.bauakteTitle}“ auf ${targets.length} ${targets.length === 1 ? "weiteren Tag" : "weitere Tage"} kopiert`, copies.map((c) => c.op),
+			copies.map((c) => ({ op: "delete", id: c.op.id }) as PlanOperation), copies.map((c) => c.view));
+	}
+
+	/** „Vortag übernehmen“: alle Einsätze des vorherigen Arbeitstages samt Personen auf den gewählten Tag kopieren. */
+	onCopyPreviousDay(): void { void this.copyPreviousDay(); }
+
+	private async copyPreviousDay(): Promise<void> {
+		if (!this.canPlan()) return;
+		const target = this.mode() === "day" ? this.days()[0] : this.anchor();
+		let source = addDays(target, -1);
+		while (isWeekend(source)) source = addDays(source, -1);
+		let board: CockpitBoard;
+		try {
+			board = await get<CockpitBoard>("planning/cockpit", { from: source, to: target });
+		} catch (error) {
+			this.showError(error);
+			return;
+		}
+		const jobs = board.assignments.filter((a) => a.day === source
+			&& !board.assignments.some((x) => x.day === target && x.bauakteId === a.bauakteId && (x.crewId ?? null) === (a.crewId ?? null)));
+		if (!jobs.length) {
+			showToast(`Am ${longDay(source)} gibt es nichts, was am ${longDay(target)} noch fehlt.`);
+			return;
+		}
+		const people = [...new Map(jobs.flatMap((a) => a.people).map((p) => [p.id, p])).values()];
+		const status = people.map((p) => ({ p, s: personDay(p, target, board.absences ?? [], board.assignments, (x) => this.absenceText(x), board.internal ?? []) }))
+			.filter((x) => x.s.state !== "free");
+		const text = `${jobs.length} ${jobs.length === 1 ? "Einsatz" : "Einsätze"} vom ${longDay(source)} samt Personen auf ${longDay(target)} übernehmen?`
+			+ (status.length ? `\n\nBitte prüfen:\n${status.map((x) => `${x.p.name}: ${x.s.text}`).join("\n")}` : "");
+		const ok = await new Promise<boolean>((resolve) => MessageBox.confirm(text, {
+			title: "Vortag übernehmen", actions: ["Übernehmen", MessageBox.Action.CANCEL], emphasizedAction: "Übernehmen",
+			onClose: (action: string) => resolve(action === "Übernehmen"),
+		}));
+		if (!ok) return;
+		const copies = jobs.map((a) => this.copyOp(a, target, a.crewId ?? null));
+		await this.perform(`${copies.length} ${copies.length === 1 ? "Einsatz" : "Einsätze"} vom ${short(source)} auf ${short(target)} übernommen`, copies.map((c) => c.op),
+			copies.map((c) => ({ op: "delete", id: c.op.id }) as PlanOperation), copies.map((c) => c.view));
+	}
+
+	/** Eintrag aus dem Standard-Arbeitsplan entplanen: nur dieser Tag (Ausnahme) oder Regel ab diesem Tag beenden. */
+	private async unplanStandard(entry: InternalEntry, name: string, then?: () => Promise<void>): Promise<void> {
+		const rule = entry.standardRuleId;
+		if (!rule) return;
+		const scope = then ? "day" : await new Promise<"day" | "end" | null>((resolve) => {
+			MessageBox.show(`${name} ist laut Standard-Arbeitsplan am ${longDay(entry.day)} in ${entry.areaCode} eingeplant. Nur diesen Tag austragen oder die Regel ab diesem Tag beenden?`, {
+				title: "Standard-Arbeitsplan", icon: MessageBox.Icon.QUESTION, actions: ["Nur dieser Tag", "Regel beenden", MessageBox.Action.CANCEL], emphasizedAction: "Nur dieser Tag",
+				onClose: (action: string) => resolve(action === "Nur dieser Tag" ? "day" : action === "Regel beenden" ? "end" : null),
+			});
+		});
+		if (!scope) return;
+		if (scope === "day") {
+			await this.runAction(`${name} entplant: ${entry.areaCode}, ${short(entry.day)} (nur dieser Tag)`,
+				async () => { await post(`planning/standard/${rule}/skip`, { day: entry.day }); if (then) await then(); return true; },
+				async () => { await del(`planning/standard/${rule}/skip/${entry.day}`); return true; });
+			return;
+		}
+		let before: StandardRule | undefined;
+		try {
+			before = (await get<StandardRule[]>("planning/standard", { userId: entry.people[0]?.id ?? null, all: true })).find((r) => r.id === rule);
+		} catch (error) {
+			this.showError(error);
+			return;
+		}
+		if (!before) return;
+		const saved = before;
+		await this.runAction(`Standard-Arbeitsplan beendet: ${name}, ${entry.areaCode} ab ${short(entry.day)}`,
+			async () => { await post(`planning/standard/${rule}/end`, { day: entry.day }); return true; },
+			async () => { await put(`planning/standard/${rule}`, toSaveRule(saved)); return true; });
 	}
 
 	// ---- Tastatur ------------------------------------------------------------------------------------------------------

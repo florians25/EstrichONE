@@ -41,7 +41,7 @@ import ColorDots from "../control/ColorDots";
 
 export type FieldType =
 	| "text" | "textarea" | "email" | "password" | "number" | "integer" | "date" | "time" | "select" | "combo" | "multi" | "switch"
-	| "checkbox" | "segmented" | "customer" | "bauakte" | "section" | "info" | "phones" | "emails" | "color";
+	| "checkbox" | "segmented" | "customer" | "bauakte" | "section" | "info" | "phones" | "emails" | "color" | "checks";
 
 export interface Option {
 	key: string;
@@ -339,6 +339,15 @@ function build(field: Field, initial: unknown, prefix: string, handle: () => For
 			const c = new CheckBox(id, { selected: !!initial, text: field.placeholder });
 			c.attachSelect(() => notify(c.getSelected()));
 			return { field, control: c, read: () => c.getSelected(), write: (v) => c.setSelected(!!v) };
+		}
+		case "checks": {
+			// Mehrere Kästchen nebeneinander (z. B. Wochentage); Wert: Schlüssel der angehakten Kästchen.
+			const boxes = (field.options ?? []).map((o) => new CheckBox(`${id}-${o.key}`, { text: o.text, tooltip: o.additionalText,
+				selected: ((initial as string[]) ?? []).includes(o.key) }).data("key", o.key));
+			const read = () => boxes.filter((b) => b.getSelected()).map((b) => String(b.data("key")));
+			for (const b of boxes) b.attachSelect(() => notify(read()));
+			const c = new HBox(id, { items: boxes, wrap: "Wrap", renderType: "Bare" }).addStyleClass("eoChecks");
+			return { field, control: c, read, write: (v) => { for (const b of boxes) b.setSelected(((v as string[]) ?? []).includes(String(b.data("key")))); } };
 		}
 		case "segmented": {
 			const c = new SegmentedButton(id, { selectedKey: (initial as string) ?? field.options?.[0]?.key, width: "auto" });

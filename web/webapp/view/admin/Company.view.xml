@@ -26,6 +26,7 @@
 						<StandardListItem title="Nummernkreise" icon="sap-icon://number-sign"><customData><core:CustomData key="tab" value="nummernkreise"/></customData></StandardListItem>
 						<StandardListItem title="Dokumente und Freigaben" icon="sap-icon://approvals"><customData><core:CustomData key="tab" value="dokumente"/></customData></StandardListItem>
 						<StandardListItem title="Kalender" icon="sap-icon://appointment-2"><customData><core:CustomData key="tab" value="kalender"/></customData></StandardListItem>
+						<StandardListItem title="Planung" icon="sap-icon://gantt-bars"><customData><core:CustomData key="tab" value="planung"/></customData></StandardListItem>
 						<StandardListItem title="Module" icon="sap-icon://puzzle"><customData><core:CustomData key="tab" value="module"/></customData></StandardListItem>
 						<GroupHeaderListItem title="Zugang &amp; Meldungen"/>
 						<StandardListItem title="Anmeldung" icon="sap-icon://shield"><customData><core:CustomData key="tab" value="sitzungen"/></customData></StandardListItem>
@@ -222,6 +223,20 @@
 								<Switch id="setCalendarInvitations" state="{view>/s/calendar/invitationsEnabled}" customTextOn=" " customTextOff=" "/>
 								<Text text="Aus (Standard): Teilnehmer sind zugeordnete Personen und sehen den Termin in ihrem Kalender, ohne Zusage oder Absage und ohne Einladungs-E-Mails. An: Teilnehmer erhalten eine Einladung, antworten mit Zusage, Vielleicht oder Absage, externe Teilnehmer können per E-Mail eingeladen werden. Gespeicherte Antworten bleiben beim Ausschalten erhalten." class="eoMuted sapUiTinyMarginTop"/>
 							</VBox>
+						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="planung" text="Planung">
+						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" maxContainerCols="1" width="56rem">
+							<core:Title text="Standard-Tagesarbeitszeit"/>
+							<Label text="Arbeitsbeginn" labelFor="setDayStart" required="true"/>
+							<TimePicker id="setDayStart" value="{view>/s/planning/dayStart}" valueFormat="HH:mm:ss" displayFormat="HH:mm" minutesStep="5" support2400="false" width="10rem"/>
+							<Label text="Arbeitsende" labelFor="setDayEnd" required="true"/>
+							<TimePicker id="setDayEnd" value="{view>/s/planning/dayEnd}" valueFormat="HH:mm:ss" displayFormat="HH:mm" minutesStep="5" support2400="false" width="10rem"/>
+							<Label text=""/><Text text="Wird beim Einplanen im Planungs-Cockpit, in der Kolonnenplanung und in den Apps automatisch eingetragen, sofern keine andere Zeit angegeben ist. Vorgabe: 06:30 bis 15:00 Uhr." class="eoMuted"/>
+							<Label text="Pausenregel"/>
+							<Text text="Gesetzliches Minimum (§ 4 ArbZG): über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten" id="setBreakRule"/>
+							<core:Title text="Standard-Arbeitsplan"/>
+							<Label text=""/><Text text="Wiederkehrende Einplanungen einzelner Personen (z. B. montags und mittwochs 09:00 bis 15:00 Uhr in der Verwaltung) pflegen Sie im Planungs-Cockpit unter „Weitere Aktionen“, „Standard-Arbeitsplan“." class="eoMuted"/>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="sitzungen" text="Anmeldung">

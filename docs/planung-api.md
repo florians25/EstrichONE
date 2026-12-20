@@ -64,6 +64,41 @@ eine Doppelbelegung mit einem Bereich als Konflikt `double` („… ist zur selb
 Planausdrucke zeigen die Bereiche (Wochenplan als eigenes Kästchen mit Kürzel, Plantafel als Zeile bzw. Karte,
 Tageseinteilung als Zeile). Stundenzettel übernehmen sie nicht.
 
+### Standard-Arbeitsplan
+
+Wiederkehrende Einplanungen einzelner Personen auf einen internen Bereich, z. B. „montags und mittwochs 09:00 bis
+15:00 Uhr in VERW“. Gespeichert werden nur die Regeln (`standard_plan_rules`: `userId`, `areaId`, `weekdays` als
+Bitmaske Mo = 1 bis So = 64, `startTime`/`endTime` oder ganztags, `validFrom`/`validTo`, `notes`) und Ausnahmen je Tag
+(`standard_plan_skips`, eindeutig je Regel und Tag). Die Einträge entstehen erst beim Lesen in `PlanningService.RangeAsync`
+und stehen damit ohne Speichern überall, wo interne Einträge stehen (`/range`, `/mine`, `/cockpit`, `/day/{day}`,
+`/today`, `/internal`, Kalenderebene, Wochenplan, Plantafel, Tageseinteilung, Apps). Sie tragen `standardRuleId` und eine
+feste Kennung je Regel und Tag (12 Byte SHA-256 der Regel plus Tagesnummer), damit Apps und Web sie wie gewöhnliche
+Einträge behandeln können.
+
+Vorrang (der Eintrag entfällt an diesem Tag): Ausnahme, Feiertag des Bundeslandes, jede Abwesenheit (auch halbtags), ein
+Einsatz auf einer Baustelle mit der Person, ein eigener Eintrag der Person auf einem Bereich zur überlappenden Zeit.
+Inaktive Benutzer und Bereiche erzeugen keine Einträge.
+
+| Methode | Pfad (`/api/v1/planning/standard`) | Recht | Zweck |
+|---|---|---|---|
+| GET | `?userId&all` | `planning.read` | Regeln (ohne `all` nur noch gültige), mit `summary` wie „Mo, Mi 09:00 bis 15:00 Uhr, VERW“ |
+| PUT | `/{id}` (`SaveStandardPlanRule`) | `planning.manage` | Regel anlegen oder ändern; 404 `AREA_NOT_FOUND`, 422 bei ungültigen Angaben oder Wechsel der Person |
+| DELETE | `/{id}` | `planning.manage` | Regel samt Ausnahmen löschen |
+| POST | `/{id}/skip` `{ day }` | `planning.manage` | Ausnahme: an diesem Tag nicht |
+| DELETE | `/{id}/skip/{day}` | `planning.manage` | Ausnahme aufheben (Rückgängig) |
+| POST | `/{id}/end` `{ day }` | `planning.manage` | Regel endet am Vortag von `day` |
+
+Bestehende Endpunkte verstehen die festen Kennungen: `DELETE /internal/{id}` legt die Ausnahme an, `PUT /internal/{id}`
+legt die Ausnahme an und speichert einen gewöhnlichen Eintrag unter derselben Kennung (Ändern nur dieses Tages). Ein
+Bereich mit Regeln lässt sich nicht löschen (409).
+
+### Tagesarbeitszeit
+
+`GET/PUT /api/v1/settings` enthält `planning { dayStart, dayEnd, breakRule }` (Vorgabe 06:30 bis 15:00 Uhr, auf
+5 Minuten gerundet, `breakRule = "law"`: gesetzliches Minimum nach § 4 ArbZG). Neue Einsätze ohne Uhrzeit bekommen diese
+Zeiten: Schnelldisposition (`/dispatch/...` ohne `startTime`), Web (Cockpit, Kolonnenplanung, Einsatzdialog) und Apps
+(lesen die Einstellung beim Abgleich und speichern sie für den Offline-Betrieb).
+
 ### Entplanen und Benachrichtigung
 
 Entplanen ist im Web eine gewöhnliche Änderung: `move` mit `staffUserIds` ohne die Person (Batch), bei der Vorbesetzung

@@ -182,8 +182,11 @@ internal static class DispatchEndpoints
 
 public sealed class DispatchService(
     EstrichOneDbContext db, PlanningService planning, IBauakteAccess access, ICurrentUser currentUser, IUserPermissions permissions, StaffingService staffing,
-    IValueLists valueLists)
+    IValueLists valueLists, ISystemSettings systemSettings)
 {
+    /// <summary>Standard-Tagesarbeitszeit der Einstellungen (Vorgabe 06:30 bis 15:00 Uhr).</summary>
+    private async Task<PlanningSettings> WorkdayAsync(CancellationToken cancellationToken) => (await systemSettings.GetAsync(cancellationToken)).Planning;
+
     public async Task<DispatchBoard> BoardAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var range = await planning.RangeAsync(day, day, null, cancellationToken);
@@ -342,10 +345,11 @@ public sealed class DispatchService(
                 }
 
                 job = Assignment.Create(Guid.CreateVersion7(), to);
+                var workday = await WorkdayAsync(cancellationToken);
                 try
                 {
-                    job.Update(day, request.StartTime ?? new TimeOnly(7, 0), string.IsNullOrWhiteSpace(request.Activity) ? "Estrich einbringen" : request.Activity,
-                        null, [request.Id], [], null);
+                    job.Update(day, request.StartTime ?? workday.DayStart, string.IsNullOrWhiteSpace(request.Activity) ? "Estrich einbringen" : request.Activity,
+                        null, [request.Id], [], null, AssignmentKind.Screed, request.StartTime is null ? workday.DayEnd : request.EndTime);
                 }
                 catch (ArgumentException exception)
                 {
@@ -422,9 +426,12 @@ public sealed class DispatchService(
                     var template = crewJobs.FirstOrDefault();
                     var staff = await staffing.SuggestionAsync(request.Id, day, null, cancellationToken);
                     target = Assignment.Create(Guid.CreateVersion7(), to);
-                    target.Update(day, request.StartTime ?? template?.StartTime ?? new TimeOnly(7, 0),
+                    var workday = await WorkdayAsync(cancellationToken);
+                    var start = request.StartTime ?? template?.StartTime ?? workday.DayStart;
+                    target.Update(day, start,
                         string.IsNullOrWhiteSpace(request.Activity) ? template?.Activity ?? "Estrich einbringen" : request.Activity,
-                        request.Id, staff, [], null, template?.Kind ?? AssignmentKind.Screed, request.EndTime);
+                        request.Id, staff, [], null, template?.Kind ?? AssignmentKind.Screed,
+                        request.EndTime ?? (request.StartTime is null && template is null ? workday.DayEnd : null));
                     db.Add(target);
                 }
                 else if (!string.IsNullOrWhiteSpace(request.Activity) || request.StartTime is not null || request.EndTime is not null)

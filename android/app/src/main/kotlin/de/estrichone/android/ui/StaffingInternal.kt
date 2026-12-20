@@ -74,7 +74,7 @@ internal fun InternalBlock(slot: InternalSlot, onRemove: (StaffingDay.Person) ->
         Spacer(Modifier.width(10.dp))
         Text(slot.areaName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(slot.timeText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+        Text(if (slot.standardRuleId == null) slot.timeText else "${slot.timeText}, Standard", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
     }
     slot.notes?.takeIf { it.isNotBlank() }?.let { Secondary(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), maxLines = 2) }
     slot.people.forEach { person ->
@@ -113,9 +113,9 @@ internal fun InternalPlanSheet(day: StaffingDay, onDismiss: () -> Unit, onDone: 
     var areas by remember { mutableStateOf<List<InternalArea>?>(null) }
     var area by remember { mutableStateOf<InternalArea?>(null) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
-    var allDay by remember { mutableStateOf(true) }
-    var start by remember { mutableStateOf("07:00") }
-    var end by remember { mutableStateOf("16:00") }
+    var allDay by remember { mutableStateOf(false) }
+    var start by remember { mutableStateOf(de.estrichone.core.PlanTime.clock(de.estrichone.core.PlanningWorkday.start)) }
+    var end by remember { mutableStateOf(de.estrichone.core.PlanTime.clock(de.estrichone.core.PlanningWorkday.end)) }
     var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {

@@ -90,7 +90,15 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         IReadOnlyList<Guid> ResourcesOf(Assignment a) => a.CrewId is { } c && rosters.TryGetValue((c, a.Day), out var r)
             ? a.ResourceIds.Union(r.ResourceIds).ToList() : a.ResourceIds;
 
+        var settings = await hr.SettingsAsync(cancellationToken);
+        var holidays = Enumerable.Range(from.Year, to.Year - from.Year + 1).SelectMany(y => GermanHolidays.For(y, settings.State))
+            .Where(h => h.Date >= from && h.Date <= to).ToList();
         var allInternal = await db.Set<InternalAssignment>().AsNoTracking().Where(a => a.Day >= from && a.Day <= to).ToListAsync(cancellationToken);
+
+        // Standard-Arbeitspläne beim Lesen auflösen (nichts gespeichert); Vorrang haben Abwesenheit, Baustelle und eigene Einplanung.
+        var standard = await StandardEntriesAsync(from, to, assignments, absences, allInternal, holidays, cancellationToken);
+        var standardRules = standard.ToDictionary(s => s.Entry.Id, s => s.RuleId);
+        allInternal = [.. allInternal, .. standard.Select(s => s.Entry)];
         var internals = allInternal;
         var areas = await db.Set<InternalArea>().AsNoTracking().ToDictionaryAsync(a => a.Id, cancellationToken);
         if (onlyForUser is { } userId)
@@ -115,10 +123,7 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         // Datenschutz: Art und Bemerkung fremder Abwesenheiten nur mit „Abwesenheitsgründe sehen“, sonst „abwesend“. Krankheit anderer
         // heißt in der Planung immer „abwesend“ (Einzelheiten nur in der Personalverwaltung); die eigene Abwesenheit sieht jeder.
         var seen = (visibility ?? await hr.VisibilityAsync(cancellationToken)) with { Sickness = false };
-        var settings = await hr.SettingsAsync(cancellationToken);
         var types = await hr.TypesAsync(cancellationToken);
-        var holidays = Enumerable.Range(from.Year, to.Year - from.Year + 1).SelectMany(y => GermanHolidays.For(y, settings.State))
-            .Where(h => h.Date >= from && h.Date <= to).ToList();
         var userIds = assignments.SelectMany(PeopleOf).Concat(absences.Select(a => a.UserId)).Concat(internals.SelectMany(a => a.UserIds)).Distinct().ToList();
         var users = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
         var resourceIds = assignments.SelectMany(ResourcesOf).Distinct().ToList();
@@ -262,13 +267,38 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
                 var area = areas.GetValueOrDefault(i.AreaId);
                 return new InternalAssignmentView(i.Id, i.AreaId, area?.Code ?? "INTERN", area?.Name ?? "Interner Bereich", area?.Color, i.Day, i.StartTime, i.EndTime,
                     i.UserIds.Select(id => new PersonRef(id, Name(id))).OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList(), i.Notes,
-                    warnings.Distinct().ToList(), conflicts, i.Version);
+                    warnings.Distinct().ToList(), conflicts, i.Version, standardRules.TryGetValue(i.Id, out var rule) ? rule : null);
             }).ToList();
 
         return new PlanningRange(from, to, views,
             absences.OrderBy(a => a.From).Select(a => AbsenceView.Of(a, Name(a.UserId), seen, types)).ToList(), shown, holidays, internalViews);
 
         string AreaCode(Guid areaId) => areas.GetValueOrDefault(areaId)?.Code ?? "einen internen Bereich";
+    }
+
+    /// <summary>Einträge der Standard-Arbeitspläne im Zeitraum (aktive Mitarbeiter, aktive Bereiche).</summary>
+    private async Task<List<(InternalAssignment Entry, Guid RuleId)>> StandardEntriesAsync(DateOnly from, DateOnly to, IReadOnlyList<Assignment> assignments,
+        IReadOnlyList<Absence> absences, IReadOnlyList<InternalAssignment> internals, IReadOnlyList<Holiday> holidays, CancellationToken cancellationToken)
+    {
+        var rules = await db.Set<StandardPlanRule>().AsNoTracking()
+            .Where(r => (r.ValidFrom == null || r.ValidFrom <= to) && (r.ValidTo == null || r.ValidTo >= from)).ToListAsync(cancellationToken);
+        if (rules.Count == 0)
+        {
+            return [];
+        }
+
+        var userIds = rules.Select(r => r.UserId).Distinct().ToList();
+        var active = (await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id) && u.IsActive && !u.IsPortalUser).Select(u => u.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var activeAreas = (await db.Set<InternalArea>().AsNoTracking().Where(a => a.IsActive).Select(a => a.Id).ToListAsync(cancellationToken)).ToHashSet();
+        rules = rules.Where(r => active.Contains(r.UserId) && activeAreas.Contains(r.AreaId)).ToList();
+        var ruleIds = rules.Select(r => r.Id).ToList();
+        var skips = await db.Set<StandardPlanSkip>().AsNoTracking().Where(s => ruleIds.Contains(s.RuleId) && s.Day >= from && s.Day <= to)
+            .ToListAsync(cancellationToken);
+        var onSite = assignments.SelectMany(a => a.People.Select(p => (p, a.Day))).ToHashSet();
+        return StandardPlan.Expand(rules, skips, from, to, holidays.Select(h => h.Date).ToHashSet(), (user, day) => new StandardPlan.DayFacts(
+            absences.Any(a => a.UserId == user && a.Covers(day)), onSite.Contains((user, day)),
+            internals.Where(i => i.Day == day && i.UserIds.Contains(user)).Select(i => i.Span()).ToList()));
     }
 
     /// <summary>Zwei Zeiträume eines Tages überschneiden sich.</summary>

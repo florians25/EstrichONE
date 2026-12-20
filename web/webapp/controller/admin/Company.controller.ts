@@ -6,7 +6,7 @@ import { catalog } from "../../util/catalog";
 import type { CompanyResponse, RoleResponse } from "../../util/models";
 import { resetCompany } from "../../util/orderDialogs";
 import { resetWarehouse } from "../../util/warehouse";
-import { session } from "../../util/session";
+import { DEFAULT_WORKDAY, session } from "../../util/session";
 import { loadSystemSettings, saveSystemSettings, type SystemSettings, type WarehouseSettings } from "../../util/systemSettings";
 import { themes } from "../../util/theme";
 import { dateTime } from "../../util/format";
@@ -94,6 +94,7 @@ const tabInfo: Record<string, { title: string; text: string }> = {
 	nummernkreise: { title: "Nummernkreise", text: "Nummern aller Datensätze: Kunden, Lieferanten, Personal, Maschinen, Material, Bauakten, Bestellungen, Anfragen, Aufgaben, Mängel." },
 	dokumente: { title: "Dokumente und Freigaben", text: "Vorschläge für Frist und Rolle bei Freigaben; Ordner und Aufbewahrung." },
 	kalender: { title: "Kalender", text: "Wie Teilnehmer an Terminen beteiligt werden: einfach zugeordnet oder mit Einladung und Zusage." },
+	planung: { title: "Planung", text: "Tagesarbeitszeit als Vorgabe beim Einplanen und die Pausenregel." },
 	module: { title: "Module", text: "Funktionen der Suite für alle Benutzer ein- oder ausschalten. Daten bleiben beim Ausschalten erhalten." },
 	sitzungen: { title: "Anmeldung", text: "Wie lange Browser und Apps angemeldet bleiben, Zwei-Faktor-Pflicht für Administratoren." },
 	benachrichtigungen: { title: "Benachrichtigungen", text: "Welche E-Mails verschickt werden, Web Push im Browser und Apple Push für die iOS-App." },
@@ -492,6 +493,11 @@ export default class Company extends BaseController {
 			this.toast("Bitte den Firmennamen angeben.");
 			return;
 		}
+		if (s.planning && s.planning.dayEnd <= s.planning.dayStart) {
+			this.selectTab("planung");
+			this.toast("Bitte eine Arbeitszeit angeben, deren Ende nach dem Beginn liegt.");
+			return;
+		}
 		const clean = {
 			...s,
 			bauakte: { ...s.bauakte, defaultTemplateId: s.bauakte.defaultTemplateId || null },
@@ -709,7 +715,8 @@ export default class Company extends BaseController {
 	}
 
 	private editable(settings: SystemSettings | null): SystemSettings | null {
-		return settings ? { ...settings, calendar: { invitationsEnabled: settings.calendar?.invitationsEnabled === true }, bauakte: { ...settings.bauakte, defaultTemplateId: settings.bauakte.defaultTemplateId ?? "" },
+		return settings ? { ...settings, calendar: { invitationsEnabled: settings.calendar?.invitationsEnabled === true },
+			planning: { dayStart: settings.planning?.dayStart ?? DEFAULT_WORKDAY.start, dayEnd: settings.planning?.dayEnd ?? DEFAULT_WORKDAY.end, breakRule: "law" }, bauakte: { ...settings.bauakte, defaultTemplateId: settings.bauakte.defaultTemplateId ?? "" },
 			approvals: { ...settings.approvals, defaultRoleId: settings.approvals.defaultRoleId ?? "" } } : null;
 	}
 }

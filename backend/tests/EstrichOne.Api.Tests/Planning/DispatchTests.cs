@@ -12,7 +12,7 @@ using EstrichOne.Api.Tests.Support;
 
 namespace EstrichOne.Api.Tests.Planning;
 
-/// <summary>„Wer fährt wohin“ (C3) und Teamplaner (C2): Einteilen per Ziehen, Kolonnenmitglied abziehen, Fahrzeuge, PDF, App-Sicht.</summary>
+/// <summary>„Wer fährt wohin“ (C3) und Verschieben im Kalender (C2): Einteilen per Ziehen, Kolonnenmitglied abziehen, Fahrzeuge, PDF, App-Sicht.</summary>
 public sealed class DispatchTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private ApiFactory _factory = null!;

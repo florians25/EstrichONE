@@ -10262,6 +10262,112 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("resources", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.StandardPlanRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<int>("Weekdays")
+                        .HasColumnType("integer")
+                        .HasColumnName("weekdays");
+
+                    b.HasKey("Id")
+                        .HasName("pk_standard_plan_rules");
+
+                    b.HasIndex("AreaId")
+                        .HasDatabaseName("ix_standard_plan_rules_area_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_standard_plan_rules_user_id");
+
+                    b.ToTable("standard_plan_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_standard_plan_rules_end", "end_time IS NULL OR start_time IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_standard_plan_rules_weekdays", "weekdays BETWEEN 1 AND 127");
+                        });
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.StandardPlanSkip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_standard_plan_skips");
+
+                    b.HasIndex("RuleId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_standard_plan_skips_rule_id_day");
+
+                    b.ToTable("standard_plan_skips", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.VacationAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12788,6 +12894,26 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CrewId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_resources_crews_crew_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.StandardPlanRule", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.InternalArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_standard_plan_rules_internal_areas_area_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.StandardPlanSkip", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.StandardPlanRule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_standard_plan_skips_standard_plan_rules_rule_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.VacationAccount", b =>

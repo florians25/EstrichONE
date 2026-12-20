@@ -1058,7 +1058,7 @@ internal object CalendarPlanned {
 internal fun CalendarMoveSheet(item: CalendarOverlayItem, onCancel: () -> Unit, onMove: (PlanChange) -> Unit) {
     var day by remember(item) { mutableStateOf(de.estrichone.core.ApiDate.day(item.day) ?: LocalDate.now(Dates.zone)) }
     var hasTime by remember(item) { mutableStateOf(item.startTime != null) }
-    var start by remember(item) { mutableStateOf(item.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime.of(7, 0)) }
+    var start by remember(item) { mutableStateOf(item.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: de.estrichone.core.PlanningWorkday.start) }
     var end by remember(item) { mutableStateOf(item.endTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }) }
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf<Boolean?>(null) }

@@ -23,6 +23,9 @@ public sealed record SystemSettings
     public MaterialSettings Materials { get; init; } = new();
     public CalendarSettings Calendar { get; init; } = new();
 
+    /// <summary>Planung: Standard-Tagesarbeitszeit beim Einplanen.</summary>
+    public PlanningSettings Planning { get; init; } = new();
+
     /// <summary>Lager (Hauptlager): Abholort der Kommissionierliste, Ziel „Lieferung ins Lager“, Ausgangspunkt auf den Karten.</summary>
     public WarehouseSettings Warehouse { get; init; } = new();
 
@@ -43,6 +46,7 @@ public sealed record SystemSettings
         Monitoring = (Monitoring ?? new()).Normalize(),
         Materials = (Materials ?? new()) with { WarehouseName = null, WarehouseStreet = null, WarehousePostalCode = null, WarehouseCity = null },
         Calendar = Calendar ?? new(),
+        Planning = (Planning ?? new()).Normalize(),
         Warehouse = WarehouseSettings.Upgrade(Warehouse, Materials).Normalize(),
     };
 
@@ -446,6 +450,29 @@ public sealed record AutoPhaseSettings
 /// Materialstamm neben Lexware Office: Ist Lexware Office mit Artikelabgleich oder Verkauf aktiv, sind „Artikel und
 /// Leistungen“ der Katalog und der Eintrag „Materialstamm“ ist in Web, Apps und Desktop ausgeblendet (Daten bleiben).
 /// </summary>
+/// <summary>
+/// Planung: Standard-Tagesarbeitszeit (Vorgabe 06:30 bis 15:00 Uhr). Beim Einplanen in Cockpit, Kolonnenplanung und Apps wird sie
+/// gesetzt, sofern nichts anderes angegeben ist. Die Pausen richten sich nach dem gesetzlichen Minimum (§ 4 ArbZG).
+/// </summary>
+public sealed record PlanningSettings
+{
+    public static readonly TimeOnly DefaultStart = new(6, 30);
+    public static readonly TimeOnly DefaultEnd = new(15, 0);
+
+    public TimeOnly DayStart { get; init; } = DefaultStart;
+    public TimeOnly DayEnd { get; init; } = DefaultEnd;
+
+    /// <summary>Pausenregel: derzeit nur „law“ (gesetzliches Minimum nach § 4 ArbZG).</summary>
+    public string BreakRule { get; init; } = "law";
+
+    public PlanningSettings Normalize()
+    {
+        var start = new TimeOnly(DayStart.Hour, DayStart.Minute - (DayStart.Minute % 5));
+        var end = new TimeOnly(DayEnd.Hour, DayEnd.Minute - (DayEnd.Minute % 5));
+        return end <= start ? this with { DayStart = DefaultStart, DayEnd = DefaultEnd, BreakRule = "law" } : this with { DayStart = start, DayEnd = end, BreakRule = "law" };
+    }
+}
+
 /// <summary>Kalender der Installation.</summary>
 public sealed record CalendarSettings
 {
@@ -609,7 +636,7 @@ public sealed record ModuleSettings
     /// <summary>Anrufe und Anfragen.</summary>
     public bool Calls { get; init; } = true;
 
-    /// <summary>Disposition und Kolonnenplanung (Cockpit, Kolonnenplanung, Teamplaner, Kalender, Arbeitsplan, Kolonnen).</summary>
+    /// <summary>Disposition und Kolonnenplanung (Cockpit, Kolonnenplanung, Kalender, Arbeitsplan, Kolonnen).</summary>
     public bool Planning { get; init; } = true;
 
     /// <summary>Kalender (gemeinsame und persönliche Kalender, Ebenen, Import und Abgleich). Vorgabe an.</summary>

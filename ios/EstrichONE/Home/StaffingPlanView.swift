@@ -346,7 +346,7 @@ struct StaffingPlanView: View {
                             .accessibilityHidden(true)
                         Text(slot.label).font(Typo.bodyStrong)
                         Spacer(minLength: 0)
-                        Text(slot.timeText).font(Typo.subhead).foregroundStyle(Theme.textSecondary).monospacedDigit()
+                        Text(slot.standardRuleId == nil ? slot.timeText : "\(slot.timeText), Standard").font(Typo.subhead).foregroundStyle(Theme.textSecondary).monospacedDigit()
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("staffingInternal-\(slot.areaCode)")

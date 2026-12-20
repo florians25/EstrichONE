@@ -60,7 +60,6 @@ export const routes: RouteDef[] = [
 	// Frühere Adresse des Terminkalenders (Lesezeichen): auf /kalender umleiten.
 	{ name: "calendarLegacy", pattern: "/planung/kalender", view: "planning.Calendar", anyPermission: calendarRead, title: "nav.calendar",
 		redirect: (query) => `/kalender${query.toString() ? `?${query.toString()}` : ""}` },
-	{ name: "teamPlanner", pattern: "/planung/teamplaner", view: "planning.TeamPlanner", permission: "planning.read", nav: "teamPlanner", title: "nav.teamPlanner" },
 	// „Wer fährt wohin“ gibt es nur noch in der App (API bleibt); Links aus Pushnachrichten führen ins Cockpit.
 	{ name: "dispatch", pattern: "/planung/wer-faehrt-wohin", view: "planning.Cockpit", permission: "planning.read", nav: "cockpit", title: "nav.cockpit",
 		redirect: (query) => `/planung/cockpit${query.get("tag") ? `?ansicht=day&datum=${encodeURIComponent(query.get("tag")!)}` : ""}` },
@@ -151,7 +150,6 @@ export const navigation: NavEntry[] = [
 		key: "groupPlanning", children: [
 			{ key: "cockpit", path: "/planung/cockpit", icon: "sap-icon://manager-insight", permission: "planning.read" },
 			{ key: "planning", path: "/planung", icon: "sap-icon://gantt-bars", permission: "planning.read" },
-			{ key: "teamPlanner", path: "/planung/teamplaner", icon: "sap-icon://time-entry-request", permission: "planning.read" },
 			{ key: "workPlan", path: "/planung/arbeitsplan", icon: "sap-icon://list", permission: "planning.read" },
 			{ key: "crews", path: "/planung/kolonnen", icon: "sap-icon://group", permission: "planning.read" },
 			{ key: "vehicles", path: "/planung/geraete", icon: "sap-icon://shipping-status", permission: "planning.read" },

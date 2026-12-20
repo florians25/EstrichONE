@@ -48,9 +48,11 @@ public struct InternalSlot: Codable, Equatable, Sendable, Identifiable {
     public var people: [StaffingDay.Person]
     public var notes: String?
     public var warnings: [String]
+    /// Aus dem Standard-Arbeitsplan (wiederkehrend, ohne Speichern); sonst `nil`.
+    public var standardRuleId: UUID?
 
     public init(id: UUID, areaId: UUID, areaCode: String, areaName: String, areaColor: String? = nil, day: String, startTime: String? = nil,
-                endTime: String? = nil, people: [StaffingDay.Person], notes: String? = nil, warnings: [String] = []) {
+                endTime: String? = nil, people: [StaffingDay.Person], notes: String? = nil, warnings: [String] = [], standardRuleId: UUID? = nil) {
         self.id = id
         self.areaId = areaId
         self.areaCode = areaCode
@@ -62,6 +64,7 @@ public struct InternalSlot: Codable, Equatable, Sendable, Identifiable {
         self.people = people
         self.notes = notes
         self.warnings = warnings
+        self.standardRuleId = standardRuleId
     }
 
     public init(from decoder: any Decoder) throws {
@@ -77,9 +80,13 @@ public struct InternalSlot: Codable, Equatable, Sendable, Identifiable {
         people = try c.decodeIfPresent([StaffingDay.Person].self, forKey: .people) ?? []
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         warnings = try c.decodeIfPresent([String].self, forKey: .warnings) ?? []
+        standardRuleId = try c.decodeIfPresent(UUID.self, forKey: .standardRuleId)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, areaId, areaCode, areaName, areaColor, day, startTime, endTime, people, notes, warnings }
+    private enum CodingKeys: String, CodingKey { case id, areaId, areaCode, areaName, areaColor, day, startTime, endTime, people, notes, warnings, standardRuleId }
+
+    /// „Interner Bereich“ bzw. „Standard-Arbeitsplan“ (wiederkehrend)
+    public var kindText: String { standardRuleId == nil ? "Interner Bereich" : "Standard-Arbeitsplan" }
 
     /// „VERW Verwaltung“
     public var label: String { areaName.isEmpty ? areaCode : "\(areaCode) \(areaName)" }
