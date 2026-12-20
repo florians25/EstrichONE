@@ -260,7 +260,7 @@ internal static class OrderEndpoints
         return TypedResults.Ok(new OrderCatalogResponse(source, allowFree, materialSettings.OrdersFromLexwareOnly && source != OrderSources.Lexware,
             supplierRows.Select(s => new OrderSupplierOption(s.Id, s.Name, s.Number, s.CustomerNumber, s.ContactName, s.Email, s.Phone, s.OrderNotes)).ToList(),
             articles.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Take(take).ToList(),
-            await service.WarehouseAsync(all.Materials, cancellationToken), await mail.IsConfiguredAsync(cancellationToken), Shipping, rights.Manage));
+            await service.WarehouseAsync(cancellationToken), await mail.IsConfiguredAsync(cancellationToken), Shipping, rights.Manage));
     }
 
     private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> GetAsync(

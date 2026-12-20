@@ -190,8 +190,13 @@ enum class CalendarMode(val title: String, val kind: CalendarViewKind) {
     Week("Woche", CalendarViewKind.Week), Month("Monat", CalendarViewKind.Month);
 
     companion object {
-        /** Zuletzt gewählte Ansicht, sonst Liste am Telefon und Woche auf dem Tablet (`CalendarViewKind` im Kern). */
-        fun restore(stored: String?, wide: Boolean): CalendarMode = CalendarViewKind.restore(stored, wide).let { kind -> entries.first { it.kind == kind } }
+        /** Zuletzt gewählte Ansicht, sonst die Liste; am Telefon nie die Woche (`CalendarViewKind` im Kern). */
+        fun restore(stored: String?, tablet: Boolean): CalendarMode = of(CalendarViewKind.restore(stored, tablet))
+
+        fun of(kind: CalendarViewKind): CalendarMode = entries.first { it.kind == kind }
+
+        /** Ansichten im Menü: am Telefon ohne Woche. */
+        fun available(tablet: Boolean): List<CalendarMode> = CalendarViewKind.available(tablet).map { of(it) }
     }
 }
 
@@ -580,7 +585,7 @@ internal fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode,
         if (showModes) Text("Ansichten und Kalender", style = MaterialTheme.typography.titleLarge)
         // Ansichten (in der Seitenleiste des Tablets stehen sie im Menü der Kopfzeile).
         if (showModes) Column(Modifier.padding(vertical = Space.s)) {
-            CalendarMode.entries.forEach { option ->
+            CalendarMode.available(isTabletLayout()).forEach { option ->
                 val selected = option == mode
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                     .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)

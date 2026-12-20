@@ -596,6 +596,7 @@ struct CalendarFilterView: View {
     let setHidden: (String, Bool) -> Void
     let setFilter: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var hidden: [String: Bool] = [:]
     @State private var filter = "mine"
 
@@ -617,7 +618,8 @@ struct CalendarFilterView: View {
         List {
             if !embedded {
             Section {
-                ForEach(CalendarView.Mode.allCases) { item in
+                // Am iPhone ohne Woche (`CalendarViewKind.available`).
+                ForEach(CalendarViewKind.available(regular: sizeClass == .regular).compactMap { CalendarView.Mode(rawValue: $0.rawValue) }) { item in
                     Button { setMode(item) } label: {
                         Label(item.title, systemImage: item.symbol)
                             .foregroundStyle(item == mode ? Theme.accent : Theme.textPrimary)

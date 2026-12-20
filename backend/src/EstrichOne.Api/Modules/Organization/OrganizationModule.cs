@@ -18,6 +18,7 @@ public sealed class OrganizationModule : IModule
         services.AddScoped<INumberRanges>(provider => provider.GetRequiredService<NumberRangeService>());
         services.AddExceptionHandler<NumberRangeExceptionHandler>();
         services.AddScoped<IPdfBranding, PdfBranding>();
+        services.AddScoped<IWarehouses, Warehouses>();
         services.AddScoped<IValueLists, ValueListStore>();
         services.AddScoped<IFormSchemas, FormSchemaStore>();
         services.AddScoped<IDataInitializer, ValueListSeed>();
@@ -29,6 +30,7 @@ public sealed class OrganizationModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         CompanyEndpoints.Map(api);
+        WarehouseEndpoints.Map(api);
         CatalogEndpoints.Map(api);
         SystemSettingsEndpoints.Map(api);
         ModuleEndpoints.Map(api);

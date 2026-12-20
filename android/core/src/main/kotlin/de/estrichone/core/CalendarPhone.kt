@@ -5,17 +5,24 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Ansichten des Kalenders wie `CalendarViewKind` in EstrichCore. Am Telefon ist die Liste die Vorgabe, auf dem Tablet die
- * Woche; die zuletzt gewählte Ansicht bleibt gespeichert (gleiche Schlüssel auf iOS und Android).
+ * Ansichten des Kalenders wie `CalendarViewKind` in EstrichCore. Vorgabe ist überall die Liste; die zuletzt gewählte Ansicht
+ * bleibt gespeichert (gleiche Schlüssel auf iOS und Android). Die Woche gibt es nur auf dem Tablet (breite Ansicht): Am
+ * Telefon wären sieben Spalten zu schmal für lesbare Termine, eine gespeicherte Woche öffnet dort als Liste.
  */
 enum class CalendarViewKind(val stored: String) {
     Agenda("agenda"), Day("day"), ThreeDays("threeDays"), Week("week"), Month("month");
 
+    /** Ansicht, die tatsächlich gezeigt wird: am Telefon wird die Woche zur Liste. */
+    fun shown(regular: Boolean): CalendarViewKind = if (this in available(regular)) this else Agenda
+
     companion object {
-        /** Gespeicherte Ansicht oder die Vorgabe des Geräts; ältere Werte („Agenda“, „ThreeDays“) gelten weiter. */
+        /** Ansichten, die das Gerät anbietet: am Telefon ohne Woche. */
+        fun available(regular: Boolean): List<CalendarViewKind> = if (regular) entries.toList() else entries.filter { it != Week }
+
+        /** Gespeicherte Ansicht oder die Liste; ältere Werte („Agenda“, „ThreeDays“) gelten weiter. Am Telefon nie die Woche. */
         fun restore(stored: String?, regular: Boolean): CalendarViewKind {
             val text = stored.orEmpty().trim().lowercase()
-            return entries.firstOrNull { it.stored.lowercase() == text } ?: if (regular) Week else Agenda
+            return (entries.firstOrNull { it.stored.lowercase() == text } ?: Agenda).shown(regular)
         }
     }
 }

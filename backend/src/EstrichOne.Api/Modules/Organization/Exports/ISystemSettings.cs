@@ -23,6 +23,9 @@ public sealed record SystemSettings
     public MaterialSettings Materials { get; init; } = new();
     public CalendarSettings Calendar { get; init; } = new();
 
+    /// <summary>Lager (Hauptlager): Abholort der Kommissionierliste, Ziel „Lieferung ins Lager“, Ausgangspunkt auf den Karten.</summary>
+    public WarehouseSettings Warehouse { get; init; } = new();
+
     /// <summary>Werte auf erlaubte Bereiche begrenzen (auch für alte oder von Hand geänderte Daten).</summary>
     public SystemSettings Normalize() => this with
     {
@@ -38,8 +41,9 @@ public sealed record SystemSettings
         Media = (Media ?? new()).Normalize(),
         AppUpdates = (AppUpdates ?? new()).Normalize(),
         Monitoring = (Monitoring ?? new()).Normalize(),
-        Materials = Materials ?? new(),
+        Materials = (Materials ?? new()) with { WarehouseName = null, WarehouseStreet = null, WarehousePostalCode = null, WarehouseCity = null },
         Calendar = Calendar ?? new(),
+        Warehouse = WarehouseSettings.Upgrade(Warehouse, Materials).Normalize(),
     };
 
     internal static string? Text(string? value, int max) =>
@@ -467,7 +471,7 @@ public sealed record MaterialSettings
     /// <summary>Mit <see cref="OrdersFromLexwareOnly"/>: zusätzlich freie Positionen (ohne Artikel) erlauben.</summary>
     public bool AllowFreeOrderLines { get; init; }
 
-    /// <summary>Lageradresse für „Lieferung ins Lager“ (leer: Firmenanschrift).</summary>
+    /// <summary>Frühere Lageradresse (bis 1.0.81); wird beim Lesen nach <see cref="SystemSettings.Warehouse"/> übernommen und nicht mehr gespeichert.</summary>
     public string? WarehouseName { get; init; }
 
     public string? WarehouseStreet { get; init; }
@@ -480,6 +484,82 @@ public sealed record MaterialSettings
 
     /// <summary>Wirkt „Material ausschließlich aus Lexware Office“? (Schalter an, Lexware Office und Artikelabgleich eingeschaltet.)</summary>
     public bool LexwareOnly(ModuleSettings modules) => OrdersFromLexwareOnly && modules.Lexware && modules.LexwareArticles;
+}
+
+/// <summary>
+/// Lager (Hauptlager) des Betriebs. Es kann an einem anderen Ort liegen als der Firmensitz: Der Firmensitz bleibt für Briefkopf, Fußzeile und
+/// Rechtliches, das Lager gilt für Abholung und Kommissionierung, „Lieferung ins Lager“ und als Ausgangspunkt auf den Karten. Standard: wie
+/// Firmensitz (<see cref="UseCompanyAddress"/>), damit bestehende Installationen unverändert arbeiten.
+/// </summary>
+public sealed record WarehouseSettings
+{
+    /// <summary>Anschrift wie Firmensitz (Firmendaten). Aus: eigene Anschrift unten.</summary>
+    public bool UseCompanyAddress { get; init; } = true;
+
+    /// <summary>Bezeichnung, z. B. „Lager“ oder „Betriebshof“ (leer: „Lager“).</summary>
+    public string? Name { get; init; }
+
+    public string? Street { get; init; }
+    public string? PostalCode { get; init; }
+    public string? City { get; init; }
+    public string? Phone { get; init; }
+
+    /// <summary>Ansprechpartner im Lager (Name).</summary>
+    public string? ContactName { get; init; }
+
+    /// <summary>Öffnungs- und Ladezeiten als Text, z. B. „Mo bis Fr 6:30 bis 16:00 Uhr“.</summary>
+    public string? Hours { get; init; }
+
+    /// <summary>Standort (WGS 84) der wirksamen Lageranschrift, ermittelt wie bei Baustellen oder von Hand.</summary>
+    public double? Latitude { get; init; }
+
+    public double? Longitude { get; init; }
+
+    public WarehouseSettings Normalize()
+    {
+        var located = Latitude is >= -90 and <= 90 && Longitude is >= -180 and <= 180 && !(Latitude == 0 && Longitude == 0);
+        return this with
+        {
+            Name = SystemSettings.Text(Name, 100),
+            Street = SystemSettings.Text(Street, 200),
+            PostalCode = SystemSettings.Text(PostalCode, 10),
+            City = SystemSettings.Text(City, 100),
+            Phone = SystemSettings.Text(Phone, 50),
+            ContactName = SystemSettings.Text(ContactName, 100),
+            Hours = SystemSettings.Text(Hours, 200),
+            Latitude = located ? Math.Round(Latitude!.Value, 6) : null,
+            Longitude = located ? Math.Round(Longitude!.Value, 6) : null,
+        };
+    }
+
+    /// <summary>
+    /// Übernahme der früheren Lageradresse aus <see cref="MaterialSettings"/>: Ist dort eine Straße oder ein Ort hinterlegt und das Lager selbst
+    /// noch nicht gepflegt, gilt sie als eigene Lageranschrift; eine dort gepflegte Bezeichnung bleibt erhalten.
+    /// </summary>
+    internal static WarehouseSettings Upgrade(WarehouseSettings? warehouse, MaterialSettings? materials)
+    {
+        var current = warehouse ?? new();
+        if (materials is null)
+        {
+            return current;
+        }
+
+        var pristine = current.UseCompanyAddress && current.Name is null && current.Street is null && current.City is null && current.PostalCode is null;
+        if (!pristine)
+        {
+            return current;
+        }
+
+        var legacyAddress = !string.IsNullOrWhiteSpace(materials.WarehouseStreet) || !string.IsNullOrWhiteSpace(materials.WarehouseCity);
+        return current with
+        {
+            Name = string.IsNullOrWhiteSpace(materials.WarehouseName) ? null : materials.WarehouseName,
+            UseCompanyAddress = !legacyAddress,
+            Street = legacyAddress ? materials.WarehouseStreet : null,
+            PostalCode = legacyAddress ? materials.WarehousePostalCode : null,
+            City = legacyAddress ? materials.WarehouseCity : null,
+        };
+    }
 }
 
 /// <summary>Wann eine geplante Bauakte automatisch „In Ausführung“ wird.</summary>

@@ -111,6 +111,9 @@ public sealed class Material : IVersionedEntity, ISoftDeletable
     public string? ArticleNumber { get; private set; }
     public MaterialCategory Category { get; private set; }
     public string Unit { get; private set; } = "Stk";
+
+    /// <summary>Lagerplatz im eigenen Lager (z. B. „R3-02“, „Halle 2, Regal 4“); ordnet die Kommissionierliste nach dem Weg durchs Lager.</summary>
+    public string? StorageLocation { get; private set; }
     public Guid? SupplierId { get; private set; }
 
     /// <summary>Einkaufspreis je Einheit (netto), optional.</summary>
@@ -150,6 +153,8 @@ public sealed class Material : IVersionedEntity, ISoftDeletable
         Notes = Text.Blank(notes);
         IsActive = isActive;
     }
+
+    public void SetStorageLocation(string? location) => StorageLocation = Text.Blank(location);
 
     /// <summary>Angaben für den Verkauf (Beschreibung, Verkaufspreis, Steuersatz).</summary>
     public void UpdateSales(string? description, decimal? salesPrice, decimal taxRate)
@@ -537,6 +542,7 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Name).HasMaxLength(200);
         builder.Property(m => m.ArticleNumber).HasMaxLength(50);
+        builder.Property(m => m.StorageLocation).HasMaxLength(50);
         builder.Property(m => m.Number).HasMaxLength(30);
         builder.HasIndex(m => m.Number).IsUnique().HasFilter("number IS NOT NULL");
         builder.Property(m => m.Category).HasConversion<string>().HasMaxLength(20);

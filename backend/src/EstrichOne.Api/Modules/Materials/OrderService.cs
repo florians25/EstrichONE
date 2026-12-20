@@ -39,7 +39,7 @@ internal sealed record OrderRights(bool Read, bool Manage, bool Request)
 /// <summary>Anlegen und Ändern von Bestellungen samt Lieferadresse, Prüfung der Artikelquelle und Verlauf.</summary>
 internal sealed class OrderService(
     EstrichOneDbContext db, IBauakteAccess access, ICurrentUser currentUser, TimeProvider clock, INumberRanges numberRanges, ISystemSettings settings,
-    ICompanyProfiles companies, ILexwareArticleDirectory lexwareArticles, IBauakteHistory history)
+    IWarehouses warehouses, ILexwareArticleDirectory lexwareArticles, IBauakteHistory history)
 {
     public EstrichOneDbContext Db => db;
 
@@ -58,17 +58,11 @@ internal sealed class OrderService(
         return (lexwareArticlesOn ? OrderSources.Both : OrderSources.Materials, true, all.Materials);
     }
 
-    /// <summary>Lageradresse aus den Einstellungen, sonst die Firmenanschrift.</summary>
-    public async Task<OrderAddress> WarehouseAsync(MaterialSettings materials, CancellationToken cancellationToken)
+    /// <summary>Wirksames Lager (Einstellungen › Firma › Lager; wie Firmensitz oder eigene Anschrift).</summary>
+    public async Task<OrderAddress> WarehouseAsync(CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(materials.WarehouseStreet) || !string.IsNullOrWhiteSpace(materials.WarehouseCity))
-        {
-            return new OrderAddress(Text.Blank(materials.WarehouseName) ?? "Lager", Text.Blank(materials.WarehouseStreet), Text.Blank(materials.WarehousePostalCode),
-                Text.Blank(materials.WarehouseCity));
-        }
-
-        var company = await companies.GetProfileAsync(cancellationToken);
-        return new OrderAddress(Text.Blank(materials.WarehouseName) ?? "Lager", company?.Street, company?.PostalCode, company?.City);
+        var w = await warehouses.GetAsync(cancellationToken);
+        return new OrderAddress(w.Name, w.Street, w.PostalCode, w.City, w.Phone, w.ContactName, w.Hours);
     }
 
     public async Task<OrderSaveResult> SaveAsync(Guid id, SaveOrderRequest request, OrderRights rights, string source, CancellationToken cancellationToken)
@@ -155,20 +149,22 @@ internal sealed class OrderService(
             return OrderSaveResult.Fail(OrderFailure.Validation, "Lieferung auf die Baustelle geht nur mit Bauakte. Bitte eine Bauakte wählen oder eine Adresse angeben.");
         }
 
-        string? street = request.DeliveryStreet, postal = request.DeliveryPostalCode, city = request.DeliveryCity;
+        string? street = request.DeliveryStreet, postal = request.DeliveryPostalCode, city = request.DeliveryCity, warehouseContact = null;
         if (target == DeliveryTarget.Site)
         {
             (street, postal, city) = (bauakte!.Street, bauakte.PostalCode, bauakte.City);
         }
         else if (target == DeliveryTarget.Warehouse)
         {
-            var warehouse = await WarehouseAsync(materialSettings, cancellationToken);
+            var warehouse = await WarehouseAsync(cancellationToken);
             (street, postal, city) = (warehouse.Street, warehouse.PostalCode, warehouse.City);
+            warehouseContact = string.Join(", ", new[] { warehouse.ContactName, warehouse.Phone }.Where(v => !string.IsNullOrWhiteSpace(v)));
         }
 
+        // Ansprechpartner: angegeben, sonst bei Lieferung auf die Baustelle der Ansprechpartner vor Ort, ins Lager der des Lagers.
         var siteContact = request.SiteContact ?? (target == DeliveryTarget.Site && bauakte?.SiteContactName is { } name
             ? bauakte.SiteContactPhone is { } phone ? $"{name}, {phone}" : name
-            : null);
+            : string.IsNullOrEmpty(warehouseContact) ? null : warehouseContact);
 
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
         var created = order is null;
@@ -273,4 +269,6 @@ public static class OrderHistoryActions
     public const string Received = "order_received";
 }
 
-public sealed record OrderAddress(string Name, string? Street, string? PostalCode, string? City);
+/// <summary>Anschrift für „Lieferung ins Lager“ mit Telefon, Ansprechpartner und Öffnungs- bzw. Ladezeiten des Lagers.</summary>
+public sealed record OrderAddress(string Name, string? Street, string? PostalCode, string? City, string? Phone = null, string? ContactName = null,
+    string? Hours = null);
