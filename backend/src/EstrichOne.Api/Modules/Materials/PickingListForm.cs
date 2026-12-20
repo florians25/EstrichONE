@@ -18,7 +18,9 @@ internal sealed record PickingItem(string Key, string Description, string? Note,
 /// <param name="Place">Ort der Baustelle (nur zur Unterscheidung, keine Anschrift).</param>
 /// <param name="Date">Liefer- bzw. Abholtermin des Bauvorhabens, falls er vom Termin der Liste abweicht oder die Liste keinen hat.</param>
 /// <param name="Notes">Hinweise der Anforderungen (kurz, eine Zeile).</param>
-internal sealed record PickingBlock(string? Number, string Title, string? Place, string? Date, string? Notes, IReadOnlyList<PickingItem> Items);
+/// <param name="Conditions">Baustellenbedingungen für Anlieferung und Beladung (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</param>
+internal sealed record PickingBlock(string? Number, string Title, string? Place, string? Date, string? Notes, IReadOnlyList<PickingItem> Items,
+    string? Conditions = null);
 
 /// <summary>Inhalt der Kommissionierliste.</summary>
 /// <param name="Date">Liefer- bzw. Abholtermin der Liste (leer: zum Ausfüllen frei).</param>
@@ -77,7 +79,7 @@ internal static class PickingListForm
         {
             MaterialForm.Space(section, 16);
             Block(section, block.Number, block.Title, Subline(block), block.Items.Select(i => (i, (string?)null)).ToList(), withLocation,
-                sheet.Company.ShowBarcodes);
+                sheet.Company.ShowBarcodes, block.Conditions);
         }
 
         // Abschluss direkt unter dem letzten Bauvorhaben: Die Sammelliste ist eine Hilfe zum Zusammensuchen und wird nicht gegengezeichnet.
@@ -227,7 +229,7 @@ internal static class PickingListForm
     /// Spaltenkopf (beide auf Folgeseiten wiederholt), darauf die Positionen.
     /// </summary>
     private static void Block(Section section, string? number, string title, string? subline, IReadOnlyList<(PickingItem Item, string? Split)> rows,
-        bool withLocation, bool barcode)
+        bool withLocation, bool barcode, string? conditions = null)
     {
         // Spalten: Kästchen, Menge, Einheit, Artikel (zwei Spalten, in den Positionen verbunden), Lagerplatz. Der rechte Teil des Artikels und der
         // Lagerplatz sind zusammen so breit wie der Strichcode im Blockkopf.
@@ -287,6 +289,20 @@ internal static class PickingListForm
             var sub = left.AddParagraph(PdfReport.Breakable(subline, leftWidth));
             sub.Format.SpaceBefore = Unit.FromPoint(2);
             sub.Format.Font.Size = 9;
+        }
+
+        // Anlieferung und Baustelle (Fahrzeug, Zugang, Mischplatz, Restsand): bestimmt, was und wie geladen wird; klein unter der Bezeichnung.
+        if (!string.IsNullOrWhiteSpace(conditions))
+        {
+            var label = left.AddParagraph("ANLIEFERUNG UND BAUSTELLE");
+            label.Format.SpaceBefore = Unit.FromPoint(4);
+            label.Format.Font.Size = 6.5;
+            label.Format.Font.Bold = true;
+            label.Format.Font.Color = PdfReport.Muted;
+            foreach (var condition in conditions.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                left.AddParagraph(PdfReport.Breakable(condition, leftWidth)).Format.Font.Size = 9;
+            }
         }
 
         if (code is not null)

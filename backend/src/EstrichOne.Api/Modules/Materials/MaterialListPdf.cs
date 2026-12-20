@@ -38,8 +38,8 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
     }
 
     /// <summary>
-    /// Inhalt der Kommissionierliste: je Bauakte (in der Reihenfolge der Disposition) ein Block mit Bauvorhaben-Nr., Bezeichnung, Ort und den Notizen
-    /// der Anforderungen; Positionen mit Artikelnummer, Lagerplatz und Warengruppe aus dem Materialstamm. Termin der Liste ist der früheste Liefer- bzw.
+    /// Inhalt der Kommissionierliste: je Bauakte (in der Reihenfolge der Disposition) ein Block mit Bauvorhaben-Nr., Bezeichnung, Ort, den Notizen
+    /// der Anforderungen und den Bedingungen für die Anlieferung (Sattelzug, Zugang, Mischplatz, Restsand: wichtig für Fahrzeug und Beladung); Positionen mit Artikelnummer, Lagerplatz und Warengruppe aus dem Materialstamm. Termin der Liste ist der früheste Liefer- bzw.
     /// Benötigt-Termin; Bauvorhaben mit anderem Termin zeigen ihren eigenen. Lager aus den Einstellungen (wie Firmensitz oder eigene Anschrift).
     /// </summary>
     private async Task<PickingSheet> PickingAsync(PdfCompany company, string? createdBy, string today, IReadOnlyList<MaterialRequestLineView> lines,
@@ -50,6 +50,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         var sites = await db.Set<Bauakte>().AsNoTracking().Where(b => ids.Contains(b.Id))
             .Select(b => new { b.Id, b.Number, b.Title, b.City })
             .ToDictionaryAsync(b => b.Id, cancellationToken);
+        var conditions = await siteConditions.GetAsync(ids, cancellationToken);
         var dated = lines.GroupBy(v => v.BauakteId).ToDictionary(g => g.Key,
             g => g.Select(v => v.Line.DeliveryDate ?? v.NeededBy).OfType<DateOnly>().Order().Cast<DateOnly?>().FirstOrDefault());
         DateOnly? first = dated.Values.OfType<DateOnly>().Order().Cast<DateOnly?>().FirstOrDefault();
@@ -75,7 +76,8 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
             var notes = group.Select(v => v.RequestNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Distinct().ToList();
             var date = dated.GetValueOrDefault(group.Key);
             return new PickingBlock(number, title, string.IsNullOrWhiteSpace(site?.City) ? null : site.City.Trim(),
-                date is { } day && day != first ? PdfReport.Date(day) : null, notes.Count == 0 ? null : string.Join(", ", notes), items);
+                date is { } day && day != first ? PdfReport.Date(day) : null, notes.Count == 0 ? null : string.Join(", ", notes), items,
+                Delivery(conditions.GetValueOrDefault(group.Key)));
         }).ToList();
 
         var warehouse = await warehouses.GetAsync(cancellationToken);
