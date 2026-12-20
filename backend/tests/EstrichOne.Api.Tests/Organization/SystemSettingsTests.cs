@@ -51,12 +51,13 @@ public sealed class SystemSettingsTests(PostgresFixture postgres) : IAsyncLifeti
         using var admin = await _factory.CreateClientAsAsync("admin.brief", StandardRoles.AdministratorId);
         var current = await admin.GetFromJsonAsync<SystemSettingsResponse>("/api/v1/settings", TestJson.Options, Ct);
         current!.Settings.Pdf.ShowSenderLine.ShouldBeTrue();
+        current.Settings.Pdf.ShowBarcodes.ShouldBeTrue();
         current.Settings.Pdf.Iban.ShouldBeNull();
         var changed = current.Settings with
         {
             Pdf = current.Settings.Pdf with
             {
-                ShowSenderLine = false, Fax = " 0123 4568 ", VatId = "DE000000000", TaxNumber = "000/000/00000",
+                ShowSenderLine = false, ShowBarcodes = false, Fax = " 0123 4568 ", VatId = "DE000000000", TaxNumber = "000/000/00000",
                 BankName = "Beispielbank", Iban = "DE00 0000 0000 0000 0000 00", Bic = "BEISDEXXXXX",
             },
         };
@@ -66,6 +67,7 @@ public sealed class SystemSettingsTests(PostgresFixture postgres) : IAsyncLifeti
         await using var scope = _factory.Services.CreateAsyncScope();
         var company = await scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Modules.Organization.Exports.IPdfBranding>().GetAsync(Ct);
         company.ShowSenderLine.ShouldBeFalse();
+        company.ShowBarcodes.ShouldBeFalse();
         company.Fax.ShouldBe("0123 4568");
         company.Iban.ShouldBe("DE00 0000 0000 0000 0000 00");
         EstrichOne.Api.Infrastructure.Pdf.PdfReport.FooterColumns(company).Select(c => c.Caption).ShouldContain("BANKVERBINDUNG");

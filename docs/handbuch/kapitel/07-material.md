@@ -64,7 +64,8 @@ Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis �
 Büro“); ihr Stand folgt dann dem Wareneingang.
 
 **Materialliste (PDF)** erstellt den Materialbedarf als Formular zum Ausdrucken (A4 hoch, im ERP-Formularstil mit der
-Formularschrift Liberation Sans): oben **MATERIALLISTE** mit Ihrem Firmenlogo (ohne Logo der Firmenname), darunter die Felder Betrieb, Bauvorhaben,
+Formularschrift Liberation Sans): oben **MATERIALLISTE** mit Ihrem Firmenlogo (ohne Logo der Firmenname) und rechts der
+Bauvorhaben-Nr. als Strichcode (Kapitel 9, Strichcode auf Formularen), darunter die Felder Betrieb, Bauvorhaben,
 Listen-Nr., Gewerk / Abschnitt, Datum und Erstellt von. Die Tabelle **Material** zeigt je Zeile Nr., Bezeichnung (darunter klein
 Bemerkung, Bestellung oder Lager), Art.-Nr. und Lieferant (aus der Zeile, der Bestellung oder dem Materialstamm), Menge und Einheit
 sowie ein Kreuz in **Bestellt** bzw. **Geliefert** je nach Stand. Unter den Kopffeldern steht **Anlieferung und Baustelle**
@@ -98,7 +99,7 @@ Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
 - **Kommissionierliste (PDF)**: die gefilterten Positionen als Formular fürs Lager, gestaltet wie die Materialliste. Oben stehen
   Betrieb, Ladetag / Datum, Erstellt von und die Auswahl (Stand, Suche, Zahl der Bauakten und Positionen); Fahrzeug / Kolonne und
   Listen-Nr. bleiben zum Ausfüllen frei. Je Bauakte folgt ein gerahmter Block mit Bauvorhaben, Liefertermin (frühester Termin der
-  Zeilen), Lieferadresse, Ansprechpartner vor Ort, Hinweisen (Notizen der Anforderungen, Hinweise und Zugang der Baustelle) und
+  Zeilen, rechts daneben die Bauvorhaben-Nr. als Strichcode zum Scannen beim Verladen), Lieferadresse, Ansprechpartner vor Ort, Hinweisen (Notizen der Anforderungen, Hinweise und Zugang der Baustelle) und
   **Anlieferung und Baustelle** (Zugang zum Gebäude, Sattelzug, Mischplatz, Restsand, soweit erfasst),
   darunter die Positionen mit Nr., Bezeichnung (klein darunter Stand, Lagerhinweis der Disposition, Bemerkung), Art.-Nr., Menge,
   Einheit und der Ankreuzspalte **Gepackt**. Geht ein Block über das Blattende, stehen seine Angaben und der Tabellenkopf auch oben

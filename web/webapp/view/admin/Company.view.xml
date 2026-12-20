@@ -316,6 +316,7 @@
 							<Label text=""/>
 							<Text text="Seite 1 trägt den Firmennamen fett, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und Seitenzahl. Die Fußzeile zeigt auf jeder Seite Anschrift und Kontakt aus den Firmendaten sowie Steuerdaten und Bankverbindung von hier; Spalten ohne Angaben entfallen. Überschriften und das kleine Quadrat an der Linie erscheinen in der Akzentfarbe. Formulare und Briefe an Externe zeigen in der Fußzeile zusätzlich Handelsregister und Geschäftsführung, wenn hinterlegt." class="eoMuted"/>
 							<Label text="Absenderzeile über der Anschrift"/><Switch id="setSenderLine" state="{= ${view>/s/pdf/showSenderLine} !== false }" change=".onSenderLine" customTextOn=" " customTextOff=" "/>
+							<Label text="Strichcode auf Formularen" labelFor="setBarcodes"/><Switch id="setBarcodes" state="{= ${view>/s/pdf/showBarcodes} !== false }" change=".onBarcodes" customTextOn=" " customTextOff=" "/>
 							<Label text="Telefax" labelFor="setFax"/><Input id="setFax" value="{view>/s/pdf/fax}" maxLength="50"/>
 							<Label text="USt-IdNr." labelFor="setVatId"/><Input id="setVatId" value="{view>/s/pdf/vatId}" maxLength="30"/>
 							<Label text="Steuernummer" labelFor="setTaxNumber"/><Input id="setTaxNumber" value="{view>/s/pdf/taxNumber}" maxLength="30"/>

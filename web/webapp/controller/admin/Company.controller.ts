@@ -528,6 +528,11 @@ export default class Company extends BaseController {
 		this.model().setProperty("/s/pdf/showSenderLine", event.getParameter("state"));
 	}
 
+	/** Strichcode mit Bauvorhaben- bzw. Bestellnummer auf Formularen ein oder aus (Standard: ein, auch bei älteren Einstellungen ohne Wert). */
+	onBarcodes(event: Event<{ state: boolean }>): void {
+		this.model().setProperty("/s/pdf/showBarcodes", event.getParameter("state"));
+	}
+
 	/** Ungespeicherte Änderungen verwerfen: alles neu vom Server laden, Bereich bleibt. */
 	async onDiscard(): Promise<void> {
 		this.model().setProperty("/dirty", false);

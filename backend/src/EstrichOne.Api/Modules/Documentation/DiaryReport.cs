@@ -131,7 +131,7 @@ internal sealed class DiaryReportBuilder(
         PdfErp.Head(section, company, title,
         [new("Erstellt am", PdfReport.DateTime(printed))],
         [new(from is not null && from == to ? "Tag" : "Zeitraum", period, Highlight: true)],
-        project: new(info.Number ?? "ohne Nummer", info.Title));
+        project: new(info.Number ?? "ohne Nummer", info.Title), barcode: info.Number);
         var sheet = new PdfErpSheet(section);
 
         var hours = entries.SelectMany(e => e.Staff).Sum(s => s.Hours ?? 0);

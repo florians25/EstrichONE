@@ -24,7 +24,7 @@ public sealed class MaterialListFormTests
 
     private static MaterialListSheet Sheet(IReadOnlyList<MaterialListItem> items, string? notes = "Zufahrt über den Hof, Kran nicht möglich.") =>
         new(Company, "2026-001 Neubau Musterhaus\nMusterweg 12, 12345 Beispielstadt", null, null, "08.12.2026", "Max Beispiel", items, "14.12.2026",
-            "Musterweg 12, 12345 Beispielstadt", "Herr Muster\n0123 456789", notes);
+            "Musterweg 12, 12345 Beispielstadt", "Herr Muster\n0123 456789", notes, ProjectNumber: "2026-001");
 
     private static string PageText(Page page) => string.Join(' ', page.GetWords().Select(w => w.Text));
 
@@ -40,6 +40,14 @@ public sealed class MaterialListFormTests
         var text = PdfText.Of(pdf, "materialliste-formular");
         using var document = PdfDocument.Open(pdf);
         document.NumberOfPages.ShouldBe(1);
+        // Strichcode mit der Bauvorhaben-Nr. rechts im Belegkopf unter dem Datum, oberhalb der Kopffelder.
+        var code = BarcodeReader.Read(document.GetPage(1)).ShouldHaveSingleItem();
+        code.Value.ShouldBe("2026-001");
+        var datum = document.GetPage(1).GetWords().First(w => w.Text.StartsWith("Datum", StringComparison.Ordinal));
+        code.Bars.Top.ShouldBeLessThan(datum.BoundingBox.Bottom);
+        code.Bars.Left.ShouldBeGreaterThan(datum.BoundingBox.Left);
+        var betrieb = document.GetPage(1).GetWords().First(w => w.Text == "BETRIEB");
+        code.Bars.Bottom.ShouldBeGreaterThan(betrieb.BoundingBox.Top);
         foreach (var label in Labels)
         {
             foreach (var word in label.Split(' '))

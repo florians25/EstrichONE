@@ -106,7 +106,7 @@ internal sealed class BauakteReportBuilder(
             new("Umfang", inspectionId is not null ? null : parts.SetEquals(AllParts) && from is null && to is null ? "vollständig" : "Auszug"),
         ],
         [new("Datum", Date(Today(clock)))],
-        project: new(info.Number ?? "ohne Nummer", info.Title, inspectionId is null ? CreatedNote(info) : null));
+        project: new(info.Number ?? "ohne Nummer", info.Title, inspectionId is null ? CreatedNote(info) : null), barcode: info.Number);
         var sheet = new PdfErpSheet(section);
 
         var diary = parts.Contains("tagebuch")
@@ -407,7 +407,7 @@ internal sealed class BauakteReportBuilder(
         PdfErp.Head(section, pdfCompany, title,
         [new("Erstellt am", PdfReport.DateTime(printed))],
         [],
-        project: new(info.Number ?? "ohne Nummer", info.Title, CreatedNote(info)));
+        project: new(info.Number ?? "ohne Nummer", info.Title, CreatedNote(info)), barcode: info.Number);
         var note = section.AddParagraph($"Angaben, die bei der Anlage der Bauakte erfasst wurden. Protokoll erstellt am {PdfReport.DateTime(printed)} Uhr.");
         note.Format.SpaceAfter = Unit.FromPoint(8);
         var sheet = new PdfErpSheet(section);

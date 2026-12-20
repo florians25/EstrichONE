@@ -25,6 +25,9 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
     /// <summary>Absenderzeile über der Anschrift (Briefe, Bestellungen).</summary>
     public bool ShowSenderLine { get; init; } = true;
 
+    /// <summary>Strichcode (Code 128) mit Bauvorhaben- oder Bestellnummer auf Formularen (<see cref="PdfBarcode"/>).</summary>
+    public bool ShowBarcodes { get; init; } = true;
+
     public string? Fax { get; init; }
 
     public string? VatId { get; init; }

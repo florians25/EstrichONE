@@ -355,11 +355,14 @@ public static class PdfErp
     /// zur Erstellung (<paramref name="middle"/>, Bezeichnung links, Wert rechtsbündig), rechts der Belegtitel 14 pt fett rechtsbündig, darunter
     /// „Seite: x von y“ und die übrigen Angaben (<paramref name="right"/>; hervorgehoben grau hinterlegt und fett, z. B. Stichtag). Darunter
     /// optional das Bauvorhaben über die volle Breite (<paramref name="project"/>: Nummer und Bezeichnung 13 pt fett, umbrechend, nie gekürzt) und eine
-    /// Zeile über die volle Breite (<paramref name="line"/>, z. B. Betrieb, KW, Jahr, Bereich).
+    /// Zeile über die volle Breite (<paramref name="line"/>, z. B. Betrieb, KW, Jahr, Bereich). Mit <paramref name="barcode"/> (z. B. der
+    /// Bauvorhaben-Nr.) steht ein Strichcode (<see cref="PdfBarcode"/>) rechtsbündig in der Bauvorhaben-Zeile, deren Text vorher umbricht; ohne
+    /// Bauvorhaben-Zeile unter den Angaben rechts. Ohne Nummer oder mit ausgeschalteten Strichcodes (Firmendaten) entfällt er.
     /// </summary>
     public static void Head(Section section, PdfCompany company, string title, IReadOnlyList<Meta> middle, IReadOnlyList<Meta> right,
-        IReadOnlyList<Meta>? line = null, string pageWord = "Seite", Project? project = null)
+        IReadOnlyList<Meta>? line = null, string pageWord = "Seite", Project? project = null, string? barcode = null)
     {
+        var code = company.ShowBarcodes && !string.IsNullOrWhiteSpace(barcode) ? barcode.Trim() : null;
         var usable = PdfReport.Usable(section);
         var widths = new[] { usable * 0.345, usable * 0.33, usable * 0.325 };
         var table = section.AddTable();
@@ -424,7 +427,15 @@ public static class PdfErp
 
         if (project is { } bv && (!string.IsNullOrWhiteSpace(bv.Number) || !string.IsNullOrWhiteSpace(bv.Title)))
         {
-            ProjectRow(table, bv, usable);
+            ProjectRow(table, bv, usable, code, widths[2]);
+        }
+        else if (code is not null)
+        {
+            var place = row.Cells[2].AddParagraph();
+            place.Format.SpaceBefore = Unit.FromPoint(3);
+            place.Format.SpaceAfter = 0;
+            place.Format.Font.Size = 1;
+            PdfBarcode.AddTo(row.Cells[2], code, widths[2] - 0.2);
         }
 
         var shown = (line ?? []).Where(m => !string.IsNullOrWhiteSpace(m.Value)).ToList();
@@ -465,15 +476,27 @@ public static class PdfErp
     /// Zeile „Bauvorhaben“ im Belegkopf: kleine Bezeichnung, darunter Nummer und Bezeichnung groß und fett. Die Bezeichnung steht neben der Nummer und
     /// bricht bündig unter sich selbst um (hängender Einzug), damit die Nummer frei steht; darunter optional der Hinweis.
     /// </summary>
-    private static void ProjectRow(Table table, Project project, double usable)
+    private static void ProjectRow(Table table, Project project, double usable, string? code, double codeColumn)
     {
         var row = table.AddRow();
         row.TopPadding = Unit.FromPoint(2.5);
         row.BottomPadding = Unit.FromPoint(4);
-        row.Cells[0].MergeRight = 2;
         FrameRow(row, 3);
         row.Borders.Top.Width = Frame;
         row.Borders.Top.Color = Ink;
+        // Strichcode rechts in der letzten Spalte, der Text bricht vor ihm um; ohne Code steht der Text über die volle Breite.
+        if (code is not null && PdfBarcode.Fit(code, (codeColumn - 0.2) * 10) is not null)
+        {
+            row.Cells[0].MergeRight = 1;
+            row.Cells[2].VerticalAlignment = VerticalAlignment.Center;
+            PdfBarcode.AddTo(row.Cells[2], code, codeColumn - 0.2);
+            usable -= codeColumn;
+        }
+        else
+        {
+            row.Cells[0].MergeRight = 2;
+        }
+
         var cell = row.Cells[0];
         var caption = cell.AddParagraph("Bauvorhaben");
         caption.Format.Font.Size = 8;

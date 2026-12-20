@@ -75,10 +75,12 @@ internal static class MaterialForm
 
     /// <summary>
     /// Belegkopf im ERP-Formularstil (<see cref="PdfErp.Head"/>): links der Firmenname fett mit Anschrift, Mitte der Zweck des
-    /// Formulars, rechts der Titel groß und kräftig mit „Blatt x von y“.
+    /// Formulars, rechts der Titel groß und kräftig mit „Blatt x von y“, darunter optional der Strichcode (<paramref name="barcode"/>, z. B. die
+    /// Bauvorhaben-Nr.).
     /// </summary>
-    public static void Head(Section section, PdfCompany company, string title, string subtitle, IReadOnlyList<PdfErp.Meta>? right = null) =>
-        PdfErp.Head(section, company, title, [new(string.Empty, subtitle)], right ?? [], pageWord: "Blatt");
+    public static void Head(Section section, PdfCompany company, string title, string subtitle, IReadOnlyList<PdfErp.Meta>? right = null,
+        string? barcode = null) =>
+        PdfErp.Head(section, company, title, [new(string.Empty, subtitle)], right ?? [], pageWord: "Blatt", barcode: barcode);
 
     /// <summary>Graue Titelleiste über der Tabelle (Großbuchstaben, auf Folgeseiten wiederholt).</summary>
     public static Row TitleBar(Table table, string title)

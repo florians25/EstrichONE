@@ -18,7 +18,7 @@ public sealed class PickingListFormTests
         new(article is null ? "D:" + name.ToUpperInvariant() : "A:" + article, name, detail, article, quantity, unit);
 
     private static PickingBlock Block(string project, params PickingItem[] items) =>
-        new(project, "Musterweg 12, 12345 Beispielstadt", "14.12.2026", "Herr Muster\n0123 456789", null, items);
+        new(project, "Musterweg 12, 12345 Beispielstadt", "14.12.2026", "Herr Muster\n0123 456789", null, items, ProjectNumber: project.Split(' ')[0]);
 
     private static string PageText(Page page) => string.Join(' ', page.GetWords().Select(w => w.Text));
 
@@ -45,6 +45,14 @@ public sealed class PickingListFormTests
         })
         {
             text.ShouldContain(expected);
+        }
+
+        // Je Bauakte ein Strichcode mit der Bauvorhaben-Nr., rechts neben dem Liefertermin.
+        var codes = document.GetPages().SelectMany(BarcodeReader.Read).ToList();
+        codes.Select(c => c.Value).ShouldBe(["2026-001", "2026-002"], ignoreOrder: true);
+        foreach (var termin in document.GetPage(1).GetWords().Where(w => w.Text == "LIEFERTERMIN"))
+        {
+            codes.ShouldContain(c => c.Bars.Left > termin.BoundingBox.Right + 20 && c.Bars.Top > termin.BoundingBox.Bottom - 40 && c.Bars.Bottom < termin.BoundingBox.Top);
         }
 
         // Kein Lagerplatz im Materialstamm: keine Spalte dafür; Fahrzeug und Listen-Nr. bleiben leer.

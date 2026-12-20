@@ -66,7 +66,7 @@ internal static class CustomerLetterEndpoints
                 ("Datum", PdfLetter.Today(clock)), ("Ihre Kundennummer", customer?.CustomerNumber),
                 ("Ansprechpartner", author?.DisplayName), ("Telefon", author?.Phone ?? company.Phone), ("E-Mail", author?.Email ?? company.Email),
             ],
-            subject, $"{akte.Number} {akte.Title}".Trim());
+            subject, $"{akte.Number} {akte.Title}".Trim(), akte.Number);
         var salutation = string.IsNullOrWhiteSpace(request.Salutation) ? "Sehr geehrte Damen und Herren," : Fill(request.Salutation.Trim(), akte);
         PdfFormLetter.AddOpening(section, salutation, null);
         foreach (var paragraph in Fill(request.Body.Trim(), akte).Replace("\r\n", "\n", StringComparison.Ordinal).Split("\n\n"))

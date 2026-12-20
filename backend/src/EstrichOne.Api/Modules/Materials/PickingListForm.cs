@@ -12,8 +12,9 @@ internal sealed record PickingItem(string Key, string Description, string? Detai
 /// <summary>Block einer Bauakte: Kopfangaben und Positionen. Angaben ohne Wert bleiben leer.</summary>
 /// <param name="Project">Bauakte-Nummer und Bauvorhaben.</param>
 /// <param name="Conditions">Baustellenbedingungen für die Anlieferung (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</param>
+/// <param name="ProjectNumber">Bauvorhaben-Nr. für den Strichcode rechts im Block (ohne Nummer kein Strichcode).</param>
 internal sealed record PickingBlock(string Project, string? Address, string? DeliveryDate, string? Contact, string? Notes, IReadOnlyList<PickingItem> Items,
-    string? Conditions = null);
+    string? Conditions = null, string? ProjectNumber = null);
 
 /// <summary>Inhalt der Kommissionierliste.</summary>
 /// <param name="Selection">Auswahl der Disposition (Stand, Filter), z. B. „Angefordert“.</param>
@@ -61,7 +62,7 @@ internal static class PickingListForm
         for (var i = 0; i < sheet.Blocks.Count; i++)
         {
             MaterialForm.Space(section, 12);
-            Block(section, sheet.Blocks[i], $"BAUAKTE {i + 1} VON {sheet.Blocks.Count}");
+            Block(section, sheet.Blocks[i], $"BAUAKTE {i + 1} VON {sheet.Blocks.Count}", sheet.Company.ShowBarcodes);
         }
 
         if (sheet.Blocks.Count == 0)
@@ -84,7 +85,7 @@ internal static class PickingListForm
     /// Block einer Bauakte als eine Tabelle: Kopfzeilen mit den Angaben der Bauakte und den Spaltenüberschriften gelten als Tabellenkopf. Sie
     /// werden auf Folgeseiten wiederholt und nie von den Positionen getrennt.
     /// </summary>
-    private static void Block(Section section, PickingBlock block, string title)
+    private static void Block(Section section, PickingBlock block, string title, bool barcode)
     {
         var table = MaterialForm.Table(section, Columns);
         table.LeftPadding = Unit.FromPoint(4);
@@ -95,7 +96,9 @@ internal static class PickingListForm
         first.Cells[0].MergeRight = 1;
         MaterialForm.Field(first.Cells[0], "BAUAKTE / BAUVORHABEN", block.Project, left, prominent: true);
         first.Cells[2].MergeRight = Columns.Length - 3;
-        MaterialForm.Field(first.Cells[2], "LIEFERTERMIN", block.DeliveryDate, right);
+        // Strichcode mit der Bauvorhaben-Nr. rechtsbündig neben dem Liefertermin (zum Scannen beim Verladen).
+        PdfBarcode.AddTo(first.Cells[2], barcode ? block.ProjectNumber : null, right,
+            (cell, width) => MaterialForm.Field(cell, "LIEFERTERMIN", block.DeliveryDate, width));
         var second = InfoRow(table);
         second.Cells[0].MergeRight = 1;
         MaterialForm.Field(second.Cells[0], "LIEFERADRESSE", block.Address, left);
