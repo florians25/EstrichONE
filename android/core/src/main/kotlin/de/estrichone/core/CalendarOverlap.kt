@@ -11,7 +11,7 @@ import kotlin.math.ceil
  * `titleMinutes` später. Termine, die fast gleichzeitig beginnen, würden sich die Titel verdecken und stehen deshalb
  * nebeneinander in einer Reihe.
  *
- * Jede Kachel trägt Text: keine ist schmaler als `minimumWidth` (Einzug wird begrenzt), keine kürzer als eine Textzeile
+ * Jede Kachel trägt Text: keine ist schmaler als `minimumWidth` (Einzug höchstens ein Viertel der Breite), keine kürzer als eine Textzeile
  * ([CalendarDayLayout.MINIMUM_MINUTES]). Passen in einer Reihe nicht alle Termine in Mindestbreite nebeneinander, fasst die
  * letzte Kachel der Reihe die übrigen mit Text zusammen („+3“). [Tile.z] ist die Zeichenreihenfolge (größer liegt oben).
  */
@@ -51,6 +51,15 @@ object CalendarOverlap {
     fun indent(width: Float): Float {
         if (width.isNaN() || width.isInfinite() || width <= 0f) return 0f
         return (width * 0.125f).coerceIn(8f, 24f)
+    }
+
+    /**
+     * Größter Einzug: ein Viertel der Breite, damit auch tief gestapelte Kacheln in schmalen Spalten (Woche) breit genug für
+     * ihren Titel bleiben; nie mehr, als die Mindestbreite zulässt.
+     */
+    fun maximumIndent(total: Float, minimum: Float): Float {
+        if (total.isNaN() || total.isInfinite() || total <= 0f) return 0f
+        return maxOf(0f, minOf(total * 0.25f, total - maxOf(0f, minimum)))
     }
 
     data class Span(val id: String, val start: Int, val end: Int)
@@ -110,8 +119,9 @@ object CalendarOverlap {
                 continue
             }
             val parent = active.lastOrNull()
-            // Darüberlegen: eine Ebene eingerückt, aber nie schmaler als die Mindestbreite.
-            val row = if (parent != null) Row(minOf(parent.base + step, maxOf(0f, total - minimum)), parent.depth + 1, item.start)
+            // Darüberlegen: eine Ebene eingerückt, höchstens bis zu einem Viertel der Breite und nie schmaler als die
+            // Mindestbreite (die Titelzeile der unteren bleibt ohnehin frei, weil die obere später beginnt).
+            val row = if (parent != null) Row(minOf(parent.base + step, maximumIndent(total, minimum)), parent.depth + 1, item.start)
                 else Row(0f, 0, item.start)
             row.add(item)
             rows += row
