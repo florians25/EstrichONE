@@ -152,7 +152,7 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
                  {
                      "Anlageprotokoll", created.Number!, "EFH Beispiel, Neubau mit Garage", "Angelegt als", "Am Anger 7", "84028 Landshut",
                      "Baustellenbedingungen", "Mischplatz Einfahrt rechts neben der Garage", "Zugang zum Gebäude Schlüssel beim Bauherrn",
-                     "Wunschtermin 12.04.2027", "Restsand Container", "Angelegt", "Protokoll erstellt",
+                     "Wunschtermin 12.04.2027", "Restsand Container", "Angelegt",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Anlageprotokoll");
@@ -168,7 +168,7 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
-    /// Reihenfolge, wie ein Estrichleger das Protokoll liest: Steckbrief, Kennwerte, Termine, Baustellenbedingungen, Kunde und Beteiligte,
+    /// Reihenfolge, wie ein Estrichleger das Protokoll liest: Steckbrief, Kennwerte, direkt darunter Baustellenbedingungen, Termine, Kunde und Beteiligte,
     /// übrige Basisdaten, Bemerkungen, zuletzt die Fotos zum Mischplatz. Leere Abschnitte entfallen.
     /// </summary>
     [Fact]
@@ -225,8 +225,8 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         // Reihenfolge der Abschnitte
         string[] order =
         [
-            "Steckbrief Angelegt als", "Kennwerte Estrichart Zementestrich (CT)", "Termine Wunschtermin 12.04.2027", "Baustellenbedingungen",
-            "Kunde Kundennummer", "Beteiligte und Kontakte", "Bauvorhaben Team", "Bemerkungen", "Fotos zum Mischplatz",
+            "Steckbrief Angelegt als", "Kennwerte Estrich Estrichart Zementestrich (CT)", "Baustellenbedingungen", "Termine Wunschtermin 12.04.2027",
+            "Kunde Kundennummer", "Beteiligte und Kontakte", "Bemerkungen", "Fotos zum Mischplatz",
         ];
         var at = order.Select(o => text.IndexOf(o, StringComparison.Ordinal)).ToList();
         for (var i = 0; i < order.Length; i++)
@@ -241,12 +241,25 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         foreach (var value in new[]
                  {
                      "Kunde Musterbau Beispiel GmbH", "Angelegt", "Nenndicke 65 mm", "Gesamtfläche 168,5 m²", "Fußbodenheizung ja",
-                     "Estrich Konstruktion Schwimmend", "Festigkeitsklasse C25-F4",
+                     "Estrichart Zementestrich (CT) Festigkeitsklasse C25-F4 Nenndicke 65 mm Konstruktion Schwimmend",
+                     "Dämmdicke 40 mm Fußbodenheizung ja", "Gesamtfläche 168,5 m² Baustellenbedingungen", "Zuständig nicht zugewiesen Team Max Huber Objektart Einfamilienhaus Geschosse EG, OG Priorität Hoch Kennwerte",
                      "Dämmung EPS (Polystyrol)", "Mischplatz Einfahrt rechts neben der Garage", "Hinweise und Zugang Zufahrt über die Nebenstraße.",
-                     "Beschreibung Einfamilienhaus mit Einliegerwohnung.", "Protokoll erstellt",
+                     "Beschreibung Einfamilienhaus mit Einliegerwohnung.",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Anlageprotokoll");
+        }
+
+        // Keine Dopplungen: Angaben zum Bauvorhaben im Steckbrief, die Anlage nur im Kopf.
+        PdfText.Duplicates(pdf).ShouldBeEmpty();
+        text.ShouldNotContain("Bauvorhaben Team");
+        text.ShouldNotContain("Protokoll erstellt");
+        System.Text.RegularExpressions.Regex.Count(text, "Angelegt am").ShouldBe(1);
+
+        // Angaben zum Estrich nur einmal, im Abschnitt „Estrich“ der Kennwerte.
+        foreach (var once in new[] { "Zementestrich (CT)", "Festigkeitsklasse", "Nenndicke", "Schwimmend", "Dämmdicke", "Fußbodenheizung ja", "Gesamtfläche" })
+        {
+            System.Text.RegularExpressions.Regex.Count(text, System.Text.RegularExpressions.Regex.Escape(once)).ShouldBe(1, once);
         }
 
         // Kennwerte stehen auf Seite 1 direkt unter dem Steckbrief; die Fotos bilden den Schluss.
