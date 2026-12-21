@@ -265,6 +265,12 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         history.ShouldContain(h => h.Action == "bauakte.order_sent" && h.Text.Contains("per E-Mail an Baustoffe Nord GmbH gesendet"));
         (await FilesAsync(bauakte)).ShouldBe(1);
 
+        // „Senden als“: nur erlaubte Absender; eine fremde Adresse wird abgelehnt, nichts geht hinaus.
+        draft.Senders.ShouldNotBeNull().ShouldNotBeEmpty();
+        (await ProblemAsync(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/send", HttpStatusCode.UnprocessableEntity,
+            new { to = "disposition@baustoffe.example", senderAddress = "chef@fremd.example" })).ShouldContain("nicht freigegeben");
+        smtp.Messages.Count.ShouldBe(1);
+
     }
 
     [Fact]

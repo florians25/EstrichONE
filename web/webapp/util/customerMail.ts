@@ -19,6 +19,8 @@ import MessageStrip from "sap/m/MessageStrip";
 import Link from "sap/m/Link";
 import VBox from "sap/m/VBox";
 import HBox from "sap/m/HBox";
+import FlexBox from "sap/m/FlexBox";
+import Title from "sap/m/Title";
 import HTML from "sap/ui/core/HTML";
 import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
@@ -27,7 +29,8 @@ import { ApiError, del, get, post, put, problemMessage } from "./api";
 import { dateTime, fileSize } from "./format";
 import { showToast } from "./toast";
 import type {
-	CustomerMailCompose, CustomerMailPreview, CustomerMailSendResponse, MailRecipientOption, MailSignaturePreview, MailStatus, MyMailSignatureDto,
+	CustomerMailCompose, CustomerMailPreview, CustomerMailSendResponse, MailRecipientOption, MailSenderOption, MailSignaturePreview, MailStatus,
+	MyMailSignatureDto,
 } from "./infraModels";
 
 /** Status im Versandprotokoll und im Verlauf. */
@@ -94,7 +97,45 @@ const tokens = (input: MultiInput) => input.getTokens().map((t) => {
 	return { address, name: name || null };
 });
 
-/** Dialog „Per E-Mail senden“. */
+/** Größe aller Mailfenster: groß, auf schmalen Fenstern (Telefon, kleines Tablet) Vollbild. */
+export function mailDialogSize(): { contentWidth?: string; contentHeight?: string; stretch: boolean } {
+	// Schmal: Vollbild (siehe .eoMailDialog im Stylesheet), ohne feste Inhaltsgröße.
+	if (window.innerWidth < 760) return { stretch: true };
+	// Entspricht min(1100px, 92vw); als Pixelwert, weil die Dialoggröße nur einfache CSS-Größen annimmt.
+	return { contentWidth: `${Math.min(1100, Math.round(window.innerWidth * 0.92))}px`, contentHeight: "85vh", stretch: false };
+}
+
+const senderKinds: Record<MailSenderOption["kind"], string> = { account: "Postfach des Kontos", list: "Firmenadresse", own: "Ihre Adresse" };
+
+/**
+ * Feld „Senden als“ mit Anzeige, wohin Antworten gehen. Auswahl nur aus den erlaubten Absendern des Servers.
+ * Mit <code>locked</code> (Sign and Confirm) gesperrt und erklärt.
+ */
+export function senderField(idPrefix: string, senders: MailSenderOption[] | null | undefined, preferred: string | null | undefined,
+	options: { locked?: string; replyOverride?: () => string | null } = {}): { control: VBox; value: () => string | null; refresh: () => void } {
+	const list = senders ?? [];
+	const select = new Select(`${idPrefix}From`, {
+		width: "100%", enabled: !options.locked && list.length > 1, forceSelection: true,
+		items: list.map((o) => new ListItem({ key: o.address, text: `${o.name} <${o.address}>`, additionalText: senderKinds[o.kind] ?? "" })),
+		showSecondaryValues: true,
+	});
+	const start = list.find((o) => o.address === preferred) ?? list.find((o) => o.isDefault) ?? list[0];
+	if (start) select.setSelectedKey(start.address);
+	const reply = new Text(`${idPrefix}ReplyTo`).addStyleClass("eoMuted");
+	const current = () => list.find((o) => o.address === select.getSelectedKey()) ?? null;
+	const refresh = () => {
+		const o = current();
+		const override = options.replyOverride?.();
+		const via = o && !o.sendAs ? " Gesendet wird über das Postfach des E-Mail-Kontos." : "";
+		reply.setText(options.locked ?? (o ? `Antworten gehen an: ${override ?? o.replyTo}.${override ? "" : via}` : ""));
+	};
+	select.attachChange(refresh);
+	refresh();
+	const control = new VBox({ width: "100%", items: [select, reply] });
+	return { control, value: () => (options.locked ? null : select.getSelectedKey() || null), refresh };
+}
+
+/** Dialog „Per E-Mail senden“: großes Fenster mit Senden als, Empfängern, Betreff, Text und Anhängen. */
 export async function openCustomerMail(options: CustomerMailOptions): Promise<void> {
 	const base = options.scope.kind === "bauakte" ? `bauakten/${options.scope.id}` : `contacts/${options.scope.id}`;
 	let compose: CustomerMailCompose;
@@ -109,11 +150,16 @@ export async function openCustomerMail(options: CustomerMailOptions): Promise<vo
 	const to = recipientInput("cmTo", compose.recipients);
 	for (const r of compose.recipients.filter((x) => x.preselected)) to.addToken(recipientToken(r));
 	const cc = recipientInput("cmCc", compose.recipients);
+	const bcc = recipientInput("cmBcc", compose.recipients);
 	const template = new Select("cmTemplate", { width: "100%", items: compose.templates.map((t) => new Item({ key: t.key, text: t.name })) });
 	const subject = new Input("cmSubject", { width: "100%", maxLength: 300 });
-	const body = new TextArea("cmBody", { width: "100%", rows: 11, maxLength: 50000, growing: true, growingMaxLines: 24 });
+	const body = new TextArea("cmBody", { width: "100%", rows: 14, maxLength: 50000, growing: true }).addStyleClass("eoMailBody");
 	const copy = new CheckBox("cmCopy", { text: "Kopie an mich", enabled: !!compose.userEmail });
-	const replyMe = new CheckBox("cmReplyMe", { text: "Antworten an mich statt an das Postfach", enabled: !!compose.userEmail });
+	const replyMe = new CheckBox("cmReplyMe", { text: "Antworten an mich", enabled: !!compose.userEmail });
+	const sender = senderField("cm", compose.senders, compose.defaultSender, {
+		replyOverride: () => (replyMe.getSelected() && compose.userEmail ? compose.userEmail : null),
+	});
+	replyMe.attachSelect(() => sender.refresh());
 	const selected = new Set(options.attachments ?? []);
 	const list = new List("cmAttachments", { mode: "MultiSelect", includeItemInSelection: true, noDataText: "Keine Dokumente in dieser Bauakte." });
 	let group = "";
@@ -128,6 +174,13 @@ export async function openCustomerMail(options: CustomerMailOptions): Promise<vo
 	}
 	const chosen = () => list.getSelectedItems().map((i) => String(i.data("key")));
 	const chosenNames = () => compose.attachments.filter((a) => chosen().includes(a.key)).map((a) => a.name);
+	const attachmentCount = new Text("cmAttachmentCount").addStyleClass("eoMuted");
+	const countAttachments = () => {
+		const n = chosen().length;
+		attachmentCount.setText(n === 0 ? "Keine Anhänge gewählt" : n === 1 ? "1 Anhang gewählt" : `${n} Anhänge gewählt`);
+	};
+	list.attachSelectionChange(countAttachments);
+	countAttachments();
 
 	const applyTemplate = (key: string) => {
 		const t = compose.templates.find((x) => x.key === key);
@@ -141,30 +194,46 @@ export async function openCustomerMail(options: CustomerMailOptions): Promise<vo
 	applyTemplate(initial);
 	template.attachChange(() => applyTemplate(template.getSelectedKey()));
 
-	const field = (label: string, control: import("sap/ui/core/Control").default, required = false) =>
-		new VBox({ items: [new Label({ text: label, labelFor: control, required }), control] }).addStyleClass("sapUiSmallMarginBottom");
+	// Kopfzeilen wie in einem Mailprogramm: Beschriftung links, Feld rechts (auf schmalen Fenstern untereinander).
+	const row = (label: string, control: import("sap/ui/core/Control").default, required = false, id?: string) =>
+		new HBox({ id, width: "100%", alignItems: "Start", wrap: "Wrap", items: [
+			new Label({ text: label, labelFor: control, required, width: "7.5rem" }).addStyleClass("eoMailLabel"),
+			new VBox({ width: "100%", items: [control] }).addStyleClass("eoMailField"),
+		] }).addStyleClass("eoMailRow");
 
+	const bccRow = row("Blindkopie", bcc, false, "cmBccRow");
+	bccRow.setVisible(false);
+	const showBcc = new Link("cmShowBcc", { text: "Blindkopie (Bcc) hinzufügen", press: () => { bccRow.setVisible(true); showBcc.setVisible(false); } });
 	const signatureLink = new Link({ text: "Meine Signatur bearbeiten", visible: compose.canEditOwnSignature, press: () => void openMySignature() });
-	const content = new VBox({
+
+	const main = new VBox({
 		width: "100%",
 		items: [
 			hint,
-			new Text({ text: compose.senderAddress ? `Absender: ${compose.senderAddress}` : "" , visible: !!compose.senderAddress }).addStyleClass("eoMuted sapUiSmallMarginBottom"),
-			field("An", to, true),
-			field("Kopie (Cc)", cc),
-			field("Vorlage", template),
-			field("Betreff", subject, true),
-			field("Text", body, true),
-			new Text({ text: "Die Signatur wird beim Senden automatisch angehängt. {{dokumente}} wird durch die Liste der Anhänge ersetzt." }).addStyleClass("eoMuted sapUiSmallMarginBottom"),
-			...(options.scope.kind === "bauakte" ? [field("Anhänge", list)] : []),
-			new HBox({ wrap: "Wrap", items: [copy, replyMe] }),
-			signatureLink,
+			row("Senden als", sender.control),
+			row("An", to, true),
+			row("Kopie (Cc)", cc),
+			bccRow,
+			new HBox({ wrap: "Wrap", items: [showBcc, copy, replyMe] }).addStyleClass("eoMailOptions"),
+			row("Vorlage", template),
+			row("Betreff", subject, true),
+			new Label({ text: "Text", labelFor: body, required: true }).addStyleClass("sapUiTinyMarginTop"),
+			body,
+			new HBox({ wrap: "Wrap", justifyContent: "SpaceBetween", items: [
+				new Text({ text: "Die Signatur wird beim Senden automatisch angehängt. {{dokumente}} wird durch die Liste der Anhänge ersetzt." }).addStyleClass("eoMuted"),
+				signatureLink,
+			] }),
 		],
-	});
+	}).addStyleClass("eoMailMain");
+	const side = new VBox({
+		visible: options.scope.kind === "bauakte",
+		items: [new Title({ text: "Anhänge aus der Bauakte", level: "H3" }), attachmentCount, list],
+	}).addStyleClass("eoMailSide");
+	const content = new FlexBox("cmLayout", { wrap: "Wrap", alignItems: "Stretch", width: "100%", items: [main, side] }).addStyleClass("eoMailLayout");
 
 	const request = () => ({
-		to: tokens(to), cc: tokens(cc), subject: subject.getValue().trim(), body: body.getValue(), attachments: chosen(),
-		templateKey: template.getSelectedKey() || null, copyToMe: copy.getSelected(), replyToMe: replyMe.getSelected(),
+		to: tokens(to), cc: tokens(cc), bcc: tokens(bcc), subject: subject.getValue().trim(), body: body.getValue(), attachments: chosen(),
+		templateKey: template.getSelectedKey() || null, copyToMe: copy.getSelected(), replyToMe: replyMe.getSelected(), senderAddress: sender.value(),
 	});
 
 	const send = new Button("cmSend", {
@@ -188,15 +257,15 @@ export async function openCustomerMail(options: CustomerMailOptions): Promise<vo
 	});
 
 	const dialog: Dialog = new Dialog("customerMailDialog", {
-		title: options.scope.kind === "bauakte" ? "Per E-Mail senden" : "E-Mail an den Kunden", contentWidth: "46rem", resizable: true, draggable: true,
-		content: [content],
+		title: options.scope.kind === "bauakte" ? "Per E-Mail senden" : "E-Mail an den Kunden", ...mailDialogSize(), resizable: true, draggable: true,
+		initialFocus: to, content: [content],
 		buttons: [
 			new Button("cmPreview", { text: "Vorschau", icon: "sap-icon://show", press: () => void preview() }),
 			send,
 			new Button({ text: "Abbrechen", press: () => dialog.close() }),
 		],
 		afterClose: () => dialog.destroy(),
-	}).addStyleClass("sapUiContentPadding");
+	}).addStyleClass("sapUiContentPadding eoMailDialog");
 
 	const preview = async () => {
 		const r = request();
@@ -204,20 +273,23 @@ export async function openCustomerMail(options: CustomerMailOptions): Promise<vo
 			.catch((error: unknown) => { MessageBox.error(problemMessage(error)); return null; });
 		if (!result) return;
 		const names = chosenNames();
+		const from = (compose.senders ?? []).find((o) => o.address === r.senderAddress);
 		const view: Dialog = new Dialog("customerMailPreview", {
-			title: "Vorschau", contentWidth: "44rem",
+			title: "Vorschau", ...mailDialogSize(),
 			content: [new VBox({
 				items: [
+					...(from ? [new Text({ text: `Von: ${from.name} <${from.sendAs ? from.address : compose.senderAddress ?? from.address}>` })] : []),
 					new Text({ text: `An: ${r.to.map((x) => x.name ? `${x.name} <${x.address}>` : x.address).join(", ") || "(noch kein Empfänger)"}` }),
 					...(r.cc.length > 0 ? [new Text({ text: `Kopie: ${r.cc.map((x) => x.address).join(", ")}` })] : []),
+					...(from ? [new Text({ text: `Antworten an: ${r.replyToMe && compose.userEmail ? compose.userEmail : from.replyTo}` })] : []),
 					new Text({ text: `Betreff: ${result.subject}` }).addStyleClass("sapUiTinyMarginTop"),
 					...(names.length > 0 ? [new Text({ text: `Anhänge: ${names.join(", ")}` }).addStyleClass("sapUiTinyMarginTop")] : []),
-					new HTML({ content: sandboxedFrame(result.html, "26rem"), sanitizeContent: false }).addStyleClass("sapUiSmallMarginTop"),
+					new HTML({ content: sandboxedFrame(result.html, "60vh"), sanitizeContent: false }).addStyleClass("sapUiSmallMarginTop"),
 				],
 			})],
 			endButton: new Button({ text: "Schließen", press: () => view.close() }),
 			afterClose: () => view.destroy(),
-		}).addStyleClass("sapUiContentPadding");
+		}).addStyleClass("sapUiContentPadding eoMailDialog");
 		view.open();
 	};
 

@@ -39,6 +39,7 @@ import EventBus from "sap/ui/core/EventBus";
 import { formTitle } from "./formLayout";
 import { showToast } from "./toast";
 import { get, post, problemMessage, put } from "./api";
+import { senderField } from "./customerMail";
 import { bauakteInput } from "./forms";
 import { money, parseNumber, quantity } from "./format";
 import { uuidv7 } from "./ids";
@@ -411,7 +412,7 @@ export async function openSendDialog(order: OrderResponse): Promise<OrderRespons
 	const first = order.status === "draft";
 	const to = new Input({ value: draft.to ?? "", type: "Email", width: "100%", placeholder: "E-Mail-Adresse des Lieferanten" });
 	const subject = new Input({ value: draft.subject, width: "100%", maxLength: 300 });
-	const body = new TextArea({ value: draft.body, rows: 12, width: "100%", growing: true, growingMaxLines: 22 });
+	const body = new TextArea({ value: draft.body, rows: 14, width: "100%", growing: true }).addStyleClass("eoMailBody");
 	const strip = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	const noMail = new MessageStrip({ type: "Warning", showIcon: true, visible: !draft.mailConfigured,
 		text: "Für den Versand fehlt das E-Mail-Konto (Einstellungen, E-Mail). Sie können die Bestellung als bestellt markieren und das PDF selbst senden." });
@@ -419,10 +420,12 @@ export async function openSendDialog(order: OrderResponse): Promise<OrderRespons
 		content: `<iframe class="eoOrderPdf" title="Vorschau ${escape(draft.fileName)}" src="${escape(previewUrl(order))}"></iframe>` });
 	const attachment = new HBox({ alignItems: "Center", items: [new Icon({ src: "sap-icon://pdf-attachment" }).addStyleClass("sapUiTinyMarginEnd"),
 		new Text({ text: draft.fileName })] });
+	const sender = senderField("ord", draft.senders, null);
 	const form = new SimpleForm({
 		editable: true, layout: "ResponsiveGridLayout", labelSpanL: 12, labelSpanM: 12, labelSpanXL: 12, columnsL: 1, columnsXL: 1, columnsM: 1,
 		content: [
 			formTitle("E-Mail an den Lieferanten"),
+			...(draft.senders?.length ? [new Label({ text: "Senden als" }), sender.control] : []),
 			new Label({ text: "An", labelFor: to, required: true }), to,
 			new Label({ text: "Betreff", labelFor: subject }), subject,
 			new Label({ text: "Text", labelFor: body }), body,
@@ -441,7 +444,7 @@ export async function openSendDialog(order: OrderResponse): Promise<OrderRespons
 			dialog.setBusy(true);
 			try {
 				const sent = await post<SendOrderResponse>(`material-orders/${order.id}/send`, email
-					? { sendEmail: true, to: to.getValue().trim(), subject: subject.getValue().trim(), body: body.getValue() }
+					? { sendEmail: true, to: to.getValue().trim(), subject: subject.getValue().trim(), body: body.getValue(), senderAddress: sender.value() }
 					: { sendEmail: false });
 				result = sent.order;
 				showToast(email ? `Bestellung ${order.number} an ${to.getValue().trim()} gesendet` : `Bestellung ${order.number} als bestellt markiert`);
@@ -471,7 +474,7 @@ export async function openSendDialog(order: OrderResponse): Promise<OrderRespons
 		buttons.push(new Button({ text: "Abbrechen", press: () => dialog.close() }));
 		const dialog = new Dialog({
 			title: first ? `Bestellung ${order.number}: Vorschau und bestellen` : `Bestellung ${order.number} erneut senden`,
-			contentWidth: "84rem", contentHeight: "86vh", resizable: true, draggable: true, stretch: window.innerWidth < 600,
+			contentWidth: "84rem", contentHeight: "86vh", resizable: true, draggable: true, stretch: window.innerWidth < 760,
 			content: [new VBox({ items: [strip, noMail, new FlexBox({ wrap: "Wrap", alignItems: "Stretch", items: [
 				new VBox({ items: [pdf], renderType: "Bare" }).addStyleClass("eoOrderPdfPane"),
 				new VBox({ items: [form], renderType: "Bare" }).addStyleClass("eoOrderMailPane"),
@@ -481,7 +484,7 @@ export async function openSendDialog(order: OrderResponse): Promise<OrderRespons
 				dialog.destroy();
 				resolve(result);
 			},
-		});
+		}).addStyleClass("eoMailDialog");
 		dialog.open();
 	});
 }

@@ -200,7 +200,8 @@ struct BauakteDetailView: View {
                     BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
                 }
                 .sheet(item: $planning) { which in planningSheet(which, content: content) }
-                .sheet(item: $mailing) { target in
+                // Mailfenster im Vollbild: Platz für Empfänger, Text und Anhänge.
+                .fullScreenCover(item: $mailing) { target in
                     CustomerMailView(bauakteId: bauakteId, attachment: target.attachment) { toast = .success($0) }
                 }
                 .task(id: bauakteId) {

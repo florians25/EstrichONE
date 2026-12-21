@@ -55,4 +55,15 @@ class CustomerMailTests {
         assertEquals("customer.documents", request.templateKey)
         assertTrue(EstrichOneApi.json.encodeToString(CustomerMailSendRequest.serializer(), request).contains("\"copyToMe\":true"))
     }
+
+    @Test
+    @DisplayName("Senden als: Standard-Absender vorgewählt, Antwortadresse sichtbar, Auswahl geht mit in die Anfrage")
+    fun sender() {
+        val draft = CustomerMailDraft.start(compose)
+        assertEquals("info@estrichbau-demo.example", draft.senderAddress)
+        assertEquals("info@estrichbau-demo.example", draft.sender(compose)?.replyTo)
+        assertEquals("Estrichbau Demo GmbH <info@estrichbau-demo.example>", draft.sender(compose)?.label)
+        val other = draft.copy(senderAddress = "buero@estrichbau-demo.example")
+        assertEquals("buero@estrichbau-demo.example", other.request(compose.recipients, compose.attachments).senderAddress)
+    }
 }

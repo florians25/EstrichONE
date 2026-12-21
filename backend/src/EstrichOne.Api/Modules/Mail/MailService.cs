@@ -27,7 +27,7 @@ public sealed class SmtpSender(IDataProtectionProvider protection)
 
     public async Task SendAsync(MailAccount account, OutgoingMail mail, CancellationToken cancellationToken)
     {
-        var message = mail.ToMime(new MailboxAddress(account.FromName ?? string.Empty, account.FromAddress), account.ReplyTo);
+        var message = mail.ToMime(account.FromAddress);
         using var smtp = new SmtpClient { Timeout = 30_000 };
         var security = account.Security switch
         {
@@ -44,9 +44,27 @@ public sealed class SmtpSender(IDataProtectionProvider protection)
             await smtp.AuthenticateAsync(account.UserName, password, cancellationToken);
         }
 
-        await smtp.SendAsync(message, cancellationToken);
+        try
+        {
+            await smtp.SendAsync(message, cancellationToken);
+        }
+        catch (SmtpCommandException exception) when (mail.SendAsAddress is { } other
+            && !string.Equals(other, account.FromAddress, StringComparison.OrdinalIgnoreCase) && IsSendAsDenied(exception))
+        {
+            throw new MailSendException($"Der Mailserver erlaubt das Senden als {other} nicht ({exception.Message.Trim()}). Bitte beim Anbieter freischalten "
+                + "oder die Adresse unter System, E-Mail nur als Antwortadresse verwenden.", true, true);
+        }
+
         await smtp.DisconnectAsync(true, cancellationToken);
     }
+
+    /// <summary>Absender abgelehnt (MAIL FROM) oder „SendAsDenied“ (Exchange, nach DATA).</summary>
+    internal static bool IsSendAsDenied(SmtpCommandException exception) =>
+        exception.ErrorCode == SmtpErrorCode.SenderNotAccepted
+        || exception.Message.Contains("SendAsDenied", StringComparison.OrdinalIgnoreCase)
+        || exception.Message.Contains("not owned", StringComparison.OrdinalIgnoreCase)
+        || exception.Message.Contains("5.7.60", StringComparison.Ordinal)
+        || exception.Message.Contains("5.7.1", StringComparison.Ordinal) && exception.Message.Contains("sender", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Verständliche Ursache statt Ausnahme-Text.</summary>
     public static (string Message, bool Permanent) Describe(Exception exception) => exception switch
@@ -72,8 +90,8 @@ internal sealed record StoredAttachment(string FileName, string ContentType, str
 
 /// <summary>Öffentliche Schnittstelle für andere Module und Verwaltung der Warteschlange.</summary>
 internal sealed partial class MailService(
-    EstrichOneDbContext db, MailDispatcher sender, TimeProvider clock, ICompanyProfiles company, IOptions<EstrichOneOptions> options,
-    MailSignal signal, ISystemSettings systemSettings, IAuditLog audit, ILogger<MailService> logger) : IMailService
+    EstrichOneDbContext db, MailDispatcher sender, TimeProvider clock, IOptions<EstrichOneOptions> options,
+    MailSignal signal, ISystemSettings systemSettings, IAuditLog audit, MailSenderResolver senders, ILogger<MailService> logger) : IMailService
 {
     public const long MaxAttachmentBytes = 10 * 1024 * 1024;
 
@@ -82,6 +100,9 @@ internal sealed partial class MailService(
 
     public async Task<bool> IsConfiguredAsync(CancellationToken cancellationToken) =>
         (await AccountAsync(cancellationToken))?.IsUsable == true;
+
+    public async Task<IReadOnlyList<MailSenderOption>> SendersAsync(Guid? userId, CancellationToken cancellationToken) =>
+        await AccountAsync(cancellationToken) is { IsUsable: true } account ? await senders.OptionsAsync(account, userId, cancellationToken) : [];
 
     public async Task<Guid?> QueueAsync(MailRequest request, CancellationToken cancellationToken) =>
         await QueueCoreAsync(request, null, cancellationToken);
@@ -148,7 +169,7 @@ internal sealed partial class MailService(
         var custom = await db.Set<MailTemplate>().AsNoTracking().SingleOrDefaultAsync(t => t.Key == templateKey, cancellationToken);
         var all = new Dictionary<string, string?>(values, StringComparer.Ordinal)
         {
-            ["firma"] = values.GetValueOrDefault("firma") ?? await company.GetNameAsync(cancellationToken) ?? options.Value.ServerName,
+            ["firma"] = values.GetValueOrDefault("firma") ?? await senders.CompanyNameAsync(cancellationToken),
             ["adresse"] = values.GetValueOrDefault("adresse") ?? options.Value.PublicUrl?.ToString().TrimEnd('/') ?? string.Empty,
         };
         return (DefaultMailTemplates.Render(custom?.Subject ?? definition.Subject, all), DefaultMailTemplates.Render(custom?.Body ?? definition.Body, all));
@@ -156,7 +177,8 @@ internal sealed partial class MailService(
 
     private async Task<Guid?> QueueCoreAsync(MailRequest request, string? templateKey, CancellationToken cancellationToken)
     {
-        if (!await IsConfiguredAsync(cancellationToken))
+        var account = await AccountAsync(cancellationToken);
+        if (account?.IsUsable != true)
         {
             // Nicht still verwerfen: im Versandprotokoll als „Nicht gesendet“ und im Serverprotokoll vermerken.
             if (MailboxAddress.TryParse(request.To ?? string.Empty, out _))
@@ -183,10 +205,18 @@ internal sealed partial class MailService(
             throw new ArgumentException("Ungültige E-Mail-Adresse.", nameof(request));
         }
 
+        // Absender: Firma als Anzeigename, Standard-Absender bzw. gewählte erlaubte Adresse (sonst Fehler, keine freie Absenderadresse).
+        var (sender, problem) = await senders.ResolveAsync(account, request.SenderAddress, request.SenderUserId, false, null, cancellationToken);
+        if (sender is null)
+        {
+            throw new ArgumentException(problem, nameof(request));
+        }
+
         var entry = MailLogEntry.Queue(request.To.Trim(), Limit(request.Subject, 300), request.TextBody, templateKey, request.Category,
             request.RelatedEntity, attachments.Count == 0 ? null : JsonSerializer.Serialize(attachments.Select(a =>
                 new StoredAttachment(a.FileName, a.ContentType, Convert.ToBase64String(a.Content)))),
             attachments.Count == 0 ? null : Limit(string.Join(", ", attachments.Select(a => a.FileName)), 1000), clock.GetUtcNow());
+        entry.UseSender(sender);
         db.Add(entry);
         await db.SaveChangesAsync(cancellationToken);
         signal.Wake();
@@ -205,6 +235,7 @@ internal sealed partial class MailService(
         var now = clock.GetUtcNow();
         var due = await db.Set<MailLogEntry>().Where(m => m.Status == MailStatus.Queued && m.NextAttemptAt <= now)
             .OrderBy(m => m.NextAttemptAt).Take(20).ToListAsync(cancellationToken);
+        string? companyName = null;
         foreach (var mail in due)
         {
             try
@@ -213,8 +244,13 @@ internal sealed partial class MailService(
                     ? []
                     : JsonSerializer.Deserialize<List<StoredAttachment>>(mail.AttachmentsJson)!
                         .Select(a => new OutgoingAttachment(a.FileName, a.ContentType, Convert.FromBase64String(a.Base64), a.ContentId)).ToList();
-                await sender.SendAsync(account, new OutgoingMail(mail.To, mail.Cc, mail.Bcc, mail.Subject, mail.Body, mail.HtmlBody, mail.ReplyTo, attachments),
-                    cancellationToken);
+                // Ältere Einträge ohne Anzeigenamen: Firma. „Senden als“ nur, solange die Adresse dafür freigegeben ist; sonst aus dem Postfach des Kontos
+                // mit der Adresse als Antwortadresse.
+                var name = mail.FromName ?? (companyName ??= await senders.NameAsync(account, null, null, true, cancellationToken));
+                var sendAs = mail.SendAs && mail.FromAddress is { } from && await senders.SendAsAllowedAsync(from, cancellationToken) ? mail.FromAddress : null;
+                var replyTo = mail.ReplyTo ?? (mail.FromAddress is not null && sendAs is null ? mail.FromAddress : null);
+                await sender.SendAsync(account, new OutgoingMail(mail.To, mail.Cc, mail.Bcc, mail.Subject, mail.Body, mail.HtmlBody, replyTo, attachments,
+                    name, sendAs), cancellationToken);
                 mail.Sent(clock.GetUtcNow());
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)

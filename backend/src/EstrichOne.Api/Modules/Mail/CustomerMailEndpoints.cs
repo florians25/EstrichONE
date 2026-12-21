@@ -24,20 +24,25 @@ public sealed record CustomerMailTemplateOption(string Key, string Name, string 
 /// <param name="Configured">Versand möglich; sonst erklärt <paramref name="Hint"/>, was fehlt.</param>
 /// <param name="SenderAddress">Absender (SMTP-Absender bzw. Sammelpostfach).</param>
 /// <param name="UserEmail">Adresse des angemeldeten Benutzers (für „Kopie an mich“ und „Antworten an mich“).</param>
+/// <param name="Senders">Auswahl „Senden als“ (Postfach des Kontos, erlaubte Absender, eigene Adresse); Anzeigename immer der Betrieb.</param>
+/// <param name="DefaultSender">Vorausgewählte Adresse in „Senden als“.</param>
 public sealed record CustomerMailCompose(
     bool Configured, string? Transport, string? SenderAddress, string? Hint, IReadOnlyList<MailRecipientOption> Recipients,
     IReadOnlyList<MailAttachmentOption> Attachments, IReadOnlyList<CustomerMailTemplateOption> Templates, string DefaultTemplateKey,
-    string? UserEmail, bool CanEditOwnSignature);
+    string? UserEmail, bool CanEditOwnSignature, IReadOnlyList<MailSenderOption>? Senders = null, string? DefaultSender = null);
 
 public sealed record CustomerMailRecipientInput([property: Required, MaxLength(254)] string Address, [property: MaxLength(200)] string? Name = null);
 
 /// <param name="Attachments">Schlüssel aus <see cref="CustomerMailCompose.Attachments"/>.</param>
 /// <param name="CopyToMe">Blindkopie an den Absender.</param>
 /// <param name="ReplyToMe">Antworten gehen an den Absender statt an das Postfach des Kontos.</param>
+/// <param name="SenderAddress">„Senden als“: Adresse aus <see cref="CustomerMailCompose.Senders"/>; leer = Standard-Absender.</param>
+/// <param name="Bcc">Blindkopie.</param>
 public sealed record SendCustomerMailRequest(
     IReadOnlyList<CustomerMailRecipientInput> To, [property: Required, MaxLength(300)] string Subject, [property: Required, MaxLength(50_000)] string Body,
     IReadOnlyList<CustomerMailRecipientInput>? Cc = null, IReadOnlyList<string>? Attachments = null, [property: MaxLength(60)] string? TemplateKey = null,
-    bool CopyToMe = false, bool ReplyToMe = false);
+    bool CopyToMe = false, bool ReplyToMe = false, [property: MaxLength(254)] string? SenderAddress = null,
+    IReadOnlyList<CustomerMailRecipientInput>? Bcc = null);
 
 public sealed record CustomerMailPreviewRequest([property: MaxLength(300)] string? Subject, [property: MaxLength(50_000)] string? Body,
     IReadOnlyList<string>? Attachments = null);
@@ -107,15 +112,15 @@ internal static class CustomerMailEndpoints
     };
 
     private static async Task<Results<Ok<CustomerMailCompose>, ProblemHttpResult>> BauakteComposeAsync(
-        Guid id, IBauakteAccess access, IBauakteMailRecipients recipients, IBauakteMailDocuments documents, MailService mail, ICompanyProfiles companies,
-        EstrichOneDbContext db, ICurrentUser user, CancellationToken cancellationToken)
+        Guid id, IBauakteAccess access, IBauakteMailRecipients recipients, IBauakteMailDocuments documents, MailService mail,
+        EstrichOneDbContext db, ICurrentUser user, MailSenderResolver senders, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(id, cancellationToken) || await recipients.GetAsync(id, cancellationToken) is not { } context)
         {
             return MailEndpoints.NotFound();
         }
 
-        var values = Values(context, await companies.GetDisplayNameAsync(cancellationToken));
+        var values = Values(context, await senders.CompanyNameAsync(cancellationToken));
         var templates = new List<CustomerMailTemplateOption>();
         foreach (var key in new[] { MailTemplateKeys.CustomerMessage, MailTemplateKeys.CustomerDocuments, MailTemplateKeys.CustomerProtocol })
         {
@@ -124,12 +129,13 @@ internal static class CustomerMailEndpoints
         }
 
         var attachments = (await documents.ListAsync(id, cancellationToken)).Select(d => new MailAttachmentOption(d.Key, d.Name, d.Group, d.SizeBytes, d.CreatedAt)).ToList();
-        return TypedResults.Ok(await ComposeAsync(db, user,
+        return TypedResults.Ok(await ComposeAsync(db, user, senders,
             context.Recipients.Select(r => new MailRecipientOption(r.Name, r.Address, r.Source, r.Preselected)).ToList(), attachments, templates,
             MailTemplateKeys.CustomerDocuments, cancellationToken));
     }
 
-    private static async Task<CustomerMailCompose> ComposeAsync(EstrichOneDbContext db, ICurrentUser user, IReadOnlyList<MailRecipientOption> recipients,
+    private static async Task<CustomerMailCompose> ComposeAsync(EstrichOneDbContext db, ICurrentUser user, MailSenderResolver senders,
+        IReadOnlyList<MailRecipientOption> recipients,
         IReadOnlyList<MailAttachmentOption> attachments, IReadOnlyList<CustomerMailTemplateOption> templates, string defaultTemplate,
         CancellationToken cancellationToken)
     {
@@ -139,8 +145,11 @@ internal static class CustomerMailEndpoints
         var hint = availability.Configured ? null
             : account is { IsComplete: true, Enabled: false } ? "Der E-Mail-Versand ist ausgeschaltet. Bitte unter System › E-Mail einschalten."
             : "Es ist kein E-Mail-Konto eingerichtet. Eine Administratorin oder ein Administrator richtet es unter System › E-Mail ein.";
+        var options = availability.Configured ? await senders.OptionsAsync(account!, user.UserId, cancellationToken) : [];
+        var preferred = availability.Configured ? MailSenderResolver.DefaultAddress(account!) : null;
         return new CustomerMailCompose(availability.Configured, availability.Transport, availability.Configured ? account!.SenderAddress : null, hint,
-            recipients, attachments, templates, defaultTemplate, email, account?.AllowUserSignatures != false);
+            recipients, attachments, templates, defaultTemplate, email, account?.AllowUserSignatures != false, options,
+            options.FirstOrDefault(o => o.Address == preferred)?.Address ?? (options.Count > 0 ? options[0].Address : null));
     }
 
     private static async Task<Results<Ok<CustomerMailPreview>, ProblemHttpResult>> BauaktePreviewAsync(
@@ -236,7 +245,8 @@ internal static class CustomerMailEndpoints
             (request.To ?? []).Select(r => new CustomerMailRecipient(r.Address?.Trim() ?? string.Empty, r.Name)).ToList(),
             request.Subject ?? string.Empty, body, null, attachments, bauakteId, contactId, category, CustomerMailTrigger.Manual, null, user.UserId,
             request.Cc?.Select(r => new CustomerMailRecipient(r.Address?.Trim() ?? string.Empty, r.Name)).ToList(),
-            request.CopyToMe ? [new CustomerMailRecipient(email!, null)] : null, request.ReplyToMe ? email : null), cancellationToken);
+            Bcc(request, email), request.ReplyToMe ? email : null, SenderAddress: string.IsNullOrWhiteSpace(request.SenderAddress) ? null : request.SenderAddress.Trim()),
+            cancellationToken);
         switch (result.Outcome)
         {
             case CustomerMailOutcome.Invalid:
@@ -247,12 +257,23 @@ internal static class CustomerMailEndpoints
 
         audit.Record("mail.customer_sent", user.UserId, entity.Split(':')[0], entity.Split(':')[1], new Dictionary<string, string?>
         {
-            ["mailId"] = result.MailId?.ToString(), ["recipients"] = ((request.To?.Count ?? 0) + (request.Cc?.Count ?? 0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["mailId"] = result.MailId?.ToString(), ["recipients"] = ((request.To?.Count ?? 0) + (request.Cc?.Count ?? 0) + (request.Bcc?.Count ?? 0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["attachments"] = attachments.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["template"] = request.TemplateKey,
         });
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(new CustomerMailSendResponse(result.Outcome == CustomerMailOutcome.Queued ? "queued" : "automaticDisabled", result.MailId,
             result.Message));
+    }
+
+    private static List<CustomerMailRecipient>? Bcc(SendCustomerMailRequest request, string? email)
+    {
+        var list = (request.Bcc ?? []).Select(r => new CustomerMailRecipient(r.Address?.Trim() ?? string.Empty, r.Name)).ToList();
+        if (request.CopyToMe && email is not null && !list.Any(r => string.Equals(r.Address, email, StringComparison.OrdinalIgnoreCase)))
+        {
+            list.Add(new CustomerMailRecipient(email, null));
+        }
+
+        return list.Count == 0 ? null : list;
     }
 
     private static ProblemHttpResult NotConfigured() =>
@@ -344,7 +365,8 @@ internal static class CustomerMailEndpoints
     }
 
     private static async Task<Results<Ok<CustomerMailCompose>, ProblemHttpResult>> ContactComposeAsync(
-        Guid id, MailService mail, ICompanyProfiles companies, EstrichOneDbContext db, ICurrentUser user, CancellationToken cancellationToken)
+        Guid id, MailService mail, EstrichOneDbContext db, ICurrentUser user, MailSenderResolver senders,
+        CancellationToken cancellationToken)
     {
         if (await ContactAsync(db, id, cancellationToken) is not { } contact)
         {
@@ -354,11 +376,12 @@ internal static class CustomerMailEndpoints
         var values = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["anrede"] = contact.Kind == ContactKind.Person ? MailSalutation.For(contact.Salutation, contact.Title, contact.Name) : MailSalutation.Neutral,
-            ["kunde"] = contact.Name, ["firma"] = await companies.GetDisplayNameAsync(cancellationToken), ["dokumente"] = string.Empty,
+            ["kunde"] = contact.Name, ["firma"] = await senders.CompanyNameAsync(cancellationToken), ["dokumente"] = string.Empty,
         };
         var (subject, body) = await mail.RenderAsync(MailTemplateKeys.CustomerContact, values, cancellationToken);
         var templates = new List<CustomerMailTemplateOption> { new(MailTemplateKeys.CustomerContact, "Nachricht", subject, body) };
-        return TypedResults.Ok(await ComposeAsync(db, user, ContactRecipients(contact), [], templates, MailTemplateKeys.CustomerContact, cancellationToken));
+        return TypedResults.Ok(await ComposeAsync(db, user, senders, ContactRecipients(contact), [], templates, MailTemplateKeys.CustomerContact,
+            cancellationToken));
     }
 
     private static async Task<Results<Ok<CustomerMailPreview>, ProblemHttpResult>> ContactPreviewAsync(

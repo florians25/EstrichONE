@@ -729,18 +729,24 @@ Verlauf**, über die Dokumente (siehe oben) oder auf der Kundenseite über **E-M
 
 ![Per E-Mail senden](bilder/bauakte-email.png "Dialog Per E-Mail senden mit Empfängern, Vorlage und Anhängen")
 
-1. **An**: Vorgeschlagen sind die E-Mail-Adressen des Kunden, seiner Ansprechpartner, des Ansprechpartners auf der
+Das Mailfenster ist groß und auf schmalen Bildschirmen bildschirmfüllend: oben die Kopfzeilen wie in einem
+Mailprogramm, darunter der Text, der mit dem Inhalt mitwächst, rechts die Anhänge aus der Bauakte.
+
+1. **Senden als**: Absender aus der Liste, die die Verwaltung freigegeben hat (siehe [Absender](#absender));
+   vorausgewählt ist der Standard-Absender. Darunter steht, wohin Antworten gehen. Als Name erscheint immer der Betrieb.
+2. **An**: Vorgeschlagen sind die E-Mail-Adressen des Kunden, seiner Ansprechpartner, des Ansprechpartners auf der
    Baustelle und der Beteiligten; der Kunde ist vorausgewählt. Weitere Adressen tippen Sie ein und übernehmen sie mit
-   <kbd>Enter</kbd>. **Kopie (Cc)** für weitere Empfänger, die mitlesen sollen.
-2. **Vorlage**: **Unterlagen zum Bauvorhaben** (Standard), **Nachricht zum Bauvorhaben** oder **Protokoll**. Betreff
+   <kbd>Enter</kbd>. **Kopie (Cc)** für weitere Empfänger, die mitlesen sollen, **Blindkopie (Bcc) hinzufügen** für
+   verdeckte Empfänger.
+3. **Vorlage**: **Unterlagen zum Bauvorhaben** (Standard), **Nachricht zum Bauvorhaben** oder **Protokoll**. Betreff
    und Text kommen mit Anrede, Bauvorhaben und Baustelle aus der Vorlage und lassen sich frei ändern. Die Vorlagen pflegt
    die Verwaltung unter **E-Mail** → **Vorlagen**.
-3. **Anhänge**: alle Dokumente der Bauakte (jeweils die aktuelle Fassung) sowie unter **Neu erzeugen** die **Bauakte als
+4. **Anhänge**: alle Dokumente der Bauakte (jeweils die aktuelle Fassung) sowie unter **Neu erzeugen** die **Bauakte als
    PDF** (mit Anlageprotokoll und Fotos) und der **Bautagebuch-Bericht**, die beim Senden frisch erzeugt und unter
    **Berichte** abgelegt werden. Der Platzhalter
    `{{dokumente}}` im Text wird durch die Liste der Anhänge ersetzt. Zusammen höchstens 20 MB.
-4. Optional **Kopie an mich** (Blindkopie) und **Antworten an mich statt an das Postfach**.
-5. **Vorschau** zeigt die E-Mail so, wie der Kunde sie erhält, mit Signatur. **Senden** stellt sie in den Versand.
+5. Optional **Kopie an mich** (Blindkopie) und **Antworten an mich**.
+6. **Vorschau** zeigt die E-Mail so, wie der Kunde sie erhält, mit Signatur. **Senden** stellt sie in den Versand.
 
 Jede E-Mail steht im **Verlauf** der Bauakte (wer, an wen, Betreff, Anhänge) und unter **Notizen & Verlauf** im Bereich
 **E-Mails** mit Status: **Wird gesendet**, **Gesendet**, **Fehlgeschlagen** (mit Grund) oder **Nicht gesendet**.

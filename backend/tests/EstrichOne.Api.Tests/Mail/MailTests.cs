@@ -66,7 +66,10 @@ public sealed class MailTests(PostgresFixture postgres) : IAsyncLifetime
         result.Error.ShouldBeNull();
         result.Ok.ShouldBeTrue();
         _smtp.Messages.Single().To.ShouldBe(["chef@firma.de"]);
-        _smtp.Messages.Single().Data.ShouldContain("Subject: Testmail von EstrichONE");
+        _smtp.Messages.Single().Data.ShouldContain("Subject: Testmail von ");
+        var mime = MimeKit.MimeMessage.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(_smtp.Messages.Single().Data)));
+        mime.From.Mailboxes.Single().Name.ShouldBe("Estrichbau Test");
+        mime.Subject!.ShouldNotContain("EstrichONE");
 
         var log = (await _admin.GetFromJsonAsync<List<MailLogItem>>("/api/v1/mail/log", TestJson.Options))!;
         log.Single().Status.ShouldBe(MailStatus.Sent);

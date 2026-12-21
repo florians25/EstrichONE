@@ -102,7 +102,8 @@ public sealed partial class MailSignatureRenderer(
         var pdf = (await settings.GetAsync(cancellationToken)).Pdf;
         var values = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
-            ["firma.name"] = profile?.Name is { Length: > 0 } name ? name : await companies.GetDisplayNameAsync(cancellationToken),
+            ["firma.name"] = profile?.Name is { Length: > 0 } name ? name
+                : await companies.GetDisplayNameAsync(cancellationToken) is var display && !MailSenderResolver.IsProductName(display) ? display : string.Empty,
             ["firma.strasse"] = profile?.Street, ["firma.plz"] = profile?.PostalCode, ["firma.ort"] = profile?.City, ["firma.telefon"] = profile?.Phone,
             ["firma.fax"] = pdf.Fax, ["firma.email"] = profile?.Email, ["firma.web"] = WebText(profile?.Website), ["firma.weblink"] = WebLink(profile?.Website),
             ["firma.registergericht"] = pdf.RegisterCourt, ["firma.registernummer"] = pdf.RegisterNumber, ["firma.geschaeftsfuehrer"] = pdf.ManagingDirectors,

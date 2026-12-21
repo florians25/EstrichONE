@@ -402,6 +402,45 @@ public sealed class CustomerMailTests(PostgresFixture postgres) : IAsyncLifetime
         await WaitForAsync(bauakte, result.MailId!.Value, "sent");
     }
 
+    [Fact]
+    public async Task ExchangeOnline_SendAs_UsesChosenMailbox_CompanyName_ClearErrorWithoutPermission()
+    {
+        (await GraphAsync()).EnsureSuccessStatusCode();
+        using (var senders = await _admin.PutAsJsonAsync("/api/v1/mail/senders", new
+               {
+                   addresses = new object[]
+                   {
+                       new { address = "info@firma.example", displayName = (string?)null, sendAs = true },
+                       new { address = "dispo@firma.example", displayName = (string?)null, sendAs = true },
+                   },
+               }))
+        {
+            senders.StatusCode.ShouldBe(HttpStatusCode.OK, await senders.Content.ReadAsStringAsync());
+        }
+
+        var (bauakte, _) = await BauakteAsync();
+        using var sent = await _admin.PostAsJsonAsync($"/api/v1/bauakten/{bauakte}/mail", new
+        {
+            to = new[] { new { address = "erika.muster@example.org" } }, subject = "Termin", body = "Text", senderAddress = "info@firma.example",
+        });
+        sent.StatusCode.ShouldBe(HttpStatusCode.OK, await sent.Content.ReadAsStringAsync());
+        await WaitForAsync(bauakte, (await sent.Content.ReadFromJsonAsync<CustomerMailSendResponse>(TestJson.Options))!.MailId!.Value, "sent");
+
+        // Aus dem gewählten Postfach („Senden als“), Anzeigename der Betrieb.
+        var send = _graph.Requests.Single(r => r.Url.EndsWith("/users/info%40firma.example/sendMail", StringComparison.Ordinal));
+        var from = JsonNode.Parse(send.Body)!["message"]!["from"]!["emailAddress"]!;
+        from["address"]!.GetValue<string>().ShouldBe("info@firma.example");
+        from["name"]!.GetValue<string>().ShouldBe("Estrichbau Test");
+        JsonNode.Parse(send.Body)!["message"]!["replyTo"].ShouldBeNull();
+
+        // Postfach ohne Berechtigung der App-Registrierung: verständliche Meldung beim Testknopf.
+        _graph.AllowedMailboxes = ["buero@firma.example", "info@firma.example"];
+        using var test = await _admin.PostAsJsonAsync("/api/v1/mail/senders/test", new { address = "dispo@firma.example", to = "chef@firma.example" });
+        var result = (await test.Content.ReadFromJsonAsync<TestMailResult>(TestJson.Options))!;
+        result.Ok.ShouldBeFalse();
+        result.Error!.ShouldContain("Senden als dispo@firma.example ist bei Microsoft 365 nicht berechtigt");
+    }
+
     /// <summary>Simuliert Anmeldung (Client Credentials) und Microsoft Graph, ohne Netzwerk.</summary>
     private sealed class FakeGraph : HttpMessageHandler
     {
@@ -410,6 +449,9 @@ public sealed class CustomerMailTests(PostgresFixture postgres) : IAsyncLifetime
         public ConcurrentQueue<(string Url, string Body, string? Authorization)> Requests { get; } = new();
 
         public HttpStatusCode SendStatus { get; set; } = HttpStatusCode.Accepted;
+
+        /// <summary>Postfächer, auf die die App-Registrierung zugreifen darf (Zugriffsrichtlinie); leer = alle.</summary>
+        public HashSet<string>? AllowedMailboxes { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -423,6 +465,12 @@ public sealed class CustomerMailTests(PostgresFixture postgres) : IAsyncLifetime
 
             if (url.EndsWith("/sendMail", StringComparison.Ordinal))
             {
+                var mailbox = Uri.UnescapeDataString(url.Split("/users/")[1].Split('/')[0]);
+                if (AllowedMailboxes is { } allowed && !allowed.Contains(mailbox))
+                {
+                    return Json(HttpStatusCode.Forbidden, new JsonObject { ["error"] = new JsonObject { ["code"] = "ErrorAccessDenied", ["message"] = "Access to OData is disabled." } });
+                }
+
                 return SendStatus == HttpStatusCode.Accepted
                     ? new HttpResponseMessage(HttpStatusCode.Accepted)
                     : Json(SendStatus, new JsonObject { ["error"] = new JsonObject { ["code"] = "ErrorAccessDenied", ["message"] = "Access is denied." } });

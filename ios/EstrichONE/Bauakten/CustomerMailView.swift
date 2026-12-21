@@ -82,6 +82,24 @@ struct CustomerMailView: View {
                         .foregroundStyle(Theme.danger)
                 }
             }
+            if let senders = compose.senders, !senders.isEmpty {
+                Section {
+                    if senders.count > 1 {
+                        Picker("Senden als", selection: binding(\.senderAddress)) {
+                            ForEach(senders) { Text($0.label).tag(Optional($0.address)) }
+                        }
+                        .accessibilityIdentifier("customerMailSender")
+                    } else if let only = senders.first {
+                        LabeledContent("Absender", value: only.label)
+                    }
+                } header: {
+                    Text("Absender")
+                } footer: {
+                    if let chosen = draft?.sender(in: compose) {
+                        Text("Antworten gehen an: \(chosen.replyTo.isEmpty ? chosen.address : chosen.replyTo)")
+                    }
+                }
+            }
             Section {
                 ForEach(compose.recipients) { recipient in
                     let chosen = draft?.selected.contains(recipient.id) == true
@@ -166,10 +184,7 @@ struct CustomerMailView: View {
                     }
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    if let sender = compose.senderAddress { Text("Absender: \(sender)") }
-                    Text("Die Signatur wird beim Senden angefügt. Die E-Mail erscheint im Verlauf der Bauakte.")
-                }
+                Text("Die Signatur wird beim Senden angefügt. Die E-Mail erscheint im Verlauf der Bauakte.")
             }
         }
     }

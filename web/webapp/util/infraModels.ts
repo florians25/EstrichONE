@@ -59,6 +59,19 @@ export interface MailSettingsDto {
 	automaticTypes: AutomaticMailTypeDto[];
 }
 
+export interface MailSenderAddressDto {
+	id: string; address: string; displayName: string | null; sendAs: boolean; effectiveName: string; lastTestAt: string | null; lastTestOk: boolean | null;
+	lastTestError: string | null;
+}
+
+export interface MailSendersDto {
+	addresses: MailSenderAddressDto[]; defaultSenderAddress: string | null; senderNameMode: "company" | "userAndCompany"; allowOwnAddress: boolean;
+	accountAddress: string; accountReplyTo: string | null; companyName: string; namePreview: string; transport: MailTransport;
+}
+
+/** Auswahl „Senden als“; name ist der Anzeigename im Absender (immer der Betrieb). */
+export interface MailSenderOption { address: string; name: string; kind: "account" | "list" | "own"; sendAs: boolean; replyTo: string; isDefault: boolean }
+
 export interface GraphConnectionTestResult { ok: boolean; error: string | null; tokenOk: boolean; mailSendGranted: boolean; roles: string[]; hint: string | null }
 
 export interface MailPlaceholderDto { key: string; description: string }
@@ -81,7 +94,7 @@ export interface CustomerMailTemplateOption { key: string; name: string; subject
 export interface CustomerMailCompose {
 	configured: boolean; transport: MailTransport | null; senderAddress: string | null; hint: string | null; recipients: MailRecipientOption[];
 	attachments: MailAttachmentOption[]; templates: CustomerMailTemplateOption[]; defaultTemplateKey: string; userEmail: string | null;
-	canEditOwnSignature: boolean;
+	canEditOwnSignature: boolean; senders?: MailSenderOption[] | null; defaultSender?: string | null;
 }
 
 export interface CustomerMailPreview { subject: string; html: string; text: string }

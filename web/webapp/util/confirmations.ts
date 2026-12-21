@@ -3,6 +3,10 @@
  * Link bestätigen oder ablehnen. Der Link erscheint nie im Büro, nur in der E-Mail an den Empfänger.
  */
 import MessageStrip from "sap/m/MessageStrip";
+import VBox from "sap/m/VBox";
+import Label from "sap/m/Label";
+import Input from "sap/m/Input";
+import Text from "sap/m/Text";
 import { get, post } from "./api";
 import { openForm, type Option } from "./forms";
 
@@ -42,6 +46,8 @@ export interface ConfirmationSettings {
 	validityDays: number;
 	attachDocument: boolean;
 	mailConfigured: boolean;
+	/** Fester Absender (Firma und Postfach des Kontos). */
+	sender?: string | null;
 }
 
 export interface ConfirmationEvent {
@@ -96,7 +102,14 @@ export async function requestConfirmation(bauakteId: string, file: { id: string;
 			{ key: "expiresOn", label: "Antwort bis", type: "date", required: true },
 		],
 		extra: () => {
-			const strips = [new MessageStrip({ type: "Information", showIcon: true, text: signatureNotice })];
+			// Sign and Confirm: Absender fest, damit nur der persönliche Link zählt und nichts an andere Postfächer geht.
+			const sender = new VBox({ items: [
+				new Label({ text: "Senden als", labelFor: "cfSender" }),
+				new Input("cfSender", { value: settings?.sender ?? "Postfach des E-Mail-Kontos", enabled: false, width: "100%" }),
+				new Text({ text: "Bei Bestätigungsanfragen fest: Die Mail kommt immer aus dem Postfach des E-Mail-Kontos mit dem Firmennamen. Gültig ist nur die Antwort über den persönlichen Link." })
+					.addStyleClass("eoMuted"),
+			] });
+			const strips: import("sap/ui/core/Control").default[] = [sender, new MessageStrip({ type: "Information", showIcon: true, text: signatureNotice })];
 			if (settings?.requireCode) strips.push(new MessageStrip({ type: "None", showIcon: true, text: "Vor dem Bestätigen gibt der Empfänger einen Code ein, den er per E-Mail erhält." }));
 			if (settings && !settings.mailConfigured) strips.unshift(new MessageStrip({ type: "Error", showIcon: true, text: "Es ist kein E-Mail-Konto eingerichtet (Einstellungen, E-Mail). Ohne E-Mail-Konto ist keine Anfrage möglich." }));
 			for (const s of strips) s.addStyleClass("sapUiSmallMarginTop");

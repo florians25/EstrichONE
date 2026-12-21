@@ -10,6 +10,13 @@ const shot = (page: import('@playwright/test').Page, name: string) =>
 
 const secret = 'e2e-clientschluessel-nur-test';
 
+// Erst nach dem Öffnen (Animation) eingeben: Der Dialog setzt dann den Anfangsfokus und nähme ihn sonst einem Feld weg.
+const opened = (page: import('@playwright/test').Page, id: string) => page.waitForFunction((dialogId) => {
+  type Dialog = { oPopup?: { getOpenState(): string } };
+  const core = (window as unknown as { sap: { ui: { getCore(): { byId(id: string): Dialog | undefined } } } }).sap.ui.getCore();
+  return core.byId(dialogId)?.oPopup?.getOpenState() === 'OPEN';
+}, id);
+
 test('E-Mail: Microsoft 365 mit Sammelpostfach, automatische E-Mails aus, Signatur mit Vorschau', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.goto('/system/e-mail');
@@ -82,7 +89,9 @@ test('Bauakte: Per E-Mail senden mit Empfängern aus Kunde und Beteiligten, Vorl
   await page.getByRole('menuitem', { name: 'Per E-Mail senden …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Per E-Mail senden' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Absender: buero@estrichbau-e2e.example');
+  await opened(page, 'customerMailDialog');
+  await expect(dialog.locator('[id$="cmFrom"]')).toContainText('buero@estrichbau-e2e.example');
+  await expect(dialog.locator('[id$="cmFrom"]')).not.toContainText('EstrichONE');
   await expect(dialog).toContainText('Erika Musterkundin <erika.musterkundin@example.org>');
   await expect(dialog.locator('input[id$="cmSubject-inner"]')).toHaveValue(/EFH Musterkundin E-Mail/);
   await expect(dialog.locator('textarea[id$="cmBody-inner"]')).toHaveValue(/Sehr geehrte Frau Musterkundin/);
@@ -110,4 +119,97 @@ test('Bauakte: Per E-Mail senden mit Empfängern aus Kunde und Beteiligten, Vorl
   await preview.getByRole('button', { name: 'Schließen' }).click();
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('Mailfenster: groß bzw. Vollbild, Senden als mit Antwortadresse, Server nimmt nur freigegebene Absender an', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  // Zweite Firmenadresse, die nur als Antwortadresse dient (ohne Senden-als-Recht im Postfach).
+  const put = await apiCall(page, 'PUT', '/api/v1/mail/senders', {
+    addresses: [{ address: 'info@estrichbau-e2e.example', displayName: null, sendAs: false }],
+    defaultSenderAddress: 'info@estrichbau-e2e.example', senderNameMode: 'company', allowOwnAddress: false,
+  });
+  expect(put.status).toBeLessThan(300);
+
+  await page.goto('/system/e-mail');
+  await page.getByRole('tab', { name: 'Absender' }).click();
+  await expect(page.locator('[id*="mlSenders"] input[type="email"]').first()).toHaveValue('info@estrichbau-e2e.example');
+  await expect(page.locator('[id*="mlSenders"]').first()).toContainText('Nur als Antwortadresse');
+  await expect(page.getByText(/Als Absendername erscheint immer der Betrieb/)).toBeVisible();
+  await expect(page.getByText(/Als Absendername erscheint immer der Betrieb/)).not.toContainText('EstrichONE');
+  await shot(page, 'verwaltung-absender');
+
+  const id = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', {
+    id, title: 'EFH Absender E-Mail', street: 'Am Hang 5', postalCode: '84028', city: 'Landshut',
+  })).status).toBe(201);
+  await page.goto(`/bauakten/${id}`);
+  await page.getByRole('button', { name: 'Aktionen' }).click();
+  await page.getByRole('menuitem', { name: 'Per E-Mail senden …' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Per E-Mail senden' });
+  await expect(dialog).toBeVisible();
+  await opened(page, 'customerMailDialog');
+
+  // Groß: etwa min(1100px, 92vw) breit und 85vh hoch.
+  const viewport = page.viewportSize()!;
+  const box = (await dialog.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(Math.min(1100, viewport.width * 0.92) - 4);
+  expect(box.height).toBeGreaterThanOrEqual(viewport.height * 0.8);
+
+  const from = dialog.locator('[id$="cmFrom"]');
+  await expect(from).toContainText('info@estrichbau-e2e.example');
+  await expect(from).not.toContainText('EstrichONE');
+  await expect(dialog.locator('[id$="cmReplyTo"]')).toContainText('Antworten gehen an: info@estrichbau-e2e.example');
+  await expect(dialog.locator('[id$="cmReplyTo"]')).toContainText('Postfach des E-Mail-Kontos');
+  await shot(page, 'mailfenster-nachher');
+
+  await dialog.getByText('Blindkopie (Bcc) hinzufügen').click();
+  await expect(dialog.locator('input[id$="cmBcc-inner"]')).toBeVisible();
+
+  await dialog.locator('input[id$="cmTo-inner"]').fill('kunde@example.org');
+  await dialog.locator('input[id$="cmTo-inner"]').press('Enter');
+  await page.getByRole('button', { name: 'Vorschau' }).click();
+  const preview = page.getByRole('dialog', { name: 'Vorschau' });
+  await expect(preview).toContainText('Antworten an: info@estrichbau-e2e.example');
+  await expect(preview).toContainText('Von: ');
+  await expect(preview).not.toContainText('Von: EstrichONE');
+  await preview.getByRole('button', { name: 'Schließen' }).click();
+  await expect(preview).toBeHidden();
+
+  // Auswahl „Senden als“: Postfach des Kontos oder freigegebene Firmenadresse.
+  await from.click();
+  const account = page.getByRole('option', { name: /buero@estrichbau-e2e\.example/ });
+  await expect(account).toBeVisible();
+  await expect(page.getByRole('option', { name: /info@estrichbau-e2e\.example/ })).toBeVisible();
+  await shot(page, 'mailfenster-senden-als');
+  await account.click();
+  await expect(dialog.locator('[id$="cmReplyTo"]')).not.toContainText('info@estrichbau-e2e.example');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Schmales Fenster: Vollbild.
+  // Die Aktionen der Bauakte liegen dort im Überlaufmenü; der Dialog wird direkt geöffnet.
+  await page.setViewportSize({ width: 700, height: 900 });
+  await page.evaluate((bauakte) => new Promise<void>((resolve) => (window as unknown as { sap: { ui: { require(n: string[], f: (m: unknown) => void): void } } })
+    .sap.ui.require(['estrichone/util/customerMail'], (m) => {
+      void (m as { openCustomerMail(o: { scope: { kind: string; id: string } }): Promise<void> }).openCustomerMail({ scope: { kind: 'bauakte', id: bauakte } });
+      resolve();
+    })), id);
+  await expect(dialog).toBeVisible();
+  await opened(page, 'customerMailDialog');
+  const small = (await dialog.boundingBox())!;
+  await shot(page, 'mailfenster-schmal');
+  expect(small.width).toBeGreaterThanOrEqual(690);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.setViewportSize(viewport);
+
+  // Ein freier Absender wird vom Server abgelehnt, auch ohne Oberfläche.
+  const forged = await apiCall<{ detail?: string; errors?: unknown }>(page, 'POST', `/api/v1/bauakten/${id}/mail`, {
+    to: [{ address: 'kunde@example.org' }], subject: 'Test', body: 'Test', senderAddress: 'chef@example.org',
+  });
+  expect(forged.status).toBe(422);
+  expect(JSON.stringify(forged.json)).toContain('nicht freigegeben');
+
+  expect((await apiCall(page, 'PUT', '/api/v1/mail/senders', {
+    addresses: [], defaultSenderAddress: null, senderNameMode: 'company', allowOwnAddress: false,
+  })).status).toBeLessThan(300);
 });

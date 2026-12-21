@@ -26,6 +26,9 @@ public sealed class SmtpSink : IAsyncDisposable
     public string? RequiredPassword { get; }
     public List<(string From, List<string> To, string Data)> Messages { get; } = [];
 
+    /// <summary>Erlaubte Absender (MAIL FROM); leer = alle. Nachbildung eines Servers, der „Senden als“ nur für eigene Adressen erlaubt.</summary>
+    public HashSet<string>? AllowedSenders { get; set; }
+
     public async Task<int> WaitForAsync(int count, TimeSpan timeout)
     {
         var until = DateTime.UtcNow + timeout;
@@ -102,6 +105,12 @@ public sealed class SmtpSink : IAsyncDisposable
 
                     from = line[10..].Trim().Split(' ')[0].Trim('<', '>');
                     to = [];
+                    if (AllowedSenders is { } allowed && !allowed.Contains(from))
+                    {
+                        await writer.WriteLineAsync("550 5.7.60 SMTP; Client does not have permissions to send as this sender");
+                        continue;
+                    }
+
                     await writer.WriteLineAsync("250 ok");
                 }
                 else if (upper.StartsWith("RCPT TO:", StringComparison.Ordinal))

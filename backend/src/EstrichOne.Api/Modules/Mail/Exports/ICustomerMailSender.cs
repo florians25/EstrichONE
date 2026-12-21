@@ -38,6 +38,10 @@ public sealed record CustomerMailRecipient(string Address, string? Name = null);
 /// <param name="SenderUserId">Benutzer, dessen Signatur angehängt wird; ohne Angabe der angemeldete Benutzer bzw. nur die Firmensignatur.</param>
 /// <param name="ReplyTo">Abweichende Antwortadresse (sonst die des E-Mail-Kontos).</param>
 /// <param name="AppendSignature">Signatur anhängen (Standard). Nur für Mails ohne Absenderbezug abschalten.</param>
+/// <param name="SenderAddress">
+/// „Senden als“: Adresse aus der Liste erlaubter Absender (System, E-Mail) oder, wenn erlaubt, die eigene Adresse des Benutzers; leer = Standard-Absender.
+/// Andere Adressen werden abgelehnt (<see cref="CustomerMailOutcome.Invalid"/>). Bei <see cref="CustomerMailCategories.Confirmation"/> fest das Postfach des Kontos.
+/// </param>
 public sealed record CustomerMailMessage(
     IReadOnlyList<CustomerMailRecipient> To,
     string Subject,
@@ -53,7 +57,8 @@ public sealed record CustomerMailMessage(
     IReadOnlyList<CustomerMailRecipient>? Cc = null,
     IReadOnlyList<CustomerMailRecipient>? Bcc = null,
     string? ReplyTo = null,
-    bool AppendSignature = true);
+    bool AppendSignature = true,
+    string? SenderAddress = null);
 
 public enum CustomerMailOutcome
 {

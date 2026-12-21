@@ -29,7 +29,13 @@ object DemoData {
                 mapOf("key" to "customer.documents", "name" to "Unterlagen zum Bauvorhaben", "subject" to "Unterlagen zum Bauvorhaben EFH Schneider, Neubau", "body" to documents),
                 mapOf("key" to "customer.message", "name" to "Nachricht zum Bauvorhaben", "subject" to "Bauvorhaben EFH Schneider, Neubau",
                     "body" to "Sehr geehrte Frau Schneider,\n\n\n\nMit freundlichen Grüßen")),
-            "defaultTemplateKey" to "customer.documents", "userEmail" to "m.huber@estrichbau-demo.example")
+            "defaultTemplateKey" to "customer.documents", "userEmail" to "m.huber@estrichbau-demo.example",
+            "senders" to listOf(
+                mapOf("address" to "buero@estrichbau-demo.example", "name" to "Estrichbau Demo GmbH", "kind" to "account", "sendAs" to true,
+                    "replyTo" to "info@estrichbau-demo.example", "isDefault" to false),
+                mapOf("address" to "info@estrichbau-demo.example", "name" to "Estrichbau Demo GmbH", "kind" to "list", "sendAs" to false,
+                    "replyTo" to "info@estrichbau-demo.example", "isDefault" to true)),
+            "defaultSender" to "info@estrichbau-demo.example")
     }
 
     /** Lexware Office im Demomodus: Die Bauakte „EFH“ gehört zu einem verknüpften Kunden mit Belegen; alle anderen sind nicht verknüpft. */

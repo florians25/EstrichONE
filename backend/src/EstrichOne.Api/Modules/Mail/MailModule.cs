@@ -20,6 +20,7 @@ public sealed class MailModule : IModule
         services.AddScoped<MailService>();
         services.AddScoped<IMailService>(provider => provider.GetRequiredService<MailService>());
         services.AddScoped<MailSignatureRenderer>();
+        services.AddScoped<MailSenderResolver>();
         services.AddScoped<CustomerMailSender>();
         services.AddScoped<ICustomerMailSender>(provider => provider.GetRequiredService<CustomerMailSender>());
         services.AddHostedService<MailWorker>();

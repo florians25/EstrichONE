@@ -139,7 +139,7 @@ struct BauakteAreaView: View {
             toast = message
             Task { await reload() }
         }
-        .sheet(item: $mailing) { target in
+        .fullScreenCover(item: $mailing) { target in
             CustomerMailView(bauakteId: bauakte.id, attachment: target.attachment) { toast = .success($0) }
         }
         .toast($toast)

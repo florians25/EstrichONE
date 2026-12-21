@@ -9,15 +9,16 @@ public static class DefaultMailTemplates
 {
     public static IReadOnlyList<MailTemplateDefinition> All { get; } =
     [
-        new(MailTemplateKeys.Test, "Testmail", "Testmail von EstrichONE",
-            "Guten Tag,\n\ndiese Testmail bestätigt, dass das E-Mail-Konto von {{firma}} in EstrichONE korrekt eingerichtet ist.\n\n" +
-            "Gesendet: {{zeitpunkt}}\nServer: {{adresse}}\n\nMit freundlichen Grüßen\nEstrichONE", ["firma", "adresse", "zeitpunkt"]),
-        new(MailTemplateKeys.UserWelcome, "Zugangsdaten für neue Benutzer", "Ihr Zugang zu EstrichONE ({{firma}})",
-            "Guten Tag {{name}},\n\nfür Sie wurde ein Zugang zu EstrichONE eingerichtet.\n\nAdresse: {{adresse}}\nBenutzername: {{benutzername}}\n" +
+        new(MailTemplateKeys.Test, "Testmail", "Testmail von {{firma}}",
+            "Guten Tag,\n\ndiese Testmail bestätigt, dass das E-Mail-Konto von {{firma}} korrekt eingerichtet ist.\n\n" +
+            "Gesendet: {{zeitpunkt}}\nServer: {{adresse}}\n\nMit freundlichen Grüßen\n{{firma}}", ["firma", "adresse", "zeitpunkt"]),
+        new(MailTemplateKeys.UserWelcome, "Zugangsdaten für neue Benutzer", "Ihr Zugang bei {{firma}}",
+            "Guten Tag {{name}},\n\nfür Sie wurde ein Zugang zur Auftragsverwaltung von {{firma}} (Anwendung und App EstrichONE) eingerichtet.\n\n" +
+            "Adresse: {{adresse}}\nBenutzername: {{benutzername}}\n" +
             "Einmalpasswort: {{passwort}}\n\nBitte melden Sie sich an und vergeben Sie ein eigenes Passwort. Die Anleitung zur Einrichtung der App " +
             "finden Sie im beigefügten Schreiben.\n\nMit freundlichen Grüßen\n{{firma}}", ["name", "benutzername", "passwort", "firma", "adresse"]),
-        new(MailTemplateKeys.PasswordReset, "Passwort zurückgesetzt", "Neues Einmalpasswort für EstrichONE",
-            "Guten Tag {{name}},\n\nIhr Passwort für EstrichONE wurde zurückgesetzt.\n\nAdresse: {{adresse}}\nBenutzername: {{benutzername}}\n" +
+        new(MailTemplateKeys.PasswordReset, "Passwort zurückgesetzt", "Neues Einmalpasswort für Ihren Zugang bei {{firma}}",
+            "Guten Tag {{name}},\n\nIhr Passwort für den Zugang bei {{firma}} wurde zurückgesetzt.\n\nAdresse: {{adresse}}\nBenutzername: {{benutzername}}\n" +
             "Einmalpasswort: {{passwort}}\n\nBitte vergeben Sie nach der Anmeldung ein eigenes Passwort.\n\nMit freundlichen Grüßen\n{{firma}}",
             ["name", "benutzername", "passwort", "firma", "adresse"]),
         new(MailTemplateKeys.ApprovalRequested, "Freigabe angefordert", "Freigabe angefordert: {{dokument}}",
@@ -67,9 +68,9 @@ public static class DefaultMailTemplates
             "Bitte prüfen Sie das Protokoll und melden Sie sich bei Rückfragen.\n\nMit freundlichen Grüßen", CustomerPlaceholders),
         new(MailTemplateKeys.CustomerContact, "Kunde: Nachricht (Kundenseite)", "Nachricht von {{firma}}",
             "{{anrede}}\n\n\n\nMit freundlichen Grüßen", ["anrede", "kunde", "firma"]),
-        new(MailTemplateKeys.ArchiveFailed, "Archivierung fehlgeschlagen", "EstrichONE: Archivierung fehlgeschlagen",
+        new(MailTemplateKeys.ArchiveFailed, "Archivierung fehlgeschlagen", "Archivierung fehlgeschlagen: {{dokument}}",
             "Guten Tag,\n\ndas Dokument „{{dokument}}“ (Bauakte {{bauakte}}) konnte nicht archiviert werden.\n\nFehler: {{fehler}}\n\n" +
-            "Die Archivierung wird automatisch erneut versucht. Status: {{link}}\n\nMit freundlichen Grüßen\nEstrichONE", ["dokument", "bauakte", "fehler", "link"]),
+            "Die Archivierung wird automatisch erneut versucht. Status: {{link}}\n\nMit freundlichen Grüßen\n{{firma}}", ["dokument", "bauakte", "fehler", "link", "firma"]),
     ];
 
     private static IReadOnlyList<string> CustomerPlaceholders => ["anrede", "kunde", "bauvorhaben", "nummer", "baustelle", "dokumente", "firma"];

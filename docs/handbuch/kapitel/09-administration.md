@@ -585,7 +585,8 @@ Im Reiter **Konto** wählen Sie den **Versandweg**:
    für ein internes Relay).
 3. **Benutzername** (meist die E-Mail-Adresse) und **Passwort**. Es wird verschlüsselt gespeichert und nie wieder
    angezeigt.
-4. **Absenderadresse**, **Absendername** und optional **Antworten an**.
+4. **Absenderadresse**, optional **Absendername** und **Standard-Antwortadresse**. Leer gelassen erscheint als
+   Absendername der Firmenname aus den Firmendaten; der Produktname ist als Absendername nicht möglich.
 5. **Speichern** und mit **Testmail senden** prüfen.
 
 > Hinweis zu smtp.office365.com: Microsoft schaltet die Anmeldung mit Benutzername und Passwort (Basic Auth) für SMTP in
@@ -633,14 +634,50 @@ In EstrichONE (**Verwaltung** → **E-Mail** → **Konto**):
 2. **Verzeichnis-ID (Mandant)**, **Anwendungs-ID (Client)**, **Anmeldung** (**Geheimer Clientschlüssel** oder **Zertifikat**)
    und den Schlüssel bzw. das Zertifikat (PEM) eintragen. Beides wird verschlüsselt gespeichert und nie wieder angezeigt; leer
    lassen behält den gespeicherten Wert.
-3. **Postfach (Absender)**, also das Sammelpostfach, und **Absendername**. **In „Gesendete Elemente“ ablegen** legt jede E-Mail im
-   Sammelpostfach ab, so sieht das Büro in Outlook, was verschickt wurde.
+3. **Postfach (Absender)**, also das Sammelpostfach, und optional **Absendername**. **In „Gesendete Elemente“ ablegen** legt jede
+   E-Mail im Sammelpostfach ab, so sieht das Büro in Outlook, was verschickt wurde. Exchange Online zeigt beim Empfänger in
+   der Regel den Anzeigenamen des Postfachs. Tragen Sie dort im Exchange Admin Center den Firmennamen ein, nicht den Namen
+   der Software.
 4. **Speichern**, dann **Verbindung testen**: EstrichONE meldet sich an und prüft, ob die Berechtigung Mail.Send
    vorhanden ist. Die Meldung nennt die Ursache, z. B. falscher Schlüssel, fehlende Administratorzustimmung oder Postfach
    nicht freigegeben.
 5. Mit **Testmail senden** einen echten Versand prüfen.
 
 ![Exchange Online](bilder/e-mail-exchange.png "Versand über Microsoft 365 mit Sammelpostfach und Verbindungstest")
+
+### Absender und „Senden als“ {#absender}
+
+Jede E-Mail trägt als Absendernamen den **Betrieb**: den Firmennamen aus den Firmendaten (oder den Absendernamen im
+Reiter **Konto**). Das gilt für alle Arten, also E-Mails an Kunden, Protokolle, Bestellungen, Bestätigungsanfragen,
+Einladungen ins Subunternehmerportal und Systemmails an eigene Mitarbeiter. Der Produktname erscheint nie als Absender.
+
+Im Reiter **Absender** legen Sie fest, mit welchen Adressen gesendet werden darf:
+
+![Absender](bilder/e-mail-absender.png "Erlaubte Absenderadressen mit Standard-Absender und Testknopf")
+
+- **Anzeigename**: **Firmenname** (Vorgabe) oder **Benutzer und Firma**, z. B. „Max Muster, Estrichbau Muster GmbH“.
+  Systemmails und Bestätigungsanfragen tragen immer nur den Firmennamen.
+- **Erlaubte Absenderadressen**: z. B. info@, buero@ oder persönliche Adressen, jeweils mit eigenem Anzeigenamen
+  (leer = Firmenname) und einer von zwei Versandarten:
+  - **Nur als Antwortadresse**: Die E-Mail kommt aus dem technischen Postfach des Kontos mit dem Firmennamen, Antworten
+    gehen an die gewählte Adresse. Funktioniert ohne weitere Einrichtung.
+  - **Senden als (eigenes Postfach)**: Die E-Mail kommt tatsächlich von dieser Adresse. Bei Microsoft 365 braucht die
+    App-Registrierung Zugriff auf dieses Postfach (Mail.Send und Zugriffsrichtlinie, siehe oben, die Adresse in die
+    Gruppe bzw. den Bereich aufnehmen). Bei SMTP muss der Anbieter das Senden mit dieser Adresse erlauben.
+- **Standard-Absender**: vorausgewählt im Mailfenster und verwendet für Benachrichtigungen ohne Auswahl.
+- **Eigene Adresse erlauben**: Benutzer können ihre Adresse aus dem Benutzerkonto wählen; Antworten gehen dann an sie
+  persönlich, gesendet wird über das technische Postfach.
+- **Standard-Antwortadresse** (Reiter **Konto**): Ohne gewählte Adresse gehen Antworten hierhin statt an das technische
+  Postfach.
+
+Das Brief-Symbol in der Zeile sendet sofort eine Testmail mit diesem Absender an den **Testempfänger**. Ist „Senden als“
+nicht erlaubt, nennt die Meldung die Ursache, z. B. „Senden als info@example.com ist bei Microsoft 365 nicht
+berechtigt“. Wählen Sie dann **Nur als Antwortadresse** oder ergänzen Sie die Berechtigung.
+
+Der Server nimmt nur Adressen aus dieser Liste an (bzw. die eigene Adresse, wenn erlaubt); eine andere Absenderadresse
+wird abgelehnt. **Bestätigungsanfragen** (Sign and Confirm) kommen immer aus dem Postfach des Kontos mit dem Firmennamen
+und ohne abweichende Antwortadresse; im Dialog ist **Senden als** dort gesperrt. Gültig ist bei diesen Anfragen nur die
+Antwort über den persönlichen Link.
 
 ### Automatische E-Mails an Kunden {#automatische-e-mails}
 

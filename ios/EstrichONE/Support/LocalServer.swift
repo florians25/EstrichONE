@@ -755,6 +755,13 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
                  "body": "Sehr geehrte Frau Schneider,\n\n\n\nMit freundlichen Grüßen"],
             ],
             "defaultTemplateKey": "customer.documents", "userEmail": "m.huber@estrichbau-demo.example", "canEditOwnSignature": true,
+            "senders": [
+                ["address": "buero@estrichbau-demo.example", "name": "Estrichbau Demo GmbH", "kind": "account", "sendAs": true,
+                 "replyTo": "info@estrichbau-demo.example", "isDefault": false],
+                ["address": "info@estrichbau-demo.example", "name": "Estrichbau Demo GmbH", "kind": "list", "sendAs": false,
+                 "replyTo": "info@estrichbau-demo.example", "isDefault": true],
+            ],
+            "defaultSender": "info@estrichbau-demo.example",
         ])
     }
 

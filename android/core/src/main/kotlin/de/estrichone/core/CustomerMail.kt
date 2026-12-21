@@ -20,6 +20,22 @@ data class CustomerMailAttachmentOption(val key: String, val name: String, val g
 @Serializable
 data class CustomerMailTemplate(val key: String, val name: String, val subject: String = "", val body: String = "")
 
+/**
+ * Auswahl „Senden als“. [name] ist der Anzeigename im Absender (immer der Betrieb), [replyTo] die Adresse für Antworten.
+ * [kind]: `account` (Postfach des Kontos), `list` (Firmenadresse) oder `own` (eigene Adresse).
+ */
+@Serializable
+data class MailSenderOption(
+    val address: String,
+    val name: String = "",
+    val kind: String = "account",
+    val sendAs: Boolean = false,
+    val replyTo: String = "",
+    val isDefault: Boolean = false,
+) {
+    val label: String get() = if (name.isBlank()) address else "$name <$address>"
+}
+
 @Serializable
 data class CustomerMailCompose(
     val configured: Boolean = false,
@@ -33,6 +49,9 @@ data class CustomerMailCompose(
     val defaultTemplateKey: String = "customer.message",
     /** Adresse des angemeldeten Benutzers für „Kopie an mich“. */
     val userEmail: String? = null,
+    /** Erlaubte Absender („Senden als“); nur diese nimmt der Server an. */
+    val senders: List<MailSenderOption> = emptyList(),
+    val defaultSender: String? = null,
 )
 
 @Serializable
@@ -47,6 +66,8 @@ data class CustomerMailSendRequest(
     val templateKey: String?,
     val copyToMe: Boolean,
     val replyToMe: Boolean = false,
+    /** „Senden als“; leer = Standard-Absender. */
+    val senderAddress: String? = null,
 )
 
 @Serializable
@@ -61,7 +82,13 @@ data class CustomerMailDraft(
     val body: String,
     val attachments: Set<String>,
     val copyToMe: Boolean = false,
+    /** Gewählter Absender („Senden als“); leer = Standard-Absender. */
+    val senderAddress: String? = null,
 ) {
+    /** Gewählter Absender aus der Liste des Servers (für die Anzeige „Antworten an“). */
+    fun sender(compose: CustomerMailCompose): MailSenderOption? =
+        compose.senders.firstOrNull { it.address == senderAddress } ?: compose.senders.firstOrNull { it.isDefault } ?: compose.senders.firstOrNull()
+
     fun apply(template: CustomerMailTemplate) = copy(templateKey = template.key, subject = template.subject, body = template.body)
 
     /** Gewählte Vorschläge und weitere Adressen, ohne Doppelte. */
@@ -93,6 +120,7 @@ data class CustomerMailDraft(
         attachments = order.map { it.key }.filter { it in attachments },
         templateKey = templateKey.ifBlank { null },
         copyToMe = copyToMe,
+        senderAddress = senderAddress?.ifBlank { null },
     )
 
     companion object {
@@ -113,6 +141,7 @@ data class CustomerMailDraft(
                 subject = template?.subject ?: "",
                 body = template?.body ?: "",
                 attachments = setOfNotNull(initial?.key),
+                senderAddress = compose.defaultSender ?: compose.senders.firstOrNull { it.isDefault }?.address,
             )
         }
 

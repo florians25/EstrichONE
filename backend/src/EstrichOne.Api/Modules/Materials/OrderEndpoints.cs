@@ -74,13 +74,16 @@ public sealed record SendOrderRequest(
     bool SendEmail = true,
     [property: MaxLength(320)] string? To = null,
     [property: MaxLength(300)] string? Subject = null,
-    [property: MaxLength(20000)] string? Body = null);
+    [property: MaxLength(20000)] string? Body = null,
+    [property: MaxLength(254)] string? SenderAddress = null);
 
 /// <param name="MailId">Eintrag im Versandprotokoll (Einstellungen, E-Mail).</param>
 public sealed record SendOrderResponse(OrderResponse Order, bool Emailed, Guid? MailId, string? FileName);
 
 /// <summary>Vorbelegung der Bestellmail: Empfänger aus dem Lieferanten, Betreff und Text aus der Vorlage „Bestellung an Lieferanten“.</summary>
-public sealed record OrderMailDraft(string? To, string Subject, string Body, string FileName, bool MailConfigured);
+/// <param name="Senders">Auswahl „Senden als“ (Anzeigename immer der Betrieb).</param>
+public sealed record OrderMailDraft(string? To, string Subject, string Body, string FileName, bool MailConfigured,
+    IReadOnlyList<MailSenderOption>? Senders = null);
 
 public sealed record ReceiveOrderLineRequest([property: Required] Guid LineId, [property: Range(0, 1_000_000)] decimal Quantity);
 
@@ -436,7 +439,8 @@ internal static class OrderEndpoints
             fileName = draft.FileName;
             try
             {
-                mailId = await mail.QueueAsync(order, to!, request.Subject ?? draft.Subject, request.Body ?? draft.Body, fileName, bytes, cancellationToken);
+                mailId = await mail.QueueAsync(order, to!, request.Subject ?? draft.Subject, request.Body ?? draft.Body, fileName, bytes,
+                    string.IsNullOrWhiteSpace(request.SenderAddress) ? null : request.SenderAddress.Trim(), cancellationToken);
             }
             catch (ArgumentException exception)
             {

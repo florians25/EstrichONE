@@ -3,12 +3,16 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type ListItemBase from "sap/m/ListItemBase";
 import MessageBox from "sap/m/MessageBox";
+import type Select from "sap/m/Select";
 import { del, get, post, put } from "../../util/api";
 import { dateTime } from "../../util/format";
 import { mailStatus, sandboxedFrame } from "../../util/customerMail";
 import type {
-	GraphConnectionTestResult, MailLogItem, MailSecurity, MailSettingsDto, MailSignatureDto, MailSignaturePreview, MailTemplateDto, TestMailResult,
+	GraphConnectionTestResult, MailLogItem, MailSecurity, MailSenderAddressDto, MailSendersDto, MailSettingsDto, MailSignatureDto, MailSignaturePreview,
+	MailTemplateDto, TestMailResult,
 } from "../../util/infraModels";
+
+interface SenderRow { address: string; displayName: string; sendAs: boolean; testText: string; testState: string }
 
 const defaultPort: Record<MailSecurity, number> = { startTls: 587, sslOnConnect: 465, none: 25 };
 
@@ -19,7 +23,7 @@ export default class Mail extends BaseController {
 	onInit(): void {
 		this.local({
 			s: null, loaded: false, busy: false, password: "", graphSecret: "", graphCertificate: "", testTo: "", templates: [], t: null, log: [],
-			sig: null, sigPreview: { text: "", html: "" }, sigPreviewFrame: "", exchangeSmtp: false,
+			sig: null, sigPreview: { text: "", html: "" }, sigPreviewFrame: "", exchangeSmtp: false, senders: null, senderChoices: [],
 		});
 	}
 
@@ -28,13 +32,15 @@ export default class Mail extends BaseController {
 	private async load(): Promise<void> {
 		const m = this.model();
 		m.setProperty("/busy", true);
-		const [s, templates, sig] = await Promise.all([
+		const [s, templates, sig, senders] = await Promise.all([
 			this.run(() => get<MailSettingsDto>("mail/settings")),
 			this.run(() => get<MailTemplateDto[]>("mail/templates")),
 			this.run(() => get<MailSignatureDto>("mail/signature")),
+			this.run(() => get<MailSendersDto>("mail/senders")),
 		]);
 		m.setProperty("/busy", false);
 		if (s) this.applySettings(s);
+		if (senders) this.applySenders(senders);
 		if (sig) this.applySignature(sig);
 		m.setProperty("/templates", templates ?? []);
 		await this.loadLog();
@@ -206,6 +212,90 @@ export default class Mail extends BaseController {
 		if (!await this.confirm("Eigenen Text verwerfen und den Standardtext wiederherstellen?", { action: "Wiederherstellen" })) return;
 		const saved = await this.run(() => del<MailTemplateDto>(`mail/templates/${t.key}`), "Standardtext wiederhergestellt");
 		if (saved) this.applyTemplate(saved);
+	}
+
+	// ---------- Absender ----------
+
+	private row(a: MailSenderAddressDto | null, address = ""): SenderRow {
+		const tested = a?.lastTestAt ? dateTime(a.lastTestAt) : null;
+		return {
+			address: a?.address ?? address, displayName: a?.displayName ?? "", sendAs: a?.sendAs ?? false,
+			testText: !tested ? "Noch nicht getestet" : a?.lastTestOk ? `Erfolgreich, ${tested}` : `Fehlgeschlagen, ${tested}: ${a?.lastTestError ?? ""}`,
+			testState: !tested ? "None" : a?.lastTestOk ? "Success" : "Error",
+		};
+	}
+
+	private applySenders(dto: MailSendersDto): void {
+		const m = this.model();
+		m.setProperty("/senders", {
+			...dto, defaultKey: dto.defaultSenderAddress ?? dto.accountAddress, addresses: dto.addresses.map((a) => this.row(a)),
+		});
+		this.senderChoices();
+	}
+
+	/** Auswahl „Standard-Absender“: Postfach des Kontos und alle Adressen der Liste. */
+	private senderChoices(): void {
+		const m = this.model();
+		const s = m.getProperty("/senders") as (Omit<MailSendersDto, "addresses"> & { addresses: SenderRow[]; defaultKey: string }) | null;
+		if (!s) return;
+		const choices = [
+			...(s.accountAddress ? [{ key: s.accountAddress, text: `${s.accountAddress} (Postfach des Kontos)` }] : []),
+			...s.addresses.filter((a) => a.address.trim() && a.address.trim().toLowerCase() !== s.accountAddress)
+				.map((a) => ({ key: a.address.trim().toLowerCase(), text: `${a.address.trim().toLowerCase()} (${a.sendAs ? "Senden als" : "Antwortadresse"})` })),
+		];
+		m.setProperty("/senderChoices", choices);
+		if (!choices.some((c) => c.key === s.defaultKey)) m.setProperty("/senders/defaultKey", choices[0]?.key ?? "");
+	}
+
+	onAddSender(): void {
+		const m = this.model();
+		const list = (m.getProperty("/senders/addresses") as SenderRow[] | undefined) ?? [];
+		m.setProperty("/senders/addresses", [...list, this.row(null)]);
+	}
+
+	onSenderChanged(): void { this.senderChoices(); }
+
+	onSenderMode(e: Event): void {
+		const select = e.getSource() as Select;
+		const ctx = select.getBindingContext("view");
+		if (!ctx) return;
+		this.model().setProperty(`${ctx.getPath()}/sendAs`, select.getSelectedKey() === "sendAs");
+		this.senderChoices();
+	}
+
+	onRemoveSender(e: Event): void {
+		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as SenderRow;
+		const m = this.model();
+		m.setProperty("/senders/addresses", (m.getProperty("/senders/addresses") as SenderRow[]).filter((r) => r !== row));
+		this.senderChoices();
+	}
+
+	private async saveSenders(): Promise<MailSendersDto | undefined> {
+		const s = this.model().getProperty("/senders") as Omit<MailSendersDto, "addresses"> & { addresses: SenderRow[]; defaultKey: string };
+		const saved = await this.run(() => put<MailSendersDto>("mail/senders", {
+			addresses: s.addresses.filter((a) => a.address.trim()).map((a) => ({ address: a.address.trim(), displayName: a.displayName.trim() || null, sendAs: a.sendAs })),
+			defaultSenderAddress: s.defaultKey && s.defaultKey !== s.accountAddress ? s.defaultKey : null,
+			senderNameMode: s.senderNameMode, allowOwnAddress: s.allowOwnAddress,
+		}));
+		if (saved) this.applySenders(saved);
+		return saved;
+	}
+
+	async onSaveSenders(): Promise<void> {
+		if (await this.saveSenders()) this.toast("Absender gespeichert");
+	}
+
+	async onTestSender(e: Event): Promise<void> {
+		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as SenderRow;
+		const to = String(this.model().getProperty("/testTo") ?? "").trim();
+		if (!to) { this.toast("Bitte unten einen Testempfänger eingeben."); return; }
+		if (!await this.saveSenders()) return;
+		const result = await this.run(() => post<TestMailResult>("mail/senders/test", { address: row.address.trim(), to }));
+		if (!result) return;
+		if (result.ok) MessageBox.success(`Testmail mit Absender ${row.address.trim()} an ${to} wurde angenommen. Bitte im Posteingang Absender und „Antworten an“ prüfen.`, { title: "Testmail gesendet" });
+		else MessageBox.error(result.error ?? "Unbekannter Fehler", { title: "Senden als nicht möglich" });
+		const senders = await this.run(() => get<MailSendersDto>("mail/senders"));
+		if (senders) this.applySenders(senders);
 	}
 
 	async onRetry(e: Event): Promise<void> {

@@ -39,6 +39,16 @@ public enum MailTransport
     Graph,
 }
 
+/// <summary>Anzeigename im Absender (From) jeder Mail.</summary>
+public enum MailSenderNameMode
+{
+    /// <summary>Nur der Firmenname aus den Firmendaten (Vorgabe).</summary>
+    Company,
+
+    /// <summary>„Vorname Nachname, Firma“, wenn ein Benutzer die Mail auslöst; sonst nur die Firma.</summary>
+    UserAndCompany,
+}
+
 /// <summary>Anmeldung der App-Registrierung bei Entra ID.</summary>
 public enum MailGraphAuth
 {
@@ -96,6 +106,15 @@ public sealed class MailAccount : IAuditedEntity
 
     /// <summary>Benutzer dürfen eine eigene Signatur hinterlegen.</summary>
     public bool AllowUserSignatures { get; private set; } = true;
+
+    /// <summary>Anzeigename im Absender: Firma (Vorgabe) oder Benutzer und Firma.</summary>
+    public MailSenderNameMode SenderNameMode { get; private set; } = MailSenderNameMode.Company;
+
+    /// <summary>Benutzer dürfen ihre eigene Adresse (Benutzerkonto) als Antwortadresse wählen („Senden als“ mit eigener Adresse).</summary>
+    public bool AllowOwnAddress { get; private set; }
+
+    /// <summary>Standard-Absender aus <see cref="MailSenderAddress"/>; leer = Postfach des Kontos.</summary>
+    public string? DefaultSenderAddress { get; private set; }
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -159,6 +178,13 @@ public sealed class MailAccount : IAuditedEntity
         ReplyTo = string.IsNullOrWhiteSpace(replyTo) ? null : replyTo.Trim();
     }
 
+    public void UpdateSenders(MailSenderNameMode mode, bool allowOwnAddress, string? defaultSenderAddress)
+    {
+        SenderNameMode = mode;
+        AllowOwnAddress = allowOwnAddress;
+        DefaultSenderAddress = string.IsNullOrWhiteSpace(defaultSenderAddress) ? null : defaultSenderAddress.Trim().ToLowerInvariant();
+    }
+
     public void SetProtectedPassword(string? protectedPassword) => ProtectedPassword = protectedPassword;
 
     public void Tested(DateTimeOffset at, string? error)
@@ -179,6 +205,54 @@ public sealed class MailAccount : IAuditedEntity
 
     /// <summary>Absenderadresse für Anzeige und Protokoll.</summary>
     public string SenderAddress => Transport == MailTransport.Graph ? GraphMailbox ?? string.Empty : FromAddress;
+}
+
+/// <summary>
+/// Erlaubte Absenderadresse („Senden als“), gepflegt unter System, E-Mail. <see cref="SendAs"/>: die Mail kommt tatsächlich von dieser
+/// Adresse (Microsoft 365: aus diesem Postfach; SMTP: als From, wenn der Server es erlaubt). Sonst geht sie aus dem Postfach des Kontos
+/// mit dieser Adresse als Antwortadresse (Reply-To). Ohne Eintrag hier ist keine andere Absenderadresse möglich.
+/// </summary>
+public sealed class MailSenderAddress : IAuditedEntity
+{
+    public Guid Id { get; private set; }
+
+    /// <summary>Adresse, kleingeschrieben.</summary>
+    public string Address { get; private set; } = string.Empty;
+
+    /// <summary>Anzeigename; leer = Firmenname (bzw. Benutzer und Firma, je nach Einstellung).</summary>
+    public string? DisplayName { get; private set; }
+
+    public bool SendAs { get; private set; }
+    public int SortOrder { get; private set; }
+    public DateTimeOffset? LastTestAt { get; private set; }
+    public bool? LastTestOk { get; private set; }
+    public string? LastTestError { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public static MailSenderAddress Create(Guid id, string address) => new() { Id = id, Address = address.Trim().ToLowerInvariant() };
+
+    public void Update(string? displayName, bool sendAs, int sortOrder)
+    {
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
+        if (SendAs != sendAs)
+        {
+            LastTestAt = null;
+            LastTestOk = null;
+            LastTestError = null;
+        }
+
+        SendAs = sendAs;
+        SortOrder = sortOrder;
+    }
+
+    public void Tested(DateTimeOffset at, string? error)
+    {
+        LastTestAt = at;
+        LastTestOk = error is null;
+        LastTestError = error is { Length: > 1000 } ? error[..1000] : error;
+    }
 }
 
 /// <summary>Eigene Signatur eines Benutzers (überschreibt die Firmensignatur, wenn erlaubt).</summary>
@@ -242,6 +316,15 @@ public sealed class MailLogEntry : IAuditedEntity
     public string? HtmlBody { get; private set; }
     public string? ReplyTo { get; private set; }
 
+    /// <summary>Gewählter Absender („Senden als“); leer = Postfach des Kontos.</summary>
+    public string? FromAddress { get; private set; }
+
+    /// <summary>Anzeigename im From (Firma bzw. Benutzer und Firma), beim Einreihen festgelegt.</summary>
+    public string? FromName { get; private set; }
+
+    /// <summary>Tatsächlich von <see cref="FromAddress"/> senden (sonst Postfach des Kontos, Antwortadresse = <see cref="FromAddress"/>).</summary>
+    public bool SendAs { get; private set; }
+
     /// <summary>Bauakte bzw. Kunde (Verlauf der Bauakte, Anonymisierung).</summary>
     public Guid? BauakteId { get; private set; }
     public Guid? ContactId { get; private set; }
@@ -282,6 +365,15 @@ public sealed class MailLogEntry : IAuditedEntity
         RelatedEntity = bauakteId is { } b ? $"bauakte:{b}" : contactId is { } c ? $"contact:{c}" : null,
         AttachmentsJson = attachmentsJson, AttachmentNames = attachmentNames, NextAttemptAt = now,
     };
+
+    /// <summary>Absender festlegen (aus <see cref="MailSenderResolver"/>).</summary>
+    public void UseSender(MailSenderChoice sender)
+    {
+        FromAddress = sender.Address;
+        FromName = sender.Name.Length == 0 ? null : sender.Name;
+        SendAs = sender.SendAs && sender.Address is not null;
+        ReplyTo = sender.ReplyTo;
+    }
 
     /// <summary>Nicht gesendet (kein Konto, automatische Mails aus): ohne Inhalt, ohne Wiederholung.</summary>
     public void Skip(string reason)
@@ -380,6 +472,22 @@ internal sealed class MailAccountConfiguration : IEntityTypeConfiguration<MailAc
         builder.Property(a => a.SignatureEnabled).HasDefaultValue(true);
         builder.Property(a => a.SignatureLogo).HasDefaultValue(true);
         builder.Property(a => a.AllowUserSignatures).HasDefaultValue(true);
+        builder.Property(a => a.SenderNameMode).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MailSenderNameMode.Company);
+        builder.Property(a => a.AllowOwnAddress).HasDefaultValue(false);
+        builder.Property(a => a.DefaultSenderAddress).HasMaxLength(254);
+    }
+}
+
+internal sealed class MailSenderAddressConfiguration : IEntityTypeConfiguration<MailSenderAddress>
+{
+    public void Configure(EntityTypeBuilder<MailSenderAddress> builder)
+    {
+        builder.ToTable("mail_sender_addresses");
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.Property(a => a.Address).HasMaxLength(254);
+        builder.HasIndex(a => a.Address).IsUnique();
+        builder.Property(a => a.DisplayName).HasMaxLength(200);
+        builder.Property(a => a.LastTestError).HasMaxLength(1000);
     }
 }
 
@@ -416,6 +524,9 @@ internal sealed class MailLogEntryConfiguration : IEntityTypeConfiguration<MailL
         builder.Property(m => m.Cc).HasMaxLength(2000);
         builder.Property(m => m.Bcc).HasMaxLength(2000);
         builder.Property(m => m.ReplyTo).HasMaxLength(254);
+        builder.Property(m => m.FromAddress).HasMaxLength(254);
+        builder.Property(m => m.FromName).HasMaxLength(200);
+        builder.Property(m => m.SendAs).HasDefaultValue(false);
         builder.Property(m => m.AutomaticType).HasMaxLength(40);
         builder.HasIndex(m => m.BauakteId);
         builder.HasIndex(m => m.ContactId);

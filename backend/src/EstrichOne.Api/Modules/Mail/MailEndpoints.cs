@@ -48,6 +48,30 @@ public sealed record MailSignaturePreview(string Text, string Html);
 
 public sealed record TestMailRequest(string To);
 
+/// <summary>Erlaubte Absenderadresse in der Verwaltung.</summary>
+/// <param name="SendAs">Tatsächlich von dieser Adresse senden (sonst Postfach des Kontos mit dieser Adresse als Antwortadresse).</param>
+/// <param name="EffectiveName">Anzeigename, wie er im Absender erscheint (ohne Benutzer).</param>
+public sealed record MailSenderAddressDto(
+    Guid Id, string Address, string? DisplayName, bool SendAs, string EffectiveName, DateTimeOffset? LastTestAt, bool? LastTestOk, string? LastTestError);
+
+/// <summary>„Senden als“ und Absendername.</summary>
+/// <param name="AccountAddress">Postfach bzw. Absenderadresse des Kontos (technischer Versand).</param>
+/// <param name="AccountReplyTo">Standard-Antwortadresse (Einstellung im Konto).</param>
+/// <param name="CompanyName">Firmenname aus den Firmendaten (Vorgabe für den Anzeigenamen).</param>
+/// <param name="NamePreview">Beispiel des Anzeigenamens für den angemeldeten Benutzer.</param>
+public sealed record MailSendersDto(
+    IReadOnlyList<MailSenderAddressDto> Addresses, string? DefaultSenderAddress, MailSenderNameMode SenderNameMode, bool AllowOwnAddress,
+    string AccountAddress, string? AccountReplyTo, string CompanyName, string NamePreview, MailTransport Transport);
+
+public sealed record MailSenderAddressInput(string Address, string? DisplayName, bool SendAs);
+
+public sealed record UpdateMailSendersRequest(
+    IReadOnlyList<MailSenderAddressInput>? Addresses, string? DefaultSenderAddress, MailSenderNameMode SenderNameMode = MailSenderNameMode.Company,
+    bool AllowOwnAddress = false);
+
+/// <summary>Testmail mit einem bestimmten Absender („Senden als“ prüfen).</summary>
+public sealed record SenderTestRequest(string Address, string To);
+
 public sealed record TestMailResult(bool Ok, string? Error, DateTimeOffset At);
 
 public sealed record MailTemplateDto(string Key, string Name, string Subject, string Body, bool Customized, IReadOnlyList<string> Placeholders);
@@ -78,6 +102,11 @@ internal static class MailEndpoints
         mail.MapPut("/signature", UpdateSignatureAsync).WithName("UpdateMailSignature");
         mail.MapPost("/signature/preview", PreviewSignatureAsync).WithName("PreviewMailSignature")
             .WithSummary("Signatur mit den Daten des angemeldeten Benutzers und der Firma (Entwurf oder gespeichert)");
+        mail.MapGet("/senders", GetSendersAsync).WithName("GetMailSenders")
+            .WithSummary("Erlaubte Absenderadressen („Senden als“), Standard-Absender und Anzeigename");
+        mail.MapPut("/senders", UpdateSendersAsync).WithName("UpdateMailSenders");
+        mail.MapPost("/senders/test", TestSenderAsync).WithName("TestMailSender")
+            .WithSummary("Testmail sofort mit diesem Absender senden; zeigt, ob „Senden als“ berechtigt ist");
         mail.MapGet("/log", GetLogAsync).WithName("GetMailLog");
         mail.MapPost("/log/{id:guid}/retry", RetryAsync).WithName("RetryMail");
     }
@@ -131,6 +160,11 @@ internal static class MailEndpoints
         if (!string.IsNullOrWhiteSpace(request.FromName) && request.FromName.Any(char.IsControl))
         {
             return Invalid("Der Absendername darf keine Zeilenumbrüche enthalten.");
+        }
+
+        if (MailSenderResolver.IsProductName(request.FromName))
+        {
+            return Invalid(ProductNameProblem);
         }
 
         var account = await db.Set<MailAccount>().SingleOrDefaultAsync(cancellationToken);
@@ -243,9 +277,12 @@ internal static class MailEndpoints
         return null;
     }
 
+    private const string ProductNameProblem =
+        "Als Absendername bitte den Namen des Betriebs verwenden, nicht den Produktnamen. Leer lassen = Firmenname aus den Firmendaten.";
+
     private static async Task<Results<Ok<TestMailResult>, ProblemHttpResult>> TestAsync(
-        TestMailRequest request, EstrichOneDbContext db, MailService service, MailDispatcher sender, TimeProvider clock, IAuditLog audit,
-        ICurrentUser user, CancellationToken cancellationToken)
+        TestMailRequest request, EstrichOneDbContext db, MailService service, MailDispatcher sender, MailSenderResolver senders, TimeProvider clock,
+        IAuditLog audit, ICurrentUser user, CancellationToken cancellationToken)
     {
         var account = await db.Set<MailAccount>().SingleOrDefaultAsync(cancellationToken);
         if (account is null || !account.IsComplete)
@@ -264,12 +301,18 @@ internal static class MailEndpoints
             new Dictionary<string, string?> { ["zeitpunkt"] = now.ToOffset(TimeSpan.FromHours(1)).ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) },
             cancellationToken);
         var log = MailLogEntry.Queue(request.To!.Trim(), subject, body, MailTemplateKeys.Test, "test", null, null, null, now);
+        var (from, _) = await senders.ResolveAsync(account, account.SenderAddress, user.UserId, false, null, cancellationToken);
+        if (from is not null)
+        {
+            log.UseSender(from);
+        }
+
         string? error = null;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(45));
-            await sender.SendAsync(account, new OutgoingMail(log.To, null, null, subject, body, null, null, []), timeout.Token);
+            await sender.SendAsync(account, new OutgoingMail(log.To, null, null, subject, body, null, from?.ReplyTo, [], from?.Name), timeout.Token);
             log.Sent(clock.GetUtcNow());
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -447,6 +490,166 @@ internal static class MailEndpoints
         await db.SaveChangesAsync(cancellationToken);
         signal.Wake();
         return TypedResults.NoContent();
+    }
+
+    // ---------- Senden als ----------
+
+    private static async Task<MailSendersDto> SendersDtoAsync(EstrichOneDbContext db, MailSenderResolver senders, MailAccount? account, Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var current = account ?? MailAccount.Create();
+        var list = await db.Set<MailSenderAddress>().AsNoTracking().OrderBy(a => a.SortOrder).ThenBy(a => a.Address).ToListAsync(cancellationToken);
+        var items = new List<MailSenderAddressDto>();
+        foreach (var a in list)
+        {
+            items.Add(new MailSenderAddressDto(a.Id, a.Address, a.DisplayName, a.SendAs, await senders.NameAsync(current, a.DisplayName, null, true, cancellationToken),
+                a.LastTestAt, a.LastTestOk, a.LastTestError));
+        }
+
+        return new MailSendersDto(items, current.DefaultSenderAddress, current.SenderNameMode, current.AllowOwnAddress, current.SenderAddress, current.ReplyTo,
+            await senders.CompanyNameAsync(cancellationToken), await senders.NameAsync(current, null, userId, false, cancellationToken), current.Transport);
+    }
+
+    private static async Task<Ok<MailSendersDto>> GetSendersAsync(EstrichOneDbContext db, MailSenderResolver senders, ICurrentUser user,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(await SendersDtoAsync(db, senders, await db.Set<MailAccount>().AsNoTracking().SingleOrDefaultAsync(cancellationToken), user.UserId,
+            cancellationToken));
+
+    private static async Task<Results<Ok<MailSendersDto>, ProblemHttpResult>> UpdateSendersAsync(UpdateMailSendersRequest request, EstrichOneDbContext db,
+        MailSenderResolver senders, IAuditLog audit, ICurrentUser user, CancellationToken cancellationToken)
+    {
+        var inputs = request.Addresses ?? [];
+        if (inputs.Count > 50)
+        {
+            return Invalid("Höchstens 50 Absenderadressen.");
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var input in inputs)
+        {
+            var address = input.Address?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (!CustomerMailSender.IsValidAddress(address))
+            {
+                return Invalid($"Ungültige Absenderadresse: {(address.Length > 100 ? address[..100] : address)}");
+            }
+
+            if (!seen.Add(address))
+            {
+                return Invalid($"Die Adresse {address} steht doppelt in der Liste.");
+            }
+
+            if (input.DisplayName is { } name && (name.Length > 200 || name.Any(char.IsControl)))
+            {
+                return Invalid("Der Anzeigename darf höchstens 200 Zeichen und keine Zeilenumbrüche enthalten.");
+            }
+
+            if (MailSenderResolver.IsProductName(input.DisplayName))
+            {
+                return Invalid(ProductNameProblem);
+            }
+        }
+
+        var account = await db.Set<MailAccount>().SingleOrDefaultAsync(cancellationToken);
+        if (account is null)
+        {
+            account = MailAccount.Create();
+            db.Add(account);
+        }
+
+        var preferred = string.IsNullOrWhiteSpace(request.DefaultSenderAddress) ? null : request.DefaultSenderAddress.Trim().ToLowerInvariant();
+        if (preferred is not null && !seen.Contains(preferred) && !string.Equals(preferred, account.SenderAddress, StringComparison.OrdinalIgnoreCase))
+        {
+            return Invalid("Der Standard-Absender muss in der Liste der erlaubten Absender stehen.");
+        }
+
+        var existing = await db.Set<MailSenderAddress>().ToListAsync(cancellationToken);
+        foreach (var gone in existing.Where(e => !seen.Contains(e.Address)))
+        {
+            db.Remove(gone);
+        }
+
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            var address = inputs[i].Address.Trim().ToLowerInvariant();
+            var entry = existing.FirstOrDefault(e => e.Address == address);
+            if (entry is null)
+            {
+                entry = MailSenderAddress.Create(Guid.CreateVersion7(), address);
+                db.Add(entry);
+            }
+
+            entry.Update(inputs[i].DisplayName, inputs[i].SendAs, i);
+        }
+
+        account.UpdateSenders(request.SenderNameMode, request.AllowOwnAddress,
+            preferred is not null && string.Equals(preferred, account.SenderAddress, StringComparison.OrdinalIgnoreCase) ? null : preferred);
+        audit.Record("mail.senders.changed", user.UserId, "mail_account", account.Id.ToString(), new Dictionary<string, string?>
+        {
+            ["addresses"] = string.Join(", ", seen), ["default"] = account.DefaultSenderAddress, ["nameMode"] = account.SenderNameMode.ToString(),
+            ["ownAddress"] = account.AllowOwnAddress ? "true" : "false",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(await SendersDtoAsync(db, senders, account, user.UserId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<TestMailResult>, ProblemHttpResult>> TestSenderAsync(SenderTestRequest request, EstrichOneDbContext db,
+        MailService service, MailDispatcher dispatcher, MailSenderResolver senders, TimeProvider clock, IAuditLog audit, ICurrentUser user,
+        CancellationToken cancellationToken)
+    {
+        var account = await db.Set<MailAccount>().AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (account is null || !account.IsComplete)
+        {
+            return TypedResults.Problem(statusCode: 409, title: "E-Mail nicht eingerichtet", detail: "Bitte zuerst die Angaben zum Versand speichern.",
+                extensions: new Dictionary<string, object?> { ["code"] = "MAIL_NOT_CONFIGURED" });
+        }
+
+        if (!CustomerMailSender.IsValidAddress(request.To?.Trim()))
+        {
+            return Invalid("Bitte eine gültige Empfängeradresse angeben.");
+        }
+
+        var address = request.Address?.Trim().ToLowerInvariant() ?? string.Empty;
+        var entry = await db.Set<MailSenderAddress>().SingleOrDefaultAsync(a => a.Address == address, cancellationToken);
+        if (entry is null)
+        {
+            return Invalid("Diese Adresse steht nicht in der Liste der erlaubten Absender. Bitte zuerst speichern.");
+        }
+
+        var now = clock.GetUtcNow();
+        var (subject, body) = await service.RenderAsync(MailTemplateKeys.Test,
+            new Dictionary<string, string?> { ["zeitpunkt"] = now.ToOffset(TimeSpan.FromHours(1)).ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) },
+            cancellationToken);
+        var (from, problem) = await senders.ResolveAsync(account, entry.Address, user.UserId, false, null, cancellationToken);
+        if (from is null)
+        {
+            return Invalid(problem ?? "Absender nicht erlaubt.");
+        }
+
+        var log = MailLogEntry.Queue(request.To!.Trim(), subject, body, MailTemplateKeys.Test, "test", null, null, null, now);
+        log.UseSender(from);
+        string? error = null;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            await dispatcher.SendAsync(account, new OutgoingMail(log.To, null, null, subject, body, null, from.ReplyTo, [], from.Name,
+                from.SendAs ? from.Address : null), timeout.Token);
+            log.Sent(clock.GetUtcNow());
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            error = MailDispatcher.Describe(exception).Message;
+            log.Failed(error, clock.GetUtcNow(), permanent: true);
+        }
+
+        entry.Tested(now, error);
+        db.Add(log);
+        audit.Record("mail.sender_test", user.UserId, "mail_sender", entry.Id.ToString(), new Dictionary<string, string?>
+        {
+            ["address"] = entry.Address, ["sendAs"] = entry.SendAs ? "true" : "false", ["ok"] = error is null ? "true" : "false",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(new TestMailResult(error is null, error, now));
     }
 
     internal static ProblemHttpResult Invalid(string detail) =>

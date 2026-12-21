@@ -14,24 +14,28 @@ namespace EstrichOne.Api.Modules.Mail;
 /// <summary>Anhang zum Versand; mit <paramref name="ContentId"/> eingebettet (z. B. Logo der Signatur, <c>cid:</c>).</summary>
 public sealed record OutgoingAttachment(string FileName, string ContentType, byte[] Content, string? ContentId);
 
-/// <summary>Mail, wie sie an SMTP bzw. Microsoft Graph geht. Adresslisten im Format von <see cref="InternetAddressList"/>.</summary>
+/// <summary>
+/// Mail, wie sie an SMTP bzw. Microsoft Graph geht. Adresslisten im Format von <see cref="InternetAddressList"/>.
+/// <paramref name="FromName"/>: Anzeigename im Absender (Firma). <paramref name="SendAsAddress"/>: tatsächlich von dieser Adresse senden
+/// (Microsoft 365: aus diesem Postfach, SMTP: als From); leer = Postfach bzw. Absenderadresse des Kontos.
+/// </summary>
 public sealed record OutgoingMail(
-    string To, string? Cc, string? Bcc, string Subject, string Text, string? Html, string? ReplyTo, IReadOnlyList<OutgoingAttachment> Attachments)
+    string To, string? Cc, string? Bcc, string Subject, string Text, string? Html, string? ReplyTo, IReadOnlyList<OutgoingAttachment> Attachments,
+    string? FromName = null, string? SendAsAddress = null)
 {
     public static InternetAddressList Parse(string? list) =>
         string.IsNullOrWhiteSpace(list) ? [] : InternetAddressList.Parse(list);
 
-    public MimeMessage ToMime(MailboxAddress from, string? accountReplyTo)
+    public MimeMessage ToMime(string accountAddress)
     {
         var message = new MimeMessage();
-        message.From.Add(from);
+        message.From.Add(new MailboxAddress(MailDispatcher.Clean(FromName), SendAsAddress ?? accountAddress));
         message.To.AddRange(Parse(To));
         message.Cc.AddRange(Parse(Cc));
         message.Bcc.AddRange(Parse(Bcc));
-        var replyTo = ReplyTo ?? accountReplyTo;
-        if (replyTo is not null)
+        if (!string.IsNullOrWhiteSpace(ReplyTo))
         {
-            message.ReplyTo.Add(MailboxAddress.Parse(replyTo));
+            message.ReplyTo.Add(MailboxAddress.Parse(ReplyTo));
         }
 
         // Betreff aus Vorlagen mit Benutzereingaben: keine Zeilenumbrüche (keine Kopfzeilen-Injektion).
@@ -56,9 +60,12 @@ public sealed record OutgoingMail(
 }
 
 /// <summary>Fehler beim Versand mit verständlicher Ursache; <see cref="Permanent"/> = Wiederholen ist zwecklos.</summary>
-public sealed class MailSendException(string message, bool permanent) : Exception(message)
+public sealed class MailSendException(string message, bool permanent, bool sendAsProblem = false) : Exception(message)
 {
     public bool Permanent { get; } = permanent;
+
+    /// <summary>Postfach verweigert oder nicht gefunden: bei „Senden als“ fehlt die Berechtigung für die gewählte Adresse.</summary>
+    public bool SendAsProblem { get; } = sendAsProblem;
 }
 
 /// <summary>Adressen von Microsoft 365 (<c>EstrichOne:Mail:Graph</c>; Tests zeigen auf einen nachgebildeten Server).</summary>
@@ -114,18 +121,33 @@ public sealed class GraphMailSender(IHttpClientFactory http, IDataProtectionProv
     public async Task SendAsync(MailAccount account, OutgoingMail mail, CancellationToken cancellationToken)
     {
         var token = await TokenAsync(account, cancellationToken);
-        var mailbox = Uri.EscapeDataString(account.GraphMailbox!);
+        var sendAs = mail.SendAsAddress is { } other && !string.Equals(other, account.GraphMailbox, StringComparison.OrdinalIgnoreCase) ? other : null;
+        try
+        {
+            await SendCoreAsync(account, mail, token, sendAs ?? account.GraphMailbox!, cancellationToken);
+        }
+        catch (MailSendException exception) when (sendAs is not null && exception.SendAsProblem)
+        {
+            throw new MailSendException($"Senden als {sendAs} ist bei Microsoft 365 nicht berechtigt. Die App-Registrierung braucht Zugriff auf dieses "
+                + "Postfach (Mail.Send und Zugriffsrichtlinie bzw. RBAC für Anwendungen). Alternativ die Adresse unter System, E-Mail nur als Antwortadresse verwenden.",
+                true);
+        }
+    }
+
+    private async Task SendCoreAsync(MailAccount account, OutgoingMail mail, string token, string sender, CancellationToken cancellationToken)
+    {
+        var mailbox = Uri.EscapeDataString(sender);
         var total = mail.Attachments.Sum(a => (long)a.Content.Length) * 4 / 3;
         if (total <= Options.DirectLimitBytes)
         {
-            var message = Message(mail, mail.Attachments);
+            var message = Message(mail, mail.Attachments, sender);
             var body = new JsonObject { ["message"] = message, ["saveToSentItems"] = account.GraphSaveToSentItems };
             await CallAsync(HttpMethod.Post, token, $"users/{mailbox}/sendMail", body, cancellationToken);
             return;
         }
 
         // Große Anhänge: Entwurf anlegen, Anhänge einzeln bzw. in Teilen hochladen, dann senden.
-        var draft = await CallAsync(HttpMethod.Post, token, $"users/{mailbox}/messages", Message(mail, []), cancellationToken);
+        var draft = await CallAsync(HttpMethod.Post, token, $"users/{mailbox}/messages", Message(mail, [], sender), cancellationToken);
         var id = Str(draft?["id"]) ?? throw new MailSendException("Microsoft 365 hat keinen Entwurf angelegt.", false);
         var messagePath = $"users/{mailbox}/messages/{Uri.EscapeDataString(id)}";
         foreach (var attachment in mail.Attachments)
@@ -172,10 +194,16 @@ public sealed class GraphMailSender(IHttpClientFactory http, IDataProtectionProv
             true, granted, roles);
     }
 
-    private static JsonObject Message(OutgoingMail mail, IReadOnlyList<OutgoingAttachment> attachments)
+    private static JsonObject Message(OutgoingMail mail, IReadOnlyList<OutgoingAttachment> attachments, string sender)
     {
+        var name = MailDispatcher.Clean(mail.FromName);
         var message = new JsonObject
         {
+            // Anzeigename der Firma; Exchange Online kann ihn durch den Anzeigenamen des Postfachs ersetzen (siehe Handbuch).
+            ["from"] = new JsonObject
+            {
+                ["emailAddress"] = name.Length == 0 ? new JsonObject { ["address"] = sender } : new JsonObject { ["address"] = sender, ["name"] = name },
+            },
             ["subject"] = mail.Subject.ReplaceLineEndings(" "),
             ["body"] = mail.Html is { } html
                 ? new JsonObject { ["contentType"] = "HTML", ["content"] = html }
@@ -413,12 +441,13 @@ public sealed class GraphMailSender(IHttpClientFactory http, IDataProtectionProv
 
     internal static MailSendException Describe(int status, string? code, string? message) => status switch
     {
+        403 when code is "ErrorSendAsDenied" => new MailSendException("Microsoft 365 verweigert das Senden als diese Adresse (ErrorSendAsDenied).", true, true),
         401 => new MailSendException("Microsoft 365 hat die Anmeldung abgelehnt. Bitte Anwendungs-ID, Clientschlüssel bzw. Zertifikat prüfen.", true),
         403 when code == "ErrorAccessDenied" || (message?.Contains("policy", StringComparison.OrdinalIgnoreCase) ?? false) =>
             new MailSendException("Zugriff auf das Postfach verweigert. Bitte die Anwendungsberechtigung „Mail.Send“ mit Administratorzustimmung "
-                + "und die Zugriffsrichtlinie (Application Access Policy bzw. RBAC für Anwendungen) für dieses Postfach prüfen.", true),
-        403 => new MailSendException("Microsoft 365 verweigert den Versand (fehlende Berechtigung „Mail.Send“).", true),
-        404 => new MailSendException("Postfach bei Microsoft 365 nicht gefunden. Bitte die Adresse des Sammelpostfachs prüfen (muss in Exchange Online liegen).", true),
+                + "und die Zugriffsrichtlinie (Application Access Policy bzw. RBAC für Anwendungen) für dieses Postfach prüfen.", true, true),
+        403 => new MailSendException("Microsoft 365 verweigert den Versand (fehlende Berechtigung „Mail.Send“).", true, true),
+        404 => new MailSendException("Postfach bei Microsoft 365 nicht gefunden. Bitte die Adresse des Sammelpostfachs prüfen (muss in Exchange Online liegen).", true, true),
         400 when code is "ErrorInvalidRecipients" or "ErrorInvalidSmtpAddress" =>
             new MailSendException("Microsoft 365 lehnt einen Empfänger ab (ungültige Adresse).", true),
         400 when code is "ErrorMessageSizeExceeded" => new MailSendException("Die Mail ist für Exchange Online zu groß.", true),

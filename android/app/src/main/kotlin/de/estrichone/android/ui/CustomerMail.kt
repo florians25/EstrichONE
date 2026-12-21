@@ -110,6 +110,24 @@ fun CustomerMailContent(bauakteId: String, attachment: String?, onDone: () -> Un
             loaded == null || current == null -> SkeletonRows(4)
             else -> {
                 sendError?.let { Text(it, color = tones.danger, modifier = Modifier.testTag("customerMailError")) }
+                val from = current.sender(loaded)
+                if (loaded.senders.size > 1) {
+                    // „Senden als“: nur Adressen, die die Verwaltung freigegeben hat; Anzeigename ist immer der Betrieb.
+                    var openFrom by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(openFrom, { openFrom = it }) {
+                        OutlinedTextField(from?.label ?: "", {}, readOnly = true, label = { Text("Senden als") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(openFrom) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable).testTag("customerMailSender"))
+                        ExposedDropdownMenu(openFrom, { openFrom = false }) {
+                            loaded.senders.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.label) }, onClick = { openFrom = false; draft = current.copy(senderAddress = option.address) })
+                            }
+                        }
+                    }
+                } else if (from != null) {
+                    Secondary("Absender: ${from.label}")
+                }
+                from?.let { Secondary("Antworten gehen an: ${it.replyTo.ifBlank { it.address }}") }
                 GroupLabel("Empfänger")
                 SectionCard {
                     loaded.recipients.forEachIndexed { index, recipient ->
@@ -183,8 +201,7 @@ fun CustomerMailContent(bauakteId: String, attachment: String?, onDone: () -> Un
                         Switch(current.copyToMe, { draft = current.copy(copyToMe = it) })
                     }
                 }
-                Secondary(listOfNotNull(loaded.senderAddress?.let { "Absender: $it." },
-                    "Die Signatur wird beim Senden angefügt. Die E-Mail erscheint im Verlauf der Bauakte.").joinToString(" "))
+                Secondary("Die Signatur wird beim Senden angefügt. Die E-Mail erscheint im Verlauf der Bauakte.")
 
                 val problem = current.problem(loaded.recipients)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

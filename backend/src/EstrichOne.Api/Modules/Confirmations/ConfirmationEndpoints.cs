@@ -43,7 +43,8 @@ public sealed record ConfirmationEventDto(DateTimeOffset At, string Kind, string
 /// <param name="Source">Herkunft, z. B. „Kunde“, „Ansprechpartner“ oder die Rolle des Beteiligten.</param>
 public sealed record ConfirmationRecipientSuggestion(string Email, string? Name, string Source);
 
-public sealed record ConfirmationSettingsDto(bool RequireCode, int ValidityDays, bool AttachDocument, bool MailConfigured);
+/// <param name="Sender">Fester Absender der Anfragen (Firma und Postfach des Kontos); „Senden als“ ist hier gesperrt.</param>
+public sealed record ConfirmationSettingsDto(bool RequireCode, int ValidityDays, bool AttachDocument, bool MailConfigured, string? Sender = null);
 
 public sealed record UpdateConfirmationSettingsRequest(bool RequireCode, [property: Range(1, 90)] int ValidityDays, bool AttachDocument);
 
@@ -297,7 +298,7 @@ internal static class ConfirmationEndpoints
     {
         var settings = await service.SettingsAsync(cancellationToken);
         return TypedResults.Ok(new ConfirmationSettingsDto(settings.RequireCode, settings.ValidityDays, settings.AttachDocument,
-            await mail.IsConfiguredAsync(cancellationToken)));
+            await mail.IsConfiguredAsync(cancellationToken), await SenderAsync(mail, cancellationToken)));
     }
 
     private static async Task<Ok<ConfirmationSettingsDto>> UpdateSettingsAsync(UpdateConfirmationSettingsRequest request, ConfirmationService service,
@@ -305,8 +306,14 @@ internal static class ConfirmationEndpoints
     {
         var settings = await service.UpdateSettingsAsync(request.RequireCode, request.ValidityDays, request.AttachDocument, user.UserId, cancellationToken);
         return TypedResults.Ok(new ConfirmationSettingsDto(settings.RequireCode, settings.ValidityDays, settings.AttachDocument,
-            await mail.IsConfiguredAsync(cancellationToken)));
+            await mail.IsConfiguredAsync(cancellationToken), await SenderAsync(mail, cancellationToken)));
     }
+
+    /// <summary>Absender der Anfragen: immer das Postfach des Kontos mit dem Firmennamen.</summary>
+    private static async Task<string?> SenderAsync(IMailService mail, CancellationToken cancellationToken) =>
+        (await mail.SendersAsync(null, cancellationToken)).FirstOrDefault(o => o.Kind == "account") is { } account
+            ? $"{account.Name} <{account.Address}>".Trim()
+            : null;
 
     private static ProblemHttpResult NotFound() => Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Die Anfrage gibt es nicht oder sie ist nicht sichtbar.");
 

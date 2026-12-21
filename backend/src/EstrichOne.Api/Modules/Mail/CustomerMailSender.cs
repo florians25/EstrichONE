@@ -15,7 +15,7 @@ namespace EstrichOne.Api.Modules.Mail;
 /// </summary>
 internal sealed partial class CustomerMailSender(
     EstrichOneDbContext db, MailSignatureRenderer signatures, TimeProvider clock, MailSignal signal, IAuditLog audit, ICurrentUser currentUser,
-    ILogger<CustomerMailSender> logger) : ICustomerMailSender
+    MailSenderResolver senders, ILogger<CustomerMailSender> logger) : ICustomerMailSender
 {
     public const int MaxRecipients = 20;
     public const long MaxAttachmentBytes = 20 * 1024 * 1024;
@@ -72,6 +72,16 @@ internal sealed partial class CustomerMailSender(
         }
 
         var sender = message.SenderUserId ?? (automatic ? null : CurrentUserId());
+
+        // Sign and Confirm: Absender fest (Postfach des Kontos, Anzeigename Firma, keine abweichende Antwortadresse).
+        var locked = message.Category == CustomerMailCategories.Confirmation;
+        var (from, problem) = await senders.ResolveAsync(account, message.SenderAddress, sender, locked,
+            string.IsNullOrWhiteSpace(message.ReplyTo) ? null : message.ReplyTo.Trim(), cancellationToken);
+        if (from is null)
+        {
+            return new CustomerMailResult(CustomerMailOutcome.Invalid, null, problem);
+        }
+
         var signature = message.AppendSignature ? await signatures.RenderAsync(account, sender, inlineLogo: true, cancellationToken) : null;
         var text = signature is null ? message.TextBody.TrimEnd() : $"{message.TextBody.TrimEnd()}\n\n-- \n{signature.Text}";
         var bodyHtml = message.HtmlBody ?? CustomerMailHtml.FromText(message.TextBody.TrimEnd());
@@ -88,10 +98,11 @@ internal sealed partial class CustomerMailSender(
         var entry = MailLogEntry.QueueCustomer(to,
             message.Cc is { Count: > 0 } cc ? MailDispatcher.Format(cc.Select(r => (r.Address, r.Name))) : null,
             message.Bcc is { Count: > 0 } bcc ? MailDispatcher.Format(bcc.Select(r => (r.Address, r.Name))) : null,
-            subject, text, html, string.IsNullOrWhiteSpace(message.ReplyTo) ? null : message.ReplyTo.Trim(), message.Category, message.BauakteId,
+            subject, text, html, from.ReplyTo, message.Category, message.BauakteId,
             message.ContactId, sender, automatic ? message.AutomaticType : null,
             attachments.Count == 0 ? null : JsonSerializer.Serialize(attachments), names.Count == 0 ? null : Limit(string.Join(", ", names), 1000),
             clock.GetUtcNow());
+        entry.UseSender(from);
         db.Add(entry);
         RecordHistory(entry, sender, "bauakte.mail_queued");
         await db.SaveChangesAsync(cancellationToken);

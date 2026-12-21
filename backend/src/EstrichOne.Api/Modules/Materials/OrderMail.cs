@@ -54,10 +54,13 @@ internal sealed class OrderMail(EstrichOneDbContext db, IMailService mail, ICurr
             ["telefon"] = sender?.Phone is { } phone ? $"Telefon {phone}" : null,
         };
         var (subject, body) = await mail.RenderAsync(MailTemplateKeys.MaterialOrder, values, cancellationToken);
-        return new OrderMailDraft(supplier.Email, subject, body.TrimEnd(), FileName(order, supplier.Name), await mail.IsConfiguredAsync(cancellationToken));
+        return new OrderMailDraft(supplier.Email, subject, body.TrimEnd(), FileName(order, supplier.Name), await mail.IsConfiguredAsync(cancellationToken),
+            await mail.SendersAsync(currentUser.UserId, cancellationToken));
     }
 
-    public Task<Guid?> QueueAsync(MaterialOrder order, string to, string subject, string body, string fileName, byte[] pdf, CancellationToken cancellationToken) =>
+    /// <param name="senderAddress">„Senden als“ (nur erlaubte Absender, sonst <see cref="ArgumentException"/>); leer = Standard-Absender.</param>
+    public Task<Guid?> QueueAsync(MaterialOrder order, string to, string subject, string body, string fileName, byte[] pdf, string? senderAddress,
+        CancellationToken cancellationToken) =>
         mail.QueueAsync(new MailRequest(to, subject, body, MailTemplateKeys.MaterialOrder, $"material-order:{order.Id}",
-            [new MailAttachment(fileName, "application/pdf", pdf)]), cancellationToken);
+            [new MailAttachment(fileName, "application/pdf", pdf)], senderAddress, currentUser.UserId), cancellationToken);
 }

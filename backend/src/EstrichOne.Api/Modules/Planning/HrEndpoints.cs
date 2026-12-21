@@ -715,7 +715,8 @@ internal static class HrEndpoints
 
     private static async Task<Results<Ok<AbsenceRequestView>, ProblemHttpResult>> DecideAsync(
         Guid id, DecideAbsenceRequest request, EstrichOneDbContext db, HrService hr, ICurrentUser currentUser, IAuditLog audit,
-        IMailService mail, IOptions<EstrichOneOptions> options, TimeProvider clock, INotifier notifier, CancellationToken cancellationToken)
+        IMailService mail, IOptions<EstrichOneOptions> options, TimeProvider clock, INotifier notifier, ICompanyProfiles companies,
+        CancellationToken cancellationToken)
     {
         var item = await db.Set<AbsenceRequest>().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (item is null)
@@ -781,7 +782,8 @@ internal static class HrEndpoints
                 $"{noun} {(request.Approve ? "genehmigt" : "abgelehnt")}: {range}",
                 $"Guten Tag {user.DisplayName},\n\nIhr {noun} ({type?.Name ?? "Abwesenheit"}) für den Zeitraum {range} wurde {(request.Approve ? "genehmigt" : "abgelehnt")}."
                 + (string.IsNullOrWhiteSpace(request.Comment) ? string.Empty : $"\n\nKommentar: {request.Comment}")
-                + (link.Length > 0 ? $"\n\nÜbersicht: {link}" : string.Empty) + "\n\nMit freundlichen Grüßen\nEstrichONE\n",
+                + (link.Length > 0 ? $"\n\nÜbersicht: {link}" : string.Empty) + "\n\nMit freundlichen Grüßen\n"
+                + (await companies.GetNameAsync(cancellationToken) ?? string.Empty) + "\n",
                 "hr.absence_decided", $"absence_request:{item.Id}"), cancellationToken);
         }
 

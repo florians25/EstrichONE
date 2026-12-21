@@ -49,9 +49,12 @@
 								<Text text="Wird verschlüsselt gespeichert und nie wieder angezeigt." class="sapUiTinyMarginTop"/>
 							</VBox>
 							<Label text="Absenderadresse" labelFor="mlFrom" required="true" visible="{= ${view>/s/transport} === 'smtp' }"/>
-							<Input id="mlFrom" value="{view>/s/fromAddress}" type="Email" placeholder="buero@firma.de" maxLength="254" visible="{= ${view>/s/transport} === 'smtp' }"/>
-							<Label text="Absendername" labelFor="mlFromName" visible="{= ${view>/s/transport} === 'smtp' }"/>
-							<Input id="mlFromName" value="{view>/s/fromName}" placeholder="Estrichbau Muster GmbH" maxLength="200" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Input id="mlFrom" value="{view>/s/fromAddress}" type="Email" placeholder="buero@ihre-firma.example" maxLength="254" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Label text="Absendername" labelFor="mlFromName"/>
+							<VBox>
+								<Input id="mlFromName" value="{view>/s/fromName}" placeholder="{= ${view>/senders/companyName} || 'Firmenname aus den Firmendaten' }" maxLength="200"/>
+								<Text text="Leer lassen: Es erscheint der Firmenname aus den Firmendaten. Der Produktname ist als Absendername nicht möglich. Weitere Absender und „Senden als“ unter „Absender“." class="eoMuted sapUiTinyMarginTop"/>
+							</VBox>
 							<!-- Microsoft 365 -->
 							<Label text="" visible="{= ${view>/s/transport} === 'graph' }"/>
 							<Text text="Versand über Microsoft Graph aus einem Sammelpostfach mit einer App-Registrierung in Entra ID (Anwendungsberechtigung Mail.Send mit Administratorzustimmung). Beschränken Sie die App mit einer Zugriffsrichtlinie auf dieses Postfach. Die Schritte stehen im Handbuch unter Administration, E-Mail, „Microsoft 365 / Exchange Online einrichten“."
@@ -87,14 +90,82 @@
 								<Button id="mlConnTest" text="Verbindung testen" icon="sap-icon://connected" press=".onTestConnection"/>
 							</HBox>
 							<core:Title text="Antworten"/>
-							<Label text="Antworten an" labelFor="mlReply"/><Input id="mlReply" value="{view>/s/replyTo}" type="Email" placeholder="optional" maxLength="254"/>
+							<Label text="Standard-Antwortadresse" labelFor="mlReply"/>
+							<VBox>
+								<Input id="mlReply" value="{view>/s/replyTo}" type="Email" placeholder="z. B. info@ihre-firma.example" maxLength="254"/>
+								<Text text="Antworten der Kunden gehen an diese Adresse statt an das technische Postfach. Ausnahme: Bestätigungsanfragen (Sign and Confirm)." class="eoMuted sapUiTinyMarginTop"/>
+							</VBox>
 							<core:Title text="Testmail"/>
 							<Label text="Empfänger" labelFor="mlTestTo"/>
 							<HBox wrap="Wrap" class="eoEntryRow">
-								<Input id="mlTestTo" value="{view>/testTo}" type="Email" placeholder="ihre@adresse.de" width="20rem"/>
+								<Input id="mlTestTo" value="{view>/testTo}" type="Email" placeholder="name@ihre-firma.example" width="20rem"/>
 								<Button id="mlTest" text="Testmail senden" icon="sap-icon://email" press=".onTest"/>
 							</HBox>
 						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="senders" text="Absender">
+						<VBox class="sapUiSmallMargin" width="100%" busy="{view>/busy}">
+							<MessageStrip id="mlSenderInfo" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
+								text="Als Absendername erscheint immer der Betrieb, zum Beispiel „{view>/senders/namePreview}“. Technisch gesendet wird über {view>/senders/accountAddress}. Antworten gehen an die gewählte Adresse bzw. an die Standard-Antwortadresse, nicht an das technische Postfach."/>
+							<MessageStrip type="Warning" showIcon="true" class="sapUiSmallMarginBottom" visible="{= ${view>/senders/transport} === 'graph' }"
+								text="Microsoft 365: Für „Senden als“ braucht die App-Registrierung Zugriff auf das jeweilige Postfach (Mail.Send und Zugriffsrichtlinie). Exchange Online zeigt als Namen den Anzeigenamen des Postfachs; tragen Sie dort den Firmennamen ein."/>
+							<form:SimpleForm id="mlSenderForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" width="52rem">
+								<Label text="Anzeigename" labelFor="mlNameMode"/>
+								<SegmentedButton id="mlNameMode" selectedKey="{view>/senders/senderNameMode}">
+									<items>
+										<SegmentedButtonItem key="company" text="Firmenname"/>
+										<SegmentedButtonItem key="userAndCompany" text="Benutzer und Firma"/>
+									</items>
+								</SegmentedButton>
+								<Label text="Standard-Absender" labelFor="mlDefaultSender"/>
+								<Select id="mlDefaultSender" selectedKey="{view>/senders/defaultKey}" items="{view>/senderChoices}" width="100%">
+									<core:Item key="{view>key}" text="{view>text}"/>
+								</Select>
+								<Label text="Eigene Adresse erlauben" labelFor="mlOwnAddress"/>
+								<VBox>
+									<Switch id="mlOwnAddress" state="{view>/senders/allowOwnAddress}" customTextOn=" " customTextOff=" "/>
+									<Text text="Benutzer können ihre Adresse aus dem Benutzerkonto wählen; Antworten gehen dann an sie persönlich. Gesendet wird über das technische Postfach." class="eoMuted"/>
+								</VBox>
+							</form:SimpleForm>
+							<Table id="mlSenders" items="{view>/senders/addresses}" noDataText="Noch keine weiteren Absender. Ohne Eintrag wird nur über das Postfach des Kontos gesendet." class="sapUiSmallMarginTop">
+								<headerToolbar>
+									<OverflowToolbar>
+										<Title text="Erlaubte Absenderadressen" level="H3"/>
+										<ToolbarSpacer/>
+										<Button id="mlSenderAdd" text="Adresse hinzufügen" icon="sap-icon://add" press=".onAddSender"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<columns>
+									<Column width="16rem"><Text text="Adresse"/></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Anzeigename (leer = Firma)"/></Column>
+									<Column width="15rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Versand"/></Column>
+									<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Letzter Test"/></Column>
+									<Column width="6rem" hAlign="End"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<Input value="{view>address}" type="Email" placeholder="buero@ihre-firma.example" maxLength="254" change=".onSenderChanged"/>
+										<Input value="{view>displayName}" placeholder="{view>/senders/companyName}" maxLength="200"/>
+										<Select selectedKey="{= ${view>sendAs} ? 'sendAs' : 'replyTo' }" change=".onSenderMode" width="100%">
+											<core:Item key="replyTo" text="Nur als Antwortadresse"/>
+											<core:Item key="sendAs" text="Senden als (eigenes Postfach)"/>
+										</Select>
+										<ObjectStatus text="{view>testText}" state="{view>testState}"/>
+										<HBox justifyContent="End">
+											<Button icon="sap-icon://email" tooltip="Testmail mit diesem Absender" type="Transparent" press=".onTestSender"/>
+											<Button icon="sap-icon://delete" tooltip="Entfernen" type="Transparent" press=".onRemoveSender"/>
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+							<Text text="„Nur als Antwortadresse“: Die Mail kommt aus dem technischen Postfach mit dem Firmennamen, Antworten gehen an diese Adresse. Funktioniert ohne weitere Einrichtung. „Senden als“: Die Mail kommt tatsächlich von dieser Adresse; das muss beim Mailanbieter bzw. in Microsoft 365 erlaubt sein. Mit dem Brief-Symbol prüfen Sie es."
+								class="eoMuted sapUiSmallMarginTop"/>
+							<HBox wrap="Wrap" class="eoEntryRow sapUiSmallMarginTop" alignItems="Center">
+								<Label text="Testempfänger" labelFor="mlSenderTestTo" class="sapUiTinyMarginEnd"/>
+								<Input id="mlSenderTestTo" value="{view>/testTo}" type="Email" placeholder="name@ihre-firma.example" width="20rem"/>
+								<Button id="mlSendersSave" text="Absender speichern" icon="sap-icon://save" type="Emphasized" press=".onSaveSenders"/>
+							</HBox>
+						</VBox>
 					</IconTabFilter>
 					<IconTabFilter key="automatic" text="Automatische E-Mails">
 						<VBox class="sapUiSmallMargin" width="52rem">

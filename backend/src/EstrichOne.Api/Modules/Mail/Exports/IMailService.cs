@@ -3,10 +3,20 @@ namespace EstrichOne.Api.Modules.Mail.Exports;
 /// <summary>Anhang einer E-Mail (z. B. Benutzerbrief als PDF).</summary>
 public sealed record MailAttachment(string FileName, string ContentType, byte[] Content);
 
-/// <summary>Freie E-Mail. <paramref name="Category"/> und <paramref name="RelatedEntity"/> erscheinen im Versandprotokoll.</summary>
+/// <summary>
+/// Freie E-Mail. <paramref name="Category"/> und <paramref name="RelatedEntity"/> erscheinen im Versandprotokoll.
+/// <paramref name="SenderAddress"/>: „Senden als“ (nur erlaubte Absender, sonst <see cref="ArgumentException"/>); leer = Standard-Absender.
+/// <paramref name="SenderUserId"/>: auslösender Benutzer (Anzeigename „Benutzer, Firma“, eigene Adresse).
+/// </summary>
 public sealed record MailRequest(
     string To, string Subject, string TextBody, string? Category = null, string? RelatedEntity = null,
-    IReadOnlyList<MailAttachment>? Attachments = null);
+    IReadOnlyList<MailAttachment>? Attachments = null, string? SenderAddress = null, Guid? SenderUserId = null);
+
+/// <summary>Auswahl im Feld „Senden als“; <paramref name="Name"/> ist der Anzeigename im Absender (immer der Betrieb).</summary>
+/// <param name="Kind"><c>account</c> (Postfach des Kontos), <c>list</c> (erlaubte Adresse) oder <c>own</c> (eigene Adresse des Benutzers).</param>
+/// <param name="SendAs">Die Mail kommt tatsächlich von <paramref name="Address"/>; sonst aus dem Postfach des Kontos mit Antwortadresse.</param>
+/// <param name="ReplyTo">Wohin Antworten gehen.</param>
+public sealed record MailSenderOption(string Address, string Name, string Kind, bool SendAs, string ReplyTo, bool IsDefault);
 
 /// <summary>
 /// E-Mail-Versand für alle Module (SMTP-Konto in Einstellungen → E-Mail). Versand im Hintergrund mit Wiederholung;
@@ -29,6 +39,9 @@ public interface IMailService
 
     /// <summary>Betreff und Text einer Vorlage mit ersetzten Platzhaltern (z. B. zur Vorbelegung eines Mailformulars).</summary>
     Task<(string Subject, string Body)> RenderAsync(string templateKey, IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken);
+
+    /// <summary>Auswahl „Senden als“ für einen Benutzer (leer ohne eingerichtetes Konto); Standard-Absender mit <c>IsDefault</c>.</summary>
+    Task<IReadOnlyList<MailSenderOption>> SendersAsync(Guid? userId, CancellationToken cancellationToken);
 }
 
 /// <summary>Vorlagen, die andere Module verwenden. Texte sind in Einstellungen → E-Mail → Vorlagen anpassbar.</summary>

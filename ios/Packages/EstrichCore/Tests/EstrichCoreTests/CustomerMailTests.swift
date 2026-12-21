@@ -18,7 +18,23 @@ struct CustomerMailTests {
             CustomerMailTemplate(key: "customer.message", name: "Nachricht", subject: "EFH Muster", body: "Sehr geehrte Frau Muster,"),
             CustomerMailTemplate(key: "customer.documents", name: "Unterlagen", subject: "Unterlagen EFH Muster", body: "anbei {{dokumente}}"),
         ],
-        defaultTemplateKey: "customer.message", userEmail: "bauleitung@firma.example")
+        defaultTemplateKey: "customer.message", userEmail: "bauleitung@firma.example",
+        senders: [
+            MailSenderOption(address: "technik@firma.example", name: "Estrichbau Muster GmbH", kind: "account", sendAs: true, replyTo: "info@firma.example"),
+            MailSenderOption(address: "buero@firma.example", name: "Estrichbau Muster GmbH", replyTo: "buero@firma.example", isDefault: true),
+        ],
+        defaultSender: "buero@firma.example")
+
+    @Test("Senden als: Standard-Absender vorgewählt, Antwortadresse sichtbar, Auswahl geht mit in die Anfrage")
+    func sender() throws {
+        var draft = CustomerMailDraft(compose: compose)
+        #expect(draft.senderAddress == "buero@firma.example")
+        #expect(draft.sender(in: compose)?.replyTo == "buero@firma.example")
+        #expect(draft.sender(in: compose)?.label == "Estrichbau Muster GmbH <buero@firma.example>")
+        draft.senderAddress = "technik@firma.example"
+        let request = draft.request(options: compose.recipients, attachmentOrder: compose.attachments)
+        #expect(request.senderAddress == "technik@firma.example")
+    }
 
     @Test("Vorauswahl: Kunde gewählt, Standardvorlage; mit Dokument Vorlage „Unterlagen“ und Anhang")
     func preselection() {

@@ -904,6 +904,8 @@ export interface OrderMailDraft {
   body: string;
   fileName: string;
   mailConfigured: boolean;
+  /** Auswahl „Senden als“ (Anzeigename immer der Betrieb). */
+  senders?: import("./infraModels").MailSenderOption[] | null;
 }
 
 export interface SendOrderResponse {

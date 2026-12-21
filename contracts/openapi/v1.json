@@ -37216,6 +37216,110 @@
         ]
       }
     },
+    "/api/v1/mail/senders": {
+      "get": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Erlaubte Absenderadressen („Senden als“), Standard-Absender und Anzeigename",
+        "operationId": "GetMailSenders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSendersDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "E-Mail"
+        ],
+        "operationId": "UpdateMailSenders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMailSendersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSendersDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/senders/test": {
+      "post": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Testmail sofort mit diesem Absender senden; zeigt, ob „Senden als“ berechtigt ist",
+        "operationId": "TestMailSender",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenderTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestMailResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/mail/log": {
       "get": {
         "tags": [
@@ -47500,6 +47604,12 @@
           },
           "mailConfigured": {
             "type": "boolean"
+          },
+          "sender": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -49282,6 +49392,21 @@
           },
           "canEditOwnSignature": {
             "type": "boolean"
+          },
+          "senders": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MailSenderOption"
+            }
+          },
+          "defaultSender": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -58979,6 +59104,170 @@
           "none"
         ]
       },
+      "MailSenderAddressDto": {
+        "required": [
+          "id",
+          "address",
+          "displayName",
+          "sendAs",
+          "effectiveName",
+          "lastTestAt",
+          "lastTestOk",
+          "lastTestError"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sendAs": {
+            "type": "boolean"
+          },
+          "effectiveName": {
+            "type": "string"
+          },
+          "lastTestAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastTestOk": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "lastTestError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailSenderAddressInput": {
+        "required": [
+          "address",
+          "displayName",
+          "sendAs"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sendAs": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MailSenderNameMode": {
+        "enum": [
+          "company",
+          "userAndCompany"
+        ]
+      },
+      "MailSenderOption": {
+        "required": [
+          "address",
+          "name",
+          "kind",
+          "sendAs",
+          "replyTo",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sendAs": {
+            "type": "boolean"
+          },
+          "replyTo": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MailSendersDto": {
+        "required": [
+          "addresses",
+          "defaultSenderAddress",
+          "senderNameMode",
+          "allowOwnAddress",
+          "accountAddress",
+          "accountReplyTo",
+          "companyName",
+          "namePreview",
+          "transport"
+        ],
+        "type": "object",
+        "properties": {
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailSenderAddressDto"
+            }
+          },
+          "defaultSenderAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderNameMode": {
+            "$ref": "#/components/schemas/MailSenderNameMode"
+          },
+          "allowOwnAddress": {
+            "type": "boolean"
+          },
+          "accountAddress": {
+            "type": "string"
+          },
+          "accountReplyTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "namePreview": {
+            "type": "string"
+          },
+          "transport": {
+            "$ref": "#/components/schemas/MailTransport"
+          }
+        }
+      },
       "MailSettingsDto": {
         "required": [
           "configured",
@@ -62022,6 +62311,15 @@
           },
           "mailConfigured": {
             "type": "boolean"
+          },
+          "senders": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MailSenderOption"
+            }
           }
         }
       },
@@ -71168,6 +71466,37 @@
           "replyToMe": {
             "type": "boolean",
             "default": false
+          },
+          "senderAddress": {
+            "maxLength": 254,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bcc": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CustomerMailRecipientInput"
+            }
+          }
+        }
+      },
+      "SenderTestRequest": {
+        "required": [
+          "address",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
           }
         }
       },
@@ -71257,6 +71586,13 @@
           },
           "body": {
             "maxLength": 20000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderAddress": {
+            "maxLength": 254,
             "type": [
               "null",
               "string"
@@ -77292,6 +77628,37 @@
               "null",
               "boolean"
             ]
+          }
+        }
+      },
+      "UpdateMailSendersRequest": {
+        "required": [
+          "addresses",
+          "defaultSenderAddress"
+        ],
+        "type": "object",
+        "properties": {
+          "addresses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MailSenderAddressInput"
+            }
+          },
+          "defaultSenderAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderNameMode": {
+            "$ref": "#/components/schemas/MailSenderNameMode"
+          },
+          "allowOwnAddress": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

@@ -1323,6 +1323,25 @@ li[data-dot] { display: flex; align-items: center; }
 .eoOrderSend { gap: 1rem; }
 .eoOrderPdfPane { flex: 3 1 32rem; min-width: 0; }
 .eoOrderMailPane { flex: 2 1 20rem; min-width: 0; }
+
+/* Mailfenster (Per E-Mail senden, Bestellung): groß, Kopfzeilen wie im Mailprogramm, Text wächst mit, Anhänge rechts. */
+.eoMailLayout { gap: 1.5rem; }
+.eoMailMain { flex: 3 1 34rem; min-width: 0; }
+.eoMailSide { flex: 1 1 18rem; min-width: 0; padding-left: 1rem; border-left: 1px solid var(--sapGroup_TitleBorderColor, #d9d9d9); }
+.eoMailSide .sapMList { margin-top: 0.5rem; }
+.eoMailRow { margin-bottom: 0.5rem; gap: 0.25rem 0.75rem; }
+.eoMailLabel { flex: 0 0 7.5rem; padding-top: 0.625rem; }
+.eoMailField { flex: 1 1 22rem; min-width: 0; }
+.eoMailOptions { gap: 0.25rem 1.5rem; align-items: center; margin: 0 0 0.75rem 8.25rem; }
+.eoMailBody textarea { min-height: 38vh; font-size: 0.9375rem; line-height: 1.45; }
+@media (max-width: 759px) {
+	/* Mailfenster auf schmalen Fenstern in voller Breite (UI5 lässt beim Strecken auf dem Desktop einen Rand). */
+	.sapMDialog.sapMDialogStretched.eoMailDialog { left: 0 !important; width: 100vw !important; max-width: 100vw !important; border-radius: 0; }
+	.eoMailSide { padding-left: 0; border-left: none; }
+	.eoMailOptions { margin-left: 0; }
+	.eoMailLabel { flex-basis: 100%; padding-top: 0; }
+	.eoMailBody textarea { min-height: 45vh; }
+}
 .eoOrderPdf { width: 100%; height: calc(86vh - 9rem); min-height: 24rem; border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius); background: var(--sapBackgroundColor); }
 @media (max-width: 600px) { .eoOrderPdf { height: 60vh; } }
 .eoMaterialListDialog .eoOrderPdf { height: calc(86vh - 8rem); }

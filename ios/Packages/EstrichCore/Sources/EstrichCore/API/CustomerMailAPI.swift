@@ -52,6 +52,29 @@ public struct CustomerMailTemplate: Decodable, Sendable, Equatable, Hashable, Id
     }
 }
 
+/// Auswahl „Senden als“: `name` ist der Anzeigename im Absender (immer der Betrieb), `replyTo` die Adresse für Antworten.
+/// `kind`: `account` (Postfach des Kontos), `list` (Firmenadresse) oder `own` (eigene Adresse).
+public struct MailSenderOption: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let address: String
+    public let name: String
+    public let kind: String
+    public let sendAs: Bool
+    public let replyTo: String
+    public let isDefault: Bool
+
+    public var id: String { address }
+    public var label: String { name.isEmpty ? address : "\(name) <\(address)>" }
+
+    public init(address: String, name: String, kind: String = "list", sendAs: Bool = false, replyTo: String, isDefault: Bool = false) {
+        self.address = address
+        self.name = name
+        self.kind = kind
+        self.sendAs = sendAs
+        self.replyTo = replyTo
+        self.isDefault = isDefault
+    }
+}
+
 /// Antwort von `GET bauakten/{id}/mail/compose`: alles für das Blatt „Per E-Mail senden“.
 public struct CustomerMailCompose: Decodable, Sendable, Equatable {
     /// Versand möglich; sonst erklärt `hint`, was fehlt (E-Mail-Konto in der Verwaltung einrichten).
@@ -65,10 +88,13 @@ public struct CustomerMailCompose: Decodable, Sendable, Equatable {
     public let defaultTemplateKey: String
     /// Adresse des angemeldeten Benutzers für „Kopie an mich“.
     public let userEmail: String?
+    /// Erlaubte Absender („Senden als“); nur diese nimmt der Server an.
+    public let senders: [MailSenderOption]?
+    public let defaultSender: String?
 
     public init(configured: Bool, transport: String? = nil, senderAddress: String? = nil, hint: String? = nil,
                 recipients: [CustomerMailRecipientOption], attachments: [CustomerMailAttachmentOption], templates: [CustomerMailTemplate],
-                defaultTemplateKey: String, userEmail: String? = nil) {
+                defaultTemplateKey: String, userEmail: String? = nil, senders: [MailSenderOption]? = nil, defaultSender: String? = nil) {
         self.configured = configured
         self.transport = transport
         self.senderAddress = senderAddress
@@ -78,6 +104,8 @@ public struct CustomerMailCompose: Decodable, Sendable, Equatable {
         self.templates = templates
         self.defaultTemplateKey = defaultTemplateKey
         self.userEmail = userEmail
+        self.senders = senders
+        self.defaultSender = defaultSender
     }
 }
 
@@ -100,6 +128,8 @@ public struct CustomerMailSendRequest: Encodable, Sendable, Equatable {
     public let templateKey: String?
     public let copyToMe: Bool
     public let replyToMe: Bool
+    /// „Senden als“; leer = Standard-Absender.
+    public let senderAddress: String?
 }
 
 public struct CustomerMailSendResponse: Decodable, Sendable, Equatable {
@@ -123,6 +153,8 @@ public struct CustomerMailDraft: Equatable, Sendable {
     public var body: String
     public var attachments: Set<String>
     public var copyToMe = false
+    /// Gewählter Absender („Senden als“); leer = Standard-Absender.
+    public var senderAddress: String?
 
     public init(compose: CustomerMailCompose, attachment: String? = nil) {
         selected = Set(compose.recipients.filter(\.preselected).map(\.id))
@@ -135,6 +167,13 @@ public struct CustomerMailDraft: Equatable, Sendable {
         subject = template?.subject ?? ""
         body = template?.body ?? ""
         attachments = initial.map { [$0.key] } ?? []
+        senderAddress = compose.defaultSender ?? compose.senders?.first(where: \.isDefault)?.address
+    }
+
+    /// Gewählter Absender aus der Liste des Servers (für die Anzeige „Antworten an“).
+    public func sender(in compose: CustomerMailCompose) -> MailSenderOption? {
+        let list = compose.senders ?? []
+        return list.first { $0.address == senderAddress } ?? list.first(where: \.isDefault) ?? list.first
     }
 
     /// Vorlage übernehmen (Betreff und Text werden ersetzt).
@@ -186,7 +225,8 @@ public struct CustomerMailDraft: Equatable, Sendable {
             to: recipients(from: options),
             subject: subject.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces),
             body: body, attachments: attachmentOrder.map(\.key).filter { attachments.contains($0) },
-            templateKey: templateKey.isEmpty ? nil : templateKey, copyToMe: copyToMe, replyToMe: false)
+            templateKey: templateKey.isEmpty ? nil : templateKey, copyToMe: copyToMe, replyToMe: false,
+            senderAddress: senderAddress?.isEmpty == false ? senderAddress : nil)
     }
 }
 
