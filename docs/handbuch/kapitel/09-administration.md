@@ -113,7 +113,7 @@ darunter die Beschreibung und das Kürzel.
 | Büro | Kunden, Bauakten, Planung, Personal und Lexware Office mit Zuordnen und Übernehmen |
 | Kolonnenführer | Baustellenrechte, dazu Bauakten anlegen, Kollegen zuordnen, Erstbegehung und Akkordspalten, ohne Lexware Office |
 | Mitarbeiter Baustelle | Zugeteilte Bauakten dokumentieren, eigene Stunden, Tankbelege und Materialanforderungen, ohne Lexware Office |
-| Bauarbeiter | Nur eingeplante Bauakten lesen, Tagesberichte mit Fotos schreiben, Material anfordern (wie die Standardrolle Baustelle) |
+| Bauarbeiter | Nur eingeplante Bauakten lesen, Tagesberichte mit Fotos schreiben, Material anfordern, Chat nutzen (wie die Standardrolle Baustelle) |
 - Die Rolle **Administrator** hat immer alle Rechte.
 
 ### Bauarbeiter (Standardrolle „Baustelle“)
@@ -127,6 +127,7 @@ Die Standardrolle **Baustelle** ist für Bauarbeiter bewusst eng gefasst. Sie en
 | Dateien hochladen | `files.upload` | Fotos und Videos zum Tagesbericht und zur Bauakte |
 | Material anfordern | `materials.request` | Materialbedarf der Bauakte melden, ohne Preise |
 | Eigene Einsätze sehen | `planning.own` | Meine Einsätze und Tagesübersicht, nicht die Plantafeln anderer |
+| Chat nutzen | `chat.use` | Chat im Team und Chat der Baustelle (ohne Chat verwalten) |
 | Gerät selbst anmelden | `devices.self_enroll` | Eigenes Handy oder Tablet einrichten |
 
 Damit gilt für Bauarbeiter auf dem Server, im Web und in den Apps:
@@ -139,7 +140,7 @@ Damit gilt für Bauarbeiter auf dem Server, im Web und in den Apps:
   Preise im Materialkatalog, Lexware Office, Verkauf, Eingangsbelege und Personal. Im Kalender erscheinen nur die eigenen
   Einsätze.
 - **Sichtbar:** Übersicht und Tagesübersicht, die eingeplanten Bauakten mit Baustelle, Hinweisen und Zugang,
-  Baustellenbedingungen, Bemerkungen, Fotos und Videos, Bautagebuch, Räume und Material.
+  Baustellenbedingungen, Bemerkungen, Fotos und Videos, Bautagebuch, Räume und Material, dazu der Chat.
 
 Wer mehr braucht (z. B. Kolonnenführer), erhält eine eigene Rolle aus der Vorlage **Kolonnenführer** oder
 **Mitarbeiter Baustelle**. Die Rechte der Standardrolle lassen sich in der Matrix erweitern; ein Update setzt sie nicht
@@ -147,7 +148,8 @@ zurück.
 
 > **Umstellung:** Mit dieser Version erhält die Standardrolle **Baustelle** einmalig genau die Rechte oben. Alle anderen
 > Rollen, die bisher Bauakten sehen durften, bekommen automatisch **Alle Bauakten sehen** und **Dokumente sehen** und
-> verhalten sich wie bisher.
+> verhalten sich wie bisher. Ein späteres Update ergänzt bei der Rolle **Baustelle** einmalig **Chat nutzen**; andere
+> Änderungen an der Rolle bleiben erhalten.
 
 Wichtige Rechte im Überblick:
 

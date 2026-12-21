@@ -2,7 +2,7 @@ import EstrichCore
 import Testing
 
 struct BauakteRightsTests {
-    static let siteWorker: Set<String> = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll"]
+    static let siteWorker: Set<String> = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "chat.use", "devices.self_enroll"]
 
     @Test func siteWorker_writesDiaryAndPhotos_noMasterDataNotesWorkInspectionsDocuments() {
         let rights = BauakteRights(permissions: Self.siteWorker)

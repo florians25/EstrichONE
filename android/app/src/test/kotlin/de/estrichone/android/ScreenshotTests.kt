@@ -812,14 +812,14 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun problemMelden() = main("problem-melden", Tab.More, listOf(Route.Helpdesk, Route.ReportProblem))
 
-    /** Demonutzer als Bauarbeiter (Rolle „Baustelle“): ohne Bearbeiten, Status, Kunden und Chat. */
+    /** Demonutzer als Bauarbeiter (Rolle „Baustelle“): ohne Bearbeiten, Status und Kunden, mit Chat. */
     @Test
     fun bauakteBauarbeiter() = scene("bauakte-bauarbeiter", Tab.Bauakten, { model ->
         val session = model.session.value!!
         session.demo!!.siteWorker = true
         session.synchronizeNow()
         val deadline = System.currentTimeMillis() + 30_000
-        while ("notes.write" in session.permissions.value || session.chat.value?.isAvailable != false) {
+        while ("notes.write" in session.permissions.value || session.chat.value?.isAvailable != true) {
             ShadowLooper.idleMainLooper()
             Thread.sleep(50)
             check(System.currentTimeMillis() < deadline) { "Rechte des Bauarbeiters nicht geladen" }

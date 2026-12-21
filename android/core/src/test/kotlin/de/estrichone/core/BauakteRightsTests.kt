@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 
 @DisplayName("Rechte an der Bauakte: Bauarbeiter nur Tagesbericht, Fotos und Material")
 class BauakteRightsTests {
-    private val siteWorker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll")
+    private val siteWorker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "chat.use", "devices.self_enroll")
 
     @Test
     fun siteWorker_writesDiaryAndPhotos_noMasterDataNotesWorkInspectionsDocuments() {

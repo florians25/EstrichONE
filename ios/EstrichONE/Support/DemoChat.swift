@@ -280,9 +280,8 @@ final class DemoChat {
     var unreadTotal: Int { mine.reduce(0) { $0 + $1.unread } }
 
     func status() -> [String: Any] {
-        // Bauarbeiter (Demo-Rolle „Baustelle“) hat kein Recht „Chat nutzen“: wie der Server ohne chat.use.
-        let canUse = !DemoSwitches.shared.siteWorker
-        return ["enabled": true, "canUse": canUse, "canAdmin": canUse, "unreadCount": unreadTotal, "unreadConversations": mine.filter { $0.unread > 0 }.count,
+        // Bauarbeiter (Demo-Rolle „Baustelle“) nutzt den Chat, verwaltet ihn aber nicht (ohne chat.admin).
+        return ["enabled": true, "canUse": true, "canAdmin": !DemoSwitches.shared.siteWorker, "unreadCount": unreadTotal, "unreadConversations": mine.filter { $0.unread > 0 }.count,
          "retentionDays": 90, "showPreview": true, "editWindowMinutes": 15, "privacyNoticeVersion": 1]
     }
 

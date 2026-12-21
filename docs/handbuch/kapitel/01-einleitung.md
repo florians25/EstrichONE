@@ -34,7 +34,7 @@ Oberfläche aus; geprüft wird immer zusätzlich auf dem Server. Nach der Einric
 |---|---|
 | **Administrator** | Alle Rechte, auch Benutzer, Rollen, Einstellungen, Sicherung und Protokoll. Mindestens ein aktiver Benutzer muss diese Rolle haben. |
 | **Büro und Bauleitung** | Bauakten anlegen und bearbeiten, Kunden, Planung, Material, Freigaben, Personal |
-| **Baustelle** | Bauarbeiter: nur Bauakten, auf denen sie eingeplant sind, mit den Baustelleninformationen lesen; Tagesberichte mit Fotos schreiben und Material anfordern, vor allem in der App |
+| **Baustelle** | Bauarbeiter: nur Bauakten, auf denen sie eingeplant sind, mit den Baustelleninformationen lesen; Tagesberichte mit Fotos schreiben, Material anfordern und den Chat nutzen, vor allem in der App |
 | **IT-Administration** | Geräte, Helpdesk und technische Einstellungen ohne Zugriff auf alle Geschäftsdaten |
 
 Die Rollen lassen sich in der Rechtematrix anpassen und um eigene Rollen ergänzen (Abschnitt 9.2).

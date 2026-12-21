@@ -23,12 +23,12 @@ public sealed class ChatModule : IModule
 
 /// <summary>
 /// Einmalig: Einstellungszeile anlegen (Modul aus) und den Standardrollen die Chat-Rechte geben – auch in bestehenden
-/// Installationen („Büro und Bauleitung“: nutzen und verwalten). Die Rolle „Baustelle“ (Bauarbeiter) erhält den Chat nicht mehr
-/// ab Werk; der Betrieb kann ihn in der Verwaltung freigeben. Danach nie wieder verändert.
+/// Installationen („Büro und Bauleitung“: nutzen und verwalten, „Baustelle“ (Bauarbeiter): nutzen). Danach nie wieder verändert.
 /// </summary>
 internal sealed class ChatSetup(EstrichOneDbContext db, IRoleAssignments roles) : IDataInitializer
 {
     private static readonly Guid OfficeRoleId = Guid.Parse("01a00000-0000-7000-8000-000000000002");
+    private static readonly Guid SiteRoleId = Guid.Parse("01a00000-0000-7000-8000-000000000003");
 
     public int Order => 60;
 
@@ -42,6 +42,7 @@ internal sealed class ChatSetup(EstrichOneDbContext db, IRoleAssignments roles) 
 
         await roles.GrantAsync(OfficeRoleId, Permissions.ChatUse, cancellationToken);
         await roles.GrantAsync(OfficeRoleId, Permissions.ChatAdmin, cancellationToken);
+        await roles.GrantAsync(SiteRoleId, Permissions.ChatUse, cancellationToken);
         if (row is null)
         {
             row = new ChatSettingsRow();

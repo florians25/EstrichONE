@@ -726,7 +726,7 @@ bestätigt die App kurz, z. B. „Foto gespeichert“.
 Mit der Standardrolle **Baustelle** sehen Sie nur die Bauakten, auf denen Sie eingeplant sind (Einsätze der letzten 30
 Tage und alle künftigen), und dort die Baustelleninformationen: Adresse, Hinweise und Zugang, Baustellenbedingungen,
 Bemerkungen, Fotos und Videos, Bautagebuch und Material. **Erfassen** bietet nur **Tagesbericht**, **Foto**, **Video**
-und **Material anfordern**. Basisdaten, Status und Adresse lassen sich nicht ändern, Kunden, Dokumente, Preise und die
+und **Material anfordern**; der **Chat** der Baustelle steht wie gewohnt zur Verfügung. Basisdaten, Status (nur Anzeige) und Adresse lassen sich nicht ändern, Kunden, Dokumente, Preise und die
 Planung anderer erscheinen nicht. Lehnt der Server dennoch eine Änderung ab, steht sie unter **Mehr** →
 **Synchronisation** mit dem Grund; die App läuft normal weiter.
 Für den heutigen Einsatz geht es schneller: **Foto** und **Tagebuch** stehen auf der Heute-Seite direkt in der Karte.

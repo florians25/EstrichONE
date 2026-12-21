@@ -3,7 +3,7 @@ import type { RouteDef } from '../webapp/util/router';
 import { routes } from '../webapp/util/routes';
 
 // Rechte der Standardrolle „Baustelle“ (Bauarbeiter), wie der Server sie meldet.
-const worker = new Set(['bauakten.read', 'diary.write', 'files.upload', 'materials.request', 'planning.own', 'devices.self_enroll']);
+const worker = new Set(['bauakten.read', 'diary.write', 'files.upload', 'materials.request', 'planning.own', 'chat.use', 'devices.self_enroll']);
 
 function allowed(route: RouteDef, granted: Set<string>): boolean {
   if (route.permission && !granted.has(route.permission)) return false;

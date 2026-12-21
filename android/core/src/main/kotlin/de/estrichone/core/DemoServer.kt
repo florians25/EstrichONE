@@ -25,7 +25,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val entities = LinkedHashMap<String, SyncChange>()
     private var version = 0
     private val uploaded = HashMap<String, ByteArray>()
-    private val chat = DemoChat { siteWorker }
+    private val chat = DemoChat()
     private val notifications = DemoInbox()
     private val tickets = DemoTickets()
     private val absences = DemoAbsences()
@@ -45,7 +45,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     /** Demonutzer zusätzlich als IT-Bearbeiter (Recht helpdesk.agent) – Menü „Demo“ und Bildschirmfotos der Bearbeitung. */
     @Volatile var itAgent = false
 
-    /** Demonutzer als Bauarbeiter (Standardrolle „Baustelle“): nur deren Rechte, kein Chat. Bildschirmfotos „…-bauarbeiter“. */
+    /** Demonutzer als Bauarbeiter (Standardrolle „Baustelle“): nur deren Rechte (mit Chat). Bildschirmfotos „…-bauarbeiter“. */
     @Volatile var siteWorker = false
 
     init {
@@ -552,7 +552,7 @@ private class DemoTickets {
 }
 
 /** Chat im Demomodus: Baustellen-, Kolonnen- und Ankündigungsgruppe sowie Einzelchats (wie DemoChat.swift). */
-class DemoChat(private val siteWorker: () -> Boolean = { false }) {
+class DemoChat {
     companion object {
         const val SITE = "0193a1b2-de00-7000-8000-00000000d005"
         const val CREW = "0193a1b2-de00-7000-8000-00000000d002"
@@ -651,8 +651,7 @@ class DemoChat(private val siteWorker: () -> Boolean = { false }) {
     fun handle(method: String, path: String, query: Map<String, String?>, body: JsonObject, raw: ByteArray?, content: (String) -> ByteArray?): Pair<Int, Any?> {
         val parts = path.split('/')
         return when {
-            // Bauarbeiter ohne Recht „Chat nutzen“: wie der Server ohne chat.use.
-            path == "status" -> 200 to json("enabled" to true, "canUse" to !siteWorker(), "canAdmin" to false, "unreadCount" to conversations.sumOf { it.unread },
+            path == "status" -> 200 to json("enabled" to true, "canUse" to true, "canAdmin" to false, "unreadCount" to conversations.sumOf { it.unread },
                 "unreadConversations" to conversations.count { it.unread > 0 }, "retentionDays" to 365, "showPreview" to true, "privacyAccepted" to true,
                 "editWindowMinutes" to 15, "attachmentsEnabled" to false, "filesViaTeams" to true, "readReceipts" to true)
             path == "contacts" -> 200 to names.filterKeys { it != DemoData.USER_ID }.map { mapOf("id" to it.key, "name" to it.value) }
@@ -827,4 +826,4 @@ private class DemoRequests {
 }
 
 /** Rechte der Standardrolle „Baustelle“ (Bauarbeiter) wie auf dem Server. */
-val SITE_WORKER_PERMISSIONS = listOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll")
+val SITE_WORKER_PERMISSIONS = listOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "chat.use", "devices.self_enroll")

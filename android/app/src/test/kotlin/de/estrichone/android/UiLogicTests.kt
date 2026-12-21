@@ -64,7 +64,7 @@ class UiLogicTests {
     @Test
     fun siteWorkerCapturesOnlyDiaryPhotosAndMaterial() {
         val on = de.estrichone.core.AppModules()
-        val worker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll")
+        val worker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "chat.use", "devices.self_enroll")
         val offered = de.estrichone.android.ui.SiteTask.entries.filter { it != de.estrichone.android.ui.SiteTask.Open && it.isAvailable(on, worker) }
         assertEquals(listOf(de.estrichone.android.ui.SiteTask.Photo, de.estrichone.android.ui.SiteTask.Gallery, de.estrichone.android.ui.SiteTask.Video,
             de.estrichone.android.ui.SiteTask.Diary, de.estrichone.android.ui.SiteTask.Material), offered)

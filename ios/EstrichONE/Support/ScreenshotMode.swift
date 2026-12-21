@@ -169,14 +169,14 @@ final class ScreenshotDirector {
         }
     }
 
-    /// „…-bauarbeiter“: als Bauarbeiter (Standardrolle „Baustelle“) ohne Bearbeiten, Kunden und Dokumente; danach wieder
+    /// „…-bauarbeiter“: als Bauarbeiter (Standardrolle „Baustelle“) ohne Bearbeiten, Kunden und Dokumente, mit Chat; danach wieder
     /// die Rechte der Demo (Bauleitung).
     private func applyRole(_ scene: String, model: AppModel?) async {
         let worker = scene.hasSuffix("-bauarbeiter")
         guard worker != DemoSwitches.shared.siteWorker, let store = model?.active?.sync?.store else { return }
         DemoSwitches.shared.siteWorker = worker
         _ = await MyPermissions(store: store).load(using: model?.active?.client)
-        // Chat-Reiter und Chat-Knopf richten sich nach „Chat nutzen“ (Status des Servers).
+        // Chat-Reiter und Chat-Knopf richten sich nach „Chat nutzen“ (Status des Servers; Bauarbeiter haben es).
         await model?.active?.sync?.refreshChat()
     }
 

@@ -22,7 +22,7 @@ test('Einrichten: Bauarbeiter mit Rolle „Baustelle“, eingeplant auf eine von
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string; permissions: string[] }[]>(page, 'GET', '/api/v1/access/roles');
   const site = roles.json.find((r) => r.name === 'Baustelle')!;
-  expect(site.permissions.sort()).toEqual(['bauakten.read', 'devices.self_enroll', 'diary.write', 'files.upload', 'materials.request', 'planning.own']);
+  expect(site.permissions.sort()).toEqual(['bauakten.read', 'chat.use', 'devices.self_enroll', 'diary.write', 'files.upload', 'materials.request', 'planning.own']);
   const created = await apiCall<{ oneTimePassword: string; user: { id: string } }>(page, 'POST', '/api/v1/users',
     { displayName: worker.name, userName: worker.login, roleIds: [site.id] });
   expect(created.status).toBe(201);

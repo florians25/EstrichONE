@@ -21,8 +21,8 @@ public static class RoleTemplates
         P.PlanningRead, P.CalendarRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.TimesheetsOwn, P.MaterialsRequest,
     ];
 
-    /// <summary>Bauarbeiter: wie die Standardrolle „Baustelle“ (nur lesen, Tagesbericht und Materialanforderung).</summary>
-    private static readonly string[] Worker = [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.DevicesSelfEnroll];
+    /// <summary>Bauarbeiter: wie die Standardrolle „Baustelle“ (nur lesen, Tagesbericht, Materialanforderung und Chat).</summary>
+    private static readonly string[] Worker = [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.ChatUse, P.DevicesSelfEnroll];
 
     public static IReadOnlyList<RoleTemplate> All { get; } =
     [

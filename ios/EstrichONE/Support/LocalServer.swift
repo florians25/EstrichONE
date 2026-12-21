@@ -770,6 +770,6 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
 
 /// Rechte der Demo-Rollen (wie die Standardrollen des Servers).
 enum DemoRoles {
-    /// Bauarbeiter (Standardrolle „Baustelle“): eingeplante Bauakten lesen, Tagesbericht mit Fotos, Material anfordern.
-    static let siteWorker = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll"]
+    /// Bauarbeiter (Standardrolle „Baustelle“): eingeplante Bauakten lesen, Tagesbericht mit Fotos, Material anfordern, Chat.
+    static let siteWorker = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "chat.use", "devices.self_enroll"]
 }

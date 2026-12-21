@@ -23,14 +23,14 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
 
     /// <summary>Beschreibung der Rolle „Baustelle“ (auch für die Migration <c>BaustellenRechte</c>).</summary>
     public const string BaustelleDescription =
-        "Bauarbeiter: nur eingeplante Bauakten lesen (Baustelleninfos, Fotos, eigene Einsätze), Tagesberichte schreiben und Material anfordern.";
+        "Bauarbeiter: nur eingeplante Bauakten lesen (Baustelleninfos, Fotos, eigene Einsätze), Tagesberichte schreiben, Material anfordern und den Chat nutzen.";
 
     /// <summary>
     /// Strenge Vorgabe für gewerbliche Mitarbeiter: lesen nur zugeteilte Bauakten ohne Dokumente, Preise und Kundendaten;
     /// schreiben nur Bautagebuch (mit Fotos und Videos) und Materialanforderungen. Der Betrieb kann in der Verwaltung mehr freigeben.
     /// </summary>
     public static string[] BaustellePermissions { get; } =
-        [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.DevicesSelfEnroll];
+        [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.ChatUse, P.DevicesSelfEnroll];
 
     public static IReadOnlyList<(Guid Id, string Name, string Description, string[] Permissions)> Definitions { get; } =
     [

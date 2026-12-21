@@ -163,7 +163,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
 
     /// <summary>
     /// Schreibende Endpunkte, die der Bauarbeiter (Standardrolle „Baustelle“) erreicht: Tagesbericht mit Fotos,
-    /// Materialanforderung, eigene Geräte. Alles andere (Stammdaten, Planung, Kunden, Dokumente, Verwaltung) ist 403.
+    /// Materialanforderung, Chat. Alles andere (Stammdaten, Planung, Kunden, Dokumente, Verwaltung) ist 403.
     /// </summary>
     private static readonly HashSet<string> SiteWorkerWrites =
     [
@@ -173,6 +173,10 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         "PUT /api/v1/material-requests/{id:guid}", "DELETE /api/v1/material-requests/{id:guid}",
         "PUT /api/v1/material-requests/lines/{id:guid}", "DELETE /api/v1/material-requests/lines/{id:guid}",
     ];
+
+    /// <summary>Chat nutzen (Entscheidung des Betriebs): Chat-Endpunkte und Teams-Chat; Objektzugriff prüfen die Handler.</summary>
+    private static bool SiteWorkerChat(string key) =>
+        key.Contains(" /api/v1/chat/", StringComparison.Ordinal) || key == "POST /api/v1/teams/chats";
 
     [Fact]
     public async Task EveryWritingEndpoint_AsSiteWorker_Returns403_ExceptDiaryMaterialAndOwnAccount()
@@ -189,7 +193,10 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
 
             using var response = await worker.SendAsync(Request(method, endpoint, _ => Guid.CreateVersion7()), Ct);
             var status = (int)response.StatusCode;
-            if (SiteWorkerWrites.Contains(key) ? status >= 500 || status is 401 or 403 : status != 403)
+            // Chat: nutzen erlaubt, Verwaltung und neue Gruppen bleiben 403 (Recht „Chat verwalten“).
+            var wrong = SiteWorkerChat(key) ? status >= 500 || status == 401
+                : SiteWorkerWrites.Contains(key) ? status >= 500 || status is 401 or 403 : status != 403;
+            if (wrong)
             {
                 problems.Add($"{key}: {status}");
             }

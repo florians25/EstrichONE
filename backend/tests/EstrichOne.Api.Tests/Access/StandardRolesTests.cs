@@ -42,9 +42,9 @@ public sealed class StandardRolesTests(PostgresFixture postgres) : IAsyncLifetim
 
         var permissions = await client.GetFromJsonAsync<List<string>>("/api/v1/access/me/permissions", TestContext.Current.CancellationToken);
 
-        // Bauarbeiter: nur eingeplante Bauakten lesen, Tagesberichte (mit Fotos) und Materialanforderungen, eigene Einsätze.
+        // Bauarbeiter: nur eingeplante Bauakten lesen, Tagesberichte (mit Fotos) und Materialanforderungen, eigene Einsätze, Chat.
         permissions.ShouldNotBeNull();
-        permissions.ShouldBe(["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll"], ignoreOrder: true);
+        permissions.ShouldBe(["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "chat.use", "devices.self_enroll"], ignoreOrder: true);
         permissions.ShouldNotContain(Permissions.BauaktenCreate);
         permissions.ShouldNotContain(Permissions.BauaktenEdit);
         permissions.ShouldNotContain(Permissions.BauaktenReadUnassigned);
@@ -69,6 +69,8 @@ public sealed class StandardRolesTests(PostgresFixture postgres) : IAsyncLifetim
 
         await db.Database.ExecuteSqlRawAsync(EstrichOne.Api.Infrastructure.Persistence.Migrations.BaustellenRechte.UpSql, ct);
         await db.Database.ExecuteSqlRawAsync(EstrichOne.Api.Infrastructure.Persistence.Migrations.BaustellenRechte.UpSql, ct); // wiederholbar
+        await db.Database.ExecuteSqlRawAsync(EstrichOne.Api.Infrastructure.Persistence.Migrations.BaustelleChat.UpSql, ct);
+        await db.Database.ExecuteSqlRawAsync(EstrichOne.Api.Infrastructure.Persistence.Migrations.BaustelleChat.UpSql, ct); // wiederholbar
 
         async Task<HashSet<string>> Of(Guid id) =>
             (await db.Set<RoleGrant>().AsNoTracking().Where(g => g.RoleId == id).Select(g => g.Permission).ToListAsync(ct)).ToHashSet();
@@ -77,7 +79,7 @@ public sealed class StandardRolesTests(PostgresFixture postgres) : IAsyncLifetim
         (await Of(allRead.Id)).ShouldBe(["bauakten.read_all", "planning.manage", "bauakten.read_unassigned", "documents.read"], ignoreOrder: true);
         (await Of(none.Id)).ShouldBe(["timesheets.piecework"]);
         (await Of(StandardRoles.OfficeId)).ShouldContain("documents.read");
-        // Standardrolle „Baustelle“: genau das Paket für Bauarbeiter.
+        // Standardrolle „Baustelle“: genau das Paket für Bauarbeiter (seit BaustelleChat mit „Chat nutzen“).
         (await Of(StandardRoles.SiteWorkerId)).ShouldBe(StandardRoles.BaustellePermissions, ignoreOrder: true);
     }
 
