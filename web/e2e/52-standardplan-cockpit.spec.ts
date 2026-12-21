@@ -39,12 +39,12 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   await expect(page.locator('[id$="--setDayEnd"] input')).toHaveValue('15:00');
   await expect(page.getByText('Gesetzliches Minimum (§ 4 ArbZG)', { exact: false })).toBeVisible();
 
-  // Testdaten: Berta fürs Büro, eine Kolonne mit einer Baustelle.
+  // Testdaten: Svenja fürs Büro, eine Kolonne mit einer Baustelle.
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
   const site = roles.json.find((r) => r.name === 'Baustelle')!;
-  const created = await apiCall<{ user: { id: string } }>(page, 'POST', '/api/v1/users', { displayName: 'Berta Buero', userName: 'b.buero', roleIds: [site.id] });
+  const created = await apiCall<{ user: { id: string } }>(page, 'POST', '/api/v1/users', { displayName: 'Svenja Standard', userName: 's.standard', roleIds: [site.id] });
   expect(created.status).toBe(201);
-  const berta = created.json.user.id;
+  const svenja = created.json.user.id;
   const areas = await apiCall<{ id: string; code: string }[]>(page, 'GET', '/api/v1/planning/areas?all=true');
   const verw = areas.json.find((a) => a.code === 'VERW')!;
 
@@ -55,21 +55,21 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   const list = page.getByRole('dialog', { name: 'Standard-Arbeitsplan' });
   await list.getByRole('button', { name: 'Regel hinzufügen' }).click();
   const form = page.getByRole('dialog', { name: 'Regel hinzufügen' });
-  await choose(page, form.getByLabel('Person', { exact: true }), 'Berta Buero');
+  await choose(page, form.getByLabel('Person', { exact: true }), 'Svenja Standard');
   await choose(page, form.getByLabel('Bereich', { exact: true }), /VERW/);
   await expect(form.getByLabel('Von', { exact: true })).toHaveValue('06:30');
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Standard-Arbeitsplan gespeichert');
-  await expect(list).toContainText('Berta Buero');
+  await expect(list).toContainText('Svenja Standard');
   await expect(list).toContainText('Mo, Mi 06:30 bis 15:00 Uhr, VERW');
   await list.getByRole('button', { name: 'Schließen' }).click();
 
   // Ohne weiteres Planen: Einträge an den Regeltagen (Feiertage ausgenommen).
-  const rules = await apiCall<{ id: string; weekdays: number }[]>(page, 'GET', `/api/v1/planning/standard?userId=${berta}`);
+  const rules = await apiCall<{ id: string; weekdays: number }[]>(page, 'GET', `/api/v1/planning/standard?userId=${svenja}`);
   expect(rules.json).toHaveLength(1);
   expect(rules.json[0].weekdays).toBe(1 | 4);
   const range = async () => (await apiCall<Range>(page, 'GET', `/api/v1/planning/range?from=${monday()}&to=${plus(monday(), 13)}`)).json;
-  const mine = (r: Range) => (r.internal ?? []).filter((i) => i.people.some((p) => p.id === berta));
+  const mine = (r: Range) => (r.internal ?? []).filter((i) => i.people.some((p) => p.id === svenja));
   let plan = await range();
   const entries = mine(plan);
   expect(entries.length).toBeGreaterThan(0);
@@ -79,9 +79,9 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   // Tagesansicht als Tafel: Bereich mit Kennzeichnung „Standard“, Entplanen fragt „Nur dieser Tag“ oder „Regel beenden“.
   await page.goto(`/planung/cockpit?ansicht=day&datum=${day}`);
   const area = page.locator('.eoCkBoardArea').filter({ has: page.locator('.eoCkAreaCode', { hasText: 'VERW' }) });
-  await expect(area.locator('.eoCkChip', { hasText: 'Berta Buero' })).toBeVisible({ timeout: 30_000 });
+  await expect(area.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
   await expect(area.locator('.eoCkStdTag')).toBeVisible();
-  await area.locator('.eoCkChip', { hasText: 'Berta Buero' }).locator('.eoCkChipX').click();
+  await area.locator('.eoCkChip', { hasText: 'Svenja Standard' }).locator('.eoCkChipX').click();
   const box = page.locator('.sapMMessageBox');
   await expect(box).toContainText('Standard-Arbeitsplan');
   await box.getByRole('button', { name: 'Nur dieser Tag' }).click();
@@ -91,7 +91,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   expect(mine(plan).length).toBe(entries.length - 1);
   // Rückgängig hebt die Ausnahme wieder auf.
   await page.locator('.eoToast', { hasText: 'nur dieser Tag' }).locator('.eoToastAction').dispatchEvent('click');
-  await expect(area.locator('.eoCkChip', { hasText: 'Berta Buero' })).toBeVisible({ timeout: 30_000 });
+  await expect(area.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
 
   // Baustelle an dem Tag: „Person hinzufügen“ per Liste, Konflikt (schon auf VERW) wird vor dem Speichern genannt.
   const crew = crypto.randomUUID();
@@ -110,16 +110,16 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   await expect(card).toContainText('06:30 bis 15:00 Uhr');
   await card.getByRole('button', { name: 'Person hinzufügen' }).click();
   const picker = page.getByRole('dialog', { name: 'Person hinzufügen' });
-  await picker.getByPlaceholder('Name suchen').fill('Berta');
-  await picker.getByText('Berta Buero', { exact: true }).click();
+  await picker.getByPlaceholder('Name suchen').fill('Svenja');
+  await picker.getByText('Svenja Standard', { exact: true }).click();
   await picker.getByRole('button', { name: 'Hinzufügen' }).click();
   await expect(picker).toContainText('bereits eingeteilt bei VERW');
   await picker.getByRole('button', { name: 'Trotzdem einplanen' }).click();
-  await expect(toast(page)).toContainText('Berta Buero eingeteilt', { timeout: 30_000 });
-  await expect(card.locator('.eoCkChip', { hasText: 'Berta Buero' })).toBeVisible({ timeout: 30_000 });
+  await expect(toast(page)).toContainText('Svenja Standard eingeteilt', { timeout: 30_000 });
+  await expect(card.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
   // Baustelle geht vor: an dem Tag kein VERW-Eintrag aus dem Standard-Arbeitsplan, kein Konflikt.
   plan = await range();
-  expect(plan.assignments.find((a) => a.id === job)!.people.map((p) => p.id)).toEqual([berta]);
+  expect(plan.assignments.find((a) => a.id === job)!.people.map((p) => p.id)).toEqual([svenja]);
   expect(mine(plan).some((e) => e.day === day)).toBe(false);
 
   // „Weitere Tage“: Baustelle samt Personen auf die übrigen Tage der Woche kopieren.
@@ -135,7 +135,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   plan = await range();
   const copies = plan.assignments.filter((a) => a.bauakteId === akte);
   expect(copies.length).toBeGreaterThan(1);
-  expect(copies.every((a) => a.people.some((p) => p.id === berta))).toBe(true);
+  expect(copies.every((a) => a.people.some((p) => p.id === svenja))).toBe(true);
 
   // Tafel und Zeitachse bleiben beide erreichbar.
   await page.getByRole('option', { name: 'Zeitachse', exact: true }).click();
