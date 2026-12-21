@@ -1005,7 +1005,7 @@ struct ShoppingLineEditor: View {
             }
             .modifier(FieldPhotoCamera(target: $cameraTarget) { _, data in
                 Task { await attach(data) }
-            }))
+            })
             .navigationTitle("Position")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
