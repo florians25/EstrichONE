@@ -27,7 +27,11 @@ test('Bildschirmfotos', async ({ page }) => {
     await shot(page, name);
   }
   await page.goto('/bauakten');
-  await page.getByRole('link', { name: /Anfrage Familie Kraus/ }).click();
+  // Die Liste lädt 50 Bauakten; andere Tests legen weitere an. Daher gezielt suchen.
+  const search = page.locator('[data-sap-ui$="--listSearch"] input');
+  await search.fill('Familie Kraus');
+  await search.press('Enter');
+  await page.getByRole('link', { name: /Anfrage Familie Kraus/ }).first().click();
   await shot(page, 'bauakte-overview');
   for (const [section, file] of [['Dokumente', 'documents'], ['Fotos & Videos', 'photos'], ['Dokumentation', 'documentation'],
     ['Räume & Flächen', 'rooms'], ['Aufgaben & Mängel', 'work'], ['Material', 'material'], ['Einsätze', 'assignments'],

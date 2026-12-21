@@ -46,17 +46,18 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
 
   // Wunschtermin.
   put = saved();
-  const needed = row.locator('.sapMDP input');
+  // Neue Bauakte mit nur dieser Position; Spalten können je nach Breite unter die Zeile rutschen, daher in der ganzen Liste suchen.
+  const needed = shop.getByPlaceholder('ohne Termin');
   await needed.fill('23.12.2026');
   await needed.press('Enter');
   expect((await put).status()).toBe(200);
 
   // Foto zur Position (z. B. vom fehlenden Material).
   const chooser = page.waitForEvent('filechooser');
-  await row.getByRole('button', { name: 'Foto hinzufügen' }).click();
+  await shop.locator('button[title="Foto hinzufügen"], [title="Foto hinzufügen"]').first().click();
   await (await chooser).setFiles({ name: 'Fugenband fehlt.png', mimeType: 'image/png', buffer: pixel });
   await expect(toast(page)).toContainText('Foto zur Position gespeichert', { timeout: 15_000 });
-  await expect(row.getByRole('link', { name: 'Foto ansehen' })).toBeVisible();
+  await expect(shop.getByRole('link', { name: 'Foto ansehen' })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/web-materialanforderung.png` });
 
   // Gespeichert: Lieferart, Termin, Foto und Verlauf kommen vom Server.

@@ -103,7 +103,7 @@ test('Kontakte: „Mitarbeiter zuweisen“ und „Bearbeiten“ auf den Karten �
   expect(errors).toEqual([]);
 });
 
-test('Kontakte: Hinweise und Zugang beim Ansprechpartner vor Ort als Punkte mit Überschrift, Aktionen beider Karten auf einer Höhe', async ({ page }) => {
+test('Kontakte: Hinweise und Zugang beim Ansprechpartner vor Ort als Fließtext mit Überschrift, Aktionen beider Karten auf einer Höhe', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const customer = await apiCall<{ id: string }>(page, 'POST', '/api/v1/contacts', { id: crypto.randomUUID(), kind: 'company', name: 'Muster Bau GmbH',
     street: 'Musterstraße 1', postalCode: '84028', city: 'Landshut', phone: '0871 123456', notes: 'Rechnungen bitte per E-Mail' });
@@ -129,7 +129,9 @@ test('Kontakte: Hinweise und Zugang beim Ansprechpartner vor Ort als Punkte mit 
   const site = grid.locator('.sapFCard').filter({ hasText: 'Max Mustermann' });
   const hint = site.locator('.eoContactHint');
   await expect(hint.getByRole('heading', { name: 'Hinweise und Zugang' })).toBeVisible();
-  await expect(hint.locator('li')).toHaveText(['Wasser im Keller', 'Strom vor Haus', 'Mischplatz vor Garage']);
+  // Fließtext ohne Aufzählungspunkte, jede Zeile für sich.
+  await expect(hint.locator('li')).toHaveCount(0);
+  expect(await hint.locator('.eoHintList').innerText()).toBe('Wasser im Keller\nStrom vor Haus\nMischplatz vor Garage');
   // Notiz zum Kunden: eine Zeile als Absatz im eigenen Block.
   const client = grid.locator('.sapFCard').filter({ hasText: 'Muster Bau GmbH' });
   await expect(client.locator('.eoContactHint').getByRole('heading', { name: 'Notiz zum Kunden' })).toBeVisible();
