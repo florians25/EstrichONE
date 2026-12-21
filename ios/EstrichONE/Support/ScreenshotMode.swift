@@ -249,8 +249,12 @@ final class ScreenshotDirector {
             if scene.hasSuffix("tag-weiter") { return 6600 }
             return scene.hasSuffix("tag") || scene.hasSuffix("bearbeiten") ? 5200 : 4400
         }
+        // Tagesbericht: Bereich öffnen, dann den Bericht (Fotos und Unterschrift laden nach).
+        if scene == "tagebuch-detail" { return 4600 }
+        // Baustellenliste bis zum Knopf „Archiv“ rollen.
+        if scene == "baustellen-archiv" { return 3200 }
         // Materialbedarf: Artikel, Stand und Beispielzeilen laden nach dem Öffnen (auch im Querformat).
-        if scene == "bauakte-anforderung-zeile" { return 5600 }
+        if scene == "bauakte-anforderung-zeile" || scene == "bauakte-anforderung-verlauf" { return 5600 }
         if scene.hasPrefix("bauakte-anforderung") { return 4200 }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).

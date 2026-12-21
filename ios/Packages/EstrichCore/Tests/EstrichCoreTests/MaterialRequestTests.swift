@@ -76,8 +76,9 @@ struct MaterialRequestTests {
         #expect(line.quantity == 1, "Nie unter 1")
         #expect(!line.isChecked)
         line.status = .fromStock
-        #expect(line.isChecked)
-        #expect(line.statusText == "Auf Lager")
+        #expect(!line.isChecked, "Im Lager bereitgestellt ist noch nicht auf der Baustelle")
+        #expect(line.statusText == "In Bearbeitung")
+        #expect(line.group == .inProgress)
         let free = ShoppingLine(article: nil, text: "  Kantenschutz ")
         #expect(free.description == "Kantenschutz")
         #expect([line, free].sorted { $0.sortRank < $1.sortRank }.first?.description == "Kantenschutz")
@@ -269,10 +270,10 @@ struct MaterialRequestTests {
             ShoppingLine(description: "Abgelehnt", status: .rejected),
         ]
         #expect(ShoppingOverview.open(lines).map(\.description) == ["Estrichzusatz", "Kantenschutz"])
-        #expect(ShoppingOverview.summary(lines) == "1 angefordert, 1 bestellt, 1 geliefert, 1 abgelehnt")
+        #expect(ShoppingOverview.summary(lines) == "1 offen, 1 bestellt, 1 geliefert, 1 abgelehnt")
         #expect(ShoppingOverview.summary(Array(lines.prefix(1))) == "1 bestellt")
         let draft = ShoppingLine(description: "Folie", draft: true)
-        #expect(ShoppingOverview.summary([draft] + lines.prefix(2)) == "1 offen, 1 angefordert, 1 bestellt")
+        #expect(ShoppingOverview.summary([draft] + lines.prefix(2)) == "1 noch nicht angefordert, 1 offen, 1 bestellt")
         #expect(ShoppingOverview.open([draft] + lines).first?.draft == true)
         #expect(ShoppingOverview.draftCount([draft] + lines) == 1)
     }
@@ -289,16 +290,17 @@ struct MaterialRequestTests {
             ShoppingLine(description: "Gold", status: .rejected),
         ]
         let sections = ShoppingOverview.sections(lines)
-        #expect(sections.map(\.group) == [.requested, .ordered, .delivered, .rejected])
+        #expect(sections.map(\.group) == [.requested, .inProgress, .ordered, .delivered, .rejected])
         #expect(sections[0].lines.map(\.description) == ["Estrichzusatz", "kantenschutz"])
-        #expect(sections[2].lines.map(\.description) == ["Dübel", "PE-Folie"])
-        #expect(sections[0].title == "Angefordert (2)")
+        #expect(sections[1].lines.map(\.description) == ["PE-Folie"])
+        #expect(sections[3].lines.map(\.description) == ["Dübel"])
+        #expect(sections[0].title == "Offen (2)")
         #expect(ShoppingOverview.sections(Array(lines.prefix(2))).map(\.group) == [.requested])
         let drafts = [ShoppingLine(description: "Zement", draft: true), ShoppingLine(description: "Abdeckband", draft: true)]
         let withDrafts = ShoppingOverview.sections(drafts + lines)
-        #expect(withDrafts.first?.title == "Offen (2)")
+        #expect(withDrafts.first?.title == "Noch nicht angefordert (2)")
         #expect(withDrafts.first?.lines.map(\.description) == ["Zement", "Abdeckband"], "Offene in der Reihenfolge der Erfassung")
-        #expect(ShoppingGroup.allCases.map(\.title) == ["Offen", "Angefordert", "Bestellt", "Geliefert", "Abgelehnt"])
+        #expect(ShoppingGroup.allCases.map(\.title) == ["Noch nicht angefordert", "Offen", "In Bearbeitung", "Bestellt", "Geliefert", "Abgelehnt"])
         #expect(ShoppingOverview.sections([]).isEmpty)
 
         #expect(lines[1].quantityText == "2,5 Eimer")
@@ -310,7 +312,86 @@ struct MaterialRequestTests {
         #expect(lines[0].toggled().toggled().status == .requested)
         #expect(lines[2].toggled().status == .delivered)
         #expect(lines[2].toggled().toggled().status == .ordered)
-        #expect(lines[3].toggled().status == .requested)
+        #expect(lines[3].toggled().status == .delivered, "Aus dem Lager abgeholt")
         #expect(lines[5].toggled().status == .requested)
+    }
+
+    @Test("Lieferart, Foto, Verlauf, Zurückziehen und erneut anfordern")
+    func deliveryPhotoHistory() throws {
+        let json = """
+        {"id":"0193a1b2-0000-7000-8000-0000000d0203","position":3,"catalogItemId":null,"materialId":null,"articleNumber":null,"description":"Randstreifen",
+         "quantity":5,"unit":"Rolle","notes":null,"status":"ordered","statusText":"Bestellt","source":"free","orderId":null,"orderNumber":"B-2026-0013",
+         "orderStatus":"ordered","deliveryDate":null,"decisionNote":null,"supplierName":null,"deliveryMode":"pickup",
+         "photoFileId":"0193a1b2-0000-7000-8000-0000000f0001",
+         "history":[{"status":"requested","statusText":"Angefordert","at":"2026-12-02T08:00:00+00:00","byName":"Max Huber","note":null},
+                    {"status":"fromStock","statusText":"Aus Lager bereitgestellt","at":"2026-12-02T09:00:00+00:00","byName":"Büro","note":"Regal 4"},
+                    {"status":"ordered","statusText":"Bestellt","at":"2026-12-02T10:00:00+00:00","byName":null,"note":"Bestellung B-2026-0013"}]}
+        """
+        let server = try JSONCoding.decoder.decode(MaterialRequestLine.self, from: Data(json.utf8))
+        let line = ShoppingLine(server: server)
+        #expect(line.delivery == .pickup)
+        #expect(line.photoFileId != nil)
+        #expect(line.metaText?.contains("Abholung im Lager") == true)
+        #expect(line.metaText?.contains("mit Foto") == true)
+        let steps = line.timeline
+        #expect(steps.map(\.title) == ["Offen", "In Bearbeitung", "Bestellt"])
+        #expect(steps[1].detail == "Büro, Regal 4")
+        #expect(steps[2].detail == "Bestellung B-2026-0013")
+        #expect(steps.allSatisfy { $0.date != nil })
+        #expect(!line.canWithdraw, "Bestellt: nicht mehr zurückziehen")
+
+        let payload = line.payload(bauakteId: bauakteId)
+        #expect(payload["deliveryMode"]?.string == "pickup")
+        #expect(payload["photoFileId"]?.string == "0193a1b2-0000-7000-8000-0000000f0001")
+        let site = ShoppingLine(description: "Folie")
+        #expect(site.delivery == .site)
+        #expect(site.payload(bauakteId: bauakteId)["deliveryMode"]?.string == "site")
+        #expect(site.payload(bauakteId: bauakteId)["photoFileId"]?.string == "00000000-0000-0000-0000-000000000000")
+        #expect(site.canWithdraw)
+        #expect(!ShoppingLine(description: "Folie", draft: true).canWithdraw)
+        #expect(!ShoppingLine(description: "Folie", locked: true).canWithdraw)
+        #expect(site.timeline.map(\.title) == ["Offen"])
+        #expect(ShoppingLine(description: "Folie", draft: true).timeline.map(\.title) == ["Noch nicht angefordert"])
+
+        let copy = line.copyForRequest()
+        #expect(copy.draft)
+        #expect(copy.id != line.id)
+        #expect(copy.description == "Randstreifen")
+        #expect(copy.quantity == 5)
+        #expect(copy.delivery == .pickup)
+        #expect(copy.photoFileId == nil)
+        #expect(copy.history == nil)
+        #expect(copy.status == .requested)
+        #expect(copy.orderNumber == nil)
+        var basket = ShoppingBasket()
+        basket.append(copy)
+        #expect(basket.lines.map(\.description) == ["Randstreifen"])
+        #expect(basket.lines.allSatisfy(\.draft))
+
+        for status in MaterialRequestStatus.allCases {
+            #expect(status.siteTitle.range(of: "[–—·]", options: .regularExpression) == nil)
+        }
+        #expect(MaterialDeliveryMode.allCases.map(\.title).allSatisfy { !$0.isEmpty })
+    }
+
+    @Test("Häufig angeforderte Artikel stehen ganz oben in den Vorschlägen")
+    func frequentSuggestions() throws {
+        let catalog = try catalog()
+        let lines = [
+            ShoppingLine(description: "Randstreifen", unit: "Rolle"),
+            ShoppingLine(catalogItemId: catalog.articles[0].id, description: "Zementestrich CT-C25-F4", unit: "Sack", status: .delivered),
+            ShoppingLine(catalogItemId: catalog.articles[0].id, description: "Zementestrich CT-C25-F4", unit: "Sack", status: .ordered),
+            ShoppingLine(description: "Entwurf", draft: true),
+        ]
+        let frequent = ShoppingSuggestions.frequent(lines)
+        #expect(frequent.map(\.name) == ["Zementestrich CT-C25-F4", "Randstreifen"])
+        #expect(frequent.first?.frequentCount == 2)
+        #expect(frequent.allSatisfy(\.isFrequent))
+        let list = ShoppingSuggestions.list(query: "", catalog: catalog, recents: [], frequent: frequent)
+        #expect(Array(list.prefix(2).map(\.name)) == ["Zementestrich CT-C25-F4", "Randstreifen"])
+        #expect(list.filter { $0.name == "Zementestrich CT-C25-F4" }.count == 1, "Keine Doppelten")
+        let found = ShoppingSuggestions.list(query: "rand", catalog: catalog, recents: [], frequent: frequent)
+        #expect(found.first?.name == "Randstreifen")
+        #expect(ShoppingSuggestions.remember(frequent[0], in: []).first?.isFrequent == false)
     }
 }

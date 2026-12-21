@@ -1,4 +1,5 @@
 import EstrichCore
+import PhotosUI
 import SwiftUI
 
 /// Rechte zum Materialbedarf (zuletzt bekannter Stand auf dem Gerät, sonst frisch vom Server).
@@ -152,7 +153,9 @@ struct MaterialRequestScreen: View {
                 .toolbar { toolbar }
                 .task(id: model.active?.sync?.revision ?? 0) { await load() }
                 .sheet(item: $editing) { line in
-                    ShoppingLineEditor(line: line, floors: floors, canRemove: access.canRequest && (line.draft || !line.locked)) { changed in
+                    ShoppingLineEditor(line: line, bauakteId: bauakte.id, floors: floors, canRemove: access.canRequest && (line.draft || !line.locked),
+                                       canEdit: access.canRequest && (line.draft || !line.locked || access.canManage),
+                                       requestAgain: access.canRequest && !line.draft ? { () -> Void in Task { await requestAgain(line) } } : nil) { changed in
                         Task { await save(changed) }
                     } remove: {
                         Task { await remove(line) }
@@ -299,7 +302,7 @@ struct MaterialRequestScreen: View {
                 Button(role: .destructive) {
                     Task { await remove(line) }
                 } label: {
-                    Label("Entfernen", systemImage: "trash")
+                    Label(line.canWithdraw ? "Zurückziehen" : "Entfernen", systemImage: line.canWithdraw ? "arrow.uturn.backward" : "trash")
                 }
             }
         }
@@ -316,8 +319,12 @@ struct MaterialRequestScreen: View {
                 }
                 Button("Bearbeiten", systemImage: "pencil") { editing = line }
             }
+            if access.canRequest {
+                Button("Erneut anfordern", systemImage: "arrow.clockwise") { Task { await requestAgain(line) } }
+            }
             if access.canRequest, !line.locked {
-                Button("Entfernen", systemImage: "trash", role: .destructive) { Task { await remove(line) } }
+                Button(line.canWithdraw ? "Anforderung zurückziehen" : "Entfernen", systemImage: line.canWithdraw ? "arrow.uturn.backward" : "trash",
+                       role: .destructive) { Task { await remove(line) } }
             }
         }
     }
@@ -364,9 +371,15 @@ struct MaterialRequestScreen: View {
 
     @ViewBuilder
     private var suggestions: some View {
-        let items = ShoppingSuggestions.list(query: query, catalog: catalog, recents: recents)
-        let recent = items.filter(\.recent)
-        let others = items.filter { !$0.recent }
+        let items = ShoppingSuggestions.list(query: query, catalog: catalog, recents: recents, frequent: ShoppingSuggestions.frequent(lines))
+        let frequent = items.filter(\.isFrequent)
+        let recent = items.filter { $0.recent && !$0.isFrequent }
+        let others = items.filter { !$0.recent && !$0.isFrequent }
+        if !frequent.isEmpty {
+            Section("Häufig auf dieser Baustelle") {
+                ForEach(frequent) { suggestionRow($0) }
+            }
+        }
         if !recent.isEmpty {
             Section("Zuletzt verwendet") {
                 ForEach(recent) { suggestionRow($0) }
@@ -386,7 +399,7 @@ struct MaterialRequestScreen: View {
             Task { await add(suggestion) }
         } label: {
             HStack(spacing: Space.m) {
-                Image(systemName: suggestion.isFree ? "character.cursor.ibeam" : (suggestion.recent ? "clock.arrow.circlepath" : "shippingbox"))
+                Image(systemName: suggestion.isFrequent ? "star" : (suggestion.isFree ? "character.cursor.ibeam" : (suggestion.recent ? "clock.arrow.circlepath" : "shippingbox")))
                     .font(.body)
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 24)
@@ -481,7 +494,23 @@ struct MaterialRequestScreen: View {
         }
         if scene == "bauakte-anforderung-zeile", editing == nil {
             try? await Task.sleep(for: .milliseconds(400))
-            editing = lines.first { $0.draft && $0.floor == "OG" } ?? lines.first(where: \.draft)
+            if var line = lines.first(where: { $0.draft && $0.floor == "OG" }) ?? lines.first(where: \.draft) {
+                line.deliveryMode = .pickup
+                line.neededBy = CalendarDay.string(Calendar.current.date(byAdding: .day, value: 2, to: .now) ?? .now)
+                editing = line
+            }
+        }
+        // „bauakte-anforderung-verlauf“: bestellte Position mit Verlauf (Beispiel, wie ihn der Server liefert).
+        if scene == "bauakte-anforderung-verlauf", editing == nil {
+            try? await Task.sleep(for: .milliseconds(400))
+            let start = Calendar.current.startOfDay(for: .now)
+            func at(_ hours: Double) -> String { APIDate.format(start.addingTimeInterval(hours * 3600 - 86_400)) }
+            editing = ShoppingLine(description: "Randdämmstreifen 8 mm", quantity: 6, unit: "Rolle", notes: "EG", status: .ordered,
+                                   orderNumber: "B-2026-0012", locked: true, deliveryMode: .site, history: [
+                MaterialLineEvent(status: "requested", at: at(7.25), byName: "Max Demo"),
+                MaterialLineEvent(status: "fromStock", at: at(9.5), byName: "Büro", note: "Lager prüfen"),
+                MaterialLineEvent(status: "ordered", at: at(10), byName: "Büro", note: "Bestellung B-2026-0012"),
+            ])
         }
     }
 
@@ -556,7 +585,23 @@ struct MaterialRequestScreen: View {
             model.active?.sync?.localChangeMade()
         }
         lines.removeAll { $0.id == line.id }
-        toast = "\(line.description) von der Liste entfernt"
+        toast = line.canWithdraw ? "Anforderung \(line.description) zurückgezogen" : "\(line.description) von der Liste entfernt"
+    }
+
+    /// „Erneut anfordern“: gleiche Position (Menge, Einheit, Geschoss, Lieferart) als neue offene Zeile; angefordert wird mit „Anfordern“.
+    private func requestAgain(_ line: ShoppingLine) async {
+        guard let service else { return }
+        var basket = await service.basket(bauakteId: bauakte.id)
+        basket.append(line.copyForRequest())
+        do {
+            try await service.setBasket(basket, bauakteId: bauakte.id)
+        } catch {
+            toast = .error("Die Position konnte nicht gespeichert werden.")
+            return
+        }
+        lines = await service.lines(bauakteId: bauakte.id)
+        added += 1
+        toast = BannerMessage(kind: .success, text: "\(line.description) steht wieder unter „Noch nicht angefordert“. Mit „Anfordern“ senden.")
     }
 
     /// Materialliste als PDF (Vorschau mit Teilen und Drucken). Zuerst werden die eben erfassten Zeilen übertragen, sonst fehlen sie im PDF.
@@ -742,6 +787,7 @@ struct ShoppingStatusIcon: View {
         switch line.group {
         case .open: "circle.dashed"
         case .requested: "circle"
+        case .inProgress: "shippingbox.circle"
         case .ordered: "cart.circle"
         case .delivered: "checkmark.circle.fill"
         case .rejected: "xmark.circle"
@@ -752,6 +798,7 @@ struct ShoppingStatusIcon: View {
         switch line.group {
         case .open: Theme.accent
         case .requested: Theme.textTertiary
+        case .inProgress: Theme.accent
         case .ordered: Theme.warning
         case .delivered: Theme.success
         case .rejected: Theme.danger
@@ -832,15 +879,24 @@ struct ShoppingLineRow: View {
     }
 }
 
-/// Position bearbeiten (kompaktes Blatt mit halber Höhe): Material, Menge mit Ziffernfeld und Stepper, Einheit, Geschoss, Termin, Notiz.
+/// Position bearbeiten: Material, Menge mit Ziffernfeld und Stepper, Einheit, Geschoss, Wunschtermin, Lieferart, kurze Bemerkung und
+/// ein Foto (z. B. vom Etikett). Bei angeforderten Positionen darunter der Verlauf, „Erneut anfordern“ und, solange offen, „Zurückziehen“.
 struct ShoppingLineEditor: View {
     @State var line: ShoppingLine
+    let bauakteId: UUID
     let floors: [String]
     let canRemove: Bool
+    var canEdit = true
+    var requestAgain: (() -> Void)?
     let save: (ShoppingLine) -> Void
     let remove: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
+    @State private var picked: PhotosPickerItem?
+    @State private var photo: FileItem?
+    @State private var addingPhoto = false
+    @State private var cameraTarget: String?
     @State private var quantity = ""
     @State private var floor = ""
     @State private var note = ""
@@ -887,20 +943,69 @@ struct ShoppingLineEditor: View {
                     }
                 }
                 Section {
+                    Picker("Lieferart", selection: Binding(get: { line.delivery }, set: { line.deliveryMode = $0 })) {
+                        ForEach(MaterialDeliveryMode.allCases) { mode in
+                            Text(mode.shortTitle).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("shoppingEditDelivery")
                     Toggle("Benötigt bis", isOn: $hasDate.animation())
-                    if hasDate { DatePicker("Datum", selection: $date, displayedComponents: .date) }
-                    TextField("Notiz (optional)", text: $note, axis: .vertical)
+                    if hasDate { DatePicker("Datum", selection: $date, in: Date.now.addingTimeInterval(-86_400)..., displayedComponents: .date) }
+                    TextField("Bemerkung (optional)", text: $note, axis: .vertical)
                         .lineLimit(1...4)
+                } footer: {
+                    Text(line.delivery == .pickup ? "Das Material wird im Lager abgeholt." : "Das Material wird auf die Baustelle geliefert.")
+                }
+                photoSection
+                if !line.draft {
+                    Section("Verlauf") {
+                        ForEach(line.timeline) { step in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(step.title).font(Typo.bodyStrong)
+                                    Spacer()
+                                    if let date = step.date {
+                                        Text(date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour().minute()))
+                                            .font(Typo.meta.monospacedDigit())
+                                            .foregroundStyle(Theme.textSecondary)
+                                    }
+                                }
+                                if let detail = step.detail {
+                                    Text(detail).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .accessibilityIdentifier("shoppingEditHistory")
+                }
+                if let requestAgain {
+                    Section {
+                        Button("Erneut anfordern", systemImage: "arrow.clockwise") {
+                            requestAgain()
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("shoppingRequestAgain")
+                    } footer: {
+                        Text("Legt die gleiche Position noch einmal unter „Noch nicht angefordert“ an.")
+                    }
                 }
                 if canRemove {
                     Section {
-                        Button("Position entfernen", role: .destructive) {
+                        Button(line.canWithdraw ? "Anforderung zurückziehen" : "Position entfernen", role: .destructive) {
                             remove()
                             dismiss()
                         }
+                        .accessibilityIdentifier("shoppingWithdraw")
+                    } footer: {
+                        if line.canWithdraw { Text("Möglich, solange das Büro noch nicht entschieden hat.") }
                     }
                 }
             }
+            .modifier(FieldPhotoCamera(target: $cameraTarget) { _, data in
+                Task { await attach(data) }
+            }))
             .navigationTitle("Position")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -913,8 +1018,18 @@ struct ShoppingLineEditor: View {
                         save(line)
                         dismiss()
                     }
-                    .disabled(!valid)
+                    .disabled(!valid || !canEdit)
                     .accessibilityIdentifier("shoppingEditSave")
+                }
+            }
+            .task(id: line.photoFileId) { await loadPhoto() }
+            .onChange(of: picked) { _, item in
+                guard let item else { return }
+                Task {
+                    defer { picked = nil }
+                    guard let data = try? await item.loadTransferable(type: Data.self), UIImage(data: data) != nil else { return }
+                    let prepared = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
+                    await attach(prepared)
                 }
             }
             .onAppear {
@@ -933,5 +1048,59 @@ struct ShoppingLineEditor: View {
     private func step(_ delta: Double) {
         let value = ShoppingQuantity.parse(quantity) ?? line.quantity
         quantity = ShoppingQuantity.text(max(1, ((value + delta) * 1000).rounded() / 1000))
+    }
+
+    /// Optional ein Foto (Etikett, Verpackung, Stelle auf der Baustelle); gespeichert wird es mit der Position.
+    @ViewBuilder
+    private var photoSection: some View {
+        Section {
+            if line.photoFileId != nil {
+                HStack(spacing: Space.m) {
+                    Group {
+                        if let photo {
+                            PhotoThumbnail(file: photo, showsCaption: false)
+                        } else {
+                            Theme.fill.overlay { Image(systemName: "photo").foregroundStyle(Theme.textTertiary) }
+                        }
+                    }
+                    .frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                    Text(photo == nil ? "Foto angehängt, wird übertragen" : "Foto angehängt")
+                        .font(Typo.body)
+                        .foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Button("Entfernen", role: .destructive) { line.photoFileId = nil }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("shoppingPhotoRemove")
+                }
+            } else {
+                if DiaryCameraView.isAvailable {
+                    Button("Foto aufnehmen", systemImage: "camera") { cameraTarget = "material" }
+                        .accessibilityIdentifier("shoppingPhotoCamera")
+                }
+                PhotosPicker(selection: $picked, matching: .images) {
+                    Label("Foto aus der Mediathek", systemImage: "photo.on.rectangle")
+                }
+                .disabled(addingPhoto)
+                .accessibilityIdentifier("shoppingPhotoAdd")
+            }
+        } header: {
+            Text("Foto (optional)")
+        }
+    }
+
+    private func attach(_ data: Data) async {
+        guard let service = model.active?.service else { return }
+        addingPhoto = true
+        defer { addingPhoto = false }
+        if let id = try? await service.addPhoto(data, to: bauakteId, capturedAt: .now, caption: "Materialanforderung \(line.description)") {
+            model.active?.sync?.localChangeMade()
+            line.photoFileId = id
+        }
+    }
+
+    private func loadPhoto() async {
+        guard let id = line.photoFileId else { photo = nil; return }
+        photo = ((try? await model.active?.service?.files(of: bauakteId)) ?? []).first { $0.id == id }
     }
 }

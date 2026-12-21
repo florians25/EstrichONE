@@ -140,12 +140,22 @@ struct BauaktenListView: View {
 
     @ViewBuilder
     private var list: some View {
-        Group {
-            if sizeClass == .regular {
-                List(selection: $selection) { content }
-            } else {
-                List { content }
+        ScrollViewReader { proxy in
+            Group {
+                if sizeClass == .regular {
+                    List(selection: $selection) { content }
+                } else {
+                    List { content }
+                }
             }
+            #if DEBUG
+            .task(id: shotScene) {
+                // Screenshot-Modus „baustellen-archiv“: Liste bis zum Knopf „Archiv“ gerollt.
+                guard shotScene == "baustellen-archiv" else { return }
+                try? await Task.sleep(for: .milliseconds(1200))
+                withAnimation { proxy.scrollTo("archiveRow", anchor: .center) }
+            }
+            #endif
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Baustellen")
@@ -367,6 +377,7 @@ struct BauaktenListView: View {
                     }
                     .accessibilityIdentifier("archiveRow")
                 }
+                .id("archiveRow")
             }
         }
     }
@@ -456,7 +467,7 @@ struct BauaktenListView: View {
 
     /// Screenshot-Modus: Baustelle oder Anlage öffnen.
     private func applyShotScene() {
-        guard let scene = shotScene, scene != "baustellen", scene != "baustellen-filter", path.isEmpty, selection == nil, !creating else { return }
+        guard let scene = shotScene, scene != "baustellen", scene != "baustellen-filter", scene != "baustellen-archiv", path.isEmpty, selection == nil, !creating else { return }
         if scene.hasPrefix("neu-") {
             creating = true
         } else if scene == "erstbegehung-offen", let planned = all.first(where: { $0.status == .planned && !$0.initialInspectionWaived }) {

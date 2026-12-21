@@ -39,6 +39,10 @@ struct BauakteAreaView: View {
     @State private var canMail = false
     /// Bautagebuch-Bericht bzw. Behinderungsprotokoll drucken oder teilen.
     @State private var printingDiary = false
+    /// Bautagebuch (iPhone): Filter nach Verfasser und Zeitraum.
+    @State private var diaryFilter = DiaryDetail.Filter()
+    /// Screenshot-Modus „tagebuch-detail“: neuester Bericht geöffnet.
+    @State private var openedDiary: UUID?
 
     private var bauakte: Bauakte { content.bauakte }
     private var offlineCenter: OfflineCenter? { model.active?.sync?.offline }
@@ -89,6 +93,9 @@ struct BauakteAreaView: View {
             PhotoViewer(photos: content.photos.filter(\.isPhoto), selection: file.id) { Task { await reload() } }
         }
         .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
+        .navigationDestination(item: $openedDiary) { id in
+            DiaryEntryDetailView(entryId: id, bauakte: bauakte, names: content.names, reload: reload)
+        }
         .sheet(item: $editingDocument) { file in
             EditDocumentView(file: file) { editingDocument = nil }
         }
@@ -163,6 +170,11 @@ struct BauakteAreaView: View {
             if shotScene == "kontakt-neu", area == .contacts, editingParty == nil {
                 try? await Task.sleep(for: .milliseconds(400))
                 editingParty = PartyEditing()
+            }
+            if shotScene == "tagebuch-detail", area == .diary, openedDiary == nil,
+               let newest = content.diary.first(where: { !$0.photoFileIds.isEmpty }) ?? content.diary.first {
+                try? await Task.sleep(for: .milliseconds(400))
+                openedDiary = newest.id
             }
             if shotScene == "tagebuch-bericht", area == .diary, !printingDiary {
                 try? await Task.sleep(for: .milliseconds(400))
@@ -364,19 +376,52 @@ struct BauakteAreaView: View {
             DiaryReportTable(content: content, expandsNewest: shotScene == "tagesberichte-liste") { file in
                 if file.isVideo { playing = file } else { viewing = file }
             }
-        } else {
-            ForEach(content.diary) { entry in
+        } else if !content.diary.isEmpty {
+            // iPhone: Vorschau je Bericht, Antippen zeigt den ganzen Bericht. Filter nach Verfasser und Zeitraum.
+            let shown = diaryFilter.apply(content.diary)
+            Section {
+                DiaryFilterBar(filter: $diaryFilter, authors: DiaryDetail.authors(content.diary, names: content.names),
+                               myId: model.active?.service?.userId, count: shown.count, total: content.diary.count)
+            }
+            if shown.isEmpty {
                 Section {
-                    let linked = Set(entry.photoFileIds + entry.videoFileIds)
-                    DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
-                             media: content.photos.filter { linked.contains($0.id) }) { file in
-                        if file.isVideo { playing = file } else { viewing = file }
+                    Text("Keine Berichte für diesen Filter.").foregroundStyle(Theme.textSecondary)
+                    Button("Filter zurücksetzen") { diaryFilter = DiaryDetail.Filter() }
+                }
+            }
+            ForEach(Self.diaryDays(shown)) { group in
+                Section {
+                    ForEach(group.entries) { entry in
+                        let linked = Set(entry.photoFileIds + entry.videoFileIds)
+                        NavigationLink {
+                            DiaryEntryDetailView(entryId: entry.id, bauakte: bauakte, names: content.names, reload: reload)
+                        } label: {
+                            DiaryPreviewRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
+                                            media: content.photos.filter { linked.contains($0.id) })
+                        }
                     }
                 } header: {
-                    Text(DiaryRow.dayTitle(entry.day))
+                    Text(DiaryRow.dayTitle(group.day))
                 }
             }
         }
+    }
+
+    /// Berichte nach Tag gruppiert (mehrere Verfasser am selben Tag stehen unter einem Kopf), neuester Tag zuerst.
+    struct DiaryDay: Identifiable {
+        let day: String
+        let entries: [DiaryEntry]
+        var id: String { day }
+    }
+
+    static func diaryDays(_ entries: [DiaryEntry]) -> [DiaryDay] {
+        var order: [String] = []
+        var byDay: [String: [DiaryEntry]] = [:]
+        for entry in entries {
+            if byDay[entry.day] == nil { order.append(entry.day) }
+            byDay[entry.day, default: []].append(entry)
+        }
+        return order.map { DiaryDay(day: $0, entries: byDay[$0] ?? []) }
     }
 
     // MARK: Räume und Flächen

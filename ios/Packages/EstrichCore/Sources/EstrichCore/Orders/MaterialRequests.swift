@@ -17,6 +17,67 @@ public enum MaterialRequestStatus: String, Codable, CaseIterable, Sendable {
 
     /// Noch offen auf der Baustelle (angefordert, bestellt).
     public var isOpen: Bool { self == .requested || self == .ordered }
+
+    /// Stand in der Sprache der Baustelle: offen, in Bearbeitung, bestellt, geliefert.
+    public var siteTitle: String {
+        switch self {
+        case .requested: "Offen"
+        case .fromStock: "In Bearbeitung"
+        case .ordered: "Bestellt"
+        case .delivered: "Geliefert"
+        case .done: "Erledigt"
+        case .rejected: "Abgelehnt"
+        }
+    }
+}
+
+/// Wie das Material auf die Baustelle kommt (Server: `site`, `pickup`).
+public enum MaterialDeliveryMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case site, pickup
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .site: "Lieferung auf die Baustelle"
+        case .pickup: "Abholung im Lager"
+        }
+    }
+
+    /// Kurz für Knöpfe.
+    public var shortTitle: String { self == .site ? "Lieferung" : "Abholung" }
+
+    public var symbol: String { self == .site ? "truck.box" : "building.2" }
+}
+
+/// Eintrag im Verlauf einer Position (`MaterialLineEventResponse`).
+public struct MaterialLineEvent: Codable, Equatable, Sendable {
+    public let status: String
+    public let statusText: String?
+    public let at: String
+    public let byName: String?
+    public let note: String?
+
+    public init(status: String, statusText: String? = nil, at: String, byName: String? = nil, note: String? = nil) {
+        self.status = status
+        self.statusText = statusText
+        self.at = at
+        self.byName = byName
+        self.note = note
+    }
+
+    /// Stand in der Sprache der Baustelle („In Bearbeitung“ statt „Aus Lager bereitgestellt“).
+    public var title: String {
+        MaterialRequestStatus(rawValue: status)?.siteTitle ?? statusText ?? status
+    }
+}
+
+/// Ein Schritt im Verlauf, wie die App ihn zeigt.
+public struct MaterialTimelineStep: Equatable, Identifiable, Sendable {
+    public let id: Int
+    public let title: String
+    public let date: Date?
+    public let detail: String?
 }
 
 /// Angeforderte Position (`MaterialRequestLineResponse`).
@@ -36,10 +97,20 @@ public struct MaterialRequestLine: Codable, Equatable, Identifiable, Sendable {
     public let deliveryDate: String?
     public let decisionNote: String?
     public let neededBy: String?
+    /// `site` oder `pickup` (ältere Server: fehlt).
+    public let deliveryMode: String?
+    public let photoFileId: UUID?
+    public let history: [MaterialLineEvent]?
+    public let createdByName: String?
 
     public init(id: UUID, position: Int, catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
                 quantity: Double, unit: String, notes: String? = nil, status: MaterialRequestStatus = .requested, orderId: UUID? = nil, orderNumber: String? = nil,
-                deliveryDate: String? = nil, decisionNote: String? = nil, neededBy: String? = nil) {
+                deliveryDate: String? = nil, decisionNote: String? = nil, neededBy: String? = nil, deliveryMode: String? = nil, photoFileId: UUID? = nil,
+                history: [MaterialLineEvent]? = nil, createdByName: String? = nil) {
+        self.deliveryMode = deliveryMode
+        self.photoFileId = photoFileId
+        self.history = history
+        self.createdByName = createdByName
         self.id = id
         self.position = position
         self.catalogItemId = catalogItemId
@@ -182,13 +253,26 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     public var locked: Bool
     /// Noch nicht übertragen.
     public var pending: Bool
-    /// Noch nicht angefordert (Gruppe „Offen“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt.
+    /// Noch nicht angefordert (Gruppe „Noch nicht angefordert“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt.
     public var draft: Bool
+    /// Lieferung auf die Baustelle (Standard, `nil`) oder Abholung im Lager. Optional, damit gespeicherte Listen lesbar bleiben.
+    public var deliveryMode: MaterialDeliveryMode?
+    /// Foto zur Position (Datei der Bauakte), z. B. vom fehlenden Material.
+    public var photoFileId: UUID?
+    /// Verlauf vom Server (älteste zuerst).
+    public var history: [MaterialLineEvent]?
+    /// Wer die Position angefordert hat.
+    public var createdByName: String?
 
     public init(id: UUID = UUID.v7(), catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
                 quantity: Double = 1, unit: String = "Stk", notes: String = "", neededBy: String? = nil, status: MaterialRequestStatus = .requested,
                 orderNumber: String? = nil, deliveryDate: String? = nil, decisionNote: String? = nil, locked: Bool = false, pending: Bool = false,
-                draft: Bool = false) {
+                draft: Bool = false, deliveryMode: MaterialDeliveryMode? = nil, photoFileId: UUID? = nil, history: [MaterialLineEvent]? = nil,
+                createdByName: String? = nil) {
+        self.deliveryMode = deliveryMode
+        self.photoFileId = photoFileId
+        self.history = history
+        self.createdByName = createdByName
         self.id = id
         self.catalogItemId = catalogItemId
         self.materialId = materialId
@@ -217,31 +301,62 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     init(server line: MaterialRequestLine) {
         self.init(id: line.id, catalogItemId: line.catalogItemId, materialId: line.materialId, articleNumber: line.articleNumber, description: line.description,
                   quantity: line.quantity, unit: line.unit, notes: line.notes ?? "", neededBy: line.neededBy, status: line.status,
-                  orderNumber: line.orderNumber, deliveryDate: line.deliveryDate, decisionNote: line.decisionNote, locked: line.orderId != nil)
+                  orderNumber: line.orderNumber, deliveryDate: line.deliveryDate, decisionNote: line.decisionNote, locked: line.orderId != nil,
+                  deliveryMode: line.deliveryMode.flatMap(MaterialDeliveryMode.init(rawValue:)), photoFileId: line.photoFileId, history: line.history,
+                  createdByName: line.createdByName)
     }
 
-    /// Kurze Bezeichnung des Stands wie auf einer Einkaufsliste.
-    public var statusText: String {
-        switch status {
-        case .requested: "Angefordert"
-        case .fromStock: "Auf Lager"
-        case .ordered: "Bestellt"
-        case .delivered: "Erhalten"
-        case .done: "Erledigt"
-        case .rejected: "Abgelehnt"
+    /// Kurze Bezeichnung des Stands: offen, in Bearbeitung, bestellt, geliefert.
+    public var statusText: String { status.siteTitle }
+
+    /// Lieferart mit Standard (Lieferung auf die Baustelle).
+    public var delivery: MaterialDeliveryMode { deliveryMode ?? .site }
+
+    /// Abgehakt (geliefert, erledigt).
+    public var isChecked: Bool { status == .delivered || status == .done }
+
+    /// Zurückziehen, solange das Büro noch nichts entschieden hat.
+    public var canWithdraw: Bool { !draft && status == .requested && !locked }
+
+    /// „Erneut anfordern“: gleiche Position als neue, noch nicht angeforderte Zeile (ohne Foto und Verlauf).
+    public func copyForRequest() -> ShoppingLine {
+        ShoppingLine(catalogItemId: catalogItemId, materialId: materialId, articleNumber: articleNumber, description: description, quantity: quantity,
+                     unit: unit, notes: notes, draft: true, deliveryMode: deliveryMode)
+    }
+
+    /// Verlauf zum Anzeigen: vom Server, sonst (ältere Server, noch nicht übertragen) der aktuelle Stand.
+    public var timeline: [MaterialTimelineStep] {
+        let events = history ?? []
+        if events.isEmpty {
+            if draft { return [MaterialTimelineStep(id: 0, title: "Noch nicht angefordert", date: nil, detail: nil)] }
+            var steps = [MaterialTimelineStep(id: 0, title: MaterialRequestStatus.requested.siteTitle, date: nil,
+                                              detail: pending ? "wird übertragen" : createdByName)]
+            if status != .requested { steps.append(MaterialTimelineStep(id: 1, title: statusText, date: nil, detail: sourceText)) }
+            return steps
+        }
+        return events.enumerated().map { index, event in
+            let detail = [event.byName, event.note].compactMap { $0 }.joined(separator: ", ")
+            return MaterialTimelineStep(id: index, title: event.title, date: APIDate.parse(event.at), detail: detail.isEmpty ? nil : detail)
         }
     }
 
-    /// Abgehakt (auf Lager, erhalten, erledigt).
-    public var isChecked: Bool { status == .fromStock || status == .delivered || status == .done }
+    /// Bestellung, Lager oder Vermerk des Büros.
+    public var sourceText: String? {
+        if let orderNumber {
+            let day = deliveryDate.flatMap { CalendarDay.date($0) }.map { $0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) }
+            return "Bestellung \(orderNumber)" + (day.map { ", Lieferung \($0)" } ?? "")
+        }
+        return decisionNote
+    }
 
     /// Gruppe in der Liste (Abschnitte nach Stand).
     public var group: ShoppingGroup {
         if draft { return .open }
         switch status {
         case .requested: return .requested
+        case .fromStock: return .inProgress
         case .ordered: return .ordered
-        case .fromStock, .delivered, .done: return .delivered
+        case .delivered, .done: return .delivered
         case .rejected: return .rejected
         }
     }
@@ -263,8 +378,10 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     /// Dezente Zusatzzeile: Geschoss, Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `nil`, wenn nichts davon vorliegt.
     public var metaText: String? {
         let parts = ShoppingNote.split(notes)
-        let items = [parts.floor, articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, parts.note.isEmpty ? nil : parts.note,
-                     pending && !draft ? "wird übertragen" : nil].compactMap { $0 }
+        let items = [parts.floor, deliveryMode == .pickup ? "Abholung im Lager" : nil, neededBy.flatMap { CalendarDay.date($0) }.map {
+                         "bis \($0.formatted(.dateTime.weekday(.abbreviated).day(.twoDigits).month(.twoDigits)))" },
+                     articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, parts.note.isEmpty ? nil : parts.note,
+                     photoFileId != nil ? "mit Foto" : nil, pending && !draft ? "wird übertragen" : nil].compactMap { $0 }
         return items.isEmpty ? nil : items.joined(separator: ", ")
     }
 
@@ -293,8 +410,8 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
         if draft { return -1 }
         return switch status {
         case .requested: 0
-        case .ordered: 1
-        case .fromStock: 2
+        case .fromStock: 1
+        case .ordered: 2
         case .delivered: 3
         case .done: 4
         case .rejected: 5
@@ -309,8 +426,14 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
             "articleNumber": JSONValue(articleNumber), "description": .string(description.trimmingCharacters(in: .whitespacesAndNewlines)),
             "quantity": .number((quantity * 1000).rounded() / 1000), "unit": .string(unit), "notes": JSONValue(notes.isEmpty ? nil : notes),
             "neededBy": JSONValue(neededBy), "status": .string(status.rawValue), "source": .string(source),
+            "deliveryMode": .string(delivery.rawValue),
+            // Ohne Foto die leere ID: der Server entfernt ein vorher verknüpftes Foto (fehlendes Feld ließe es stehen).
+            "photoFileId": JSONValue(photoFileId ?? ShoppingLine.noPhoto),
         ]
     }
+
+    /// Leere ID: „kein Foto“ für den Server.
+    public static let noPhoto = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
     init?(local entity: LocalEntity) {
         let data = entity.data
@@ -319,7 +442,8 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
                   materialId: data["materialId"]?.string.flatMap(UUID.init(uuidString:)), articleNumber: data["articleNumber"]?.string,
                   description: description, quantity: data["quantity"]?.number ?? 1, unit: data["unit"]?.string ?? "Stk", notes: data["notes"]?.string ?? "",
                   neededBy: data["neededBy"]?.string, status: data["status"]?.string.flatMap(MaterialRequestStatus.init(rawValue:)) ?? .requested,
-                  pending: entity.syncState != .synced)
+                  pending: entity.syncState != .synced, deliveryMode: data["deliveryMode"]?.string.flatMap(MaterialDeliveryMode.init(rawValue:)),
+                  photoFileId: data["photoFileId"]?.string.flatMap(UUID.init(uuidString:)).flatMap { $0 == ShoppingLine.noPhoto ? nil : $0 })
     }
 }
 
@@ -363,6 +487,8 @@ public struct ShoppingListService: Sendable {
                 var merged = line
                 merged.orderNumber = result[index].orderNumber
                 merged.locked = result[index].locked
+                merged.history = result[index].history
+                merged.createdByName = result[index].createdByName
                 result[index] = merged
             } else {
                 result.append(line)
@@ -563,9 +689,14 @@ public struct ShoppingSuggestion: Codable, Equatable, Identifiable, Sendable {
     public var supplierName: String?
     /// Zuletzt verwendet (oben in den Vorschlägen).
     public var recent: Bool
+    /// So oft auf dieser Baustelle angefordert (ganz oben); `nil` bei anderen Vorschlägen.
+    public var frequentCount: Int?
+
+    public var isFrequent: Bool { (frequentCount ?? 0) > 0 }
 
     public init(name: String, unit: String = ShoppingUnits.defaultUnit, articleNumber: String? = nil, catalogItemId: UUID? = nil, materialId: UUID? = nil,
-                supplierName: String? = nil, recent: Bool = false) {
+                supplierName: String? = nil, recent: Bool = false, frequentCount: Int? = nil) {
+        self.frequentCount = frequentCount
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmed = unit.trimmingCharacters(in: .whitespaces)
         self.unit = trimmed.isEmpty ? ShoppingUnits.defaultUnit : trimmed
@@ -601,6 +732,11 @@ public struct ShoppingSuggestion: Codable, Equatable, Identifiable, Sendable {
         return line.catalogItemId == nil && line.materialId == nil && line.description.caseInsensitiveCompare(name) == .orderedSame
     }
 
+    /// Vorschlag aus einer Zeile dieser Baustelle.
+    public init(line: ShoppingLine) {
+        self.init(name: line.description, unit: line.unit, articleNumber: line.articleNumber, catalogItemId: line.catalogItemId, materialId: line.materialId)
+    }
+
     /// Neue offene Position (Menge 1, Einheit des Artikels).
     public func line(floor: String?) -> ShoppingLine {
         ShoppingLine(catalogItemId: catalogItemId, materialId: materialId, articleNumber: articleNumber, description: name, quantity: 1, unit: unit,
@@ -620,13 +756,18 @@ public enum ShoppingSuggestions {
     /// Ohne Suchtext: zuletzt verwendet, danach Artikel alphabetisch. Mit Suchtext: passende zuletzt verwendete, dann Artikel (Anfang der
     /// Bezeichnung zuerst) und der Suchtext als freie Position (vorn, wenn keine Bezeichnung so beginnt, sonst hinten; entfällt bei
     /// gleichnamigem Artikel).
-    public static func list(query: String, catalog: OrderCatalog?, recents: [ShoppingSuggestion], limit: Int = 30) -> [ShoppingSuggestion] {
+    public static func list(query: String, catalog: OrderCatalog?, recents: [ShoppingSuggestion], frequent: [ShoppingSuggestion] = [],
+                            limit: Int = 30) -> [ShoppingSuggestion] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = text.lowercased().split(separator: " ").map(String.init)
         var seen = Set<String>()
         var result: [ShoppingSuggestion] = []
         func add(_ suggestion: ShoppingSuggestion) {
             if result.count < limit, seen.insert(suggestion.id).inserted { result.append(suggestion) }
+        }
+        // Häufig auf dieser Baustelle angefordert: ganz oben.
+        for item in frequent where words.isEmpty || item.found(by: words) {
+            add(item)
         }
         for recent in recents where words.isEmpty || recent.found(by: words) {
             var item = recent
@@ -665,10 +806,28 @@ public enum ShoppingSuggestions {
         return found.first(where: \.isFree) ?? found.first
     }
 
+    public static let frequentLimit = 6
+
+    /// Häufig auf dieser Baustelle: angeforderte Positionen (ohne Entwürfe) nach Anzahl, bei Gleichstand die zuletzt angeforderte zuerst.
+    public static func frequent(_ lines: [ShoppingLine], limit: Int = frequentLimit) -> [ShoppingSuggestion] {
+        var counts: [String: (suggestion: ShoppingSuggestion, count: Int, last: Int)] = [:]
+        for (index, line) in lines.enumerated() where !line.draft && !line.description.trimmingCharacters(in: .whitespaces).isEmpty {
+            let suggestion = ShoppingSuggestion(line: line)
+            let known = counts[suggestion.id]
+            counts[suggestion.id] = (known?.suggestion ?? suggestion, (known?.count ?? 0) + 1, index)
+        }
+        return counts.values.sorted { ($0.count, $0.last) > ($1.count, $1.last) }.prefix(limit).map { entry in
+            var item = entry.suggestion
+            item.frequentCount = entry.count
+            return item
+        }
+    }
+
     /// Zuletzt verwendet: vorn einfügen, ohne Doppelte, höchstens `recentLimit`.
     public static func remember(_ suggestion: ShoppingSuggestion, in list: [ShoppingSuggestion]) -> [ShoppingSuggestion] {
         var item = suggestion
         item.recent = false
+        item.frequentCount = nil
         return Array(([item] + list.filter { $0.id != item.id }).prefix(recentLimit))
     }
 }
@@ -709,6 +868,13 @@ public struct ShoppingBasket: Codable, Equatable, Sendable {
     public mutating func remove(_ id: UUID) {
         lines.removeAll { $0.id == id }
     }
+
+    /// Fertige Zeile anhängen (z. B. „Erneut anfordern“); sie bleibt offen, bis angefordert wird.
+    public mutating func append(_ line: ShoppingLine) {
+        var added = line
+        added.draft = true
+        lines.append(added)
+    }
 }
 
 extension ShoppingLine {
@@ -724,12 +890,13 @@ extension ShoppingLine {
 
 /// Abschnitte der Liste nach Stand, in dieser Reihenfolge.
 public enum ShoppingGroup: String, CaseIterable, Sendable {
-    case open, requested, ordered, delivered, rejected
+    case open, requested, inProgress, ordered, delivered, rejected
 
     public var title: String {
         switch self {
-        case .open: "Offen"
-        case .requested: "Angefordert"
+        case .open: "Noch nicht angefordert"
+        case .requested: "Offen"
+        case .inProgress: "In Bearbeitung"
         case .ordered: "Bestellt"
         case .delivered: "Geliefert"
         case .rejected: "Abgelehnt"
@@ -739,8 +906,9 @@ public enum ShoppingGroup: String, CaseIterable, Sendable {
     /// Kurzer Hinweis unter dem Abschnitt.
     public var hint: String? {
         switch self {
-        case .open: "Noch nicht angefordert. Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."
-        case .requested: "Lager oder Bestellung entscheidet das Büro."
+        case .open: "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."
+        case .requested: "Lager oder Bestellung entscheidet das Büro. Solange offen, können Sie zurückziehen."
+        case .inProgress: "Das Büro stellt das Material im Lager bereit."
         default: nil
         }
     }
@@ -761,11 +929,11 @@ public struct ShoppingSection: Equatable, Identifiable, Sendable {
 public enum ShoppingOverview {
     /// Noch nicht erledigt: offen, angefordert, bestellt.
     public static func open(_ lines: [ShoppingLine]) -> [ShoppingLine] {
-        lines.filter { $0.draft || $0.status == .requested || $0.status == .ordered }
+        lines.filter { $0.draft || $0.status == .requested || $0.status == .fromStock || $0.status == .ordered }
             .sorted { ($0.sortRank, $0.description) < ($1.sortRank, $1.description) }
     }
 
-    /// „2 offen, 3 angefordert, 1 geliefert“ bzw. „Noch nichts angefordert“.
+    /// „2 noch nicht angefordert, 3 offen, 1 geliefert“ bzw. „Noch nichts angefordert“.
     public static func summary(_ lines: [ShoppingLine]) -> String {
         guard !lines.isEmpty else { return "Noch nichts angefordert" }
         return sections(lines).map { "\($0.lines.count) \($0.group.title.lowercased())" }.joined(separator: ", ")
@@ -774,7 +942,7 @@ public enum ShoppingOverview {
     /// Anzahl der noch nicht angeforderten Positionen.
     public static func draftCount(_ lines: [ShoppingLine]) -> Int { lines.filter(\.draft).count }
 
-    /// Zeilen nach Stand gruppiert (offen, angefordert, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
+    /// Zeilen nach Stand gruppiert (noch nicht angefordert, offen, in Bearbeitung, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
     public static func sections(_ lines: [ShoppingLine]) -> [ShoppingSection] {
         ShoppingGroup.allCases.compactMap { group in
             var members = lines.filter { $0.group == group }

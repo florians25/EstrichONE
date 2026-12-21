@@ -1583,7 +1583,7 @@ struct BauakteDetailView: View {
             case "basisdaten-fbh": if quickField == nil { quickField = schema?.fields.first { $0.key == "underfloorHeating" } }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
-            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile", "bauakte-anforderung-bauarbeiter": action = .material
+            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile", "bauakte-anforderung-verlauf", "bauakte-anforderung-bauarbeiter": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "bauakte-mitarbeiter": if planning == nil { planning = .staff }

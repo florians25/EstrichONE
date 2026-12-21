@@ -31,6 +31,8 @@ struct NewDiaryEntryView: View {
     @State private var lists = ValueLists([])
     /// Verknüpfte Fotos und Videos (bereits in der Bauakte gesichert).
     @State private var media: [UUID] = []
+    /// Letzter Bericht vor dem gewählten Tag (Vorlage für das Personal).
+    @State private var previous: DiaryEntry?
     @State private var error: String?
     @FocusState private var focused: Bool
 
@@ -113,6 +115,16 @@ struct NewDiaryEntryView: View {
                             .onDelete { staff.remove(atOffsets: $0) }
                             Button { staff.append(DiaryStaff(name: "")) } label: { Label("Person hinzufügen", systemImage: "plus") }
                                 .accessibilityIdentifier("diaryAddStaff")
+                            if let previous, !previous.journal.staff.isEmpty {
+                                Button {
+                                    var journal = DiaryJournal()
+                                    journal.staff = staff.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+                                    withAnimation { staff = DiaryDetail.template(from: previous, into: journal).staff }
+                                } label: {
+                                    Label("Wie im letzten Bericht (\(DiaryReportTable.dayText(previous.day)))", systemImage: "doc.on.doc")
+                                }
+                                .accessibilityIdentifier("diaryTemplate")
+                            }
                         } header: {
                             Text(header(.staff))
                         }
@@ -268,6 +280,7 @@ struct NewDiaryEntryView: View {
         let bauakte = try? await service.bauakte(bauakteId)
         form = await service.diaryForm(objectType: bauakte?.project.objectType?.rawValue, using: model.active?.client)
         lists = await service.valueLists()
+        previous = DiaryDetail.previous((try? await service.diary(of: bauakteId)) ?? [], before: CalendarDay.string(day))
     }
 
     private func restoreDraft() async {
