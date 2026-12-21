@@ -7,6 +7,7 @@ import { isoDay } from "../../util/days";
 import type { MaterialRequestLineView, MaterialRequestStatus } from "../../util/models";
 import { day } from "../../util/orders";
 import { decideLines, openMaterialList, orderLines } from "../../util/requestDialogs";
+import { historyLines, photoUrl } from "../../util/materialLines";
 
 /**
  * Disposition der Materialanforderungen (List Report über alle Bauakten): Positionen je Bauakte gruppiert, filterbar nach Status,
@@ -39,8 +40,9 @@ export default class Requests extends BaseController {
 				...v, bauakteText: `${v.bauakteNumber ?? "ohne Nummer"}, ${v.bauakteTitle ?? ""}${v.bauakteAddress ? ` (${v.bauakteAddress})` : ""}`,
 				quantityText: quantity(v.line.quantity), neededText: v.neededBy ? day(v.neededBy) : "ohne Termin",
 				requestedText: dateTime(v.requestedAt),
-				meta: [v.line.articleNumber ? `Art.-Nr. ${v.line.articleNumber}` : null, v.line.source === "lexware" ? "Lexware Office" : v.line.source === "material" ? "Materialstamm" : null,
+				meta: [v.line.articleNumber ? `Art.-Nr. ${v.line.articleNumber}` : null, v.line.source === "lexware" ? "Lexware Office" : v.line.source === "material" ? "Materialstamm" : "Freier Artikel",
 					v.line.notes, v.requestNotes].filter(Boolean).join(", "),
+				pickup: v.line.deliveryMode === "pickup", photoUrl: photoUrl(v.line), historyText: historyLines(v.line).join("\n"),
 				overdue: !!v.neededBy && v.neededBy < today && v.line.status === "requested",
 			})));
 			(this.byId("requestTable") as Table | undefined)?.removeSelections(true);

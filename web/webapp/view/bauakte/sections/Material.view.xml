@@ -43,23 +43,28 @@
 					<Column width="9rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
 					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit" wrapping="false"/></Column>
 					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis" wrapping="false"/></Column>
+					<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferart" wrapping="false"/></Column>
 					<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung" wrapping="false"/></Column>
+					<Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Foto" wrapping="false"/></Column>
 					<Column width="3rem"/>
 				</columns>
 				<items>
 					<ColumnListItem highlight="{mt>highlight}" vAlign="Top">
-						<MenuButton text="{mt>statusText}" icon="{mt>statusIcon}" enabled="{mt>canTick}" type="{= ${mt>done} ? 'Accept' : 'Default' }"
-							tooltip="Abhaken: Auf Lager, Bestellt, Erhalten oder Erledigt">
-							<menu>
-								<Menu itemSelected=".onTick">
-									<MenuItem text="Angefordert" icon="sap-icon://request" key="requested"/>
-									<MenuItem text="Auf Lager" icon="sap-icon://retail-store" key="fromStock"/>
-									<MenuItem text="Bestellt" icon="sap-icon://cart" key="ordered"/>
-									<MenuItem text="Erhalten" icon="sap-icon://complete" key="delivered"/>
-									<MenuItem text="Erledigt" icon="sap-icon://accept" key="done"/>
-								</Menu>
-							</menu>
-						</MenuButton>
+						<VBox>
+							<MenuButton text="{mt>statusText}" icon="{mt>statusIcon}" enabled="{mt>canTick}" type="{= ${mt>done} ? 'Accept' : 'Default' }"
+								tooltip="Abhaken: Auf Lager, Bestellt, Erhalten oder Erledigt">
+								<menu>
+									<Menu itemSelected=".onTick">
+										<MenuItem text="Angefordert" icon="sap-icon://request" key="requested"/>
+										<MenuItem text="Auf Lager" icon="sap-icon://retail-store" key="fromStock"/>
+										<MenuItem text="Bestellt" icon="sap-icon://cart" key="ordered"/>
+										<MenuItem text="Erhalten" icon="sap-icon://complete" key="delivered"/>
+										<MenuItem text="Erledigt" icon="sap-icon://accept" key="done"/>
+									</Menu>
+								</menu>
+							</MenuButton>
+							<Text text="{mt>historyText}" class="eoMuted eoShopHistory" visible="{= !!${mt>historyText} }" renderWhitespace="true"/>
+						</VBox>
 						<VBox>
 							<Input value="{mt>description}" editable="{mt>editable}" change=".onLineChange" ariaLabelledBy="shopColMaterial" valueLiveUpdate="false"/>
 							<Text text="{mt>meta}" class="eoMuted" visible="{= !!${mt>meta} }"/>
@@ -73,7 +78,18 @@
 						</ComboBox>
 						<DatePicker value="{mt>neededBy}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" editable="{mt>editable}" change=".onLineChange"
 							placeholder="ohne Termin" ariaLabelledBy="shopColNeeded"/>
+						<Select selectedKey="{mt>deliveryMode}" items="{path: 'mt>/deliveryModes', templateShareable: false}" editable="{mt>editable}"
+							change=".onLineChange" width="100%" ariaLabelledBy="shopColDelivery" class="eoShopDelivery">
+							<core:Item key="{mt>key}" text="{mt>text}"/>
+						</Select>
 						<Input value="{mt>notes}" editable="{mt>editable}" change=".onLineChange" placeholder="optional" ariaLabelledBy="shopColNotes"/>
+						<HBox alignItems="Center">
+							<Link text="Foto ansehen" href="{mt>photoUrl}" target="_blank" visible="{= !!${mt>photoUrl} }" class="eoShopPhoto sapUiTinyMarginEnd"/>
+							<Button icon="sap-icon://add-photo" type="Transparent" tooltip="Foto hinzufügen" press=".onPhoto"
+								visible="{= ${mt>editable} &amp;&amp; !${mt>photoUrl} }"/>
+							<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto entfernen" press=".onRemovePhoto"
+								visible="{= ${mt>editable} &amp;&amp; !!${mt>photoUrl} }"/>
+						</HBox>
 						<Button icon="sap-icon://delete" type="Transparent" tooltip="Zeile entfernen" press=".onRemove" visible="{mt>canDelete}"/>
 					</ColumnListItem>
 				</items>
@@ -144,4 +160,5 @@
 	<core:InvisibleText id="shopColUnit" text="Einheit"/>
 	<core:InvisibleText id="shopColNeeded" text="Benötigt bis"/>
 	<core:InvisibleText id="shopColNotes" text="Bemerkung"/>
+	<core:InvisibleText id="shopColDelivery" text="Lieferart"/>
 </mvc:View>

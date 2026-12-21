@@ -1351,6 +1351,7 @@ li[data-dot] { display: flex; align-items: center; }
 .eoShopList .sapMListTblCell { vertical-align: top; padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .eoShopList .sapMListTblCell > .sapMMenuBtn, .eoShopList .sapMListTblCell > .sapMBtn { margin: 0; }
 .eoShopList .eoMuted { display: block; margin-top: 0.25rem; }
+.eoShopList .eoShopHistory { font-size: var(--sapFontSmallSize); white-space: pre-line; }
 
 
 /* Subunternehmerportal: Freigabedialog mit Schaltern und Vorschau */

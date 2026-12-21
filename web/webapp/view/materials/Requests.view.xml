@@ -71,6 +71,10 @@
 						<VBox>
 							<Text text="{view>line/description}"/>
 							<Text text="{view>meta}" class="eoMuted" visible="{= !!${view>meta} }"/>
+							<HBox alignItems="Center" visible="{= ${view>pickup} || !!${view>photoUrl} }" class="sapUiTinyMarginTop">
+								<ObjectStatus text="Abholung im Lager" icon="sap-icon://retail-store" state="Information" visible="{view>pickup}" class="sapUiSmallMarginEnd"/>
+								<Link text="Foto ansehen" href="{view>photoUrl}" target="_blank" visible="{= !!${view>photoUrl} }"/>
+							</HBox>
 						</VBox>
 						<ObjectNumber number="{view>quantityText}" unit="{view>line/unit}"/>
 						<Text text="{view>neededText}" class="eoTabular"/>
@@ -82,7 +86,10 @@
 							<Link text="Bestellung {view>line/orderNumber}" href="/bestellungen/{view>line/orderId}" visible="{= !!${view>line/orderId} }"/>
 							<Text text="{view>line/decisionNote}" class="eoMuted" visible="{= !!${view>line/decisionNote} }"/>
 						</VBox>
-						<ObjectStatus text="{path: 'view>line/status', formatter: 'fmt.requestStatusText'}" state="{path: 'view>line/status', formatter: 'fmt.requestStatusState'}" class="eoTableStatus"/>
+						<VBox>
+							<ObjectStatus text="{path: 'view>line/status', formatter: 'fmt.requestStatusText'}" state="{path: 'view>line/status', formatter: 'fmt.requestStatusState'}" class="eoTableStatus"/>
+							<Text text="{view>historyText}" class="eoMuted" visible="{= !!${view>historyText} }" renderWhitespace="true"/>
+						</VBox>
 					</ColumnListItem>
 				</items>
 			</Table>

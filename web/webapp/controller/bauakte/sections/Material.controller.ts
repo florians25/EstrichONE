@@ -16,10 +16,12 @@ import { quantity } from "../../../util/format";
 import { uuidv7 } from "../../../util/ids";
 import { units } from "../../../util/labels";
 import { requirements, type Need } from "../../../util/needs";
-import type { MaterialRequest, MaterialRequestLine, MaterialRequestStatus, OrderArticle, OrderResponse, RoomOverview } from "../../../util/models";
+import type { MaterialDeliveryMode, MaterialRequest, MaterialRequestLine, MaterialRequestStatus, OrderArticle, OrderResponse, RoomOverview } from "../../../util/models";
 import { day } from "../../../util/orders";
 import { loadOrderCatalog, openOrder } from "../../../util/orderDialogs";
 import { openMaterialList } from "../../../util/requestDialogs";
+import { deliveryModes, historyLines, photoUrl } from "../../../util/materialLines";
+import { uploadFile } from "../../../util/upload";
 import { session } from "../../../util/session";
 import { showToast } from "../../../util/toast";
 
@@ -34,6 +36,10 @@ interface ShopRow {
 	unit: string;
 	notes: string;
 	neededBy: string;
+	deliveryMode: MaterialDeliveryMode;
+	photoFileId: string | null;
+	photoUrl: string;
+	historyText: string;
 	status: MaterialRequestStatus;
 	statusText: string;
 	statusIcon: string;
@@ -73,7 +79,7 @@ export default class Material extends SectionBase {
 	private saving = new Set<Promise<boolean>>();
 
 	protected init(): void {
-		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units,
+		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units, deliveryModes,
 			add: { text: "", quantity: 1, unit: "Stk" } }), "mt");
 		const refresh = () => { if (this.bauakteId) akte.invalidate(this.bauakteId, "orders"); };
 		EventBus.getInstance().subscribe("estrichone", "ordersChanged", refresh);
@@ -119,7 +125,8 @@ export default class Material extends SectionBase {
 		const today = isoDay(new Date());
 		return {
 			id: l.id, catalogItemId: l.catalogItemId, materialId: l.materialId, articleNumber: l.articleNumber, description: l.description, quantity: l.quantity,
-			unit: l.unit, notes: l.notes ?? "", neededBy, status: l.status, statusText: tick[l.status].text, statusIcon: tick[l.status].icon,
+			unit: l.unit, notes: l.notes ?? "", neededBy, deliveryMode: l.deliveryMode ?? "site", photoFileId: l.photoFileId ?? null, photoUrl: photoUrl(l),
+			historyText: historyLines(l).join("\n"), status: l.status, statusText: tick[l.status].text, statusIcon: tick[l.status].icon,
 			groupKey: `${tick[l.status].order}`, done: ["fromStock", "delivered", "done"].includes(l.status), editable,
 			canTick: this.canRequest() && (!linked || manage), canDelete: this.canRequest() && !linked && (manage || l.status !== "rejected"),
 			lockText: linked ? `In Bestellung ${l.orderNumber ?? ""}${l.deliveryDate ? `, Lieferung ${day(l.deliveryDate)}` : ""}${manage ? "" : ". Änderungen nur durch das Büro."}` : "",
@@ -220,7 +227,7 @@ export default class Material extends SectionBase {
 	private payload(r: ShopRow, status?: MaterialRequestStatus): Record<string, unknown> {
 		return { catalogItemId: r.catalogItemId, materialId: r.materialId, articleNumber: r.articleNumber, description: r.description.trim() || "Material",
 			quantity: Number(r.quantity) > 0 ? Number(r.quantity) : 1, unit: r.unit.trim() || "Stk", notes: r.notes.trim() || null, neededBy: r.neededBy || null,
-			status: status ?? null };
+			deliveryMode: r.deliveryMode || "site", status: status ?? null };
 	}
 
 	async onLineChange(event: Event): Promise<void> {
@@ -235,6 +242,36 @@ export default class Material extends SectionBase {
 			?? ((item.getParent() as Control).getParent()?.getParent() as Control | undefined)?.getBindingContext("mt")?.getObject() as ShopRow;
 		if (!r || r.status === status) return;
 		if (await this.saveLine(r.id, this.payload(r, status))) showToast(`${r.description}: ${tick[status].text}`);
+	}
+
+	/** Foto zur Position: aus Datei oder Kamera (Mobilgerät) in die Bauakte hochladen und verknüpfen. */
+	onPhoto(event: Event): void {
+		const r = this.rowOf(event);
+		if (!r?.editable) return;
+		const input = document.createElement("input");
+		input.type = "file";
+		input.accept = "image/*";
+		input.style.display = "none";
+		document.body.appendChild(input);
+		input.addEventListener("change", () => {
+			const file = input.files?.[0];
+			input.remove();
+			if (!file) return;
+			void (async () => {
+				try {
+					const stored = await uploadFile(file, { bauakteId: this.bauakteId, caption: `Material: ${r.description}` });
+					if (await this.saveLine(r.id, { ...this.payload(r), photoFileId: stored.id })) showToast("Foto zur Position gespeichert");
+				} catch (error) {
+					this.showError(error);
+				}
+			})();
+		});
+		input.click();
+	}
+
+	async onRemovePhoto(event: Event): Promise<void> {
+		const r = this.rowOf(event);
+		if (r?.editable && await this.saveLine(r.id, { ...this.payload(r), photoFileId: "00000000-0000-0000-0000-000000000000" })) showToast("Foto entfernt");
 	}
 
 	async onRemove(event: Event): Promise<void> {

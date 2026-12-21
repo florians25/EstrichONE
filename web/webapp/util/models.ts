@@ -828,6 +828,23 @@ export interface MaterialRequestLine {
   /** Materialbedarf: benötigt bis und wer die Zeile erfasst hat. */
   neededBy?: string | null;
   createdByName?: string | null;
+  /** Lieferung auf die Baustelle oder Abholung im Lager. */
+  deliveryMode?: MaterialDeliveryMode;
+  /** Foto zur Position (Datei der Bauakte). */
+  photoFileId?: string | null;
+  /** Verlauf des Stands, älteste zuerst. */
+  history?: MaterialLineEvent[] | null;
+}
+
+export type MaterialDeliveryMode = "site" | "pickup";
+
+/** Eintrag im Verlauf einer Position. */
+export interface MaterialLineEvent {
+  status: MaterialRequestStatus;
+  statusText: string;
+  at: string;
+  byName: string | null;
+  note: string | null;
 }
 
 /** Materialanforderung einer Bauakte. */
