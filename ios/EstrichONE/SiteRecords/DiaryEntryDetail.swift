@@ -10,6 +10,11 @@ struct DiaryPreviewRow: View {
     var authorName: String?
     var media: [FileItem] = []
 
+    /// Mehrzeiliges „Noch zu tun“ in der Vorschau als eine Zeile (sonst endet die Kürzung auf „verlegen.…“).
+    static func oneLine(_ text: String) -> String {
+        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -36,7 +41,7 @@ struct DiaryPreviewRow: View {
                         .labelStyle(TightLabelStyle())
                 }
                 if let open = DiaryJournal.clean(entry.journal.openTasks) {
-                    Text("Noch zu tun: \(FreeText.withoutBullets(open))")
+                    Text("Noch zu tun: \(Self.oneLine(FreeText.withoutBullets(open)))")
                         .font(Typo.meta)
                         .foregroundStyle(Theme.warning)
                         .lineLimit(2)

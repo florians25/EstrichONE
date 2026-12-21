@@ -71,6 +71,8 @@ struct BauakteContent {
         }
         let directory = (try? await service.cachedDirectory()) ?? []
         content.names = Dictionary(directory.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+        // Eigener Name ist immer bekannt, auch bevor das Verzeichnis einmal geladen wurde (Verfasser im Bautagebuch).
+        if let me = model.active?.user, content.names[me.id] == nil { content.names[me.id] = me.displayName }
         return content
     }
 
