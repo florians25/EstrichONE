@@ -350,8 +350,15 @@ struct BauakteDetailView: View {
                     SyncStateBadge(state: bauakte.syncState)
                 }
                 if !large { Spacer(minLength: Space.s) }
-                statusMenu(bauakte)
-                    .disabled(!content.canEditBauakte)
+                // Ohne Recht „Bauakten bearbeiten“ (Bauarbeiter): nur Anzeige, ohne Pfeil und nicht antippbar.
+                if content.canEditBauakte {
+                    statusMenu(bauakte)
+                } else {
+                    statusMenuLabel(bauakte, editable: false)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Status: \(bauakte.phase.title)")
+                        .accessibilityIdentifier("statusBadge")
+                }
             }
             Text(bauakte.title)
                 .font(Typo.title)
@@ -458,7 +465,7 @@ struct BauakteDetailView: View {
         let chatOn = model.active?.sync?.chat?.isAvailable == true
         let teams = teamsLink != nil || teamChat != nil
         let requestsMaterial = !content.viewOnly && material.offersRequest
-        let count = 4 + (teams ? 1 : 0) + (requestsMaterial ? 1 : 0)
+        let count = 3 + (chatOn ? 1 : 0) + (teams ? 1 : 0) + (requestsMaterial ? 1 : 0)
         let columns = typeSize.isAccessibilitySize ? 2 : (count <= 5 ? count : 3)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: columns), spacing: Space.s) {
             Button { if let route { openURL(route) } } label: { Label("Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
@@ -490,11 +497,13 @@ struct BauakteDetailView: View {
                 .disabled(calls.isEmpty)
                 .accessibilityIdentifier("bauakteCallButton")
             }
-            Button { openChat() } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right.fill") }
-                .buttonStyle(ActionTileStyle())
-                .disabled(!chatOn)
-                .accessibilityLabel("Chat der Baustelle")
-                .accessibilityIdentifier("bauakteChatButton")
+            // Ohne Recht „Chat nutzen“ (Bauarbeiter) oder abgeschalteten Chat kein Knopf.
+            if chatOn {
+                Button { openChat() } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right.fill") }
+                    .buttonStyle(ActionTileStyle())
+                    .accessibilityLabel("Chat der Baustelle")
+                    .accessibilityIdentifier("bauakteChatButton")
+            }
             Button { action = .photo } label: { Label("Foto", systemImage: "camera.fill") }
                 .buttonStyle(ActionTileStyle())
                 .disabled(content.viewOnly)
@@ -1344,7 +1353,7 @@ struct BauakteDetailView: View {
         }
     }
 
-    private func statusMenuLabel(_ bauakte: Bauakte) -> some View {
+    private func statusMenuLabel(_ bauakte: Bauakte, editable: Bool = true) -> some View {
         HStack(spacing: 5) {
             Image(systemName: bauakte.phase.symbol)
                 .font(.footnote.weight(.semibold))
@@ -1352,8 +1361,10 @@ struct BauakteDetailView: View {
             Text(bauakte.phase.title)
                 .font(Typo.subheadStrong)
                 .lineLimit(1)
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.caption2.weight(.semibold))
+            if editable {
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+            }
         }
         .foregroundStyle(bauakte.phase.tint)
         .padding(.horizontal, Space.m)

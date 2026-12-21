@@ -25,7 +25,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val entities = LinkedHashMap<String, SyncChange>()
     private var version = 0
     private val uploaded = HashMap<String, ByteArray>()
-    private val chat = DemoChat()
+    private val chat = DemoChat { siteWorker }
     private val notifications = DemoInbox()
     private val tickets = DemoTickets()
     private val absences = DemoAbsences()
@@ -44,6 +44,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
 
     /** Demonutzer zusätzlich als IT-Bearbeiter (Recht helpdesk.agent) – Menü „Demo“ und Bildschirmfotos der Bearbeitung. */
     @Volatile var itAgent = false
+
+    /** Demonutzer als Bauarbeiter (Standardrolle „Baustelle“): nur deren Rechte, kein Chat. Bildschirmfotos „…-bauarbeiter“. */
+    @Volatile var siteWorker = false
 
     init {
         DemoData.changes().forEach { entities["${it.entityType}/${it.id}"] = it }
@@ -123,6 +126,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                 mapOf("id" to "s2", "client" to "web", "clientName" to "Chrome unter Windows", "deviceBound" to false,
                     "createdAt" to ApiDate.format(now.minusSeconds(86_400)), "lastSeenAt" to ApiDate.format(now.minusSeconds(7200)), "current" to false))
             path == "auth/two-factor" -> 200 to json("enabled" to false, "recoveryCodesRemaining" to 0, "requiredByPolicy" to false)
+            path == "access/me/permissions" && siteWorker -> 200 to SITE_WORKER_PERMISSIONS
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "notes.write", "files.upload", "work.edit",
                 "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage", "calendar.read", "calendar.edit",
                 "invoices.read", "invoices.assign", "lexware.open", "materials.request", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
@@ -548,7 +552,7 @@ private class DemoTickets {
 }
 
 /** Chat im Demomodus: Baustellen-, Kolonnen- und Ankündigungsgruppe sowie Einzelchats (wie DemoChat.swift). */
-class DemoChat {
+class DemoChat(private val siteWorker: () -> Boolean = { false }) {
     companion object {
         const val SITE = "0193a1b2-de00-7000-8000-00000000d005"
         const val CREW = "0193a1b2-de00-7000-8000-00000000d002"
@@ -647,7 +651,8 @@ class DemoChat {
     fun handle(method: String, path: String, query: Map<String, String?>, body: JsonObject, raw: ByteArray?, content: (String) -> ByteArray?): Pair<Int, Any?> {
         val parts = path.split('/')
         return when {
-            path == "status" -> 200 to json("enabled" to true, "canUse" to true, "canAdmin" to false, "unreadCount" to conversations.sumOf { it.unread },
+            // Bauarbeiter ohne Recht „Chat nutzen“: wie der Server ohne chat.use.
+            path == "status" -> 200 to json("enabled" to true, "canUse" to !siteWorker(), "canAdmin" to false, "unreadCount" to conversations.sumOf { it.unread },
                 "unreadConversations" to conversations.count { it.unread > 0 }, "retentionDays" to 365, "showPreview" to true, "privacyAccepted" to true,
                 "editWindowMinutes" to 15, "attachmentsEnabled" to false, "filesViaTeams" to true, "readReceipts" to true)
             path == "contacts" -> 200 to names.filterKeys { it != DemoData.USER_ID }.map { mapOf("id" to it.key, "name" to it.value) }
@@ -820,3 +825,6 @@ private class DemoRequests {
             payload.str("unit") ?: "Stk", payload.str("status") ?: "requested", id = id, notes = payload.str("notes"))
     }
 }
+
+/** Rechte der Standardrolle „Baustelle“ (Bauarbeiter) wie auf dem Server. */
+val SITE_WORKER_PERMISSIONS = listOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own", "devices.self_enroll")

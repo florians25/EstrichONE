@@ -583,7 +583,8 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
                     }
                 }
             }
-            QuickAction(Icons.Outlined.ChatBubbleOutline, "Chat", Modifier.weight(1f), enabled = chat?.isAvailable == true && chat?.readOnly != true) {
+            // Ohne Recht „Chat nutzen“ (Bauarbeiter) oder abgeschalteten Chat kein Knopf.
+            if (chat?.isAvailable == true) QuickAction(Icons.Outlined.ChatBubbleOutline, "Chat", Modifier.weight(1f), enabled = chat?.readOnly != true) {
                 // Gruppe der Bauakte direkt öffnen (wenn Mitglied), sonst die Chatliste.
                 scope.launch {
                     val group = runCatching { withContext(Dispatchers.IO) { session.api.chatBauakteGroup(b.id) } }.getOrNull()

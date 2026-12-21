@@ -176,6 +176,8 @@ final class ScreenshotDirector {
         guard worker != DemoSwitches.shared.siteWorker, let store = model?.active?.sync?.store else { return }
         DemoSwitches.shared.siteWorker = worker
         _ = await MyPermissions(store: store).load(using: model?.active?.client)
+        // Chat-Reiter und Chat-Knopf richten sich nach „Chat nutzen“ (Status des Servers).
+        await model?.active?.sync?.refreshChat()
     }
 
     /// „uebertragung“, „sync-warteschlange“: ohne Verbindung warten drei Fotos und ein Tagebucheintrag auf dem Gerät.
