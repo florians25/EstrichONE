@@ -366,7 +366,7 @@ struct MaterialRequestTests {
         var basket = ShoppingBasket()
         basket.append(copy)
         #expect(basket.lines.map(\.description) == ["Randstreifen"])
-        #expect(basket.lines.allSatisfy(\.draft))
+        #expect(basket.lines.allSatisfy { $0.draft })
 
         for status in MaterialRequestStatus.allCases {
             #expect(status.siteTitle.range(of: "[–—·]", options: .regularExpression) == nil)
@@ -386,7 +386,7 @@ struct MaterialRequestTests {
         let frequent = ShoppingSuggestions.frequent(lines)
         #expect(frequent.map(\.name) == ["Zementestrich CT-C25-F4", "Randstreifen"])
         #expect(frequent.first?.frequentCount == 2)
-        #expect(frequent.allSatisfy(\.isFrequent))
+        #expect(frequent.allSatisfy { $0.isFrequent })
         let list = ShoppingSuggestions.list(query: "", catalog: catalog, recents: [], frequent: frequent)
         #expect(Array(list.prefix(2).map(\.name)) == ["Zementestrich CT-C25-F4", "Randstreifen"])
         #expect(list.filter { $0.name == "Zementestrich CT-C25-F4" }.count == 1, "Keine Doppelten")
