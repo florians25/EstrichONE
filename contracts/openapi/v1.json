@@ -8869,6 +8869,58 @@
         ]
       }
     },
+    "/api/v1/bauakten/{id}/diary/{entryId}/signature.png": {
+      "get": {
+        "tags": [
+          "Bautagebuch und Prüfungen"
+        ],
+        "summary": "Unterschrift eines Tagesberichts als PNG (zur Anzeige in den Apps)",
+        "operationId": "GetDiarySignature",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bauakten/{id}/inspections": {
       "get": {
         "tags": [
@@ -59680,6 +59732,47 @@
           "other"
         ]
       },
+      "MaterialDeliveryMode": {
+        "enum": [
+          "site",
+          "pickup"
+        ],
+        "default": "site"
+      },
+      "MaterialLineEventResponse": {
+        "required": [
+          "status",
+          "statusText",
+          "at",
+          "byName",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/MaterialRequestStatus"
+          },
+          "statusText": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "MaterialRequestLineResponse": {
         "required": [
           "id",
@@ -59810,6 +59903,25 @@
               "null",
               "string"
             ]
+          },
+          "deliveryMode": {
+            "$ref": "#/components/schemas/MaterialDeliveryMode"
+          },
+          "photoFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "history": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MaterialLineEventResponse"
+            }
           }
         }
       },
@@ -70091,6 +70203,23 @@
               "null",
               "string"
             ]
+          },
+          "deliveryMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MaterialDeliveryMode"
+              }
+            ]
+          },
+          "photoFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -70648,6 +70777,23 @@
                 "$ref": "#/components/schemas/MaterialRequestStatus"
               }
             ]
+          },
+          "deliveryMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MaterialDeliveryMode"
+              }
+            ]
+          },
+          "photoFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

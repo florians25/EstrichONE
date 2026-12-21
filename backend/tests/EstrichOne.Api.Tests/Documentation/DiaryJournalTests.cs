@@ -102,6 +102,17 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
         item.SignedByName.ShouldBe("Max Huber");
         item.Values!.Keys.ShouldBe(ValueKeys, ignoreOrder: true);
 
+        // Unterschrift als Bild für die Detailansicht der Apps; ohne Unterschrift bzw. fremde Bauakte: nicht gefunden.
+        using (var signature = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/{entry}/signature.png", UriKind.Relative), Ct))
+        {
+            signature.StatusCode.ShouldBe(HttpStatusCode.OK);
+            signature.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+            (await signature.Content.ReadAsByteArrayAsync(Ct)).Take(4).ShouldBe(new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        }
+
+        var other = await CreateBauakteAsync(site);
+        (await site.GetAsync(new Uri($"/api/v1/bauakten/{other}/diary/{entry}/signature.png", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
         // Teiländerung: nur Personal und eigene Werte, der Rest bleibt.
         Single(await site.PushAsync(SyncClient.Op("diary.update", entry, new
         {

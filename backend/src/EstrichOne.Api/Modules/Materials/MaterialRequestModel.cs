@@ -28,6 +28,19 @@ public enum MaterialRequestStatus
     Rejected,
 }
 
+/// <summary>Wie das Material auf die Baustelle kommt.</summary>
+public enum MaterialDeliveryMode
+{
+    /// <summary>Lieferung auf die Baustelle (Standard).</summary>
+    Site,
+
+    /// <summary>Abholung im Lager durch die Kolonne.</summary>
+    Pickup,
+}
+
+/// <summary>Eintrag im Verlauf einer Position: Stand, Zeitpunkt, wer und ein kurzer Vermerk (z. B. Bestellnummer).</summary>
+public sealed record MaterialLineEvent(MaterialRequestStatus Status, DateTimeOffset At, Guid? UserId = null, string? Note = null);
+
 /// <summary>
 /// Materialanforderung aus der Bauakte: Wer anfordert, muss weder Lieferant noch Lager kennen. Das Büro disponiert je Position
 /// (aus dem Lager oder bestellen) und wandelt Positionen, auch aus mehreren Bauakten, in Bestellungen um.
@@ -134,6 +147,17 @@ public sealed class MaterialRequestLine
     public Guid? DecidedByUserId { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
 
+    /// <summary>Lieferung auf die Baustelle oder Abholung im Lager.</summary>
+    public MaterialDeliveryMode DeliveryMode { get; private set; } = MaterialDeliveryMode.Site;
+
+    /// <summary>Foto zur Position (z. B. vom fehlenden Material), eine Datei der Bauakte.</summary>
+    public Guid? PhotoFileId { get; private set; }
+
+    /// <summary>Verlauf des Stands (angefordert, in Bearbeitung, bestellt, geliefert …), älteste zuerst.</summary>
+    public List<MaterialLineEvent> History { get; private set; } = [];
+
+    public const int MaxHistory = 50;
+
     private MaterialRequestLine()
     {
     }
@@ -170,6 +194,31 @@ public sealed class MaterialRequestLine
         CreatedByUserId = createdByUserId;
     }
 
+    /// <summary>Lieferart und Foto setzen; <c>null</c> lässt den bisherigen Wert, <see cref="Guid.Empty"/> entfernt das Foto.</summary>
+    internal bool SetLogistics(MaterialDeliveryMode? deliveryMode, Guid? photoFileId)
+    {
+        var mode = deliveryMode ?? DeliveryMode;
+        var photo = photoFileId is null ? PhotoFileId : photoFileId == Guid.Empty ? null : photoFileId;
+        if (mode == DeliveryMode && photo == PhotoFileId)
+        {
+            return false;
+        }
+
+        DeliveryMode = mode;
+        PhotoFileId = photo;
+        return true;
+    }
+
+    /// <summary>Verlauf ergänzen (höchstens <see cref="MaxHistory"/> Einträge, die ältesten entfallen außer dem ersten).</summary>
+    internal void Track(MaterialRequestStatus status, DateTimeOffset at, Guid? userId, string? note = null)
+    {
+        History = [.. History, new MaterialLineEvent(status, at, userId, Text.Blank(note))];
+        if (History.Count > MaxHistory)
+        {
+            History = [History[0], .. History.Skip(History.Count - MaxHistory + 1)];
+        }
+    }
+
     /// <summary>In der Einkaufsliste ändern (Artikel, Menge, Einheit, Bemerkung, Termin).</summary>
     internal void Edit(Guid? catalogItemId, Guid? materialId, string? articleNumber, string description, decimal quantity, string unit, string? notes,
         DateOnly? neededBy)
@@ -195,19 +244,25 @@ public sealed class MaterialRequestLine
                 $"„{Description}“ ist in einer Bestellung. Den Stand ändert der Wareneingang; zurücknehmen nur über die Bestellung (stornieren bzw. Position entfernen).");
         }
 
+        if (status != Status)
+        {
+            Track(status, at, userId, note);
+        }
+
         Status = status;
         DecisionNote = Text.Blank(note);
         DecidedByUserId = userId;
         DecidedAt = at;
     }
 
-    internal void LinkOrder(Guid orderId, Guid userId, DateTimeOffset at)
+    internal void LinkOrder(Guid orderId, Guid userId, DateTimeOffset at, string? orderNumber = null)
     {
         if (Status is not (MaterialRequestStatus.Requested or MaterialRequestStatus.Rejected))
         {
             throw new InvalidOperationException($"Position {Position} ({Description}) ist bereits disponiert.");
         }
 
+        Track(MaterialRequestStatus.Ordered, at, userId, orderNumber is null ? null : $"Bestellung {orderNumber}");
         Status = MaterialRequestStatus.Ordered;
         OrderId = orderId;
         DecidedByUserId = userId;
@@ -215,11 +270,16 @@ public sealed class MaterialRequestLine
     }
 
     /// <summary>Stand aus der verknüpften Bestellung: bestellt, geliefert oder (storniert bzw. entfernt) wieder angefordert.</summary>
-    internal bool FollowOrder(MaterialRequestStatus status)
+    internal bool FollowOrder(MaterialRequestStatus status, DateTimeOffset? at = null)
     {
         if (Status == status)
         {
             return false;
+        }
+
+        if (at is { } when)
+        {
+            Track(status, when, null);
         }
 
         Status = status;
@@ -252,6 +312,11 @@ internal sealed class MaterialRequestConfiguration : IEntityTypeConfiguration<Ma
 
 internal sealed class MaterialRequestLineConfiguration : IEntityTypeConfiguration<MaterialRequestLine>
 {
+    private static readonly System.Text.Json.JsonSerializerOptions HistoryJson = new(System.Text.Json.JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase) },
+    };
+
     public void Configure(EntityTypeBuilder<MaterialRequestLine> builder)
     {
         builder.ToTable("material_request_lines");
@@ -263,6 +328,13 @@ internal sealed class MaterialRequestLineConfiguration : IEntityTypeConfiguratio
         builder.Property(l => l.Notes).HasMaxLength(500);
         builder.Property(l => l.DecisionNote).HasMaxLength(500);
         builder.Property(l => l.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(l => l.DeliveryMode).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MaterialDeliveryMode.Site).HasSentinel((MaterialDeliveryMode)(-1));
+        builder.Property(l => l.History).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
+            v => System.Text.Json.JsonSerializer.Serialize(v, HistoryJson),
+            json => System.Text.Json.JsonSerializer.Deserialize<List<MaterialLineEvent>>(json, HistoryJson) ?? new List<MaterialLineEvent>(),
+            new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<MaterialLineEvent>>(
+                (a, b) => System.Text.Json.JsonSerializer.Serialize(a, HistoryJson) == System.Text.Json.JsonSerializer.Serialize(b, HistoryJson),
+                v => System.Text.Json.JsonSerializer.Serialize(v, HistoryJson).GetHashCode(StringComparison.Ordinal), v => v.ToList()));
         builder.HasOne<Material>().WithMany().HasForeignKey(l => l.MaterialId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<MaterialOrder>().WithMany().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(l => new { l.Status, l.RequestId });

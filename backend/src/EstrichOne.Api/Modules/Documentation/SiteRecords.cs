@@ -465,6 +465,10 @@ internal static class SiteRecordEndpoints
         var group = api.MapGroup("/bauakten/{id:guid}").WithTags("Bautagebuch und Prüfungen");
         group.MapGet("/diary", ListDiaryAsync).WithName("ListDiaryEntries").WithSummary("Bautagebuch (neuester Tag zuerst)")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.BauaktenRead).RequireModule(AppModules.Diary);
+        group.MapGet("/diary/{entryId:guid}/signature.png", DiarySignatureAsync).WithName("GetDiarySignature")
+            .WithSummary("Unterschrift eines Tagesberichts als PNG (zur Anzeige in den Apps)")
+            .Produces(StatusCodes.Status200OK, contentType: "image/png")
+            .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.BauaktenRead).RequireModule(AppModules.Diary);
         group.MapGet("/inspections", ListInspectionsAsync).WithName("ListInspections").WithSummary("Prüfungen (neueste zuerst)")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.BauaktenRead).RequireModule(AppModules.Inspections);
         group.MapGet("/initial-inspection.pdf", InitialInspectionPdfAsync).WithName("InitialInspectionPdf")
@@ -513,6 +517,26 @@ internal static class SiteRecordEndpoints
         var entries = await db.Set<DiaryEntry>().AsNoTracking().Where(e => e.BauakteId == id)
             .OrderByDescending(e => e.Day).ThenByDescending(e => e.CreatedAt).ToListAsync(cancellationToken);
         return TypedResults.Ok(entries.Select(DiaryEntryDto.From).ToList());
+    }
+
+    private static async Task<IResult> DiarySignatureAsync(Guid id, Guid entryId, IBauakteAccess access, EstrichOneDbContext db, HttpContext http,
+        CancellationToken cancellationToken)
+    {
+        if (!await access.CanReadAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        var png = await db.Set<DiaryEntry>().AsNoTracking().Where(e => e.Id == entryId && e.BauakteId == id).Select(e => e.SignaturePng)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (png is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Keine Unterschrift",
+                extensions: new Dictionary<string, object?> { ["code"] = "SIGNATURE_NOT_FOUND" });
+        }
+
+        http.Response.Headers.CacheControl = "private, no-store";
+        return TypedResults.File(png, "image/png");
     }
 
     private static async Task<Results<Ok<List<InspectionDto>>, ProblemHttpResult>> ListInspectionsAsync(

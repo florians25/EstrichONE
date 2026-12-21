@@ -239,7 +239,8 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var bauakteIds = requests.Select(r => r.BauakteId).Distinct().ToList();
-        var userIds = requests.Select(r => r.RequestedByUserId).Concat(lines.Select(l => l.CreatedByUserId).OfType<Guid>()).Distinct().ToList();
+        var userIds = requests.Select(r => r.RequestedByUserId).Concat(lines.Select(l => l.CreatedByUserId).OfType<Guid>())
+            .Concat(lines.SelectMany(l => l.History).Select(e => e.UserId).OfType<Guid>()).Distinct().ToList();
         var orderIds = lines.Select(l => l.OrderId).OfType<Guid>().Distinct().ToList();
         var bauakten = (await db.Set<Bauakte>().AsNoTracking().Where(b => bauakteIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City }).ToListAsync(cancellationToken))
@@ -260,7 +261,9 @@ internal static class RequestEndpoints
         return new MaterialRequestLineResponse(l.Id, l.Position, l.CatalogItemId, l.MaterialId, l.ArticleNumber, l.Description, l.Quantity, l.Unit, l.Notes,
             l.Status, MaterialRequest.Labels.Of(l.Status), l.CatalogItemId is not null ? "lexware" : l.MaterialId is not null ? "material" : "free", l.OrderId,
             order?.Item1, order?.Item2, order?.Item3, l.DecisionNote, order?.Item4, l.NeededBy,
-            l.CreatedByUserId is { } u ? info.Users.GetValueOrDefault(u) : null);
+            l.CreatedByUserId is { } u ? info.Users.GetValueOrDefault(u) : null, l.DeliveryMode, l.PhotoFileId,
+            l.History.Select(e => new MaterialLineEventResponse(e.Status, MaterialRequest.Labels.Of(e.Status), e.At,
+                e.UserId is { } by ? info.Users.GetValueOrDefault(by) : null, e.Note)).ToList());
     }
 
     internal static async Task<List<MaterialRequestResponse>> ResponsesAsync(EstrichOneDbContext db, IReadOnlyList<MaterialRequest> requests, OrderRights rights,

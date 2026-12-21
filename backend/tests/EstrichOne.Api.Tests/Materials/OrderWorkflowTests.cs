@@ -490,6 +490,62 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task ShoppingLine_DeliveryModePhotoAndHistory_KeptByOlderClients_TrackedThroughOrder()
+    {
+        var supplier = await SupplierAsync();
+        var bauakte = await BauakteAsync("EFH Ahornweg", "Ahornweg 3");
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
+        var photo = Guid.CreateVersion7();
+
+        // Freier Artikel mit Abholung im Lager, Wunschtermin und Foto.
+        var line = Guid.CreateVersion7();
+        var created = await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{line}",
+            new { bauakteId = bauakte, description = "Dehnfugenprofil", quantity = 6, unit = "m", neededBy = "2026-12-22", deliveryMode = "pickup", photoFileId = photo });
+        created.DeliveryMode.ShouldBe(MaterialDeliveryMode.Pickup);
+        created.PhotoFileId.ShouldBe(photo);
+        created.Source.ShouldBe("free");
+        var first = created.History.ShouldNotBeNull().ShouldHaveSingleItem();
+        first.Status.ShouldBe(MaterialRequestStatus.Requested);
+        first.ByName.ShouldNotBeNull();
+
+        // Ältere Apps kennen die Felder nicht: Lieferart und Foto bleiben; die leere ID entfernt das Foto.
+        var older = await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{line}",
+            new { bauakteId = bauakte, description = "Dehnfugenprofil", quantity = 8, unit = "m", neededBy = "2026-12-22" });
+        older.Quantity.ShouldBe(8m);
+        older.DeliveryMode.ShouldBe(MaterialDeliveryMode.Pickup);
+        older.PhotoFileId.ShouldBe(photo);
+        var removed = await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{line}",
+            new { bauakteId = bauakte, description = "Dehnfugenprofil", quantity = 8, unit = "m", photoFileId = Guid.Empty, deliveryMode = "site" });
+        removed.PhotoFileId.ShouldBeNull();
+        removed.DeliveryMode.ShouldBe(MaterialDeliveryMode.Site);
+
+        // Auch offline aus der App.
+        var appLine = Guid.CreateVersion7();
+        (await worker.PushAsync(SyncClient.Op("materialRequestLine.save", appLine,
+                new { bauakteId = bauakte, description = "Randdämmstreifen", quantity = 2, unit = "Rolle", deliveryMode = "pickup", source = "ios" })))
+            .Results.ShouldAllBe(r => r.Status == SyncOperationStatus.Applied);
+
+        // Büro: aus dem Lager, danach doch bestellen und liefern; jeder Schritt steht im Verlauf.
+        await SendAsync<int>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/decide", new { lineIds = new[] { appLine }, decision = "fromStock", note = "Regal 4" });
+        var order = await SendAsync<OrderResponse>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/order",
+            new { lineIds = new[] { line }, supplierId = supplier, deliveryTarget = "site" });
+        await SendAsync<SendOrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{order.Id}/send", new { sendEmail = false });
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{order.Id}/receipts", new
+        {
+            lines = order.Lines.Select(l => new { lineId = l.Id, quantity = l.Quantity }).ToArray(),
+        });
+        var lines = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={bauakte}"))[0].Lines;
+        var stock = lines.Single(l => l.Id == appLine);
+        stock.DeliveryMode.ShouldBe(MaterialDeliveryMode.Pickup);
+        stock.History!.Select(h => h.Status).ShouldBe([MaterialRequestStatus.Requested, MaterialRequestStatus.FromStock]);
+        stock.History![1].Note.ShouldBe("Regal 4");
+        var ordered = lines.Single(l => l.Id == line);
+        ordered.Status.ShouldBe(MaterialRequestStatus.Delivered);
+        ordered.History!.Select(h => h.Status).ShouldBe([MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.Delivered]);
+        ordered.History![1].Note.ShouldBe($"Bestellung {order.Number}");
+    }
+
+    [Fact]
     public async Task MaterialList_PerBauakte_AndPickingList_AsPdf()
     {
         var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");

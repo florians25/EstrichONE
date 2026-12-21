@@ -8,13 +8,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Materials;
 
+/// <summary>Eintrag im Verlauf einer Position.</summary>
+public sealed record MaterialLineEventResponse(MaterialRequestStatus Status, string StatusText, DateTimeOffset At, string? ByName, string? Note);
+
 /// <summary>Angeforderte Position.</summary>
 /// <param name="Source"><c>lexware</c>, <c>material</c> oder <c>free</c>.</param>
 /// <param name="OrderNumber">Bestellung, in der die Position bestellt ist (mit Status und Liefertermin).</param>
+/// <param name="DeliveryMode">Lieferung auf die Baustelle (<c>site</c>) oder Abholung im Lager (<c>pickup</c>).</param>
+/// <param name="PhotoFileId">Foto zur Position (Datei der Bauakte).</param>
+/// <param name="History">Verlauf des Stands, älteste zuerst.</param>
 public sealed record MaterialRequestLineResponse(
     Guid Id, int Position, Guid? CatalogItemId, Guid? MaterialId, string? ArticleNumber, string Description, decimal Quantity, string Unit, string? Notes,
     MaterialRequestStatus Status, string StatusText, string Source, Guid? OrderId, string? OrderNumber, OrderStatus? OrderStatus, DateOnly? DeliveryDate,
-    string? DecisionNote, string? SupplierName, DateOnly? NeededBy = null, string? CreatedByName = null);
+    string? DecisionNote, string? SupplierName, DateOnly? NeededBy = null, string? CreatedByName = null,
+    MaterialDeliveryMode DeliveryMode = MaterialDeliveryMode.Site, Guid? PhotoFileId = null, IReadOnlyList<MaterialLineEventResponse>? History = null);
 
 /// <summary>Materialanforderung einer Bauakte.</summary>
 /// <param name="CanEdit">Noch nicht disponiert und von Ihnen angefordert (oder Recht „Material bestellen“).</param>
@@ -35,7 +42,9 @@ public sealed record SaveRequestLine(
     Guid? CatalogItemId = null,
     Guid? MaterialId = null,
     [property: MaxLength(50)] string? ArticleNumber = null,
-    [property: MaxLength(500)] string? Notes = null);
+    [property: MaxLength(500)] string? Notes = null,
+    MaterialDeliveryMode? DeliveryMode = null,
+    Guid? PhotoFileId = null);
 
 public sealed record SaveMaterialRequisition(
     [property: Required] Guid Id,
@@ -46,6 +55,8 @@ public sealed record SaveMaterialRequisition(
 
 /// <summary>Zeile der Einkaufsliste einer Bauakte anlegen oder ändern (Web und Apps).</summary>
 /// <param name="Status">Abhaken: <c>fromStock</c> (auf Lager), <c>ordered</c>, <c>delivered</c> (erhalten), <c>done</c> oder zurück <c>requested</c>; leer lässt den Stand.</param>
+/// <param name="DeliveryMode">Lieferung auf die Baustelle (<c>site</c>) oder Abholung im Lager (<c>pickup</c>); leer lässt den bisherigen Wert.</param>
+/// <param name="PhotoFileId">Foto zur Position (Datei der Bauakte); leer lässt das bisherige, die leere ID entfernt es.</param>
 public sealed record SaveShoppingLine(
     [property: Required] Guid BauakteId,
     [property: Required, MaxLength(300)] string Description,
@@ -56,7 +67,9 @@ public sealed record SaveShoppingLine(
     [property: MaxLength(50)] string? ArticleNumber = null,
     [property: MaxLength(500)] string? Notes = null,
     DateOnly? NeededBy = null,
-    MaterialRequestStatus? Status = null);
+    MaterialRequestStatus? Status = null,
+    MaterialDeliveryMode? DeliveryMode = null,
+    Guid? PhotoFileId = null);
 
 /// <summary>Zeile abhaken bzw. Stand setzen (Einkaufsliste).</summary>
 public sealed record SetShoppingLineStatus(MaterialRequestStatus Status, [property: MaxLength(500)] string? Note = null);
@@ -146,11 +159,18 @@ internal sealed class RequestService(
 
         var created = existing is null;
         var target = existing ?? MaterialRequest.Create(id, request.BauakteId, currentUser.UserId, source);
+        var now = clock.GetUtcNow();
         try
         {
-            target.Update(request.NeededBy, request.Notes, lines.Select((l, i) => new MaterialRequestLine(l.Id, id, i + 1, l.CatalogItemId, l.MaterialId,
-                l.CatalogItemId is { } c ? catalog[c].ArticleNumber : l.MaterialId is { } m ? materials[m].ArticleNumber : l.ArticleNumber,
-                l.Description, l.Quantity, l.Unit, l.Notes)).ToList());
+            target.Update(request.NeededBy, request.Notes, lines.Select((l, i) =>
+            {
+                var line = new MaterialRequestLine(l.Id, id, i + 1, l.CatalogItemId, l.MaterialId,
+                    l.CatalogItemId is { } c ? catalog[c].ArticleNumber : l.MaterialId is { } m ? materials[m].ArticleNumber : l.ArticleNumber,
+                    l.Description, l.Quantity, l.Unit, l.Notes);
+                line.SetLogistics(l.DeliveryMode, l.PhotoFileId);
+                line.Track(MaterialRequestStatus.Requested, now, currentUser.UserId);
+                return line;
+            }).ToList());
         }
         catch (ArgumentException exception)
         {
@@ -222,6 +242,8 @@ internal sealed class RequestService(
 
                 line = new MaterialRequestLine(id, list.Id, list.Lines.Count == 0 ? 1 : list.Lines.Max(l => l.Position) + 1, request.CatalogItemId,
                     request.MaterialId, articleNumber, request.Description, request.Quantity, request.Unit, request.Notes, request.NeededBy, currentUser.UserId);
+                line.SetLogistics(request.DeliveryMode, request.PhotoFileId);
+                line.Track(MaterialRequestStatus.Requested, now, currentUser.UserId);
                 list.AddLine(line);
                 if (db.Entry(list).State != EntityState.Added)
                 {
@@ -244,7 +266,9 @@ internal sealed class RequestService(
                 line = owner.Lines.Single(l => l.Id == id);
                 var locked = line.OrderId is not null || line.Status is MaterialRequestStatus.Rejected;
                 var changed = line.CatalogItemId != request.CatalogItemId || line.MaterialId != request.MaterialId || line.Description != request.Description.Trim()
-                    || line.Quantity != request.Quantity || line.Unit != request.Unit.Trim() || line.Notes != Text.Blank(request.Notes) || line.NeededBy != request.NeededBy;
+                    || line.Quantity != request.Quantity || line.Unit != request.Unit.Trim() || line.Notes != Text.Blank(request.Notes) || line.NeededBy != request.NeededBy
+                    || (request.DeliveryMode is { } mode && mode != line.DeliveryMode)
+                    || (request.PhotoFileId is { } photo && (photo == Guid.Empty ? line.PhotoFileId is not null : photo != line.PhotoFileId));
                 if (changed && locked && !rights.Manage)
                 {
                     var number = line.OrderId is { } o ? await db.Set<MaterialOrder>().Where(x => x.Id == o).Select(x => x.Number).SingleOrDefaultAsync(cancellationToken) : null;
@@ -257,6 +281,7 @@ internal sealed class RequestService(
                 {
                     line.Edit(request.CatalogItemId, request.MaterialId, articleNumber, request.Description, request.Quantity, request.Unit, request.Notes,
                         request.NeededBy);
+                    line.SetLogistics(request.DeliveryMode, request.PhotoFileId);
                     db.Entry(owner).Property(r => r.UpdatedAt).IsModified = true;
                 }
             }
@@ -461,7 +486,7 @@ internal sealed class RequestService(
         for (var i = 0; i < ordered.Count; i++)
         {
             db.Entry(orderLines[i]).Property(nameof(MaterialOrderLine.RequestLineId)).CurrentValue = ordered[i].Line.Id;
-            ordered[i].Line.LinkOrder(order.Id, currentUser.UserId, now);
+            ordered[i].Line.LinkOrder(order.Id, currentUser.UserId, now, order.Number);
         }
 
         var supplier = await db.Set<Supplier>().AsNoTracking().Where(s => s.Id == order.SupplierId).Select(s => s.Name).SingleAsync(cancellationToken);
@@ -511,7 +536,7 @@ internal sealed class RequestService(
 /// Stand der Anforderungspositionen aus der verknüpften Bestellung: bestellt, geliefert (Wareneingang vollständig) oder wieder angefordert
 /// (Bestellung storniert, gelöscht oder Position entfernt). Aufruf nach jeder Änderung der Bestellung, vor <c>SaveChanges</c>.
 /// </summary>
-internal sealed class RequestLinks(EstrichOneDbContext db, IBauakteHistory history)
+internal sealed class RequestLinks(EstrichOneDbContext db, IBauakteHistory history, TimeProvider clock)
 {
     public async Task SyncAsync(MaterialOrder order, CancellationToken cancellationToken)
     {
@@ -526,7 +551,7 @@ internal sealed class RequestLinks(EstrichOneDbContext db, IBauakteHistory histo
                 var status = gone || orderLine is null ? MaterialRequestStatus.Requested
                     : order.Status == OrderStatus.Delivered || orderLine.ReceivedQuantity >= orderLine.Quantity ? MaterialRequestStatus.Delivered
                     : MaterialRequestStatus.Ordered;
-                if (line.FollowOrder(status) && status == MaterialRequestStatus.Delivered)
+                if (line.FollowOrder(status, clock.GetUtcNow()) && status == MaterialRequestStatus.Delivered)
                 {
                     delivered.Add(line);
                 }
