@@ -73,7 +73,7 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
   // Disposition: Abholung, Foto und Verlauf sichtbar.
   await page.goto('/materialanforderungen');
   const table = page.locator('[data-sap-ui$="--requestTable"]');
-  const item = table.getByRole('row').filter({ hasText: 'Fugenband 10 cm' });
+  const item = table.getByRole('row').filter({ hasText: 'Fugenband 10 cm' }).first();
   await expect(item).toContainText('Abholung im Lager');
   await expect(item).toContainText('Freier Artikel');
   await expect(item.getByRole('link', { name: 'Foto ansehen' })).toBeVisible();

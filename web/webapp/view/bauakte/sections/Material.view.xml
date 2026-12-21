@@ -43,9 +43,8 @@
 					<Column width="9rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
 					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit" wrapping="false"/></Column>
 					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis" wrapping="false"/></Column>
-					<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferart" wrapping="false"/></Column>
-					<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung" wrapping="false"/></Column>
-					<Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Foto" wrapping="false"/></Column>
+					<Column width="12.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferart" wrapping="false"/></Column>
+					<Column width="7.5rem" minScreenWidth="1300px" demandPopin="true"><Text text="Foto" wrapping="false"/></Column>
 					<Column width="3rem"/>
 				</columns>
 				<items>
@@ -67,6 +66,8 @@
 						</VBox>
 						<VBox>
 							<Input value="{mt>description}" editable="{mt>editable}" change=".onLineChange" ariaLabelledBy="shopColMaterial" valueLiveUpdate="false"/>
+							<Input value="{mt>notes}" editable="{mt>editable}" change=".onLineChange" placeholder="Bemerkung (optional)" ariaLabelledBy="shopColNotes"
+								class="sapUiTinyMarginTop" visible="{= ${mt>editable} || !!${mt>notes} }"/>
 							<Text text="{mt>meta}" class="eoMuted" visible="{= !!${mt>meta} }"/>
 							<ObjectStatus text="{mt>lockText}" icon="sap-icon://locked" state="Information" visible="{= !!${mt>lockText} }"/>
 						</VBox>
@@ -82,7 +83,6 @@
 							change=".onLineChange" width="100%" ariaLabelledBy="shopColDelivery" class="eoShopDelivery">
 							<core:Item key="{mt>key}" text="{mt>text}"/>
 						</Select>
-						<Input value="{mt>notes}" editable="{mt>editable}" change=".onLineChange" placeholder="optional" ariaLabelledBy="shopColNotes"/>
 						<HBox alignItems="Center">
 							<Link text="Foto ansehen" href="{mt>photoUrl}" target="_blank" visible="{= !!${mt>photoUrl} }" class="eoShopPhoto sapUiTinyMarginEnd"/>
 							<Button icon="sap-icon://add-photo" type="Transparent" tooltip="Foto hinzufügen" press=".onPhoto"

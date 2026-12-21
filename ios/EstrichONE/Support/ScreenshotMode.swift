@@ -251,6 +251,8 @@ final class ScreenshotDirector {
         }
         // Tagesbericht: Bereich öffnen, dann den Bericht (Fotos und Unterschrift laden nach).
         if scene == "tagebuch-detail" { return 4600 }
+        // Bautagebuch: Vorschau mit Verfassern und Miniaturen lädt nach dem Öffnen des Bereichs.
+        if scene == "bereich-tagebuch" { return 4400 }
         // Baustellenliste bis zum Knopf „Archiv“ rollen.
         if scene == "baustellen-archiv" { return 3200 }
         // Materialbedarf: Artikel, Stand und Beispielzeilen laden nach dem Öffnen (auch im Querformat).
