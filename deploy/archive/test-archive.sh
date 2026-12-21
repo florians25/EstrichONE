@@ -194,7 +194,7 @@ log "E-Mail: Konto einrichten, Testmail an Mailpit"
 api -X PUT -H 'Content-Type: application/json' -o /dev/null https://localhost/api/v1/mail/settings -d '{"enabled":true,"host":"eo-test-mailpit","port":1025,"security":"none","userName":null,"password":null,"clearPassword":false,"fromAddress":"buero@archiv-test.de","fromName":"Archiv-Test","replyTo":null}'
 RESULT="$(api -H 'Content-Type: application/json' https://localhost/api/v1/mail/test -d '{"to":"chef@archiv-test.de"}')"
 [[ "$(json "['ok']" <<<"$RESULT")" == "True" ]] || { echo "Testmail fehlgeschlagen: $RESULT"; exit 1; }
-curl -sS --noproxy '*' http://localhost:18025/api/v1/messages | python3 -c "import sys,json; m=json.load(sys.stdin)['messages']; assert any(x['Subject']=='Testmail von EstrichONE' for x in m), m"
+curl -sS --noproxy '*' http://localhost:18025/api/v1/messages | python3 -c "import sys,json; m=json.load(sys.stdin)['messages']; assert any(x['Subject']=='Testmail von Archiv-Test' and x['From']['Name']=='Archiv-Test' for x in m), m"
 
 log "Überwachung"
 api https://localhost/api/v1/system/monitoring | python3 -c "import sys,json; o=json.load(sys.stdin); keys=[s['key'] for s in o['systems']]; assert 'production' in keys and 'archive' in keys and any(k.startswith('backup:') for k in keys), keys; print(o['level'], keys)"
