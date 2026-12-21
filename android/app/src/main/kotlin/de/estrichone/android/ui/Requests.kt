@@ -786,7 +786,7 @@ private fun ShoppingLineSheet(
                 IconButton(onClick = { step(-1.0) }, enabled = canEdit && (parsed ?: 1.0) > 1) { Icon(Icons.Filled.Remove, "Weniger") }
                 IconButton(onClick = { step(1.0) }, enabled = canEdit) { Icon(Icons.Filled.Add, "Mehr") }
                 Box {
-                    AssistChip(onClick = { if (canEdit) units = true }, label = { Text(unit) },
+                    AssistChip(onClick = { if (canEdit) units = true }, label = { Text(unit) }, enabled = canEdit,
                         trailingIcon = { Icon(Icons.Filled.ArrowDropDown, "Einheit wählen", Modifier.size(18.dp)) })
                     DropdownMenu(units, { units = false }) {
                         ShoppingUnits.choices(unit).forEach { choice ->
@@ -796,10 +796,12 @@ private fun ShoppingLineSheet(
                     }
                 }
             }
-            Text("Geschoss", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
-            FloorChips(floors, floor, onSelect = { if (canEdit) floor = it })
+            if (canEdit) {
+                Text("Geschoss", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
+                FloorChips(floors, floor, onSelect = { floor = it })
+            } else floor?.let { Secondary("Geschoss $it") }
             Text("Lieferart", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("shoppingDelivery")) {
+            if (!canEdit) Secondary(delivery.title) else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("shoppingDelivery")) {
                 MaterialDeliveryMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(selected = delivery == mode, onClick = { if (canEdit) delivery = mode },
                         shape = SegmentedButtonDefaults.itemShape(index, MaterialDeliveryMode.entries.size), modifier = Modifier.heightIn(min = 48.dp)) {

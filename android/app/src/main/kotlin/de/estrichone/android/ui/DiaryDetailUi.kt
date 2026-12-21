@@ -107,7 +107,7 @@ internal fun DiaryPreviewCard(entry: DiaryEntry, author: String?, onClick: () ->
                     modifier = Modifier.padding(top = 4.dp))
                 DiaryDetail.previewFacts(entry)?.let { Secondary(it, Modifier.padding(top = 4.dp), maxLines = 1) }
                 entry.journal.openTasks?.takeIf { it.isNotBlank() }?.let {
-                    Text("Noch zu tun: ${FreeText.withoutBullets(it)}", style = MaterialTheme.typography.bodySmall, color = tones.warning, maxLines = 2,
+                    Text("Noch zu tun: ${FreeText.withoutBullets(it).lines().map { l -> l.trim() }.filter { l -> l.isNotEmpty() }.joinToString(" ")}", style = MaterialTheme.typography.bodySmall, color = tones.warning, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }

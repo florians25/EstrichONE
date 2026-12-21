@@ -409,7 +409,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Bildschirme „…-bauarbeiter“: nur die Rechte der Standardrolle „Baustelle“.
             if DemoSwitches.shared.siteWorker { return json(200, DemoRoles.siteWorker) }
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
-            return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
+            return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "diary.write", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
                               "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit"])
         case "/api/v1/files" where demo != nil:
