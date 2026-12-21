@@ -81,6 +81,9 @@ struct TodayOverviewTests {
         // Hinweise als Punkte (Kontakte der Bauakte): eine Zeile je Punkt, ohne Leerzeilen und Aufzählungszeichen.
         #expect(FreeText.points("Wasser im Keller\r\n\n- Strom vor Haus\n  • Mischplatz vor Garage  ") == ["Wasser im Keller", "Strom vor Haus", "Mischplatz vor Garage"])
         #expect(FreeText.points(" \n ").isEmpty)
+        // Bemerkungen als Fließtext: Aufzählungszeichen am Zeilenanfang entfallen, Leerzeilen und Minuswerte bleiben.
+        #expect(FreeText.withoutBullets("- Pumpe vorne\n• Hund im Hof\n\n-5 °C nachts") == "Pumpe vorne\nHund im Hof\n\n-5 °C nachts")
+        #expect(FreeText.withoutBullets("Zufahrt frei") == "Zufahrt frei")
         #expect(FreeText.points(nil).isEmpty)
         #expect(!FreeText.isLong("Zufahrt nur bis 7,5 t"))
         #expect(FreeText.isLong((1...8).map { "Zeile \($0)" }.joined(separator: "\n")))

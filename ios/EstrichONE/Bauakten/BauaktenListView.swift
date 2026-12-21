@@ -358,7 +358,7 @@ struct BauaktenListView: View {
                 Section {
                     Button { scope = .archive } label: {
                         HStack {
-                            Label("Archiv: abgeschlossen, storniert, abgelehnt", systemImage: "archivebox")
+                            Label("Archiv", systemImage: "archivebox")
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
                             Text("\(archived)").foregroundStyle(Theme.textSecondary)

@@ -96,14 +96,13 @@ export function notePoints(text: string | null | undefined): string[] {
 }
 
 /**
- * Hinweise als sicheres HTML für core:HTML: mehrere Zeilen als Aufzählung (ul.eoHintList), eine Zeile als Absatz.
- * Links, E-Mail-Adressen und Telefonnummern bleiben anklickbar. Leer bei leerem Text.
+ * Hinweise als sicheres HTML für core:HTML: ein Absatz, jede Zeile in eigener Zeile, ohne Aufzählungspunkte (wie in den
+ * Apps). Links, E-Mail-Adressen und Telefonnummern bleiben anklickbar. Leer bei leerem Text.
  */
 export function notePointsHtml(text: string | null | undefined): string {
 	const points = notePoints(text);
 	if (points.length === 0) return "";
-	if (points.length === 1) return `<p class="eoHintList eoHintSingle">${freeTextHtml(points[0])}</p>`;
-	return `<ul class="eoHintList">${points.map((p) => `<li>${freeTextHtml(p)}</li>`).join("")}</ul>`;
+	return `<p class="eoHintList">${points.map((p) => freeTextHtml(p)).join("<br>")}</p>`;
 }
 
 export function isLong(text: string | null | undefined): boolean {

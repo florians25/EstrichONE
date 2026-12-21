@@ -659,8 +659,7 @@ dass noch nicht übertragene Zeilen fehlen.
   macht EstrichONE automatisch, z. B. **In Ausführung** mit dem Bautagebuch und **Abgenommen** mit der unterschriebenen
   Abnahme. Mit einem älteren Server zeigt die App die bisherigen Status.
 - **Stornieren …** verlangt einen **Grund**. Die Bauakte bleibt mit Verlauf erhalten; Löschen ist nur im Büro möglich.
-  Abgeschlossene, stornierte und abgelehnte Bauakten finden Sie in der Baustellenliste unter **Abgeschlossen und
-  storniert** bzw. **Altakten**.
+  Abgeschlossene, stornierte und abgelehnte Bauakten finden Sie in der Baustellenliste unter **Archiv**.
 - **Bauakte als PDF** lädt die vollständige Bauakte als PDF vom Server (nur mit Verbindung) und zeigt sie in der
   Vorschau, von wo aus Sie sie teilen können.
 

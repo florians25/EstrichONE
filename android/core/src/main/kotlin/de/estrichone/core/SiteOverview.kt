@@ -87,7 +87,7 @@ object SiteList {
         Invoiced("Abgerechnet", setOf(BauaktePhase.Invoiced)),
         Review("Zur Abschlussprüfung", setOf(BauaktePhase.Review)),
         Paused("Pausiert", setOf(BauaktePhase.Paused)),
-        Done("Altakten", setOf(BauaktePhase.Completed, BauaktePhase.Cancelled, BauaktePhase.Declined)),
+        Done("Archiv", setOf(BauaktePhase.Completed, BauaktePhase.Cancelled, BauaktePhase.Declined)),
         All("Alle", null);
 
         /** Immer sichtbar; Filter einer Phase nur, wenn es Bauakten in ihr gibt. */

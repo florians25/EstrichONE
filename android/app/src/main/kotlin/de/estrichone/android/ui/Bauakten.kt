@@ -134,7 +134,7 @@ fun BauaktenScreen(selected: String?) {
                 OfflineBanner(session)
                 SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Altakten, Alle.
+                    // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Archiv, Alle.
                     // Filter je Status nur für aktivierte Status (Statuskonfiguration); Bauakten in deaktivierten stehen unter „Laufend“ und „Alle“.
                     SiteList.Filter.entries.filter { it.always || ((counts[it] ?: 0) > 0 && SiteList.enabled(it, enabledPhases)) || filter == it }.forEach { f ->
                         FilterChip(selected = filter == f && search.isBlank(), onClick = { filter = f }, label = { Text("${f.title} ${counts[f] ?: 0}") },

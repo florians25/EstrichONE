@@ -102,8 +102,8 @@ describe('Hinweise als Punkte (Kontaktkarten)', () => {
   });
 
   it('mehrere Zeilen als Liste, eine Zeile als Absatz, sicher escapt und mit Telefonlink', () => {
-    expect(notePointsHtml('Wasser im Keller\nStrom <vor> Haus')).toBe('<ul class="eoHintList"><li>Wasser im Keller</li><li>Strom &lt;vor&gt; Haus</li></ul>');
-    expect(notePointsHtml('Schlüssel bei Frau Muster 0171 2233445')).toBe('<p class="eoHintList eoHintSingle">Schlüssel bei Frau Muster <a href="tel:01712233445">0171 2233445</a></p>');
+    expect(notePointsHtml('Wasser im Keller\nStrom <vor> Haus')).toBe('<p class="eoHintList">Wasser im Keller<br>Strom &lt;vor&gt; Haus</p>');
+    expect(notePointsHtml('Schlüssel bei Frau Muster 0171 2233445')).toBe('<p class="eoHintList">Schlüssel bei Frau Muster <a href="tel:01712233445">0171 2233445</a></p>');
     expect(notePointsHtml('')).toBe('');
   });
 });

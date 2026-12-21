@@ -728,7 +728,7 @@ private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
     val text = remember(block.text, linkStyle) {
         androidx.compose.ui.text.buildAnnotatedString {
-            de.estrichone.core.FreeText.segments(block.text).forEach { part ->
+            de.estrichone.core.FreeText.segments(de.estrichone.core.FreeText.withoutBullets(block.text)).forEach { part ->
                 val target = part.target
                 if (target == null) append(part.text)
                 else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }

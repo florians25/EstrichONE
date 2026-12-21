@@ -133,7 +133,7 @@ test('Kontakte: Hinweise und Zugang beim Ansprechpartner vor Ort als Punkte mit 
   // Notiz zum Kunden: eine Zeile als Absatz im eigenen Block.
   const client = grid.locator('.sapFCard').filter({ hasText: 'Muster Bau GmbH' });
   await expect(client.locator('.eoContactHint').getByRole('heading', { name: 'Notiz zum Kunden' })).toBeVisible();
-  await expect(client.locator('.eoContactHint .eoHintSingle')).toHaveText('Rechnungen bitte per E-Mail');
+  await expect(client.locator('.eoContactHint .eoHintList')).toHaveText('Rechnungen bitte per E-Mail');
   // Beide Karten in einer Reihe gleich hoch, die Aktionen unten bündig.
   const a = (await client.boundingBox())!, b = (await site.boundingBox())!;
   expect(Math.abs(a.height - b.height)).toBeLessThan(2);

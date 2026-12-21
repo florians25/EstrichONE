@@ -79,4 +79,11 @@ class FreeTextTests {
         assertTrue(FreeText.points(" \n ").isEmpty())
         assertTrue(FreeText.points(null).isEmpty())
     }
+
+    @Test
+    @DisplayName("Bemerkungen als Fließtext: Aufzählungszeichen entfallen, Leerzeilen und Minuswerte bleiben")
+    fun withoutBullets() {
+        assertEquals("Pumpe vorne\nHund im Hof\n\n-5 °C nachts", FreeText.withoutBullets("- Pumpe vorne\n• Hund im Hof\n\n-5 °C nachts"))
+        assertEquals("Zufahrt frei", FreeText.withoutBullets("Zufahrt frei"))
+    }
 }

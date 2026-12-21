@@ -88,6 +88,16 @@ object FreeText {
         .map { it.trim().replace(Regex("^[-*•·–]\\s*"), "").trim() }.filter { it.isNotEmpty() }
 
     /**
+     * Freitext ohne Aufzählungszeichen am Zeilenanfang (•, ·, –, „- “, „* “) für die Anzeige als Fließtext; Zeilenumbrüche
+     * und Leerzeilen bleiben, die gespeicherten Daten ändern sich nicht. „-5 °C“ bleibt unverändert. Gleich wie iOS.
+     */
+    fun withoutBullets(text: String): String = text.replace("\r\n", "\n").split('\n').joinToString("\n") { line ->
+        val trimmed = line.trimStart(' ', '\t')
+        val mark = listOf("•", "·", "–", "- ", "* ").firstOrNull { trimmed.startsWith(it) }
+        if (mark == null) line else trimmed.removePrefix(mark).trim()
+    }
+
+    /**
      * Hinweise und früheres Feld „Zugang / Besonderheiten“ als ein Text: mit Leerzeile getrennt; steht der Zugang schon
      * wortgleich in den Hinweisen, bleibt es bei den Hinweisen. `null`, wenn beides leer ist.
      */

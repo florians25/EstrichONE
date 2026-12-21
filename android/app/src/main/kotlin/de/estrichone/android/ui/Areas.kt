@@ -817,7 +817,7 @@ internal fun PersonCard(role: String, name: String, detail: String?, phone: Stri
 
 /**
  * Kurze Hinweise an einem Kontakt (Hinweise und Zugang, Notiz): abgesetzter Block mit Überschrift und Symbol, jede Zeile
- * als eigener Punkt; Telefonnummern, Links und E-Mail-Adressen bleiben antippbar.
+ * als eigener Absatz ohne Aufzählungszeichen; Telefonnummern, Links und E-Mail-Adressen bleiben antippbar.
  */
 @Composable
 internal fun HintPoints(title: String, text: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
@@ -842,18 +842,14 @@ internal fun HintPoints(title: String, text: String?, icon: androidx.compose.ui.
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.Top) {
-                if (points.size > 1) {
-                    Box(Modifier.padding(top = 8.dp, end = 10.dp).size(5.dp).background(tones.textTertiary, CircleShape))
-                }
-                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            }
+            // Fließtext Zeile für Zeile, ohne Aufzählungspunkte.
+            Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
         }
     }
 }
 
 /**
- * „Hinweise und Zugang“ als Hinweisblock in Warnfarbe mit Punkten (Telefon und Tablet, [de.estrichone.core.OnSiteBoard.siteNotePoints]).
+ * „Hinweise und Zugang“ als Hinweisblock in Warnfarbe, Zeile für Zeile ohne Aufzählungspunkte (Telefon und Tablet, [de.estrichone.core.OnSiteBoard.siteNotePoints]).
  * Punkte mit Bezeichnung zeigen sie fett vorweg, „Nicht erfasst“ zurückhaltend. Gleich wie `ConditionPointsBlock` auf iOS.
  */
 @Composable
@@ -888,10 +884,8 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.Top, modifier = Modifier.testTag("conditionPoint-${point.id}")) {
-                Box(Modifier.padding(top = 9.dp, end = 12.dp).size(6.dp).background(tones.warning, CircleShape))
-                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            }
+            // Jede Zeile als eigener Absatz, ohne Aufzählungspunkt.
+            Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().testTag("conditionPoint-${point.id}"))
         }
     }
 }

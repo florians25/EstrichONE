@@ -30,7 +30,7 @@ struct FreeTextBlock: View {
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             }
-            Text(FreeTextLinks.attributed(shown))
+            Text(FreeTextLinks.attributed(FreeText.withoutBullets(shown)))
                 .font(Typo.body)
                 .foregroundStyle(Theme.textPrimary)
                 .lineSpacing(2)
@@ -56,7 +56,7 @@ struct FreeTextBlock: View {
 }
 
 /// Kurze Hinweise an einem Kontakt der Bauakte (Hinweise und Zugang, Notiz zum Kunden): abgesetzter Block mit
-/// Überschrift und Symbol, jede Zeile als eigener Punkt. Telefonnummern und Links bleiben antippbar.
+/// Überschrift und Symbol, jede Zeile als eigener Absatz ohne Aufzählungszeichen. Telefonnummern und Links bleiben antippbar.
 struct HintPointsBlock: View {
     let title: String
     let text: String
@@ -75,22 +75,16 @@ struct HintPointsBlock: View {
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
+                // Fließtext mit Zeilenumbrüchen, ohne Aufzählungspunkte.
                 VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(Array(points.enumerated()), id: \.offset) { _, point in
-                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                            if points.count > 1 {
-                                Circle().fill(Theme.textTertiary).frame(width: 5, height: 5)
-                                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-                                    .accessibilityHidden(true)
-                            }
-                            Text(FreeTextLinks.attributed(point))
-                                .font(Typo.subhead)
-                                .foregroundStyle(Theme.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled)
-                                .tint(Theme.accent)
-                        }
+                        Text(FreeTextLinks.attributed(point))
+                            .font(Typo.subhead)
+                            .foregroundStyle(Theme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                            .tint(Theme.accent)
                     }
                 }
             }
@@ -103,7 +97,7 @@ struct HintPointsBlock: View {
     }
 }
 
-/// „Hinweise und Zugang“ als Hinweisblock in Warnfarbe mit Punkten (Telefon und Tablet, `OnSiteBoard.siteNotePoints`). Punkte
+/// „Hinweise und Zugang“ als Hinweisblock in Warnfarbe, Zeile für Zeile ohne Aufzählungspunkte (Telefon und Tablet, `OnSiteBoard.siteNotePoints`). Punkte
 /// mit Bezeichnung zeigen sie fett vorweg, „Nicht erfasst“ zurückhaltend. Mit `filled` eigener Hintergrund; in Listen übernimmt
 /// die Zeile den Hintergrund.
 struct ConditionPointsBlock: View {
@@ -124,18 +118,14 @@ struct ConditionPointsBlock: View {
                 .accessibilityAddTraits(.isHeader)
             }
             ForEach(points) { point in
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Circle().fill(Theme.warning).frame(width: 6, height: 6)
-                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-                        .accessibilityHidden(true)
-                    pointText(point)
-                        .font(Typo.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .tint(Theme.accent)
-                }
-                .accessibilityElement(children: .combine)
+                // Jede Zeile als eigener Absatz, ohne Aufzählungspunkt.
+                pointText(point)
+                    .font(Typo.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .tint(Theme.accent)
+                    .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("conditionPoint-\(point.id)")
             }
         }

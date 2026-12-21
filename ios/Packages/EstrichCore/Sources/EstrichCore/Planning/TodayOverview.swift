@@ -152,6 +152,18 @@ public enum FreeText {
             .filter { !$0.isEmpty }
     }
 
+    /// Freitext ohne Aufzählungszeichen am Zeilenanfang (•, ·, –, „- “, „* “) für die Anzeige als Fließtext; Zeilenumbrüche
+    /// und Leerzeilen bleiben, die gespeicherten Daten ändern sich nicht. „-5 °C“ bleibt unverändert.
+    public static func withoutBullets(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            let trimmed = line.drop(while: { $0 == " " || $0 == "\t" })
+            for mark in ["•", "·", "–", "- ", "* "] where trimmed.hasPrefix(mark) {
+                return String(trimmed.dropFirst(mark.count)).trimmingCharacters(in: .whitespaces)
+            }
+            return String(line)
+        }.joined(separator: "\n")
+    }
+
     /// Lang genug für „Mehr anzeigen“: mehr Zeilen als `lines` oder (bei Fließtext) deutlich mehr als `lines` Zeilen à 45 Zeichen.
     public static func isLong(_ text: String, lines: Int = 6) -> Bool {
         let rows = text.split(separator: "\n", omittingEmptySubsequences: false)
