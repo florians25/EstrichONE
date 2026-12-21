@@ -20,6 +20,52 @@ enum class MaterialRequestStatus(val title: String) {
     @SerialName("delivered") Delivered("Geliefert"),
     @SerialName("done") Done("Erledigt"),
     @SerialName("rejected") Rejected("Abgelehnt"),
+    ;
+
+    /** Stand in der Sprache der Baustelle: offen, in Bearbeitung, bestellt, geliefert. */
+    val siteTitle: String
+        get() = when (this) {
+            Requested -> "Offen"
+            FromStock -> "In Bearbeitung"
+            Ordered -> "Bestellt"
+            Delivered -> "Geliefert"
+            Done -> "Erledigt"
+            Rejected -> "Abgelehnt"
+        }
+}
+
+/** Wie das Material auf die Baustelle kommt (Server: `site`, `pickup`). */
+@Serializable
+enum class MaterialDeliveryMode(val title: String, val shortTitle: String) {
+    @SerialName("site") Site("Lieferung auf die Baustelle", "Lieferung"),
+    @SerialName("pickup") Pickup("Abholung im Lager", "Abholung"),
+    ;
+
+    val wire: String get() = name.lowercase(Locale.ROOT)
+
+    companion object {
+        fun of(value: String?): MaterialDeliveryMode? = entries.firstOrNull { it.wire.equals(value, ignoreCase = true) }
+    }
+}
+
+/** Ein Eintrag im Verlauf einer Position (`MaterialLineEventResponse`). */
+@Serializable
+data class MaterialLineEvent(
+    val status: String,
+    val statusText: String? = null,
+    val at: String = "",
+    val byName: String? = null,
+    val note: String? = null,
+) {
+    /** Stand in der Sprache der Baustelle („In Bearbeitung“ statt „Aus Lager bereitgestellt“). */
+    val title: String get() = MaterialRequestStatus.entries.firstOrNull { it.name.equals(status, ignoreCase = true) }?.siteTitle ?: statusText ?: status
+}
+
+/** Ein Schritt im Verlauf, wie die App ihn zeigt. */
+data class MaterialTimelineStep(val title: String, val at: Instant?, val detail: String?) {
+    /** „21.12., 09:30“ in Ortszeit, sonst leer. */
+    val atText: String
+        get() = at?.let { DateTimeFormatter.ofPattern("dd.MM., HH:mm", Locale.GERMANY).withZone(java.time.ZoneId.systemDefault()).format(it) } ?: ""
 }
 
 /** Angeforderte Position (`MaterialRequestLineResponse`). */
@@ -40,6 +86,9 @@ data class MaterialRequestLine(
     val orderNumber: String? = null,
     val deliveryDate: String? = null,
     val decisionNote: String? = null,
+    val deliveryMode: MaterialDeliveryMode? = null,
+    val photoFileId: String? = null,
+    val history: List<MaterialLineEvent>? = null,
 ) {
     /** „Bestellung B-2026-0012, Lieferung 07.12.2026“ bzw. „Lager“. */
     val sourceText: String?
@@ -120,32 +169,68 @@ data class ShoppingLine(
     val locked: Boolean = false,
     /** Noch nicht übertragen. */
     val pending: Boolean = false,
-    /** Noch nicht angefordert (Gruppe „Offen“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt. */
+    /** Noch nicht angefordert (Gruppe „Noch nicht angefordert“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt. */
     val draft: Boolean = false,
+    /** Lieferung auf die Baustelle (Standard) oder Abholung im Lager. */
+    val deliveryMode: MaterialDeliveryMode? = null,
+    /** Foto zur Position (Datei der Bauakte). */
+    val photoFileId: String? = null,
+    /** Verlauf vom Server (ältere Server: leer). */
+    val history: List<MaterialLineEvent>? = null,
+    /** Bestellnummer und Liefertermin bzw. Vermerk des Büros (für den Verlauf). */
+    val deliveryDate: String? = null,
+    val decisionNote: String? = null,
 ) {
-    val statusText: String
-        get() = when (status) {
-            MaterialRequestStatus.Requested -> "Angefordert"
-            MaterialRequestStatus.FromStock -> "Auf Lager"
-            MaterialRequestStatus.Ordered -> "Bestellt"
-            MaterialRequestStatus.Delivered -> "Erhalten"
-            MaterialRequestStatus.Done -> "Erledigt"
-            MaterialRequestStatus.Rejected -> "Abgelehnt"
+    /** Kurze Bezeichnung des Stands: offen, in Bearbeitung, bestellt, geliefert. */
+    val statusText: String get() = status.siteTitle
+
+    /** Lieferart mit Standard (Lieferung auf die Baustelle). */
+    val delivery: MaterialDeliveryMode get() = deliveryMode ?: MaterialDeliveryMode.Site
+
+    /** Abgehakt (geliefert, erledigt). */
+    val isChecked: Boolean get() = status == MaterialRequestStatus.Delivered || status == MaterialRequestStatus.Done
+
+    /** Zurückziehen, solange das Büro noch nichts entschieden hat. */
+    val canWithdraw: Boolean get() = !draft && status == MaterialRequestStatus.Requested && !locked
+
+    /** „Erneut anfordern“: gleiche Position als neue, noch nicht angeforderte Zeile (ohne Foto und Verlauf). */
+    fun copyForRequest(): ShoppingLine = ShoppingLine(catalogItemId = catalogItemId, materialId = materialId, articleNumber = articleNumber,
+        description = description, quantity = quantity, unit = unit, notes = notes, draft = true, deliveryMode = deliveryMode)
+
+    /** Bestellung oder Vermerk des Büros. */
+    val sourceText: String?
+        get() = orderNumber?.let { number ->
+            "Bestellung $number" + (deliveryDate?.let { d ->
+                runCatching { LocalDate.parse(d).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull()?.let { ", Lieferung $it" } } ?: "")
+        } ?: decisionNote
+
+    /** Verlauf zum Anzeigen: vom Server, sonst (ältere Server, noch nicht übertragen) der aktuelle Stand. */
+    val timeline: List<MaterialTimelineStep>
+        get() {
+            val events = history.orEmpty()
+            if (events.isEmpty()) {
+                if (draft) return listOf(MaterialTimelineStep("Noch nicht angefordert", null, null))
+                val steps = mutableListOf(MaterialTimelineStep(MaterialRequestStatus.Requested.siteTitle, null, if (pending) "wird übertragen" else null))
+                if (status != MaterialRequestStatus.Requested) steps += MaterialTimelineStep(statusText, null, sourceText)
+                return steps
+            }
+            return events.map { e ->
+                MaterialTimelineStep(e.title, runCatching { java.time.OffsetDateTime.parse(e.at).toInstant() }.getOrNull(),
+                    listOfNotNull(e.byName, e.note).joinToString(", ").ifEmpty { null })
+            }
         }
 
-    /** Abgehakt (auf Lager, erhalten, erledigt). */
-    val isChecked: Boolean get() = status == MaterialRequestStatus.FromStock || status == MaterialRequestStatus.Delivered || status == MaterialRequestStatus.Done
-
     /** Reihenfolge nach Stand: offene oben, abgehakte unten. */
-    val sortRank: Int get() = if (draft) -1 else listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock,
+    val sortRank: Int get() = if (draft) -1 else listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.FromStock, MaterialRequestStatus.Ordered,
         MaterialRequestStatus.Delivered, MaterialRequestStatus.Done, MaterialRequestStatus.Rejected).indexOf(status)
 
     /** Gruppe in der Liste (Abschnitte nach Stand). */
     val group: ShoppingGroup
         get() = if (draft) ShoppingGroup.Open else when (status) {
             MaterialRequestStatus.Requested -> ShoppingGroup.Requested
+            MaterialRequestStatus.FromStock -> ShoppingGroup.InProgress
             MaterialRequestStatus.Ordered -> ShoppingGroup.Ordered
-            MaterialRequestStatus.FromStock, MaterialRequestStatus.Delivered, MaterialRequestStatus.Done -> ShoppingGroup.Delivered
+            MaterialRequestStatus.Delivered, MaterialRequestStatus.Done -> ShoppingGroup.Delivered
             MaterialRequestStatus.Rejected -> ShoppingGroup.Rejected
         }
 
@@ -165,8 +250,11 @@ data class ShoppingLine(
     val metaText: String?
         get() {
             val (floor, note) = ShoppingNote.split(notes)
-            return listOfNotNull(floor, articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, note.ifEmpty { null },
-                if (pending && !draft) "wird übertragen" else null).joinToString(", ").ifEmpty { null }
+            val needed = neededBy?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?.let { "bis ${it.format(DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMANY))}" }
+            return listOfNotNull(floor, if (deliveryMode == MaterialDeliveryMode.Pickup) "Abholung im Lager" else null, needed,
+                articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, note.ifEmpty { null },
+                if (photoFileId != null) "mit Foto" else null, if (pending && !draft) "wird übertragen" else null).joinToString(", ").ifEmpty { null }
         }
 
     /**
@@ -190,15 +278,22 @@ data class ShoppingLine(
         "bauakteId" to bauakteId, "catalogItemId" to catalogItemId, "materialId" to materialId, "articleNumber" to articleNumber,
         "description" to description.trim(), "quantity" to Math.round(quantity * 1000) / 1000.0, "unit" to unit, "notes" to notes.trim().ifEmpty { null },
         "neededBy" to neededBy, "status" to status.name.replaceFirstChar { it.lowercase() }, "source" to source,
+        "deliveryMode" to delivery.wire,
+        // Ohne Foto die leere ID: der Server entfernt ein vorher verknüpftes Foto (fehlendes Feld ließe es stehen).
+        "photoFileId" to (photoFileId ?: NO_PHOTO),
     )
 
     companion object {
+        /** Leere ID: „kein Foto“ für den Server. */
+        const val NO_PHOTO = "00000000-0000-0000-0000-000000000000"
+
         fun of(article: OrderArticle?, text: String, quantity: Double = 1.0) = ShoppingLine(
             catalogItemId = article?.takeIf { it.isLexware }?.id, materialId = article?.takeIf { !it.isLexware }?.id, articleNumber = article?.articleNumber,
             description = article?.name ?: text.trim(), quantity = quantity, unit = article?.unit ?: "Stk")
 
         fun of(line: MaterialRequestLine) = ShoppingLine(line.id, line.catalogItemId, line.materialId, line.articleNumber, line.description, line.quantity, line.unit,
-            line.notes.orEmpty(), line.neededBy, line.status, line.orderNumber, locked = line.orderId != null)
+            line.notes.orEmpty(), line.neededBy, line.status, line.orderNumber, locked = line.orderId != null, deliveryMode = line.deliveryMode,
+            photoFileId = line.photoFileId, history = line.history, deliveryDate = line.deliveryDate, decisionNote = line.decisionNote)
 
         /** Deutsche Schreibweise ohne unnötige Nachkommastellen („60“, „2,5“). */
         fun text(value: Double): String = String.format(Locale.GERMANY, "%.3f", value).trimEnd('0').trimEnd(',')
@@ -241,9 +336,16 @@ class ShoppingListRecorder(private val store: LocalStore) {
                 val local = ShoppingLine(entity.id, d.str("catalogItemId"), d.str("materialId"), d.str("articleNumber"), d.str("description") ?: return@forEach,
                     d.num("quantity") ?: 1.0, d.str("unit") ?: "Stk", d.str("notes").orEmpty(), d.str("neededBy"),
                     MaterialRequestStatus.entries.firstOrNull { it.name.equals(d.str("status"), ignoreCase = true) } ?: MaterialRequestStatus.Requested,
-                    pending = true)
+                    pending = true, deliveryMode = MaterialDeliveryMode.of(d.str("deliveryMode")),
+                    photoFileId = d.str("photoFileId")?.takeIf { it != ShoppingLine.NO_PHOTO })
                 val index = result.indexOfFirst { it.id.equals(local.id, ignoreCase = true) }
-                if (index >= 0) result[index] = local.copy(orderNumber = result[index].orderNumber, locked = result[index].locked) else result += local
+                if (index >= 0) {
+                    val known = result[index]
+                    result[index] = local.copy(orderNumber = known.orderNumber, locked = known.locked, history = known.history,
+                        deliveryDate = known.deliveryDate, decisionNote = known.decisionNote)
+                } else {
+                    result += local
+                }
             }
         val deleted = store.backend.outbox().filter { it.type == "materialRequestLine.delete" }.map { it.entityId.lowercase() }.toSet()
         return result.filter { it.id.lowercase() !in deleted } + basket(bauakteId).lines
@@ -375,7 +477,11 @@ data class ShoppingSuggestion(
     val supplierName: String? = null,
     /** Zuletzt verwendet (oben in den Vorschlägen). */
     val recent: Boolean = false,
+    /** So oft auf dieser Baustelle angefordert (ganz oben); `null` bei anderen Vorschlägen. */
+    val frequentCount: Int? = null,
 ) {
+    val isFrequent: Boolean get() = (frequentCount ?: 0) > 0
+
     /** Ohne Artikel (frei getippt). */
     val isFree: Boolean get() = catalogItemId == null && materialId == null
 
@@ -405,6 +511,9 @@ data class ShoppingSuggestion(
     companion object {
         fun of(name: String, unit: String = ShoppingUnits.DEFAULT) = ShoppingSuggestion(name.trim(), unit.trim().ifEmpty { ShoppingUnits.DEFAULT })
 
+        fun of(line: ShoppingLine) = ShoppingSuggestion(line.description.trim(), line.unit.trim().ifEmpty { ShoppingUnits.DEFAULT }, line.articleNumber,
+            catalogItemId = line.catalogItemId, materialId = line.materialId)
+
         fun of(article: OrderArticle) = ShoppingSuggestion(article.name.trim(), article.unit.trim().ifEmpty { ShoppingUnits.DEFAULT }, article.articleNumber,
             catalogItemId = article.id.takeIf { article.isLexware }, materialId = article.id.takeIf { !article.isLexware }, supplierName = article.supplierName)
     }
@@ -419,7 +528,8 @@ object ShoppingSuggestions {
      * Bezeichnung zuerst) und der Suchtext als freie Position (vorn, wenn keine Bezeichnung so beginnt, sonst hinten; entfällt bei
      * gleichnamigem Artikel).
      */
-    fun list(query: String, catalog: OrderCatalog?, recents: List<ShoppingSuggestion>, limit: Int = 30): List<ShoppingSuggestion> {
+    fun list(query: String, catalog: OrderCatalog?, recents: List<ShoppingSuggestion>, limit: Int = 30,
+             frequent: List<ShoppingSuggestion> = emptyList()): List<ShoppingSuggestion> {
         val text = query.trim()
         val lower = text.lowercase(Locale.GERMANY)
         val words = lower.split(" ").filter { it.isNotBlank() }
@@ -428,6 +538,8 @@ object ShoppingSuggestions {
         fun add(s: ShoppingSuggestion) {
             if (result.size < limit && seen.add(s.id)) result += s
         }
+        // Häufig auf dieser Baustelle angefordert: ganz oben.
+        frequent.filter { words.isEmpty() || it.found(words) }.forEach { add(it) }
         recents.filter { words.isEmpty() || it.found(words) }.forEach { add(it.copy(recent = true)) }
         (catalog?.articles ?: emptyList()).map { ShoppingSuggestion.of(it) }.filter { words.isEmpty() || it.found(words) }
             .sortedWith(compareBy<ShoppingSuggestion>({ if (it.name.lowercase(Locale.GERMANY).startsWith(lower)) 0 else 1 })
@@ -456,9 +568,25 @@ object ShoppingSuggestions {
         return found.firstOrNull { it.isFree } ?: found.firstOrNull()
     }
 
+    const val FREQUENT_LIMIT = 6
+
+    /** Häufig auf dieser Baustelle: angeforderte Positionen (ohne Entwürfe) nach Anzahl, bei Gleichstand die zuletzt angeforderte zuerst. */
+    fun frequent(lines: List<ShoppingLine>, limit: Int = FREQUENT_LIMIT): List<ShoppingSuggestion> {
+        data class Count(val suggestion: ShoppingSuggestion, val count: Int, val last: Int)
+        val counts = linkedMapOf<String, Count>()
+        lines.forEachIndexed { index, line ->
+            if (line.draft || line.description.isBlank()) return@forEachIndexed
+            val suggestion = ShoppingSuggestion.of(line)
+            val known = counts[suggestion.id]
+            counts[suggestion.id] = Count(known?.suggestion ?: suggestion, (known?.count ?: 0) + 1, index)
+        }
+        return counts.values.sortedWith(compareByDescending<Count> { it.count }.thenByDescending { it.last }).take(limit)
+            .map { it.suggestion.copy(frequentCount = it.count) }
+    }
+
     /** Zuletzt verwendet: vorn einfügen, ohne Doppelte, höchstens [RECENT_LIMIT]. */
     fun remember(suggestion: ShoppingSuggestion, list: List<ShoppingSuggestion>): List<ShoppingSuggestion> {
-        val item = suggestion.copy(recent = false)
+        val item = suggestion.copy(recent = false, frequentCount = null)
         return (listOf(item) + list.filter { it.id != item.id }).take(RECENT_LIMIT)
     }
 }
@@ -484,12 +612,16 @@ data class ShoppingBasket(val lines: List<ShoppingLine> = emptyList()) {
     fun updated(line: ShoppingLine): ShoppingBasket = copy(lines = lines.map { if (it.id == line.id) line.copy(draft = true) else it })
 
     fun removed(id: String): ShoppingBasket = copy(lines = lines.filter { it.id != id })
+
+    /** Fertige Zeile anhängen (z. B. „Erneut anfordern“); sie bleibt offen, bis angefordert wird. */
+    fun appended(line: ShoppingLine): ShoppingBasket = copy(lines = lines + line.copy(draft = true))
 }
 
 /** Abschnitte der Liste nach Stand, in dieser Reihenfolge. */
 enum class ShoppingGroup(val title: String, val hint: String?) {
-    Open("Offen", "Noch nicht angefordert. Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."),
-    Requested("Angefordert", "Lager oder Bestellung entscheidet das Büro."),
+    Open("Noch nicht angefordert", "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."),
+    Requested("Offen", "Lager oder Bestellung entscheidet das Büro. Solange offen, können Sie zurückziehen."),
+    InProgress("In Bearbeitung", "Das Büro stellt das Material im Lager bereit."),
     Ordered("Bestellt", null),
     Delivered("Geliefert", null),
     Rejected("Abgelehnt", null),
@@ -505,7 +637,8 @@ data class ShoppingSection(val group: ShoppingGroup, val lines: List<ShoppingLin
 object ShoppingOverview {
     /** Noch nicht erledigt: offen, angefordert, bestellt. */
     fun open(lines: List<ShoppingLine>): List<ShoppingLine> =
-        lines.filter { it.draft || it.status == MaterialRequestStatus.Requested || it.status == MaterialRequestStatus.Ordered }
+        lines.filter { it.draft || it.status == MaterialRequestStatus.Requested || it.status == MaterialRequestStatus.FromStock ||
+            it.status == MaterialRequestStatus.Ordered }
             .sortedWith(compareBy({ it.sortRank }, { it.description }))
 
     /** „2 offen, 3 angefordert, 1 geliefert“ bzw. „Noch nichts angefordert“. */

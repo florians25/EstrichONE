@@ -106,6 +106,7 @@ import de.estrichone.core.FileItem
 import de.estrichone.core.ApiException
 import de.estrichone.core.ArchivedFiles
 import de.estrichone.core.Dates
+import de.estrichone.core.DiaryDetail
 import de.estrichone.core.DiaryWeather
 import de.estrichone.core.DocumentCategory
 import de.estrichone.core.FormField
@@ -159,7 +160,7 @@ private fun AreaContent(bauakteId: String, area: AreaKind) {
 }
 
 @Composable
-private fun AddButton(text: String, onClick: () -> Unit) {
+internal fun AddButton(text: String, onClick: () -> Unit) {
     if (LocalViewOnly.current) return
     ExtendedFloatingActionButton(onClick = onClick, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(text) })
 }
@@ -494,6 +495,9 @@ private fun DiaryArea(id: String) {
     val entries by session.local(id) { session.service.diary(id) }
     val form = remember(id) { session.service.diaryForm((session.service.bauakte(id)?.project?.get("objectType") as? JsonPrimitive)?.content) }
     val tablet = isTabletLayout()
+    val nav = LocalNav.current
+    val names = rememberDiaryNames()
+    var filter by remember { mutableStateOf(DiaryDetail.Filter()) }
     ScreenScaffold(AreaKind.Diary.title, actions = {
         if (entries.isNotEmpty()) TextButton(onClick = { printing = true }, modifier = Modifier.testTag("diaryPrint")) { Text("Bericht") }
     }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
@@ -501,61 +505,21 @@ private fun DiaryArea(id: String) {
             if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Tagesbericht je Einsatz: was gemacht wurde, was noch zu tun ist, Fotos.") }
             // Tablet: Tagesberichte als Liste mit Spalten, Antippen klappt den Bericht auf (TabletStart.kt).
             if (tablet && entries.isNotEmpty()) item(key = "reportTable") { DiaryReportTable(id, entries, form) }
-            else items(entries, key = { it.id }) { entry ->
-                SectionCard(padding = PaddingValues(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.day?.let { Dates.long(it) } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        SyncMark(entry.syncState)
-                    }
-                    val facts = diaryFacts(entry, form)
-                    if (facts.isNotEmpty()) Secondary(facts.joinToString(", "), Modifier.padding(top = 2.dp, bottom = 6.dp))
-                    if (entry.journal.hasHindrance) {
-                        Text(if (entry.journal.hindranceNotice) "Behinderung angezeigt" else "Behinderung oder Bedenken", color = tones.warning,
-                            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
-                    }
-                    if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyLarge)
-                    entry.journal.openTasks?.takeIf { it.isNotBlank() }?.let {
-                        Text("Noch zu tun", style = MaterialTheme.typography.labelLarge, color = tones.warning, modifier = Modifier.padding(top = 6.dp))
-                        Text(it, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    entry.journal.remarks?.takeIf { it.isNotBlank() }?.let {
-                        Secondary("Anmerkungen: $it", Modifier.padding(top = 4.dp))
-                    }
-                    entry.journal.work.takeIf { it.isNotEmpty() }?.let { work ->
-                        Secondary("Leistungen: " + work.joinToString(", ") { w -> listOfNotNull(w.room, w.areaSquareMeters?.let { "${de.estrichone.core.formatNumber(it)} m²" }).joinToString(" ") },
-                            Modifier.padding(top = 4.dp))
-                    }
-                    if (entry.hasSignature) Secondary("Unterschrieben${entry.signedByName?.let { " von $it" } ?: ""}", Modifier.padding(top = 4.dp))
-                    DiaryEntryMedia(entry)
+            else if (entries.isNotEmpty()) {
+                // Telefon: Vorschau je Bericht, Antippen zeigt den ganzen Bericht; Filter nach Verfasser und Zeitraum.
+                val shown = filter.apply(entries)
+                item(key = "filter") {
+                    DiaryFilterRow(filter, DiaryDetail.authors(entries, names), session.user.id.lowercase(), shown.size, entries.size) { filter = it }
+                }
+                if (shown.isEmpty()) item(key = "none") { Secondary("Keine Berichte für diesen Filter.", Modifier.padding(horizontal = 4.dp)) }
+                items(shown, key = { it.id }) { entry ->
+                    DiaryPreviewCard(entry, entry.authorUserId?.let { names[it] }) { nav.push(Route.DiaryEntry(id, entry.id)) }
                 }
             }
         }
     }
     if (adding) DiarySheet(id) { adding = false }
     if (printing) DiaryReportSheet(id) { printing = false }
-}
-
-/** Fotos und Videos eines Tagebucheintrags als Vorschaubilder (Videos mit Länge); Antippen öffnet die Ansicht. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun DiaryEntryMedia(entry: de.estrichone.core.DiaryEntry) {
-    val session = LocalSession.current
-    val nav = LocalNav.current
-    val files = (entry.photoFileIds + entry.videoFileIds).mapNotNull { session.service.file(it) }
-    if (files.isEmpty()) return
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 10.dp)) {
-        files.forEach { file ->
-            Box {
-                Thumbnail(file, session, 72.dp) { nav.push(Route.Photo(file.id)) }
-                de.estrichone.core.videoLength(file.durationSeconds)?.let { length ->
-                    Text(length, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(5.dp)
-                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
-                }
-            }
-        }
-    }
 }
 
 /**

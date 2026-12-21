@@ -171,6 +171,17 @@ Temperaturen, Niederschlag und Wind). Die Liste der Einträge zeigt weder Liefer
 Behinderungsprotokoll, Tag, Zeitraum oder ganze Bauakte, Elemente wählbar) und öffnet es zum Drucken oder gibt es
 mit **Teilen** weiter.
 
+**Bautagebuch ansehen und ergänzen.** Auf dem Telefon zeigt die Liste je Eintrag Datum, Verfasser, Tätigkeit,
+Personen und Stunden sowie die Zahl der Aufnahmen; oben filtern Zeitraum und Verfasser. Ein Tipp öffnet den Eintrag mit
+allen Angaben, Fotos und Videos, Kurzfragen und Unterschrift. Dort stehen **Ergänzen** (Fotos oder Notiz nachtragen),
+**Bearbeiten** (eigener Eintrag am selben Tag) und **PDF** (Bericht des Tages teilen). **Wie im letzten Bericht**
+übernimmt im neuen Eintrag Personal und Stunden des letzten Berichts.
+
+**Materialanforderung.** Wie auf dem iPhone mit **Häufig auf dieser Baustelle** in der Suche, Lieferart (Lieferung
+Baustelle oder Abholung Lager), Wunschtermin, Bemerkung und optionalem Foto im Blatt der Position, dazu der Verlauf
+des Stands. Langes Drücken bietet **Erneut anfordern** und, solange das Büro noch nicht entschieden hat,
+**Zurückziehen**.
+
 **Fotos und Videos im Bautagebuch.** Im Eintrag nehmen Sie mit **Foto** und **Video** direkt auf oder wählen über
 **Galerie** bis zu zehn Aufnahmen aus (Android-Fotoauswahl, ohne Speicherberechtigung). Videos sind höchstens 2 Minuten
 lang und werden vor dem Speichern verkleinert. Die Aufnahmen liegen sofort in der Bauakte und werden im Hintergrund

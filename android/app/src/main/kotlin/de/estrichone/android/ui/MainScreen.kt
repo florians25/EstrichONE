@@ -68,6 +68,8 @@ enum class Tab(val label: String, val selected: ImageVector, val icon: ImageVect
 sealed interface Route {
     data class Bauakte(val id: String) : Route
     data class Area(val bauakteId: String, val area: AreaKind) : Route
+    /** Ganzer Tagesbericht (Telefon) mit Ergänzen, Bearbeiten und PDF. */
+    data class DiaryEntry(val bauakteId: String, val entryId: String) : Route
     data class Photo(val fileId: String) : Route
     data class Customer(val id: String) : Route
     data class Chat(val id: String) : Route
@@ -363,6 +365,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
     when (route) {
         is Route.Bauakte -> BauakteScreen(route.id, showBack = !twoPane || LocalNav.current.stack().size > 1)
         is Route.Area -> AreaScreen(route.bauakteId, route.area)
+        is Route.DiaryEntry -> DiaryEntryScreen(route.bauakteId, route.entryId)
         is Route.Photo -> PhotoScreen(route.fileId)
         is Route.Customer -> CustomerScreen(route.id, showBack = !twoPane)
         is Route.Chat -> ConversationScreen(route.id)

@@ -32,8 +32,9 @@ class MaterialRequestTests {
         assertEquals(3.0, line.quantity)
         assertEquals(1.0, line.step(-5.0).quantity)
         line = line.copy(status = MaterialRequestStatus.FromStock)
-        assertTrue(line.isChecked)
-        assertEquals("Auf Lager", line.statusText)
+        assertFalse(line.isChecked, "Im Lager bereitgestellt ist noch nicht auf der Baustelle")
+        assertEquals("In Bearbeitung", line.statusText)
+        assertEquals(ShoppingGroup.InProgress, line.group)
         val payload = line.payload("b1")
         assertEquals("fromStock", payload.str("status"))
         assertEquals(catalog.articles[0].id, payload.str("catalogItemId"))
@@ -204,10 +205,10 @@ class MaterialRequestTests {
             ShoppingLine(description = "Abgelehnt", status = MaterialRequestStatus.Rejected),
         )
         assertEquals(listOf("Estrichzusatz", "Kantenschutz"), ShoppingOverview.open(lines).map { it.description })
-        assertEquals("1 angefordert, 1 bestellt, 1 geliefert, 1 abgelehnt", ShoppingOverview.summary(lines))
+        assertEquals("1 offen, 1 bestellt, 1 geliefert, 1 abgelehnt", ShoppingOverview.summary(lines))
         assertEquals("1 bestellt", ShoppingOverview.summary(lines.take(1)))
         val draft = ShoppingLine(description = "Folie", draft = true)
-        assertEquals("1 offen, 1 angefordert, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
+        assertEquals("1 noch nicht angefordert, 1 offen, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
         assertTrue(ShoppingOverview.open(listOf(draft) + lines).first().draft)
         assertEquals(1, ShoppingOverview.draftCount(listOf(draft) + lines))
     }
@@ -224,16 +225,18 @@ class MaterialRequestTests {
             ShoppingLine(description = "Gold", status = MaterialRequestStatus.Rejected),
         )
         val sections = ShoppingOverview.sections(lines)
-        assertEquals(listOf(ShoppingGroup.Requested, ShoppingGroup.Ordered, ShoppingGroup.Delivered, ShoppingGroup.Rejected), sections.map { it.group })
+        assertEquals(listOf(ShoppingGroup.Requested, ShoppingGroup.InProgress, ShoppingGroup.Ordered, ShoppingGroup.Delivered, ShoppingGroup.Rejected),
+            sections.map { it.group })
         assertEquals(listOf("Estrichzusatz", "kantenschutz"), sections[0].lines.map { it.description })
-        assertEquals(listOf("Dübel", "PE-Folie"), sections[2].lines.map { it.description })
-        assertEquals("Angefordert (2)", sections[0].title)
+        assertEquals(listOf("PE-Folie"), sections[1].lines.map { it.description })
+        assertEquals(listOf("Dübel"), sections[3].lines.map { it.description })
+        assertEquals("Offen (2)", sections[0].title)
         assertEquals(listOf(ShoppingGroup.Requested), ShoppingOverview.sections(lines.take(2)).map { it.group })
         val drafts = listOf(ShoppingLine(description = "Zement", draft = true), ShoppingLine(description = "Abdeckband", draft = true))
         val withDrafts = ShoppingOverview.sections(drafts + lines)
-        assertEquals("Offen (2)", withDrafts.first().title)
+        assertEquals("Noch nicht angefordert (2)", withDrafts.first().title)
         assertEquals(listOf("Zement", "Abdeckband"), withDrafts.first().lines.map { it.description })
-        assertEquals(listOf("Offen", "Angefordert", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
+        assertEquals(listOf("Noch nicht angefordert", "Offen", "In Bearbeitung", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
         assertTrue(ShoppingOverview.sections(emptyList()).isEmpty())
 
         assertEquals("2,5 Eimer", lines[1].quantityText)
@@ -245,7 +248,62 @@ class MaterialRequestTests {
         assertEquals(MaterialRequestStatus.Requested, lines[0].toggled().toggled().status)
         assertEquals(MaterialRequestStatus.Delivered, lines[2].toggled().status)
         assertEquals(MaterialRequestStatus.Ordered, lines[2].toggled().toggled().status)
-        assertEquals(MaterialRequestStatus.Requested, lines[3].toggled().status)
+        assertEquals(MaterialRequestStatus.Delivered, lines[3].toggled().status, "Aus dem Lager abgeholt")
         assertEquals(MaterialRequestStatus.Requested, lines[5].toggled().status)
+    }
+
+    @Test
+    fun `Lieferart, Foto, Verlauf, Zurückziehen und erneut anfordern`() {
+        val json = """
+            {"id":"l3","position":3,"description":"Randstreifen","quantity":5,"unit":"Rolle","status":"ordered","statusText":"Bestellt",
+             "orderNumber":"B-2026-0013","deliveryMode":"pickup","photoFileId":"0193a1b2-0000-7000-8000-0000000f0001",
+             "history":[{"status":"requested","statusText":"Angefordert","at":"2026-12-02T08:00:00+00:00","byName":"Max Huber","note":null},
+                        {"status":"fromStock","statusText":"Aus Lager bereitgestellt","at":"2026-12-02T09:00:00+00:00","byName":"Büro","note":"Regal 4"},
+                        {"status":"ordered","statusText":"Bestellt","at":"2026-12-02T10:00:00+00:00","byName":null,"note":"Bestellung B-2026-0013"}]}
+        """.trimIndent()
+        val line = ShoppingLine.of(EstrichOneApi.json.decodeFromString(MaterialRequestLine.serializer(), json))
+        assertEquals(MaterialDeliveryMode.Pickup, line.delivery)
+        assertTrue(line.metaText!!.contains("Abholung im Lager"))
+        assertTrue(line.metaText!!.contains("mit Foto"))
+        val steps = line.timeline
+        assertEquals(listOf("Offen", "In Bearbeitung", "Bestellt"), steps.map { it.title })
+        assertEquals("Büro, Regal 4", steps[1].detail)
+        assertTrue(steps.all { it.at != null })
+        assertFalse(line.canWithdraw)
+        val payload = line.payload("b1")
+        assertEquals("pickup", payload.str("deliveryMode"))
+        assertEquals("0193a1b2-0000-7000-8000-0000000f0001", payload.str("photoFileId"))
+        val site = ShoppingLine(description = "Folie")
+        assertEquals("site", site.payload("b1").str("deliveryMode"))
+        assertEquals(ShoppingLine.NO_PHOTO, site.payload("b1").str("photoFileId"))
+        assertTrue(site.canWithdraw)
+        assertFalse(ShoppingLine(description = "Folie", draft = true).canWithdraw)
+        assertFalse(ShoppingLine(description = "Folie", locked = true).canWithdraw)
+        assertEquals(listOf("Offen"), site.timeline.map { it.title })
+
+        val copy = line.copyForRequest()
+        assertTrue(copy.draft && copy.id != line.id && copy.photoFileId == null && copy.history == null && copy.orderNumber == null)
+        assertEquals(MaterialDeliveryMode.Pickup, copy.delivery)
+        assertEquals(listOf("Randstreifen"), ShoppingBasket().appended(copy).lines.map { it.description })
+        MaterialRequestStatus.entries.forEach { assertFalse(Regex("[–—·]").containsMatchIn(it.siteTitle)) }
+    }
+
+    @Test
+    fun `Häufig angeforderte Artikel stehen ganz oben in den Vorschlägen`() {
+        val zement = catalog.articles[0]
+        val lines = listOf(
+            ShoppingLine(description = "Randstreifen", unit = "Rolle"),
+            ShoppingLine(catalogItemId = zement.id, description = zement.name, unit = "Sack", status = MaterialRequestStatus.Delivered),
+            ShoppingLine(catalogItemId = zement.id, description = zement.name, unit = "Sack", status = MaterialRequestStatus.Ordered),
+            ShoppingLine(description = "Entwurf", draft = true),
+        )
+        val frequent = ShoppingSuggestions.frequent(lines)
+        assertEquals(listOf(zement.name, "Randstreifen"), frequent.map { it.name })
+        assertEquals(2, frequent.first().frequentCount)
+        val list = ShoppingSuggestions.list("", catalog, emptyList(), frequent = frequent)
+        assertEquals(listOf(zement.name, "Randstreifen"), list.take(2).map { it.name })
+        assertEquals(1, list.count { it.name == zement.name })
+        assertEquals("Randstreifen", ShoppingSuggestions.list("rand", catalog, emptyList(), frequent = frequent).first().name)
+        assertFalse(ShoppingSuggestions.remember(frequent[0], emptyList()).first().isFrequent)
     }
 }

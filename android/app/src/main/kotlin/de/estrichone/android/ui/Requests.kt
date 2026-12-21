@@ -1,5 +1,8 @@
 package de.estrichone.android.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -43,6 +48,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Description
@@ -54,6 +61,8 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DockedSearchBar
@@ -68,6 +77,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SwipeToDismissBox
@@ -111,7 +124,9 @@ import de.estrichone.core.Bauakte
 import de.estrichone.core.BauakteStatus
 import de.estrichone.core.Floors
 import de.estrichone.core.FuelReceiptDraft
+import de.estrichone.android.support.Images
 import de.estrichone.core.MaterialAccess
+import de.estrichone.core.MaterialDeliveryMode
 import de.estrichone.core.MaterialRequestStatus
 import de.estrichone.core.ShoppingBasket
 import de.estrichone.core.ShoppingGroup
@@ -169,8 +184,19 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
             session.synchronizeNow()
         }
         revision++
-        model.message("${line.description} von der Liste entfernt.")
+        model.message(if (line.canWithdraw) "Anforderung ${line.description} zurückgezogen." else "${line.description} von der Liste entfernt.")
     }
+
+    /** „Erneut anfordern“: gleiche Position als neue offene Zeile; angefordert wird mit „Anfordern“. */
+    fun requestAgain(line: ShoppingLine, model: AppModel) {
+        recorder.setBasket(recorder.basket(bauakteId).appended(line.copyForRequest()), bauakteId)
+        revision++
+        model.message("${line.description} steht wieder unter „Noch nicht angefordert“. Mit „Anfordern“ senden.")
+    }
+
+    /** Foto zur Position: auf dem Gerät speichern und hochladen lassen (offline möglich); Ergebnis ist die Datei-ID oder `null`. */
+    fun addPhoto(bytes: ByteArray, line: ShoppingLine): String? =
+        session.service.addFile(bauakteId, "photo", bytes, "Foto.jpg", "image/jpeg", caption = "Materialanforderung ${line.description}").ifEmpty { null }
 
     /** Vorschlag übernehmen: neue offene Position bzw. Menge plus 1. */
     fun add(suggestion: ShoppingSuggestion, floor: String?) {
@@ -306,7 +332,19 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
     LaunchedEffect(lines.size) {
         if (ShoppingPreset.scene == "zeile" && editing == null) {
             delay(300)
-            editing = lines.firstOrNull { it.draft && it.floor == "OG" } ?: lines.firstOrNull { it.draft }
+            editing = (lines.firstOrNull { it.draft && it.floor == "OG" } ?: lines.firstOrNull { it.draft })
+                ?.copy(deliveryMode = MaterialDeliveryMode.Pickup, neededBy = java.time.LocalDate.now().plusDays(2).toString())
+        }
+        if (ShoppingPreset.scene == "verlauf" && editing == null) {
+            delay(300)
+            val day = java.time.LocalDate.now().minusDays(1)
+            fun at(hour: Int, minute: Int) = day.atTime(hour, minute).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime().toString()
+            editing = ShoppingLine(description = "Randdämmstreifen 8 mm", quantity = 6.0, unit = "Rolle", notes = "EG", status = MaterialRequestStatus.Ordered,
+                orderNumber = "B-2026-0012", locked = true, history = listOf(
+                    de.estrichone.core.MaterialLineEvent("requested", at = at(7, 15), byName = "Max Demo"),
+                    de.estrichone.core.MaterialLineEvent("fromStock", at = at(9, 30), byName = "Büro", note = "Lager prüfen"),
+                    de.estrichone.core.MaterialLineEvent("ordered", at = at(10, 0), byName = "Büro", note = "Bestellung B-2026-0012"),
+                ))
         }
     }
     val requestAll = {
@@ -366,7 +404,8 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                                                 if (it.isChecked && !line.isChecked) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                                 list.save(it, model)
                                             },
-                                            onEdit = { editing = line }, onDelete = { list.delete(line, model) })
+                                            onEdit = { editing = line }, onDelete = { list.delete(line, model) },
+                                            onRequestAgain = if (access.canRequest) ({ list.requestAgain(line, model) }) else null)
                                     }
                                 }
                             }
@@ -413,7 +452,10 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
     }
     editing?.let { line ->
         ShoppingLineSheet(line, floors, canRemove = access.canRequest && (line.draft || !line.locked),
-            onSave = { list.save(it, model); editing = null }, onRemove = { list.delete(line, model); editing = null }) { editing = null }
+            canEdit = access.canRequest && (line.draft || !line.locked || access.canManage),
+            onSave = { list.save(it, model); editing = null }, onRemove = { list.delete(line, model); editing = null },
+            onRequestAgain = if (access.canRequest && !line.draft) ({ list.requestAgain(line, model); editing = null }) else null,
+            onPhoto = { bytes, current -> list.addPhoto(bytes, current) }) { editing = null }
     }
 }
 
@@ -464,13 +506,15 @@ private fun MaterialSearch(
         colors = SearchBarDefaults.colors(containerColor = tones.card),
         modifier = Modifier.fillMaxWidth().testTag("shoppingSearch"),
     ) {
-        val items = ShoppingSuggestions.list(query, list.catalog, list.recents)
-        val recent = items.filter { it.recent }
-        val others = items.filter { !it.recent }
+        val items = ShoppingSuggestions.list(query, list.catalog, list.recents, frequent = ShoppingSuggestions.frequent(lines))
+        val frequent = items.filter { it.isFrequent }
+        val recent = items.filter { it.recent && !it.isFrequent }
+        val others = items.filter { !it.recent && !it.isFrequent }
         val wanted = Floors.normalize(floor)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
             if (items.isEmpty()) item { Secondary("Tippen Sie die Bezeichnung ein, z. B. Randdämmstreifen.", Modifier.padding(16.dp)) }
-            listOf("Zuletzt verwendet" to recent, (if (query.isBlank()) "Artikel" else "Vorschläge") to others).forEach { (title, group) ->
+            listOf("Häufig auf dieser Baustelle" to frequent, "Zuletzt verwendet" to recent,
+                (if (query.isBlank()) "Artikel" else "Vorschläge") to others).forEach { (title, group) ->
                 if (group.isNotEmpty()) {
                     item(key = "title-$title") {
                         Text(title, style = MaterialTheme.typography.labelLarge, color = tones.textSecondary,
@@ -483,6 +527,7 @@ private fun MaterialSearch(
                             supportingContent = { Text(suggestion.detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingContent = {
                                 Icon(when {
+                                    suggestion.isFrequent -> Icons.Outlined.Star
                                     suggestion.isFree -> Icons.Outlined.EditNote
                                     suggestion.recent -> Icons.Outlined.History
                                     else -> Icons.Outlined.Inventory2
@@ -538,6 +583,7 @@ private fun ShoppingStatusIcon(line: ShoppingLine, modifier: Modifier = Modifier
     val (icon, tint) = when (line.group) {
         ShoppingGroup.Open -> Icons.Outlined.Circle to MaterialTheme.colorScheme.primary
         ShoppingGroup.Requested -> Icons.Outlined.Schedule to tones.textTertiary
+        ShoppingGroup.InProgress -> Icons.Outlined.Autorenew to MaterialTheme.colorScheme.primary
         ShoppingGroup.Ordered -> Icons.Outlined.ShoppingCart to tones.warning
         ShoppingGroup.Delivered -> Icons.Filled.CheckCircle to tones.success
         ShoppingGroup.Rejected -> Icons.Outlined.Cancel to tones.danger
@@ -619,7 +665,8 @@ private fun DraftRow(line: ShoppingLine, onChange: (ShoppingLine) -> Unit, onEdi
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolean, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolean, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+                        onRequestAgain: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
     // Der Zustand des Wischens bleibt erhalten; Zeile und Aktionen immer im neuesten Stand verwenden.
     val latest by rememberUpdatedState(line)
@@ -665,53 +712,82 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolea
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = tones.card),
-                modifier = Modifier.combinedClickable(enabled = editable, onClick = onEdit, onLongClickLabel = "Stand ändern", onLongClick = { menu = true }),
+                modifier = Modifier.combinedClickable(onClick = onEdit, onLongClickLabel = "Stand ändern", onLongClick = { menu = true }),
             )
             DropdownMenu(menu, { menu = false }) {
-                listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.FromStock, MaterialRequestStatus.Ordered, MaterialRequestStatus.Delivered,
-                    MaterialRequestStatus.Done).forEach { status ->
-                    DropdownMenuItem(text = { Text(line.copy(status = status).statusText) }, onClick = { menu = false; onChange(line.copy(status = status)) },
-                        leadingIcon = if (status == line.status) ({ Icon(Icons.Filled.Check, null) }) else null)
+                if (editable) {
+                    listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.FromStock, MaterialRequestStatus.Ordered, MaterialRequestStatus.Delivered,
+                        MaterialRequestStatus.Done).forEach { status ->
+                        DropdownMenuItem(text = { Text(line.copy(status = status).statusText) }, onClick = { menu = false; onChange(line.copy(status = status)) },
+                            leadingIcon = if (status == line.status) ({ Icon(Icons.Filled.Check, null) }) else null)
+                    }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text("Bearbeiten") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onEdit() })
-                if (deletable) DropdownMenuItem(text = { Text("Entfernen", color = tones.danger) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = tones.danger) },
-                    onClick = { menu = false; onDelete() })
+                DropdownMenuItem(text = { Text(if (editable) "Bearbeiten" else "Ansehen") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                    onClick = { menu = false; onEdit() })
+                if (onRequestAgain != null) DropdownMenuItem(text = { Text("Erneut anfordern") }, leadingIcon = { Icon(Icons.Outlined.Replay, null) },
+                    onClick = { menu = false; onRequestAgain() })
+                if (deletable) DropdownMenuItem(text = { Text(if (line.canWithdraw) "Anforderung zurückziehen" else "Entfernen", color = tones.danger) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = tones.danger) }, onClick = { menu = false; onDelete() })
             }
         }
     }
 }
 
-/** Position bearbeiten als Blatt von unten: Material, Menge mit Plus und Minus, Einheit, Geschoss, Notiz. */
+/**
+ * Position bearbeiten als Blatt von unten: Material, Menge mit Plus und Minus, Einheit, Geschoss, Lieferart (Lieferung auf die Baustelle oder
+ * Abholung im Lager), Wunschtermin, kurze Bemerkung und optional ein Foto. Bei angeforderten Positionen darunter der Verlauf, „Erneut
+ * anfordern“ und, solange offen, „Anforderung zurückziehen“. Keine Preise.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShoppingLineSheet(line: ShoppingLine, floors: List<String>, canRemove: Boolean, onSave: (ShoppingLine) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun ShoppingLineSheet(
+    line: ShoppingLine, floors: List<String>, canRemove: Boolean, canEdit: Boolean = true, onSave: (ShoppingLine) -> Unit, onRemove: () -> Unit,
+    onRequestAgain: (() -> Unit)? = null, onPhoto: ((ByteArray, ShoppingLine) -> String?)? = null, onDismiss: () -> Unit,
+) {
     val parts = remember(line.id) { ShoppingNote.split(line.notes, floors) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var description by remember(line.id) { mutableStateOf(line.description) }
     var quantity by remember(line.id) { mutableStateOf(ShoppingLine.text(line.quantity)) }
     var unit by remember(line.id) { mutableStateOf(line.unit) }
     var floor by remember(line.id) { mutableStateOf(parts.first) }
     var note by remember(line.id) { mutableStateOf(parts.second) }
+    var delivery by remember(line.id) { mutableStateOf(line.delivery) }
+    var neededBy by remember(line.id) { mutableStateOf(line.neededBy) }
+    var photoId by remember(line.id) { mutableStateOf(line.photoFileId) }
     var units by remember { mutableStateOf(false) }
     val parsed = FuelReceiptDraft.number(quantity)?.takeIf { it > 0 }
     val valid = description.isNotBlank() && parsed != null
+    val current = { line.copy(description = description.trim(), quantity = parsed ?: line.quantity, unit = unit, deliveryMode = delivery, neededBy = neededBy,
+        photoFileId = photoId).withNote(floor, note) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null || onPhoto == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let(Images::preparePhoto)
+            }
+            if (bytes != null) withContext(Dispatchers.IO) { onPhoto?.invoke(bytes, current()) }?.let { photoId = it }
+        }
+    }
     fun step(delta: Double) {
         quantity = ShoppingLine.text(maxOf(1.0, Math.round(((parsed ?: line.quantity) + delta) * 1000) / 1000.0))
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().imePadding().testTag("shoppingSheet"),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (line.draft) "Offene Position" else "Position", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(description, { description = it.take(300) }, label = { Text("Material") }, modifier = Modifier.fillMaxWidth())
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().imePadding()
+            .testTag("shoppingSheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (line.draft) "Noch nicht angefordert" else "Position, ${line.statusText}", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(description, { description = it.take(300) }, label = { Text("Material") }, enabled = canEdit, modifier = Modifier.fillMaxWidth())
             line.articleNumber?.let { Secondary("Art.-Nr. $it") }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(quantity, { quantity = it.take(10) }, label = { Text("Menge") }, singleLine = true,
+                OutlinedTextField(quantity, { quantity = it.take(10) }, label = { Text("Menge") }, singleLine = true, enabled = canEdit,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = tabular),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f).testTag("shoppingEditQuantity"))
-                IconButton(onClick = { step(-1.0) }, enabled = (parsed ?: 1.0) > 1) { Icon(Icons.Filled.Remove, "Weniger") }
-                IconButton(onClick = { step(1.0) }) { Icon(Icons.Filled.Add, "Mehr") }
+                IconButton(onClick = { step(-1.0) }, enabled = canEdit && (parsed ?: 1.0) > 1) { Icon(Icons.Filled.Remove, "Weniger") }
+                IconButton(onClick = { step(1.0) }, enabled = canEdit) { Icon(Icons.Filled.Add, "Mehr") }
                 Box {
-                    AssistChip(onClick = { units = true }, label = { Text(unit) }, trailingIcon = { Icon(Icons.Filled.ArrowDropDown, "Einheit wählen", Modifier.size(18.dp)) })
+                    AssistChip(onClick = { if (canEdit) units = true }, label = { Text(unit) },
+                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, "Einheit wählen", Modifier.size(18.dp)) })
                     DropdownMenu(units, { units = false }) {
                         ShoppingUnits.choices(unit).forEach { choice ->
                             DropdownMenuItem(text = { Text(choice) }, onClick = { unit = choice; units = false },
@@ -721,15 +797,62 @@ private fun ShoppingLineSheet(line: ShoppingLine, floors: List<String>, canRemov
                 }
             }
             Text("Geschoss", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
-            FloorChips(floors, floor, onSelect = { floor = it })
-            OutlinedTextField(note, { note = it.take(400) }, label = { Text("Notiz (optional)") }, modifier = Modifier.fillMaxWidth())
+            FloorChips(floors, floor, onSelect = { if (canEdit) floor = it })
+            Text("Lieferart", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("shoppingDelivery")) {
+                MaterialDeliveryMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(selected = delivery == mode, onClick = { if (canEdit) delivery = mode },
+                        shape = SegmentedButtonDefaults.itemShape(index, MaterialDeliveryMode.entries.size), modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(mode.shortTitle, maxLines = 1)
+                    }
+                }
+            }
+            if (canEdit) DateField("Benötigt bis (optional)", neededBy) { neededBy = it }
+            else neededBy?.let { Secondary("Benötigt bis ${runCatching { java.time.LocalDate.parse(it).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrDefault(it)}") }
+            OutlinedTextField(note, { note = it.take(400) }, label = { Text("Bemerkung (optional)") }, enabled = canEdit, modifier = Modifier.fillMaxWidth())
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (photoId != null) {
+                    Icon(Icons.Outlined.AddPhotoAlternate, null, tint = tones.success)
+                    Text("Foto angehängt", modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    if (canEdit) TextButton(onClick = { photoId = null }, modifier = Modifier.testTag("shoppingPhotoRemove")) { Text("Entfernen", color = tones.danger) }
+                } else if (canEdit && onPhoto != null) {
+                    OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        modifier = Modifier.testTag("shoppingPhotoAdd")) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Foto hinzufügen (optional)")
+                    }
+                }
+            }
+            if (!line.draft) {
+                Text("Verlauf", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tones.card).padding(12.dp).testTag("shoppingHistory"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    line.timeline.forEach { step ->
+                        Column {
+                            Row {
+                                Text(step.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(step.atText, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabular), color = tones.textSecondary)
+                            }
+                            step.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
+                        }
+                    }
+                }
+            }
+            if (onRequestAgain != null) OutlinedButton(onClick = onRequestAgain, modifier = Modifier.fillMaxWidth().testTag("shoppingRequestAgain")) {
+                Icon(Icons.Outlined.Replay, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Erneut anfordern")
+            }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (canRemove) TextButton(onClick = onRemove) { Text("Entfernen", color = tones.danger) }
+                if (canRemove) TextButton(onClick = onRemove, modifier = Modifier.testTag("shoppingWithdraw")) {
+                    Text(if (line.canWithdraw) "Zurückziehen" else "Entfernen", color = tones.danger)
+                }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-                Button(onClick = {
-                    onSave(line.copy(description = description.trim(), quantity = parsed ?: line.quantity, unit = unit).withNote(floor, note))
-                }, enabled = valid, modifier = Modifier.padding(start = 8.dp).testTag("shoppingEditSave")) { Text("Speichern") }
+                TextButton(onClick = onDismiss) { Text(if (canEdit) "Abbrechen" else "Schließen") }
+                if (canEdit) Button(onClick = { onSave(current()) }, enabled = valid, modifier = Modifier.padding(start = 8.dp).testTag("shoppingEditSave")) {
+                    Text("Speichern")
+                }
             }
         }
     }

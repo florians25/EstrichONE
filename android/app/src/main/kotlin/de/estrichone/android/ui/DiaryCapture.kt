@@ -165,6 +165,16 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
                 Icon(Icons.Filled.Add, null)
                 Text("Person hinzufügen", Modifier.padding(start = 8.dp))
             }
+            // Vorlage: Personal mit Stunden wie im letzten Bericht vor diesem Tag.
+            val previous = remember { de.estrichone.core.DiaryDetail.previous(session.service.diary(bauakteId), day) }
+            if (previous != null && previous.journal.staff.isNotEmpty()) {
+                OutlinedButton(onClick = {
+                    val current = DiaryJournal(staff = staff.filter { it.first.isNotBlank() }.map { (name, hours) -> DiaryStaff(name, hours.toDecimal()) })
+                    staff = de.estrichone.core.DiaryDetail.template(previous, current).staff.map { it.name to (it.hours?.let { h -> formatNumber(h) } ?: "") }
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag("diaryTemplate")) {
+                    Text("Wie im letzten Bericht (${previous.day?.let { Dates.relativeDay(it) } ?: ""})")
+                }
+            }
         }
         if (report.visible(DailyReport.Key.Hindrances)) DictationField(hindrances, { hindrances = it }, report.header(DailyReport.Key.Hindrances), minLines = 2,
             placeholder = report.field(DailyReport.Key.Hindrances).placeholder, modifier = Modifier.testTag("diaryHindrances"))

@@ -301,6 +301,26 @@ Tippen Sie auf **Sichern**. Die Einträge stehen nach Tagen sortiert in der Baua
 Miniaturen der Fotos und Videos (Tippen öffnet die Großansicht bzw. spielt das Video ab). Im Bauakte-PDF stehen die Fotos
 als Miniaturen und die Videos mit Dateiname und Länge.
 
+**Einträge ansehen:** Die Liste zeigt je Eintrag eine Vorschau: Datum, Verfasser, die Tätigkeit in einer Zeile, Personen
+und Stunden sowie die Zahl der Fotos und Videos. Oben grenzen **Zeitraum** (alle, letzte 7 Tage, dieser Monat) und
+**Verfasser** die Liste ein. Ein Tipp auf den Eintrag öffnet die Detailansicht mit allen Angaben: Was wurde gemacht,
+Noch zu tun, Anmerkungen, Kurzfragen mit Nachfrage, Personal und Stunden, Behinderungen, Mängel und Hinweise, Fotos und
+Videos (Tippen öffnet die Großansicht, Videos mit Ton) und, falls vorhanden, die Unterschrift. Wetter und Materialeingang
+stehen dezent am Ende.
+
+![Eintrag im Detail](bilder/iphone-tagebuch-detail.jpg "Eintrag im Detail mit Ergänzen und Bericht")
+
+In der Detailansicht stehen oben:
+
+- **Ergänzen**: Fotos oder eine Notiz nachträglich hinzufügen. Die Notiz wird mit Datum unter den Anmerkungen angehängt,
+  der ursprüngliche Text bleibt unverändert.
+- **Bearbeiten**: den eigenen Eintrag am selben Tag korrigieren. Einträge anderer und ältere Einträge ändert nur, wer das
+  Recht **Bauakten bearbeiten (alle)** hat.
+- **PDF teilen**: den Bericht dieses Tages als PDF zum Teilen oder Drucken (braucht eine Verbindung).
+
+**Wie im letzten Bericht:** Im neuen Tagesbericht übernimmt diese Schaltfläche Personal und Stunden aus dem letzten
+Eintrag der Baustelle. Prüfen und ändern Sie die Angaben vor dem Sichern.
+
 **Bericht drucken oder teilen:** Im Bereich Bautagebuch erstellt **Drucken** den Bautagebuch-Bericht oder das
 Behinderungsprotokoll als PDF im Formularstil: ein Tag, ein Zeitraum oder die ganze Bauakte, die Elemente wählbar (z. B.
 nur Texte und Kurzfragen oder ohne Fotos). Das PDF öffnet sich in der Vorschau mit **Teilen** und **Drucken**. Mit
@@ -603,11 +623,14 @@ Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche 
 
 ![Material suchen](bilder/iphone-bauakte-anforderung-suche.jpg "Vorschläge: zuletzt verwendet oben, darunter die Artikel"){rechts}
 
+Lieferant, Preise und Lager sehen Sie hier nicht; das entscheidet das Büro.
+
 1. Optional zuerst das **Geschoss** wählen (z. B. EG oder OG). Es gilt für alle Positionen, die Sie danach hinzufügen.
-2. Die Suche antippen. Ohne Eingabe stehen oben **Zuletzt verwendet** und darunter die Artikel aus dem Materialstamm bzw.
+2. Die Suche antippen. Ohne Eingabe stehen oben **Häufig auf dieser Baustelle** (mehrfach angeforderte Artikel), dann
+   **Zuletzt verwendet** und darunter die Artikel aus dem Materialstamm bzw.
    aus Lexware Office. Mit Eingabe sucht die App in Bezeichnung, Artikelnummer und Lieferant; was Sie tippen, lässt sich
    auch als freie Position übernehmen (in Anführungszeichen).
-3. Einen Vorschlag antippen. Die Position steht sofort unter **Offen**, die Suche bleibt offen für die nächste Position.
+3. Einen Vorschlag antippen. Die Position steht sofort unter **Noch nicht angefordert**, die Suche bleibt offen für die nächste Position.
    Derselbe Vorschlag noch einmal erhöht die Menge um 1; der Vorschlag zeigt dann die Menge mit grünem Haken. Die
    Eingabetaste übernimmt den passenden Artikel oder den getippten Text.
 4. Mengen und Einheiten direkt in der Zeile anpassen: **Minus** und **Plus**, daneben die **Einheit** als Menü (Stk, Sack,
@@ -615,30 +638,37 @@ Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche 
 5. **Anfordern** tippen (iPhone und iPad oben rechts, Android unten rechts). Alle offenen Positionen gehen ans Büro, auch
    ohne Verbindung („wird übertragen“). Eine kurze Vibration bestätigt das.
 
-Offene Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie den Materialbedarf mit offenen
-Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. In der Bauakte zeigt der Abschnitt
-**Materialbedarf** die Anzahl (z. B. „3 offen, 1 angefordert“). Auch die Materialliste (PDF) enthält erst angeforderte
-Positionen.
+Noch nicht angeforderte Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie den
+Materialbedarf mit solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. In der
+Bauakte zeigt der Abschnitt **Materialbedarf** die Anzahl (z. B. „3 offen, 1 erledigt“). Auch die Materialliste (PDF)
+enthält erst angeforderte Positionen.
 
-![Position bearbeiten](bilder/iphone-bauakte-anforderung-zeile.jpg "Position bearbeiten: Menge, Einheit, Geschoss, Notiz"){rechts}
+![Position bearbeiten](bilder/iphone-bauakte-anforderung-zeile.jpg "Position bearbeiten: Menge, Lieferart, Termin, Bemerkung, Foto"){rechts}
 
-Darunter stehen die Positionen, gruppiert nach Stand: **Offen** (noch nicht angefordert), **Angefordert**, **Bestellt**,
-**Geliefert** (auch aus dem Lager oder erledigt) und **Abgelehnt**. Jede Zeile zeigt das Material, darunter dezent
-Geschoss, Artikelnummer, Bestellung und Notiz, rechts die Menge.
+Darunter stehen die Positionen, gruppiert nach Stand: **Noch nicht angefordert**, **Offen** (beim Büro, noch nicht
+bearbeitet), **In Bearbeitung**, **Bestellt**, **Geliefert** (auch erledigt) und **Abgelehnt**. Jede Zeile zeigt das
+Material, darunter dezent Geschoss, Lieferart, Wunschtermin, Bestellung und Bemerkung, rechts die Menge.
 
 - **Bearbeiten**: die Zeile antippen. Ein kompaktes Blatt zeigt Material, Menge (eintippen, auch mit Komma, oder mit Plus
-  und Minus), Einheit, Geschoss, auf iPhone und iPad zusätzlich **Benötigt bis**, und eine optionale Notiz.
-- **Abhaken**: bei angeforderten Positionen den Kreis links antippen oder die Zeile nach rechts wischen. Die Position gilt
-  dann als **Erhalten** und wandert nach **Geliefert**. Nochmals antippen öffnet sie wieder.
-- **Anderer Stand**: die Zeile lange drücken und **Angefordert**, **Auf Lager**, **Bestellt**, **Erhalten** oder
-  **Erledigt** wählen.
-- **Entfernen**: die Zeile nach links wischen, lange drücken und **Entfernen** wählen oder im Blatt **Position entfernen**.
+  und Minus), Einheit, Geschoss, **Lieferart** (**Lieferung Baustelle** oder **Abholung Lager**), **Benötigt bis**, eine
+  optionale **Bemerkung** und ein optionales **Foto** (aufnehmen oder aus der Mediathek, z. B. vom Etikett oder der
+  fehlenden Stelle).
+- **Verlauf**: im Blatt angeforderter Positionen steht, wann angefordert, in Bearbeitung genommen, bestellt und geliefert
+  wurde, jeweils mit Datum und Uhrzeit.
+- **Zurückziehen**: solange das Büro noch nicht entschieden hat (Stand **Offen**), die Zeile nach links wischen, lange
+  drücken oder im Blatt **Anforderung zurückziehen** wählen. Noch nicht angeforderte Positionen werden so entfernt.
+- **Erneut anfordern**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder unter **Noch nicht
+  angefordert**, Menge und Lieferart lassen sich vor dem Anfordern anpassen.
+- **Abhaken**: bei angeforderten Positionen den Kreis links antippen oder die Zeile nach rechts wischen (mit dem Recht,
+  den Stand zu ändern). Die Position gilt dann als **Erhalten** und wandert nach **Geliefert**.
+
+![Stand und Verlauf](bilder/iphone-bauakte-anforderung-verlauf.jpg "Angeforderte Position mit Verlauf"){rechts}
 
 Das Geschoss steht in der Bemerkung der Position vorn (z. B. „OG: 4 m breit“). So sehen es auch das Büro und die
 Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links Erfassen und
 Offen, rechts der Stand).
 
-Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
+Zeilen, die das Büro bestellt hat, sind mit einem
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
 
 Ist das Modul „Bestellungen“ ausgeschaltet oder fehlt das Recht, erscheint **Material anfordern** nirgends. Mit dem Recht

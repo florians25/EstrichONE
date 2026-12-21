@@ -733,6 +733,11 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun tagebuch() = main("tagebuch", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary)))
 
+    /** Tagebucheintrag im Detail: Tätigkeit, Personal, Kurzfragen, Fotos, Ergänzen und Bericht. */
+    @Test
+    fun tagebuchDetail() = main("tagebuch-detail", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary),
+        Route.DiaryEntry(DemoData.EFH, "0193a1b2-de00-7000-8000-0000000e0002")))
+
     /** Tagesbericht auf einem Bildschirm: was gemacht wurde, was noch zu tun ist, Anmerkungen und die Kurzfragen. */
     private fun tagebuchErfassung(name: String, draft: Map<String, String>, act: (() -> Unit)? = null) {
         val model = demo()
@@ -946,6 +951,19 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         de.estrichone.android.ui.ShoppingPreset.scene = "zeile"
         try {
             main("material-bearbeiten", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH, focus = false)))
+        } finally {
+            de.estrichone.android.ui.ShoppingPreset.filled = false
+            de.estrichone.android.ui.ShoppingPreset.scene = null
+        }
+    }
+
+    /** Angeforderte Position: Stand mit Verlauf, erneut anfordern oder zurückziehen. */
+    @Test
+    fun materialVerlauf() {
+        de.estrichone.android.ui.ShoppingPreset.filled = true
+        de.estrichone.android.ui.ShoppingPreset.scene = "verlauf"
+        try {
+            main("material-verlauf", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH, focus = false)))
         } finally {
             de.estrichone.android.ui.ShoppingPreset.filled = false
             de.estrichone.android.ui.ShoppingPreset.scene = null
