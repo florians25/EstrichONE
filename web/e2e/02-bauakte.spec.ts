@@ -384,6 +384,7 @@ test('Baustellendokumentation: Tagesbericht mit Fotos und Noch zu tun, CM-Messun
   // Bauakte als PDF (Server): Deckblatt, Räume, Tagebuch, Prüfungen, Mängel, Fotodokumentation.
   const pdfDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Aktionen' }).click();
+  await page.getByRole('menuitem', { name: 'Drucken und PDF' }).click();
   await page.getByRole('menuitem', { name: 'Bauakte als PDF (mit Fotos)' }).click();
   const pdfFile = await pdfDownload;
   expect(pdfFile.suggestedFilename()).toMatch(/^Bauakte .*\.pdf$/);

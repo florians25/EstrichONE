@@ -106,8 +106,10 @@ test('Status: Trocknung und Belegreif nicht wählbar', async ({ page }) => {
   await expect(page.locator('[id$="statusTabs"]')).not.toContainText('Belegreif');
 });
 
-test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anrufen, alle Knöpfe ohne Überlauf', async ({ page }) => {
+test('Kopf: Angelegt und Geändert je eine Zeile, Chat-Symbol, gegliederte Aktionen, alle Knöpfe ohne Überlauf', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
+  expect((await apiCall(page, 'PUT', '/api/v1/chat/admin/settings', { enabled: true, retentionDays: 90 })).status).toBe(200);
+  await page.reload();
   await page.goto(`/bauakten/${id}`);
   await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 30_000 });
   const dir = process.env['SCREENSHOT_DIR'];
@@ -130,7 +132,7 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
       expect(box.nowrap).toBe('nowrap');
       expect(box.height).toBeLessThan(box.line * 1.5);
     }
-    // Ruhiger Kopf: Status, Bearbeiten und Aktionen sichtbar, kein Überlaufmenü, kein Teams- und kein Anrufen-Knopf.
+    // Ruhiger Kopf: Status, Bearbeiten und Aktionen sichtbar, kein Überlaufmenü, genau ein Chat-Symbol, kein Anrufen-Knopf.
     await expect(header.locator('[id$="-overflowButton"]').filter({ visible: true })).toHaveCount(0);
     await expect(page.locator('[id$="statusButton"]').filter({ visible: true })).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
@@ -138,7 +140,8 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
     // „Per E-Mail senden“ als Symbol im Kopf, kein „Abschließen“ (Status nur über den Knopf „Status“).
     await expect(page.locator('[id$="customerMailButton"]').filter({ visible: true })).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'Abschließen' })).toHaveCount(0);
-    await expect(page.locator('[id$="akteTeamsButton"]')).toHaveCount(0);
+    await expect(page.locator('[id$="chatGroupButton"]').filter({ visible: true })).toHaveCount(1);
+    await expect(page.locator('[id$="teamsChatButton"]').filter({ visible: true })).toHaveCount(0);
     if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 420 } });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -149,7 +152,15 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
   await expect(page.getByRole('menuitem', { name: /Anrufen/ })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: /Per E-Mail senden/ })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Teamchat' })).toHaveCount(0);
+  // Ausdrucke liegen gesammelt im Untermenü „Drucken und PDF“.
+  await expect(page.getByRole('menuitem', { name: 'Bauaktenblatt' })).toHaveCount(0);
   if (dir) await page.screenshot({ path: `${dir}/aktionen-menue.png`, clip: { x: 640, y: 0, width: 800, height: 900 } });
+  await page.getByRole('menuitem', { name: 'Drucken und PDF' }).click();
+  for (const item of ['Bauakte als PDF (mit Fotos)', 'Bauaktenblatt', 'Baustellenbericht', 'Abnahme-Vordruck (leer)']) {
+    await expect(page.getByRole('menuitem', { name: item })).toBeVisible();
+  }
+  if (dir) await page.screenshot({ path: `${dir}/aktionen-drucken.png`, clip: { x: 640, y: 0, width: 800, height: 900 } });
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
   // Übersicht, Karte „Termine“: keine Zeilen „Angelegt“ und „Geändert“ mehr (stehen im Kopf).

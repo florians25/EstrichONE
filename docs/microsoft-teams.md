@@ -134,7 +134,8 @@ Verknüpfung.
 
 ## Teams-Chats aus der Bauakte und je Kolonne (ab 1.0.24)
 
-Bedienung (bewusst schlicht, SAP-Standard): kein eigener Knopf im Bauakte-Kopf, sondern das Untermenü **Aktionen** ›
+Bedienung (bewusst schlicht, SAP-Standard): Chat-Symbol im Bauakte-Kopf (`teamsChatButton`: öffnen bzw. anlegen; im Modus „beides“ steht dort
+stattdessen der Baustellen-Chat) und das Untermenü **Aktionen** ›
 **Teamchat** (`akteTeamsMenu`) mit **In Teams öffnen**, **Teams-Chat anlegen …**, **Per Link
 verknüpfen …**, **Teams-Chat löschen …** (`teams.delete`) bzw. **Verknüpfung lösen** (ohne dieses Recht). Mitgliederabgleich,
 Archivieren und Karten laufen automatisch bzw. über die Einstellungen. Je Bauakte **ein** Chat (bzw. Kanal).

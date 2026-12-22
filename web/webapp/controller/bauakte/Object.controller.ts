@@ -291,6 +291,11 @@ export default class ObjectController extends BaseController {
 		void this.onTeamsMenuKey(item.getKey());
 	}
 
+	/** Chat-Symbol im Kopf im Modus „Microsoft Teams“: verknüpften Chat öffnen, sonst anlegen. */
+	onTeamsChat(): void {
+		void this.onTeamsMenuKey(this.m().getProperty("/teams/link") ? "open" : "create");
+	}
+
 	private async onTeamsMenuKey(key: string): Promise<void> {
 		const m = this.m();
 		const id = this.cur()?.id;

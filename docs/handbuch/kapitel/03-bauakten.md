@@ -206,11 +206,12 @@ Die Schaltflächen im Kopf (bei üblicher Fensterbreite ab 1280 Pixel alle sicht
   austragen; sie übergibt zuerst die Zuständigkeit).
 - **Per E-Mail senden** (Brief-Symbol): öffnet das Mailfenster mit den Beteiligten der Bauakte als Empfänger.
 - **Baustellen-Chat** (Sprechblasen-Symbol, der Name steht im Tooltip): öffnet bzw. legt den Gruppenchat mit allen
-  Beteiligten der Baustelle an (Abschnitt 8.2).
+  Beteiligten der Baustelle an (Abschnitt 8.2). Chattet Ihr Betrieb in Microsoft Teams, öffnet dasselbe Symbol den
+  Teamchat in Teams bzw. legt ihn an.
 - **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
 - **Material anfordern**: öffnet das Fenster zum Anfordern von Material (Kapitel 7).
-- **Aktionen**: alle Ausdrucke und weitere Funktionen, siehe Tabelle unten. Ist Microsoft Teams eingerichtet (Abschnitt 9
-  „Microsoft Teams“), steht hier ganz oben das Untermenü **Teamchat**:
+- **Aktionen**: Ausdrucke und weitere Funktionen, nach Themen gegliedert, siehe Tabelle unten. Ist Microsoft Teams eingerichtet (Abschnitt 9
+  „Microsoft Teams“), steht hier das Untermenü **Teamchat**:
   - **In Teams öffnen**: öffnet den verknüpften Chat bzw. Kanal in Teams.
   - **Teams-Chat anlegen …**: Name (vorbelegt mit Bauaktennummer und Bauvorhaben) und **Teilnehmer**: Das
     **Bauakten-Team** (Zuständige und Mitarbeiter) ist vorausgewählt, dazu lassen sich **Kolonnen**, **Gruppen** und
@@ -229,15 +230,15 @@ Eine eigene Funktion „Anrufen“ gibt es in der Bauakte im Web nicht; Telefonn
 
 | Aktion | Wirkung |
 |---|---|
-| **Teamchat** | Untermenü für Microsoft Teams (nur wenn eingerichtet, siehe oben) |
-| **Letzte Aktivitäten …** | Wer hat zuletzt was in dieser Akte getan |
 | **Abnahmeprotokoll erstellen …** | Startet die digitale Abnahme (Abschnitt 3.10) |
-| **Erstbegehungsprotokoll (PDF)** | Protokoll der letzten Erstbegehung |
-| **Archivnachweis …** | Prüfbericht, welche Dokumente revisionssicher archiviert sind |
-| **Bauakte als PDF (mit Fotos)** | Die komplette Akte als PDF |
-| **Baustellenbericht drucken** / **Abnahmeprotokoll drucken** / **Bauaktenblatt drucken** | Ausdrucke für Mappe und Kolonne |
+| **Drucken und PDF** | Untermenü: **Bauakte als PDF (mit Fotos)**, **Bauaktenblatt**, **Baustellenbericht**, **Erstbegehungsprotokoll** (letzte Erstbegehung), **Abnahme-Vordruck (leer)** zum Ausfüllen von Hand |
+| **Teamchat** | Untermenü für Microsoft Teams (nur wenn eingerichtet, siehe oben) |
 | **Route planen** | Öffnet die Navigation zur Baustelle |
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
+| **Letzte Aktivitäten …** | Wer hat zuletzt was in dieser Akte getan |
+| **Archivnachweis …** | Prüfbericht, welche Dokumente revisionssicher archiviert sind |
+| **Aktualisieren** | Lädt die Bauakte neu |
+| **Als Beteiligter austragen** | Nur wenn Sie eingetragen sind |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
 **Bauakte als PDF.** Der Bericht ist im ERP-Formularstil aufgebaut, wie Materialliste, Bestellung und Abnahmeprotokoll

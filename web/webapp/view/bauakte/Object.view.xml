@@ -51,9 +51,13 @@
 						icon="sap-icon://discussion" press=".onChatGroup"
 						visible="{= !!${akte>/chatGroup} &amp;&amp; (${akte>/chatGroup/member} || ${akte>/chatGroup/canCreate}) }"
 						tooltip="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat: Gruppe mit Team und Bauleitung (' + ${akte>/chatGroup/members} + ' Mitglieder)' : 'Baustellen-Chat anlegen: Chatgruppe mit Team und Bauleitung dieser Bauakte' }">
-						<!-- Im Kopf nur das Symbol (Name im Tooltip), im Überlaufmenü mit Text; bei wenig Platz wandert er zuerst dorthin -->
-						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+						<!-- Im Kopf nur das Symbol (Name im Tooltip), im Überlaufmenü mit Text -->
 					</OverflowToolbarButton>
+					<!-- Modus „Microsoft Teams“: dasselbe Symbol öffnet den Teams-Chat bzw. legt ihn an; nie zwei Chat-Symbole nebeneinander -->
+					<OverflowToolbarButton id="teamsChatButton" text="{= ${akte>/teams/link} ? 'Teamchat' : 'Teamchat anlegen' }"
+						icon="sap-icon://discussion" press=".onTeamsChat"
+						visible="{= ${akte>/teams/visible} === true &amp;&amp; !(!!${akte>/chatGroup} &amp;&amp; (${akte>/chatGroup/member} || ${akte>/chatGroup/canCreate})) &amp;&amp; (!!${akte>/teams/link} || (${akte>/teams/canManage} === true &amp;&amp; ${akte>/writable} !== false)) }"
+						tooltip="{= ${akte>/teams/link} ? 'Teamchat in Microsoft Teams öffnen' : 'Teamchat in Microsoft Teams anlegen' }"/>
 					<Button id="orderMaterialButton" text="{i18n>material.order}" icon="sap-icon://cart" press=".onOrderMaterial"
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
@@ -61,8 +65,22 @@
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
 						<menu>
 							<Menu>
+								<!-- Gegliedert: Dokumente erstellen, Kommunikation und Baustelle, Verlauf, zuletzt Eingriffe in die Akte -->
+								<MenuItem text="Abnahmeprotokoll erstellen …" icon="sap-icon://signature" press=".onAcceptance"
+									visible="{= (${session>/permissions/inspections.write} === true &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${session>/modules/acceptance} !== false }"/>
+								<MenuItem id="aktePrintMenu" text="Drucken und PDF" icon="sap-icon://print">
+									<items>
+										<MenuItem text="Bauakte als PDF (mit Fotos)" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+										<MenuItem text="{i18n>akte.sheet}" icon="sap-icon://document-text" press=".onSheet"/>
+										<MenuItem text="{i18n>akte.report}" icon="sap-icon://print" press=".onReport"/>
+										<MenuItem text="Erstbegehungsprotokoll" icon="sap-icon://inspection" press=".onInspectionPdf" startsSection="true"
+											visible="{= ${session>/modules/inspections} !== false }"/>
+										<MenuItem text="{i18n>akte.acceptanceSheet}" icon="sap-icon://approvals" press=".onAcceptanceSheet"
+											startsSection="{= ${session>/modules/inspections} === false }"/>
+									</items>
+								</MenuItem>
 								<!-- Microsoft Teams (Chat-Modus „Teams“ oder „beides“): öffnen, anlegen, per Link verknüpfen, löschen; Abgleich läuft automatisch -->
-								<MenuItem id="akteTeamsMenu" text="Teamchat" icon="sap-icon://collaborate" visible="{= ${akte>/teams/visible} === true }"
+								<MenuItem id="akteTeamsMenu" text="Teamchat" icon="sap-icon://collaborate" startsSection="true" visible="{= ${akte>/teams/visible} === true }"
 									tooltip="{akte>/teams/tooltip}">
 									<items>
 										<MenuItem text="In Teams öffnen" key="open" icon="sap-icon://action" press=".onTeamsMenu" visible="{= !!${akte>/teams/link} }"/>
@@ -76,28 +94,22 @@
 											visible="{= !!${akte>/teams/link} &amp;&amp; (${akte>/teams/canManage} &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${akte>/teams/canDelete} !== true }"/>
 									</items>
 								</MenuItem>
-								<MenuItem text="Letzte Aktivitäten …" icon="sap-icon://history" press=".onActivities"/>
-								<MenuItem text="Abnahmeprotokoll erstellen …" icon="sap-icon://signature" press=".onAcceptance"
-									visible="{= (${session>/permissions/inspections.write} === true &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${session>/modules/acceptance} !== false }"/>
-								<MenuItem text="Erstbegehungsprotokoll (PDF)" icon="sap-icon://inspection" press=".onInspectionPdf"
-									visible="{= ${session>/modules/inspections} !== false }"/>
+								<MenuItem text="{i18n>akte.route}" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${akte>/routeUrl} }"
+									startsSection="{= ${akte>/teams/visible} !== true }"/>
+								<MenuItem text="{i18n>akte.mail}" icon="sap-icon://email" press=".onMail" visible="{= !!${akte>/mail} }"
+									startsSection="{= ${akte>/teams/visible} !== true &amp;&amp; !${akte>/routeUrl} }"/>
+								<MenuItem text="Letzte Aktivitäten …" icon="sap-icon://history" press=".onActivities" startsSection="true"/>
 								<!-- „Schreiben an den Kunden …“ vorerst ausgeblendet (Nutzerwunsch, wird später überarbeitet) -->
 								<MenuItem text="Archivnachweis …" icon="sap-icon://attachment-zip-file" press=".onArchiveProof"
 									visible="{= ${session>/permissions/documents.read} === true }"/>
-								<MenuItem text="Bauakte als PDF (mit Fotos)" icon="sap-icon://pdf-attachment" press=".onPdf" startsSection="true"/>
-								<MenuItem text="{i18n>akte.report}" icon="sap-icon://print" press=".onReport"/>
-								<MenuItem text="{i18n>akte.acceptanceSheet}" icon="sap-icon://approvals" press=".onAcceptanceSheet"/>
-								<MenuItem text="{i18n>akte.sheet}" icon="sap-icon://document-text" press=".onSheet"/>
-								<MenuItem text="{i18n>akte.route}" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${akte>/routeUrl} }" startsSection="true"/>
-								<MenuItem text="{i18n>akte.mail}" icon="sap-icon://email" press=".onMail" visible="{= !!${akte>/mail} }"/>
 								<MenuItem text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onReload"/>
-								<MenuItem text="{i18n>akte.cancel}" icon="sap-icon://cancel" press=".onCancel" startsSection="true"
-									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }"/>
-								<MenuItem text="{i18n>akte.reactivate}" icon="sap-icon://undo" press=".onReactivate"
-									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} === 'cancelled' }"/>
 								<MenuItem id="leaveMenuItem" text="{i18n>akte.leave}" icon="sap-icon://employee-rejections" press=".onLeave" startsSection="true"
 									visible="{= ${akte>/canLeave} === true }"/>
-								<MenuItem text="{i18n>akte.delete}" icon="sap-icon://delete" press=".onDelete"
+								<MenuItem text="{i18n>akte.cancel}" icon="sap-icon://cancel" press=".onCancel" startsSection="{= ${akte>/canLeave} !== true }"
+									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }"/>
+								<MenuItem text="{i18n>akte.reactivate}" icon="sap-icon://undo" press=".onReactivate" startsSection="{= ${akte>/canLeave} !== true }"
+									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} === 'cancelled' }"/>
+								<MenuItem text="{i18n>akte.delete}" icon="sap-icon://delete" press=".onDelete" startsSection="{= ${akte>/canLeave} !== true &amp;&amp; !${akte>/canEdit} }"
 									visible="{= ${session>/permissions/bauakten.delete} === true &amp;&amp; ${akte>/writable} !== false }"/>
 							</Menu>
 						</menu>

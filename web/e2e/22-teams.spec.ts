@@ -16,13 +16,15 @@ const shot = async (page: Page, name: string, keepOpen = false) => {
   if (!keepOpen) await page.setViewportSize({ width: 1440, height: 900 });
 };
 
-// Bauakte: Teamchat steht als Untermenü im Menü „Aktionen“ (kein eigener Knopf im Kopf).
+// Bauakte: Teamchat steht als Untermenü im Menü „Aktionen“, dazu das Chat-Symbol im Kopf (öffnen bzw. anlegen).
 const teamsMenu = async (page: Page) => {
   await page.getByRole('button', { name: 'Aktionen' }).click();
   await page.getByRole('menuitem', { name: 'Teamchat' }).click();
 };
 
 test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, In Teams öffnen, Chat-Archiv', async ({ page, context }) => {
+  // Langer Ablauf über alle drei Chat-Modi mit vielen Seitenwechseln.
+  test.setTimeout(180_000);
   // Teams selbst wird nicht aufgerufen: neue Fenster auf teams.microsoft.com bekommen eine leere Seite.
   await context.route('https://teams.microsoft.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Teams</title>Teams' }));
   await signIn(page, 'admin', adminPassword);
@@ -54,13 +56,13 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   // Navigation: „Microsoft Teams“ öffnet Teams, der Chat heißt „Chat-Archiv“ (Chat-Modul aus 11-chat ist an).
   await expect(nav(page, 'Chat-Archiv')).toBeVisible();
   const [teamsTab] = await Promise.all([page.waitForEvent('popup'), nav(page, 'Microsoft Teams').first().click()]);
-  expect(teamsTab.url()).toContain('teams.microsoft.com');
+  await expect.poll(() => teamsTab.url()).toContain('teams.microsoft.com');
   await teamsTab.close();
   await page.goto('/start');
   await expect(page.getByRole('button', { name: 'In Teams öffnen' })).toBeVisible();
   await shot(page, 'navigation');
 
-  // Bauakte: kein Teams-Knopf im Kopf; „Aktionen“ > „Teamchat“ nur mit Anlegen und Per Link verknüpfen.
+  // Bauakte: ein Chat-Symbol im Kopf (ohne Verknüpfung legt es den Teamchat an); „Aktionen“ > „Teamchat“ nur mit Anlegen und Per Link verknüpfen.
   const id = crypto.randomUUID();
   const created = await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'EFH Teams, Heizestrich', city: 'Landshut' });
   expect(created.status).toBe(201);
@@ -71,7 +73,11 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   if (other) expect((await apiCall(page, 'PUT', `/api/v1/bauakten/${id}/members`, { userIds: [other.userId] })).status).toBe(200);
   await page.goto(`/bauakten/${id}`);
   await expect(page.getByRole('heading', { name: 'EFH Teams, Heizestrich' })).toBeVisible();
-  await expect(page.locator('[id$="akteTeamsButton"]')).toHaveCount(0);
+  const chatButton = page.locator('[id$="teamsChatButton"]').filter({ visible: true });
+  await expect(chatButton).toHaveCount(1);
+  await chatButton.click();
+  await expect(page.getByRole('dialog', { name: 'Teams-Chat anlegen' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Teams-Chat anlegen' }).getByRole('button', { name: 'Abbrechen' }).click();
   await expect(page.locator('[id$="chatGroupButton"]').filter({ visible: true })).toHaveCount(0);
   await teamsMenu(page);
   await expect(page.getByRole('menuitem', { name: 'Teams-Chat anlegen …' })).toBeVisible();
@@ -90,7 +96,7 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   await shot(page, 'chat-anlegen', true);
   if (other) {
     const [chat] = await Promise.all([page.waitForEvent('popup'), createDialog.getByRole('button', { name: 'Anlegen' }).click()]);
-    expect(chat.url()).toContain('/l/chat/0/0?users=');
+    await expect.poll(() => chat.url()).toContain('/l/chat/0/0?users=');
     expect(decodeURIComponent(chat.url())).toContain('EFH Teams, Heizestrich');
     await chat.close();
     await expect(createDialog).toBeHidden();
@@ -113,6 +119,10 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   const [channel] = await Promise.all([page.waitForEvent('popup'), page.getByRole('menuitem', { name: 'In Teams öffnen' }).click()]);
   await expect.poll(() => channel.url()).toContain('/l/channel/');
   await channel.close();
+  await page.keyboard.press('Escape');
+  const [viaButton] = await Promise.all([page.waitForEvent('popup'), chatButton.click()]);
+  await expect.poll(() => viaButton.url()).toContain('/l/channel/');
+  await viaButton.close();
   await shot(page, 'bauakte');
 
   // Chat-Archiv: lesen und exportieren, nicht schreiben.
@@ -156,7 +166,7 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   await shot(page, 'kolonnen');
   if (other) {
     const [crewChat] = await Promise.all([page.waitForEvent('popup'), crewRow.getByRole('button', { name: 'Teams-Chat' }).click()]);
-    expect(crewChat.url()).toContain(`users=`);
+    await expect.poll(() => crewChat.url()).toContain(`users=`);
     await crewChat.close();
   }
   expect((await apiCall(page, 'PUT', `/api/v1/planning/crews/${crewId}`, { name: 'E2E Teams', memberUserIds: crewMembers, isActive: false })).status).toBe(200);
@@ -195,12 +205,17 @@ test('Microsoft Teams: Einstellungen, Chat-Modus, Bauakte per Link verknüpfen, 
   expect(status.json.teamsAvailable).toBe(true);
   const detail = await apiCall<{ teamsWebUrl: string; teamsLinked: boolean }>(page, 'GET', `/api/v1/chat/conversations/${group.json.id}`);
   expect(detail.json.teamsLinked).toBe(true);
-  await page.goto(`/chat/${group.json.id}`);
+  // Im Kopf der Bauakte genau ein Chat-Symbol: der Baustellen-Chat; Teams bleibt im Menü.
+  await page.goto(`/bauakten/${id}`);
+  await expect(page.locator('[id$="chatGroupButton"]').filter({ visible: true })).toHaveCount(1);
+  await expect(chatButton).toHaveCount(0);
+  await page.locator('[id$="chatGroupButton"]').filter({ visible: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/chat/${group.json.id}`));
   const files = page.locator('.eoChatFilesStrip');
   await expect(files).toContainText('Dateien und Fotos tauschen Sie über Microsoft Teams aus.');
   await shot(page, 'chat-dateien');
   const [filesTab] = await Promise.all([page.waitForEvent('popup'), files.getByText('In Teams öffnen').click()]);
-  expect(filesTab.url()).toContain('/l/channel/');
+  await expect.poll(() => filesTab.url()).toContain('/l/channel/');
   await filesTab.close();
 
   // Verknüpfung lösen und Modus zurück auf den eingebauten Chat (folgende Tests erwarten ihn).
