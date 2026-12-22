@@ -34,7 +34,7 @@ struct StaffingQuickPlanTests {
         }
         #expect(changeDay == "2026-12-09" && assignments.count == 1 && assignments[0].id == efh)
         #expect(assignments[0].userIds == [DailyStaffingTests.max, DailyStaffingTests.lukas, DailyStaffingTests.jonas])
-        #expect(text.hasPrefix("Jonas Wirth bei EFH Schneider einteilen"))
+        #expect(text.hasPrefix("J.\u{00A0}Wirth bei EFH Schneider einteilen"))
         #expect(StaffingQuickPlan.change(bauakteId: efh, title: "EFH Schneider", day: day.day, staffing: day, people: [max],
                                          activity: "", startTime: nil, endTime: nil) == nil)
         #expect(StaffingQuickPlan.change(bauakteId: efh, title: "EFH Schneider", day: day.day, staffing: day, people: [],
@@ -49,7 +49,7 @@ struct StaffingQuickPlanTests {
         let change = try #require(StaffingQuickPlan.change(bauakteId: site, title: "Anbau Weber", day: "2026-12-10", staffing: nil, people: people,
                                                            activity: "  ", startTime: "07:30:00", endTime: "12:00:00", newId: id))
         #expect(change.day == "2026-12-10")
-        #expect(change.summary.hasPrefix("Jonas Wirth und Emre Kaya bei Anbau Weber einplanen"))
+        #expect(change.summary.hasPrefix("J.\u{00A0}Wirth und E.\u{00A0}Kaya bei Anbau Weber einplanen"))
         let operation = try #require(change.batchOperations?.first)
         #expect(operation["op"] == JSONValue.string("upsert") && operation["id"] == JSONValue(id))
         let assignment = try #require(operation["assignment"])

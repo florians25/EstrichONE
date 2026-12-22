@@ -116,7 +116,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   await expect(picker).toContainText('bereits eingeteilt bei VERW');
   await picker.getByRole('button', { name: 'Trotzdem einplanen' }).click();
   await expect(toast(page)).toContainText('Svenja Standard eingeteilt', { timeout: 30_000 });
-  await expect(card.locator('.eoCkChip', { hasText: 'S. Standard' })).toBeVisible({ timeout: 30_000 });
+  await expect(card.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
   // Baustelle geht vor: an dem Tag kein VERW-Eintrag aus dem Standard-Arbeitsplan, kein Konflikt.
   plan = await range();
   expect(plan.assignments.find((a) => a.id === job)!.people.map((p) => p.id)).toEqual([svenja]);
