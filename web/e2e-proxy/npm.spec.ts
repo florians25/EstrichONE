@@ -53,7 +53,7 @@ test('Ersteinrichtung über Nginx Proxy Manager mit abweichender Domain', async 
 
   // Cookies host-only für die aufgerufene Domain, Secure (HTTPS über den Proxy).
   const cookies = await context.cookies();
-  expect(cookies.map((c) => c.name).sort()).toEqual(['XSRF-TOKEN', 'eo_at', 'eo_rt']);
+  expect(cookies.map((c) => c.name).sort()).toEqual(['XSRF-TOKEN', 'eo_at', 'eo_kb', 'eo_rt']);
   for (const cookie of cookies) {
     expect(cookie.domain).toBe('app.estrichone.de');
     expect(cookie.secure).toBe(true);
