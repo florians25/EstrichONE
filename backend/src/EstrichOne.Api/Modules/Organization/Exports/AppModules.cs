@@ -69,6 +69,9 @@ public static class AppModules
     /// <summary>Bestätigungen per E-Mail: Kunden bestätigen Dokumente der Bauakte über einen persönlichen Link (einfache elektronische Signatur).</summary>
     public const string Confirmations = "confirmations";
 
+    /// <summary>Digitales Aufmaß mit Normenverzeichnis.</summary>
+    public const string Measurements = "measurements";
+
     /// <summary>Eingangsbelege hochladen und an Lexware Office übergeben (Belegeingang); setzt „Eingangsbelege“ voraus.</summary>
     public const string PurchasesUpload = "purchasesUpload";
     /// <summary>
@@ -169,6 +172,9 @@ public static class AppModules
         new(Confirmations, "site", "Bestätigungen per E-Mail",
             "Dokumente der Bauakte (z. B. Protokolle, Berichte, Auftragsbestätigungen) per E-Mail an Kunden oder Beteiligte senden und über einen persönlichen Link bestätigen oder ablehnen lassen. Nachweis als PDF in der Bauakte (einfache elektronische Signatur). Benötigt ein eingerichtetes E-Mail-Konto.",
             [], NotificationEvents: ["confirmation.decided"]),
+        new(Measurements, "site", "Digitales Aufmaß",
+            "Aufmaß je Bauakte mit Flächen, Aussparungen, Fugen, Dicken und Stückzahlen. Rechnet nach der gewählten Ausgabe der ATV DIN 18353, legt das Aufmaßblatt als PDF in der Bauakte ab und gibt Excel aus. Mit Normenverzeichnis.",
+            []),
         new(Dossiers, "site", "Aktenarchiv", "Abgeschlossene Bauakten als unveränderliche Archivakte ablegen und abrufen.", []),
 
         new(Helpdesk, "service", "Helpdesk", "Supporttickets an die IT mit Diagnose und Anhängen.", [], NotificationEvents: ["ticket.updated", "ticket.created", "ticket.assigned", "ticket.mentioned", "ticket.overdue"]),

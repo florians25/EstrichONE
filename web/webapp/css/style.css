@@ -331,12 +331,15 @@
 /* Kopfangaben in einer Zeile: Jede Angabe ist so breit wie ihr Inhalt (Texte höchstens zweizeilig), lange Angaben
    (Kunde, Baustelle, Nächster Einsatz) teilen sich den übrigen Platz. Keine festen Spalten, daher keine leeren Felder;
    erst in schmalen Fenstern bricht die Zeile um. */
-.eoHeadFields { flex: 1 1 100%; display: flex !important; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 1.75rem; }
+.eoHeadFields { flex: 1 1 100%; display: flex !important; flex-wrap: wrap; align-items: stretch; gap: 0.5rem 0.75rem; margin-top: 0.25rem; }
+.eoHeadField + .eoHeadField { border-left: 1px solid var(--sapGroup_ContentBorderColor); padding-left: 0.75rem; }
 .eoHeadField { min-width: 0; gap: 0.125rem; flex: 0 1 auto; max-width: 14rem; }
-.eoHeadWide { flex: 1 1 9rem; max-width: 20rem; }
+.eoHeadWide { flex: 1 1 7rem; max-width: 20rem; }
+.eoHeadSite { flex-basis: 8.75rem; }
 .eoHeadField .sapMText, .eoHeadField .sapMLnk { max-width: 100%; }
 .eoHeadField .sapMLabel { white-space: nowrap; }
 .eoClamp2 { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 85rem) { .eoHeadFields { column-gap: 0.5rem; } .eoHeadField + .eoHeadField { padding-left: 0.5rem; } }
 @media (max-width: 40rem) { .eoHeadField, .eoHeadWide { flex: 1 1 45%; max-width: none; } }
 .eoHintBadges { gap: 0.375rem; }
 .eoHintBadges:empty { display: none; }
@@ -503,7 +506,7 @@ li[data-dot] { display: flex; align-items: center; }
 /* Kopf der Bauakte: langer Titel bricht um, statt die Aktionen (Status, Abschließen, Bearbeiten) ins Überlaufmenü zu drängen */
 .eoAkteTitle, .eoTitleLine, .eoTitleLine > .sapMFlexItem { min-width: 0; }
 /* Angelegt und geändert (oben im Kopfbereich): volle Breite, verbreitert den Kopf aber nicht (sonst rutschen Aktionen ins Überlaufmenü) */
-.eoAkteStamp { display: flex; flex-wrap: wrap; column-gap: 2rem; row-gap: 0.125rem; margin: -0.5rem 0 0.5rem; width: 0; min-width: 100%; }
+.eoAkteStamp { display: flex; flex-wrap: wrap; column-gap: 2rem; row-gap: 0.125rem; margin: -0.625rem 0 0.625rem; width: 0; min-width: 100%; }
 /* Jede Angabe genau eine Zeile: nie umbrechen, bei Platzmangel mit „…“ kürzen (voller Text im Tooltip) */
 .eoAkteStamp > .sapMText { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eoTitleLine .sapMTitle { white-space: normal; }
@@ -1227,75 +1230,74 @@ li[data-dot] { display: flex; align-items: center; }
 .eoFreeText[data-clamp="yes"] .eoFreeTextBody { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .eoFreeTextMore { margin-top: 0.25rem; }
 
-/* Statusfluss der Bauakte (control/PhaseStepper): Stepper im Stil von SAP Fiori. Nur Theme-Parameter, damit helle, dunkle
-   und Hochkontrast-Themes lesbar bleiben. Kreise verbunden durch Linien, Beschriftung darunter; erledigt mit Häkchen in
-   Erfolgsfarbe, aktuell gefüllt und fett, künftig gedämpft, Sonderstatus abgesetzt am Ende. */
-/* Schrittleiste über die volle Breite; darunter in der kompakten Ansicht der aktuelle Schritt. */
+/* Reiterleiste der Bauakte: Standardleiste in einer Zeile, nur Text; kleine Zahl hinter der Bezeichnung und feine Trennlinie
+   zwischen den Gruppen. Beides kommt als CSS-Variablen aus util/akteTabs.ts, Tastatur und Überlauf „+n“ bleiben unverändert. */
+.eoAktePage [role="tab"][id$="--uebersicht-anchor"] { --eoCount: var(--eoCount-uebersicht, none); --eoLine: var(--eoLine-uebersicht, 0); }
+.eoAktePage [role="tab"][id$="--kontakte-anchor"] { --eoCount: var(--eoCount-kontakte, none); --eoLine: var(--eoLine-kontakte, 0); }
+.eoAktePage [role="tab"][id$="--dokumente-anchor"] { --eoCount: var(--eoCount-dokumente, none); --eoLine: var(--eoLine-dokumente, 0); }
+.eoAktePage [role="tab"][id$="--notizen-anchor"] { --eoCount: var(--eoCount-notizen, none); --eoLine: var(--eoLine-notizen, 0); }
+.eoAktePage [role="tab"][id$="--einsaetze-anchor"] { --eoCount: var(--eoCount-einsaetze, none); --eoLine: var(--eoLine-einsaetze, 0); }
+.eoAktePage [role="tab"][id$="--aufgaben-anchor"] { --eoCount: var(--eoCount-aufgaben, none); --eoLine: var(--eoLine-aufgaben, 0); }
+.eoAktePage [role="tab"][id$="--fotos-anchor"] { --eoCount: var(--eoCount-fotos, none); --eoLine: var(--eoLine-fotos, 0); }
+.eoAktePage [role="tab"][id$="--dokumentation-anchor"] { --eoCount: var(--eoCount-dokumentation, none); --eoLine: var(--eoLine-dokumentation, 0); }
+.eoAktePage [role="tab"][id$="--bautagebuch-anchor"] { --eoCount: var(--eoCount-bautagebuch, none); --eoLine: var(--eoLine-bautagebuch, 0); }
+.eoAktePage [role="tab"][id$="--raeume-anchor"] { --eoCount: var(--eoCount-raeume, none); --eoLine: var(--eoLine-raeume, 0); }
+.eoAktePage [role="tab"][id$="--aufmass-anchor"] { --eoCount: var(--eoCount-aufmass, none); --eoLine: var(--eoLine-aufmass, 0); }
+.eoAktePage [role="tab"][id$="--plaene-anchor"] { --eoCount: var(--eoCount-plaene, none); --eoLine: var(--eoLine-plaene, 0); }
+.eoAktePage [role="tab"][id$="--material-anchor"] { --eoCount: var(--eoCount-material, none); --eoLine: var(--eoLine-material, 0); }
+.eoAktePage [role="tab"][id$="--rechnungen-anchor"] { --eoCount: var(--eoCount-rechnungen, none); --eoLine: var(--eoLine-rechnungen, 0); }
+.eoAktePage [role="tab"][id$="--subunternehmer-anchor"] { --eoCount: var(--eoCount-subunternehmer, none); --eoLine: var(--eoLine-subunternehmer, 0); }
+.eoAktePage .sapUxAPObjectPageNavigation .sapMITH, .eoAktePage .sapUxAPObjectPageNavigation .sapMITBHead { height: 2.25rem !important; }
+.eoAktePage .sapUxAPObjectPageNavigation:has(.sapMITH) { height: 2.25rem; }
+.eoAktePage [role="tab"][id$="-anchor"] { position: relative; height: 2.25rem !important; margin: 0 !important; padding: 0 0.5rem !important; }
+.eoAktePage [role="tab"][id$="-anchor"]::before { content: ""; position: absolute; left: 0; top: 0.625rem; height: 1rem; border-left: 1px solid var(--sapGroup_ContentBorderColor); opacity: var(--eoLine); }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBContentArrow { display: none; }
+.eoAktePage [role="tab"][id$="-anchor"][aria-selected="true"]::after { content: ""; position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0; height: 0.1875rem; border-radius: 0.125rem 0.125rem 0 0;
+	background: var(--sapTab_Selected_Indicator_Color, var(--sapSelectedColor)); }
+.eoAktePage [role="tab"][id$="--uebersicht-anchor"] { margin-left: -0.5rem !important; }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITHTextContent { font-size: var(--sapFontSmallSize); }
+/* Zahl außerhalb der Bezeichnung (aria-labelledby), damit der Name des Reiters unverändert bleibt */
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper { display: flex; align-items: baseline; height: 100%; }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper::after { content: var(--eoCount); margin-left: 0.25rem; line-height: 1; font-size: 0.6875rem; color: var(--sapContent_LabelColor); }
+
+/* Statusfluss der Bauakte (control/PhaseStepper) als Pfeilleiste in einer Zeile: erledigt mit Häkchen in Erfolgsfarbe, aktuell
+   gefüllt und fett, künftig neutral, Sonderstatus abgesetzt am Ende. Nur Theme-Parameter, damit helle, dunkle und
+   Hochkontrast-Themes lesbar bleiben. Schmal: nur Symbole, darunter der aktuelle Schritt. */
 .eoPhaseFlow { container-type: inline-size; display: grid !important; grid-template-columns: auto minmax(0, 1fr); align-items: center;
 	column-gap: 1rem; row-gap: 0.25rem; }
 .eoPhaseFlow > .eoStepper { display: contents; }
-.eoPhaseFlow > .eoStepper > .eoStepperList { grid-column: 1 / -1; margin: 0.25rem 0 0; }
-.eoPhaseFlow > .eoStepper > .eoStepperCurrent { grid-column: 1; grid-row: 2; margin-top: 0; }
-/* Abstand rundum: Ring des aktuellen Kreises (0,25rem) und Fokus- bzw. Hochkontrastrahmen dürfen nicht abgeschnitten werden,
-   denn die waagerechte Scrollfläche schneidet auch oben und unten ab. */
-.eoStepperList { display: flex; list-style: none; margin: 0; padding: 0.375rem 0.375rem 0.25rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.eoStep { position: relative; flex: 1 1 0; min-width: 5rem; display: flex; flex-direction: column; align-items: center; text-align: center;
-	padding: 0 0.125rem; box-sizing: border-box; }
-/* Verbindungslinie vom vorigen Kreis bis zu diesem (hinter den Kreisen) */
-.eoStep::before { content: ""; position: absolute; z-index: 0; top: calc(1rem - 1px); right: 50%; width: 100%; height: 2px; background: var(--sapContent_ForegroundBorderColor); }
-.eoStep.eoStepFirst::before { display: none; }
-.eoStep[data-state="done"]::before, .eoStep[data-state="current"]::before { background: var(--sapPositiveElementColor); }
-.eoStep[data-state="special"]::before { height: 0; background: none; border-top: 2px dashed var(--sapContent_ForegroundBorderColor); }
-.eoStepMarker { position: relative; z-index: 1; box-sizing: border-box; width: 1.75rem; height: 1.75rem; margin: 0.125rem 0; border-radius: 50%; flex: none;
-	display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--sapContent_ForegroundBorderColor);
-	background: var(--sapObjectHeader_Background); color: var(--sapContent_NonInteractiveIconColor); }
-.eoStepMarker .eoStepIcon { font-size: 0.875rem; color: inherit; line-height: 1; }
-.eoStepLabel { margin-top: 0.25rem; max-width: 100%; font-size: var(--sapFontSmallSize); line-height: 1.25; color: var(--sapContent_LabelColor);
-	hyphens: manual; overflow-wrap: normal; }
-/* Erledigt: Häkchen in Erfolgsfarbe */
-.eoStep[data-state="done"] .eoStepMarker { border-color: var(--sapPositiveElementColor); background: var(--sapSuccessBackground); color: var(--sapPositiveElementColor); }
-.eoStep[data-state="done"] .eoStepLabel { color: var(--sapTextColor); }
-/* Aktuell: gefüllt, größer, mit Ring, Beschriftung fett */
-.eoStep[data-state="current"] .eoStepMarker { width: 2rem; height: 2rem; margin: 0; border-color: var(--sapButton_Emphasized_BorderColor);
-	background: var(--sapButton_Emphasized_Background); color: var(--sapButton_Emphasized_TextColor);
-	box-shadow: 0 0 0 0.125rem var(--sapObjectHeader_Background), 0 0 0 0.25rem var(--sapButton_Emphasized_BorderColor); }
-.eoStep[data-state="current"] .eoStepMarker .eoStepIcon { font-size: 1rem; }
-.eoStep[data-state="current"] .eoStepLabel, .eoStep[data-state="special"] .eoStepLabel { color: var(--sapTextColor); font-family: var(--sapFontBoldFamily); font-weight: bold; }
+.eoPhaseFlow > .eoStepper > .eoStepperList { grid-column: 1 / -1; }
+.eoPhaseFlow > .eoStepper > .eoStepperCurrent { grid-column: 1; grid-row: 2; }
+.eoStepperList { display: flex; gap: 0.125rem; list-style: none; margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.eoStep { --eoStepFill: var(--sapNeutralBackground); --eoStepInk: var(--sapContent_LabelColor); position: relative; flex: 1 1 auto; min-width: 0; height: 1.875rem;
+	display: flex; align-items: center; justify-content: center; gap: 0.3125rem; margin-left: -0.5rem; padding: 0 0.625rem 0 1rem; box-sizing: border-box;
+	background: var(--eoStepFill); color: var(--eoStepInk); clip-path: polygon(0 0, calc(100% - 0.625rem) 0, 100% 50%, calc(100% - 0.625rem) 100%, 0 100%, 0.625rem 50%); }
+.eoStep.eoStepFirst { margin-left: 0; padding-left: 0.625rem; clip-path: polygon(0 0, calc(100% - 0.625rem) 0, 100% 50%, calc(100% - 0.625rem) 100%, 0 100%); }
+.eoStepMarker { flex: none; display: inline-flex; align-items: center; color: inherit; }
+.eoStepMarker .eoStepIcon { font-size: 0.8125rem; color: inherit; line-height: 1; }
+.eoStep[data-state="todo"] .eoStepMarker { display: none; }
+.eoStepLabel { min-width: 0; font-size: var(--sapFontSmallSize); line-height: 1.25; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eoStep[data-state="done"] { --eoStepFill: var(--sapSuccessBackground); --eoStepInk: var(--sapPositiveTextColor); }
+.eoStep[data-state="current"] { --eoStepFill: var(--sapButton_Emphasized_Background); --eoStepInk: var(--sapButton_Emphasized_TextColor); flex-shrink: 0; }
+.eoStep[data-state="current"] .eoStepLabel, .eoStep[data-state="special"] .eoStepLabel { font-family: var(--sapFontBoldFamily); font-weight: bold; }
 /* Sonderstatus: eigener Zustand, abgesetzt und in kritischer bzw. negativer Farbe */
-.eoStep[data-state="special"] { margin-left: 0.75rem; }
-.eoStep[data-state="special"] .eoStepMarker { width: 2rem; height: 2rem; margin: 0;
-	box-shadow: 0 0 0 0.125rem var(--sapObjectHeader_Background), 0 0 0 0.25rem var(--eoStepTone); }
-.eoStep[data-tone="critical"] { --eoStepTone: var(--sapButton_Critical_BorderColor); }
-.eoStep[data-tone="critical"] .eoStepMarker { border-color: var(--sapButton_Critical_BorderColor); background: var(--sapButton_Critical_Background);
-	color: var(--sapButton_Critical_TextColor); }
-.eoStep[data-tone="critical"] .eoStepLabel { color: var(--sapCriticalTextColor); }
-.eoStep[data-tone="negative"] { --eoStepTone: var(--sapButton_Negative_BorderColor); }
-.eoStep[data-tone="negative"] .eoStepMarker { border-color: var(--sapButton_Negative_BorderColor); background: var(--sapButton_Negative_Background);
-	color: var(--sapButton_Negative_TextColor); }
-.eoStep[data-tone="negative"] .eoStepLabel { color: var(--sapNegativeTextColor); }
-/* Unterbrochener Ablauf: die üblichen Schritte treten zurück */
-.eoStepperInterrupted .eoStep[data-state="todo"] .eoStepMarker { border-style: dashed; }
+.eoStep[data-state="special"] { margin-left: 0.5rem; padding: 0 0.75rem; flex-shrink: 0; clip-path: none; border-radius: var(--sapElement_BorderCornerRadius); border: 1px solid var(--eoStepInk); }
+.eoStep[data-tone="critical"] { --eoStepFill: var(--sapWarningBackground); --eoStepInk: var(--sapCriticalTextColor); }
+.eoStep[data-tone="negative"] { --eoStepFill: var(--sapErrorBackground); --eoStepInk: var(--sapNegativeTextColor); }
+.eoStepperInterrupted .eoStep[data-state="todo"] { opacity: 0.6; }
 /* Zeile mit dem aktuellen Schritt: nur in der kompakten Ansicht */
-.eoStepperCurrent { display: none; align-items: baseline; gap: 0.5rem; margin-top: 0.25rem; }
+.eoStepperCurrent { display: none; align-items: baseline; gap: 0.5rem; }
 .eoStepperCurrentLabel { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
 .eoStepperCurrentText { color: var(--sapTextColor); font-family: var(--sapFontBoldFamily); font-weight: bold; }
-/* Unter 62rem passen die elf Beschriftungen nicht sicher nebeneinander: nur Kreise, Name und Zustand für Screenreader im
-   unsichtbaren Text, der aktuelle Schritt links unter der Leiste. */
-@container (max-width: 62rem) {
-	.eoStep { min-width: 1.875rem; padding: 0; }
-	.eoStep[data-state="special"] { margin-left: 0.5rem; }
+@container (max-width: 56rem) {
+	.eoStep { min-width: 2rem; }
 	.eoStepLabel { display: none; }
+	.eoStep[data-state="todo"] .eoStepMarker { display: inline-flex; }
 	.eoStepperCurrent { display: flex; }
 }
-@container (max-width: 24rem) {
-	.eoStep { min-width: 1.5rem; }
-	.eoStep[data-state="special"] { margin-left: 0.375rem; }
-	.eoStepMarker { width: 1.5rem; height: 1.5rem; }
-	.eoStepMarker .eoStepIcon { font-size: 0.75rem; }
-	.eoStep[data-state="current"] .eoStepMarker, .eoStep[data-state="special"] .eoStepMarker { width: 1.75rem; height: 1.75rem; }
-	.eoStep::before { top: calc(0.875rem - 1px); }
-	.eoStep[data-state="current"] .eoStepMarker .eoStepIcon { font-size: 0.875rem; }
-}
+/* Hochkontrast (Windows): Flächen entfallen, daher Rahmen statt Farbe */
+@media (forced-colors: active) { .eoStep { clip-path: none; margin-left: 0; border: 1px solid CanvasText; } .eoStep[data-state="current"] { border-width: 3px; } }
+
 /* Rechnungsplan ohne Erstellen: Beträge als Feldgruppe */
 .eoPlanFields { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 1.5rem; }
 .eoPlanField { min-width: 0; }
@@ -1412,3 +1414,21 @@ li[data-dot] { display: flex; align-items: center; }
 .eoDiaryPhrases { gap: 0.25rem; margin-top: 0.25rem; }
 .eoWrapToolbar.sapMTB { flex-wrap: wrap; height: auto; gap: 0.25rem 0.5rem; padding: 0.25rem 0; }
 .eoWrapBar { gap: 0.25rem 0.5rem; margin: 0.25rem 0; }
+
+/* Übersicht der Bauakte: links das Vorhaben, rechts der laufende Betrieb */
+.eoOvMain, .eoOvSide { container-type: inline-size; display: block; min-width: 0; }
+@container (min-width: 60rem) { .eoOvLayout { grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem) !important; } }
+.eoOvSide > .eoPanel { margin-bottom: 0.75rem; }
+.eoOvSide > .sapMListTbl, .eoOvSide > .sapMList { margin-bottom: 0.75rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius);
+	background: var(--sapGroup_ContentBackground); overflow: hidden; box-sizing: border-box; }
+.eoOvSide .sapMListHdr .sapMTitle, .eoOvSide .sapMListTblHeader, .eoOvSide .sapMTB .sapMTitle { font-size: var(--sapFontHeader5Size); }
+
+/* Digitales Aufmaß: Kennzahlen in einer Zeile, je Raum ein Block mit Eingabezeilen */
+.eoMeasureFigures { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; padding: 0.75rem 1rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius);
+	background: var(--sapGroup_ContentBackground); }
+.eoMeasureFigure { display: flex; flex-direction: column; gap: 0.125rem; }
+.eoMeasureRules { display: block; margin: 0.5rem 0 0.75rem; }
+.eoMeasureArea { display: block; margin-bottom: 0.5rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); overflow: hidden; }
+.eoMeasureFields { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: flex-end; margin-bottom: 0.5rem; }
+.eoMeasureAdd { gap: 0 0.25rem; }
+.eoMeasureNew { align-self: flex-start; }

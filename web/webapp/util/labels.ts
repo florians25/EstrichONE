@@ -368,6 +368,8 @@ export const auditTexts: Record<string, string> = {
 	"lexware.sales_finalized": "Verkaufsbeleg in Lexware Office festgeschrieben", "lexware.sales_discarded": "Verkaufsbeleg in EstrichONE verworfen",
 	"lexware.tax_types_checked": "Lexware Office: erlaubte Steuerarten geprüft", "bauakte.lexware_auto_assigned": "Beleg aus Lexware Office automatisch zugeordnet",
 	"lexware.quotation_discarded": "Angebotsentwurf verworfen", "bauakte.review_requested": "Zur Abschlussprüfung gestellt",
+	"bauakte.measurement_created": "Aufmaß angelegt", "bauakte.measurement_finalized": "Aufmaß abgeschlossen", "bauakte.measurement_reopened": "Aufmaß wieder geöffnet",
+	"bauakte.measurement_deleted": "Aufmaß gelöscht", "bauakte.measurement_applied": "Flächen aus dem Aufmaß übernommen",
 	"bauakte.review_dismissed": "Abschlussprüfung zurückgestellt",
 	"bauakte.material_requested": "Material angefordert", "bauakte.material_decided": "Materialanforderung disponiert",
 	"bauakte.material_ordered": "Angefordertes Material bestellt", "bauakte.material_delivered": "Angefordertes Material geliefert",

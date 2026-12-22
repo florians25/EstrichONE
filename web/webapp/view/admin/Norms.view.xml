@@ -1,0 +1,27 @@
+<mvc:View controllerName="estrichone.controller.admin.Norms" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" class="eoAdmin">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>nav.norms}" level="H1"/></f:heading>
+			<f:expandedContent><Text text="Ausgaben der Normen mit Stand. Aufmaße rechnen nach gültigen Ausgaben und behalten ihre Ausgabe; Entwürfe dienen nur zur Information."/></f:expandedContent>
+			<f:actions><Button text="Neue Ausgabe" icon="sap-icon://add" type="Emphasized" press=".onNew"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<Table id="normTable" items="{path: 'view>/norms', sorter: {path: 'standard', group: true}}" busy="{view>/busy}" popinLayout="GridSmall" noDataText="Keine Normen erfasst.">
+				<columns>
+					<Column width="7rem"><Text text="Ausgabe"/></Column>
+					<Column><Text text="Titel und Hinweis"/></Column>
+					<Column width="15rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Abrechnungsregeln"/></Column>
+					<Column width="9rem"><Text text="Stand"/></Column>
+					<Column width="4rem" hAlign="End"><Text text=""/></Column>
+				</columns>
+				<items><ColumnListItem>
+					<Text text="{view>edition}" class="eoStrong"/>
+					<VBox><Text text="{view>title}"/><Text text="{view>note}" class="eoMuted" visible="{= !!${view>note} }"/></VBox>
+					<Text text="{view>limits}"/>
+					<ObjectStatus text="{view>statusText}" state="{view>statusState}"/>
+					<Button icon="sap-icon://edit" type="Transparent" tooltip="{= ${view>standard} + ':' + ${view>edition} + ' bearbeiten' }" press=".onEdit"/>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

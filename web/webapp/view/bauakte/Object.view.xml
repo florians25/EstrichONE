@@ -3,7 +3,7 @@
 	core:require="{fmt: 'estrichone/model/formatter'}" height="100%">
 	<uxap:ObjectPageLayout id="objectPage" useIconTabBar="true" showFooter="false" upperCaseAnchorBar="false" busy="{akte>/busy}"
 		headerContentPinnable="true" toggleHeaderOnTitleClick="true" navigate=".onSectionNavigate" showEditHeaderButton="false"
-		sectionTitleLevel="H2" enableLazyLoading="false">
+		sectionTitleLevel="H2" enableLazyLoading="false" class="eoAktePage">
 		<uxap:headerTitle>
 			<!-- Titel gibt Platz ab, bevor Knöpfe ins Überlaufmenü wandern (Mindestbreite des Titels: eoAkteHeaderTitle) -->
 			<uxap:ObjectPageDynamicHeaderTitle id="headerTitle" areaShrinkRatio="20:1:0.1" class="eoAkteHeaderTitle">
@@ -161,7 +161,7 @@
 						<Label text="{i18n>akte.customer}"/>
 						<Link text="{= ${akte>/customer/name} || '–' }" href="/kunden/{akte>/customer/id}" enabled="{= !!${akte>/customer} }" wrapping="true" class="eoClamp2"/>
 					</VBox>
-					<VBox class="eoHeadField eoHeadWide">
+					<VBox class="eoHeadField eoHeadWide eoHeadSite">
 						<Label text="{i18n>akte.site}"/>
 						<HBox alignItems="Center" class="eoInline">
 							<Text text="{akte>/placeText}" wrapping="true" maxLines="2" tooltip="{akte>/placeText}"/>
@@ -225,8 +225,9 @@
 			</VBox>
 		</uxap:headerContent>
 		<uxap:sections>
-			<!-- Reiter nach Häufigkeit der Nutzung: Übersicht und Kontakte (fest an zweiter Stelle), Ablage und Baustellendokumentation,
-			     offene Arbeit und Termine, dann Mengen und Verlauf; Lexware Office und Subunternehmer zuletzt. -->
+			<!-- Reiter in vier Gruppen (util/akteTabs.ts: Trennlinien und Zähler): Akte
+			     (Übersicht, Kontakte fest an zweiter Stelle, Dokumente, Notizen), Baustelle, Flächen und Material, Büro. Subunternehmer
+			     immer als letzter Reiter; Lexware Office nur mit Modul und Recht (Adresse ?abschnitt=rechnungen). -->
 			<uxap:ObjectPageSection id="uebersicht" title="{i18n>akte.sec.overview}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secOverview" viewName="estrichone.view.bauakte.sections.Overview" async="true"/>
@@ -240,6 +241,21 @@
 			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false" visible="{= ${session>/permissions/documents.read} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secDocuments" viewName="estrichone.view.bauakte.sections.Documents" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="notizen" title="{i18n>akte.sec.notes}" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secNotes" viewName="estrichone.view.bauakte.sections.Notes" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="einsaetze" title="{i18n>akte.sec.assignments}" titleUppercase="false" visible="{= ${session>/permissions/planning.read} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secAssignments" viewName="estrichone.view.bauakte.sections.Assignments" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="aufgaben" title="{i18n>akte.sec.work}" titleUppercase="false" visible="{= ${session>/permissions/work.read} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secWork" viewName="estrichone.view.bauakte.sections.Work" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="fotos" title="{i18n>akte.sec.photos}" titleUppercase="false">
@@ -257,19 +273,15 @@
 					<mvc:XMLView id="secDiary" viewName="estrichone.view.bauakte.sections.Diary" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="aufgaben" title="{i18n>akte.sec.work}" titleUppercase="false" visible="{= ${session>/permissions/work.read} === true }">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secWork" viewName="estrichone.view.bauakte.sections.Work" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="einsaetze" title="{i18n>akte.sec.assignments}" titleUppercase="false" visible="{= ${session>/permissions/planning.read} === true }">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secAssignments" viewName="estrichone.view.bauakte.sections.Assignments" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="raeume" title="{i18n>akte.sec.rooms}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secRooms" viewName="estrichone.view.bauakte.sections.Rooms" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="aufmass" title="{i18n>akte.sec.measurements}" titleUppercase="false"
+				visible="{= ${session>/modules/measurements} === true &amp;&amp; ${session>/permissions/measurements.read} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secMeasurements" viewName="estrichone.view.bauakte.sections.Measurements" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="material" title="{i18n>akte.sec.material}" titleUppercase="false" visible="{= ${session>/permissions/materials.read} === true || ${session>/permissions/materials.request} === true }">
@@ -277,19 +289,12 @@
 					<mvc:XMLView id="secMaterial" viewName="estrichone.view.bauakte.sections.Material" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="notizen" title="{i18n>akte.sec.notes}" titleUppercase="false">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secNotes" viewName="estrichone.view.bauakte.sections.Notes" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
-			<!-- Lexware Office: Kontakt, Rechnungsplan, Belege und Eingangsbelege; nur mit Modul und Recht „Belege sehen“. Adresse ?abschnitt=rechnungen. -->
 			<uxap:ObjectPageSection id="rechnungen" title="{i18n>akte.sec.invoices}" titleUppercase="false"
 				visible="{= ${session>/modules/lexware} === true &amp;&amp; ${session>/permissions/invoices.read} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secInvoices" viewName="estrichone.view.bauakte.sections.Invoices" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<!-- Subunternehmer immer als letzter Reiter. -->
 			<uxap:ObjectPageSection id="subunternehmer" title="{i18n>akte.sec.subcontractors}" titleUppercase="false"
 				visible="{= ${session>/permissions/subcontractors.manage} === true &amp;&amp; ${session>/modules/subcontractors} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>

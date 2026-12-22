@@ -74,6 +74,7 @@ const PATH_RULES: PathRule[] = [
 	{ path: "/it-center/meldungen", modules: ["feedback"] },
 	{ path: "/meine-meldungen", modules: ["feedback"] },
 	{ path: "/chat", modules: ["chat"] },
+	{ path: "/verwaltung/normen", modules: ["measurements"] },
 	{ path: "/verwaltung/subunternehmer", modules: ["subcontractors"] },
 	{ path: "/dokumente", modules: ["approvals"], query: ["reiter", "freigaben"] },
 	{ path: "/dokumente", modules: ["confirmations"], query: ["reiter", "bestaetigungen"] },
@@ -106,6 +107,7 @@ const PERMISSION_PREFIXES: { modules: string[]; prefixes: string[] }[] = [
 	{ modules: ["tasks", "defects"], prefixes: ["work."] },
 	{ modules: ["subcontractors"], prefixes: ["subcontractors."] },
 	{ modules: ["confirmations"], prefixes: ["confirmations."] },
+	{ modules: ["measurements"], prefixes: ["measurements."] },
 ];
 
 /** Eingeschaltet? Unbekannte bzw. fehlende Schlüssel gelten als an. */

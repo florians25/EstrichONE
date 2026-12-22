@@ -2,14 +2,21 @@
 	xmlns:grid="sap.ui.layout.cssgrid" xmlns:core="sap.ui.core" xmlns:eo="estrichone.control"
 	core:require="{fmt: 'estrichone/model/formatter'}">
 	<VBox class="eoOverview" width="100%">
-		<!-- Kennwerte bearbeiten (Basisdaten und Baustellenbedingungen) -->
-		<OverflowToolbar style="Clear" height="2rem">
+		<grid:CSSGrid class="eoOvLayout" gridTemplateColumns="minmax(0, 1fr)" gridGap="0 1rem">
+		<!-- Links das Vorhaben (Kennwerte, Hinweise, Basisdaten), rechts der laufende Betrieb (Termine, Aufgaben, Dokumente, Bilder);
+		     schmal untereinander -->
+		<VBox class="eoOvMain" renderType="Bare">
+		<!-- Kennwerte bearbeiten (Basisdaten und Baustellenbedingungen), falls keine wichtigsten Angaben gewählt sind -->
+		<OverflowToolbar style="Clear" height="2rem" visible="{= ${akte>/canEdit} === true &amp;&amp; (${akte>/keyFacts} || []).length === 0 }">
 			<ToolbarSpacer/>
-			<Button text="Kennwerte bearbeiten" icon="sap-icon://edit" type="Transparent" press=".onEditProject" visible="{= ${akte>/canEdit} === true }"/>
+			<Button text="Kennwerte bearbeiten" icon="sap-icon://edit" type="Transparent" press=".onEditProject"/>
 		</OverflowToolbar>
 		<!-- Wichtigste Angaben (Verwaltung › Stammdaten, bis zu fünf Felder in fester Reihenfolge); der Rest steht unter „Alle Basisdaten“ -->
 		<VBox id="keyFacts" renderType="Bare" class="eoKeyFacts" visible="{= (${akte>/keyFacts} || []).length > 0 }">
-			<Title text="Wichtigste Angaben" level="H3" titleStyle="H5" class="eoKeyFactsTitle"/>
+			<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoKeyFactsTitle">
+				<Title text="Wichtigste Angaben" level="H3" titleStyle="H5"/>
+				<Button text="Kennwerte bearbeiten" icon="sap-icon://edit" type="Transparent" press=".onEditProject" visible="{= ${akte>/canEdit} === true }"/>
+			</HBox>
 			<grid:CSSGrid items="{path: 'akte>/keyFacts', templateShareable: false}" gridTemplateColumns="repeat(auto-fill, minmax(9rem, 1fr))" gridGap="0.5rem 1.5rem">
 				<VBox renderType="Bare" class="eoKeyFact">
 					<customData><core:CustomData key="field" value="{akte>key}" writeToDom="true"/></customData>
@@ -65,21 +72,6 @@
 				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${ov>/coordinates} }">
 					<Label text="Koordinaten" wrapping="true"/>
 					<Text text="{ov>/coordinates}"/>
-				</FlexBox>
-			</VBox>
-			<VBox id="coreDates" class="eoPanel" renderType="Bare">
-				<Title text="Termine" level="H3" titleStyle="H5" class="eoPanelTitle"/>
-				<FlexBox class="eoFactRow" renderType="Bare">
-					<Label text="Ausführung" wrapping="true"/>
-					<Text text="{= ${akte>/bauakte/plannedStart} || ${akte>/bauakte/plannedEnd} ? ${akte>/periodText} : 'noch nicht festgelegt' }"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/head/desiredDate} }">
-					<Label text="Wunschtermin" wrapping="true"/>
-					<Text id="desiredDateText" text="{akte>/head/desiredDate}"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/permissions/planning.read} === true }">
-					<Label text="Nächster Einsatz" wrapping="true"/>
-					<Text text="{= ${ov>/nextValue} === '–' || !${ov>/nextValue} ? 'nicht eingeplant' : ${ov>/nextValue} + ' ' + ${ov>/nextFooter} }"/>
 				</FlexBox>
 			</VBox>
 			<VBox id="coreDocumentation" class="eoPanel" renderType="Bare">
@@ -168,51 +160,6 @@
 				</VBox>
 			</grid:CSSGrid>
 		</grid:CSSGrid>
-
-		<!-- Listen als kompakte Tabellen -->
-		<grid:CSSGrid gridTemplateColumns="repeat(auto-fit, minmax(26rem, 1fr))" gridGap="0.5rem 2rem" class="eoOverviewGrid">
-			<Table items="{ov>/work}" noDataText="Keine offenen Aufgaben oder Mängel." visible="{= ${session>/permissions/work.read} === true }"
-				class="eoDenseTable" popinLayout="GridSmall">
-				<headerToolbar><OverflowToolbar style="Clear"><Title text="{i18n>overview.openWorkList}" level="H3"/><ToolbarSpacer/>
-					<Button text="Alle" type="Transparent" press=".onToWork"/></OverflowToolbar></headerToolbar>
-				<columns><Column width="6rem"><Text text="Art"/></Column><Column><Text text="Titel"/></Column><Column width="7rem" hAlign="End"><Text text="Fällig"/></Column></columns>
-				<items><ColumnListItem>
-					<ObjectStatus text="{= ${ov>kind} === 'defect' ? 'Mangel' : 'Aufgabe' }" state="{= ${ov>kind} === 'defect' ? 'Warning' : 'Information' }"/>
-					<Text text="{ov>title}" wrapping="false"/>
-					<ObjectStatus text="{path: 'ov>dueDate', formatter: 'fmt.date'}" state="{path: 'ov>dueDate', formatter: 'fmt.overdueState'}"/>
-				</ColumnListItem></items>
-			</Table>
-			<Table items="{ov>/upcoming}" noDataText="Keine Einsätze geplant." visible="{= ${session>/permissions/planning.read} === true }" class="eoDenseTable">
-				<headerToolbar><OverflowToolbar style="Clear"><Title text="Nächste Einsätze" level="H3"/><ToolbarSpacer/>
-					<Button text="Alle" type="Transparent" press=".onToAssignments"/></OverflowToolbar></headerToolbar>
-				<columns><Column width="7rem"><Text text="Tag"/></Column><Column width="4rem"><Text text="Beginn"/></Column><Column><Text text="Tätigkeit"/></Column><Column><Text text="Kolonne"/></Column></columns>
-				<items><ColumnListItem>
-					<Text text="{ov>dayText}"/><Text text="{ov>time}"/><Text text="{ov>kind}" wrapping="false"/><Text text="{ov>crew}" wrapping="false"/>
-				</ColumnListItem></items>
-			</Table>
-			<Table items="{ov>/latestDocs}" noDataText="Noch keine Dokumente." class="eoDenseTable" visible="{= ${session>/permissions/documents.read} === true }">
-				<headerToolbar><OverflowToolbar style="Clear"><Title text="Neueste Dokumente" level="H3"/><ToolbarSpacer/>
-					<Button text="Alle" type="Transparent" press=".onToDocuments"/></OverflowToolbar></headerToolbar>
-				<columns><Column><Text text="Dokument"/></Column><Column width="9rem" hAlign="End"><Text text="Abgelegt"/></Column></columns>
-				<items><ColumnListItem type="Navigation" press=".onOpenDoc">
-					<HBox alignItems="Center"><core:Icon src="{ov>icon}" class="sapUiTinyMarginEnd"/><Text text="{ov>originalName}" wrapping="false"/></HBox>
-					<Text text="{path: 'ov>createdAt', formatter: 'fmt.dateTime'}"/>
-				</ColumnListItem></items>
-			</Table>
-			<Table items="{ov>/approvals}" visible="{= ${ov>/approvals}.length > 0 }" class="eoDenseTable">
-				<headerToolbar><OverflowToolbar style="Clear"><Title text="Warten auf Freigabe" level="H3"/>
-					<ObjectStatus text="{= ${ov>/approvals}.length }" state="Warning" inverted="true"/></OverflowToolbar></headerToolbar>
-				<columns><Column><Text text="Dokument"/></Column><Column width="10rem"><Text text="Freigabe durch"/></Column></columns>
-				<items><ColumnListItem type="Navigation" press=".onOpenDoc"><Text text="{ov>name}" wrapping="false"/><Text text="{ov>assignee}"/></ColumnListItem></items>
-			</Table>
-			<!-- Letzte Aktivitäten: über Aktionen › „Letzte Aktivitäten …“ und im Reiter Notizen &amp; Verlauf. -->
-			<Table items="{ov>/pinned}" visible="{= ${ov>/pinned}.length > 0 }" class="eoDenseTable">
-				<headerToolbar><OverflowToolbar style="Clear"><Title text="{i18n>overview.pinned}" level="H3"/></OverflowToolbar></headerToolbar>
-				<columns><Column><Text text="Notiz"/></Column></columns>
-				<items><ColumnListItem><Text text="{ov>text}" class="eoPre"/></ColumnListItem></items>
-			</Table>
-		</grid:CSSGrid>
-
 		<!-- Standort und neueste Bilder: eine kompakte Zeile, Karte im Dialog -->
 		<FlexBox wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="eoSiteStrip">
 			<HBox alignItems="Center" class="eoInline">
@@ -229,15 +176,6 @@
 				<Button text="{= ${ov>/hasLocation} ? ${i18n>overview.changeLocation} : ${i18n>overview.setLocation} }" icon="sap-icon://locate-me"
 					press=".onPick" visible="{= ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
 			</HBox>
-			<HBox alignItems="Center" class="eoInline">
-				<VBox alignItems="End">
-					<Title text="Neueste Bilder" level="H3"/>
-					<Link text="{= ${ov>/hero}.length ? 'Alle ' + ${ov>/photoText} : ${i18n>overview.addPhoto} }" press=".onToPhotos"/>
-				</VBox>
-				<HBox items="{ov>/hero}" class="eoPhotoStrip">
-					<eo:MediaThumb src="{ov>url}" kind="image" alt="{ov>alt}" press=".onOpenPhoto" class="eoMediaThumbS"/>
-				</HBox>
-			</HBox>
 		</FlexBox>
 		<MessageStrip id="locationStrip" text="{ov>/locationInfo/strip/text}" type="{= ${ov>/locationInfo/strip/type} || 'Information' }" showIcon="true"
 			visible="{= !!${ov>/locationInfo/strip} }" class="sapUiTinyMarginTop"/>
@@ -250,5 +188,72 @@
 			</OverflowToolbar>
 			<eo:LeafletMap id="siteMap" height="18rem" markers="{ov>/markers}" pickMode="{ov>/picking}" pick=".onPicked"/>
 		</VBox>
+		</VBox>
+		<VBox class="eoOvSide" renderType="Bare">
+			<VBox id="coreDates" class="eoPanel" renderType="Bare">
+				<Title text="Termine" level="H3" titleStyle="H5" class="eoPanelTitle"/>
+				<FlexBox class="eoFactRow" renderType="Bare">
+					<Label text="Ausführung" wrapping="true"/>
+					<Text text="{= ${akte>/bauakte/plannedStart} || ${akte>/bauakte/plannedEnd} ? ${akte>/periodText} : 'noch nicht festgelegt' }"/>
+				</FlexBox>
+				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/head/desiredDate} }">
+					<Label text="Wunschtermin" wrapping="true"/>
+					<Text id="desiredDateText" text="{akte>/head/desiredDate}"/>
+				</FlexBox>
+				<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/permissions/planning.read} === true }">
+					<Label text="Nächster Einsatz" wrapping="true"/>
+					<Text text="{= ${ov>/nextValue} === '–' || !${ov>/nextValue} ? 'nicht eingeplant' : ${ov>/nextValue} + ' ' + ${ov>/nextFooter} }"/>
+				</FlexBox>
+			</VBox>
+			<Table items="{ov>/upcoming}" noDataText="Keine Einsätze geplant." visible="{= ${session>/permissions/planning.read} === true }" class="eoDenseTable">
+				<headerToolbar><OverflowToolbar style="Clear"><Title text="Nächste Einsätze" level="H3"/><ToolbarSpacer/>
+					<Button text="Alle" type="Transparent" press=".onToAssignments"/></OverflowToolbar></headerToolbar>
+				<columns><Column width="7rem"><Text text="Tag"/></Column><Column width="4rem"><Text text="Beginn"/></Column><Column><Text text="Tätigkeit"/></Column><Column><Text text="Kolonne"/></Column></columns>
+				<items><ColumnListItem>
+					<Text text="{ov>dayText}"/><Text text="{ov>time}"/><Text text="{ov>kind}" wrapping="false"/><Text text="{ov>crew}" wrapping="false"/>
+				</ColumnListItem></items>
+			</Table>
+			<Table items="{ov>/work}" noDataText="Keine offenen Aufgaben oder Mängel." visible="{= ${session>/permissions/work.read} === true }"
+				class="eoDenseTable" popinLayout="GridSmall">
+				<headerToolbar><OverflowToolbar style="Clear"><Title text="{i18n>overview.openWorkList}" level="H3"/><ToolbarSpacer/>
+					<Button text="Alle" type="Transparent" press=".onToWork"/></OverflowToolbar></headerToolbar>
+				<columns><Column width="6rem"><Text text="Art"/></Column><Column><Text text="Titel"/></Column><Column width="7rem" hAlign="End"><Text text="Fällig"/></Column></columns>
+				<items><ColumnListItem>
+					<ObjectStatus text="{= ${ov>kind} === 'defect' ? 'Mangel' : 'Aufgabe' }" state="{= ${ov>kind} === 'defect' ? 'Warning' : 'Information' }"/>
+					<Text text="{ov>title}" wrapping="false"/>
+					<ObjectStatus text="{path: 'ov>dueDate', formatter: 'fmt.date'}" state="{path: 'ov>dueDate', formatter: 'fmt.overdueState'}"/>
+				</ColumnListItem></items>
+			</Table>
+			<Table items="{ov>/approvals}" visible="{= ${ov>/approvals}.length > 0 }" class="eoDenseTable">
+				<headerToolbar><OverflowToolbar style="Clear"><Title text="Warten auf Freigabe" level="H3"/>
+					<ObjectStatus text="{= ${ov>/approvals}.length }" state="Warning" inverted="true"/></OverflowToolbar></headerToolbar>
+				<columns><Column><Text text="Dokument"/></Column><Column width="10rem"><Text text="Freigabe durch"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenDoc"><Text text="{ov>name}" wrapping="false"/><Text text="{ov>assignee}"/></ColumnListItem></items>
+			</Table>
+			<Table items="{ov>/pinned}" visible="{= ${ov>/pinned}.length > 0 }" class="eoDenseTable">
+				<headerToolbar><OverflowToolbar style="Clear"><Title text="{i18n>overview.pinned}" level="H3"/></OverflowToolbar></headerToolbar>
+				<columns><Column><Text text="Notiz"/></Column></columns>
+				<items><ColumnListItem><Text text="{ov>text}" class="eoPre"/></ColumnListItem></items>
+			</Table>
+			<VBox id="latestPhotos" class="eoPanel" renderType="Bare">
+				<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoPanelHead">
+					<Title text="Neueste Bilder" level="H3" titleStyle="H5" class="eoPanelTitle"/>
+					<Link text="{= ${ov>/hero}.length ? 'Alle ' + ${ov>/photoText} : ${i18n>overview.addPhoto} }" press=".onToPhotos"/>
+				</HBox>
+				<HBox items="{ov>/hero}" class="eoPhotoStrip" wrap="Wrap">
+					<eo:MediaThumb src="{ov>url}" kind="image" alt="{ov>alt}" press=".onOpenPhoto" class="eoMediaThumbS"/>
+				</HBox>
+			</VBox>
+			<Table items="{ov>/latestDocs}" noDataText="Noch keine Dokumente." class="eoDenseTable" visible="{= ${session>/permissions/documents.read} === true }">
+				<headerToolbar><OverflowToolbar style="Clear"><Title text="Neueste Dokumente" level="H3"/><ToolbarSpacer/>
+					<Button text="Alle" type="Transparent" press=".onToDocuments"/></OverflowToolbar></headerToolbar>
+				<columns><Column><Text text="Dokument"/></Column><Column width="9rem" hAlign="End"><Text text="Abgelegt"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenDoc">
+					<HBox alignItems="Center"><core:Icon src="{ov>icon}" class="sapUiTinyMarginEnd"/><Text text="{ov>originalName}" wrapping="false"/></HBox>
+					<Text text="{path: 'ov>createdAt', formatter: 'fmt.dateTime'}"/>
+				</ColumnListItem></items>
+			</Table>
+		</VBox>
+		</grid:CSSGrid>
 	</VBox>
 </mvc:View>

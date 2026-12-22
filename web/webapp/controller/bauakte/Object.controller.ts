@@ -1,3 +1,4 @@
+import Element from "sap/ui/core/Element";
 import { bauakteStamp } from "../../util/bauakteStamp";
 import BaseController from "../BaseController";
 import type View from "sap/ui/core/mvc/View";
@@ -60,12 +61,13 @@ import { dossierStrip } from "../../util/dossier";
 import { lexwareVisible } from "../../util/lexware";
 import { recentAkten } from "../../util/recentAkten";
 import { shortPersonName } from "../../util/personName";
+import { tabVariables } from "../../util/akteTabs";
 
 /** Abschnitte der Objektseite: Schlüssel (Adresse ?abschnitt=…) → eingebettete View. */
 const sections: Record<string, string> = {
 	uebersicht: "secOverview", dokumente: "secDocuments", fotos: "secPhotos", dokumentation: "secDocumentation", bautagebuch: "secDiary", raeume: "secRooms",
 	aufgaben: "secWork", material: "secMaterial", einsaetze: "secAssignments", kontakte: "secContacts", notizen: "secNotes",
-	rechnungen: "secInvoices", subunternehmer: "secSubcontractors",
+	aufmass: "secMeasurements", rechnungen: "secInvoices", subunternehmer: "secSubcontractors",
 };
 
 /** Reiter „Lexware Office“ (Adresse ?abschnitt=rechnungen, auch ?abschnitt=lexware). */
@@ -553,6 +555,26 @@ export default class ObjectController extends BaseController {
 			}
 		}
 		this.m().setProperty("/kpi", kpi);
+		const upcoming = planning.status === "fulfilled" && planning.value ? planning.value.assignments.filter((a) => a.day >= today).length : 0;
+		this.showTabs({
+			dokumente: session.has("documents.read") ? kpi.docs as number | undefined : 0, fotos: files.status === "fulfilled" ? files.value.filter((f) => f.kind !== "document").length : 0,
+			aufgaben: work.status === "fulfilled" ? work.value.filter((w) => w.status !== "done").length : 0, einsaetze: upcoming,
+			raeume: rooms.status === "fulfilled" ? rooms.value.rooms.length : 0,
+		});
+	}
+
+	/** Reiterleiste: Gruppen und Zähler (util/akteTabs.ts); sichtbar heißt nach Modulen und Rechten sichtbar. */
+	private showTabs(counts: Record<string, number | undefined> = {}): void {
+		const visible = Object.keys(sections).filter((key) => (this.v().byId(key) as ObjectPageSection).getVisible());
+		const element = this.page().getDomRef() as HTMLElement | null;
+		if (!element) return;
+		let changed = false;
+		for (const [name, value] of Object.entries(tabVariables(visible, counts))) {
+			changed ||= element.style.getPropertyValue(name) !== value;
+			element.style.setProperty(name, value);
+		}
+		// Zähler verbreitern die Reiter: Leiste neu ausmessen, damit „+n“ stimmt
+		if (changed) Element.getElementById(`${this.page().getId()}-anchBar`)?.invalidate();
 	}
 
 	// Aktionen im Kopf

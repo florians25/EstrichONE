@@ -118,6 +118,12 @@ public static class Permissions
     /// <summary>Bestätigungen per E-Mail anfordern, widerrufen und erneut senden (Modul „Bestätigungen per E-Mail“).</summary>
     public const string ConfirmationsRequest = "confirmations.request";
 
+    /// <summary>Aufmaße ansehen und ausgeben (Modul „Digitales Aufmaß“).</summary>
+    public const string MeasurementsRead = "measurements.read";
+
+    /// <summary>Aufmaße anlegen, ändern, abschließen und in die Räume übernehmen.</summary>
+    public const string MeasurementsEdit = "measurements.edit";
+
     /// <summary>
     /// Bereiche der Rechtevergabe in der Reihenfolge der Verwaltung, je mit einer kurzen Erklärung.
     /// </summary>
@@ -212,6 +218,8 @@ public static class Permissions
         new(ChatAdmin, "Chat", "Chat verwalten: Gruppen anlegen, Einstellungen, Export und Löschung für Betroffenenrechte", "Chat verwalten"),
         new(SubcontractorsManage, "Subunternehmerportal", "Subunternehmer, ihre Zugänge und die Freigaben je Bauakte verwalten, Rückmeldungen lesen und beantworten (wenn das Modul aktiv ist)", "Subunternehmer verwalten"),
         new(ConfirmationsRequest, "Bauakten", "Dokumente der Bauakte per E-Mail zur Bestätigung an Kunden und Beteiligte senden, Anfragen widerrufen und erneut senden (wenn das Modul „Bestätigungen per E-Mail“ aktiv ist)", "Bestätigungen anfordern"),
+        new(MeasurementsRead, "Dokumentation", "Aufmaße der Bauakte ansehen, als PDF und Excel ausgeben (wenn das Modul „Digitales Aufmaß“ aktiv ist)", "Aufmaß sehen"),
+        new(MeasurementsEdit, "Dokumentation", "Aufmaße anlegen, ändern, abschließen, wieder öffnen und Flächen in die Räume übernehmen", "Aufmaß bearbeiten"),
         new(UsersManage, "Verwaltung", "Benutzer anlegen, sperren und ihnen Rollen zuordnen", "Benutzer verwalten"),
         new(RolesManage, "Verwaltung", "Rollen anlegen und Rechte vergeben", "Rollen und Rechte verwalten"),
         new(NotificationsSend, "Verwaltung", "Nachrichten und Pushnachrichten an Benutzer, Rollen und Kolonnen senden", "Nachrichten senden"),

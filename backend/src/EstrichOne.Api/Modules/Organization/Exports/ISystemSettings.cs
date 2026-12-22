@@ -734,6 +734,9 @@ public sealed record ModuleSettings
     /// <summary>Bestätigungen per E-Mail: Kunden bestätigen Dokumente über einen persönlichen Link (einfache elektronische Signatur). Zunächst aus.</summary>
     public bool Confirmations { get; init; }
 
+    /// <summary>Digitales Aufmaß.</summary>
+    public bool Measurements { get; init; } = true;
+
     /// <summary>
     /// Status „Trocknung“ und „Belegreif“ (Modul „Trocknung und Belegreife“). Nicht gespeichert (ältere Installationen): Vorgabe des
     /// Serverschalters <see cref="PhaseAvailabilityOptions.DryingPhases"/> (ab Werk aus); wirksam setzt sie
@@ -779,6 +782,7 @@ public sealed record ModuleSettings
         AppModules.Subcontractors => Subcontractors,
         AppModules.Timesheets => Timesheets,
         AppModules.Confirmations => Confirmations,
+        AppModules.Measurements => Measurements,
         AppModules.DryingPhases => DryingPhases == true,
         _ => true,
     };
@@ -820,6 +824,7 @@ public sealed record ModuleSettings
         AppModules.Subcontractors => this with { Subcontractors = on },
         AppModules.Timesheets => this with { Timesheets = on },
         AppModules.Confirmations => this with { Confirmations = on },
+        AppModules.Measurements => this with { Measurements = on },
         AppModules.DryingPhases => this with { DryingPhases = on },
         _ => this,
     };

@@ -17,6 +17,7 @@ using EstrichOne.Api.Modules.Identity;
 using EstrichOne.Api.Modules.Lexware;
 using EstrichOne.Api.Modules.Mail;
 using EstrichOne.Api.Modules.Materials;
+using EstrichOne.Api.Modules.Measurements;
 using EstrichOne.Api.Modules.Notices;
 using EstrichOne.Api.Modules.Notifications;
 using EstrichOne.Api.Modules.Organization;
@@ -60,6 +61,7 @@ public static class ModuleCatalog
         new ChatModule(),
         new SubcontractorsModule(),
         new ConfirmationsModule(),
+        new MeasurementsModule(),
         new TeamsModule(),
         new LexwareModule(),
         new BackupModule(),

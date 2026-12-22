@@ -1,0 +1,113 @@
+<mvc:View controllerName="estrichone.controller.bauakte.sections.Measurements" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
+	core:require="{fmt: 'estrichone/model/formatter'}">
+	<VBox renderType="Bare" class="eoMeasure">
+		<!-- Liste der Aufmaße -->
+		<Table id="measureTable" items="{ms>/list}" noDataText="Noch kein Aufmaß. „Aufmaß anlegen“ übernimmt die Räume der Bauakte als Vorlage." popinLayout="GridSmall"
+			visible="{= !${ms>/open} }">
+			<headerToolbar><OverflowToolbar>
+				<Title text="Aufmaße ({= ${ms>/list}.length })" level="H3"/><ToolbarSpacer/>
+				<Button text="Aufmaß anlegen" icon="sap-icon://add" type="Emphasized" press=".onCreate" visible="{ms>/canEdit}"/>
+			</OverflowToolbar></headerToolbar>
+			<columns>
+				<Column><Text text="Aufmaß"/></Column>
+				<Column width="8rem"><Text text="Datum"/></Column>
+				<Column width="8rem" hAlign="End"><Text text="Fläche"/></Column>
+				<Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Volumen"/></Column>
+				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Regeln"/></Column>
+				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Erstellt von"/></Column>
+				<Column width="8rem"><Text text="Stand"/></Column>
+			</columns>
+			<items><ColumnListItem type="Navigation" press=".onOpen">
+				<ObjectIdentifier title="{ms>title}" text="{= 'Nr. ' + ${ms>number} + ', ' + (${ms>areaCount} === 1 ? '1 Fläche' : ${ms>areaCount} + ' Flächen') }"/>
+				<Text text="{path: 'ms>measuredOn', formatter: 'fmt.date'}"/>
+				<Text text="{path: 'ms>net', formatter: 'fmt.area'}" class="eoTabular"/>
+				<Text text="{ms>volumeText}" class="eoTabular"/>
+				<Text text="{ms>rules}"/>
+				<Text text="{ms>createdByName}"/>
+				<ObjectStatus text="{= ${ms>status} === 'final' ? 'Abgeschlossen' : 'Entwurf' }" state="{= ${ms>status} === 'final' ? 'Success' : 'Information' }"/>
+			</ColumnListItem></items>
+		</Table>
+
+		<!-- Geöffnetes Aufmaß -->
+		<VBox id="measureSheet" renderType="Bare" visible="{ms>/open}">
+			<OverflowToolbar style="Clear">
+				<Button icon="sap-icon://nav-back" type="Transparent" tooltip="Zurück zur Liste der Aufmaße" press=".onBack"/>
+				<Title text="{ms>/sheet/title}" level="H3"/>
+				<ObjectStatus text="{= ${ms>/sheet/status} === 'final' ? 'Abgeschlossen' : 'Entwurf' }" state="{= ${ms>/sheet/status} === 'final' ? 'Success' : 'Information' }" inverted="true"/>
+				<Text text="{ms>/saveText}" class="eoMuted"/>
+				<ToolbarSpacer/>
+				<Button text="Angaben" icon="sap-icon://edit" type="Transparent" press=".onDetails" visible="{ms>/editable}"/>
+				<MenuButton text="Ausgeben" icon="sap-icon://print" type="Transparent">
+					<menu><Menu>
+						<MenuItem text="PDF öffnen" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+						<MenuItem text="Excel herunterladen" icon="sap-icon://excel-attachment" press=".onExcel"/>
+					</Menu></menu>
+				</MenuButton>
+				<Button text="In Räume übernehmen" icon="sap-icon://duplicate" type="Transparent" press=".onApplyRooms" visible="{ms>/canApply}"/>
+				<Button icon="sap-icon://delete" type="Transparent" tooltip="Entwurf löschen" press=".onDelete" visible="{ms>/editable}"/>
+				<Button text="Wieder öffnen" icon="sap-icon://unlocked" press=".onReopen" visible="{= ${ms>/canEdit} &amp;&amp; ${ms>/sheet/status} === 'final' }"/>
+				<Button text="Abschließen" icon="sap-icon://accept" type="Emphasized" press=".onFinalize" visible="{ms>/editable}"/>
+			</OverflowToolbar>
+			<MessageStrip text="{ms>/problem}" type="Error" showIcon="true" visible="{= !!${ms>/problem} }" class="sapUiTinyMarginBottom"/>
+			<FlexBox items="{ms>/figures}" wrap="Wrap" class="eoMeasureFigures" renderType="Bare">
+				<VBox renderType="Bare" class="eoMeasureFigure"><Label text="{ms>label}"/><ObjectNumber number="{ms>value}" unit="{ms>unit}"/></VBox>
+			</FlexBox>
+			<Text text="{ms>/rulesText}" class="eoMuted eoMeasureRules"/>
+
+			<VBox id="measureAreas" items="{path: 'ms>/areas', templateShareable: false}" renderType="Bare">
+				<Panel expandable="true" expanded="{ms>expanded}" backgroundDesign="Solid" class="eoMeasureArea">
+					<headerToolbar><Toolbar style="Clear">
+						<Title text="{= ${ms>title} || 'Ohne Namen' }" level="H4" titleStyle="H5"/>
+						<Text text="{ms>detail}" class="eoMuted" wrapping="false"/>
+						<ToolbarSpacer/>
+						<ObjectNumber number="{ms>netText}"/>
+						<Button icon="sap-icon://delete" type="Transparent" tooltip="Fläche {ms>title} entfernen" press=".onRemoveArea" visible="{ms>/editable}"/>
+					</Toolbar></headerToolbar>
+					<FlexBox wrap="Wrap" class="eoMeasureFields" renderType="Bare">
+						<VBox renderType="Bare"><Label text="Geschoss" labelFor="mFloor"/><ComboBox id="mFloor" value="{ms>floor}" items="{path: 'ms>/floors', templateShareable: false}" editable="{ms>/editable}" change=".onChange" width="9rem" maxLength="50"><core:Item key="{ms>}" text="{ms>}"/></ComboBox></VBox>
+						<VBox renderType="Bare"><Label text="Raum oder Fläche" labelFor="mName"/><Input id="mName" value="{ms>name}" editable="{ms>/editable}" change=".onChange" width="13rem" maxLength="100"/></VBox>
+						<VBox renderType="Bare"><Label text="Estrichart" labelFor="mType"/><ComboBox id="mType" value="{ms>screedType}" items="{path: 'ms>/types', templateShareable: false}" editable="{ms>/editable}" change=".onChange" width="15rem" maxLength="100"><core:Item key="{ms>}" text="{ms>}"/></ComboBox></VBox>
+						<VBox renderType="Bare"><Label text="Solldicke" labelFor="mThickness"/><Input id="mThickness" value="{ms>thickness}" description="mm" fieldWidth="60%" editable="{ms>/editable}" change=".onChange" width="7rem"/></VBox>
+						<VBox renderType="Bare"><Label text="Gemessene Dicken (mm)" labelFor="mPoints"/><Input id="mPoints" value="{ms>points}" placeholder="62; 65; 70" editable="{ms>/editable}" change=".onChange" width="13rem"/></VBox>
+						<CheckBox text="Heizestrich" selected="{ms>heated}" editable="{ms>/editable}" select=".onChange"/>
+					</FlexBox>
+					<Table items="{path: 'ms>lines', templateShareable: false}" class="eoDenseTable eoMeasureLines" popinLayout="GridSmall" noDataText="Noch keine Zeile.">
+						<columns>
+							<Column width="13rem"><Text text="Art"/></Column>
+							<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Bezeichnung"/></Column>
+							<Column width="5rem" hAlign="End"><Text text="Anzahl"/></Column>
+							<Column width="15rem"><Text text="Rechenansatz"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="Ergebnis"/></Column>
+							<Column width="17rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Hinweis"/></Column>
+							<Column width="3rem" visible="{ms>/editable}"><Text text=""/></Column>
+						</columns>
+						<items><ColumnListItem vAlign="Middle">
+							<Select selectedKey="{ms>kind}" items="{path: 'ms>/kinds', templateShareable: false}" editable="{ms>/editable}" change=".onKind" width="100%" ariaLabelledBy="mlKind"><core:Item key="{ms>key}" text="{ms>text}"/></Select>
+							<Input value="{ms>text}" editable="{ms>/editable}" change=".onChange" maxLength="200" ariaLabelledBy="mlText"/>
+							<Input value="{ms>count}" editable="{ms>/editable}" change=".onChange" textAlign="End" ariaLabelledBy="mlCount"/>
+							<Input value="{ms>expression}" placeholder="4,20 * 3,85" editable="{ms>/editable}" change=".onChange" submit=".onNextLine" maxLength="200"
+								valueState="{= ${ms>state} === 'Error' ? 'Error' : 'None' }" valueStateText="{ms>remark}" ariaLabelledBy="mlExpression"/>
+							<Text text="{ms>resultText}" class="eoTabular"/>
+							<HBox alignItems="Center" wrap="Wrap" class="eoInline">
+								<Select selectedKey="{ms>target}" items="{path: 'ms>/lengthKinds', templateShareable: false}" visible="{= ${ms>kind} === 'interruption' }" editable="{ms>/editable}" change=".onChange" width="11rem" ariaLabelledBy="mlTarget"><core:Item key="{ms>key}" text="{ms>text}"/></Select>
+								<Input value="{ms>perimeter}" placeholder="Umfang in m" visible="{ms>askPerimeter}" editable="{ms>/editable}" change=".onChange" width="8rem" ariaLabelledBy="mlPerimeter"/>
+								<ObjectStatus text="{ms>remark}" state="{ms>state}"/>
+							</HBox>
+							<Button icon="sap-icon://decline" type="Transparent" tooltip="Zeile entfernen" press=".onRemoveLine"/>
+						</ColumnListItem></items>
+					</Table>
+					<HBox wrap="Wrap" class="eoMeasureAdd" visible="{ms>/editable}">
+						<Button text="Fläche" icon="sap-icon://add" type="Transparent" press=".onAddLine"><customData><core:CustomData key="kind" value="area"/></customData></Button>
+						<Button text="Aussparung" icon="sap-icon://add" type="Transparent" press=".onAddLine"><customData><core:CustomData key="kind" value="opening"/></customData></Button>
+						<Button text="Randdämmstreifen" icon="sap-icon://add" type="Transparent" press=".onAddLine"><customData><core:CustomData key="kind" value="edgeStrip"/></customData></Button>
+						<Button text="Bewegungsfuge" icon="sap-icon://add" type="Transparent" press=".onAddLine"><customData><core:CustomData key="kind" value="movementJoint"/></customData></Button>
+						<Button text="CM-Messstelle" icon="sap-icon://add" type="Transparent" press=".onAddLine"><customData><core:CustomData key="kind" value="measuringPoint"/></customData></Button>
+					</HBox>
+				</Panel>
+			</VBox>
+			<Button text="Raum oder Fläche hinzufügen" icon="sap-icon://add" press=".onAddArea" visible="{ms>/editable}" class="sapUiTinyMarginTop eoMeasureNew"/>
+			<core:InvisibleText id="mlKind" text="Art"/><core:InvisibleText id="mlText" text="Bezeichnung"/><core:InvisibleText id="mlCount" text="Anzahl"/>
+			<core:InvisibleText id="mlExpression" text="Rechenansatz"/><core:InvisibleText id="mlTarget" text="Unterbrechung gehört zu"/><core:InvisibleText id="mlPerimeter" text="Umfang der Aussparung"/>
+		</VBox>
+	</VBox>
+</mvc:View>

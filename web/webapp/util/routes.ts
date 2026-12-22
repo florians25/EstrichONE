@@ -104,6 +104,7 @@ export const routes: RouteDef[] = [
 	{ name: "lexwareSettings", pattern: "/system/lexware-office", view: "admin.Lexware", permission: "lexware.settings", nav: "lexwareSettings", title: "nav.lexwareSettings" },
 	{ name: "dossiers", pattern: "/system/aktenarchiv", view: "admin.Dossiers", anyPermission: bauaktenUnassigned, nav: "dossiers", title: "nav.dossiers" },
 	{ name: "monitoring", pattern: "/system/ueberwachung", view: "admin.Monitoring", permission: "backup.manage", nav: "monitoring", title: "nav.monitoring" },
+	{ name: "norms", pattern: "/verwaltung/normen", view: "admin.Norms", permission: "settings.manage", nav: "norms", title: "nav.norms" },
 	{ name: "notices", pattern: "/system/hinweise", view: "admin.Notices", permission: "settings.manage", nav: "notices", title: "nav.notices" },
 	{ name: "company", pattern: "/system/firmendaten", view: "admin.Company", permission: "settings.manage", nav: "company", title: "nav.company" },
 	{ name: "audit", pattern: "/system/protokoll", view: "admin.Audit", permission: "audit.read", nav: "audit", title: "nav.audit" },
