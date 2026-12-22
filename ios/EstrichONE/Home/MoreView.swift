@@ -135,6 +135,19 @@ struct MoreView: View {
                 }
 
                 Section {
+                    Toggle(isOn: Binding(get: { SimpleMode.shared.isOn(model.active?.user.id) },
+                                         set: { SimpleMode.shared.set($0, for: model.active?.user.id) })) {
+                        HStack(spacing: Space.m) {
+                            IconBadge(symbol: "textformat.size", tint: Theme.accent, background: Theme.accent.opacity(0.12), size: 30)
+                            Text("Einfache Ansicht").font(Typo.body)
+                        }
+                    }
+                    .accessibilityIdentifier("simpleViewToggle")
+                } footer: {
+                    Text("Größere Schrift und auf Heute nur das Wichtigste mit großen Knöpfen.")
+                }
+
+                Section {
                     if let registration = model.deviceRegistration, registration.kind == .personal, model.active != nil {
                         Button { route = .security } label: {
                             row(securityTitle, symbol: securitySymbol, detail: model.lockPreferences.delay.title)

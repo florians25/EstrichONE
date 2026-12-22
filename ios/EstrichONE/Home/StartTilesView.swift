@@ -6,12 +6,14 @@ import SwiftUI
 /// (Module und Rechte). Große Trefferflächen; bei sehr großer Schrift weniger, dafür breitere Kacheln.
 struct StartTilesGrid: View {
     let tiles: [StartTile]
+    /// Mindestbreite einer Kachel; „Einfache Ansicht“ auf dem iPhone: zwei je Zeile.
+    var minimum: CGFloat = 100
     let open: (StartTile) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : 100), spacing: Space.m, alignment: .top)]
+        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : minimum), spacing: Space.m, alignment: .top)]
     }
 
     var body: some View {

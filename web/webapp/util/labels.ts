@@ -394,7 +394,7 @@ export const auditAreas: Record<string, string> = {
 };
 /** Bezeichnungen der Detailfelder im Protokoll. */
 export const auditDetailLabels: Record<string, string> = {
-	client: "Zugang", kind: "Art", result: "Ergebnis", signed: "unterschrieben", day: "Tag", notRequired: "nicht erforderlich", count: "Anzahl",
+	client: "Zugang", newClient: "neues Gerät oder neuer Browser", kind: "Art", result: "Ergebnis", signed: "unterschrieben", day: "Tag", notRequired: "nicht erforderlich", count: "Anzahl",
 	name: "Name", role: "Rolle", change: "Änderung", to: "neu", from: "bisher", auto: "automatisch", trigger: "Auslöser", crew: "Kolonne",
 	members: "Mitglieder", enabled: "aktiv", showPreview: "Vorschau", retentionDays: "Aufbewahrung (Tage)", editWindowMinutes: "Bearbeiten (Minuten)",
 	attachmentsEnabled: "Anhänge", workersCanChatEachOther: "Mitarbeiter untereinander", assignee: "an", host: "Server", audience: "Empfänger",

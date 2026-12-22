@@ -155,6 +155,8 @@ struct RootView: View {
 
         content
             .animation(.default, value: model.screen)
+            // „Einfache Ansicht“: mindestens zwei Stufen größere Schrift; eine größere Einstellung des Geräts bleibt.
+            .dynamicTypeSize((usesSimpleView ? DynamicTypeSize.xxLarge : DynamicTypeSize.xSmall)...)
             // Im App-Umschalter keine Inhalte zeigen (11, Abschnitt 4.3).
             .overlay {
                 if scenePhase != .active {
@@ -173,6 +175,10 @@ struct RootView: View {
             ), identifier: "noticeBanner")
             // Hinweis auf neue Version, Sperre unter der Mindestversion, „Neu in dieser Version“ (docs/app-updates.md).
             .appUpdates(model)
+    }
+
+    private var usesSimpleView: Bool {
+        SimpleMode.shared.isOn(model.active?.user.id) || shotScene?.hasPrefix("heute-einfach") == true
     }
 
     @ViewBuilder

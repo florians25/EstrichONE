@@ -58,6 +58,7 @@ import { freeTextBlocks, type FreeTextBlock } from "../../util/freeText";
 import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
 import { lexwareVisible } from "../../util/lexware";
+import { recentAkten } from "../../util/recentAkten";
 
 /** Abschnitte der Objektseite: Schlüssel (Adresse ?abschnitt=…) → eingebettete View. */
 const sections: Record<string, string> = {
@@ -219,6 +220,7 @@ export default class ObjectController extends BaseController {
 	private apply(b: BauakteDetail): void {
 		const m = this.m();
 		m.setProperty("/bauakte", b);
+		recentAkten.add(session.data.user?.id, b.id);
 		// Phase (ältere Server: aus dem Status), Statusfluss.
 		const phase = phaseOf(b);
 		m.setProperty("/phase", phase);

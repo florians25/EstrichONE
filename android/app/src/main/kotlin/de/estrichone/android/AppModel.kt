@@ -152,6 +152,23 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         _look.value = appearance to dynamicColor
     }
 
+    /** „Einfache Ansicht“ je Person: größere Schrift und auf Heute nur das Nötige mit großen Knöpfen (SimpleView.kt). */
+    private val _simpleView = MutableStateFlow(platform.prefs.simpleViewUsers)
+    val simpleView: StateFlow<Set<String>> = _simpleView
+    private val _simpleViewAnswered = MutableStateFlow(platform.prefs.simpleViewAnswered)
+    val simpleViewAnswered: StateFlow<Set<String>> = _simpleViewAnswered
+
+    fun setSimpleView(userId: String, on: Boolean) {
+        _simpleView.value = if (on) _simpleView.value + userId else _simpleView.value - userId
+        prefs.simpleViewUsers = _simpleView.value
+        answerSimpleView(userId)
+    }
+
+    fun answerSimpleView(userId: String) {
+        _simpleViewAnswered.value += userId
+        prefs.simpleViewAnswered = _simpleViewAnswered.value
+    }
+
     /** Ziel aus einer angetippten Mitteilung; die Hauptansicht öffnet es, sobald sie bereit (entsperrt) ist. */
     private val _pendingRoute = MutableStateFlow<NotificationRoute?>(null)
     val pendingRoute: StateFlow<NotificationRoute?> = _pendingRoute

@@ -68,6 +68,18 @@ internal static class CalendarUrlImport
         }
 
         var v6 = address.GetAddressBytes();
+
+        // Übergangsadressen mit eingebetteter IPv4-Adresse (NAT64 64:ff9b::/96, 6to4 2002::/16): die IPv4-Adresse entscheidet.
+        if (v6.AsSpan(0, 12).SequenceEqual((ReadOnlySpan<byte>)[0, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0]))
+        {
+            return IsPublic(new IPAddress(v6.AsSpan(12, 4)));
+        }
+
+        if (v6[0] == 0x20 && v6[1] == 0x02)
+        {
+            return IsPublic(new IPAddress(v6.AsSpan(2, 4)));
+        }
+
         return !(address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast || (v6[0] & 0xFE) == 0xFC);
     }
 

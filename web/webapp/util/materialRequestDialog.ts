@@ -34,6 +34,8 @@ import { requestsChanged } from "./requestDialogs";
 import { session } from "./session";
 import { showToast } from "./toast";
 import { uploadFile } from "./upload";
+import { guardDiscard } from "./discard";
+import { snapshotOf } from "./snapshot";
 
 interface Row extends RequestDraft {
 	photo: File | null;
@@ -190,7 +192,7 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 				new Button("matReqAdd", { text: "Weitere Position", icon: "sap-icon://add", type: "Transparent", press: addRow }).addStyleClass("sapUiTinyMarginTop"),
 			] }).addStyleClass("sapUiSmallMargin")],
 			beginButton: new Button("matReqSubmit", { text: "Anfordern", type: "Emphasized", press: () => void submit() }),
-			endButton: new Button({ text: "Abbrechen", press: () => dialog.close() }),
+			endButton: new Button({ text: "Abbrechen", press: () => guard.cancel() }),
 			afterOpen: () => focusRow(0),
 			afterClose: () => {
 				dialog.destroy();
@@ -198,6 +200,8 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 			},
 		});
 		dialog.setModel(model, "mr");
+		// Nur gefragt wird, wenn schon Material eingetragen ist.
+		const guard = guardDiscard(dialog, () => snapshotOf(rows().filter((r) => r.text.trim() || r.photoName).map((r) => [r.text, r.quantity, r.unit, r.notes, r.photoName])));
 		dialog.open();
 	});
 }

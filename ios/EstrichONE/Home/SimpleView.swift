@@ -1,0 +1,238 @@
+import AVFoundation
+import EstrichCore
+import Observation
+import SwiftUI
+
+/// „Einfache Ansicht“ (Mehr, je Person): größere Schrift in der ganzen App und auf „Heute“ nur das, was auf der Baustelle zählt,
+/// mit großen, ausgeschriebenen Knöpfen, Vorlesen und „Büro anrufen“. Alle Funktionen bleiben über die Reiter erreichbar.
+/// Gemerkt auf dem Gerät; auf Poolgeräten entscheidet jede Person selbst.
+@MainActor
+@Observable
+final class SimpleMode {
+    static let shared = SimpleMode()
+
+    private static let usersKey = "simpleViewUsers"
+    private static let answeredKey = "simpleViewAnswered"
+    private static let phoneKey = "officePhone"
+
+    private var users: Set<String>
+    private var answered: Set<String>
+    /// Telefonnummer des Betriebs für „Büro anrufen“, damit der Knopf auch ohne Netz da ist.
+    private(set) var officePhone: String?
+
+    private init() {
+        let defaults = UserDefaults.standard
+        users = Set(defaults.stringArray(forKey: Self.usersKey) ?? [])
+        answered = Set(defaults.stringArray(forKey: Self.answeredKey) ?? [])
+        officePhone = defaults.string(forKey: Self.phoneKey)
+    }
+
+    func isOn(_ user: UUID?) -> Bool {
+        guard let user else { return false }
+        return users.contains(user.uuidString)
+    }
+
+    /// Einmalige Frage auf „Heute“ noch offen?
+    func isUnanswered(_ user: UUID?) -> Bool {
+        guard let user else { return false }
+        return !users.contains(user.uuidString) && !answered.contains(user.uuidString)
+    }
+
+    func set(_ on: Bool, for user: UUID?) {
+        guard let user else { return }
+        if on { users.insert(user.uuidString) } else { users.remove(user.uuidString) }
+        UserDefaults.standard.set(users.sorted(), forKey: Self.usersKey)
+        answer(user)
+    }
+
+    func answer(_ user: UUID?) {
+        guard let user else { return }
+        answered.insert(user.uuidString)
+        UserDefaults.standard.set(answered.sorted(), forKey: Self.answeredKey)
+    }
+
+    /// Nummer vom Server übernehmen; im Demomodus nur anzeigen, nicht merken.
+    func updateOfficePhone(_ phone: String?, remember: Bool) {
+        let value = phone?.trimmingCharacters(in: .whitespacesAndNewlines)
+        officePhone = value?.isEmpty == false ? value : nil
+        guard remember else { return }
+        UserDefaults.standard.set(officePhone, forKey: Self.phoneKey)
+    }
+}
+
+/// Liest den Einsatz mit der deutschen Stimme des Geräts vor (ohne Internet).
+@MainActor
+@Observable
+final class ReadAloud: NSObject {
+    private(set) var isSpeaking = false
+    @ObservationIgnored private var synthesizer: AVSpeechSynthesizer?
+
+    func toggle(_ text: String) {
+        if isSpeaking { stop() } else { start(text) }
+    }
+
+    func stop() {
+        guard isSpeaking else { return }
+        synthesizer?.stopSpeaking(at: .immediate)
+        finished()
+    }
+
+    private func start(_ text: String) {
+        let session = AVAudioSession.sharedInstance()
+        // Auch bei stummgeschaltetem Gerät hörbar; Musik wird nur leiser.
+        try? session.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+        try? session.setActive(true)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "de-DE")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
+        isSpeaking = true
+        // Erst beim ersten Antippen anlegen (die Sprachausgabe zu laden kostet Zeit).
+        let voice = synthesizer ?? AVSpeechSynthesizer()
+        voice.delegate = self
+        synthesizer = voice
+        voice.speak(utterance)
+    }
+
+    private func finished() {
+        isSpeaking = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+extension ReadAloud: AVSpeechSynthesizerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.finished() }
+    }
+}
+
+/// Großer Knopf über die ganze Breite: Symbol links, ganze Wörter statt Kürzel.
+struct BigButton: View {
+    let title: String
+    let symbol: String
+    var prominent = false
+    let action: () -> Void
+
+    var body: some View {
+        if prominent {
+            Button(action: action) { label }.buttonStyle(.borderedProminent)
+        } else {
+            Button(action: action) { label }.buttonStyle(.bordered)
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .frame(width: 36)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 50)
+    }
+}
+
+/// Einmalige Frage auf „Heute“, ob große Schrift und große Knöpfe gewünscht sind; danach nur noch unter „Mehr“.
+struct SimpleViewOffer: View {
+    let accept: () -> Void
+    let decline: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("Lieber größere Schrift und große Knöpfe?")
+                .font(.headline)
+            Text("Die einfache Ansicht zeigt auf Heute nur das Wichtigste. Sie können jederzeit unter Mehr wechseln.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            BigButton(title: "Ja, einschalten", symbol: "hand.tap", prominent: true, action: accept)
+                .accessibilityIdentifier("simpleViewAccept")
+            Button("Nein, so lassen", action: decline)
+                .buttonStyle(.borderless)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier("simpleViewDecline")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, Space.xs)
+    }
+}
+
+/// Der laufende bzw. nächste Einsatz: alles in ganzen Sätzen, darunter je Aufgabe ein großer Knopf.
+struct SimpleJobCard: View {
+    let job: TodayJob
+    /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
+    var canCapture = true
+    /// Kacheln mit Recht und Modul: bestimmt, ob Foto, Tagesbericht und Material erscheinen.
+    let allowed: [StartTile]
+    var openTasks: String?
+    let perform: (TodayJobAction) -> Void
+    @State private var reader = ReadAloud()
+
+    private var facts: SimpleDay.Job {
+        SimpleDay.Job(title: job.title, start: job.startText, end: job.endText, address: job.address, activity: job.activity,
+                      colleagues: job.colleagues, openTasks: openTasks, notes: job.notes, warnings: job.warnings)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(SimpleDay.timeText(start: job.startText, end: job.endText))
+                .font(.headline)
+                .foregroundStyle(Color.accentColor)
+            Text(job.title)
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            if let address = job.address { Text(address) }
+            Text(job.activity)
+            if let colleagues = SimpleDay.colleaguesText(job.colleagues) { Text(colleagues) }
+            ForEach(job.warnings, id: \.self) { note("Achtung", text: $0, tint: Theme.warning) }
+            if let openTasks { note("Noch zu tun", text: openTasks, tint: Theme.warning) }
+            if let notes = job.notes?.compactText { note("Hinweis vom Büro", text: notes, tint: Theme.textSecondary) }
+            buttons
+                .padding(.top, Space.s)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, Space.s)
+        .onDisappear { reader.stop() }
+    }
+
+    private var buttons: some View {
+        VStack(spacing: Space.s) {
+            if job.route != nil {
+                BigButton(title: "Zur Baustelle fahren", symbol: "arrow.triangle.turn.up.right.diamond.fill", prominent: true) { perform(.route) }
+                    .accessibilityIdentifier("simpleRoute")
+            }
+            if job.phone != nil {
+                BigButton(title: job.contactName.map { "\($0) anrufen" } ?? "Baustelle anrufen", symbol: "phone.fill") { perform(.call) }
+                    .accessibilityIdentifier("simpleCall")
+            }
+            if canCapture, allowed.contains(.photo) {
+                BigButton(title: "Foto machen", symbol: "camera.fill") { perform(.photo) }
+                    .accessibilityIdentifier("simplePhoto")
+            }
+            if canCapture, allowed.contains(.diary) {
+                BigButton(title: "Tagesbericht schreiben", symbol: "book.fill") { perform(.diary) }
+                    .accessibilityIdentifier("simpleDiary")
+            }
+            if canCapture, allowed.contains(.material) {
+                BigButton(title: "Material anfordern", symbol: "shippingbox.fill") { perform(.material) }
+                    .accessibilityIdentifier("simpleMaterial")
+            }
+            BigButton(title: "Alles zur Baustelle ansehen", symbol: "folder.fill") { perform(.open) }
+                .accessibilityIdentifier("simpleOpen")
+            BigButton(title: reader.isSpeaking ? "Vorlesen beenden" : "Vorlesen",
+                      symbol: reader.isSpeaking ? "stop.fill" : "speaker.wave.2.fill") { reader.toggle(SimpleDay.spokenText(facts)) }
+                .accessibilityIdentifier("simpleRead")
+        }
+    }
+
+    private func note(_ title: String, text: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(tint)
+            Text(text)
+        }
+        .padding(.top, Space.xs)
+        .accessibilityElement(children: .combine)
+    }
+}

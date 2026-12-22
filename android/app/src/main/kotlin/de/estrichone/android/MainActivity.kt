@@ -35,7 +35,9 @@ class MainActivity : FragmentActivity() {
         setContent {
             val look by model.look.collectAsState()
             val stage by model.stage.collectAsState()
-            EstrichTheme(Appearance.entries.firstOrNull { it.name == look.first } ?: Appearance.System, look.second) {
+            val signedIn by model.session.collectAsState()
+            val simple by model.simpleView.collectAsState()
+            EstrichTheme(Appearance.entries.firstOrNull { it.name == look.first } ?: Appearance.System, look.second, largeText = signedIn?.user?.id in simple) {
                 Root(model, unlock = ::unlock)
             }
             // Bestätigung der Installation (PackageInstaller) anzeigen.

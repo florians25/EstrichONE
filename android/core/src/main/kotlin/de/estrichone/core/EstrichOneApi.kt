@@ -217,6 +217,8 @@ class EstrichOneApi(
 
     suspend fun myPlanning(from: String, to: String): PlanningRange = send("GET", "planning/mine", null, query = mapOf("from" to from, "to" to to))
 
+    suspend fun company(): CompanyContact = send("GET", "company", null)
+
     suspend fun directory(): List<DirectoryUser> = send("GET", "directory/users", null)
 
     suspend fun reportProblem(title: String, description: String?, blocked: Boolean, appVersion: String, osVersion: String): TicketDetail =

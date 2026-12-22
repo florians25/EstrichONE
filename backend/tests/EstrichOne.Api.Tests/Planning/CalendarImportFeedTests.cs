@@ -235,6 +235,9 @@ public sealed class CalendarImportFeedTests(PostgresFixture postgres) : IAsyncLi
     [InlineData("fd00::1", false)]
     [InlineData("fe80::1", false)]
     [InlineData("::ffff:10.0.0.1", false)]
+    [InlineData("64:ff9b::a00:1", false)]
+    [InlineData("64:ff9b::5db8:d822", true)]
+    [InlineData("2002:c0a8:101::1", false)]
     [InlineData("93.184.216.34", true)]
     [InlineData("2606:4700::1111", true)]
     public void ImportFromUrl_OnlyPublicAddresses(string address, bool expected) =>

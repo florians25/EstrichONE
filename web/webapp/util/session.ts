@@ -11,6 +11,7 @@ import { disabledModuleOfPath, filterPermissions, materialMasterHidden, moduleOn
 import type { DirectoryUser, ServerInfo, UserSummary, WebSessionResponse } from "./models";
 import type { TeamsStatus } from "./teams";
 import type { LexwareStatus } from "./lexware";
+import { recentAkten } from "./recentAkten";
 
 export interface SessionData {
 	ready: boolean;
@@ -173,6 +174,7 @@ class Session {
 		try {
 			await post("auth/web/logout");
 		} finally {
+			recentAkten.clear();
 			this.clear();
 		}
 	}

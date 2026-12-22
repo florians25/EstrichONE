@@ -59,6 +59,10 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
 
 internal sealed class AuditQueries(EstrichOneDbContext db) : IAuditQueries
 {
+    public Task<bool> HasDetailAsync(string action, Guid actorUserId, string detail, CancellationToken cancellationToken) =>
+        db.Set<AuditEvent>().AnyAsync(e => e.ActorUserId == actorUserId && e.Action == action
+            && e.Details != null && EF.Functions.JsonExists(e.Details, detail), cancellationToken);
+
     public async Task<IReadOnlyList<AuditEntry>> ForEntityAsync(string entityType, string entityId, int limit, CancellationToken cancellationToken)
     {
         var events = await db.Set<AuditEvent>().AsNoTracking()

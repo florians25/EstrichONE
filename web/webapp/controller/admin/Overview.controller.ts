@@ -5,11 +5,12 @@ import type Control from "sap/ui/core/Control";
 import { get } from "../../util/api";
 import { adminSections, type AdminArea } from "../../util/adminCatalog";
 import { dateTime } from "../../util/format";
-import type { BackupStatusResponse, TicketSummary, UserListItem } from "../../util/models";
+import type { BackupStatusResponse, RoleResponse, TicketSummary, UserListItem } from "../../util/models";
+import { accountRisks, accountRiskTexts } from "../../util/accountRisks";
 import { isLocked, lockedSummary } from "../../util/userLock";
 import type { ArchiveOverview, MailSettingsDto, MonitoringOverview } from "../../util/infraModels";
 
-type AreaStatus = { statusText: string; statusState: string; issue?: { text: string; level: "error" | "warning" } };
+type AreaStatus = { statusText: string; statusState: string; issue?: { text: string; level: "error" | "warning" | "info" } };
 
 /**
  * Verwaltungsübersicht: alle Verwaltungsbereiche als Karten in Gruppen (Organisation, Benutzer & Geräte, Datensicherung & Archiv,
@@ -53,13 +54,14 @@ export default class Overview extends BaseController {
 	}
 
 	private async load(): Promise<void> {
-		const [monitoring, backup, archive, mail, tickets, users] = await Promise.allSettled([
+		const [monitoring, backup, archive, mail, tickets, users, roles] = await Promise.allSettled([
 			this.has("backup.manage") ? get<MonitoringOverview>("system/monitoring") : Promise.resolve(null),
 			this.has("backup.manage") ? get<BackupStatusResponse>("backup/status") : Promise.resolve(null),
 			this.has("settings.manage") ? get<ArchiveOverview>("archive/status") : Promise.resolve(null),
 			this.has("settings.manage") ? get<MailSettingsDto>("mail/settings") : Promise.resolve(null),
 			this.has("helpdesk.agent") ? get<TicketSummary[]>("tickets", { filter: "open" }) : Promise.resolve(null),
 			this.has("users.manage") ? get<UserListItem[]>("users") : Promise.resolve(null),
+			this.has("users.manage") ? get<RoleResponse[]>("access/roles") : Promise.resolve(null),
 		]);
 		const value = <T>(r: PromiseSettledResult<T | null>) => (r.status === "fulfilled" ? r.value : null);
 		const states: Record<string, AreaStatus> = {};
@@ -97,6 +99,10 @@ export default class Overview extends BaseController {
 		const locked = u ? u.filter((x) => isLocked(x)).length : 0;
 		// Nur ein Hinweis in der Statuszeile (keine Zählerkachel); entsperrt wird in der Benutzerverwaltung.
 		if (locked > 0) states.users = { statusText: "Sperre aktiv", statusState: "Warning", issue: { text: `${lockedSummary(locked)} (Benutzer › Entsperren)`, level: "warning" } };
+		else if (u) {
+			const risks = accountRiskTexts(accountRisks(u, value(roles) ?? []));
+			if (risks.length) states.users = { statusText: "Sicherheit prüfen", statusState: "Information", issue: { text: risks.join(", "), level: "info" } };
+		}
 		this.states = states;
 		this.statusLine(Object.values(states).map((s) => s.issue), "Sicherung, Archiv, E-Mail und Überwachung ohne Befund");
 		if (!Object.keys(states).length) this.model().setProperty("/status", null);

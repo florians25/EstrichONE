@@ -60,6 +60,7 @@ import { CATEGORY_ICONS, inbox, markAllRead, markRead, refreshWebPush, relativeT
 import { openNotificationPreferences } from "../util/notificationPreferences";
 import { startInputHints } from "../util/inputHints";
 import { checkWhatsNew, openWhatsNew, resetWhatsNew } from "../util/whatsNew";
+import { recentAkten } from "../util/recentAkten";
 
 interface Notice {
 	title: string;
@@ -97,6 +98,7 @@ export default class AppController extends BaseController {
 			this.model().setProperty("/loginLogo", logos(Theming.getTheme()).horizontal);
 		});
 		startInputHints();
+		this.offerRecent();
 		this.v().setModel(notices.model, "notices");
 		this.v().setModel(updateHints.model, "updates");
 		notices.start();
@@ -363,6 +365,7 @@ export default class AppController extends BaseController {
 		const seq = ++this.suggestSeq;
 		if (value.length < 2) {
 			field.destroySuggestionItems();
+			if (!value) await this.suggestRecent(field, seq);
 			return;
 		}
 		const has = (p: string) => session.has(p);
@@ -384,6 +387,28 @@ export default class AppController extends BaseController {
 		for (const c of contacts.slice(0, 5)) add(c.name, `Kunde${c.city ? `, ${c.city}` : ""}`, "sap-icon://customer", `/kunden/${c.id}`);
 		for (const d of docs.items) if (d.file.bauakteId) add(d.file.originalName, `Dokument, ${d.bauakteNumber ?? ""}`, "sap-icon://document", `/bauakten/${d.file.bauakteId}/datei/${d.file.id}?abschnitt=dokumente`);
 		field.suggest();
+	}
+
+	/** Leeres Suchfeld: die zuletzt geöffneten Bauakten anbieten. */
+	private async suggestRecent(field: SearchField, seq: number): Promise<void> {
+		const ids = session.has("bauakten.read") ? recentAkten.list(session.data.user?.id) : [];
+		const akten = await Promise.all(ids.map((id) => get<{ id: string; number: string | null; title: string; city: string | null }>(`bauakten/${id}`).catch(() => null)));
+		// Inzwischen getippt oder das Feld verlassen: nichts mehr aufklappen.
+		if (seq !== this.suggestSeq || field.getValue() || !field.getDomRef()?.contains(document.activeElement)) return;
+		field.destroySuggestionItems();
+		for (const a of akten) {
+			if (a) field.addSuggestionItem(new SuggestionItem({ text: `${a.number ?? "neu"}, ${a.title}`, description: `Zuletzt geöffnet${a.city ? `, ${a.city}` : ""}`,
+				icon: "sap-icon://history", key: `/bauakten/${a.id}` }));
+		}
+		field.suggest();
+	}
+
+	/** Klick ins leere Suchfeld zeigt „Zuletzt geöffnet“. */
+	private offerRecent(): void {
+		const field = this.el<SearchField>("globalSearch");
+		field.attachBrowserEvent("click", () => {
+			if (!field.getValue() && field.getDomRef()?.contains(document.activeElement)) void this.suggestRecent(field, ++this.suggestSeq);
+		});
 	}
 
 	onNewBauakte(): void {

@@ -259,6 +259,21 @@ class DevicePrefs(context: Context) {
         get() = prefs.getBoolean("dynamicColor", false)
         set(value) = prefs.edit().putBoolean("dynamicColor", value).apply()
 
+    /** Personen mit „Einfacher Ansicht“ auf diesem Gerät (auf Poolgeräten entscheidet jede Person selbst). */
+    var simpleViewUsers: Set<String>
+        get() = prefs.getStringSet("simpleView", null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("simpleView", value).apply()
+
+    /** Personen, die das Angebot „Einfache Ansicht“ auf Heute schon beantwortet haben. */
+    var simpleViewAnswered: Set<String>
+        get() = prefs.getStringSet("simpleViewAnswered", null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("simpleViewAnswered", value).apply()
+
+    /** Telefonnummer des Betriebs für „Büro anrufen“, damit der Knopf auch ohne Netz da ist. */
+    var officePhone: String?
+        get() = prefs.getString("officePhone", null)
+        set(value) = prefs.edit().putString("officePhone", value).apply()
+
     /** Zuletzt gemeldete Benachrichtigung (Mitteilungen ohne Push). */
     var lastNotified: String?
         get() = prefs.getString("lastNotified", null)

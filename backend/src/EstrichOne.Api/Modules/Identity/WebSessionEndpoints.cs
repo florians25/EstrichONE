@@ -5,6 +5,7 @@ using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Identity.Passwords;
 using EstrichOne.Api.Modules.Identity.Sessions;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,11 +55,12 @@ internal static class WebSessionEndpoints
     }
 
     private static async Task<Results<Ok<WebSessionResponse>, ProblemHttpResult>> LoginAsync(
-        WebLoginRequest request, LoginService login, HttpContext http, CancellationToken cancellationToken)
+        WebLoginRequest request, LoginService login, IDataProtectionProvider protection, HttpContext http, CancellationToken cancellationToken)
     {
+        var known = KnownBrowsers.Read(protection, http.Request.Cookies[KnownBrowsers.CookieName]);
         var result = await login.LoginAsync(request.Login, request.Password, ClientKind.Web,
             Truncate(http.Request.Headers.UserAgent.ToString(), 100), http.Connection.RemoteIpAddress?.ToString(), cancellationToken,
-            request.RememberMe, request.TwoFactorCode);
+            request.RememberMe, request.TwoFactorCode, known);
         if (AuthEndpoints.LoginProblem(result, http) is { } problem)
         {
             return problem;
@@ -66,6 +68,9 @@ internal static class WebSessionEndpoints
 
         var tokens = result.Tokens!;
         SetCookies(http, tokens.AccessToken, tokens.RefreshToken, tokens.RefreshTokenExpiresAt, newCsrfToken: true);
+        // Bleibt beim Abmelden bestehen: Der Browser ist dem Konto dann weiterhin bekannt.
+        http.Response.Cookies.Append(KnownBrowsers.CookieName, KnownBrowsers.Write(protection, known, result.User!.Id),
+            Options(http, RefreshPath, http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow() + KnownBrowsers.Lifetime, httpOnly: true));
         return TypedResults.Ok(new WebSessionResponse(AuthEndpoints.Summarize(result.User!), result.MustChangePassword, tokens.AccessTokenExpiresAt));
     }
 

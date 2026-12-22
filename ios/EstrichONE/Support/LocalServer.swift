@@ -538,6 +538,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             return (200, "[]")
         case "/api/v1/tickets/device":
             return (200, #"{"number":"T-2026-0001"}"#)
+        case "/api/v1/company" where demo != nil:
+            return json(200, ["name": "Estrichbau Muster GmbH", "phone": "0871 555 0100"])
         case "/api/v1/directory/users" where demo != nil:
             let people = [["id": currentUserId, "displayName": "Max Huber", "isActive": true] as [String: Any]]
                 + DemoAbsences.colleagues.map { ["id": $0.id, "displayName": $0.name, "isActive": true] as [String: Any] }

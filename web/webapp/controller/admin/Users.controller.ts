@@ -9,6 +9,7 @@ import { api, get, post, postForBlob, put } from "../../util/api";
 import MessageBox from "sap/m/MessageBox";
 import { openForm } from "../../util/forms";
 import type { RoleResponse, UserListItem, UserWithPassword } from "../../util/models";
+import { accountRisks, accountRiskTexts } from "../../util/accountRisks";
 import { isLocked, lockedSummary, lockedUntilText, lockReasonText, userState, type UserState } from "../../util/userLock";
 import MessageStrip from "sap/m/MessageStrip";
 import Button from "sap/m/Button";
@@ -56,6 +57,7 @@ export default class Users extends BaseController {
 		this.statusLine([
 			locked > 0 && { text: `${lockedSummary(locked)}. Mit „Entsperren“ ist die Anmeldung sofort wieder möglich.`, level: "warning" },
 			inactive > 0 && { text: `${inactive} ${inactive === 1 ? "Konto deaktiviert" : "Konten deaktiviert"}`, level: "info" },
+			...accountRiskTexts(accountRisks(list, this.roles, now)).map((text) => ({ text, level: "info" as const })),
 		], `${active} ${active === 1 ? "aktives Konto" : "aktive Konten"}, ${list.filter((u) => u.twoFactorEnabled).length} mit Zwei-Faktor-Anmeldung`);
 	}
 

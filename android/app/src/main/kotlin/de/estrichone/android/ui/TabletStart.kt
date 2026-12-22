@@ -112,14 +112,14 @@ private val StartTile.icon: ImageVector
 
 /** Ruhige Startfläche mit großen Kacheln für die Hauptbereiche (nur mit Modul und Recht), darunter folgt „Heute“. */
 @Composable
-fun StartTiles() {
+fun StartTiles(shown: (StartTile) -> Boolean = { true }) {
     val session = LocalSession.current
     val nav = LocalNav.current
     val model = LocalModel.current
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
     val chat by session.chat.collectAsState()
-    val tiles = StartTile.available(modules, permissions, chatAvailable = chat?.isAvailable == true)
+    val tiles = StartTile.available(modules, permissions, chatAvailable = chat?.isAvailable == true).filter(shown)
     if (tiles.isEmpty()) return
     val large = largeText()
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s, bottom = Space.s).testTag("startTiles")) {

@@ -220,6 +220,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             parts.size == 3 && parts[0] == "helpdesk" && parts[1] == "articles" -> tickets.article(parts[2])?.let { 200 to it }
                 ?: problem(404, "NOT_FOUND", "Artikel nicht gefunden")
             parts.size >= 2 && parts[0] == "tickets" -> tickets.handle(method, parts, body)
+            path == "company" -> 200 to json("name" to "Estrichbau Muster GmbH", "phone" to "0871 555 0100")
             path == "directory/users" -> 200 to absences.directory()
             else -> problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
         }

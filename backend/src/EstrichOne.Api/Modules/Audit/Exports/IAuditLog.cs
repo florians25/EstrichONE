@@ -38,4 +38,7 @@ public interface IAuditQueries
 {
     /// <summary>Neueste zuerst.</summary>
     Task<IReadOnlyList<AuditEntry>> ForEntityAsync(string entityType, string entityId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Gibt es zu diesem Benutzer ein Ereignis, dessen Angaben <paramref name="detail"/> enthalten?</summary>
+    Task<bool> HasDetailAsync(string action, Guid actorUserId, string detail, CancellationToken cancellationToken);
 }

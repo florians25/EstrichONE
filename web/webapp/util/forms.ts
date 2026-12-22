@@ -38,6 +38,8 @@ import { parseNumber } from "./format";
 import { uuidv7 } from "./ids";
 import type { BauaktePage, ContactResponse } from "./models";
 import ColorDots from "../control/ColorDots";
+import { guardDiscard, type DiscardGuard } from "./discard";
+import { snapshotOf } from "./snapshot";
 
 export type FieldType =
 	| "text" | "textarea" | "email" | "password" | "number" | "integer" | "date" | "time" | "select" | "combo" | "multi" | "switch"
@@ -480,6 +482,7 @@ export function openForm<T>(spec: FormSpec<T>): Promise<T | null> {
 	return new Promise<T | null>((resolve) => {
 		let done = false;
 		let cancelRef: Button | null = null;
+		let guard: DiscardGuard | null = null;
 		const submit = new Button({
 			text: spec.submitText ?? "Speichern",
 			type: spec.danger ? "Reject" : "Emphasized",
@@ -512,6 +515,7 @@ export function openForm<T>(spec: FormSpec<T>): Promise<T | null> {
 							// Bereits gespeichert: „Abbrechen“ würde nichts mehr verwerfen.
 							if (messages.length > 0 && saved) {
 								cancelRef?.setText("Schließen");
+								guard?.saved();
 							}
 						},
 					});
@@ -542,9 +546,11 @@ export function openForm<T>(spec: FormSpec<T>): Promise<T | null> {
 		const left = spec.leftButton?.(dialog);
 		if (left) dialog.addButton(left);
 		if (!spec.readOnly) dialog.addButton(submit);
-		const cancel = new Button({ text: spec.readOnly ? "Schließen" : "Abbrechen", press: () => dialog.close() });
+		const cancel = new Button({ text: spec.readOnly ? "Schließen" : "Abbrechen", press: () => (guard ? guard.cancel() : dialog.close()) });
 		dialog.addButton(cancel);
 		cancelRef = cancel;
+		// Versehentliches Abbrechen oder Escape kostet keine Eingaben mehr.
+		if (!spec.readOnly && !spec.danger) guard = guardDiscard(dialog, () => snapshotOf(bound.map((b) => b.read())));
 		dialog.addStyleClass("sapUiContentPadding");
 		// Strg+Enter speichert, wie in der Telefon-Schnellerfassung.
 		dialog.attachBrowserEvent("keydown", (event: KeyboardEvent) => {

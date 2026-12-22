@@ -40,8 +40,12 @@ public sealed class LoginService(
     TwoFactorService twoFactor,
     IServiceProvider services)
 {
+    /// <summary>Angabe im Protokoll der Anmeldung: Browser oder Gerät war neu.</summary>
+    private const string NewClientDetail = "newClient";
+
     public async Task<LoginResult> LoginAsync(string login, string password, ClientKind clientKind, string? clientName,
-        string? ipAddress, CancellationToken cancellationToken, bool rememberMe = false, string? twoFactorCode = null)
+        string? ipAddress, CancellationToken cancellationToken, bool rememberMe = false, string? twoFactorCode = null,
+        IReadOnlyCollection<Guid>? knownBrowserAccounts = null)
     {
         var settings = options.Value;
         var now = clock.GetUtcNow();
@@ -94,12 +98,45 @@ public sealed class LoginService(
         }
 
         await db.Set<FailedLogin>().Where(f => f.NormalizedLogin == key || f.NormalizedLogin == normalized).ExecuteDeleteAsync(cancellationToken);
+        var newClient = user.LastLoginAt is not null && !user.IsPortalUser
+            && !await IsKnownClientAsync(user.Id, clientKind, clientName, knownBrowserAccounts, cancellationToken);
         user.RecordLogin(now);
         var tokens = await sessions.StartAsync(user, clientKind, clientName, rememberMe, cancellationToken);
         audit.Record(AuditActions.LoginSucceeded, user.Id, "session", tokens.SessionId.ToString(),
-            new Dictionary<string, string?> { ["client"] = clientKind.ToString() });
+            new Dictionary<string, string?> { ["client"] = clientKind.ToString(), [NewClientDetail] = newClient ? "true" : "false" });
         await db.SaveChangesAsync(cancellationToken);
+        if (newClient)
+        {
+            await services.GetRequiredService<INotifier>().NotifyAsync([user.Id], new NotificationRequest(NotificationCategory.System,
+                "Neue Anmeldung", $"{ClientDescription.Of(clientKind, clientName)}. Waren Sie das nicht? Bitte Passwort ändern und fremde Sitzungen beenden.",
+                "/konto/sicherheit", Urgency: NotificationUrgency.High, DedupKey: $"new-login:{tokens.SessionId}",
+                Event: NotificationEvents.NewLogin), cancellationToken);
+        }
+
         return new LoginResult(tokens, user, credential.MustChange, null, null);
+    }
+
+    /// <summary>
+    /// Browser: Eintrag im geschützten Cookie. Apps haben kein Cookie; dort gilt ein Gerät als bekannt, wenn es früher schon eine
+    /// Sitzung mit derselben Bezeichnung gab (iOS und Android brauchen zusätzlich die Freigabe des Geräts).
+    /// </summary>
+    private async Task<bool> IsKnownClientAsync(Guid userId, ClientKind clientKind, string? clientName,
+        IReadOnlyCollection<Guid>? knownBrowserAccounts, CancellationToken cancellationToken)
+    {
+        if (knownBrowserAccounts?.Contains(userId) == true)
+        {
+            return true;
+        }
+
+        // Umstellung: Bei der ersten Anmeldung nach dem Update hat noch kein Browser das Cookie. Einmalig genügt dann eine frühere
+        // Sitzung mit derselben Kennung, sonst bekämen alle beim nächsten Anmelden einen Fehlalarm.
+        if (knownBrowserAccounts is not null
+            && await services.GetRequiredService<IAuditQueries>().HasDetailAsync(AuditActions.LoginSucceeded, userId, NewClientDetail, cancellationToken))
+        {
+            return false;
+        }
+
+        return await db.Set<Session>().AnyAsync(s => s.UserId == userId && s.ClientKind == clientKind && s.ClientName == clientName, cancellationToken);
     }
 
     private async Task RecordFailureAsync(string key, User? user, string? ipAddress, string reason, int failuresForLogin,

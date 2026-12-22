@@ -138,6 +138,7 @@ public static class NotificationEvents
     public const string PeerUpdateFailed = "peer.update_failed";
     public const string Test = "system.test";
     public const string LoginAttack = "security.login_attack";
+    public const string NewLogin = "security.new_login";
     public const string AppUpdateRequested = "app.update_requested";
     public const string SubcontractorFeedback = "subcontractor.feedback";
     public const string CalendarInvitation = "calendar.invitation";
@@ -196,6 +197,7 @@ public static class NotificationEvents
         new(PeerUpdateAvailable, "System", "Zusatzserver aktualisieren", "Ein Backup-Ziel oder Archivserver hat eine ältere Version als dieser Server.", AdminOnly: true),
         new(PeerUpdateSucceeded, "System", "Zusatzserver aktualisiert", "Die Fernaktualisierung eines Backup-Ziels oder Archivservers war erfolgreich.", AdminOnly: true),
         new(PeerUpdateFailed, "System", "Aktualisierung eines Zusatzservers fehlgeschlagen", "Die Fernaktualisierung ist fehlgeschlagen oder wurde zurückgesetzt.", AdminOnly: true, Mandatory: true),
+        new(NewLogin, "System", "Neue Anmeldung", "Ihr Konto wurde in einem Browser oder auf einem Gerät angemeldet, das Sie bisher nicht genutzt haben.", Mandatory: true),
         new(LoginAttack, "System", "Anmeldeangriff erkannt", "Wiederholte fehlerhafte Anmeldungen für ein Konto oder von einer Adresse. Die Anmeldung wurde vorübergehend gesperrt.", AdminOnly: true, Mandatory: true),
     ];
 
