@@ -315,10 +315,10 @@ struct BauakteDetailView: View {
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" || target == "appointment" || target == "planButtons" ? 1500 : 300))
                 // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
                 proxy.scrollTo(target, anchor: .top)
-                guard target == "siteConditions" || target == "media" || target == "roomsRow" || target == "appointment" || target == "planButtons" else { return }
+                guard target == "siteConditions" || target == "media" || target == "contactsSection" || target == "roomsRow" || target == "appointment" || target == "planButtons" else { return }
                 try? await Task.sleep(for: .milliseconds(500))
                 proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3)
-                    : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : .center)
+                    : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : target == "contactsSection" ? .top : .center)
             }
         }
     }

@@ -880,9 +880,9 @@ private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, op
                 valueText(Modifier)
             }
         } else {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.38f))
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.fillMaxWidth(0.38f))
             Spacer(Modifier.width(12.dp))
-            valueText(Modifier.weight(0.62f))
+            valueText(Modifier.weight(1f))
         }
         if (opens) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
     }
