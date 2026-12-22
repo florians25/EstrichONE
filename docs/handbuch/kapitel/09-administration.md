@@ -25,7 +25,9 @@ Verwaltungsseiten (z. B. `/system/sicherung`) funktionieren unverändert.
 Beschreibung und, wo sinnvoll, dem Zustand (z. B. Sicherung „aktuell“, Archiv „verbunden“, Helpdesk „2 neu“). Das
 Suchfeld findet Bereiche auch über Stichwörter: „Logo“ führt zu den Systemeinstellungen, „Push“ zu den
 Pushnachrichten, „Passwort“ zu den Benutzern. Mit <kbd>Enter</kbd> öffnet sich der Bereich, wenn genau einer passt.
-Auch die Suche oben in der Kopfzeile schlägt passende Verwaltungsbereiche vor.
+Auch die Suche oben in der Kopfzeile schlägt passende Verwaltungsbereiche vor. Steht bei **Benutzer** „Sicherheit
+prüfen“, nennt die Benutzerverwaltung oben die Konten mit Verwaltungsrechten ohne Zwei-Faktor-Anmeldung und Konten, die
+seit über 180 Tagen nicht angemeldet waren.
 
 ![Verwaltung](bilder/verwaltung.png "Verwaltungsübersicht mit Suche, Gruppen und Zustand je Bereich")
 

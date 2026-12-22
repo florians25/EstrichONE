@@ -46,6 +46,8 @@ Archiv, Sync, Peer-/Backup-/Hosting-Endpunkte); Abhängigkeiten mit `dotnet list
 | libvips lud jedes bekannte Format (SVG, PDF, TIFF, Matlab, FITS …) – große Angriffsfläche, Firmenlogo nahm alles an | mittel | Nur JPEG-, PNG-, WebP- und HEIF-Lader freigeschaltet (`ImageSafety`, `Operation.Block`); Logo nur PNG/JPEG/WebP nach Magic Bytes | `HardeningTests` |
 | Gespeichertes XSS: Quellenangabe der Karte (Einstellungen) wurde als HTML in Leaflet eingesetzt | mittel (nur mit `settings.manage`) | Nur Text und `<a href="https://…">…</a>`, alles andere maskiert (idempotent) | `HardeningTests.MapAttribution_*` |
 | Archiv: Einreihen einer fremden Datei (`POST /archive/files/{id}`) vor der Sichtbarkeitsprüfung; `GET` verriet, ob eine fremde Datei archiviert ist | niedrig | Sichtbarkeit der Datei zuerst prüfen (404) | `EndpointAccessTests.SiteWorker_WithForeignIds_*` |
+| Anmeldung mit einem erbeuteten Passwort blieb für die Person unbemerkt | mittel | Pflicht-Benachrichtigung „Neue Anmeldung“ bei unbekanntem Browser oder Gerät. Bekannte Browser stehen je Konto in einem verschlüsselten `HttpOnly`-Cookie (Data Protection, höchstens 10 Konten, 390 Tage, bleibt nach dem Abmelden); Apps werden an Art und Gerätename einer früheren Sitzung erkannt. Audit-Angabe `newClient` je Anmeldung | `NewLoginNoticeTests`, E2E `54-sicher-einfach.spec.ts` |
+| Kalender-Import: interne IPv4-Ziele ließen sich als NAT64- oder 6to4-Adresse schreiben | niedrig | `64:ff9b::/96` und `2002::/16` werden nach der enthaltenen IPv4-Adresse beurteilt | `CalendarImportFeedTests` |
 | Keine Übersicht der eigenen Anmeldungen, kein „überall abmelden“ | mittel | Konto → *Anmeldung und Sicherheit*: aktive Sitzungen (Browser/App, seit, zuletzt aktiv), einzeln oder „überall sonst abmelden“ (wirkt sofort, auch für Apps) | `SessionManagementTests`, E2E |
 | Öffentlicher Abnahme-Link (Token im Pfad) stand im Request-Log | niedrig | Pfad im Log maskiert (`/public/acceptances/***`) | `HardeningTests.RequestLog_*` |
 | Hosting-Schnittstelle `PUT /system/notices` ohne Rate-Limit | niedrig | Rate-Limit wie Anmeldung | – |
@@ -83,7 +85,9 @@ alle Texte maskiert.
    `ESTRICHONE_TRUSTED_PROXIES="private_ranges 203.0.113.5"` eintragen (Installer: `-e ESTRICHONE_TRUSTED_PROXIES=203.0.113.5`)
    und `docker compose up -d`. Compose gibt dieselbe Liste an Caddy und an die API (`EstrichOne__TrustedProxies`);
    private Netze sind für die API immer vertrauenswürdig. Prüfung: `docker compose config` (CI, backend.yml).
-6. `security.txt` nennt die Meldestelle des Projekts; eigene Kontaktdaten können Betreiber über den Reverse Proxy ergänzen.
+6. *Verwaltung › Benutzer* nennt Konten mit Verwaltungsrechten ohne Zwei-Faktor-Anmeldung und lange unbenutzte Konten:
+   einrichten lassen bzw. deaktivieren.
+7. `security.txt` nennt die Meldestelle des Projekts; eigene Kontaktdaten können Betreiber über den Reverse Proxy ergänzen.
 
 ### iOS/Android/Windows-App und Zwei-Faktor-Anmeldung (für das jeweilige App-Paket)
 

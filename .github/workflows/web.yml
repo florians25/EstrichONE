@@ -36,8 +36,6 @@ jobs:
           path: ~/.ui5
           key: ui5-${{ hashFiles('web/ui5.yaml') }}
       - run: npm ci
-      - name: Bekannte Schwachstellen (npm audit – Laufzeit ab „moderate“, Build-Werkzeuge ab „high“)
-        run: npm run audit
       - name: Typprüfung (TypeScript, OpenUI5-Typen)
         run: npm run lint
       - name: Unit-Tests (Vitest)
@@ -50,6 +48,9 @@ jobs:
           for theme in sap_horizon sap_horizon_dark sap_horizon_hcb sap_horizon_hcw sap_fiori_3 sap_fiori_3_dark sap_fiori_3_hcb sap_fiori_3_hcw; do
             test -f dist/ui-*/resources/sap/m/themes/$theme/library.css || { echo "Theme $theme fehlt"; exit 1; }
           done
+      # Zuletzt, damit eine neue Meldung zu einem Build-Werkzeug nicht Typprüfung, Tests und Build verdeckt.
+      - name: Bekannte Schwachstellen (npm audit – Laufzeit ab „moderate“, Build-Werkzeuge ab „high“)
+        run: npm run audit
 
   e2e:
     name: Ende zu Ende (Playwright gegen Web-Image und echte API)

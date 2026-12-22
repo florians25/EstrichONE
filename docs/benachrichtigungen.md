@@ -72,6 +72,7 @@ keine Emojis, keine vertraulichen Inhalte (Notiztexte, Kommentare, Krankmeldunge
 | `storage.*` | Speicherplatz knapp / Dateien ausgelagert / Storage nicht erreichbar / Ausgelagerte Originale fehlen | freier Platz bzw. Anzahl der Originale |
 | `peer.*` | Aktualisierung für Zusatzserver verfügbar / Zusatzserver aktualisiert / Aktualisierung zurückgerollt / Aktualisierung fehlgeschlagen | Name · Version |
 | `security.login_attack` | Anmeldeangriff erkannt | Konto, Anzahl der Fehlversuche, Zeitraum, Adresse |
+| `security.new_login` | Neue Anmeldung (an die Person selbst, nicht abbestellbar) | Browser und System bzw. App |
 
 ### Abbestellen (je Benutzer)
 | Methode | Pfad | Zweck |

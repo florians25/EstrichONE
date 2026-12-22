@@ -98,7 +98,10 @@ fun SimpleViewOffer() {
     }
 }
 
-/** Der laufende bzw. nächste Einsatz: alles in ganzen Sätzen, darunter je Aufgabe ein großer Knopf. */
+/**
+ * Der laufende bzw. nächste Einsatz in ganzen Sätzen: zuerst Zeit, Ort und Arbeit mit den Knöpfen für den Weg, dann
+ * „Noch zu tun“ mit den Knöpfen für die Arbeit auf der Baustelle.
+ */
 @Composable
 fun SimpleJobCard(job: PlannedJob, session: Session) {
     val nav = LocalNav.current
@@ -120,8 +123,6 @@ fun SimpleJobCard(job: PlannedJob, session: Session) {
         Text(job.activity, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
         SimpleDay.colleaguesText(facts.colleagues)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp)) }
         job.warnings.forEach { Note("Achtung", it, tones.warning) }
-        openTasks?.takeIf { it.isNotBlank() }?.let { Note("Noch zu tun", it.trim(), tones.warning) }
-        job.notes?.takeIf { it.isNotBlank() }?.let { Note("Hinweis vom Büro", it.trim(), tones.textSecondary) }
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             job.bauakteAddress?.let { address ->
                 BigButton(Icons.Filled.Directions, "Zur Baustelle fahren", "simpleRoute", primary = true) {
@@ -133,6 +134,16 @@ fun SimpleJobCard(job: PlannedJob, session: Session) {
                     Links.call(context, number)
                 }
             }
+            BigButton(if (reader.speaking) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+                if (reader.speaking) "Vorlesen beenden" else "Vorlesen", "simpleRead") { reader.toggle(SimpleDay.spokenText(facts)) }
+        }
+        if (reader.unavailable) {
+            Text("Auf diesem Gerät ist keine deutsche Sprachausgabe eingerichtet.", style = MaterialTheme.typography.bodyMedium, color = tones.warning,
+                modifier = Modifier.padding(top = 8.dp))
+        }
+        openTasks?.takeIf { it.isNotBlank() }?.let { Note("Noch zu tun", it.trim(), tones.warning) }
+        job.notes?.takeIf { it.isNotBlank() }?.let { Note("Hinweis vom Büro", it.trim(), tones.textSecondary) }
+        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (StartTile.Photo in allowed) {
                 BigButton(Icons.Filled.PhotoCamera, "Foto machen", "simplePhoto") { nav.captureIn(job.bauakteId, SiteTask.Photo) }
             }
@@ -143,12 +154,6 @@ fun SimpleJobCard(job: PlannedJob, session: Session) {
                 BigButton(SiteTask.Material.icon, "Material anfordern", "simpleMaterial") { nav.captureIn(job.bauakteId, SiteTask.Material) }
             }
             BigButton(Icons.Outlined.Folder, "Alles zur Baustelle ansehen", "simpleOpen") { nav.open(NotificationRoute.Bauakte(job.bauakteId)) }
-            BigButton(if (reader.speaking) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp,
-                if (reader.speaking) "Vorlesen beenden" else "Vorlesen", "simpleRead") { reader.toggle(SimpleDay.spokenText(facts)) }
-        }
-        if (reader.unavailable) {
-            Text("Auf diesem Gerät ist keine deutsche Sprachausgabe eingerichtet.", style = MaterialTheme.typography.bodyMedium, color = tones.warning,
-                modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

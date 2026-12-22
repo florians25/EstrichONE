@@ -33,6 +33,8 @@ struct HomeView: View {
     @State private var canPlan = false
     /// „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf eine Baustelle planen.
     @State private var quickStaffing = false
+    /// „Vorlesen“ in der Einfachen Ansicht; endet beim Verlassen der Seite, nicht beim Blättern.
+    @State private var reader = ReadAloud()
     /// Tagesplan für „Disposition heute“ (nur Planer).
     @State private var todayPlan: DayPlan?
     @State private var todayPlanLoaded = false
@@ -233,12 +235,17 @@ struct HomeView: View {
             }
             .listStyle(.insetGrouped)
             .task(id: loaded) {
-                // Screenshot-Modus: „heute-unten“ zeigt den unteren Teil.
-                guard loaded, shotScene == "heute-unten" || shotScene == "heute-einfach-unten" else { return }
+                // Screenshot-Modus: „…-unten“ zeigt den unteren Teil, „heute-einfach-mitte“ die Knöpfe für die Arbeit.
+                guard loaded, let shotScene else { return }
                 try? await Task.sleep(for: .milliseconds(300))
-                proxy.scrollTo("bottom", anchor: .bottom)
+                switch shotScene {
+                case "heute-unten", "heute-einfach-unten": proxy.scrollTo("bottom", anchor: .bottom)
+                case "heute-einfach-mitte": proxy.scrollTo("simple-work", anchor: .top)
+                default: break
+                }
             }
         }
+        .onDisappear { reader.stop() }
         .navigationTitle("Heute")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -317,8 +324,8 @@ struct HomeView: View {
         let focus = focusJob(in: list)
         if let focus {
             Section("Meine Baustelle heute") {
-                SimpleJobCard(job: focus, canCapture: bauakten[focus.bauakteId] != nil, allowed: allowed,
-                              openTasks: DiaryJournal.clean(openTasks[focus.bauakteId]?.journal.openTasks)) { perform($0, for: focus) }
+                SimpleJobRows(job: focus, canCapture: bauakten[focus.bauakteId] != nil, allowed: allowed,
+                              openTasks: DiaryJournal.clean(openTasks[focus.bauakteId]?.journal.openTasks), reader: reader) { perform($0, for: focus) }
             }
             if list.count > 1 {
                 Section("Weitere Einsätze heute") {
@@ -500,7 +507,7 @@ struct HomeView: View {
     /// Planer: Disposition des Tages als eine Zeile („3 Kolonnen, freigegeben“); Tippen öffnet die Tagesansicht.
     @ViewBuilder
     private var dispatchRow: some View {
-        if modules.isOn(AppModules.planning), canPlan {
+        if modules.isOn(AppModules.planning), canPlan, !simple {
             NavigationLink(value: HomeRoute.dispatch) {
                 HStack(spacing: Space.m) {
                     if !typeSize.isAccessibilitySize {

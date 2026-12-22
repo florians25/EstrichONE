@@ -192,7 +192,7 @@ fun HomeScreen() {
             if (tablet && !simple) item(key = "start") { StartTiles() }
             item(key = "notices") { NoticeSummary(session) }
             if (offersSimple) item(key = "simple-offer") { SimpleViewOffer() }
-            if (planner) item(key = "dispatch") { DispatchTodayRow(status.outcome) }
+            if (planner && !simple) item(key = "dispatch") { DispatchTodayRow(status.outcome) }
             if (planning) {
                 when {
                     plan == null -> item(key = "loading") { SkeletonRows(3) }

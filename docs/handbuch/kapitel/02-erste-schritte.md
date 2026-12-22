@@ -55,6 +55,12 @@ Anmeldezeit und letzter Aktivität. Unbekannte Anmeldungen beenden Sie mit **Abm
 > Haben Sie keinen Code mehr, setzt die Administration die Zwei-Faktor-Anmeldung in der Benutzerverwaltung zurück
 > (**Zwei-Faktor-Anmeldung zurücksetzen (Handy verloren)**, Abschnitt 9.1).
 
+### Hinweis bei einer neuen Anmeldung
+
+Meldet sich jemand mit Ihrem Konto in einem Browser oder auf einem Gerät an, das EstrichONE noch nicht kennt, erhalten Sie die
+Benachrichtigung **Neue Anmeldung** mit Browser bzw. App. Waren Sie das selbst, ist nichts zu tun. Andernfalls öffnen Sie
+**Anmeldung und Sicherheit**, beenden die fremde Sitzung und ändern Ihr Passwort.
+
 ## Die Oberfläche im Überblick
 
 ![Startseite mit Bedienelementen](bilder/start.png "Die Startseite „Übersicht“ mit Kopfzeile, Seitennavigation und Cards")
@@ -74,6 +80,9 @@ Unten zeigt die **Statuszeile**, mit welchem Server Sie verbunden sind, dessen V
 Bricht die Verbindung ab, steht dort „Keine Verbindung zum Server“; EstrichONE versucht es selbstständig erneut.
 
 ### Suche
+
+Ein Klick in das leere Suchfeld zeigt die zuletzt geöffneten Bauakten. Die Liste gilt nur für Sie in diesem Browser und
+wird beim Abmelden gelöscht.
 
 Tippen Sie zwei oder mehr Zeichen in das Suchfeld. Die Vorschläge zeigen Bauakten mit Nummer und Ort, Kunden und
 Dokumente mit zugehöriger Bauakte. Ein Klick öffnet den Treffer; <kbd>Enter</kbd> zeigt alle Treffer in der

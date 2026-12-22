@@ -30,6 +30,7 @@
 | „Für die Planung fehlt Ihnen die Berechtigung.“ | Disponieren dürfen nur Personen mit dem Recht zur Planung; die Rollen vergibt die Administration. |
 | Der Chat fehlt. | Das Modul Chat ist in Ihrem Betrieb nicht eingeschaltet. |
 | Keine Pushnachrichten. | **Mehr** → **Benachrichtigungen** → **Aktivieren**; in der Einstellungen-App → **EstrichONE** → **Mitteilungen** prüfen. Ihr Betrieb muss Apple Push eingerichtet haben. Unter **Benachrichtigungsarten** darf die Art nicht auf **Nur Postfach** stehen. |
+| Die Schrift ist zu klein oder es ist zu viel auf dem Bildschirm. | **Mehr** → **Einfache Ansicht** einschalten (Kapitel 3). |
 | Das Diktat funktioniert nicht. | Mikrofon und Spracherkennung in der Einstellungen-App → **EstrichONE** erlauben. Deutsch muss als Sprache für das Diktat verfügbar sein. |
 | Die App startet nicht mehr richtig. | Einstellungen-App → **EstrichONE** → **Beim nächsten Start zurücksetzen**, dann die App öffnen und neu einrichten. |
 

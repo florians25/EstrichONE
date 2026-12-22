@@ -12,6 +12,7 @@ Der Tab **Mehr** bündelt alles rund um Ihr Konto und das Gerät.
 | Kopf | Ihr Name und Anmeldename, **Synchronisation** mit Stand (Kapitel 8) |
 | **Benachrichtigungen**, **Microsoft Teams** | Postfach mit Zahl neuer Einträge, Push an/aus; mit Teams-Anbindung **Microsoft Teams** und die Teams-Chats Ihrer Kolonnen (Kapitel 7). Der Chat hat einen eigenen Tab. |
 | **Service** | **Urlaub und Abwesenheit**, **Stundenzettel** und **Tankbelege** (unten), **IT-Service/Helpdesk** und **Problem melden** (Kapitel 6 und 7) |
+| **Einfache Ansicht** | größere Schrift und auf Heute nur das Wichtigste mit großen Knöpfen (Kapitel 3) |
 | Sperre und Gerät | auf persönlichen Geräten **Sperre und Face ID** (Kapitel 2); **Gerät, Server und App**: Gerätename, Nutzung (**Persönliches Gerät** oder **Poolgerät**), Status der Freigabe, **Speicher**, Server, **App-Update**, **Konto löschen beantragen**, **App zurücksetzen** und App-Version |
 | unten | **Sperren** bzw. **Benutzer wechseln** und **Abmelden** |
 

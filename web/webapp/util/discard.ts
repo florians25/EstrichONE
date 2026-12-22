@@ -34,7 +34,7 @@ export function guardDiscard(dialog: Dialog, snapshot: () => string): DiscardGua
 			}
 			asking = true;
 			MessageBox.warning("Ihre Eingaben sind noch nicht gespeichert. Trotzdem schließen?", {
-				title: "Eingaben verwerfen", actions: ["Verwerfen", "Weiter bearbeiten"], emphasizedAction: "Weiter bearbeiten",
+				title: "Eingaben verwerfen", actions: ["Verwerfen", "Weiter bearbeiten"], emphasizedAction: "Weiter bearbeiten", initialFocus: "Weiter bearbeiten",
 				onClose: (action: string) => {
 					asking = false;
 					if (action === "Verwerfen") dialog.close();

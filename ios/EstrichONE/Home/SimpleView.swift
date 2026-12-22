@@ -159,23 +159,33 @@ struct SimpleViewOffer: View {
     }
 }
 
-/// Der laufende bzw. nächste Einsatz: alles in ganzen Sätzen, darunter je Aufgabe ein großer Knopf.
-struct SimpleJobCard: View {
+/// Der laufende bzw. nächste Einsatz in ganzen Sätzen, als zwei Listenzeilen: zuerst Zeit, Ort und Arbeit mit den Knöpfen für
+/// den Weg (ohne Blättern sichtbar), dann „Noch zu tun“ mit den Knöpfen für die Arbeit auf der Baustelle.
+struct SimpleJobRows: View {
     let job: TodayJob
     /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
     var canCapture = true
     /// Kacheln mit Recht und Modul: bestimmt, ob Foto, Tagesbericht und Material erscheinen.
     let allowed: [StartTile]
     var openTasks: String?
+    let reader: ReadAloud
     let perform: (TodayJobAction) -> Void
-    @State private var reader = ReadAloud()
 
     private var facts: SimpleDay.Job {
         SimpleDay.Job(title: job.title, start: job.startText, end: job.endText, address: job.address, activity: job.activity,
                       colleagues: job.colleagues, openTasks: openTasks, notes: job.notes, warnings: job.warnings)
     }
 
+    @ViewBuilder
     var body: some View {
+        way
+            .listRowSeparator(.hidden)
+        work
+            .listRowSeparator(.hidden)
+            .id("simple-work")
+    }
+
+    private var way: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(SimpleDay.timeText(start: job.startText, end: job.endText))
                 .font(.headline)
@@ -187,44 +197,49 @@ struct SimpleJobCard: View {
             Text(job.activity)
             if let colleagues = SimpleDay.colleaguesText(job.colleagues) { Text(colleagues) }
             ForEach(job.warnings, id: \.self) { note("Achtung", text: $0, tint: Theme.warning) }
-            if let openTasks { note("Noch zu tun", text: openTasks, tint: Theme.warning) }
-            if let notes = job.notes?.compactText { note("Hinweis vom Büro", text: notes, tint: Theme.textSecondary) }
-            buttons
-                .padding(.top, Space.s)
+            VStack(spacing: Space.s) {
+                if job.route != nil {
+                    BigButton(title: "Zur Baustelle fahren", symbol: "arrow.triangle.turn.up.right.diamond.fill", prominent: true) { perform(.route) }
+                        .accessibilityIdentifier("simpleRoute")
+                }
+                if job.phone != nil {
+                    BigButton(title: job.contactName.map { "\($0) anrufen" } ?? "Baustelle anrufen", symbol: "phone.fill") { perform(.call) }
+                        .accessibilityIdentifier("simpleCall")
+                }
+                BigButton(title: reader.isSpeaking ? "Vorlesen beenden" : "Vorlesen",
+                          symbol: reader.isSpeaking ? "stop.fill" : "speaker.wave.2.fill") { reader.toggle(SimpleDay.spokenText(facts)) }
+                    .accessibilityIdentifier("simpleRead")
+            }
+            .padding(.top, Space.xs)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, Space.s)
-        .onDisappear { reader.stop() }
+        .padding(.top, Space.xs)
     }
 
-    private var buttons: some View {
-        VStack(spacing: Space.s) {
-            if job.route != nil {
-                BigButton(title: "Zur Baustelle fahren", symbol: "arrow.triangle.turn.up.right.diamond.fill", prominent: true) { perform(.route) }
-                    .accessibilityIdentifier("simpleRoute")
+    private var work: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if let openTasks { note("Noch zu tun", text: openTasks, tint: Theme.warning) }
+            if let notes = job.notes?.compactText { note("Hinweis vom Büro", text: notes, tint: Theme.textSecondary) }
+            VStack(spacing: Space.s) {
+                if canCapture, allowed.contains(.photo) {
+                    BigButton(title: "Foto machen", symbol: "camera.fill") { perform(.photo) }
+                        .accessibilityIdentifier("simplePhoto")
+                }
+                if canCapture, allowed.contains(.diary) {
+                    BigButton(title: "Tagesbericht schreiben", symbol: "book.fill") { perform(.diary) }
+                        .accessibilityIdentifier("simpleDiary")
+                }
+                if canCapture, allowed.contains(.material) {
+                    BigButton(title: "Material anfordern", symbol: "shippingbox.fill") { perform(.material) }
+                        .accessibilityIdentifier("simpleMaterial")
+                }
+                BigButton(title: "Alles zur Baustelle ansehen", symbol: "folder.fill") { perform(.open) }
+                    .accessibilityIdentifier("simpleOpen")
             }
-            if job.phone != nil {
-                BigButton(title: job.contactName.map { "\($0) anrufen" } ?? "Baustelle anrufen", symbol: "phone.fill") { perform(.call) }
-                    .accessibilityIdentifier("simpleCall")
-            }
-            if canCapture, allowed.contains(.photo) {
-                BigButton(title: "Foto machen", symbol: "camera.fill") { perform(.photo) }
-                    .accessibilityIdentifier("simplePhoto")
-            }
-            if canCapture, allowed.contains(.diary) {
-                BigButton(title: "Tagesbericht schreiben", symbol: "book.fill") { perform(.diary) }
-                    .accessibilityIdentifier("simpleDiary")
-            }
-            if canCapture, allowed.contains(.material) {
-                BigButton(title: "Material anfordern", symbol: "shippingbox.fill") { perform(.material) }
-                    .accessibilityIdentifier("simpleMaterial")
-            }
-            BigButton(title: "Alles zur Baustelle ansehen", symbol: "folder.fill") { perform(.open) }
-                .accessibilityIdentifier("simpleOpen")
-            BigButton(title: reader.isSpeaking ? "Vorlesen beenden" : "Vorlesen",
-                      symbol: reader.isSpeaking ? "stop.fill" : "speaker.wave.2.fill") { reader.toggle(SimpleDay.spokenText(facts)) }
-                .accessibilityIdentifier("simpleRead")
+            .padding(.top, Space.xs)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, Space.xs)
     }
 
     private func note(_ title: String, text: String, tint: Color) -> some View {
