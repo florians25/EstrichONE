@@ -3,7 +3,17 @@ package de.estrichone.core
 import kotlinx.serialization.json.JsonObject
 
 /** Eine Baustellenbedingung zum Lesen, z. B. „Wasser vor Ort“: „Ja, Außenhahn an der Garage“. */
-data class SiteCondition(val key: String, val label: String, val value: String)
+data class SiteCondition(
+    val key: String,
+    val label: String,
+    val value: String,
+    /** Kernaussage („Ja“, „Nein“, „Sattelzug möglich“); bei reinem Freitext `null`. */
+    val status: String? = null,
+    /** Zusatz zur Kernaussage (Ort, Hinweis zur Anlieferung) für eine eigene Zeile. */
+    val note: String? = null,
+    /** Vorhanden bzw. möglich, nicht vorhanden oder ohne Ja/Nein-Angabe (`null`). */
+    val available: Boolean? = null,
+)
 
 /**
  * Baustellenbedingungen der Bauakte (`project`) als lesbare Zeilen, überall gleich wie auf dem Server (SiteConditions.cs), im Web und
@@ -28,16 +38,18 @@ object SiteConditionLines {
         }
 
         val result = mutableListOf<SiteCondition>()
-        fun add(key: String, label: String, value: String?) {
-            text(value)?.let { result += SiteCondition(key, label, it) }
+        fun add(key: String, label: String, value: String?, status: String? = null, note: String? = null, available: Boolean? = null) {
+            text(value)?.let { result += SiteCondition(key, label, it, status, if (status == null) null else text(note), available) }
         }
+        fun addSupply(key: String, label: String, value: String?, onSite: Boolean?, location: String?) =
+            add(key, label, value, onSite?.let { if (it) "Ja" else "Nein" }, if (onSite == true) location else null, onSite)
         add("buildingAccess", "Zugang zum Gebäude", project.str("buildingAccess"))
         val trailer = when (project.bool("semiTrailerAccess")) {
             true -> "Sattelzug möglich"
             false -> "Kein Sattelzug"
             null -> null
         }
-        add("delivery", "Anlieferung", join(trailer, project.str("semiTrailerNote")))
+        add("delivery", "Anlieferung", join(trailer, project.str("semiTrailerNote")), trailer, project.str("semiTrailerNote"), project.bool("semiTrailerAccess"))
         val photos = project.strings("mixingSitePhotoIds").size
         add("mixingSite", "Mischplatz", text(project.str("mixingSite")) ?: when (photos) {
             0 -> null
@@ -50,8 +62,8 @@ object SiteConditionLines {
             lists?.label("residualSand", key)?.takeIf { it != key } ?: residualSandDefaults[key] ?: key
         }
         val any = result.isNotEmpty() || water != null || power != null || sand != null
-        add("water", "Wasser vor Ort", water ?: if (any) NOT_RECORDED else null)
-        add("power", "Strom vor Ort", power ?: if (any) NOT_RECORDED else null)
+        addSupply("water", "Wasser vor Ort", water ?: if (any) NOT_RECORDED else null, project.bool("waterOnSite"), project.str("waterOnSiteLocation"))
+        addSupply("power", "Strom vor Ort", power ?: if (any) NOT_RECORDED else null, project.bool("powerOnSite"), project.str("powerOnSiteLocation"))
         add("residualSand", "Restsand", sand)
         return result
     }

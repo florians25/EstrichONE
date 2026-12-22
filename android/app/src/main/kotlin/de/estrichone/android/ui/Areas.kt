@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
@@ -855,9 +856,9 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
 }
 
 /**
- * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als ruhige Karte: je Zeile
- * die Bezeichnung klein über dem Wert, damit auch längere Angaben in ganzen Zeilen gut lesbar bleiben; „Nicht erfasst“ zurückhaltend
- * ([de.estrichone.core.OnSiteBoard.conditionPoints]). Gleich wie `SiteConditionRow` auf iOS.
+ * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als kompakte Karte: Symbol
+ * links, Bezeichnung klein über dem Wert, Wasser und Strom nebeneinander; „Nicht erfasst“ zurückhaltend
+ * ([de.estrichone.core.OnSiteBoard.conditionRows]). Gleich wie `SiteConditionRow` auf iOS.
  */
 @Composable
 internal fun SiteConditionRows(
@@ -868,8 +869,6 @@ internal fun SiteConditionRows(
     footer: @Composable () -> Unit = {},
 ) {
     if (points.isEmpty() && !showsFooter) return
-    val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
-        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
     SectionCard(modifier.testTag("siteConditionRows")) {
         if (title != null) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
@@ -879,27 +878,55 @@ internal fun SiteConditionRows(
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
             }
         }
-        points.forEachIndexed { index, point ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
-            val value = remember(point, linkStyle) {
-                androidx.compose.ui.text.buildAnnotatedString {
-                    de.estrichone.core.FreeText.segments(point.text).forEach { part ->
-                        val target = part.target
-                        if (target == null || point.missing) append(part.text)
-                        else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }
-                    }
-                }
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                .semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}")) {
-                Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
-                Text(value, style = MaterialTheme.typography.bodyMedium,
-                    color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 2.dp))
-            }
+        de.estrichone.core.OnSiteBoard.conditionRows(points).forEachIndexed { index, row ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = 46.dp), color = tones.separator)
+            SiteConditionRow(row, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
         if (showsFooter) {
             if (points.isNotEmpty()) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
             Box(Modifier.padding(16.dp)) { footer() }
+        }
+    }
+}
+
+/** Eine Zeile der Baustellenbedingungen; Wasser und Strom nebeneinander, bei sehr großer Schrift untereinander. */
+@Composable
+internal fun SiteConditionRow(points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>, modifier: Modifier = Modifier) {
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { points.forEach { SiteConditionCell(it, Modifier.fillMaxWidth()) } }
+    } else {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { points.forEach { SiteConditionCell(it, Modifier.weight(1f)) } }
+    }
+}
+
+/** Symbol links, Bezeichnung klein über dem Wert, Zusatz darunter. „Ja“ mit grünem Haken, „Nein“ mit Kreuz in Warnfarbe. */
+@Composable
+private fun SiteConditionCell(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier) {
+    val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+    fun linked(text: String) = androidx.compose.ui.text.buildAnnotatedString {
+        de.estrichone.core.FreeText.segments(text).forEach { part ->
+            val target = part.target
+            if (target == null || point.missing) append(part.text)
+            else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }
+        }
+    }
+    Row(modifier.semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}")) {
+        Icon(valueIcon(point.id), null, tint = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 1.dp).size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                point.available?.let { available ->
+                    Icon(if (available) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null,
+                        tint = if (available) tones.success else tones.warning, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(linked(point.status ?: point.text), style = MaterialTheme.typography.bodyMedium,
+                    color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
+            }
+            point.note?.let { Text(linked(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
         }
     }
 }

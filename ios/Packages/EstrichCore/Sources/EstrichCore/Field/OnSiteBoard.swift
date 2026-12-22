@@ -178,12 +178,23 @@ public enum OnSiteBoard {
         public let text: String
         /// „Nicht erfasst“: zurückhaltend darstellen.
         public let missing: Bool
+        /// Kernaussage und Zusatz getrennt („Ja“ und „Unter dem Carport“), sonst `nil` (dann gilt `text`).
+        public let status: String?
+        public let note: String?
+        public let available: Bool?
+        /// SF Symbol der Angabe.
+        public let symbol: String?
 
-        public init(id: String, label: String?, text: String, missing: Bool = false) {
+        public init(id: String, label: String?, text: String, missing: Bool = false, status: String? = nil, note: String? = nil,
+                    available: Bool? = nil, symbol: String? = nil) {
             self.id = id
             self.label = label
             self.text = text
             self.missing = missing
+            self.status = status
+            self.note = note
+            self.available = available
+            self.symbol = symbol
         }
     }
 
@@ -202,8 +213,23 @@ public enum OnSiteBoard {
     public static func conditionPoints(lines: [SiteCondition], siteNotes: String? = nil) -> [ConditionPoint] {
         let notes = Set(siteNotePoints(siteNotes).map { $0.text.lowercased() })
         return lines.filter { !notes.contains($0.value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }.map { line in
-            ConditionPoint(id: line.key.rawValue, label: line.label, text: line.value, missing: line.value == SiteConditions.notRecorded)
+            ConditionPoint(id: line.key.rawValue, label: line.label, text: line.value, missing: line.value == SiteConditions.notRecorded,
+                           status: line.status, note: line.note, available: line.available, symbol: line.symbol)
         }
+    }
+
+    /// Zeilen der Karte: Wasser und Strom stehen nebeneinander, alles andere über die ganze Breite.
+    public static func conditionRows(_ points: [ConditionPoint]) -> [[ConditionPoint]] {
+        let pair = [SiteCondition.Key.water.rawValue, SiteCondition.Key.power.rawValue]
+        var rows: [[ConditionPoint]] = []
+        for point in points {
+            if point.id == pair[1], let last = rows.last, last.count == 1, last[0].id == pair[0] {
+                rows[rows.count - 1].append(point)
+            } else {
+                rows.append([point])
+            }
+        }
+        return rows
     }
 
     // MARK: Zusätzlich erfasst

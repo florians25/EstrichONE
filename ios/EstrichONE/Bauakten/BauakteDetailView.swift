@@ -786,7 +786,7 @@ struct BauakteDetailView: View {
     }
 
     /// Baustellenbedingungen als ruhige Karte unter „Hinweise und Zugang“: Zugang zum Gebäude, Anlieferung, Mischplatz (mit
-    /// Fotos), Wasser, Strom, Restsand; je Zeile die Bezeichnung klein über dem Wert. Ohne Angaben entfällt der Abschnitt (erfassen über
+    /// Fotos), Wasser und Strom nebeneinander, Restsand; je Angabe Symbol und Bezeichnung klein über dem Wert. Ohne Angaben entfällt der Abschnitt (erfassen über
     /// „Weitere Aktionen“). „Bearbeiten“ öffnet nur die Baustellenbedingungen.
     @ViewBuilder
     private func conditions(_ content: BauakteContent) -> some View {
@@ -796,12 +796,12 @@ struct BauakteDetailView: View {
         let hasNotes = !OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess).isEmpty
         if !points.isEmpty || !mixing.isEmpty {
             Section {
-                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    // Bezeichnung klein über dem Wert: längere Angaben bleiben in ganzen Zeilen gut lesbar.
-                    SiteConditionRow(point: point)
+                ForEach(Array(OnSiteBoard.conditionRows(points).enumerated()), id: \.element.first?.id) { index, row in
+                    // Symbol links, Bezeichnung klein über dem Wert; Wasser und Strom nebeneinander.
+                    SiteConditionRow(points: row)
                         .padding(.vertical, 2)
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
-                        .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
+                        .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(row.first?.id ?? "")")
                 }
                 if !mixing.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {

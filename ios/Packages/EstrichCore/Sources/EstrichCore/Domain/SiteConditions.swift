@@ -9,6 +9,12 @@ public struct SiteCondition: Equatable, Sendable, Identifiable {
     public let key: Key
     public let label: String
     public let value: String
+    /// Kernaussage („Ja“, „Nein“, „Sattelzug möglich“); bei reinem Freitext `nil`.
+    public let status: String?
+    /// Zusatz zur Kernaussage (Ort, Hinweis zur Anlieferung), damit er in einer eigenen Zeile stehen kann.
+    public let note: String?
+    /// Vorhanden bzw. möglich (`true`), nicht vorhanden (`false`), ohne Ja/Nein-Angabe `nil`.
+    public let available: Bool?
     public var id: String { key.rawValue }
 
     /// SF Symbol für Listen (Bauakte, Heute).
@@ -23,10 +29,13 @@ public struct SiteCondition: Equatable, Sendable, Identifiable {
         }
     }
 
-    public init(key: Key, label: String, value: String) {
+    public init(key: Key, label: String, value: String, status: String? = nil, note: String? = nil, available: Bool? = nil) {
         self.key = key
         self.label = label
         self.value = value
+        self.status = status
+        self.note = note
+        self.available = available
     }
 }
 
@@ -64,8 +73,12 @@ public enum SiteConditions {
         }
 
         var result: [SiteCondition] = []
-        func add(_ key: SiteCondition.Key, _ label: String, _ value: String?) {
-            if let value = text(value) { result.append(SiteCondition(key: key, label: label, value: value)) }
+        func add(_ key: SiteCondition.Key, _ label: String, _ value: String?, status: String? = nil, note: String? = nil, available: Bool? = nil) {
+            guard let value = text(value) else { return }
+            result.append(SiteCondition(key: key, label: label, value: value, status: status, note: status == nil ? nil : text(note), available: available))
+        }
+        func addSupply(_ key: SiteCondition.Key, _ label: String, _ value: String?, _ onSite: Bool?, _ location: String?) {
+            add(key, label, value, status: onSite.map { $0 ? "Ja" : "Nein" }, note: onSite == true ? location : nil, available: onSite)
         }
         add(.buildingAccess, "Zugang zum Gebäude", project.buildingAccess)
         let trailer: String? = switch project.semiTrailerAccess {
@@ -73,15 +86,16 @@ public enum SiteConditions {
         case false?: "Kein Sattelzug"
         case nil: nil
         }
-        add(.delivery, "Anlieferung", join(trailer, project.semiTrailerNote))
+        add(.delivery, "Anlieferung", join(trailer, project.semiTrailerNote), status: trailer, note: project.semiTrailerNote,
+            available: project.semiTrailerAccess)
         let photos = project.mixingSitePhotoIds.count
         add(.mixingSite, "Mischplatz", text(project.mixingSite) ?? (photos == 0 ? nil : photos == 1 ? "1 Foto" : "\(photos) Fotos"))
         let water = supply(project.waterOnSite, project.waterOnSiteLocation)
         let power = supply(project.powerOnSite, project.powerOnSiteLocation)
         let sand = text(project.residualSand).map { key in lists?.label("residualSand", key) ?? residualSandDefaults[key] ?? key }
         let any = !result.isEmpty || water != nil || power != nil || sand != nil
-        add(.water, "Wasser vor Ort", water ?? (any ? notRecorded : nil))
-        add(.power, "Strom vor Ort", power ?? (any ? notRecorded : nil))
+        addSupply(.water, "Wasser vor Ort", water ?? (any ? notRecorded : nil), project.waterOnSite, project.waterOnSiteLocation)
+        addSupply(.power, "Strom vor Ort", power ?? (any ? notRecorded : nil), project.powerOnSite, project.powerOnSiteLocation)
         add(.residualSand, "Restsand", sand)
         return result
     }

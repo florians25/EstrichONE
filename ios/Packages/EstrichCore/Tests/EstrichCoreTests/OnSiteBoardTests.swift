@@ -92,6 +92,26 @@ struct OnSiteBoardTests {
         #expect(OnSiteBoard.conditionPoints(lines: []).isEmpty)
     }
 
+    @Test("Baustellenbedingungen: Kernaussage und Zusatz getrennt, Wasser und Strom in einer Zeile")
+    func conditionRows() {
+        var project = BauakteProject()
+        project.buildingAccess = "Über den Hof"
+        project.semiTrailerAccess = true
+        project.semiTrailerNote = "Kein 40-Tonner"
+        project.waterOnSite = true
+        project.waterOnSiteLocation = "Unter dem Carport"
+        project.powerOnSite = false
+        project.residualSand = "bigPack"
+        let rows = OnSiteBoard.conditionRows(OnSiteBoard.conditionPoints(lines: SiteConditions.lines(project)))
+        #expect(rows.map { $0.map(\.id) } == [["buildingAccess"], ["delivery"], ["water", "power"], ["residualSand"]])
+        #expect(rows[0][0].status == nil && rows[0][0].text == "Über den Hof")
+        #expect(rows[1][0].status == "Sattelzug möglich" && rows[1][0].note == "Kein 40-Tonner")
+        #expect(rows[2].map(\.status) == ["Ja", "Nein"])
+        #expect(rows[2].map(\.note) == ["Unter dem Carport", nil])
+        #expect(rows[2].map(\.available) == [true, false])
+        #expect(OnSiteBoard.conditionRows([]).isEmpty)
+    }
+
     @Test("Fotos und Videos: neueste zuerst über alle Tage; Zusätzlich erfasst nur heute und ohne Fotos und Videos")
     func captured() {
         var calendar = Calendar(identifier: .gregorian)

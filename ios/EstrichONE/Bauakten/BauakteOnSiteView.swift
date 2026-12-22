@@ -388,9 +388,9 @@ struct BauakteOnSiteView: View {
             // Ruhige Karte: je Zeile die Bezeichnung klein über dem Wert (in der schmalen Spalte gut lesbar), Fotos zum Mischplatz darunter.
             Card(spacing: Space.s) {
                 blockTitle("Baustellenbedingungen", symbol: "list.bullet.rectangle")
-                ForEach(Array(conditionPoints.enumerated()), id: \.element.id) { index, point in
+                ForEach(Array(OnSiteBoard.conditionRows(conditionPoints).enumerated()), id: \.element.first?.id) { index, row in
                     if index > 0 { Divider() }
-                    SiteConditionRow(point: point)
+                    SiteConditionRow(points: row)
                 }
                 if !mixingPhotos.isEmpty {
                     HStack(spacing: Space.s) {

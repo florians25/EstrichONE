@@ -132,7 +132,16 @@ object OnSiteBoard {
      * Punkt im Block „Hinweise und Zugang“ (ohne Bezeichnung) oder Zeile der Baustellenbedingungen mit Bezeichnung
      * („Wasser vor Ort“: „Ja, Außenhahn an der Garage“); [missing] bei „Nicht erfasst“ (zurückhaltend darstellen).
      */
-    data class ConditionPoint(val id: String, val label: String?, val text: String, val missing: Boolean = false)
+    data class ConditionPoint(
+        val id: String,
+        val label: String?,
+        val text: String,
+        val missing: Boolean = false,
+        /** Kernaussage und Zusatz getrennt („Ja“ und „Unter dem Carport“), sonst `null` (dann gilt [text]). */
+        val status: String? = null,
+        val note: String? = null,
+        val available: Boolean? = null,
+    )
 
     /** „Hinweise und Zugang“ als eigener Hinweisblock (Warnfarbe, Punkt für Punkt). Gleiche Punkte nur einmal. */
     fun siteNotePoints(siteNotes: String?): List<ConditionPoint> {
@@ -148,7 +157,17 @@ object OnSiteBoard {
     fun conditionPoints(lines: List<SiteCondition>, siteNotes: String? = null): List<ConditionPoint> {
         val notes = siteNotePoints(siteNotes).map { it.text.lowercase() }.toSet()
         return lines.filter { it.value.trim().lowercase() !in notes }
-            .map { ConditionPoint(it.key, it.label, it.value, it.value == SiteConditionLines.NOT_RECORDED) }
+            .map { ConditionPoint(it.key, it.label, it.value, it.value == SiteConditionLines.NOT_RECORDED, it.status, it.note, it.available) }
+    }
+
+    /** Zeilen der Karte: Wasser und Strom stehen nebeneinander, alles andere über die ganze Breite. */
+    fun conditionRows(points: List<ConditionPoint>): List<List<ConditionPoint>> {
+        val rows = mutableListOf<List<ConditionPoint>>()
+        points.forEach { point ->
+            if (point.id == "power" && rows.lastOrNull()?.singleOrNull()?.id == "water") rows[rows.lastIndex] = rows.last() + point
+            else rows += listOf(point)
+        }
+        return rows
     }
 
     enum class CapturedKind { Photo, Video, Document, Note, Diary }

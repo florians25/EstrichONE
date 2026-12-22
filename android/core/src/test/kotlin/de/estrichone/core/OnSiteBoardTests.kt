@@ -107,6 +107,22 @@ class OnSiteBoardTests {
     }
 
     @Test
+    @DisplayName("Baustellenbedingungen: Kernaussage und Zusatz getrennt, Wasser und Strom in einer Zeile")
+    fun conditionRows() {
+        val project = kotlinx.serialization.json.Json.parseToJsonElement("""{"buildingAccess":"Über den Hof","semiTrailerAccess":true,
+            "semiTrailerNote":"Kein 40-Tonner","waterOnSite":true,"waterOnSiteLocation":"Unter dem Carport","powerOnSite":false,
+            "residualSand":"bigPack"}""") as kotlinx.serialization.json.JsonObject
+        val rows = OnSiteBoard.conditionRows(OnSiteBoard.conditionPoints(SiteConditionLines.lines(project)))
+        assertEquals(listOf(listOf("buildingAccess"), listOf("delivery"), listOf("water", "power"), listOf("residualSand")), rows.map { r -> r.map { it.id } })
+        assertEquals(null, rows[0][0].status)
+        assertEquals("Sattelzug möglich" to "Kein 40-Tonner", rows[1][0].status to rows[1][0].note)
+        assertEquals(listOf("Ja", "Nein"), rows[2].map { it.status })
+        assertEquals(listOf("Unter dem Carport", null), rows[2].map { it.note })
+        assertEquals(listOf(true, false), rows[2].map { it.available })
+        assertTrue(OnSiteBoard.conditionRows(emptyList()).isEmpty())
+    }
+
+    @Test
     @DisplayName("Fotos und Videos: neueste zuerst über alle Tage; Zusätzlich erfasst nur heute und ohne Fotos und Videos")
     fun captured() {
         val zone = ZoneId.of("Europe/Berlin")
