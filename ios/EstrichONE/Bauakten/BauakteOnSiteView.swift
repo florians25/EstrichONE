@@ -390,7 +390,7 @@ struct BauakteOnSiteView: View {
                 blockTitle("Baustellenbedingungen", symbol: "list.bullet.rectangle")
                 ForEach(Array(OnSiteBoard.conditionRows(conditionPoints).enumerated()), id: \.element.first?.id) { index, row in
                     if index > 0 { Divider() }
-                    SiteConditionRow(points: row)
+                    SiteConditionRow(points: row, stacked: true)
                 }
                 if !mixingPhotos.isEmpty {
                     HStack(spacing: Space.s) {

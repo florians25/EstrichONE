@@ -889,10 +889,10 @@ internal fun SiteConditionRows(
     }
 }
 
-/** Eine Zeile der Baustellenbedingungen; Wasser und Strom nebeneinander, bei sehr großer Schrift untereinander. */
+/** Eine Zeile der Baustellenbedingungen; Wasser und Strom nebeneinander, bei sehr großer Schrift und in schmalen Spalten ([stacked]) untereinander. */
 @Composable
-internal fun SiteConditionRow(points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>, modifier: Modifier = Modifier) {
-    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
+internal fun SiteConditionRow(points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>, modifier: Modifier = Modifier, stacked: Boolean = false) {
+    if (stacked || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { points.forEach { SiteConditionCell(it, Modifier.fillMaxWidth()) } }
     } else {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { points.forEach { SiteConditionCell(it, Modifier.weight(1f)) } }

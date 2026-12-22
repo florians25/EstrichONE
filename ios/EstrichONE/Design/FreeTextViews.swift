@@ -150,12 +150,14 @@ struct ConditionPointsBlock: View {
 /// (Ort, Hinweis) darunter. Wasser und Strom stehen nebeneinander, bei sehr großer Schrift untereinander.
 struct SiteConditionRow: View {
     let points: [OnSiteBoard.ConditionPoint]
+    /// Schmale Spalte (Tablet, Ansicht vor Ort): immer untereinander.
+    var stacked = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
-                                                  : AnyLayout(HStackLayout(alignment: .top, spacing: Space.m))
+        let layout = stacked || typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+                                                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
             ForEach(points) { SiteConditionCell(point: $0) }
         }

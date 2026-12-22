@@ -389,11 +389,11 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                 }
                 OnSiteBoard.InfoBlock.SiteNotes -> ConditionPointsBlock(siteNotes, Modifier.padding(bottom = Space.m).testTag("onSiteSiteNotes"),
                     title = de.estrichone.core.FreeText.SITE_NOTES_LABEL)
-                // Kompakte Karte wie am Telefon: Symbol links, Wasser und Strom nebeneinander.
+                // Kompakte Karte wie am Telefon: Symbol links, in der schmalen Spalte alles untereinander.
                 OnSiteBoard.InfoBlock.Conditions -> Box(Modifier.testTag("onSiteConditions")) {
                     InfoCard {
                         BlockTitle("Baustellenbedingungen", Icons.Outlined.Info)
-                        OnSiteBoard.conditionRows(conditions).forEach { SiteConditionRow(it) }
+                        OnSiteBoard.conditionRows(conditions).forEach { SiteConditionRow(it, stacked = true) }
                     }
                 }
                 OnSiteBoard.InfoBlock.Remarks -> remarks?.let { text ->
