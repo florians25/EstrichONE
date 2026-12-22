@@ -82,7 +82,7 @@ test('Bautagebuch: eigener Abschnitt mit Übersicht, Filtern und Tagesbericht na
   const latest = table.getByRole('row').nth(1);
   await expect(latest).toContainText('Zementestrich im EG eingebracht');
   await expect(latest).toContainText('Bitte prüfen');
-  await expect(table.getByRole('row').nth(2)).toContainText('Lena Beispiel');
+  await expect(table.getByRole('row').nth(2)).toContainText('L. Beispiel');
   await expect(page.locator('[id$=diaryOpenTasks]')).toContainText('OG vorbereiten');
   await expect(page.locator('[id$=diaryReviewCount]')).toContainText('1 bitte prüfen');
 

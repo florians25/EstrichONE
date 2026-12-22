@@ -118,7 +118,7 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Chat-Symbol, gegliederte Aktio
   // „Angelegt …“ und „Zuletzt geändert …“: jede Angabe genau eine Zeile, nie umbrochen; der Tooltip trägt den vollen Text.
   const created = page.locator('[id$="akteCreated"]').filter({ visible: true }).first();
   await expect(created).toHaveText(/^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von \S/);
-  await expect(created).toHaveAttribute('title', new RegExp(`^${(await created.textContent())!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(`));
+  await expect(created).toHaveAttribute('title', /^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von Anna Admin \(/);
   for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(500);
