@@ -51,8 +51,8 @@ public enum StaffingQuickPlan {
     public static func peopleText(_ people: [StaffingDay.Person]) -> String {
         switch people.count {
         case 0: "Niemand"
-        case 1: people[0].name
-        case 2: "\(people[0].name) und \(people[1].name)"
+        case 1: PersonName.short(people[0].name)
+        case 2: PersonName.short(people.map(\.name)).joined(separator: " und ")
         default: "\(people.count) Personen"
         }
     }

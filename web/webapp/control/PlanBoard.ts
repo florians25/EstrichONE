@@ -9,6 +9,7 @@ import { timeRange } from "../util/format";
 import { parseDay } from "../util/days";
 import type { AbsenceView, AssignmentView } from "../util/models";
 import { calendarEventKinds, parseLocal, type CalendarOccurrence } from "../util/planningModels";
+import { shortPeople } from "../util/personName";
 
 /** Zeile der Plantafel: Kolonne oder Mitarbeiter. */
 export interface Lane {
@@ -145,7 +146,7 @@ export default class PlanBoard extends Control {
 		b.append(head, el("strong", undefined, o.title));
 		if (!compact) {
 			if (o.location) b.append(el("span", undefined, o.location));
-			if (o.people.length) b.append(el("small", undefined, o.people.map((p) => p.name).join(", ")));
+			if (o.people.length) b.append(el("small", undefined, shortPeople(o.people)));
 		}
 		b.title = [o.title, o.location, o.calendarName].filter(Boolean).join("\n");
 		const open = () => this.fireEvent("openEvent", { eventId: o.eventId, occurrenceDate: o.occurrenceDate ?? "", start: o.start });
@@ -189,7 +190,7 @@ export default class PlanBoard extends Control {
 		if (!compact) {
 			if (a.activity) b.append(el("span", undefined, a.activity));
 			if (data.rows === "people" && a.crewName) b.append(el("small", undefined, a.crewName));
-			if (showPeople && a.people.length) b.append(el("small", undefined, a.people.map((p) => p.name).join(", ")));
+			if (showPeople && a.people.length) b.append(el("small", undefined, shortPeople(a.people)));
 			if (a.resources.length) b.append(el("small", undefined, a.resources.map((r) => r.name).join(", ")));
 			if (a.warnings.length) {
 				const w = el("small", "eoPlanWarning", `⚠ ${a.warnings[0]}${a.warnings.length > 1 ? ` (+${a.warnings.length - 1})` : ""}`);

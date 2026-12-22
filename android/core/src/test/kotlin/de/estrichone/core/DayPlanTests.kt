@@ -48,7 +48,7 @@ class DayPlanTests {
         assertEquals("Geändert", plan.crew("c1")!!.stops[0].changeLabel)
         assertEquals("2026-042, Halle", brandl.stops[0].heading)
         assertEquals(listOf("Tobias Lang ist im Urlaub."), brandl.conflicts)
-        assertEquals("Anna Koller (Leitung)", brandl.memberText)
+        assertEquals("A.\u00A0Koller (Leitung)", brandl.memberText)
         assertEquals(3, plan.stopCount)
         assertEquals("c2", plan.crewOf("a3")?.id)
         assertEquals(2, plan.release?.changedCount)
@@ -194,7 +194,7 @@ class DayPlanTests {
         assertEquals("1 Einsatz", QuickPlan.load(huber))
         assertEquals("2 Einsätze", QuickPlan.load(brandl))
         assertEquals("Frei", QuickPlan.load(huber.copy(stops = emptyList())))
-        assertEquals("1 Einsatz, Max Huber (Leitung), Lukas Brandl", QuickPlan.crewDetail(huber))
+        assertEquals("1 Einsatz, M.\u00A0Huber (Leitung), L.\u00A0Brandl", QuickPlan.crewDetail(huber))
         assertEquals(listOf("Heute", "Morgen", "Übermorgen"), QuickPlan.quickDays.map { it.first })
 
         assertEquals("c2", QuickPlan.defaultCrew(plan, "c2"))
@@ -227,7 +227,7 @@ class DayPlanTests {
         val found = QuickPlan.find(plan, "B2")!!
         assertEquals("a2", found.stop.assignmentId)
         assertEquals("2026-11-24", found.day)
-        assertEquals("Kolonne Brandl: Anna Koller (Leitung)", found.crewLine)
+        assertEquals("Kolonne Brandl: A.\u00A0Koller (Leitung)", found.crewLine)
         assertNull(QuickPlan.find(plan, "b9"))
     }
 

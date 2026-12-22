@@ -13,7 +13,8 @@ class TodayStaffingTests {
     @Test
     fun `Mitarbeitende im Einsatz ohne die angemeldete Person`() {
         val people = listOf(PersonRef("me", "Ich"), PersonRef("u2", "Ben Beispiel"))
-        assertEquals("mit Ben Beispiel", TodayStaffing.colleaguesText(people, "me"))
+        assertEquals("mit B.\u00A0Beispiel", TodayStaffing.colleaguesText(people, "me"))
+        assertEquals("mit Ben Beispiel", TodayStaffing.colleaguesText(people, "me", full = true))
         assertEquals("allein eingeteilt", TodayStaffing.colleaguesText(listOf(PersonRef("me", "Ich")), "me"))
     }
 
@@ -40,7 +41,7 @@ class TodayStaffingTests {
         assertEquals(listOf("Wohnhaus Süd", "Halle Nord"), rows.map { it.title })
         assertTrue(rows[0].isUnstaffed && rows[0].warnings.isEmpty())
         assertEquals("Niemand eingeteilt", rows[0].peopleText)
-        assertEquals("Ben Beispiel", rows[1].peopleText)
+        assertEquals("B.\u00A0Beispiel", rows[1].peopleText)
         assertEquals("Fahrzeugteam 1, Sprinter 2", rows[1].sideText)
         assertEquals("2 Einsätze, 1 ohne Besetzung, 1 mit Hinweis", TodayStaffing.summary(rows))
         assertEquals("Nichts eingeplant", TodayStaffing.summary(emptyList()))

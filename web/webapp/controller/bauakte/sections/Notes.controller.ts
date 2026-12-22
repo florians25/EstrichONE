@@ -74,7 +74,7 @@ export default class Notes extends SectionBase {
 
 	refresh(): void {
 		const m = this.nt();
-		const notes = this.notes.map((n) => ({ ...n, type: "note", at: n.createdAt, authorName: session.name(n.authorUserId) }));
+		const notes = this.notes.map((n) => ({ ...n, type: "note", at: n.createdAt, authorName: session.name(n.authorUserId), authorShort: session.shortName(n.authorUserId) }));
 		const events = m.getProperty("/filter") === "notes" ? [] : this.history.filter((h) => h.action !== "bauakte.note_added" && h.action !== "note_added")
 			.map((h) => ({
 				type: "event", at: h.at, text: h.text,

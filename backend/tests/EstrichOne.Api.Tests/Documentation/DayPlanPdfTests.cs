@@ -30,7 +30,7 @@ public sealed class DayPlanPdfTests
         foreach (var expected in new[]
         {
             "Tageseinteilung", "Dienstag, 15.12.2026", "Bauvorhaben", "Adresse", "Zeit", "Personen", "Was wird gemacht", "2026-014", "EFH Muster",
-            "Ahornweg 3", "84028 Landshut", "07:00 bis 16:00", "ab 09:30", "ganztags", "Bruno Birke", "nicht besetzt", "Zementestrich",
+            "Ahornweg 3", "84028 Landshut", "07:00 bis 16:00", "ab 09:30", "ganztags", "B. Birke", "nicht besetzt", "Zementestrich",
             "Hinweis: Bauleitung vor Ort",
         })
         {

@@ -3,9 +3,8 @@ import EstrichCore
 import Observation
 import SwiftUI
 
-/// „Einfache Ansicht“ (Mehr, je Person): größere Schrift in der ganzen App und auf „Heute“ nur das, was auf der Baustelle zählt,
-/// mit großen, ausgeschriebenen Knöpfen, Vorlesen und „Büro anrufen“. Alle Funktionen bleiben über die Reiter erreichbar.
-/// Gemerkt auf dem Gerät; auf Poolgeräten entscheidet jede Person selbst.
+/// „Einfache Ansicht“ (Mehr, je Person): auf „Heute“ nur das, was auf der Baustelle zählt, mit klaren, ausgeschriebenen Knöpfen, Vorlesen und „Büro anrufen“. Alle Funktionen bleiben über die Reiter erreichbar.
+/// Die Schriftgröße richtet sich wie überall nach den Einstellungen des Geräts. Gemerkt auf dem Gerät; auf Poolgeräten entscheidet jede Person selbst.
 @MainActor
 @Observable
 final class SimpleMode {
@@ -123,28 +122,28 @@ struct BigButton: View {
     private var label: some View {
         HStack(spacing: Space.m) {
             Image(systemName: symbol)
-                .font(.title2)
-                .frame(width: 36)
+                .font(.body)
+                .frame(width: 28)
                 .accessibilityHidden(true)
             Text(title)
-                .font(.headline)
+                .font(.body.weight(.medium))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: 50)
+        .frame(minHeight: 36)
     }
 }
 
-/// Einmalige Frage auf „Heute“, ob große Schrift und große Knöpfe gewünscht sind; danach nur noch unter „Mehr“.
+/// Einmalige Frage auf „Heute“, ob die einfache Ansicht gewünscht ist; danach nur noch unter „Mehr“.
 struct SimpleViewOffer: View {
     let accept: () -> Void
     let decline: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("Lieber größere Schrift und große Knöpfe?")
+            Text("Auf Heute nur das Wichtigste anzeigen?")
                 .font(.headline)
-            Text("Die einfache Ansicht zeigt auf Heute nur das Wichtigste. Sie können jederzeit unter Mehr wechseln.")
+            Text("Die einfache Ansicht zeigt Ihren Einsatz mit klaren Knöpfen. Sie können jederzeit unter Mehr wechseln.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             BigButton(title: "Ja, einschalten", symbol: "hand.tap", prominent: true, action: accept)
@@ -191,7 +190,7 @@ struct SimpleJobRows: View {
                 .font(.headline)
                 .foregroundStyle(Color.accentColor)
             Text(job.title)
-                .font(.title2.bold())
+                .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
             if let address = job.address { Text(address) }
             Text(job.activity)

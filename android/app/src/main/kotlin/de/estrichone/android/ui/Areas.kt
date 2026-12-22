@@ -513,7 +513,7 @@ private fun DiaryArea(id: String) {
                 }
                 if (shown.isEmpty()) item(key = "none") { Secondary("Keine Berichte für diesen Filter.", Modifier.padding(horizontal = 4.dp)) }
                 items(shown, key = { it.id }) { entry ->
-                    DiaryPreviewCard(entry, entry.authorUserId?.let { names[it] }) { nav.push(Route.DiaryEntry(id, entry.id)) }
+                    DiaryPreviewCard(entry, entry.authorUserId?.let { names[it] }?.let { de.estrichone.core.PersonName.short(it) }) { nav.push(Route.DiaryEntry(id, entry.id)) }
                 }
             }
         }
@@ -849,7 +849,7 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
                 }
             }
             // Jede Zeile als eigener Absatz, ohne Aufzählungspunkt.
-            Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().testTag("conditionPoint-${point.id}"))
+            Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().testTag("conditionPoint-${point.id}"))
         }
     }
 }
@@ -890,10 +890,10 @@ internal fun SiteConditionRows(
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}")) {
-                Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
-                Text(value, style = MaterialTheme.typography.bodyLarge,
+                Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
+                Text(value, style = MaterialTheme.typography.bodyMedium,
                     color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 2.dp))
             }
         }

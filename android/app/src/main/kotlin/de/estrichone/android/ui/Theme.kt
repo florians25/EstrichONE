@@ -92,19 +92,6 @@ val LocalTones = staticCompositionLocalOf { LightTones }
 /** Schriftskala von Material 3 ohne Anpassungen (skaliert mit der Schriftgröße des Systems). */
 private val Type = Typography()
 
-/** „Einfache Ansicht“: alle Schriftgrade ein Fünftel größer, zusätzlich zur Schriftgröße des Systems (gilt auch in Fenstern). */
-private const val LARGE_TEXT = 1.2f
-
-private fun TextStyle.larger() = copy(fontSize = fontSize * LARGE_TEXT, lineHeight = lineHeight * LARGE_TEXT)
-
-private val LargeType = Typography(
-    displayLarge = Type.displayLarge, displayMedium = Type.displayMedium, displaySmall = Type.displaySmall,
-    headlineLarge = Type.headlineLarge, headlineMedium = Type.headlineMedium, headlineSmall = Type.headlineSmall.larger(),
-    titleLarge = Type.titleLarge.larger(), titleMedium = Type.titleMedium.larger(), titleSmall = Type.titleSmall.larger(),
-    bodyLarge = Type.bodyLarge.larger(), bodyMedium = Type.bodyMedium.larger(), bodySmall = Type.bodySmall.larger(),
-    labelLarge = Type.labelLarge.larger(), labelMedium = Type.labelMedium.larger(), labelSmall = Type.labelSmall.larger(),
-)
-
 /** Eckradien von Material 3. */
 private val AppShapes = Shapes()
 
@@ -112,7 +99,7 @@ private val AppShapes = Shapes()
 enum class Appearance(val title: String) { System("Wie System"), Light("Hell"), Dark("Dunkel") }
 
 @Composable
-fun EstrichTheme(appearance: Appearance = Appearance.System, dynamicColor: Boolean = false, largeText: Boolean = false, content: @Composable () -> Unit) {
+fun EstrichTheme(appearance: Appearance = Appearance.System, dynamicColor: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (appearance) {
         Appearance.System -> isSystemInDarkTheme()
         Appearance.Light -> false
@@ -134,7 +121,7 @@ fun EstrichTheme(appearance: Appearance = Appearance.System, dynamicColor: Boole
         LightScheme
     }
     CompositionLocalProvider(LocalTones provides tones.copy(canvas = scheme.background)) {
-        MaterialTheme(colorScheme = scheme, typography = if (largeText) LargeType else Type, shapes = AppShapes) {
+        MaterialTheme(colorScheme = scheme, typography = Type, shapes = AppShapes) {
             // Text außerhalb von Flächen (Einrichtung, Blätter) in der Schriftfarbe des Hintergrunds, auch dunkel.
             CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
         }

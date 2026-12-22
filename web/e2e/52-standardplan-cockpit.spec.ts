@@ -79,9 +79,9 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   // Tagesansicht als Tafel: Bereich mit Kennzeichnung „Standard“, Entplanen fragt „Nur dieser Tag“ oder „Regel beenden“.
   await page.goto(`/planung/cockpit?ansicht=day&datum=${day}`);
   const area = page.locator('.eoCkBoardArea').filter({ has: page.locator('.eoCkAreaCode', { hasText: 'VERW' }) });
-  await expect(area.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
+  await expect(area.locator('.eoCkChip', { hasText: 'S. Standard' })).toBeVisible({ timeout: 30_000 });
   await expect(area.locator('.eoCkStdTag')).toBeVisible();
-  await area.locator('.eoCkChip', { hasText: 'Svenja Standard' }).locator('.eoCkChipX').click();
+  await area.locator('.eoCkChip', { hasText: 'S. Standard' }).locator('.eoCkChipX').click();
   const box = page.locator('.sapMMessageBox');
   await expect(box).toContainText('Standard-Arbeitsplan');
   await box.getByRole('button', { name: 'Nur dieser Tag' }).click();
@@ -91,7 +91,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   expect(mine(plan).length).toBe(entries.length - 1);
   // Rückgängig hebt die Ausnahme wieder auf.
   await page.locator('.eoToast', { hasText: 'nur dieser Tag' }).locator('.eoToastAction').dispatchEvent('click');
-  await expect(area.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
+  await expect(area.locator('.eoCkChip', { hasText: 'S. Standard' })).toBeVisible({ timeout: 30_000 });
 
   // Baustelle an dem Tag: „Person hinzufügen“ per Liste, Konflikt (schon auf VERW) wird vor dem Speichern genannt.
   const crew = crypto.randomUUID();
@@ -116,7 +116,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   await expect(picker).toContainText('bereits eingeteilt bei VERW');
   await picker.getByRole('button', { name: 'Trotzdem einplanen' }).click();
   await expect(toast(page)).toContainText('Svenja Standard eingeteilt', { timeout: 30_000 });
-  await expect(card.locator('.eoCkChip', { hasText: 'Svenja Standard' })).toBeVisible({ timeout: 30_000 });
+  await expect(card.locator('.eoCkChip', { hasText: 'S. Standard' })).toBeVisible({ timeout: 30_000 });
   // Baustelle geht vor: an dem Tag kein VERW-Eintrag aus dem Standard-Arbeitsplan, kein Konflikt.
   plan = await range();
   expect(plan.assignments.find((a) => a.id === job)!.people.map((p) => p.id)).toEqual([svenja]);

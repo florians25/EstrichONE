@@ -59,8 +59,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
- * „Einfache Ansicht“ (Mehr › Einstellungen, je Person): größere Schrift in der ganzen App und auf Heute nur das, was auf der
- * Baustelle zählt, mit großen, ausgeschriebenen Knöpfen, Vorlesen und „Büro anrufen“. Alle Funktionen bleiben erreichbar.
+ * „Einfache Ansicht“ (Mehr › Einstellungen, je Person): auf Heute nur das, was auf der Baustelle zählt, mit klaren, ausgeschriebenen Knöpfen, Vorlesen und „Büro anrufen“. Alle Funktionen bleiben erreichbar.
+ * Die Schriftgröße richtet sich wie überall nach den Einstellungen des Geräts.
  */
 
 /** Großer Knopf über die ganze Breite: Symbol links, ganze Wörter statt Kürzel. */
@@ -68,17 +68,17 @@ import java.util.Locale
 fun BigButton(icon: ImageVector, text: String, tag: String, primary: Boolean = false, onClick: () -> Unit) {
     val container = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
     val content = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag(tag), shape = RoundedCornerShape(16.dp),
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag), shape = RoundedCornerShape(16.dp),
         color = container, contentColor = content) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(28.dp))
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(24.dp))
             Spacer(Modifier.width(16.dp))
-            Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         }
     }
 }
 
-/** Einmalige Frage auf Heute, ob große Schrift und große Knöpfe gewünscht sind; danach nur noch unter Mehr. */
+/** Einmalige Frage auf Heute, ob die einfache Ansicht gewünscht ist; danach nur noch unter Mehr. */
 @Composable
 fun SimpleViewOffer() {
     val session = LocalSession.current
@@ -87,9 +87,9 @@ fun SimpleViewOffer() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.TouchApp, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
-            Text("Lieber größere Schrift und große Knöpfe?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Auf Heute nur das Wichtigste anzeigen?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        Text("Die einfache Ansicht zeigt auf Heute nur das Wichtigste. Sie können jederzeit unter Mehr wechseln.",
+        Text("Die einfache Ansicht zeigt Ihren Einsatz mit klaren Knöpfen. Sie können jederzeit unter Mehr wechseln.",
             style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.padding(vertical = 10.dp))
         BigButton(Icons.Outlined.TouchApp, "Ja, einschalten", "simpleViewAccept", primary = true) { model.setSimpleView(session.user.id, true) }
         TextButton(onClick = { model.answerSimpleView(session.user.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("simpleViewDecline")) {
@@ -113,12 +113,12 @@ fun SimpleJobCard(job: PlannedJob, session: Session) {
     val allowed = StartTile.available(modules, permissions, chatAvailable = false)
     val phone = bauakte?.siteContactPhone?.takeIf { it.isNotBlank() }
     val facts = SimpleDay.Job(job.bauakteTitle, job.startTime, job.endTime, job.bauakteAddress, job.activity,
-        TodayStaffing.colleaguesText(job.people, session.user.id), openTasks, job.notes, job.warnings)
+        TodayStaffing.colleaguesText(job.people, session.user.id, full = true), openTasks, job.notes, job.warnings)
     val reader = rememberReader()
     SectionCard(Modifier.testTag("simpleJob"), padding = PaddingValues(16.dp)) {
         Text(SimpleDay.timeText(job.startTime, job.endTime), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold)
-        Text(job.bauakteTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text(job.bauakteTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
         job.bauakteAddress?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp)) }
         Text(job.activity, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
         SimpleDay.colleaguesText(facts.colleagues)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp)) }

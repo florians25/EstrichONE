@@ -225,7 +225,7 @@ fun MoreScreen() {
             item {
                 SectionCard {
                     val simple = session.user.id in model.simpleView.collectAsState().value
-                    RowItem("Einfache Ansicht", icon = Icons.Outlined.TouchApp, subtitle = "Größere Schrift und auf Heute nur das Wichtigste mit großen Knöpfen",
+                    RowItem("Einfache Ansicht", icon = Icons.Outlined.TouchApp, subtitle = "Auf Heute nur das Wichtigste mit klaren Knöpfen",
                         onClick = { model.setSimpleView(session.user.id, !simple) },
                         trailing = { Switch(simple, { model.setSimpleView(session.user.id, it) }, Modifier.testTag("simpleViewSwitch")) })
                     RowDivider()

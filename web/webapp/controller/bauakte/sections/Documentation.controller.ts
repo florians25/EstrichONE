@@ -109,7 +109,7 @@ export default class Documentation extends SectionBase {
 			...a,
 			resultText: acceptanceResults[a.result].text, resultState: acceptanceResults[a.result].state,
 			stateText: acceptanceStates[a.state].text, stateState: acceptanceStates[a.state].state,
-			line: `${dateTime(a.performedAt)}, ${[a.clientName, a.contractorName].filter(Boolean).join(" / ") || session.name(a.performedByUserId)}`,
+			line: `${dateTime(a.performedAt)}, ${[a.clientName, a.contractorName].filter(Boolean).join(" / ") || session.shortName(a.performedByUserId)}`,
 			customerLine: a.customerDecision
 				? `Kunde ${a.customerDecision === "approved" ? "hat freigegeben" : "hat abgelehnt"}: ${a.customerDecisionName} am ${dateTime(a.customerDecidedAt)}${a.customerComment ? `: „${a.customerComment}“` : ""}`
 				: a.state === "awaitingCustomer" && a.customerLinkExpiresAt ? `Link gültig bis ${dateTime(a.customerLinkExpiresAt)}${a.customerEmail ? `, an ${a.customerEmail}` : ""}` : "",
@@ -186,7 +186,7 @@ export default class Documentation extends SectionBase {
 		m.setProperty("/latestPhotos", this.photoRefs(latest?.photoFileIds));
 		m.setProperty("/initialAll", initial.map((i) => ({
 			...i, resultText: inspectionResult(i).text, resultTone: inspectionResult(i).tone,
-			line: `${dateTime(i.performedAt)}, ${session.name(i.performedByUserId)}${i.correctsInspectionId ? ", Korrektur" : ""}`,
+			line: `${dateTime(i.performedAt)}, ${session.shortName(i.performedByUserId)}${i.correctsInspectionId ? ", Korrektur" : ""}`,
 		})));
 		m.setProperty("/initialDocs", files.filter(isInitialInspectionDocument)
 			.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -223,7 +223,7 @@ export default class Documentation extends SectionBase {
 		m.setProperty("/ib", {
 			status, statusText: view.text, statusState: view.state, statusIcon: view.icon,
 			appointment: this.appointment, appointmentText: appointmentText(this.appointment),
-			doneText: latest ? `${dateTime(latest.performedAt)}, ${session.name(latest.performedByUserId)}` : "",
+			doneText: latest ? `${dateTime(latest.performedAt)}, ${session.shortName(latest.performedByUserId)}` : "",
 			canPlan: session.has("planning.manage"),
 		});
 	}

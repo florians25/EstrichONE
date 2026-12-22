@@ -33,12 +33,13 @@ internal static class DayPlanPdf
             [new("Tag", date, Highlight: true), .. plan.Holiday is { } holiday ? [new PdfErp.Meta("Feiertag", holiday)] : Array.Empty<PdfErp.Meta>()]);
 
         var table = PdfErp.Box(section, null, Columns);
+        var brief = PersonName.Shortener(plan.Rows.SelectMany(r => r.People));
         // Gut lesbar auf der Baustelle: Zeilen eine Stufe größer als die übrigen Formulare.
         table.Format.Font.Size = 10;
         foreach (var row in plan.Rows)
         {
             var line = PdfErp.Line(table, null, Lines(row.Address), Time(row.Start, row.End),
-                row.People.Count == 0 ? "nicht besetzt" : string.Join('\n', row.People), row.Work);
+                row.People.Count == 0 ? "nicht besetzt" : string.Join('\n', row.People.Select(brief)), row.Work);
             var site = line.Cells[0].AddParagraph();
             if (!string.IsNullOrWhiteSpace(row.Number))
             {

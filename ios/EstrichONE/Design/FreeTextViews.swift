@@ -19,19 +19,21 @@ struct FreeTextBlock: View {
     var body: some View {
         let shown = FreeText.clean(text) ?? ""
         let long = FreeText.isLong(shown, lines: collapsedLines)
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             if showsTitle {
+                // Symbol und Überschrift bündig mit dem Text darunter.
                 Label {
                     Text(title)
                 } icon: {
                     Image(systemName: symbol).foregroundStyle(tint)
                 }
+                .labelStyle(TightLabelStyle())
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             }
             Text(FreeTextLinks.attributed(FreeText.withoutBullets(shown)))
-                .font(Typo.body)
+                .font(Typo.subhead)
                 .foregroundStyle(Theme.textPrimary)
                 .lineSpacing(2)
                 .lineLimit(long && !expanded ? collapsedLines : nil)
@@ -120,7 +122,7 @@ struct ConditionPointsBlock: View {
             ForEach(points) { point in
                 // Jede Zeile als eigener Absatz, ohne Aufzählungspunkt.
                 pointText(point)
-                    .font(Typo.body)
+                    .font(Typo.subhead)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
@@ -161,7 +163,7 @@ struct SiteConditionRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: labelWidth, alignment: .leading)
             Text(FreeTextLinks.attributed(point.text))
-                .font(Typo.body)
+                .font(Typo.subhead)
                 .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

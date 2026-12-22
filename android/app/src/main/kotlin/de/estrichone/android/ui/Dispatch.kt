@@ -523,7 +523,7 @@ private fun CrewCard(
             }
             if (crew.memberText.isNotEmpty()) RosterLine(crew.memberText, Icons.Filled.Groups)
             if (crew.vehicles.isNotEmpty()) RosterLine(crew.vehicles.joinToString(", ") { it.name }, Icons.Filled.LocalShipping)
-            crew.absent.forEach { RosterLine("${it.name}, ${it.absenceNote ?: "abwesend"}", Icons.Filled.EventBusy, tones.warning) }
+            crew.absent.forEach { RosterLine("${de.estrichone.core.PersonName.short(it.name)}, ${it.absenceNote ?: "abwesend"}", Icons.Filled.EventBusy, tones.warning) }
             if (crew.rosterChanged) RosterLine("Besetzung geändert", Icons.Filled.SwapHoriz, MaterialTheme.colorScheme.primary)
             crew.rosterNote?.let { RosterLine(it, Icons.Outlined.ChatBubbleOutline) }
             crew.conflicts.forEach { RosterLine(it, Icons.Filled.Warning, tones.warning) }
@@ -674,7 +674,7 @@ private fun PeopleCard(plan: DayPlan) {
         }
         if (plan.absent.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("Abwesend: " + plan.absent.joinToString(", ") { "${it.name} (${it.absenceNote ?: "abwesend"})" }, style = MaterialTheme.typography.bodyMedium)
+            Text("Abwesend: " + plan.absent.joinToString(", ") { "${de.estrichone.core.PersonName.short(it.name)} (${it.absenceNote ?: "abwesend"})" }, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -1419,7 +1419,7 @@ fun StaffingToday(refreshKey: Any?, modifier: Modifier = Modifier) {
             }
             if (current.free.isNotEmpty()) {
                 RowDivider(16.dp)
-                RowItem("Ohne Einsatz", subtitle = current.free.joinToString(", ") { it.name }, icon = Icons.Filled.People, iconTint = tones.textSecondary)
+                RowItem("Ohne Einsatz", subtitle = de.estrichone.core.PersonName.list(current.free.map { it.name }), icon = Icons.Filled.People, iconTint = tones.textSecondary)
             }
             RowDivider(16.dp)
             RowItem("Besetzung planen", icon = Icons.Filled.ManageAccounts, subtitle = "Personen den Einsätzen eines Tages zuteilen", showChevron = true,

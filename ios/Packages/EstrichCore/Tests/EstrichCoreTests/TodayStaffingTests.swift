@@ -19,7 +19,8 @@ struct TodayStaffingTests {
     @Test("Mitarbeitende im Einsatz ohne die angemeldete Person")
     func colleagues() {
         let people = [Assignment.Person(id: Self.me, name: "Ich"), Assignment.Person(id: Self.ben, name: "Ben Beispiel")]
-        #expect(TodayStaffing.colleaguesText(people, me: Self.me) == "mit Ben Beispiel")
+        #expect(TodayStaffing.colleaguesText(people, me: Self.me) == "mit B.\u{00A0}Beispiel")
+        #expect(TodayStaffing.colleaguesText(people, me: Self.me, full: true) == "mit Ben Beispiel", "zum Vorlesen ganz")
         #expect(TodayStaffing.colleaguesText([Assignment.Person(id: Self.me, name: "Ich")], me: Self.me) == "allein eingeteilt")
     }
 
@@ -59,7 +60,7 @@ struct TodayStaffingTests {
         let rows = TodayStaffing.overview(plan)
         #expect(rows.map(\.title) == ["Wohnhaus Süd", "Halle Nord"])
         #expect(rows[0].isUnstaffed && rows[0].peopleText == "Niemand eingeteilt" && rows[0].warnings.isEmpty)
-        #expect(rows[1].peopleText == "Ben Beispiel" && rows[1].sideText == "Fahrzeugteam 1, Sprinter 2")
+        #expect(rows[1].peopleText == "B.\u{00A0}Beispiel" && rows[1].sideText == "Fahrzeugteam 1, Sprinter 2")
         #expect(TodayStaffing.summary(rows) == "2 Einsätze, 1 ohne Besetzung, 1 mit Hinweis")
         #expect(TodayStaffing.summary([]) == "Nichts eingeplant")
     }

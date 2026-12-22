@@ -75,7 +75,7 @@
 						<customData><core:CustomData key="color" value="{= ${nt>color} || 'none' }" writeToDom="true"/></customData>
 						<HBox alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap">
 							<HBox alignItems="Center">
-								<Text text="{nt>authorName}" class="sapUiTinyMarginEnd"/>
+								<Text text="{nt>authorShort}" tooltip="{nt>authorName}" class="sapUiTinyMarginEnd"/>
 								<Text text="{path: 'nt>at', formatter: 'fmt.dateTime'}" class="eoMuted eoTabular sapUiTinyMarginEnd"/>
 								<ObjectStatus text="Angeheftet" state="Warning" visible="{= !!${nt>isPinned} }" class="sapUiTinyMarginEnd"/>
 								<Text text="(bearbeitet)" visible="{= !!${nt>editedAt} }" class="eoMuted"/>

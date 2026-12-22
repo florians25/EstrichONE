@@ -60,7 +60,7 @@ export function openLightbox(files: FileResponse[], start: number, options: Ligh
 		const f = byId.get(item.id)!;
 		currentId = f.id;
 		captured.setText(`Aufnahme: ${dateTime(f.capturedAt ?? f.createdAt)}`);
-		author.setText(`Von: ${session.name(f.uploadedByUserId)}, hochgeladen ${dateTime(f.createdAt)}`);
+		author.setText(`Von: ${session.shortName(f.uploadedByUserId)}, hochgeladen ${dateTime(f.createdAt)}`);
 		const parts = [options.roomName?.(f.roomId), options.workName?.(f.workItemId)].filter(Boolean);
 		relation.setText(parts.length ? `Bezug: ${parts.join(", ")}` : "Bezug: –");
 		size.setText(`${f.originalName}, ${fileSize(f.sizeBytes)}${f.archived ? ", im Archiv (Original wird beim Öffnen vom Archivserver geladen)" : ""}`);

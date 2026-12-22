@@ -26,7 +26,7 @@ struct BauakteLocationSection: View {
                         Marker(bauakte.title, coordinate: coordinate)
                     }
                     .id("\(latitude),\(longitude)")
-                    .frame(height: 120)
+                    .frame(height: 110)
                     .listRowInsets(EdgeInsets())
                     .accessibilityLabel("Karte der Baustelle")
                     .accessibilityHint("Startet die Route in Karten")
@@ -34,8 +34,8 @@ struct BauakteLocationSection: View {
                     .onTapGesture { if let url = MapsLink.url(for: bauakte) { openURL(url) } }
                     .accessibilityIdentifier("bauakteLocationMap")
                 }
-                if let text = status.text {
-                    Label(text, systemImage: bauakte.geocodeState == .pending ? "clock" : "mappin.and.ellipse")
+                if !bauakte.hasLocation, let text = status.text {
+                    Label(text, systemImage: "clock")
                         .font(Typo.subhead)
                         .foregroundStyle(Theme.textSecondary)
                         .accessibilityIdentifier("bauakteLocationText")
@@ -56,7 +56,7 @@ struct BauakteLocationSection: View {
                         }
                     } label: {
                         HStack {
-                            Label(action, systemImage: "mappin.circle")
+                            Text(action).font(Typo.subhead)
                             if working {
                                 Spacer()
                                 ProgressView()
@@ -72,7 +72,18 @@ struct BauakteLocationSection: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
             } header: {
-                Text("Standort")
+                // Herkunft neben der Überschrift statt in einer eigenen Zeile.
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Standort")
+                    Spacer()
+                    if bauakte.hasLocation, let text = status.text {
+                        Text(text)
+                            .font(Typo.meta)
+                            .foregroundStyle(Theme.textSecondary)
+                            .textCase(nil)
+                            .accessibilityIdentifier("bauakteLocationText")
+                    }
+                }
             }
         }
     }

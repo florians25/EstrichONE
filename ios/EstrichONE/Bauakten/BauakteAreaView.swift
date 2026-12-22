@@ -335,7 +335,7 @@ struct BauakteAreaView: View {
 
     private func workRows(_ items: [WorkItem]) -> some View {
         ForEach(items) { item in
-            WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }) {
+            WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }) {
                 Task { await toggle(item) }
             }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -396,7 +396,7 @@ struct BauakteAreaView: View {
                         NavigationLink {
                             DiaryEntryDetailView(entryId: entry.id, bauakte: bauakte, names: content.names, reload: reload)
                         } label: {
-                            DiaryPreviewRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
+                            DiaryPreviewRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] }.map { PersonName.short($0) },
                                             media: content.photos.filter { linked.contains($0.id) })
                         }
                     }
@@ -528,7 +528,7 @@ struct BauakteAreaView: View {
                 .accessibilityIdentifier("initialInspectionAppointment")
             if let latest = overview.protocols.first {
                 LabeledContent("Durchgeführt", value: [latest.performedAt?.formatted(date: .numeric, time: .shortened),
-                                                      latest.performedByUserId.flatMap { content.names[$0] }]
+                                                      latest.performedByUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }]
                     .compactMap { $0 }.joined(separator: ", "))
             }
             switch overview.status {
@@ -564,7 +564,7 @@ struct BauakteAreaView: View {
                         InspectionProtocolView(inspection: inspection, bauakte: bauakte,
                                                performerName: inspection.performedByUserId.flatMap { content.names[$0] })
                     } label: {
-                        InspectionRow(inspection: inspection, performerName: inspection.performedByUserId.flatMap { content.names[$0] })
+                        InspectionRow(inspection: inspection, performerName: inspection.performedByUserId.flatMap { content.names[$0] }.map { PersonName.short($0) })
                     }
                     .accessibilityIdentifier("inspectionProtocolLink")
                 }
@@ -626,7 +626,7 @@ struct BauakteAreaView: View {
                 Button { action = .measurement } label: { Label("CM-Messung erfassen", systemImage: "drop") }
             }
             ForEach(content.measurements) { inspection in
-                InspectionRow(inspection: inspection, performerName: inspection.performedByUserId.flatMap { content.names[$0] })
+                InspectionRow(inspection: inspection, performerName: inspection.performedByUserId.flatMap { content.names[$0] }.map { PersonName.short($0) })
             }
         } header: {
             Text("CM-Messungen")
@@ -739,7 +739,7 @@ struct BauakteAreaView: View {
                                actionTitle: "Notiz schreiben", actionSymbol: "square.and.pencil") { action = .note }
             }
             ForEach(content.notes) { note in
-                NoteRow(note: note, authorName: note.authorUserId.flatMap { content.names[$0] })
+                NoteRow(note: note, authorName: note.authorUserId.flatMap { content.names[$0] }.map { PersonName.short($0) })
             }
         } header: {
             Text("Notizen (\(content.notes.count))")

@@ -140,7 +140,10 @@ class Session(
     val warnMissingInspection: StateFlow<Boolean> = _warnMissingInspection
 
     /** Aktivierte Status der Bauakte (Statuskonfiguration); `null`: alle (älterer Server oder noch nicht geladen). */
-    init { PlanningWorkday.restore(store.backend.meta("planning_workday")) }
+    init {
+        PlanningWorkday.restore(store.backend.meta("planning_workday"))
+        store.backend.meta("person_names")?.let { de.estrichone.core.PersonName.register(it.split('\n')) }
+    }
 
     private val _enabledPhases = MutableStateFlow(store.backend.meta("enabled_phases")?.split(',')?.filter { it.isNotEmpty() }?.toSet())
     val enabledPhases: StateFlow<Set<String>?> = _enabledPhases
@@ -349,6 +352,8 @@ class Session(
             _enabledPhases.value = it
             store.backend.setMeta("enabled_phases", it?.joinToString(","))
         }
+        // Verzeichnis: Kurzformen der Namen („F. Scheibel“) eindeutig im Betrieb, auch ohne Verbindung.
+        runCatching { api.directory() }.onSuccess { people -> store.backend.setMeta("person_names", people.joinToString("\n") { it.displayName }) }
         // Tagesarbeitszeit der Firma als Vorgabe beim Planen (ältere Server: 06:30 bis 15:00 Uhr).
         runCatching { api.planningWorkday() }.onSuccess { (start, end) ->
             PlanningWorkday.remember(start, end)

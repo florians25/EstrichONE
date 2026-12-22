@@ -9,6 +9,7 @@ import { isoDay } from "../../../util/days";
 import { timeRange } from "../../../util/format";
 import { assignmentKinds } from "../../../util/labels";
 import type { AssignmentView } from "../../../util/models";
+import { shortPeople } from "../../../util/personName";
 
 /** Einsätze der Bauakte (vergangene und geplante) mit Planen direkt aus der Akte. @namespace estrichone.controller.bauakte.sections */
 export default class Assignments extends SectionBase {
@@ -28,7 +29,7 @@ export default class Assignments extends SectionBase {
 			.sort((a, b) => (a.day + (a.startTime ?? "")).localeCompare(b.day + (b.startTime ?? "")))
 			.map((a) => ({
 				...a, group: a.day >= today ? "Geplant" : "Erledigt / vergangen", timeText: timeRange(a.startTime, a.endTime),
-				peopleText: a.people.map((p) => p.name).join(", "), resourceText: a.resources.map((r) => r.name).join(", ") || "–",
+				peopleText: shortPeople(a.people), resourceText: a.resources.map((r) => r.name).join(", ") || "–",
 				warningText: a.warnings.join(" ") || "–", color: assignmentKinds[a.kind]?.color,
 			})));
 	}

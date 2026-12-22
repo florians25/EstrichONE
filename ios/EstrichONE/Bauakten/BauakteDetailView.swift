@@ -353,7 +353,7 @@ struct BauakteDetailView: View {
                 }
             }
             Text(bauakte.title)
-                .font(Typo.title)
+                .font(Typo.section)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -536,12 +536,12 @@ struct BauakteDetailView: View {
 
     private func nextAppointment(_ content: BauakteContent) -> NextAppointment? {
         let mine = content.assignments.first.map {
-            NextAppointment(day: $0.day, start: $0.startText, activity: $0.activity, crewName: $0.crewName, team: $0.people.map(\.name),
+            NextAppointment(day: $0.day, start: $0.startText, activity: $0.activity, crewName: $0.crewName, team: PersonName.short($0.people.map(\.name)),
                             resources: $0.resources.map(\.name))
         }
         let planned = nextPlanned.map {
             NextAppointment(day: $0.day, start: $0.stop.startText, activity: $0.stop.activity, crewName: $0.crew?.name,
-                            team: $0.stop.people.map(\.name), resources: $0.stop.resources.map(\.name))
+                            team: PersonName.short($0.stop.people.map(\.name)), resources: $0.stop.resources.map(\.name))
         }
         guard let mine else { return planned }
         guard let planned else { return mine }
@@ -561,7 +561,7 @@ struct BauakteDetailView: View {
                             .foregroundStyle(next.day == today ? Theme.accent : Theme.textPrimary)
                         Spacer(minLength: 0)
                     }
-                    appointmentLine("hammer", next.activity, detail: content.bauakte.project.keyFactsText, strong: true)
+                    appointmentLine("hammer", next.activity, strong: true)
                     if next.crewName != nil || !next.team.isEmpty {
                         appointmentLine("person.3", next.crewName ?? next.team.joined(separator: ", "),
                                         detail: next.crewName == nil || next.team.isEmpty ? nil : next.team.joined(separator: ", "))
@@ -720,7 +720,7 @@ struct BauakteDetailView: View {
         // „Noch zu tun“ aus dem neuesten Tagesbericht: Übergabe an den nächsten Tag oder Einsatz, ganz oben.
         if let entry = DiaryEntry.latestOpenTasks(content.diary), let open = DiaryJournal.clean(entry.journal.openTasks) {
             let date = CalendarDay.date(entry.day).map { $0.formatted(date: .numeric, time: .omitted) } ?? entry.day
-            let author = entry.authorUserId.flatMap { content.names[$0] }
+            let author = entry.authorUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }
             list.append(SiteNote(id: "diaryOpenTasks", title: (["Noch zu tun laut Tagesbericht vom \(date)", author].compactMap { $0 }).joined(separator: ", "),
                                  text: open, symbol: "checklist", tint: Theme.warning))
         }
@@ -949,7 +949,8 @@ struct BauakteDetailView: View {
                     Button {
                         quickField = field
                     } label: {
-                        // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander), Stift ganz rechts.
+                        // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander). Antippen ändert die Angabe,
+                        // „Bearbeiten“ steht in der Überschrift; der Wert hat die ganze Breite.
                         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                                                   : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
                         HStack(spacing: Space.s) {
@@ -960,16 +961,10 @@ struct BauakteDetailView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(width: typeSize.isAccessibilitySize ? nil : 128, alignment: .leading)
                                 Text(item.value.isEmpty ? "Keine Angabe" : item.value)
-                                    .font(Typo.body.weight(item.value.isEmpty ? .regular : .semibold))
+                                    .font(item.value.isEmpty ? Typo.subhead : Typo.subheadStrong)
                                     .foregroundStyle(item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            if field != nil {
-                                Image(systemName: "pencil")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Theme.textTertiary)
-                                    .accessibilityHidden(true)
                             }
                         }
                         .frame(minHeight: 36)
@@ -988,7 +983,7 @@ struct BauakteDetailView: View {
             areaRow(.rooms, content: content, wide: wide)
                 .id("roomsRow")
             if !items.isEmpty {
-                areaRow(.project, content: content, wide: wide, title: "Alle Basisdaten (\(items.count))")
+                areaRow(.project, content: content, wide: wide, title: "Alle Basisdaten")
                     .accessibilityIdentifier("allKeyDataButton")
             }
         } header: {
@@ -1064,7 +1059,7 @@ struct BauakteDetailView: View {
                     .id("openPoints")
                 } else {
                     ForEach(Array(open.prefix(3).enumerated()), id: \.element.id) { index, item in
-                        WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }) {
+                        WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }) {
                             Task { await toggle(item) }
                         }
                         .listRowInsets(EdgeInsets(top: 0, leading: Space.xs, bottom: 0, trailing: Space.l))
@@ -1197,10 +1192,10 @@ struct BauakteDetailView: View {
         // Zuständige Person und Beteiligte (online geladen; ohne Verbindung entfällt die Zeile).
         if let responsibleName {
             let others = memberNames.filter { $0 != responsibleName }
-            list.append(Fact(id: "responsible", symbol: "person.crop.circle.badge.checkmark", title: responsibleName,
-                             subtitle: others.isEmpty ? "Zuständig im Betrieb" : "Zuständig, beteiligt: \(others.joined(separator: ", "))"))
+            list.append(Fact(id: "responsible", symbol: "person.crop.circle.badge.checkmark", title: PersonName.short(responsibleName),
+                             subtitle: others.isEmpty ? "Zuständig im Betrieb" : "Zuständig, beteiligt: \(PersonName.list(others))"))
         } else if !memberNames.isEmpty {
-            list.append(Fact(id: "members", symbol: "person.2", title: memberNames.joined(separator: ", "), subtitle: "Beteiligt im Betrieb"))
+            list.append(Fact(id: "members", symbol: "person.2", title: PersonName.list(memberNames), subtitle: "Beteiligt im Betrieb"))
         }
         return list
     }
@@ -1301,11 +1296,8 @@ struct BauakteDetailView: View {
     }
 
     private func footer(_ content: BauakteContent) -> some View {
-        let state = content.bauakte.syncState == .synced ? "übertragen" : "Übertragung ausstehend"
-        if let updated = content.bauakte.updatedAt {
-            return Text("Zuletzt geändert \(updated.formatted(.relative(presentation: .named))), \(state)")
-        }
-        return Text("Auf dem Gerät gespeichert, \(state)")
+        // Wann und von wem geändert, steht schon unter den Wichtigsten Angaben.
+        Text(content.bauakte.syncState == .synced ? "Auf dem Gerät gespeichert und übertragen" : "Auf dem Gerät gespeichert, Übertragung ausstehend")
     }
 
     // MARK: Status und Menü

@@ -49,15 +49,15 @@ danach alles Weitere. Von oben nach unten:
 Ziehen Sie die Seite nach unten, um sie sofort zu aktualisieren. Sind Sie heute nirgends eingeteilt, steht unter
 **Meine Einsätze heute** „Heute nicht eingeteilt“ mit der Schaltfläche **Meine Woche**.
 
-## Einfache Ansicht: große Schrift, große Knöpfe
+## Einfache Ansicht
 
-Wer es übersichtlicher mag, schaltet die **Einfache Ansicht** ein. Beim ersten Öffnen fragt **Heute** einmal „Lieber
-größere Schrift und große Knöpfe?“; später finden Sie den Schalter unter **Mehr** (Android: **Mehr** → **Einstellungen**).
+Wer es übersichtlicher mag, schaltet die **Einfache Ansicht** ein. Beim ersten Öffnen fragt **Heute** einmal „Auf Heute
+nur das Wichtigste anzeigen?“; später finden Sie den Schalter unter **Mehr** (Android: **Mehr** → **Einstellungen**).
 Die Einstellung gilt nur für Sie und dieses Gerät.
 
-- Die Schrift ist in der ganzen App größer.
+- Die Schriftgröße richtet sich wie überall nach den Einstellungen des Geräts.
 - **Heute** zeigt nur Ihre aktuelle Baustelle in ganzen Sätzen: wann, wo, was zu tun ist und mit wem Sie arbeiten.
-- Darunter steht für jede Aufgabe ein großer Knopf: **Zur Baustelle fahren**, **… anrufen**, **Foto machen**,
+- Darunter steht für jede Aufgabe ein klarer Knopf: **Zur Baustelle fahren**, **… anrufen**, **Foto machen**,
   **Tagesbericht schreiben**, **Material anfordern** und **Alles zur Baustelle ansehen**. Es erscheinen nur Knöpfe, für
   die Sie das Recht haben.
 - **Vorlesen** liest den Einsatz laut vor, auch ohne Internet; noch einmal antippen beendet das Vorlesen.

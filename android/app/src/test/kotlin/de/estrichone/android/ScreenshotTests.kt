@@ -94,11 +94,11 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         return model
     }
 
-    private fun shot(name: String, act: (() -> Unit)? = null, largeText: Boolean = false, content: @Composable () -> Unit) {
+    private fun shot(name: String, act: (() -> Unit)? = null, content: @Composable () -> Unit) {
         // Wie auf einem Gerät mit Kamera: „Foto aufnehmen“ erscheint (Robolectric meldet sonst keine Kamera).
         org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>().packageManager)
             .setSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY, true)
-        compose.setContent { EstrichTheme(appearance, largeText = largeText) { content() } }
+        compose.setContent { EstrichTheme(appearance) { content() } }
         compose.waitForIdle()
         if (act != null) {
             // Erst laden lassen, dann bedienen (z. B. ein Dokument öffnen).
@@ -233,7 +233,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun heute() = main("heute", Tab.Today)
 
-    /** „Einfache Ansicht“: große Schrift, große Knöpfe, unten Kacheln und „Büro anrufen“. */
+    /** „Einfache Ansicht“: klare Knöpfe, unten Kacheln und „Büro anrufen“. */
     @Test
     fun heuteEinfach() = simpleHome("heute-einfach")
 
@@ -246,7 +246,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         val model = demo()
         val session = model.session.value!!
         model.setSimpleView(session.user.id, true)
-        shot(name, act, largeText = true) { MainScreen(model, session, remember { Nav(Tab.Today) }) }
+        shot(name, act) { MainScreen(model, session, remember { Nav(Tab.Today) }) }
     }
 
     /** Heute: nur die Einsätze (laufender aufgeklappt, nächster kompakt), ohne die Hinweise darüber. */

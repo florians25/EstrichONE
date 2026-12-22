@@ -64,7 +64,7 @@
 					<Text text="{path: 'dy>day', formatter: 'fmt.weekdayDate'}" class="eoTabular"/>
 					<ObjectStatus text="{dy>hindranceText}" state="Warning" icon="sap-icon://warning2" visible="{= !!${dy>hindranceText} }"/>
 				</VBox>
-				<Text text="{dy>authorName}"/>
+				<Text text="{dy>authorShort}" tooltip="{dy>authorName}"/>
 				<Text text="{dy>crewText}"/>
 				<Text text="{dy>textShort}" maxLines="3"/>
 				<Text text="{dy>openShort}" maxLines="3"/>

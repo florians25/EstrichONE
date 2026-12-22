@@ -338,7 +338,7 @@ class DailyStaffingTests {
         assertTrue(staff is PlanChange.Staff)
         staff as PlanChange.Staff
         assertEquals(listOf(max, lukas, jonas), staff.assignments.single().userIds)
-        assertTrue(staff.text.startsWith("Jonas Wirth bei EFH Schneider einteilen"))
+        assertTrue(staff.text.startsWith("J.\u00A0Wirth bei EFH Schneider einteilen"))
         assertNull(StaffingQuickPlan.change("b$efh", "EFH Schneider", day.day, day, listOf(maxP), "", null, null))
         val created = StaffingQuickPlan.change("neu", "Anbau Weber", "2026-12-10", null, listOf(jonasP, StaffingDay.Person(emre, "Emre Kaya")), " ",
             "07:30:00", null, newId = "n1")

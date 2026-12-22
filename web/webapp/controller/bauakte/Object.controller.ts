@@ -59,6 +59,7 @@ import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
 import { lexwareVisible } from "../../util/lexware";
 import { recentAkten } from "../../util/recentAkten";
+import { shortPersonName } from "../../util/personName";
 
 /** Abschnitte der Objektseite: Schlüssel (Adresse ?abschnitt=…) → eingebettete View. */
 const sections: Record<string, string> = {
@@ -352,7 +353,7 @@ export default class ObjectController extends BaseController {
 		m.setProperty("/createdDate", b ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(b.createdAt)) : "");
 		const stamp = b ? bauakteStamp(b, (id) => session.name(id)) : null;
 		m.setProperty("/stamp", stamp);
-		m.setProperty("/assignedText", members.length === 0 ? responsible : members.length === 1 ? members[0].displayName : `${responsible} +${members.length - 1}`);
+		m.setProperty("/assignedText", members.length === 0 ? session.shortName(b?.responsibleUserId) : members.length === 1 ? shortPersonName(members[0].displayName) : `${session.shortName(b?.responsibleUserId)} +${members.length - 1}`);
 		this.applyAccess();
 	}
 

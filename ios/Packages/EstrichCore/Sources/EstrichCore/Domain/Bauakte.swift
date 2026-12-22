@@ -223,13 +223,13 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     /// (`project.siteAccess`); dann stehen beide Texte zusammen, ohne Doppelung.
     public var siteNotesAndAccess: String? { FreeText.merged(siteNotes, project.siteAccess) }
 
-    /// „Angelegt am 18.12.2026 um 09:41 von Anna Admin“; ohne bekannten Anlegenden ohne „von“, ohne Zeitpunkt `nil`.
+    /// „Angelegt am 18.12.2026 um 09:41 von A. Admin“; ohne bekannten Anlegenden ohne „von“, ohne Zeitpunkt `nil`.
     public func createdText(timeZone: TimeZone = .current) -> String? {
         guard let createdAt else { return nil }
         return Self.stampText("Angelegt", createdAt, createdByName, timeZone)
     }
 
-    /// „Zuletzt geändert am 19.12.2026 um 08:12 von Max Huber“; `nil`, solange seit der Anlage nichts geändert wurde.
+    /// „Zuletzt geändert am 19.12.2026 um 08:12 von M. Huber“; `nil`, solange seit der Anlage nichts geändert wurde.
     public func updatedText(timeZone: TimeZone = .current) -> String? {
         guard let updatedAt else { return nil }
         if let createdAt, abs(updatedAt.timeIntervalSince(createdAt)) < 60 { return nil }
@@ -242,7 +242,7 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
         formatter.timeZone = timeZone
         formatter.dateFormat = "dd.MM.yyyy 'um' HH:mm"
         let text = "\(prefix) am \(formatter.string(from: date))"
-        return name.map { "\(text) von \($0)" } ?? text
+        return name.map { "\(text) von \(PersonName.short($0))" } ?? text
     }
 
     /// „Keine Erstbegehung erforderlich (Max Huber, 10.11.2026, Bestandsgebäude)“ – leere Angaben entfallen; `nil` ohne Vermerk.

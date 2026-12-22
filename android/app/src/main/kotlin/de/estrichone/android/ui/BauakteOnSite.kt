@@ -450,7 +450,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                         Column(Modifier.semantics(mergeDescendants = true) {}) {
                             Text(listOfNotNull(job.startTime?.take(5)?.let { "ab $it Uhr" }, job.activity).joinToString(", "),
                                 style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            val team = job.people.map { it.name }
+                            val team = de.estrichone.core.PersonName.short(job.people.map { it.name })
                             if (job.crewName != null || team.isNotEmpty()) {
                                 Secondary(listOfNotNull(job.crewName, team.takeIf { it.isNotEmpty() }?.joinToString(", ")).joinToString(": "))
                             }

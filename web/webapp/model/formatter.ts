@@ -24,6 +24,8 @@ export default {
 	dash: (v: unknown) => (v === null || v === undefined || v === "" ? "–" : String(v)),
 	initials: (v: string | null) => f.initials(v),
 	person: (id: string | null) => session.name(id),
+	/** Kurzform „F. Scheibel“ für Tabellen. */
+	personShort: (id: string | null) => session.shortName(id),
 	waiting: (v: string) => (v ? f.waitingSince(v) : ""),
 	weather: (weather: string | null, temperature: number | null, workers: number | null) =>
 		f.weatherLine({ weather, temperatureCelsius: temperature, workersPresent: workers }),

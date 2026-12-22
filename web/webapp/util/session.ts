@@ -12,6 +12,7 @@ import type { DirectoryUser, ServerInfo, UserSummary, WebSessionResponse } from 
 import type { TeamsStatus } from "./teams";
 import type { LexwareStatus } from "./lexware";
 import { recentAkten } from "./recentAkten";
+import { registerPersonNames, shortPersonName } from "./personName";
 
 export interface SessionData {
 	ready: boolean;
@@ -198,6 +199,7 @@ class Session {
 		if (this.isPortalUser) return Promise.resolve([]);
 		this.peopleLoaded ??= get<DirectoryUser[]>("directory/users").then((list) => {
 			this.model.setProperty("/people", list);
+			registerPersonNames(list.map((p) => p.displayName));
 			return list;
 		}).catch(() => {
 			this.peopleLoaded = null;
@@ -208,6 +210,11 @@ class Session {
 
 	name(userId: string | null | undefined): string {
 		return (userId && this.data.people.find((p) => p.id === userId)?.displayName) || "–";
+	}
+
+	/** Kurzform „F. Scheibel“ für Listen und Nebenangaben; Protokolle und Einzelansichten zeigen [name]. */
+	shortName(userId: string | null | undefined): string {
+		return shortPersonName(this.name(userId));
 	}
 }
 

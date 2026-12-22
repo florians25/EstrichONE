@@ -138,13 +138,13 @@ struct MoreView: View {
                     Toggle(isOn: Binding(get: { SimpleMode.shared.isOn(model.active?.user.id) },
                                          set: { SimpleMode.shared.set($0, for: model.active?.user.id) })) {
                         HStack(spacing: Space.m) {
-                            IconBadge(symbol: "textformat.size", tint: Theme.accent, background: Theme.accent.opacity(0.12), size: 30)
+                            IconBadge(symbol: "hand.tap", tint: Theme.accent, background: Theme.accent.opacity(0.12), size: 30)
                             Text("Einfache Ansicht").font(Typo.body)
                         }
                     }
                     .accessibilityIdentifier("simpleViewToggle")
                 } footer: {
-                    Text("Größere Schrift und auf Heute nur das Wichtigste mit großen Knöpfen.")
+                    Text("Auf Heute nur das Wichtigste mit klaren Knöpfen. Die Schriftgröße richtet sich nach den Einstellungen des Geräts.")
                 }
 
                 Section {

@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.runtime.saveable.rememberSaveable
 import de.estrichone.core.SiteList
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.SiteAppointment
@@ -256,8 +255,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     // Titel oben erst nach dem Kopf; „Erfassen“ klappt beim Scrollen nach unten auf das Symbol ein.
     val scrolled by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    // Titelleiste nie leer: oben die Nummer, nach dem Scrollen das Bauvorhaben mit der Nummer darunter.
-    ScreenScaffold(if (scrolled) b.title else b.numberText, showBack = showBack, subtitle = if (scrolled) b.numberText else null, floating = {
+    // Titelleiste nie leer: oben „Bauakte“ (die Nummer steht im Kopf), nach dem Scrollen das Bauvorhaben mit der Nummer darunter.
+    ScreenScaffold(if (scrolled) b.title else "Bauakte", showBack = showBack, subtitle = if (scrolled) b.numberText else null, floating = {
         // Auch in der Ansicht „Vor Ort“: Erfassen über denselben Knopf (die Schnellaktionen oben sind Route, Anrufen, Tagesbericht).
         if (!viewOnly) {
             ExtendedFloatingActionButton(onClick = { nav.captureOpenFor = id }, expanded = fabExpanded,
@@ -450,17 +449,17 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEd
                 PhaseMenu(statusMenu, { statusMenu = false }, b, session)
             }
         }
-        Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 6.dp))
+        Text(b.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
         if (onEditAddress == null) {
-            b.addressLine?.let { Secondary(it, Modifier.padding(top = 8.dp)) }
+            b.addressLine?.let { Secondary(it, Modifier.padding(top = 4.dp)) }
         } else {
             // Adresse mit Stift: öffnet das Blatt „Baustellenadresse“ (ohne Adresse: „Adresse fehlt“ in Warnfarbe).
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.bodyMedium,
                     color = if (b.addressLine == null) tones.warning else tones.textSecondary, modifier = Modifier.weight(1f).testTag("bauakteAddress"))
                 IconButton(onClick = onEditAddress, modifier = Modifier.testTag("editSiteAddress")) {
                     Icon(Icons.Filled.Edit, if (b.addressLine == null) "Baustellenadresse ergänzen" else "Baustellenadresse bearbeiten",
-                        tint = MaterialTheme.colorScheme.primary)
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -515,8 +514,9 @@ private fun SiteLocationCard(b: Bauakte, session: Session, viewOnly: Boolean) {
     SectionCard(Modifier.testTag("siteLocation")) {
         val lat = b.latitude
         val lon = b.longitude
-        RowItem("Standort", icon = Icons.Outlined.Place,
-            subtitle = status.text ?: if (lat != null && lon != null) "Auf der Karte zeigen" else null,
+        // Die Überschrift „Standort“ steht schon darüber.
+        RowItem(if (lat != null && lon != null) "Auf der Karte zeigen" else "Noch kein Standort", icon = Icons.Outlined.Place,
+            subtitle = status.text,
             showChevron = lat != null && lon != null,
             onClick = if (lat != null && lon != null) ({ Links.showOnMap(context, lat, lon, b.title); Unit }) else null)
         status.hint?.let {
@@ -562,7 +562,7 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
     val material = !LocalViewOnly.current && MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled).offersRequest
-    SectionCard(Modifier.padding(top = Space.l), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+    SectionCard(Modifier.padding(top = Space.s), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
         QuickActionRow {
             // Route mit Koordinaten (auch aus der Adresse ermittelt), sonst mit der Adresse.
             QuickAction(Icons.Filled.Directions, "Route", Modifier.weight(1f), enabled = b.addressLine != null || b.hasLocation) {
@@ -632,9 +632,9 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
             }
             val activity = stop?.activity ?: job?.activity.orEmpty()
             val crew = if (fromPlan != null && stop != null) {
-                fromPlan.crewLine ?: stop.people.joinToString(", ") { it.name }
+                fromPlan.crewLine ?: de.estrichone.core.PersonName.list(stop.people.map { it.name })
             } else {
-                listOfNotNull(job?.crewName, job?.people?.joinToString(", ") { it.name }?.ifEmpty { null }).joinToString(": ")
+                listOfNotNull(job?.crewName, job?.people?.let { people -> de.estrichone.core.PersonName.list(people.map { it.name }) }?.ifEmpty { null }).joinToString(": ")
             }
             val resources = if (stop != null) stop.resources.joinToString(", ") { it.name } else job?.resources?.joinToString(", ") { it.name }.orEmpty()
             val notes = if (stop != null) stop.notes else job?.notes
@@ -643,7 +643,7 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(whenText, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Text(activity, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(activity, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     if (crew.isNotEmpty()) Secondary(crew)
                     if (resources.isNotEmpty()) Secondary(resources)
                     if (!notes.isNullOrBlank()) Secondary(notes)
@@ -751,7 +751,7 @@ private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -
                         Spacer(Modifier.height(48.dp))
                     }
                 }
-                Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = if (expanded || !block.isLong) Int.MAX_VALUE else de.estrichone.core.FreeText.COLLAPSED_LINES,
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded || !block.isLong) Int.MAX_VALUE else de.estrichone.core.FreeText.COLLAPSED_LINES,
                     overflow = TextOverflow.Ellipsis)
                 if (block.isLong) {
                     TextButton(onClick = { expanded = !expanded }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
@@ -816,14 +816,12 @@ private fun KeyData(session: Session, b: Bauakte) {
             if (index > 0) RowDivider(16.dp)
             // Antippen ändert genau diese Angabe (wie auf iOS); alles andere über „Bearbeiten“ Schritt für Schritt.
             val field = if (schema != null && !viewOnlyFacts) keyFields.getOrNull(index) else null
-            // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander); antippbar mit Stift.
-            KeyFactRow(label, value, onClick = field?.let { { quickField = it } }, editable = field != null)
+            // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander); „Bearbeiten“ steht in der Überschrift.
+            KeyFactRow(label, value, onClick = field?.let { { quickField = it } })
         }
         roomsText?.let {
-            if (facts.isNotEmpty()) RowDivider(56.dp)
-            ValueRow("Räume", it, icon = valueIcon("rooms"), onClick = { nav.push(Route.Area(b.id, AreaKind.Rooms)) }, trailing = {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
-            })
+            if (facts.isNotEmpty()) RowDivider(16.dp)
+            KeyFactRow("Räume", it, onClick = { nav.push(Route.Area(b.id, AreaKind.Rooms)) }, opens = true)
         }
         if (schema != null && rest.isNotEmpty()) {
             RowDivider(16.dp)
@@ -861,15 +859,19 @@ internal fun BauakteStamp(b: Bauakte, modifier: Modifier = Modifier) {
 
 /** Kennwert kompakt: Bezeichnung links, Wert rechts groß; bei sehr großer Schrift untereinander. */
 @Composable
-private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, editable: Boolean) {
+private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, opens: Boolean = false) {
     val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
     val shown = value?.takeIf { it.isNotBlank() }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .then(if (onClick != null) Modifier.clickable(onClickLabel = "$label ändern", onClick = onClick) else Modifier)
-        .padding(horizontal = 16.dp, vertical = 10.dp)
+        .then(if (onClick != null) Modifier.clickable(onClickLabel = if (opens) "$label öffnen" else "$label ändern", onClick = onClick) else Modifier)
+        .padding(horizontal = 16.dp, vertical = 8.dp)
         .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         val valueText: @Composable (Modifier) -> Unit = { modifier ->
-            Text(shown ?: "Keine Angabe", style = MaterialTheme.typography.bodyLarge, fontWeight = if (shown != null) FontWeight.SemiBold else FontWeight.Normal,
+            // Lange Wörter nach deutscher Silbentrennung umbrechen („Warmwasser-Fußbodenheizung“).
+            Text(shown ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium.copy(
+                    hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
+                    localeList = androidx.compose.ui.text.intl.LocaleList("de")),
+                fontWeight = if (shown != null) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (shown != null) MaterialTheme.colorScheme.onSurface else tones.textTertiary, modifier = modifier)
         }
         if (large) {
@@ -878,11 +880,11 @@ private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, ed
                 valueText(Modifier)
             }
         } else {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.42f))
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.38f))
             Spacer(Modifier.width(12.dp))
-            valueText(Modifier.weight(0.58f))
+            valueText(Modifier.weight(0.62f))
         }
-        if (editable) Icon(Icons.Filled.Edit, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+        if (opens) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -1063,7 +1065,8 @@ private fun Documentation(session: Session, b: Bauakte) {
     SectionHeader("Dokumente und Bereiche")
     SectionCard {
         val areas = listOf(AreaKind.Documents, AreaKind.Diary, AreaKind.Notes, AreaKind.Protocols, AreaKind.InitialInspection, AreaKind.Rooms)
-            .filter { it.isAvailable(modules) }
+            // Erfasste Räume stehen schon bei den Wichtigsten Angaben.
+            .filter { it.isAvailable(modules) && (it != AreaKind.Rooms || (counts[it] ?: 0) == 0) }
         areas.forEachIndexed { index, area ->
             if (index > 0) RowDivider()
             RowItem(area.title, icon = area.icon, iconTint = tones.textSecondary, value = counts[area]?.takeIf { it > 0 }?.toString(), showChevron = true,
@@ -1072,35 +1075,21 @@ private fun Documentation(session: Session, b: Bauakte) {
     }
 }
 
-/** Kontakte: eingeklappt eine Zeile mit den Namen, aufgeklappt je Kontakt Rolle und Anruf. */
+/** Kontakte: die ersten drei direkt mit Rolle und Anruf (Ansprechpartner vor Ort, Kunde, dann Beteiligte), der Rest unter „Alle anzeigen“. */
 @Composable
 private fun ContactSection(b: Bauakte, session: Session) {
     val context = LocalContext.current
     val nav = LocalNav.current
     val contacts = siteContacts(b, session)
-    var expanded by rememberSaveable(b.id) { mutableStateOf(false) }
-    SectionHeader("Kontakte (${contacts.size})", action = "Alle Beteiligten", onAction = { nav.push(Route.Area(b.id, AreaKind.Contacts)) })
-    SectionCard {
-        if (contacts.isEmpty()) {
-            RowItem("Keine Kontakte hinterlegt", icon = Icons.Outlined.Contacts, iconTint = tones.textSecondary)
-            return@SectionCard
-        }
-        if (!expanded) {
-            RowItem(contacts.joinToString(", ") { it.name }, icon = Icons.Outlined.Contacts, iconTint = tones.textSecondary,
-                subtitle = contacts.map { it.role.substringBefore(',') }.distinct().joinToString(", "),
-                onClick = { expanded = true }, trailing = { Icon(Icons.Filled.ExpandMore, "Kontakte aufklappen", tint = tones.textSecondary) })
-            return@SectionCard
-        }
-        contacts.forEachIndexed { index, contact ->
+    SectionHeader("Kontakte (${contacts.size})", action = "Alle anzeigen", onAction = { nav.push(Route.Area(b.id, AreaKind.Contacts)) })
+    SectionCard(Modifier.testTag("contacts")) {
+        if (contacts.isEmpty()) RowItem("Keine Kontakte hinterlegt", icon = Icons.Outlined.Contacts, iconTint = tones.textSecondary)
+        contacts.take(3).forEachIndexed { index, contact ->
             if (index > 0) RowDivider()
-            RowItem(contact.name, icon = contact.icon, iconTint = tones.textSecondary, subtitle = listOfNotNull(contact.role, contact.phone).joinToString(", "),
-                onClick = contact.open, trailing = {
-                    contact.phone?.let { phone -> CircleAction(Icons.Filled.Phone, "${contact.name} anrufen", { Links.call(context, phone) }) }
-                })
+            RowItem(contact.name, icon = contact.icon, iconTint = tones.textSecondary, subtitle = contact.role, onClick = contact.open, trailing = {
+                contact.phone?.let { phone -> CircleAction(Icons.Filled.Phone, "${contact.name} anrufen", { Links.call(context, phone) }) }
+            })
         }
-        RowDivider(16.dp)
-        RowItem("Einklappen", titleColor = MaterialTheme.colorScheme.primary, onClick = { expanded = false },
-            trailing = { Icon(Icons.Filled.ExpandLess, null, tint = MaterialTheme.colorScheme.primary) })
     }
 }
 

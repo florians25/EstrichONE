@@ -6,10 +6,10 @@ package de.estrichone.core
  * Einsatz, „Nächste Einsätze“ und für Planung und Bauleitung die Übersicht aller Einsätze des Tages mit Besetzung.
  */
 object TodayStaffing {
-    /** Mitarbeitende im Einsatz ohne die angemeldete Person: „mit Ben Beispiel, Carla Muster“, allein „allein eingeteilt“. */
-    fun colleaguesText(people: List<PersonRef>, me: String?): String {
+    /** Mitarbeitende im Einsatz ohne die angemeldete Person: „mit B. Beispiel, C. Muster“ (mit [full] ausgeschrieben, zum Vorlesen), allein „allein eingeteilt“. */
+    fun colleaguesText(people: List<PersonRef>, me: String?, full: Boolean = false): String {
         val others = people.filter { it.id != me }.map { it.name }
-        return if (others.isEmpty()) "allein eingeteilt" else "mit " + others.joinToString(", ")
+        return if (others.isEmpty()) "allein eingeteilt" else "mit " + if (full) others.joinToString(", ") else PersonName.list(others)
     }
 
     /** Nächste eigene Einsätze nach [today] (`yyyy-MM-dd`), zeitlich sortiert, höchstens [limit]. */
@@ -35,8 +35,8 @@ object TodayStaffing {
     ) {
         val isUnstaffed: Boolean get() = people.isEmpty()
 
-        /** „Anna Kraus, Ben Beispiel“ bzw. „Niemand eingeteilt“. */
-        val peopleText: String get() = if (people.isEmpty()) "Niemand eingeteilt" else people.joinToString(", ")
+        /** „A. Kraus, B. Beispiel“ bzw. „Niemand eingeteilt“. */
+        val peopleText: String get() = if (people.isEmpty()) "Niemand eingeteilt" else PersonName.list(people)
 
         /** Kolonne und Fahrzeuge als eine Zeile. */
         val sideText: String? get() = (listOfNotNull(crewName) + resources).joinToString(", ").ifEmpty { null }

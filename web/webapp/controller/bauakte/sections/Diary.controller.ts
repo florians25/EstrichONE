@@ -31,12 +31,13 @@ import type { DiaryEntry, FileResponse, RoomOverview } from "../../../util/model
 import { session } from "../../../util/session";
 import { currentRoute } from "../../../util/navigation";
 import { problemMessage } from "../../../util/api";
+import { shortPersonNames } from "../../../util/personName";
 
 interface MediaRef { id: string; thumb: string; kind: string; alt: string }
 
 /** Zeile der Übersicht (Eintrag mit Anzeigetexten). */
 type Row = DiaryEntry & {
-	authorName: string; crewText: string; textShort: string; openShort: string; mediaCount: number; status: string; statusText: string; statusState: string;
+	authorName: string; authorShort: string; crewText: string; textShort: string; openShort: string; mediaCount: number; status: string; statusText: string; statusState: string;
 	statusIcon: string; hindranceText: string; hindrance: boolean; search: string; persons: string[];
 };
 
@@ -110,9 +111,9 @@ export default class Diary extends SectionBase {
 			const view = diaryStatusView[status];
 			const authorName = session.name(e.authorUserId);
 			const staff = staffNames(e);
-			const crewParts = [e.crew, staff.length ? staff.join(", ") : diaryFacts(e)[0]].filter(Boolean);
+			const crewParts = [e.crew, staff.length ? shortPersonNames(staff).join(", ") : diaryFacts(e)[0]].filter(Boolean);
 			return {
-				...e, authorName, crewText: crewParts.join(": "), textShort: shorten(e.text), openShort: shorten(e.openTasks, 80),
+				...e, authorName, authorShort: session.shortName(e.authorUserId), crewText: crewParts.join(": "), textShort: shorten(e.text), openShort: shorten(e.openTasks, 80),
 				mediaCount: (e.photoFileIds?.length ?? 0) + (e.videoFileIds?.length ?? 0), status, statusText: view.text, statusState: view.state, statusIcon: view.icon,
 				hindrance: hasHindrance(e), hindranceText: e.hindranceNotice ? "Behinderungsanzeige" : e.hindrances ? "Behinderung" : e.concerns ? "Bedenken" : "",
 				search: `${diarySearchText(e)} ${date(e.day)} ${authorName.toLowerCase()} ${(e.crew ?? "").toLowerCase()}`, persons: [authorName, ...staff],
@@ -125,7 +126,7 @@ export default class Diary extends SectionBase {
 		if (m.getProperty("/person") && !persons.includes(m.getProperty("/person") as string)) m.setProperty("/person", "");
 		m.setProperty("/reviewCount", rows.filter((r) => r.status === "review").length);
 		const open = latestOpenTasks(diary);
-		m.setProperty("/openTasks", open ? { text: open.openTasks, meta: `Aus dem Tagesbericht vom ${date(open.day)}, ${session.name(open.authorUserId)}` } : null);
+		m.setProperty("/openTasks", open ? { text: open.openTasks, meta: `Aus dem Tagesbericht vom ${date(open.day)}, ${session.shortName(open.authorUserId)}` } : null);
 		this.refresh();
 		const current = m.getProperty("/detail/id") as string | undefined;
 		if (current) this.showDetail(rows.find((r) => r.id === current) ?? null, false);

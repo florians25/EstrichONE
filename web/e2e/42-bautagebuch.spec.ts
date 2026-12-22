@@ -68,7 +68,7 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
   // Übersicht als Tabelle, Angaben des Tages im Fenster.
   const rows = page.locator('[id$=diaryTable]').getByRole('row');
   const old = rows.filter({ hasText: 'Dämmung und Folie im EG verlegt' });
-  await expect(old).toContainText('Bernd Tagebuch');
+  await expect(old).toContainText('B. Tagebuch');
   await expect(old).toContainText('Behinderungsanzeige');
   const detail = page.locator('[id$=diaryDetail]');
   await old.click();

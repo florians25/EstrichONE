@@ -93,7 +93,7 @@
 						</VBox>
 						<Text text="{path: 'doc>sizeBytes', formatter: 'fmt.fileSize'}" class="eoTabular" wrapping="false"/>
 						<Text text="{path: 'doc>createdAt', formatter: 'fmt.dateTime'}" class="eoTabular"/>
-						<Text text="{path: 'doc>uploadedByUserId', formatter: 'fmt.person'}"/>
+						<Text text="{path: 'doc>uploadedByUserId', formatter: 'fmt.personShort'}" tooltip="{path: 'doc>uploadedByUserId', formatter: 'fmt.person'}"/>
 						<HBox justifyContent="End" renderType="Bare" class="eoDocRowActions">
 							<Button icon="sap-icon://show" type="Transparent" tooltip="{i18n>docs.preview}" press=".onPreview" enabled="{= ${doc>state} === 'stored' }"
 								ariaLabelledBy="previewLabel"/>

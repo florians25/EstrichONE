@@ -90,10 +90,10 @@ data class Bauakte(val entity: LocalEntity) {
     /** Zuletzt geändert von (nur Änderungen durch Benutzer; Zeitpunkt ist [updatedAt]). */
     val updatedByName: String? = d.str("updatedByName")?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** „Angelegt am 18.12.2026 um 09:41 von Anna Admin“; ohne bekannten Anlegenden ohne „von“, ohne Zeitpunkt `null`. */
+    /** „Angelegt am 18.12.2026 um 09:41 von A. Admin“; ohne bekannten Anlegenden ohne „von“, ohne Zeitpunkt `null`. */
     val createdText: String? get() = createdAt?.let { stampText("Angelegt", it, createdByName) }
 
-    /** „Zuletzt geändert am 19.12.2026 um 08:12 von Max Huber“; `null`, solange seit der Anlage nichts geändert wurde. */
+    /** „Zuletzt geändert am 19.12.2026 um 08:12 von M. Huber“; `null`, solange seit der Anlage nichts geändert wurde. */
     val updatedText: String?
         get() {
             val at = updatedAt ?: return null
@@ -712,5 +712,5 @@ fun videoLength(seconds: Int?): String? = when {
 private fun stampText(prefix: String, at: Instant, name: String?): String {
     val zoned = at.atZone(Dates.zone)
     val text = "$prefix am ${Dates.date(zoned.toLocalDate())} um ${Dates.time(at)}"
-    return if (name != null) "$text von $name" else text
+    return if (name != null) "$text von ${PersonName.short(name)}" else text
 }

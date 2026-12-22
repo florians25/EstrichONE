@@ -486,7 +486,7 @@ struct BauakteOnSiteView: View {
                             .font(Typo.subheadStrong.monospacedDigit())
                             .foregroundStyle(Theme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        let team = assignment.people.map(\.name)
+                        let team = PersonName.short(assignment.people.map(\.name))
                         if assignment.crewName != nil || !team.isEmpty {
                             Text([assignment.crewName, team.isEmpty ? nil : team.joined(separator: ", ")].compactMap { $0 }.joined(separator: ": "))
                                 .font(Typo.subhead)

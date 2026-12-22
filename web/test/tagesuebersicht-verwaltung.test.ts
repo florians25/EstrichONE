@@ -62,7 +62,7 @@ describe('Heute: Einsätze aus der Tagesbesetzung', () => {
       isMine: true, startTime: '07:00:00', people: [{ id: 'me', name: 'Ich' }, { id: 'p2', name: 'Ben Beispiel' }],
       crewName: 'Kolonne 1', resources: [{ id: 'r', name: 'Sprinter 2', kind: 'vehicle' }],
     })], '2026-11-04', 'me');
-    expect(row.peopleText).toBe('mit Ben Beispiel');
+    expect(row.peopleText).toBe('mit B.\u00a0Beispiel');
     expect(row.sideText).toBe('Kolonne 1, Sprinter 2');
     expect(row.siteText).toBe('2026-001 Halle Nord');
     expect(row.dayText).toBe('Heute');

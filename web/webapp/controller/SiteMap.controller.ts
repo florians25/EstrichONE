@@ -56,7 +56,7 @@ export default class SiteMap extends BaseController {
 			popup: [
 				{ text: p.number ?? "noch ohne Nummer" }, { text: p.title, href: `/bauakten/${p.id}`, strong: true },
 				{ text: [p.street, p.city].filter(Boolean).join(", ") || "–" }, { text: bauaktePhase[phaseOf(p)].text },
-				...(p.responsibleUserId ? [{ text: `Zuständig: ${session.name(p.responsibleUserId)}` }] : []),
+				...(p.responsibleUserId ? [{ text: `Zuständig: ${session.shortName(p.responsibleUserId)}` }] : []),
 			],
 		}))]);
 	}

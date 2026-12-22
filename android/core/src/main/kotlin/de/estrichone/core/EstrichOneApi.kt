@@ -219,7 +219,8 @@ class EstrichOneApi(
 
     suspend fun company(): CompanyContact = send("GET", "company", null)
 
-    suspend fun directory(): List<DirectoryUser> = send("GET", "directory/users", null)
+    suspend fun directory(): List<DirectoryUser> =
+        send<List<DirectoryUser>>("GET", "directory/users", null).also { list -> PersonName.register(list.map { it.displayName }) }
 
     suspend fun reportProblem(title: String, description: String?, blocked: Boolean, appVersion: String, osVersion: String): TicketDetail =
         send(

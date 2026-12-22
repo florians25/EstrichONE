@@ -8,6 +8,7 @@ import { time, weekdayDate } from "./format";
 import { assignmentKinds } from "./labels";
 import type { AssignmentKind, AssignmentView, ResourceKind } from "./models";
 import type { StaffingConflict } from "./cockpitModels";
+import { shortPeople } from "./personName";
 
 export interface DayAssignment extends AssignmentView {
 	startText: string;
@@ -62,7 +63,7 @@ export function groupByCrew(assignments: AssignmentView[]): DayCrew[] {
 			kindText: a.activity && a.activity !== kind.activity ? `${kind.text}, ${a.activity}` : kind.text,
 			kindIcon: kind.icon,
 			kindColor: kind.color,
-			peopleText: a.people.map((p) => p.name).join(", "),
+			peopleText: shortPeople(a.people),
 			resourceText: a.resources.map((r) => r.name).join(", "),
 			warningText: a.warnings.length ? plural(a.warnings.length, "Hinweis", "Hinweise") : "",
 			warningTooltip: a.warnings.join("\n"),
@@ -161,10 +162,10 @@ export function timeText(start: string | null, end: string | null): string {
 export function todayRows(items: TodayAssignment[], today: string, me: string | null): TodayRow[] {
 	return items.map((a) => {
 		const kind = assignmentKinds[a.kind] ?? assignmentKinds.other;
-		const others = a.people.filter((p) => p.id !== me).map((p) => p.name);
+		const others = a.people.filter((p) => p.id !== me);
 		const peopleText = a.isMine
-			? others.length ? `mit ${others.join(", ")}` : "allein eingeteilt"
-			: a.people.map((p) => p.name).join(", ");
+			? others.length ? `mit ${shortPeople(others)}` : "allein eingeteilt"
+			: shortPeople(a.people);
 		const conflicts = a.conflicts.map((c) => c.text);
 		return {
 			...a,

@@ -75,7 +75,7 @@ struct TodayJob: Identifiable {
                     warnings: assignment.warnings + (site?.warnings ?? []).filter { !assignment.warnings.contains($0) },
                     notes: assignment.notes ?? job?.notes, contactName: name, phone: phone, phoneText: phoneText, route: route,
                     phase: bauakte?.phase, latitude: bauakte?.latitude, longitude: bauakte?.longitude,
-                    colleagues: TodayStaffing.colleaguesText(assignment.people, me: me))
+                    colleagues: TodayStaffing.colleaguesText(assignment.people, me: me, full: true))
             }
         }
         // Ohne eigene Einsätze (älterer Stand): Baustellen, auf denen ich laut „Wer fährt wohin“ heute eingeteilt bin.

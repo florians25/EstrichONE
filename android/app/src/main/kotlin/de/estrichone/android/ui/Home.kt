@@ -229,7 +229,7 @@ fun HomeScreen() {
                     SectionCard(Modifier.testTag("todayInternal")) {
                         internalToday.forEachIndexed { index, slot ->
                             if (index > 0) RowDivider(16.dp)
-                            val others = slot.people.filter { it.id != session.user.id }.joinToString(", ") { it.name }
+                            val others = de.estrichone.core.PersonName.list(slot.people.filter { it.id != session.user.id }.map { it.name })
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AreaCode(slot.areaCode, slot.areaColor)
                                 Spacer(Modifier.width(12.dp))
@@ -481,7 +481,7 @@ fun TodayJobCard(
         JobLine(Icons.Filled.Handyman, job.activity, bold = true, detail = facts.joinToString(", ") { it.second }.ifEmpty { null })
         // Tagesbesetzung: wer heute mit im Einsatz ist; Kolonne bzw. Fahrzeugteam als Nebeninfo.
         if (me != null || job.people.isNotEmpty()) {
-            JobLine(Icons.Filled.Groups, if (me != null) TodayStaffing.colleaguesText(job.people, me) else job.people.joinToString(", ") { it.name },
+            JobLine(Icons.Filled.Groups, if (me != null) TodayStaffing.colleaguesText(job.people, me) else de.estrichone.core.PersonName.list(job.people.map { it.name }),
                 detailLabel = "Im Einsatz", detail = job.crewName)
         } else {
             job.crewName?.let { crew -> JobLine(Icons.Filled.Groups, crew, dot = parseColor(job.crewColor) ?: tones.warning) }

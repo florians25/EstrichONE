@@ -49,6 +49,7 @@ import {
 } from "../../util/planningModels";
 import { navQuery } from "../../util/planningModels";
 import type { CrewResponse, PlanningRange, ResourceResponse } from "../../util/models";
+import { shortPeople } from "../../util/personName";
 
 type Mode = "tag" | "dreitage" | "woche" | "arbeitswoche" | "monat" | "agenda";
 const modes: Mode[] = ["tag", "dreitage", "woche", "arbeitswoche", "monat", "agenda"];
@@ -671,7 +672,7 @@ export default class Calendar extends BaseController {
 		const response = invited && invited !== "accepted" ? attendeeResponses[invited]?.text : null;
 		return {
 			key: `e:${o.eventId}:${o.occurrenceDate ?? ""}:${o.start}`, title: o.title,
-			text: [o.location, o.people.length ? o.people.map((p) => p.name).join(", ") : null, o.bauakteTitle].filter(Boolean).join(", "),
+			text: [o.location, o.people.length ? shortPeople(o.people) : null, o.bauakteTitle].filter(Boolean).join(", "),
 			start: parseLocal(o.start), end: parseLocal(o.end), color: this.colorOf(o, colors.get(o.calendarId) ?? o.calendarColor),
 			icon: o.isRecurring ? "sap-icon://repost" : kind?.icon ?? "",
 			tooltip: [o.title, o.calendarName, o.categoryName ? `Kategorie: ${o.categoryName}` : null, kind?.text, o.location,

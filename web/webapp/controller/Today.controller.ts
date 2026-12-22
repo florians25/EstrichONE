@@ -13,6 +13,7 @@ import type { ApprovalResponse } from "../util/approvals";
 import type { ArchiveOverview, MailSettingsDto } from "../util/infraModels";
 import { dateTime } from "../util/format";
 import { openOrder } from "../util/orderDialogs";
+import { shortPeople, shortPersonName } from "../util/personName";
 
 const who = (c: CallResponse) => [c.callerName, c.company ?? c.customerName].filter(Boolean).join(", ") || c.callerPhone || "–";
 
@@ -129,7 +130,7 @@ export default class Today extends BaseController {
 		m.setProperty("/overviewSubtitle", overview ? overviewSubtitle(overview) : "");
 		m.setProperty("/emptyAssignTitle", isToday ? "Heute ist nichts eingeplant." : `Am ${weekdayDate(day)} ist nichts eingeplant.`);
 		m.setProperty("/freeText", overview?.free.length ? overview.free.map((p) => p.name).join(", ") : "");
-		m.setProperty("/absences", (overview?.absent ?? []).map((a) => ({ userName: a.name, kindText: a.absenceNote ?? "abwesend",
+		m.setProperty("/absences", (overview?.absent ?? []).map((a) => ({ userName: shortPersonName(a.name), kindText: a.absenceNote ?? "abwesend",
 			printText: a.absenceNote?.startsWith("Termin") ? "Termin" : "Abwesend",
 			state: a.absenceNote?.startsWith("Termin") ? "Information" : "Warning" })));
 		m.setProperty("/absenceSubtitle", isToday ? "Heute nicht verfügbar" : `Am ${weekdayDate(day)} nicht verfügbar`);
@@ -138,7 +139,7 @@ export default class Today extends BaseController {
 		m.setProperty("/internal", internal.map((i) => ({
 			code: i.areaCode, name: i.areaName,
 			time: i.startTime ? `${i.startTime.slice(0, 5)}${i.endTime ? ` bis ${i.endTime.slice(0, 5)}` : ""}` : "ganztags",
-			people: i.people.map((p) => p.name).join(", "), notes: i.notes ?? "",
+			people: shortPeople(i.people), notes: i.notes ?? "",
 		})));
 		m.setProperty("/due", value(due, []).map((c) => ({ ...c, who: who(c) })));
 		m.setProperty("/inquiries", value(inquiries, []).map((c) => ({ ...c, who: who(c) })));

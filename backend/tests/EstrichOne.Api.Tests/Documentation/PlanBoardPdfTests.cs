@@ -64,7 +64,6 @@ public sealed class PlanBoardPdfTests
         codes[ids[2]].ShouldBe("BB");
         codes.Values.Distinct().Count().ShouldBe(4);
         PlanBoardPdf.LastFirst("Anton Ahorn").ShouldBe("Ahorn, Anton");
-        PlanBoardPdf.Short("Carla Eiche").ShouldBe("C. Eiche");
     }
 
     /// <summary>Mehr Karten, als in eine Zeile passen: die Zelle zeigt „+n weitere“ statt die Zeile abzuschneiden.</summary>

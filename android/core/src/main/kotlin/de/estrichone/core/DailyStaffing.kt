@@ -531,8 +531,8 @@ object StaffingQuickPlan {
     /** „Max Huber“, „Max Huber und Anna Koller“, „3 Personen“. */
     fun peopleText(people: List<StaffingDay.Person>): String = when (people.size) {
         0 -> "Niemand"
-        1 -> people[0].name
-        2 -> "${people[0].name} und ${people[1].name}"
+        1 -> PersonName.short(people[0].name)
+        2 -> PersonName.short(people.map { it.name }).joinToString(" und ")
         else -> "${people.size} Personen"
     }
 

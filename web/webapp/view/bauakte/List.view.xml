@@ -103,7 +103,7 @@
 								<core:Icon src="sap-icon://map" visible="{= ${view>latitude} !== null }" tooltip="{i18n>bauakten.located}" class="sapUiTinyMarginEnd"/>
 								<Text text="{parts: ['view>street', 'view>postalCode', 'view>city'], formatter: 'fmt.address'}"/>
 							</HBox>
-							<Text text="{path: 'view>responsibleUserId', formatter: 'fmt.person'}"/>
+							<Text text="{path: 'view>responsibleUserId', formatter: 'fmt.personShort'}" tooltip="{path: 'view>responsibleUserId', formatter: 'fmt.person'}"/>
 							<VBox renderType="Bare">
 								<ObjectStatus text="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseText'}" state="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}"
 									icon="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseIcon'}" inverted="true"/>

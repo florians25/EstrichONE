@@ -27,8 +27,8 @@ class BauakteStampTests {
     fun withNames() {
         val b = bauakte("createdAt" to "2026-12-18T08:41:00Z", "createdByName" to "Anna Admin",
             "updatedAt" to "2026-12-19T07:12:00Z", "updatedByName" to "Max Huber")
-        assertEquals("Angelegt am 18.12.2026 um 09:41 von Anna Admin", b.createdText)
-        assertEquals("Zuletzt geändert am 19.12.2026 um 08:12 von Max Huber", b.updatedText)
+        assertEquals("Angelegt am 18.12.2026 um 09:41 von A.\u00A0Admin", b.createdText)
+        assertEquals("Zuletzt geändert am 19.12.2026 um 08:12 von M.\u00A0Huber", b.updatedText)
     }
 
     @Test

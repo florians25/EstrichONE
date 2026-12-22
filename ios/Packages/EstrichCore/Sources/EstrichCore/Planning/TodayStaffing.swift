@@ -4,10 +4,11 @@ import Foundation
 /// Daraus ergeben sich „Meine Einsätze heute“ (mit den Mitarbeitenden im Einsatz), „Nächste Einsätze“ und für Planung und
 /// Bauleitung die Übersicht aller Einsätze des Tages mit Besetzung. Nur aus Daten, die schon auf dem Gerät liegen.
 public enum TodayStaffing {
-    /// Mitarbeitende im Einsatz ohne die angemeldete Person: „mit Ben Beispiel, Carla Muster“, allein „allein eingeteilt“.
-    public static func colleaguesText(_ people: [Assignment.Person], me: UUID?) -> String {
+    /// Mitarbeitende im Einsatz ohne die angemeldete Person: „mit B. Beispiel, C. Muster“ (mit `full` ausgeschrieben,
+    /// zum Vorlesen), allein „allein eingeteilt“.
+    public static func colleaguesText(_ people: [Assignment.Person], me: UUID?, full: Bool = false) -> String {
         let others = people.filter { $0.id != me }.map(\.name)
-        return others.isEmpty ? "allein eingeteilt" : "mit " + others.joined(separator: ", ")
+        return others.isEmpty ? "allein eingeteilt" : "mit " + (full ? others.joined(separator: ", ") : PersonName.list(others))
     }
 
     /// Nächste eigene Einsätze nach `today`, zeitlich sortiert, höchstens `limit`.
@@ -52,8 +53,8 @@ public enum TodayStaffing {
         public let warnings: [String]
 
         public var isUnstaffed: Bool { people.isEmpty }
-        /// „Anna Kraus, Ben Beispiel“ bzw. „Niemand eingeteilt“.
-        public var peopleText: String { people.isEmpty ? "Niemand eingeteilt" : people.joined(separator: ", ") }
+        /// „A. Kraus, B. Beispiel“ bzw. „Niemand eingeteilt“.
+        public var peopleText: String { people.isEmpty ? "Niemand eingeteilt" : PersonName.list(people) }
         /// Kolonne und Fahrzeuge als eine Zeile.
         public var sideText: String? {
             let parts = [crewName].compactMap { $0 } + resources

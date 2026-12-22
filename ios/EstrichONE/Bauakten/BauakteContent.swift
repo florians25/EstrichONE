@@ -85,7 +85,7 @@ struct BauakteContent {
         let day = calendar.isDateInToday(date) ? "Heute" : calendar.isDateInTomorrow(date) ? "Morgen"
             : date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
         let title = [day + (next.startText.map { " ab \($0)" } ?? ""), next.activity].joined(separator: ", ")
-        let team = next.people.map(\.name) + next.resources.map(\.name)
+        let team = PersonName.short(next.people.map(\.name)) + next.resources.map(\.name)
         let subtitle = [next.crewName, team.isEmpty ? nil : team.joined(separator: ", ")].compactMap { $0 }.joined(separator: ", ")
         return (title, subtitle.isEmpty ? nil : subtitle)
     }
@@ -254,7 +254,8 @@ enum BauakteArea: String, CaseIterable, Identifiable, Hashable {
         case .contacts:
             let parties = content.parties.isEmpty ? nil : "\(content.parties.count) \(content.parties.count == 1 ? "Kontakt" : "Kontakte")"
             guard let customer = content.customer else { return ([parties, "Kunde fehlt"].compactMap { $0 }.joined(separator: ", "), true) }
-            return ([customer.name, parties].compactMap { $0 }.joined(separator: ", "), false)
+            // Kunde und Ansprechpartner stehen in der Übersicht direkt darüber.
+            return (parties ?? customer.name, false)
         case .notes:
             return (content.notes.isEmpty ? "keine Notizen" : "\(content.notes.count) \(content.notes.count == 1 ? "Notiz" : "Notizen")", false)
         }

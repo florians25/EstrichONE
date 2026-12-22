@@ -7,6 +7,7 @@ import { longDay, timeRange } from "../../util/format";
 import { absenceLabel, assignmentKinds } from "../../util/labels";
 import { planningLookups } from "../../util/assignmentDialog";
 import type { AssignmentView, PlanningRange } from "../../util/models";
+import { shortPeople } from "../../util/personName";
 
 const route = (a: AssignmentView) => (a.bauakteAddress ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(a.bauakteAddress)}` : null);
 
@@ -66,7 +67,7 @@ export default class WorkPlan extends BaseController {
 					timeText: timeRange(a.startTime, a.endTime) || "ganztags",
 					bauakteText: `${a.bauakteNumber ?? ""} ${a.bauakteTitle}`.trim(),
 					line: [a.activity, a.bauakteAddress].filter(Boolean).join(", "),
-					team: [a.people.map((p) => p.name).join(", ") || "–", a.resources.map((r) => r.name).join(", ")].filter(Boolean).join(", "),
+					team: [shortPeople(a.people) || "–", a.resources.map((r) => r.name).join(", ")].filter(Boolean).join(", "),
 					warningText: a.warnings.join("\n"),
 					route: route(a),
 				})),

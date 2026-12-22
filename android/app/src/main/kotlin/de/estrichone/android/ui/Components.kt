@@ -143,7 +143,10 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
             Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(action, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                // Pfeil nur, wenn eine andere Ansicht aufgeht; „Bearbeiten“ öffnet ein Blatt.
+                if (action != "Bearbeiten") {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }

@@ -125,7 +125,7 @@ nach unten:
    Notizen und der Hinweis der Disposition für heute. Telefonnummern, E-Mail-Adressen und Links lassen sich antippen,
    lange Texte öffnet **Mehr anzeigen**.
 9. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
-   Telefonsymbol rechts ruft an. **Alle Kontakte** öffnet den Bereich.
+   Telefonsymbol rechts ruft an. **Alle Kontakte** (Android: **Alle anzeigen**) öffnet den Bereich.
 10. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
    Besetzung, Fahrzeuge und Geräte. Ohne Einsatz der geplante Ausführungszeitraum. Wer planen darf, findet hier
    **Einplanen** und **Verschieben** (Abschnitt „Aus der Bauakte einplanen“).

@@ -32,7 +32,7 @@ class InternalPlanningTests {
         // Gespeicherter Stand ohne Feld (ältere App-Version) liest sich weiter.
         val old = EstrichOneApi.json.decodeFromString(StaffingDay.serializer(), """{"day":"2026-12-09","jobs":[],"absent":[],"free":[]}""")
         assertTrue(old.internalSlots.isEmpty())
-        assertEquals("Vera Verwaltung für 3 Tage auf VERW eingeplant", InternalPlanning.confirmation(listOf(person), "VERW", 3))
+        assertEquals("V.\u00A0Verwaltung für 3 Tage auf VERW eingeplant", InternalPlanning.confirmation(listOf(person), "VERW", 3))
     }
 
     @Test

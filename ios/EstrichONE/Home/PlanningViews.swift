@@ -178,7 +178,7 @@ struct InternalSlotRow: View {
     let slot: InternalSlot
     var me: UUID?
 
-    private var others: [String] { slot.people.filter { $0.id != me }.map(\.name) }
+    private var others: [String] { PersonName.short(slot.people.filter { $0.id != me }.map(\.name)) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {

@@ -101,7 +101,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
 
   // Ziehen auf die Zelle der Kolonne teilt die Person in allen Einsätzen der Kolonne an dem Tag ein.
   await person('Rita Tagwerk').dragTo(cell, { targetPosition: { x: 30, y: 40 } });
-  await expect(cell.locator('.eoCkStaff')).toContainText('Rita', { timeout: 30_000 });
+  await expect(cell.locator('.eoCkStaff')).toContainText('R. Tagwerk', { timeout: 30_000 });
   await expect(person('Rita Tagwerk')).toHaveClass(/eoCkPerson-busy/);
 
   // Besetzung vom Vortag: „Nur leere“ lässt den besetzten Einsatz, „Alle ersetzen“ übernimmt Rita und Paul.
@@ -117,7 +117,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
   await expect(toast(page)).toContainText(/bereits besetzt|unverändert/, { timeout: 30_000 });
   await copy('Alle ersetzen');
   await expect(toast(page)).toContainText('besetzt', { timeout: 30_000 });
-  await expect(cell.locator('.eoCkStaff')).toContainText('Paul', { timeout: 30_000 });
+  await expect(cell.locator('.eoCkStaff')).toContainText('P. Plattner', { timeout: 30_000 });
 
   // Paul ist jetzt zur gleichen Zeit bei der Kolonne und auf der anderen Baustelle: Konflikt „doppelt“.
   const range = await apiCall<{ assignments: { id: string; people: { id: string }[]; conflicts: { userId: string; kind: string }[] }[] }>(
@@ -150,10 +150,10 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
   const overview = page.locator('[id$="overviewCard"]');
   await expect(overview).toContainText('Halle Tagwerk');
   await expect(overview).toContainText('Wohnhaus Plattner');
-  await expect(overview).toContainText('Rita Tagwerk');
-  await expect(overview).toContainText('Paul Plattner');
+  await expect(overview).toContainText('R. Tagwerk');
+  await expect(overview).toContainText('P. Plattner');
   await expect(overview).toContainText(/mit Konflikt/);
-  await expect(page.getByRole('region', { name: 'Abwesend' })).toContainText('Udo Urlauber');
+  await expect(page.getByRole('region', { name: 'Abwesend' })).toContainText('U. Urlauber');
   await expect(page.locator('.eoDayKpis')).toHaveCount(0);
   await shot(page, 'heute-planung');
 });
@@ -176,7 +176,7 @@ test('Heute für Mitarbeitende: meine Einsätze aus der Tagesbesetzung mit Kolle
   await page.goto(`/tagesuebersicht?datum=${day}`);
   const card = page.locator('[id$="mineCard"]');
   await expect(card).toContainText('Halle Tagwerk');
-  await expect(card).toContainText('mit Paul Plattner');
+  await expect(card).toContainText('mit P. Plattner');
   await expect(card).toContainText(crewName);
   await expect(card.getByRole('link', { name: 'Route' })).toHaveAttribute('href', /openstreetmap/);
   await expect(page.locator('[id$="upcomingCard"]')).toContainText('08:30');

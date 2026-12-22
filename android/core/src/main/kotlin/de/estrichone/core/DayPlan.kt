@@ -90,9 +90,9 @@ data class DayPlanCrew(
     /** Konflikte der Kolonne und ihrer Baustellen (Doppelbelegung, Abwesenheit, Gerät belegt), ohne Wiederholungen. */
     val conflicts: List<String> get() = (warnings + stops.flatMap { it.warnings }).distinct()
 
-    /** Besetzung ohne Abwesende, Leitung gekennzeichnet: „Max Huber (Leitung), Lukas Brandl“. */
+    /** Besetzung ohne Abwesende, Leitung gekennzeichnet: „M. Huber (Leitung), L. Brandl“. */
     val memberText: String
-        get() = available.joinToString(", ") { it.name + if (it.name == leaderName) " (Leitung)" else "" }
+        get() = PersonName.list(available.map { it.name + if (it.name == leaderName) " (Leitung)" else "" })
 }
 
 @Serializable

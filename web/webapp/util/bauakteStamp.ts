@@ -1,8 +1,10 @@
 /**
- * „Angelegt am 18.12.2026 um 09:41 von Anna Admin“ und „Zuletzt geändert am … von …“ für den Kopf der Bauakte.
+ * „Angelegt am 18.12.2026 um 09:41 von A. Admin“ und „Zuletzt geändert am … von …“ für den Kopf der Bauakte.
  * Unbekannter Anlegender (ältere Bauakten) bzw. Änderungen ohne Benutzer: ohne „von“. Der Kopf zeigt jede Angabe einzeilig
- * (gekürzt, wenn der Platz fehlt); der Tooltip trägt den vollen Text und dazu die relative Angabe in Klammern.
+ * (gekürzt, wenn der Platz fehlt); der Tooltip trägt den vollen Namen und dazu die relative Angabe in Klammern.
  */
+
+import { shortPersonName } from './personName';
 
 export interface StampSource {
 	createdAt: string;
@@ -51,17 +53,15 @@ const known = (name: string | null | undefined) => {
 /** Texte für Anlage und letzte Änderung; Namen kommen vom Server, sonst aus der Personenliste (`nameOf`). */
 export function bauakteStamp(b: StampSource, nameOf: (userId: string | null | undefined) => string | null | undefined,
 	now: Date = new Date(), timeZone?: string): BauakteStamp {
-	const line = (prefix: string, iso: string, name: string | null) =>
-		`${prefix} am ${stampMoment(iso, timeZone)}${name ? ` von ${name}` : ""}`;
+	const line = (prefix: string, iso: string, name: string | null, short: boolean) =>
+		`${prefix} am ${stampMoment(iso, timeZone)}${name ? ` von ${short ? shortPersonName(name) : name}` : ""}`;
 	const creator = known(b.createdByName) ?? known(nameOf(b.createdByUserId));
-	const created = line("Angelegt", b.createdAt, creator);
 	const changed = !!b.updatedAt && Math.abs(new Date(b.updatedAt).getTime() - new Date(b.createdAt).getTime()) >= 60_000;
 	const editor = changed ? known(b.updatedByName) ?? (b.updatedByUserId ? known(nameOf(b.updatedByUserId)) : null) : null;
-	const updated = changed ? line("Zuletzt geändert", b.updatedAt!, editor) : "";
 	return {
-		createdText: created,
-		createdTooltip: `${created} (${stampAge(b.createdAt, now)})`,
-		updatedText: updated,
-		updatedTooltip: updated ? `${updated} (${stampAge(b.updatedAt!, now)})` : "",
+		createdText: line("Angelegt", b.createdAt, creator, true),
+		createdTooltip: `${line("Angelegt", b.createdAt, creator, false)} (${stampAge(b.createdAt, now)})`,
+		updatedText: changed ? line("Zuletzt geändert", b.updatedAt!, editor, true) : "",
+		updatedTooltip: changed ? `${line("Zuletzt geändert", b.updatedAt!, editor, false)} (${stampAge(b.updatedAt!, now)})` : "",
 	};
 }

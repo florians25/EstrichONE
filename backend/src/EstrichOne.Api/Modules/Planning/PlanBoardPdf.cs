@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Modules.Planning;
 
 /// <summary>Einsatz als Karte der Plantafel (oder Vorbesetzung einer Kolonne ohne Einsatz, <see cref="Roster"/>).</summary>
 /// <param name="Staff">Tagesbesetzung als Kürzel (Kolonnenansicht) bzw. leer (Mitarbeiteransicht).</param>
-/// <param name="StaffNames">Tagesbesetzung ausgeschrieben (Tagesansicht).</param>
+/// <param name="StaffNames">Tagesbesetzung in Kurzform (Tagesansicht).</param>
 /// <param name="Crew">Kolonne (Mitarbeiteransicht).</param>
 /// <param name="Hints">Hinweise wie Doppelbelegung oder Abwesenheit; in der Karte als „!“, in der Tagesansicht ausgeschrieben.</param>
 /// <param name="AreaCode">Interner Bereich (z. B. VERW) statt Baustelle: Kürzel anstelle der Art, Balken in der Farbe des Bereichs.</param>
@@ -739,12 +739,5 @@ internal static class PlanBoardPdf
     {
         var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return parts.Length < 2 ? name : $"{parts[^1]}, {string.Join(' ', parts[..^1])}";
-    }
-
-    /// <summary>Kurzname „A. Ahorn“ (Fußzeile Abwesend).</summary>
-    internal static string Short(string name)
-    {
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return parts.Length < 2 ? name : $"{parts[0][0]}. {parts[^1]}";
     }
 }

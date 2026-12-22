@@ -468,10 +468,13 @@ public struct BauakteService: Sendable {
 
     public func cachedDirectory() async throws -> [DirectoryUser] {
         guard let text = try await store.meta("directory") else { return [] }
-        return (try? JSONCoding.decoder.decode([DirectoryUser].self, from: Data(text.utf8))) ?? []
+        let users = (try? JSONCoding.decoder.decode([DirectoryUser].self, from: Data(text.utf8))) ?? []
+        PersonName.register(users.map(\.displayName))
+        return users
     }
 
     public func saveDirectory(_ users: [DirectoryUser]) async throws {
+        PersonName.register(users.map(\.displayName))
         let data = try JSONCoding.encoder.encode(users)
         try await store.setMeta("directory", String(decoding: data, as: UTF8.self))
     }

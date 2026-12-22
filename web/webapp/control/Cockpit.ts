@@ -10,6 +10,7 @@ import {
 	hhmm, hours, isWeekend, minutes, ofTime, toTime, type CockpitCell, type CockpitCrew, type CockpitDay, type InternalEntry, type PersonDay, type PlanArea,
 	type PlanAssignment,
 } from "../util/cockpitModels";
+import { shortPeople, shortPersonName } from "../util/personName";
 
 export type CockpitMode = "week" | "twoWeeks" | "month" | "day";
 
@@ -61,7 +62,6 @@ const weekday = (d: string) => parseDay(d).toLocaleDateString("de-DE", { weekday
 const monthShort = (d: string) => parseDay(d).toLocaleDateString("de-DE", { month: "short" }).replace(".", "");
 const longDay = (d: string) => parseDay(d).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
 const shortLabel = (d: string) => parseDay(d).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
-const firstName = (n: string) => n.split(" ")[0];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
 	const e = document.createElement(tag);
@@ -351,7 +351,7 @@ export default class Cockpit extends Control {
 		text.append(name);
 		if (crew) {
 			// Stammbesetzung ist nur ein Vorschlag; eingeteilt wird je Tag (siehe Zellen).
-			const stamm = crew.members.map((m) => firstName(m.name)).join(", ");
+			const stamm = shortPeople(crew.members);
 			const sub = el("small", "eoCkLaneSub eoCkLanePeople");
 			sub.append(document.createTextNode(stamm ? `Stamm: ${stamm}` : "ohne feste Besetzung"));
 			sub.title = stamm ? `Stammbesetzung (Vorschlag beim Einplanen): ${crew.members.map((m) => m.name).join(", ")}` : "Personen werden je Tag eingeteilt.";
@@ -463,8 +463,8 @@ export default class Cockpit extends Control {
 				else if (data.canPlan) {
 					// Eingeteilte Personen als Namen mit x: ein Klick (oder Entf) nimmt die Person an diesem Tag wieder heraus.
 					staff.classList.add("eoCkStaffChips");
-					for (const m of info.members) staff.append(this.personChip(m, { crewId, day: d.day }, true));
-				} else staff.append(el("span", "eoCkAbsentText", info.members.map((m) => firstName(m.name)).join(", ")));
+					for (const m of info.members) staff.append(this.personChip(m, { crewId, day: d.day }));
+				} else staff.append(el("span", "eoCkAbsentText", shortPeople(info.members)));
 				staff.title = info.members.length ? `Eingeteilt: ${info.members.map((m) => m.name).join(", ")}` : "Noch niemand eingeteilt";
 				staff.setAttribute("aria-label", staff.title);
 				facts.append(staff);
@@ -484,7 +484,7 @@ export default class Cockpit extends Control {
 			if (absent.length && (d.isWorkday || jobs.length)) {
 				const chip = el("span", `eoCkAbsent${month ? " eoCkAbsentMini" : ""}`);
 				chip.append(icon("sap-icon://employee-rejections"));
-				if (!month) chip.append(el("span", "eoCkAbsentText", absent.map((m) => `${firstName(m.name)}: ${m.absenceNote}`).join(", ")));
+				if (!month) chip.append(el("span", "eoCkAbsentText", absent.map((m) => `${shortPersonName(m.name)}: ${m.absenceNote}`).join(", ")));
 				chip.title = absent.map((m) => `${m.name}: ${m.absenceNote}`).join("\n");
 				chip.setAttribute("aria-label", `Abwesend: ${chip.title}`);
 				facts.append(chip);
@@ -702,14 +702,14 @@ export default class Cockpit extends Control {
 					staff.append(icon("sap-icon://group"));
 					if (data.canPlan) {
 						staff.classList.add("eoCkStaffChips");
-						for (const m of info.members) staff.append(this.personChip(m, { crewId: crew?.id ?? null, day: day.day }, false));
-					} else staff.append(el("span", "eoCkAbsentText", info.members.map((m) => m.name).join(", ")));
+						for (const m of info.members) staff.append(this.personChip(m, { crewId: crew?.id ?? null, day: day.day }));
+					} else staff.append(el("span", "eoCkAbsentText", shortPeople(info.members)));
 					staff.title = "Eingeteilt an diesem Tag";
 					facts.append(staff);
 				}
 				for (const m of absent) {
 					const chip = el("span", "eoCkAbsent");
-					chip.append(icon("sap-icon://employee-rejections"), el("span", "eoCkAbsentText", `${m.name}: ${m.absenceNote}`));
+					chip.append(icon("sap-icon://employee-rejections"), el("span", "eoCkAbsentText", `${shortPersonName(m.name)}: ${m.absenceNote}`));
 					facts.append(chip);
 				}
 				if (info?.rosterChanged) {
@@ -987,7 +987,7 @@ export default class Cockpit extends Control {
 		const people = el("div", "eoCkBoardChips");
 		for (const p of a.people) {
 			const conflict = (a.conflicts ?? []).find((c) => c.userId === p.id && c.kind === "absence")?.text ?? null;
-			people.append(data.canPlan ? this.personChip({ ...p, absenceNote: conflict }, { crewId: a.crewId ?? null, day: a.day, assignmentId: a.id }, false, true)
+			people.append(data.canPlan ? this.personChip({ ...p, absenceNote: conflict }, { crewId: a.crewId ?? null, day: a.day, assignmentId: a.id }, true)
 				: el("span", "eoCkChip eoCkChipLg", p.name));
 		}
 		if (!a.people.length) people.append(el("span", "eoCkBoardHint", "Noch niemand eingeteilt"));
@@ -1030,7 +1030,7 @@ export default class Cockpit extends Control {
 		group.append(head);
 		const cards = el("div", "eoCkBoardCards");
 		for (const entry of entries) {
-			const box = this.areaEntry(data, entry, false);
+			const box = this.areaEntry(data, entry);
 			box.classList.add("eoCkBArea");
 			cards.append(box);
 		}
@@ -1045,12 +1045,12 @@ export default class Cockpit extends Control {
 	 * Eingeteilte Person als Name mit x: Klick auf x, Entf bzw. Rücktaste oder Kontextmenü „Entplanen“ nimmt sie an diesem Tag heraus;
 	 * Ziehen auf „Verfügbar“ ebenso, Ziehen auf eine andere Kolonne oder einen Bereich setzt sie um.
 	 */
-	private personChip(person: { id: string; name: string; absenceNote?: string | null }, origin: PersonOrigin, short: boolean, large = false): HTMLElement {
+	private personChip(person: { id: string; name: string; absenceNote?: string | null }, origin: PersonOrigin, large = false): HTMLElement {
 		const chip = el("span", `eoCkChip${large ? " eoCkChipLg" : ""}${person.absenceNote ? " eoCkChipAbsent" : ""}`);
 		chip.tabIndex = 0;
 		chip.dataset.person = person.id;
 		chip.setAttribute("role", "button");
-		const label = short ? firstName(person.name) : person.name;
+		const label = large ? person.name : shortPersonName(person.name);
 		chip.setAttribute("aria-label", `${person.name}${person.absenceNote ? `, ${person.absenceNote}` : ""}. Entf: entplanen, Kontextmenü: weitere Aktionen`);
 		chip.title = `${person.name}${person.absenceNote ? `: ${person.absenceNote}` : ""}\nx oder Entf: entplanen, ziehen: umsetzen`;
 		const unplan = () => this.fireEvent("unplan", { userId: person.id, origin });
@@ -1103,7 +1103,7 @@ export default class Cockpit extends Control {
 	}
 
 	/** Einplanung auf einen Bereich: Uhrzeit (bzw. ganztags), Personen mit x, Konflikte. */
-	private areaEntry(data: CockpitRender, entry: InternalEntry, compact: boolean): HTMLElement {
+	private areaEntry(data: CockpitRender, entry: InternalEntry): HTMLElement {
 		const box = el("div", `eoCkAreaEntry${entry.warnings.length ? " eoCkWarn" : ""}`);
 		box.dataset.entry = entry.id;
 		if (safeColor(entry.areaColor)) box.style.setProperty("--eo-kind", safeColor(entry.areaColor));
@@ -1130,8 +1130,8 @@ export default class Cockpit extends Control {
 		const people = el("div", "eoCkStaff eoCkStaffChips");
 		for (const p of entry.people) {
 			const absent = entry.conflicts.find((c) => c.userId === p.id && c.kind === "absence")?.text ?? null;
-			people.append(data.canPlan ? this.personChip({ ...p, absenceNote: absent }, { crewId: null, day: entry.day, entryId: entry.id }, compact)
-				: el("span", "eoCkAbsentText", compact ? firstName(p.name) : p.name));
+			people.append(data.canPlan ? this.personChip({ ...p, absenceNote: absent }, { crewId: null, day: entry.day, entryId: entry.id })
+				: el("span", "eoCkAbsentText", shortPersonName(p.name)));
 		}
 		box.append(people);
 		return box;
@@ -1159,7 +1159,7 @@ export default class Cockpit extends Control {
 					n.title = entries.flatMap((e) => e.people.map((p) => p.name)).join(", ");
 					cell.append(n);
 				}
-			} else for (const entry of entries) cell.append(this.areaEntry(data, entry, true));
+			} else for (const entry of entries) cell.append(this.areaEntry(data, entry));
 			if (data.canPlan) {
 				const add = el("button", `eoCkAdd${month ? " eoCkAddMini" : ""}`);
 				add.type = "button";
@@ -1194,7 +1194,7 @@ export default class Cockpit extends Control {
 			const end = entry.startTime ? start + minutes(entry.startTime, entry.endTime) : to * 60;
 			let lane = lanesEnd.findIndex((e) => e <= start);
 			if (lane < 0) { lane = lanesEnd.length; lanesEnd.push(end); } else lanesEnd[lane] = end;
-			const box = this.areaEntry(data, entry, false);
+			const box = this.areaEntry(data, entry);
 			const left = Math.max(0, ((start - from * 60) / span) * 100);
 			box.classList.add("eoCkAreaBar");
 			box.style.left = `${left}%`;

@@ -290,16 +290,19 @@ internal static class PlanningPrint
         string Code(Guid id) => codes.GetValueOrDefault(id) ?? "?";
         string NameOf(Guid id) => users.TryGetValue(id, out var u) ? u.DisplayName : "Unbekannt";
 
+        // Besetzung und Abwesende in Kurzform; die Legende der Kürzel trägt den vollen Namen.
+        var brief = PersonName.Shortener(users.Values.Select(u => u.DisplayName));
+
         PlanBoardCard Card(AssignmentView a, bool forPerson) => new(
             a.Day, a.StartTime, a.EndTime, a.BauakteNumber, a.BauakteTitle, Place(a.BauakteAddress), a.Kind, a.Activity,
-            forPerson ? [] : [.. a.People.Select(p => Code(p.Id))], [.. a.People.Select(p => p.Name)], [.. a.Resources.Select(r => r.Name)],
+            forPerson ? [] : [.. a.People.Select(p => Code(p.Id))], [.. a.People.Select(p => brief(p.Name))], [.. a.Resources.Select(r => r.Name)],
             forPerson ? a.CrewName ?? "ohne Kolonne" : null, a.Warnings, a.Notes, a.BauakteAddress,
             Conditions: conditions.GetValueOrDefault(a.BauakteId)?.Lines);
 
         PlanBoardCard RosterCard(CrewDay r, bool forPerson) => new(
             r.Day, null, null, null, string.Empty, null, AssignmentKind.Other, r.Note,
             forPerson ? [] : [.. r.MemberUserIds.Where(users.ContainsKey).OrderBy(NameOf, StringComparer.CurrentCulture).Select(Code)],
-            [.. r.MemberUserIds.Where(users.ContainsKey).Select(NameOf).OrderBy(n => n, StringComparer.CurrentCulture)],
+            [.. r.MemberUserIds.Where(users.ContainsKey).Select(NameOf).OrderBy(n => n, StringComparer.CurrentCulture).Select(brief)],
             [.. r.ResourceIds.Where(resources.ContainsKey).Select(id => resources[id])],
             forPerson ? crews.FirstOrDefault(c => c.Id == r.CrewId)?.Name : null, [], r.Note, null, Roster: true);
 
@@ -307,7 +310,7 @@ internal static class PlanningPrint
         var internals = (range.Internal ?? []).Where(i => days.Contains(i.Day)).ToList();
         PlanBoardCard InternalCard(InternalAssignmentView i, bool forPerson) => new(
             i.Day, i.StartTime, i.EndTime, i.AreaCode, i.AreaName, null, AssignmentKind.Other, i.Notes ?? "Interner Bereich",
-            forPerson ? [] : [.. i.People.Select(p => Code(p.Id))], [.. i.People.Select(p => p.Name)], [], null, i.Warnings, i.Notes, null,
+            forPerson ? [] : [.. i.People.Select(p => Code(p.Id))], [.. i.People.Select(p => brief(p.Name))], [], null, i.Warnings, i.Notes, null,
             AreaCode: i.AreaCode, AreaColor: i.AreaColor);
 
         static IEnumerable<PlanBoardCard> Ordered(IEnumerable<PlanBoardCard> cards) => cards.OrderBy(c => c.Day).ThenBy(c => c.Roster).ThenBy(c => c.Start ?? TimeOnly.MinValue);
@@ -359,7 +362,7 @@ internal static class PlanningPrint
         }
 
         var absent = people ? null : range.Absences.Select(a => new PlanBoardAbsence(Max(a.From, from), Min(a.To, to),
-            PlanBoardPdf.Short(a.UserName), PlanBoardPdf.AbsenceCodes[AbsenceKind.Other].Code)).ToList();
+            brief(a.UserName), PlanBoardPdf.AbsenceCodes[AbsenceKind.Other].Code)).ToList();
         var shownCodes = people ? [] : lanes.SelectMany(l => l.Cards).SelectMany(c => c.Staff).ToHashSet();
         var legend = people ? [] : codes.Where(c => shownCodes.Contains(c.Value)).OrderBy(c => c.Value, StringComparer.Ordinal)
             .Select(c => (c.Value, NameOf(c.Key))).ToList();

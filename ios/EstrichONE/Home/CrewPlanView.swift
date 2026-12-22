@@ -692,9 +692,8 @@ struct CrewCardHeader: View {
 
     /// Besetzung ohne Abwesende (die stehen als Hinweis darunter).
     private var memberText: String {
-        crew.members.filter { $0.absenceNote == nil }
-            .map { $0.name + ($0.name == crew.leaderName ? " (Leitung)" : "") }
-            .joined(separator: ", ")
+        PersonName.list(crew.members.filter { $0.absenceNote == nil }
+            .map { $0.name + ($0.name == crew.leaderName ? " (Leitung)" : "") })
     }
 
     var body: some View {
@@ -723,7 +722,7 @@ struct CrewCardHeader: View {
                 rosterLine(crew.vehicles.map(\.name).joined(separator: ", "), symbol: "truck.box.fill")
             }
             ForEach(crew.members.filter { $0.absenceNote != nil }) { member in
-                rosterLine("\(member.name), \(member.absenceNote ?? "abwesend")", symbol: "person.fill.xmark", tint: Theme.warning)
+                rosterLine("\(PersonName.short(member.name)), \(member.absenceNote ?? "abwesend")", symbol: "person.fill.xmark", tint: Theme.warning)
             }
             if crew.rosterChanged {
                 rosterLine("Besetzung geändert", symbol: "arrow.triangle.swap", tint: Theme.accent)

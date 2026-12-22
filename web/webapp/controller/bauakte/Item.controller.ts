@@ -81,7 +81,7 @@ export default class Item extends BaseController {
 		m.setProperty("/placeShort", file.kind === "document" ? "Dokumente" : "Fotos und Videos");
 		const typeText = fileTypeLabel(file.contentType, file.originalName);
 		m.setProperty("/typeText", typeText);
-		m.setProperty("/subtitle", [typeText, fileSize(file.sizeBytes), `hochgeladen ${dateTime(file.createdAt)}`, session.name(file.uploadedByUserId),
+		m.setProperty("/subtitle", [typeText, fileSize(file.sizeBytes), `hochgeladen ${dateTime(file.createdAt)}`, session.shortName(file.uploadedByUserId),
 			`Ablage: ${place}`].filter(Boolean).join(", "));
 		this.siblings(file, files);
 		const row = documentRows(files).find((r) => r.id === file.id);

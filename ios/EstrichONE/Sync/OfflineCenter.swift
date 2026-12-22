@@ -13,7 +13,7 @@ import SwiftUI
 final class OfflineCenter {
     private let store: LocalStore
     private let client: AuthorizedClient
-    private let service: BauakteService
+    let service: BauakteService
 
     /// Wird erhöht, sobald sich der Stand auf dem Gerät ändert (Ansichten laden ihre Anzeige neu).
     private(set) var revision = 0

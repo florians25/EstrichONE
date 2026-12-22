@@ -58,6 +58,6 @@ struct InternalPlanningTests {
         let old = try JSONCoding.decoder.decode(PlanningRange.self, from: Data(#"{"from":"2026-12-09","to":"2026-12-15","assignments":[]}"#.utf8))
         #expect(old.internalSlots == nil)
         #expect(StaffingQuickPlan.internalConfirmation(people: [StaffingDay.Person(id: Self.vera, name: "Vera Verwaltung")], area: "VERW", days: 3)
-                == "Vera Verwaltung für 3 Tage auf VERW eingeplant")
+                == "V.\u{00A0}Verwaltung für 3 Tage auf VERW eingeplant")
     }
 }

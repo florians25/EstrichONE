@@ -29,6 +29,8 @@ internal static class DispatchPrint
                 new("Kolonnen", board.Crews.Count(c => c.SiteIds.Count > 0).ToString(German))],
             [new("Tag", dayText, Highlight: true)]);
 
+        var brief = PersonName.Shortener(board.People.Select(p => p.Name));
+
         // Gegliedert nach Kolonnen: Kolonne, Baustelle mit Adresse, Beginn, Ansprechpartner, Fahrzeug, Tätigkeit.
         var table = PdfErp.Box(section, null, new PdfErp.Column("Kolonne", 4.6), new PdfErp.Column("Beginn", 1.6),
             new PdfErp.Column("Baustelle", 8.1), new PdfErp.Column("Ansprechpartner vor Ort", 4.4),
@@ -45,8 +47,8 @@ internal static class DispatchPrint
                 foreach (var site in crew.SiteIds.Select(id => sites[id]))
                 {
                     var job = site.Crews.First(c => c.Id == crew.Id);
-                    var who = string.Join("\n", new[] { crew.Name, crew.LeaderName is null ? null : $"Leitung: {crew.LeaderName}",
-                        crew.AbsentMembers.Count > 0 ? "Fehlt: " + string.Join(", ", crew.AbsentMembers.Select(a => $"{a.Name} ({Neutral(a.Note)})")) : null }
+                    var who = string.Join("\n", new[] { crew.Name, crew.LeaderName is null ? null : $"Leitung: {brief(crew.LeaderName)}",
+                        crew.AbsentMembers.Count > 0 ? "Fehlt: " + string.Join(", ", crew.AbsentMembers.Select(a => $"{brief(a.Name)} ({Neutral(a.Note)})")) : null }
                         .Where(v => v is not null));
                     var vehicles = site.Crews.Count == 1 && site.Vehicles.Count > 0 ? site.Vehicles.Select(v => v.Name) : crew.Vehicles.Select(v => v.Name);
                     var row = PdfErp.Line(table, who, job.StartTime is { } start ? $"{start:HH\\:mm}" : null, SiteText(site), Contact(site),
@@ -65,7 +67,7 @@ internal static class DispatchPrint
             {
                 var jobs = site.Jobs.Where(j => j.CrewId is null).ToList();
                 var crewMembers = board.People.Where(p => p.CrewId is not null && site.Crews.Any(c => c.Id == p.CrewId)).Select(p => p.Id).ToHashSet();
-                var people = site.People.Where(p => !crewMembers.Contains(p.Id)).Select(p => p.Name).ToList();
+                var people = site.People.Where(p => !crewMembers.Contains(p.Id)).Select(p => brief(p.Name)).ToList();
                 var single = PdfErp.Line(table, people.Count > 0 ? "Ohne Kolonne:\n" + string.Join("\n", people) : "Ohne Kolonne",
                     jobs.Min(j => j.StartTime) is { } start ? $"{start:HH\\:mm}" : null, SiteText(site), Contact(site),
                     site.Crews.Count == 0 && site.Vehicles.Count > 0 ? string.Join("\n", site.Vehicles.Select(v => v.Name)) : null,
@@ -86,8 +88,8 @@ internal static class DispatchPrint
         }
 
         AddList("Kolonnen ohne Einsatz", board.Crews.Where(c => c.SiteIds.Count == 0).Select(c => c.Name).ToList());
-        var free = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is null).Select(p => p.Name).ToList();
-        var away = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is not null).Select(p => $"{p.Name} ({Neutral(p.Note)})").ToList();
+        var free = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is null).Select(p => brief(p.Name)).ToList();
+        var away = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is not null).Select(p => $"{brief(p.Name)} ({Neutral(p.Note)})").ToList();
         var idle = board.Vehicles.Where(v => v.SiteIds.Count == 0).Select(v => v.Name).ToList();
         AddList("Noch nicht eingeteilt", free);
         AddList("Abwesend oder Termine", away);

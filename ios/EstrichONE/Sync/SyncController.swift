@@ -81,6 +81,7 @@ final class SyncController {
             if let text = try? await store.meta(Self.lastContactKey), let date = APIDate.parse(text) {
                 self?.restoreLastContact(date)
             }
+            _ = try? await self?.offline.service.cachedDirectory()
             let modules = await ModuleSettingsStore(store: store).cached()
             self?.applyModules(modules)
         }
@@ -149,6 +150,8 @@ final class SyncController {
         officeSettingsFetchedAt = .now
         _ = await InspectionHintSetting(store: store).load(using: client)
         _ = await MyPermissions(store: store).load(using: client)
+        // Verzeichnis: Namen ohne Verbindung und Kurzformen („F. Scheibel“), die im Betrieb eindeutig sind.
+        if let people = try? await client.directoryUsers() { try? await offline.service.saveDirectory(people) }
     }
 
     /// Beim nächsten Lauf Einstellungen und Rechte sicher neu laden (z. B. nach der Rückkehr in den Vordergrund).

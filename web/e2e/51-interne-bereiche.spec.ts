@@ -83,7 +83,7 @@ test('Interne Bereiche: VERW einplanen per Ziehen, im Wochenplan sichtbar, Entpl
   const person = (name: string) => page.locator('.eoCkPerson:not(.eoDragGhostCard)', { hasText: name });
   await expect(person('Vera Verwaltung')).toHaveClass(/eoCkPerson-free/);
   await person('Vera Verwaltung').dragTo(areaCell, { targetPosition: { x: 30, y: 30 } });
-  await expect(areaCell.locator('.eoCkAreaEntry')).toContainText('Vera', { timeout: 30_000 });
+  await expect(areaCell.locator('.eoCkAreaEntry')).toContainText('V. Verwaltung', { timeout: 30_000 });
   await page.locator('.eoCkPeopleBox').getByText('Alle', { exact: true }).click();
   await expect(person('Vera Verwaltung')).toHaveClass(/eoCkPerson-busy/);
   await expect(person('Vera Verwaltung')).toContainText('VERW');
@@ -97,7 +97,7 @@ test('Interne Bereiche: VERW einplanen per Ziehen, im Wochenplan sichtbar, Entpl
   // Entplanen in der Kolonne: x am Namen, mehrtägig: „Nur dieser Tag“, dann „Rückgängig“.
   const crewRow = page.locator('.eoCkRow').filter({ has: page.locator('.eoCkLaneName', { hasText: crewName }) });
   const crewCell = crewRow.locator('.eoCkCell').nth(base.getUTCDay() - 1);
-  const chip = crewCell.locator('.eoCkChip', { hasText: 'Emil' });
+  const chip = crewCell.locator('.eoCkChip', { hasText: 'E. Entplan' });
   await expect(chip).toBeVisible({ timeout: 30_000 });
   await chip.hover();
   await chip.locator('.eoCkChipX').click();
@@ -111,17 +111,17 @@ test('Interne Bereiche: VERW einplanen per Ziehen, im Wochenplan sichtbar, Entpl
   let plan = await range();
   expect(plan.assignments.find((a) => a.id === jobs[0])!.people.map((p) => p.id)).toEqual([otto]);
   expect(plan.assignments.find((a) => a.id === jobs[1])!.people.map((p) => p.id).sort()).toEqual([emil, otto].sort());
-  await expect(crewCell.locator('.eoCkChip', { hasText: 'Emil' })).toHaveCount(0);
+  await expect(crewCell.locator('.eoCkChip', { hasText: 'E. Entplan' })).toHaveCount(0);
   await shot(page, 'cockpit-entplanen');
 
   // Unter Testautomatik lassen Meldungen Klicks durch (eoToastsPassive): die Schaltfläche direkt auslösen.
   await undo.dispatchEvent('click');
-  await expect(crewCell.locator('.eoCkChip', { hasText: 'Emil' })).toBeVisible({ timeout: 30_000 });
+  await expect(crewCell.locator('.eoCkChip', { hasText: 'E. Entplan' })).toBeVisible({ timeout: 30_000 });
   plan = await range();
   expect(plan.assignments.find((a) => a.id === jobs[0])!.people.map((p) => p.id).sort()).toEqual([emil, otto].sort());
 
   // Entplanen per Entf-Taste aus dem Bereich: der Eintrag verschwindet, Vera ist wieder frei.
-  const veraChip = areaCell.locator('.eoCkChip', { hasText: 'Vera' });
+  const veraChip = areaCell.locator('.eoCkChip', { hasText: 'V. Verwaltung' });
   await veraChip.focus();
   await page.keyboard.press('Delete');
   await expect(toast(page)).toContainText('Vera Verwaltung entplant', { timeout: 30_000 });

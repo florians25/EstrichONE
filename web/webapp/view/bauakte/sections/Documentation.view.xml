@@ -143,7 +143,7 @@
 							<Text text="{= ${dc>thicknessMm} === null ? '–' : ${dc>thicknessMm} + ' mm' }"/>
 							<Text text="{path: 'dc>measuredCmPercent', formatter: 'fmt.cm'} CM-% (Grenzwert {path: 'dc>limitCmPercent', formatter: 'fmt.cm'})" class="eoTabular"/>
 							<ObjectStatus text="{path: 'dc>isReadyForCovering', formatter: 'fmt.readyText'}" state="{path: 'dc>isReadyForCovering', formatter: 'fmt.readyState'}"/>
-							<Text text="{path: 'dc>performedByUserId', formatter: 'fmt.person'}"/>
+							<Text text="{path: 'dc>performedByUserId', formatter: 'fmt.personShort'}" tooltip="{path: 'dc>performedByUserId', formatter: 'fmt.person'}"/>
 							<Text text="{= (${dc>remarks} || '–') + (${dc>correctsInspectionId} ? ' (Korrektur)' : '') }"/>
 						</ColumnListItem>
 					</items>

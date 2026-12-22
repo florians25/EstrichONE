@@ -13,8 +13,8 @@ struct BauakteStampTests {
     @Test func textsWithNames() {
         let akte = bauakte(["title": "Garage", "createdAt": "2026-12-18T08:41:00Z", "createdByName": "Anna Admin",
                             "updatedAt": "2026-12-19T07:12:00Z", "updatedByName": "Max Huber"])
-        #expect(akte.createdText(timeZone: berlin) == "Angelegt am 18.12.2026 um 09:41 von Anna Admin")
-        #expect(akte.updatedText(timeZone: berlin) == "Zuletzt geändert am 19.12.2026 um 08:12 von Max Huber")
+        #expect(akte.createdText(timeZone: berlin) == "Angelegt am 18.12.2026 um 09:41 von A.\u{00A0}Admin")
+        #expect(akte.updatedText(timeZone: berlin) == "Zuletzt geändert am 19.12.2026 um 08:12 von M.\u{00A0}Huber")
     }
 
     @Test func unknownCreatorAndUnchanged() {
