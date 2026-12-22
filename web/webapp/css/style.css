@@ -1230,8 +1230,8 @@ li[data-dot] { display: flex; align-items: center; }
 .eoFreeText[data-clamp="yes"] .eoFreeTextBody { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .eoFreeTextMore { margin-top: 0.25rem; }
 
-/* Reiterleiste der Bauakte: Standardleiste in einer Zeile, nur Text; kleine Zahl hinter der Bezeichnung und feine Trennlinie
-   zwischen den Gruppen. Beides kommt als CSS-Variablen aus util/akteTabs.ts, Tastatur und Überlauf „+n“ bleiben unverändert. */
+/* Reiterleiste der Bauakte: Standardleiste in einer Zeile, nur Text; aktiver Reiter gefüllt, Zahl als Plakette, Abstand mit
+   feiner Linie zwischen den Gruppen. Beides kommt als CSS-Variablen aus util/akteTabs.ts, Tastatur und Überlauf „+n“ bleiben unverändert. */
 .eoAktePage [role="tab"][id$="--uebersicht-anchor"] { --eoCount: var(--eoCount-uebersicht, none); --eoLine: var(--eoLine-uebersicht, 0); }
 .eoAktePage [role="tab"][id$="--kontakte-anchor"] { --eoCount: var(--eoCount-kontakte, none); --eoLine: var(--eoLine-kontakte, 0); }
 .eoAktePage [role="tab"][id$="--dokumente-anchor"] { --eoCount: var(--eoCount-dokumente, none); --eoLine: var(--eoLine-dokumente, 0); }
@@ -1247,18 +1247,28 @@ li[data-dot] { display: flex; align-items: center; }
 .eoAktePage [role="tab"][id$="--material-anchor"] { --eoCount: var(--eoCount-material, none); --eoLine: var(--eoLine-material, 0); }
 .eoAktePage [role="tab"][id$="--rechnungen-anchor"] { --eoCount: var(--eoCount-rechnungen, none); --eoLine: var(--eoLine-rechnungen, 0); }
 .eoAktePage [role="tab"][id$="--subunternehmer-anchor"] { --eoCount: var(--eoCount-subunternehmer, none); --eoLine: var(--eoLine-subunternehmer, 0); }
-.eoAktePage .sapUxAPObjectPageNavigation .sapMITH, .eoAktePage .sapUxAPObjectPageNavigation .sapMITBHead { height: 2.25rem !important; }
-.eoAktePage .sapUxAPObjectPageNavigation:has(.sapMITH) { height: 2.25rem; }
-.eoAktePage [role="tab"][id$="-anchor"] { position: relative; height: 2.25rem !important; margin: 0 !important; padding: 0 0.5rem !important; }
-.eoAktePage [role="tab"][id$="-anchor"]::before { content: ""; position: absolute; left: 0; top: 0.625rem; height: 1rem; border-left: 1px solid var(--sapGroup_ContentBorderColor); opacity: var(--eoLine); }
-.eoAktePage [role="tab"][id$="-anchor"] .sapMITBContentArrow { display: none; }
-.eoAktePage [role="tab"][id$="-anchor"][aria-selected="true"]::after { content: ""; position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0; height: 0.1875rem; border-radius: 0.125rem 0.125rem 0 0;
-	background: var(--sapTab_Selected_Indicator_Color, var(--sapSelectedColor)); }
-.eoAktePage [role="tab"][id$="--uebersicht-anchor"] { margin-left: -0.5rem !important; }
-.eoAktePage [role="tab"][id$="-anchor"] .sapMITHTextContent { font-size: var(--sapFontSmallSize); }
+.eoAktePage .sapUxAPObjectPageNavigation .sapMITH, .eoAktePage .sapUxAPObjectPageNavigation .sapMITBHead { height: 1.875rem !important; }
+/* Oben Luft für den Einklapp-Knopf des Kopfes */
+.eoAktePage .sapUxAPObjectPageNavigation:has(.sapMITH) { height: 3.125rem; padding: 0.75rem 0 0.5rem; box-sizing: border-box; background: var(--sapObjectHeader_Background); }
+.eoAktePage [role="tab"][id$="-anchor"] { position: relative; height: 1.875rem !important; margin: 0 0.0625rem !important; padding: 0 0.625rem !important; border-radius: 1rem; box-sizing: border-box;
+	background: transparent; transition: background-color 0.12s ease; }
+/* Neue Gruppe: Abstand mit feiner Linie */
+.eoAktePage [role="tab"][id$="-anchor"] { margin-left: calc(0.0625rem + var(--eoLine) * 0.75rem) !important; }
+.eoAktePage [role="tab"][id$="-anchor"]::before { content: ""; position: absolute; left: -0.4375rem; top: 0.4375rem; height: 1rem; border-left: 1px solid var(--sapField_BorderColor); opacity: calc(var(--eoLine) * 0.5); }
+.eoAktePage [role="tab"][id$="--uebersicht-anchor"] { margin-left: 0 !important; }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBContentArrow, .eoAktePage [role="tab"][id$="-anchor"]::after { display: none !important; }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITHTextContent { font-size: 0.8125rem; line-height: 1.875rem; color: var(--sapTextColor); text-shadow: none; }
+.eoAktePage [role="tab"][id$="-anchor"]:hover { background: var(--sapButton_Lite_Hover_Background, var(--sapList_Hover_Background)); }
+.eoAktePage [role="tab"][id$="-anchor"][aria-selected="true"] { background: var(--sapButton_Emphasized_Background); }
+.eoAktePage [role="tab"][id$="-anchor"][aria-selected="true"] .sapMITHTextContent { color: var(--sapButton_Emphasized_TextColor); font-family: var(--sapFontBoldFamily); font-weight: bold; }
 /* Zahl außerhalb der Bezeichnung (aria-labelledby), damit der Name des Reiters unverändert bleibt */
-.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper { display: flex; align-items: baseline; height: 100%; }
-.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper::after { content: var(--eoCount); margin-left: 0.25rem; line-height: 1; font-size: 0.6875rem; color: var(--sapContent_LabelColor); }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper { display: flex; align-items: center; height: 100%; }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBText { margin: 0; height: 1.875rem; padding: 0; }
+.eoAktePage .sapUxAPObjectPageNavigation .sapMITBHead { padding-left: 0; }
+.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper::after { content: var(--eoCount); min-width: 1.125rem; height: 1.125rem; margin-left: 0.375rem; padding: 0 0.3125rem; box-sizing: border-box;
+	border-radius: 0.5625rem; line-height: 1.125rem; text-align: center; font-size: 0.6875rem; font-family: var(--sapFontBoldFamily); font-weight: bold; background: var(--sapNeutralBackground); color: var(--sapNeutralTextColor); }
+.eoAktePage [role="tab"][id$="-anchor"][aria-selected="true"] .sapMITBFilterWrapper::after { background: var(--sapButton_Emphasized_TextColor); color: var(--sapButton_Emphasized_Background); }
+@media (forced-colors: active) { .eoAktePage [role="tab"][id$="-anchor"][aria-selected="true"] { outline: 2px solid Highlight; } }
 
 /* Statusfluss der Bauakte (control/PhaseStepper) als Pfeilleiste in einer Zeile: erledigt mit Häkchen in Erfolgsfarbe, aktuell
    gefüllt und fett, künftig neutral, Sonderstatus abgesetzt am Ende. Nur Theme-Parameter, damit helle, dunkle und
@@ -1432,3 +1442,14 @@ li[data-dot] { display: flex; align-items: center; }
 .eoMeasureFields { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: flex-end; margin-bottom: 0.5rem; }
 .eoMeasureAdd { gap: 0 0.25rem; }
 .eoMeasureNew { align-self: flex-start; }
+.eoOvMain .eoPanels { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.eoOvMain .eoFreeTexts.eoPanels > .eoFreeText:first-child:nth-last-child(2) { grid-column: auto; }
+@container (max-width: 36rem) { .eoOvMain .eoPanels { grid-template-columns: minmax(0, 1fr) !important; } }
+.eoOvSide > .eoPanel:first-child { margin-top: 0.25rem; }
+/* Überlauf „+n“ der Reiterleiste auf gleicher Höhe wie die Reiter */
+.eoAktePage .sapUxAPObjectPageNavigation .sapMITHEndOverflowList .sapMITHEndOverflow { display: flex; align-items: center; height: 100%; margin: 0; padding: 0; }
+.eoAktePage .sapUxAPObjectPageNavigation .sapMITHEndOverflow > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+@media (max-width: 90rem) { .eoAktePage [role="tab"][id$="-anchor"] { padding: 0 0.4375rem !important; } .eoAktePage [role="tab"][id$="-anchor"] .sapMITHTextContent { font-size: var(--sapFontSmallSize); }
+	.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper::after { margin-left: 0.25rem; } }
+.eoAktePage .sapUxAPObjectPageNavigation .sapMITH, .eoAktePage .sapUxAPObjectPageNavigation .sapMITH::after { box-shadow: none !important; border: none !important; }
+.eoAktePage .sapUxAPObjectPageNavigation:has(.sapMITH) { box-shadow: var(--sapContent_HeaderShadow); }
