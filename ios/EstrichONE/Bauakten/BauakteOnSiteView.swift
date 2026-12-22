@@ -15,7 +15,7 @@ enum BauakteOnSiteCommand {
 
 /// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf oben rechts der Status als farbiges Kennzeichen
 /// (Antippen ändert ihn, falls berechtigt) vor „Alle Details“, darunter drei Schnellaktionen „Route starten“, „Ansprechpartner
-/// anrufen“ und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ oben in der Leiste.
+/// anrufen“ und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ unten rechts.
 /// Darunter „Zur Information“ (nur lesen; links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort,
 /// Bemerkungen, Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“ (nur Aufgaben
 /// und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Für die Bedienung mit

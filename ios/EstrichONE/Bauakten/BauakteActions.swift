@@ -222,6 +222,42 @@ extension View {
     }
 }
 
+/// Schwebende Schaltfläche „Erfassen“ unten rechts in der Bauakte (wie in der Android-App): oben mit Text,
+/// nach dem Blättern nur das Pluszeichen.
+struct CaptureFloatingButton: View {
+    let expanded: Bool
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "plus")
+                    .font(.title3.weight(.semibold))
+                if expanded {
+                    Text("Erfassen")
+                        .font(Typo.headline)
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, expanded ? Space.l : 0)
+            .frame(minWidth: Size.row, minHeight: Size.row)
+            .background(Theme.accentFill, in: Capsule())
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
+        .padding(.trailing, Space.l)
+        .padding(.vertical, Space.m)
+        .accessibilityLabel("Erfassen")
+        .accessibilityHint("Foto, Video, Dokument, Bautagebuch, Mangel, Aufgabe, Notiz und Prüfungen")
+        .accessibilityIdentifier("captureMenuButton")
+    }
+}
+
 /// „Erfassen“ in der Bauakte: das Häufigste zuerst (Tagesbericht, Foto, Video, Notiz, Abnahme mit Unterschrift, Dokument
 /// scannen), alles Übrige unter „Weitere“. Große Zeilen mit Text. Gleich auf Telefon und Tablet; abgeschaltete Module
 /// (Systemeinstellungen, Module) erscheinen nicht.
@@ -289,7 +325,7 @@ struct BauakteCaptureSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: cancel) } }
             .task { permissions = await MaterialPermissions.load(model) }
         }
-        .presentationDetents([.fraction(0.75), .large])
+        .fullEditSheet()
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("bauakteCaptureSheet")
     }

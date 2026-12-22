@@ -19,7 +19,7 @@ Schnellaktionen am App-Symbol sowie Kurzbefehle/Siri/Aktionstaste („Foto zur B
 (`Bauakten/BauakteOnSiteView.swift`): im Kopf der Status als farbiges Kennzeichen neben der Nummer (Antippen ändert
 ihn, falls berechtigt), darunter große Schnellaktionen „Route starten“, „Ansprechpartner anrufen“ (bei mehreren mit
 Auswahl) und „Tagesbericht“ (dasselbe einfache Formular wie auf dem iPhone); fehlt Adresse oder Telefonnummer, entfällt
-der Knopf. Erfassen über „Erfassen“ oben in der Leiste. Darunter „Zur Information“
+der Knopf. Erfassen über die schwebende Schaltfläche „Erfassen“ unten rechts. Darunter „Zur Information“
 in zwei Spalten (Adresse, Ansprechpartner, heutiger Einsatz; Kenndaten, Hinweise und Zugang, Noch zu tun) und „Zur
 Bearbeitung“ (nur Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Keine Zeiterfassung, kein Abschluss des Einsatzes. „Alle
 Details“ führt zur vollständigen Bauakte, „Vor Ort“ in der Leiste zurück (die Wahl bleibt gemerkt). Die Zusammenstellung

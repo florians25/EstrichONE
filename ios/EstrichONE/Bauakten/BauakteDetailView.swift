@@ -6,7 +6,7 @@ import SwiftUI
 /// danach nach Vorrang: Wichtigste Angaben (kompakt), Standort (kleine Karte), Hinweise und Zugang, Baustellenbedingungen, Bemerkungen, Fotos und Videos,
 /// weitere Hinweise, Kontakte, dann der Rest (Termin, Lexware Office, Bautagebuch und Prüfungen, offene Aufgaben und Mängel,
 /// Verlauf). Leere Abschnitte entfallen. Erfasst wird
-/// über „+“ oben rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
+/// über „Erfassen“ unten rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
 /// verdeckt Inhalt. Breite Darstellung (iPad quer): Übersicht links, gewählter Bereich rechts. Alles offline aus der
 /// lokalen Ablage.
 struct BauakteDetailView: View {
@@ -15,7 +15,6 @@ struct BauakteDetailView: View {
     var initialArea: BauakteArea?
 
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
     @Environment(\.shotScene) private var shotScene
@@ -136,6 +135,12 @@ struct BauakteDetailView: View {
                             }
                     }
                 }
+                // Unten rechts über dem Inhalt; die Listen lassen sich darüber hinaus blättern, nichts bleibt verdeckt.
+                .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                    if !content.viewOnly {
+                        CaptureFloatingButton(expanded: isWide || !showsNavigationTitle) { capturing = true }
+                    }
+                }
                 .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
                     if let message { toast = .success(message) }
                     Task { await reload() }
@@ -167,24 +172,10 @@ struct BauakteDetailView: View {
                 }
                 .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
                 .toolbar {
-                    // Stand auf dem Gerät als Symbol; „+“ öffnet „Erfassen“ (alles an einer Stelle), „…“ enthält PDF,
-                    // Bearbeiten, Verlauf und Teams. Auf dem iPad steht links in der Liste schon „+“ für „Neue Bauakte“:
-                    // dort heißt die Schaltfläche hier deshalb „Erfassen“ (Text), damit es oben nur ein „+“ gibt.
+                    // Stand auf dem Gerät als Symbol, „…“ enthält PDF, Bearbeiten, Verlauf und Teams.
+                    // „Erfassen“ schwebt unten rechts (CaptureFloatingButton), wie in der Android-App.
                     if let availability {
                         ToolbarItem(placement: .primaryAction) { OfflineAvailabilityButton(availability: availability, showsDetail: $showsAvailability) }
-                    }
-                    if !content.viewOnly {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button { capturing = true } label: {
-                                if sizeClass == .regular {
-                                    Text("Erfassen")
-                                } else {
-                                    Label("Erfassen", systemImage: "plus")
-                                }
-                            }
-                                .accessibilityHint("Foto, Video, Dokument, Bautagebuch, Mangel, Aufgabe, Notiz und Prüfungen")
-                                .accessibilityIdentifier("captureMenuButton")
-                        }
                     }
                     ToolbarItem(placement: .primaryAction) { moreMenu(content.bauakte) }
                     // Breite Darstellung mit vollständiger Bauakte: zurück zur Ansicht „Vor Ort“.
@@ -273,7 +264,7 @@ struct BauakteDetailView: View {
     /// Reihenfolge nach Vorrang: 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben (Bezeichnung links, Wert rechts),
     /// Hinweise (Storno, Prüfung, Warnungen), 3. Standort (kleine Karte), 4. Hinweise und Zugang (Hinweisblock in Warnfarbe),
     /// 5. Baustellenbedingungen (Bezeichnung über der Angabe), 6. Bemerkungen, 7. Fotos und Videos (Vorschauleiste), danach weitere Hinweise, Kontakte und der Rest: heute bzw. nächster Termin, Lexware Office, Bautagebuch und
-    /// Prüfungen, offene Aufgaben und Mängel, Materialbedarf, Verlauf, Eingangsbelege. Leere Abschnitte entfallen. Erfasst wird über „+“.
+    /// Prüfungen, offene Aufgaben und Mängel, Materialbedarf, Verlauf, Eingangsbelege. Leere Abschnitte entfallen. Erfasst wird über „Erfassen“ unten rechts.
     private func overview(_ content: BauakteContent, wide: Bool) -> some View {
         ScrollViewReader { proxy in
             List {
