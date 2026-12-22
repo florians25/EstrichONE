@@ -755,8 +755,8 @@ Hintergrund. Sie gehen nur vorwärts: Kein Status wird zurückgesetzt, und eine 
 hat, bleibt unverändert. Bei wichtigen Wechseln erhält die zuständige Person eine Benachrichtigung; der Verlauf vermerkt
 „Automatisch: Grund (Lexware Office)“.
 
-**Abschließen bleibt eine bewusste Handlung.** Im Kopf der Bauakte stehen dafür **Abschließen** (der gewohnte Ablauf) und
-**Prüfung zurückstellen** (zurück auf **Abgerechnet**). Zurückgestellt kommt die Prüfung erst wieder, wenn sich der
+**Abschließen bleibt eine bewusste Handlung.** Im Kopf der Bauakte wählen Sie dafür unter **Status** den Status
+**Abgeschlossen** oder **Prüfung zurückstellen** (zurück auf **Abgerechnet**). Zurückgestellt kommt die Prüfung erst wieder, wenn sich der
 Zahlstand ändert, etwa durch eine weitere bezahlte Rechnung. In der Bauaktenliste zeigt der Reiter **Zur
 Abschlussprüfung** alle betroffenen Bauakten; die Apps zeigen den Status in der Bauakte an.
 
@@ -779,7 +779,7 @@ Leistungen** sind dann der Katalog. Unter **Module** lässt er sich wieder einbl
 | Ein Artikel aus Lexware Office wurde nicht übernommen. | Es gibt in EstrichONE einen Eintrag mit gleicher Artikelnummer oder Bezeichnung. Entscheiden Sie unter Artikel und Leistungen: verknüpfen oder trotzdem übernehmen. |
 | Der Beleg lässt sich nicht senden. | Der Kunde ist nicht mit Lexware Office verknüpft oder Angaben fehlen; die Maske nennt sie. |
 | Der gesendete Beleg soll geändert werden. | Ändern Sie ihn in Lexware Office. Der Beleg in EstrichONE ist nach dem Senden schreibgeschützt. |
-| Die Bauakte wurde nicht abgeschlossen, obwohl alles bezahlt ist. | Das ist so gewollt: EstrichONE stellt sie nur zur Abschlussprüfung. Abschließen Sie selbst im Kopf der Bauakte. |
+| Die Bauakte wurde nicht abgeschlossen, obwohl alles bezahlt ist. | Das ist so gewollt: EstrichONE stellt sie nur zur Abschlussprüfung. Schließen Sie sie im Kopf der Bauakte über **Status** ab. |
 | Ein neuer Kunde wurde nicht in Lexware Office angelegt. | Es gibt dort einen ähnlichen Kontakt, der Schalter am Kunden ist aus oder die automatische Anlage ist ausgeschaltet. Der Abschnitt Lexware Office am Kunden nennt den Stand. |
 | Ein Kunde zeigt „Abweichungen offen“. | Kunde und Kontakt haben unterschiedliche Angaben. Entscheiden Sie am Kunden oder im Kundenabgleich, welcher Wert gilt. |
 | Eine Änderung aus Lexware Office ist noch nicht da. | Der Abgleich läuft etwa alle 15 Minuten. **Jetzt abgleichen** am Kunden holt sie sofort. |

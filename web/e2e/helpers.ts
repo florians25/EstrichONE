@@ -432,3 +432,26 @@ export async function fieldLeadRole(page: Page): Promise<{ id: string; name: str
   if (saved.status !== 200 && saved.status !== 201) throw new Error(`Rolle ${name} nicht angelegt: ${saved.status}`);
   return { id: saved.json.id ?? id, name };
 }
+
+/** Status der Bauakte ändern: ausschließlich über den Knopf „Status“ und die Statusauswahl. */
+export async function chooseStatus(page: Page, status: string): Promise<void> {
+  await page.locator('[id$="statusButton"]').filter({ visible: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Status der Bauakte' });
+  await dialog.getByText(status, { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+}
+
+/** Fenster „Material anfordern“ über den Knopf im Kopf der Bauakte öffnen (bei wenig Platz im Überlaufmenü). */
+export async function openMaterialRequest(page: Page) {
+  await expect(page.locator('[data-sap-ui$="--statusButton"]')).toBeVisible();
+  const button = page.locator('[data-sap-ui$="--orderMaterialButton"]');
+  const overflow = page.getByRole('toolbar', { name: 'Kopfbereichsaktionen' }).filter({ has: page.locator('[data-sap-ui$="--statusButton"]') })
+    .getByRole('button', { name: 'Zusätzliche Optionen' });
+  await expect(async () => {
+    if (!(await button.isVisible()) && (await overflow.count()) > 0) await overflow.click({ timeout: 2_000 });
+    await button.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const dialog = page.getByRole('dialog', { name: /^Material anfordern/ });
+  await expect(dialog.getByRole('combobox', { name: 'Material' }).or(dialog.getByRole('textbox', { name: 'Material' })).first()).toBeFocused();
+  return dialog;
+}

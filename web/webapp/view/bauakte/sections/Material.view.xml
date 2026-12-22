@@ -1,10 +1,10 @@
 <mvc:View controllerName="estrichone.controller.bauakte.sections.Material" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:l="sap.ui.layout"
 	xmlns:core="sap.ui.core" core:require="{fmt: 'estrichone/model/formatter'}">
 	<l:Grid defaultSpan="XL12 L12 M12 S12" containerQuery="true">
-		<!-- Materialbedarf der Baustelle: fortlaufend, direkt bearbeitbar; Lager oder Bestellung entscheidet das Büro -->
+		<!-- Materialbedarf der Baustelle: anfordern im eigenen Fenster, Zeilen direkt bearbeitbar; Lager oder Bestellung entscheidet das Büro -->
 		<VBox visible="{= ${session>/modules/orders} !== false }">
 			<Table id="shoppingList" items="{mt>/shop}" class="eoShopList"
-				noDataText="Noch kein Material auf der Liste. Tragen Sie oben ein, was auf der Baustelle gebraucht wird." contextualWidth="Auto" popinLayout="GridSmall">
+				noDataText="Noch kein Material auf der Liste. Über „Material anfordern“ tragen Sie ein, was auf der Baustelle gebraucht wird." contextualWidth="Auto" popinLayout="GridSmall">
 				<headerToolbar>
 					<OverflowToolbar>
 						<Title text="Materialbedarf" level="H3"/>
@@ -14,29 +14,10 @@
 							<core:Item key="status" text="Nach Stand"/>
 							<core:Item key="list" text="In Reihenfolge"/>
 						</Select>
+						<Button id="materialRequestButton" text="Material anfordern" icon="sap-icon://add" type="Emphasized" press=".onRequest" visible="{mt>/canOrder}"/>
 						<Button id="materialListPdf" text="Materialliste (PDF)" icon="sap-icon://pdf-attachment" press=".onMaterialList"/>
 					</OverflowToolbar>
 				</headerToolbar>
-				<infoToolbar>
-					<OverflowToolbar visible="{mt>/canOrder}" design="Solid" height="auto" class="eoShopAdd">
-						<Input id="shopAdd" value="{mt>/add/text}" placeholder="Material: Artikel suchen oder frei eintragen, Enter übernimmt" class="eoShopAddText"
-							showSuggestion="true" filterSuggests="false" startSuggestion="2" suggest=".onSuggest" suggestionItemSelected=".onSuggestionSelected" submit=".onAdd" maxSuggestionWidth="36rem"
-							ariaLabelledBy="shopAddLabel">
-							<layoutData><OverflowToolbarLayoutData shrinkable="true" minWidth="14rem" priority="NeverOverflow"/></layoutData>
-						</Input>
-						<StepInput id="shopAddQuantity" value="{mt>/add/quantity}" min="0" max="1000000" step="1" displayValuePrecision="0" width="8rem"
-							ariaLabelledBy="shopAddQuantityLabel" change=".onAddQuantity">
-							<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-						</StepInput>
-						<ComboBox id="shopAddUnit" value="{mt>/add/unit}" items="{mt>/units}" width="7rem" ariaLabelledBy="shopAddUnitLabel">
-							<core:Item key="{mt>}" text="{mt>}"/>
-							<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-						</ComboBox>
-						<Button id="shopAddButton" text="Hinzufügen" icon="sap-icon://add" type="Emphasized" press=".onAdd">
-							<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-						</Button>
-					</OverflowToolbar>
-				</infoToolbar>
 				<columns>
 					<Column width="10rem"><Text text="Stand" wrapping="false"/></Column>
 					<Column><Text text="Material" wrapping="false"/></Column>
@@ -152,9 +133,6 @@
 			</Table>
 		</VBox>
 	</l:Grid>
-	<core:InvisibleText id="shopAddLabel" text="Material hinzufügen"/>
-	<core:InvisibleText id="shopAddQuantityLabel" text="Menge"/>
-	<core:InvisibleText id="shopAddUnitLabel" text="Einheit"/>
 	<core:InvisibleText id="shopColMaterial" text="Material"/>
 	<core:InvisibleText id="shopColQuantity" text="Menge"/>
 	<core:InvisibleText id="shopColUnit" text="Einheit"/>

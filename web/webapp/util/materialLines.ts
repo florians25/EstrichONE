@@ -2,7 +2,7 @@
  * Angaben einer Materialanforderung für die Anzeige (Bauakte und Disposition): Lieferart, Verlauf des Stands, Foto.
  * Ohne UI5-Abhängigkeit, in Vitest geprüft.
  */
-import type { MaterialDeliveryMode, MaterialRequestLine } from "./models";
+import type { MaterialDeliveryMode, MaterialRequestLine, OrderArticle } from "./models";
 
 export const deliveryModes: { key: MaterialDeliveryMode; text: string }[] = [
 	{ key: "site", text: "Lieferung auf die Baustelle" },
@@ -25,4 +25,34 @@ export function historyLines(line: Pick<MaterialRequestLine, "history">): string
 /** Vorschau des Fotos (Anzeigegröße) bzw. leer. */
 export function photoUrl(line: Pick<MaterialRequestLine, "photoFileId">): string {
 	return line.photoFileId ? `/api/v1/files/${line.photoFileId}/content?variant=display` : "";
+}
+
+/** Artikelsuche: jedes Wort muss in Bezeichnung, Artikelnummer oder Lieferant vorkommen; höchstens 15 Treffer. */
+export function matchArticles<T extends Pick<OrderArticle, "name" | "articleNumber" | "supplierName">>(articles: T[], text: string): T[] {
+	const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+	return articles.filter((a) => words.every((w) => `${a.name} ${a.articleNumber ?? ""} ${a.supplierName ?? ""}`.toLowerCase().includes(w))).slice(0, 15);
+}
+
+/** Eine Zeile im Fenster „Material anfordern“. */
+export interface RequestDraft {
+	id: string;
+	text: string;
+	article: Pick<OrderArticle, "id" | "name" | "source" | "articleNumber"> | null;
+	quantity: number;
+	unit: string;
+	notes: string;
+	photoFileId: string | null;
+}
+
+/** Zeilen für den Server: Termin und Lieferart gelten für alle; ein nachträglich geänderter Text löst den Bezug zum Artikel. */
+export function requestLines(drafts: RequestDraft[], neededBy: string, deliveryMode: MaterialDeliveryMode) {
+	return drafts.filter((d) => d.text.trim()).map((d) => {
+		const description = d.text.trim();
+		const article = d.article?.name.trim() === description ? d.article : null;
+		return {
+			id: d.id, description, quantity: Number(d.quantity), unit: d.unit.trim() || "Stk", notes: d.notes.trim() || null, neededBy: neededBy || null, deliveryMode,
+			catalogItemId: article?.source === "lexware" ? article.id : null, materialId: article?.source === "material" ? article.id : null,
+			articleNumber: article?.articleNumber ?? null, photoFileId: d.photoFileId,
+		};
+	});
 }

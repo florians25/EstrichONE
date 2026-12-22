@@ -112,38 +112,6 @@ export function phaseOf(item: { phase?: BauaktePhase | null; status?: BauakteSta
 	return item?.phase ?? (item?.status ? phaseFromStatus[item.status] : "ordered");
 }
 
-/**
- * Nächste sinnvolle Phasen von Hand: die folgende Phase im Ablauf (bei Anfrage auch direkt „Beauftragt“), dazu „Pausiert“ bzw.
- * zurück aus „Pausiert“ und „Angebot abgelehnt“. Abschließen und Stornieren haben eigene Knöpfe.
- */
-export function nextPhases(phase: BauaktePhase): BauaktePhase[] {
-	return defaultNextPhases(phase).map((p) => (phaseEnabled(p) ? p : nextEnabled(p))).filter((p): p is BauaktePhase => !!p && p !== phase)
-		.filter((p, i, list) => list.indexOf(p) === i);
-}
-
-/** Nächster aktivierter Status im Ablauf ab <code>phase</code> (einschließlich); Sonderstatus ohne Ersatz. */
-function nextEnabled(phase: BauaktePhase): BauaktePhase | null {
-	const index = phaseFlow.indexOf(phase);
-	if (index < 0) return null;
-	return phaseFlow.slice(index).find(phaseEnabled) ?? null;
-}
-
-function defaultNextPhases(phase: BauaktePhase): BauaktePhase[] {
-	switch (phase) {
-		case "inquiry": return ["quoted", "ordered", "declined"];
-		case "quoted": return ["ordered", "declined"];
-		case "declined": return ["ordered"];
-		case "paused": return ["planned", "inProgress"];
-		case "cancelled": return [];
-		case "completed": return [];
-		case "review": return ["completed"];
-		default: {
-			const next = phaseFlow[phaseFlow.indexOf(phase) + 1];
-			return [...(next ? [next] : []), "paused"];
-		}
-	}
-}
-
 /** Regeln der automatischen Statuswechsel (Einstellungen › Bauakten). Schlüssel wie auf dem Server (bauakte.autoPhase). */
 export interface AutoPhaseRule { key: string; title: string; description: string; target: BauaktePhase; lexware: boolean }
 export const autoPhaseRules: AutoPhaseRule[] = [
@@ -512,14 +480,4 @@ export function phaseSteps(phase: BauaktePhase): PhaseStep[] {
 		return { key, text: info.text, icon: info.icon, tone: info.tone, description: info.description, state, last: i === keys.length - 1, special,
 			label: stepLabels[key] ?? info.text, stateText };
 	});
-}
-
-/** Beschriftung der Knöpfe „Nächster Schritt“: Handlung statt Zustand, wo es verständlicher ist. */
-export function nextPhaseAction(phase: BauaktePhase): string {
-	switch (phase) {
-		case "paused": return "Pausieren";
-		case "completed": return "Abschließen";
-		case "declined": return "Angebot abgelehnt";
-		default: return bauaktePhase[phase].text;
-	}
 }

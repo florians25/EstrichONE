@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, choose, jpeg, mp4, nav, openSection, pageTitle, pdf, signIn, toast, uploadViaDialog, rowMenu } from './helpers';
+import { adminPassword, apiCall, choose, chooseStatus, jpeg, mp4, nav, openSection, pageTitle, pdf, signIn, toast, uploadViaDialog, rowMenu } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -43,7 +43,8 @@ test('Anfrage mit neuem Kunden im Assistenten, Dublettenprüfung, als Auftrag ü
   const created = page.locator('[id$="akteCreated"]').filter({ visible: true }).first();
   await expect(created).toHaveText(/^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von \S/);
   await expect(created).toHaveAttribute('title', /^Angelegt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} von .+ \((gerade eben|vor 1 Minute)\)$/);
-  await page.getByRole('button', { name: 'Als Auftrag übernehmen' }).click();
+  await expect(page.getByRole('button', { name: 'Als Auftrag übernehmen' })).toHaveCount(0);
+  await chooseStatus(page, 'Beauftragt');
   await expect(page.getByRole('button', { name: /Status: Beauftragt/ })).toBeVisible();
   // Kopf: Erstbegehung als ruhige Angabe „Offen“ in der Attributzeile (keine Chip-Zeile).
   await expect(page.locator('[id$="inspectionStatus"]').filter({ visible: true }).first()).toContainText('Offen');

@@ -41,14 +41,12 @@
 					<Button id="statusButton" text="Status"
 						icon="sap-icon://flag" tooltip="Status ändern" enabled="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }" press=".onStatusDialog"
 						ariaLabelledBy="statusLabel"/>
-					<Button text="{i18n>akte.takeOver}" type="Emphasized" icon="sap-icon://accept" press=".onTakeOver"
-						visible="{= ${akte>/canEdit} &amp;&amp; (${akte>/phase} === 'inquiry' || ${akte>/phase} === 'quoted') }"/>
-					<Button text="{i18n>akte.complete}" type="Success" icon="sap-icon://complete" press=".onComplete"
-						visible="{= ${akte>/canEdit} &amp;&amp; ['ordered','planned','inProgress','drying','readyForCovering','accepted','invoiced','review','paused'].indexOf(${akte>/phase}) >= 0 }"/>
 					<Button id="assignMeButton" text="{i18n>akte.join}" icon="sap-icon://add-employee" press=".onAssignMe"
 						type="{= ${akte>/readOnly} ? 'Emphasized' : 'Default' }" visible="{= ${akte>/canAssignMe} === true }"/>
 					<!-- Bearbeiten vor Chat und Material: bei wenig Platz wandern zuerst die Aktionen rechts davon ins Überlaufmenü -->
 					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
+					<OverflowToolbarButton id="customerMailButton" text="Per E-Mail senden" tooltip="Per E-Mail senden" icon="sap-icon://email" press=".onCustomerMail"
+						visible="{= ${session>/permissions/mail.send.customer} === true }"/>
 					<OverflowToolbarButton id="chatGroupButton" text="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat' : 'Baustellen-Chat anlegen' }"
 						icon="sap-icon://discussion" press=".onChatGroup"
 						visible="{= !!${akte>/chatGroup} &amp;&amp; (${akte>/chatGroup/member} || ${akte>/chatGroup/canCreate}) }"
@@ -84,7 +82,6 @@
 								<MenuItem text="Erstbegehungsprotokoll (PDF)" icon="sap-icon://inspection" press=".onInspectionPdf"
 									visible="{= ${session>/modules/inspections} !== false }"/>
 								<!-- „Schreiben an den Kunden …“ vorerst ausgeblendet (Nutzerwunsch, wird später überarbeitet) -->
-								<MenuItem text="Per E-Mail senden …" icon="sap-icon://email" press=".onCustomerMail" visible="{= ${session>/permissions/mail.send.customer} === true }"/>
 								<MenuItem text="Archivnachweis …" icon="sap-icon://attachment-zip-file" press=".onArchiveProof"
 									visible="{= ${session>/permissions/documents.read} === true }"/>
 								<MenuItem text="Bauakte als PDF (mit Fotos)" icon="sap-icon://pdf-attachment" press=".onPdf" startsSection="true"/>
@@ -133,25 +130,16 @@
 			<!-- Phase „Zur Abschlussprüfung“ (alle Rechnungen bezahlt). Abschließen bleibt eine Handlung im Büro. -->
 			<MessageStrip id="reviewStrip" type="Warning" showIcon="true" customIcon="sap-icon://inspection" class="sapUiTinyMarginBottom"
 				visible="{= ${akte>/phase} === 'review' }"
-				text="{= 'Zur Abschlussprüfung: ' + (${akte>/bauakte/reviewReason} || 'bitte prüfen und abschließen') + '.' }"/>
+				text="{= 'Zur Abschlussprüfung: ' + (${akte>/bauakte/reviewReason} || 'bitte prüfen und abschließen') + '. Abschließen über „Status“.' }"/>
 			<HBox id="reviewActions" renderType="Bare" class="sapUiTinyMarginBottom"
 				visible="{= ${akte>/phase} === 'review' &amp;&amp; ${session>/permissions/bauakten.edit} === true &amp;&amp; ${akte>/writable} !== false }">
-				<Button id="reviewCompleteButton" text="Abschließen" type="Emphasized" icon="sap-icon://complete" press=".onComplete" class="sapUiTinyMarginEnd"/>
 				<Button id="reviewDismiss" text="Prüfung zurückstellen" type="Transparent" icon="sap-icon://undo" press=".onDismissReview"
 					tooltip="Zurück auf „Abgerechnet“. Die Prüfung kommt erneut, wenn sich der Zahlstatus der Rechnungen ändert."/>
 			</HBox>
-			<!-- Statusfluss: Stepper mit erledigten, aktuellen und folgenden Phasen; Sonderstatus abgesetzt. Darunter in einer Zeile links
-			     der aktuelle Schritt (schmale Ansicht), rechtsbündig „Nächster Schritt“ als Knöpfe (CSS-Raster in eoPhaseFlow). -->
+			<!-- Statusfluss: nur Anzeige mit erledigten, aktuellen und folgenden Phasen, Sonderstatus abgesetzt; geändert wird der Status
+			     ausschließlich über den Knopf „Status“ -->
 			<VBox id="phaseFlow" class="eoPhaseFlow sapUiTinyMarginBottom" renderType="Bare">
 				<eo:PhaseStepper id="phaseStepper" steps="{akte>/flow}"/>
-				<HBox id="phaseNext" alignItems="Center" wrap="Wrap" class="eoPhaseNext" renderType="Bare"
-					visible="{= ${akte>/nextPhases}.length > 0 &amp;&amp; ${akte>/canEdit} === true &amp;&amp; ${akte>/phase} !== 'review' }">
-					<Label id="phaseNextLabel" text="Nächster Schritt:" class="sapUiTinyMarginEnd"/>
-					<HBox items="{akte>/nextPhases}" wrap="Wrap" renderType="Bare" class="eoPhaseNextButtons">
-						<Button text="{akte>text}" icon="{akte>icon}" type="{akte>type}" press=".onNextPhase" tooltip="{akte>description}"
-							ariaDescribedBy="phaseNextLabel"/>
-					</HBox>
-				</HBox>
 			</VBox>
 			<!-- Das Wichtigste auf einen Blick, ausgerichtet in Spalten (SAP Fiori: Kopfangaben statt Kennzahlkacheln). Leere Angaben
 			     entfallen; Merkmale wie Estrichart oder Dicke stehen unter „Wichtigste Angaben“ in der Übersicht. -->

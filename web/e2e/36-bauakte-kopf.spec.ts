@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
 
-// Kopf der Bauakte: Statuszeile ohne Trocknung und Belegreif (vorerst deaktiviert), darunter „Nächster Schritt“ und eine
+// Kopf der Bauakte: Statuszeile ohne Trocknung und Belegreif (vorerst deaktiviert) nur als Anzeige, darunter eine
 // ausgerichtete Attributzeile. Keine Chip-Zeile mit Merkmalen; Priorität nur, wenn hoch; Erstbegehung als ein ruhiger Hinweis
 // mit Menü.
 test.describe.configure({ mode: 'serial' });
@@ -30,7 +30,7 @@ test('Kopf: Statuszeile ohne Trocknung und Belegreif, keine Chip-Zeile, Priorit�
   await expect(steps).toHaveCount(9);
   await expect(flow).not.toContainText('Trocknung');
   await expect(flow).not.toContainText('Belegreif');
-  await expect(flow.getByRole('button', { name: 'Geplant' })).toBeVisible();
+  await expect(flow.getByRole('button')).toHaveCount(0);
 
   // Keine Chip-Zeile: Estrichart, Dicke, Objektart und Fußbodenheizung stehen in den Basisdaten, nicht im Kopf.
   const header = page.locator('.sapUxAPObjectPageHeaderContent').first();
@@ -70,7 +70,7 @@ test('Kopf: Statuszeile ohne Trocknung und Belegreif, keine Chip-Zeile, Priorit�
   await expect(page.locator('[id$="inspectionStatus"]').filter({ visible: true })).toHaveCount(0);
 });
 
-test('Status: Trocknung und Belegreif nicht wählbar, In Ausführung führt zu Abgenommen', async ({ page }) => {
+test('Status: Trocknung und Belegreif nicht wählbar', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const settings = (await apiCall<{ settings: { bauakte: { enabledPhases: string[]; unavailablePhases: string[] } } }>(page, 'GET', '/api/v1/settings')).json;
   expect(settings.settings.bauakte.enabledPhases).not.toContain('drying');
@@ -86,7 +86,7 @@ test('Status: Trocknung und Belegreif nicht wählbar, In Ausführung führt zu A
   await dialog.getByText('In Ausführung', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByRole('button', { name: /Status: In Ausführung/ })).toBeVisible();
-  await expect(flow.getByRole('button', { name: 'Abgenommen' })).toBeVisible();
+  await expect(flow.getByRole('button')).toHaveCount(0);
 
   // Der Server lehnt den deaktivierten Status ab.
   const current = (await apiCall<{ version: number; title: string; status: string }>(page, 'GET', `/api/v1/bauakten/${id}`)).json;
@@ -120,17 +120,6 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
   for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(500);
-    // „Nächster Schritt“ rechtsbündig unter dem Ende der Schrittleiste, in einer Zeile mit dem aktuellen Schritt (schmale Ansicht).
-    const next = page.locator('[id$="phaseNext"]').filter({ visible: true }).first();
-    const list = page.locator('.eoStepperList').filter({ visible: true }).first();
-    const nextBox = (await next.boundingBox())!;
-    const listBox = (await list.boundingBox())!;
-    expect(Math.abs(nextBox.x + nextBox.width - (listBox.x + listBox.width))).toBeLessThan(4);
-    const current = page.locator('.eoStepperCurrent').filter({ visible: true });
-    if (await current.count()) {
-      const currentBox = (await current.first().boundingBox())!;
-      expect(Math.abs(currentBox.y + currentBox.height / 2 - (nextBox.y + nextBox.height / 2))).toBeLessThan(8);
-    }
     if (width === 1000) {
       if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 420 } });
       continue;
@@ -146,6 +135,9 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
     await expect(page.locator('[id$="statusButton"]').filter({ visible: true })).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
     await expect(header.getByRole('button', { name: 'Aktionen' })).toBeVisible();
+    // „Per E-Mail senden“ als Symbol im Kopf, kein „Abschließen“ (Status nur über den Knopf „Status“).
+    await expect(page.locator('[id$="customerMailButton"]').filter({ visible: true })).toHaveCount(1);
+    await expect(header.getByRole('button', { name: 'Abschließen' })).toHaveCount(0);
     await expect(page.locator('[id$="akteTeamsButton"]')).toHaveCount(0);
     if (dir) await page.screenshot({ path: `${dir}/kopf-${width}.png`, clip: { x: 0, y: 0, width, height: 420 } });
   }
@@ -155,6 +147,7 @@ test('Kopf: Angelegt und Geändert je eine Zeile, Teamchat in Aktionen, kein Anr
   await header.getByRole('button', { name: 'Aktionen' }).click();
   await expect(page.getByRole('menuitem', { name: 'Letzte Aktivitäten …' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /Anrufen/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /Per E-Mail senden/ })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Teamchat' })).toHaveCount(0);
   if (dir) await page.screenshot({ path: `${dir}/aktionen-menue.png`, clip: { x: 640, y: 0, width: 800, height: 900 } });
   await page.keyboard.press('Escape');

@@ -1,6 +1,6 @@
 import { crc32 } from 'node:zlib';
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, jpeg, openSection, pageTitle, pdf, signIn, toast } from './helpers';
+import { adminPassword, apiCall, chooseStatus, jpeg, openSection, pageTitle, pdf, signIn, toast } from './helpers';
 
 // Einstellungen für Archiv, Backup-Ziele und E-Mail (Paket infra). scripts/e2e.sh startet dafür einen echten Archivserver.
 test.describe.configure({ mode: 'serial' });
@@ -107,7 +107,7 @@ test('Bauakte: „Abschließen & Archivieren“ schließt ab und archiviert sofo
   await expect(tile).toContainText('03.11.2026');
   await expect(tile).not.toContainText('2026-11-03T');
 
-  await page.getByRole('button', { name: 'Abschließen', exact: true }).filter({ visible: true }).first().click();
+  await chooseStatus(page, 'Abgeschlossen');
   const dialog = page.getByRole('dialog', { name: 'Bauakte abschließen' });
   await expect(dialog).toBeVisible();
   const archiveButton = dialog.getByRole('button', { name: 'Abschließen & Archivieren' });

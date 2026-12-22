@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allPhases, autoPhaseRules, bauaktePhase, closedPhases, nextPhases, phaseFlow, phaseFromStatus, phaseGroups, phaseOf, phaseSteps, nextPhaseAction, setEnabledPhases, visiblePhases, phaseEnabled,
+  allPhases, autoPhaseRules, bauaktePhase, closedPhases, phaseFlow, phaseFromStatus, phaseGroups, phaseOf, phaseSteps, setEnabledPhases, visiblePhases, phaseEnabled,
 } from '../webapp/util/labels';
 import { availableModules, materialMasterHidden, navHidden } from '../webapp/util/modules';
 
@@ -43,19 +43,15 @@ describe('Phasen der Bauakte', () => {
     const declined = phaseSteps('declined');
     expect(declined.filter((s) => s.state === 'done').map((s) => s.key)).toEqual(['inquiry', 'quoted']);
     expect(declined.at(-1)).toMatchObject({ key: 'declined', special: true });
-    expect(nextPhaseAction('paused')).toBe('Pausieren');
-    expect(nextPhaseAction('review')).toBe('Zur Abschlussprüfung');
   });
 
-  it('Statuskonfiguration: nur aktivierte Status, aktueller bleibt sichtbar, nächster Schritt überspringt deaktivierte', () => {
+  it('Statuskonfiguration: nur aktivierte Status, aktueller bleibt sichtbar', () => {
     try {
       setEnabledPhases(['inquiry', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'completed', 'paused', 'cancelled']);
       expect(phaseEnabled('drying')).toBe(false);
       expect(phaseEnabled('ordered')).toBe(true);
       expect(phaseSteps('inProgress').map((s) => s.key)).toEqual(['inquiry', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'completed']);
       expect(phaseSteps('drying').map((s) => s.key)).toContain('drying');
-      expect(nextPhases('inProgress')).toEqual(['accepted', 'paused']);
-      expect(nextPhases('inquiry')).toEqual(['ordered']);
       expect(visiblePhases('review')).toContain('review');
       expect(visiblePhases()).not.toContain('declined');
       // Pflichtstatus bleiben aktiviert, auch wenn der Server sie nicht nennt.
@@ -67,15 +63,11 @@ describe('Phasen der Bauakte', () => {
     expect(phaseSteps('inProgress')).toHaveLength(11);
   });
 
-  it('Trocknung und Belegreif vom Server deaktiviert: Statuszeile mit neun Schritten, In Ausführung führt zu Abgenommen, nichts hängt', () => {
+  it('Trocknung und Belegreif vom Server deaktiviert: Statuszeile mit neun Schritten', () => {
     try {
       setEnabledPhases(['inquiry', 'quoted', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'review', 'completed', 'declined', 'paused', 'cancelled']);
       expect(phaseSteps('inProgress').map((s) => s.key)).toEqual(['inquiry', 'quoted', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'review',
         'completed']);
-      expect(nextPhases('inProgress')).toEqual(['accepted', 'paused']);
-      // Eine Bauakte, die noch in einem der Status steht, kommt mit dem nächsten Schritt weiter.
-      expect(nextPhases('drying')).toEqual(['accepted', 'paused']);
-      expect(nextPhases('readyForCovering')).toEqual(['accepted', 'paused']);
       expect(visiblePhases()).not.toContain('drying');
       expect(visiblePhases()).not.toContain('readyForCovering');
     } finally {
@@ -83,11 +75,7 @@ describe('Phasen der Bauakte', () => {
     }
   });
 
-  it('nächste Phasen: vorwärts im Ablauf, Pausieren möglich, Abschließen nur aus der Prüfung', () => {
-    expect(nextPhases('inquiry')).toEqual(['quoted', 'ordered', 'declined']);
-    expect(nextPhases('planned')).toEqual(['inProgress', 'paused']);
-    expect(nextPhases('review')).toEqual(['completed']);
-    expect(nextPhases('cancelled')).toEqual([]);
+  it('Altakten: abgeschlossen, storniert, Angebot abgelehnt', () => {
     expect(closedPhases).toEqual(['completed', 'cancelled', 'declined']);
   });
 

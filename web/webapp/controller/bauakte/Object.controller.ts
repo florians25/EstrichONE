@@ -28,8 +28,9 @@ import { saveBauakte, type BauakteChanges } from "../../util/bauakte";
 import { isoDay, parseDay } from "../../util/days";
 import { address, area, cmNumber, date } from "../../util/format";
 import { openForm } from "../../util/forms";
+import { openMaterialRequest } from "../../util/materialRequestDialog";
 import { archiveAfterCompletion, askComplete } from "../../util/completeDialog";
-import { assignmentKinds, bauaktePhase, nextPhaseAction, nextPhases, phaseOf, phaseSteps, visiblePhases } from "../../util/labels";
+import { assignmentKinds, bauaktePhase, phaseOf, phaseSteps, visiblePhases } from "../../util/labels";
 import { openPhaseDialog } from "../../util/phaseDialog";
 import type {
 	BauakteDetail, BauakteHint, BauakteMember, BauaktePhase, ContactResponse, DirectoryUser,
@@ -218,14 +219,10 @@ export default class ObjectController extends BaseController {
 	private apply(b: BauakteDetail): void {
 		const m = this.m();
 		m.setProperty("/bauakte", b);
-		// Phase (ältere Server: aus dem Status), Statusfluss und nächste mögliche Phasen.
+		// Phase (ältere Server: aus dem Status), Statusfluss.
 		const phase = phaseOf(b);
 		m.setProperty("/phase", phase);
 		m.setProperty("/flow", phaseSteps(phase));
-		m.setProperty("/nextPhases", nextPhases(phase).map((key) => ({
-			key, text: nextPhaseAction(key), icon: bauaktePhase[key].icon, type: "Default",
-			description: `Status auf „${bauaktePhase[key].text}“ setzen. ${bauaktePhase[key].description}`,
-		})));
 		this.applyAccess();
 		const place = address(b);
 		m.setProperty("/routeUrl", b.latitude !== null && b.longitude !== null
@@ -402,12 +399,10 @@ export default class ObjectController extends BaseController {
 		this.setQuery({ abschnitt: "aufgaben" });
 	}
 
-	/** Material anfordern: zur Materialbedarf der Bauakte (Abschnitt Material), Eingabezeile bereit. */
+	/** Material anfordern: eigenes Fenster, ohne den Abschnitt zu wechseln. */
 	onOrderMaterial(): void {
-		this.select("material");
-		this.setQuery({ abschnitt: "material" });
-		// Der Abschnitt lädt beim ersten Öffnen nach; dann die Eingabezeile bereitstellen.
-		setTimeout(() => EventBus.getInstance().publish("estrichone", "shoppingListFocus"), 900);
+		const b = this.cur();
+		void openMaterialRequest({ bauakteId: b.id, title: [b.number, b.title].filter(Boolean).join(" ") });
 	}
 
 	/** Letzte Aktivitäten im eigenen Fenster (Wer/Wann/Was, alt → neu). */
@@ -575,25 +570,15 @@ export default class ObjectController extends BaseController {
 		if (phase) await this.changePhase(phase);
 	}
 
-	/** „Nächster Schritt“ im Statusfluss. */
-	onNextPhase(event: Event): void {
-		const key = (event.getSource() as Control).getBindingContext("akte")?.getProperty("key") as BauaktePhase;
-		if (key) void this.changePhase(key);
-	}
-
 	private async changePhase(phase: BauaktePhase): Promise<void> {
 		if (phase === phaseOf(this.cur())) return;
-		if (phase === "completed") return this.onComplete();
+		if (phase === "completed") return this.complete();
 		if (phase === "cancelled") return this.onCancel();
 		await this.save({ phase }, `Status: ${bauaktePhase[phase].text}`);
 	}
 
-	onTakeOver(): void {
-		void this.save({ phase: "ordered" }, this.t("akte.takenOver"));
-	}
-
 	/** Abschlussdialog: „Abschließen“ bzw. – mit eingerichtetem Archivserver – „Abschließen & Archivieren“. */
-	async onComplete(): Promise<void> {
+	private async complete(): Promise<void> {
 		const choice = await askComplete({ question: this.t("akte.completeConfirm"), complete: this.t("akte.complete") });
 		if (!choice) return;
 		const b = this.cur();

@@ -115,10 +115,11 @@ test('Bauarbeiter: Tagesbericht und Materialanforderung funktionieren', async ({
   await expect(page.locator('[id$=diaryTable]')).toContainText('Randdämmstreifen gesetzt');
 
   await openSection(page, 'Material');
-  const add = page.locator('[data-sap-ui$="--shopAdd"] input');
-  await add.fill('Randdämmstreifen 8 mm');
-  await add.press('Enter');
-  await expect(toast(page)).toContainText('auf die Liste gesetzt');
+  await page.locator('[id$="materialRequestButton"]').click();
+  const request = page.getByRole('dialog', { name: /^Material anfordern/ });
+  await request.locator('tbody tr.sapMLIB input').first().fill('Randdämmstreifen 8 mm');
+  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
+  await expect(toast(page)).toContainText('1 Position angefordert');
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');
   await expect(shop.getByRole('row').filter({ has: page.locator('input[value="Randdämmstreifen 8 mm"]') })).toHaveCount(1);
   await shot(page, 'web-materialanforderung-bauarbeiter');

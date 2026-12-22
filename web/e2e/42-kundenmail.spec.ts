@@ -85,8 +85,8 @@ test('Bauakte: Per E-Mail senden mit Empfängern aus Kunde und Beteiligten, Vorl
   })).status).toBeLessThan(300);
 
   await page.goto(`/bauakten/${id}`);
-  await page.getByRole('button', { name: 'Aktionen' }).click();
-  await page.getByRole('menuitem', { name: 'Per E-Mail senden …' }).click();
+  // Symbol „Per E-Mail senden“ direkt im Kopf der Bauakte.
+  await page.locator('[id$="customerMailButton"]').filter({ visible: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Per E-Mail senden' });
   await expect(dialog).toBeVisible();
   await opened(page, 'customerMailDialog');
@@ -143,8 +143,8 @@ test('Mailfenster: groß bzw. Vollbild, Senden als mit Antwortadresse, Server ni
     id, title: 'EFH Absender E-Mail', street: 'Am Hang 5', postalCode: '84028', city: 'Landshut',
   })).status).toBe(201);
   await page.goto(`/bauakten/${id}`);
-  await page.getByRole('button', { name: 'Aktionen' }).click();
-  await page.getByRole('menuitem', { name: 'Per E-Mail senden …' }).click();
+  // Symbol „Per E-Mail senden“ direkt im Kopf der Bauakte.
+  await page.locator('[id$="customerMailButton"]').filter({ visible: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Per E-Mail senden' });
   await expect(dialog).toBeVisible();
   await opened(page, 'customerMailDialog');

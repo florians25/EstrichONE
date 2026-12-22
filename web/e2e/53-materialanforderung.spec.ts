@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, signIn, toast } from './helpers';
+import { adminPassword, apiCall, openMaterialRequest, openSection, signIn, toast } from './helpers';
 
 // Materialanforderung mit Lieferart, Wunschtermin, freiem Artikel und Foto in der Bauakte; die Disposition zeigt Abholung, Foto und Verlauf.
 test.describe.configure({ mode: 'serial' });
@@ -16,43 +16,57 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
   })).status).toBe(201);
 
   await page.goto(`/bauakten/${bauakteId}`);
-  const orderMaterial = page.locator('[data-sap-ui$="--orderMaterialButton"]');
-  const overflow = page.getByRole('toolbar', { name: 'Kopfbereichsaktionen' }).filter({ has: page.locator('[data-sap-ui$="--statusButton"]') })
-    .getByRole('button', { name: 'Zusätzliche Optionen' });
-  await expect(async () => {
-    if (!(await orderMaterial.isVisible()) && (await overflow.count()) > 0) await overflow.click({ timeout: 2_000 });
-    await orderMaterial.click({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  const request = await openMaterialRequest(page);
 
-  // Freier Artikel ohne Katalog: Freitext, Menge, Einheit.
-  const add = page.locator('[data-sap-ui$="--shopAdd"] input');
-  await expect(add).toBeFocused();
-  await add.fill('Fugenband 10 cm');
-  await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('3');
-  await add.press('Enter');
-  await expect(toast(page)).toContainText('auf die Liste gesetzt');
+  // Freier Artikel ohne Katalog: Freitext, Menge, dazu Termin, Lieferart und Foto direkt im Fenster.
+  const first = request.locator('tbody tr.sapMLIB').first();
+  await first.locator('input').first().fill('Fugenband 10 cm');
+  // Einheit lfm: Menge mit Nachkommastellen.
+  await first.getByRole('combobox').fill('lfm');
+  await first.getByRole('combobox').press('Tab');
+  await first.getByRole('spinbutton').fill('2,5');
+  await request.locator('#matReqNeeded input').fill('22.12.2026');
+  await request.locator('#matReqDelivery').click();
+  await page.getByRole('option', { name: 'Abholung im Lager' }).click();
+  const requestPhoto = page.waitForEvent('filechooser');
+  await request.getByRole('button', { name: 'Foto hinzufügen' }).click();
+  await (await requestPhoto).setFiles({ name: 'Fugenband.png', mimeType: 'image/png', buffer: pixel });
+  await expect(request).toContainText('Fugenband.png');
+  if (shots) await page.screenshot({ path: `${shots}/material-anfordern-foto.png` });
+  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
+  await expect(toast(page)).toContainText('1 Position angefordert');
+  const requested = (await apiCall<{ lines: { deliveryMode: string; neededBy: string; photoFileId: string | null; quantity: number }[] }[]>(
+    page, 'GET', `/api/v1/material-requests?bauakteId=${bauakteId}`)).json.flatMap((r) => r.lines);
+  expect(requested).toHaveLength(1);
+  expect(requested[0]).toMatchObject({ deliveryMode: 'pickup', neededBy: '2026-12-22', quantity: 2.5 });
+  expect(requested[0]!.photoFileId).toBeTruthy();
+  await openSection(page, 'Material');
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');
   const row = shop.getByRole('row').filter({ has: page.locator('input[value="Fugenband 10 cm"]') });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Angefordert');
 
-  // Lieferart: Abholung im Lager.
+  // Lieferart in der Liste ändern.
   const saved = () => page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/material-requests/lines/'));
-  let put = saved();
-  await row.locator('.eoShopDelivery').click();
-  await page.getByRole('option', { name: 'Abholung im Lager' }).click();
-  expect((await put).status()).toBe(200);
-  await expect(row.locator('.eoShopDelivery')).toContainText('Abholung im Lager');
+  for (const text of ['Lieferung auf die Baustelle', 'Abholung im Lager']) {
+    const changed = saved();
+    await row.locator('.eoShopDelivery').click();
+    await page.getByRole('option', { name: text }).click();
+    expect((await changed).status()).toBe(200);
+    await expect(row.locator('.eoShopDelivery')).toContainText(text);
+  }
 
   // Wunschtermin.
-  put = saved();
+  const put = saved();
   // Neue Bauakte mit nur dieser Position; Spalten können je nach Breite unter die Zeile rutschen, daher in der ganzen Liste suchen.
   const needed = shop.getByPlaceholder('ohne Termin');
   await needed.fill('23.12.2026');
   await needed.press('Enter');
   expect((await put).status()).toBe(200);
 
-  // Foto zur Position (z. B. vom fehlenden Material).
+  // Foto in der Liste entfernen und neu hinzufügen.
+  await shop.locator('[title="Foto entfernen"]').first().click();
+  await expect(toast(page)).toContainText('Foto entfernt');
   const chooser = page.waitForEvent('filechooser');
   await shop.locator('button[title="Foto hinzufügen"], [title="Foto hinzufügen"]').first().click();
   await (await chooser).setFiles({ name: 'Fugenband fehlt.png', mimeType: 'image/png', buffer: pixel });

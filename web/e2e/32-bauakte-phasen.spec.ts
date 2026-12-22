@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, nav, signIn, toast } from './helpers';
+import { adminPassword, apiCall, chooseStatus, nav, signIn, toast } from './helpers';
 
 // Phasen der Bauakte: Statusauswahl mit allen Phasen, Statusfluss in der Bauakte, Reiter je Phase in der Liste, Einstellungen der
 // automatischen Statuswechsel und Materialstamm neben Lexware Office.
@@ -14,7 +14,7 @@ let bauakte = '';
 // Eindeutig je Lauf (lokal mehrfach ausführbar).
 const title = `Phasen Doppelhaus Ahornweg ${Date.now().toString(36).slice(-4)}`;
 
-test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async ({ page }) => {
+test('Statusauswahl mit allen Phasen, Statusfluss nur als Anzeige', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   bauakte = crypto.randomUUID();
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title, status: 'inquiry', city: 'Landshut' })).status)
@@ -32,8 +32,11 @@ test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async 
   await expect(flow.locator('li[title^="Zur Abschlussprüfung:"]')).toHaveCount(1);
   await expect(flow.locator('[aria-current="step"]')).toContainText('Anfrage');
   await expect(flow.locator('[aria-current="step"]')).toContainText('aktueller Status');
-  await expect(flow).toContainText('Nächster Schritt:');
-  await flow.getByRole('button', { name: 'Angebot erstellt' }).click();
+  // Der Statusfluss zeigt nur an; geändert wird ausschließlich über den Knopf „Status“.
+  await expect(flow).not.toContainText('Nächster Schritt');
+  await expect(flow.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Als Auftrag übernehmen' })).toHaveCount(0);
+  await chooseStatus(page, 'Angebot erstellt');
   await expect(toast(page)).toContainText('Status: Angebot erstellt');
   await expect(flow.locator('[data-state="current"]')).toContainText('Angebot erstellt');
   await expect(flow.locator('[data-state="done"]')).toContainText('Anfrage');
@@ -55,11 +58,10 @@ test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async 
   const detail = (await apiCall<{ phase: string; status: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json;
   expect(detail.phase).toBe('paused');
   expect(detail.status).toBe('planned'); // ältere Apps: „Geplant“
-  // Sonderstatus als eigener, abgesetzter Schritt am Ende; „Pausieren“ steht nicht mehr unter „Nächster Schritt“.
+  // Sonderstatus als eigener, abgesetzter Schritt am Ende.
   const special = page.locator('[id$="phaseFlow"] [data-state="special"]');
   await expect(special).toContainText('Pausiert');
   await expect(special).toHaveAttribute('aria-current', 'step');
-  await expect(page.locator('[id$="phaseFlow"]').getByRole('button', { name: 'In Ausführung' })).toBeVisible();
 });
 
 test('Statuskonfiguration: Status deaktivieren, Pflichtstatus fest, Kette, Auswahl und Reiter zeigen nur aktivierte', async ({ page }) => {
@@ -87,7 +89,7 @@ test('Statuskonfiguration: Status deaktivieren, Pflichtstatus fest, Kette, Auswa
   expect(saved.settings.bauakte.enabledPhases).not.toContain('quoted');
   expect(saved.settings.bauakte.enabledPhases).not.toContain('drying');
 
-  // Bauakte: Auswahl und Kette ohne die deaktivierten Status; „In Ausführung“ führt direkt zu „Abgenommen“.
+  // Bauakte: Auswahl und Kette ohne die deaktivierten Status.
   const id = crypto.randomUUID();
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'E2E Statuskonfiguration', city: 'Landshut' })).status).toBe(201);
   await page.goto(`/bauakten/${id}`);
@@ -101,7 +103,6 @@ test('Statuskonfiguration: Status deaktivieren, Pflichtstatus fest, Kette, Auswa
   await dialog.getByText('In Ausführung', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByRole('button', { name: /Status: In Ausführung/ })).toBeVisible();
-  await expect(flow.getByRole('button', { name: 'Abgenommen' })).toBeVisible();
   await shot(page, 'web-statusfluss-konfiguriert');
   await page.goto('/bauakten');
   await expect(page.locator('[id$="statusTabs"]')).not.toContainText('Trocknung');

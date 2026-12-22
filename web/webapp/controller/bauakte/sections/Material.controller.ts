@@ -2,11 +2,9 @@ import SectionBase from "./SectionBase";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import EventBus from "sap/ui/core/EventBus";
 import Sorter from "sap/ui/model/Sorter";
-import SuggestionItem from "sap/m/SuggestionItem";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type Table from "sap/m/Table";
-import type Input from "sap/m/Input";
 import type MenuItem from "sap/m/MenuItem";
 import type ListBinding from "sap/ui/model/ListBinding";
 import { akte } from "../../../util/akteStore";
@@ -16,9 +14,10 @@ import { quantity } from "../../../util/format";
 import { uuidv7 } from "../../../util/ids";
 import { units } from "../../../util/labels";
 import { requirements, type Need } from "../../../util/needs";
-import type { MaterialDeliveryMode, MaterialRequest, MaterialRequestLine, MaterialRequestStatus, OrderArticle, OrderResponse, RoomOverview } from "../../../util/models";
+import type { MaterialDeliveryMode, MaterialRequest, MaterialRequestLine, MaterialRequestStatus, OrderResponse, RoomOverview } from "../../../util/models";
 import { day } from "../../../util/orders";
-import { loadOrderCatalog, openOrder } from "../../../util/orderDialogs";
+import { openOrder } from "../../../util/orderDialogs";
+import { openMaterialRequest } from "../../../util/materialRequestDialog";
 import { openMaterialList } from "../../../util/requestDialogs";
 import { deliveryModes, historyLines, photoUrl } from "../../../util/materialLines";
 import { uploadFile } from "../../../util/upload";
@@ -65,7 +64,7 @@ const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: n
 };
 
 /**
- * Material der Baustelle als Materialbedarf: Zeilen schnell hinzufügen (Artikel suchen oder Freitext, Enter übernimmt), Mengen und
+ * Material der Baustelle als Materialbedarf: Material im eigenen Fenster anfordern, Mengen und
  * Bemerkungen direkt in der Liste ändern, abhaken (Auf Lager, Bestellt, Erhalten, Erledigt), entfernen; Anzeige nach Stand gruppiert.
  * Zeilen in einer Bestellung ändert nur das Büro. Dazu Bedarf aus Räumen und Flächen, Materialliste als PDF, Bestellungen der Bauakte.
  * @namespace estrichone.controller.bauakte.sections
@@ -73,19 +72,14 @@ const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: n
 export default class Material extends SectionBase {
 	protected watches = ["rooms", "orders"];
 	private rooms: RoomOverview | null = null;
-	private articles: OrderArticle[] = [];
-	private picked: OrderArticle | null = null;
 	/** Laufende Speicherungen der Liste (das PDF wartet darauf). */
 	private saving = new Set<Promise<boolean>>();
 
 	protected init(): void {
-		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units, deliveryModes,
-			add: { text: "", quantity: 1, unit: "Stk" } }), "mt");
+		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units, deliveryModes }), "mt");
 		const refresh = () => { if (this.bauakteId) akte.invalidate(this.bauakteId, "orders"); };
 		EventBus.getInstance().subscribe("estrichone", "ordersChanged", refresh);
 		EventBus.getInstance().subscribe("estrichone", "requestsChanged", refresh);
-		// „Material anfordern“ im Kopf der Bauakte: Eingabezeile der Materialbedarf bereitstellen.
-		EventBus.getInstance().subscribe("estrichone", "shoppingListFocus", () => setTimeout(() => (this.v().byId("shopAdd") as Input | undefined)?.focus(), 300));
 	}
 
 	private mt(): JSONModel {
@@ -112,9 +106,6 @@ export default class Material extends SectionBase {
 			linesText: o.lines.map((l) => `${quantity(l.quantity)} ${l.unit} ${l.description}`).join(", "),
 			overdue: !!o.deliveryDate && o.deliveryDate < today && ["ordered", "confirmed", "partiallyDelivered"].includes(o.status),
 		})));
-		if (ordersOn && this.canRequest() && !this.articles.length) {
-			this.articles = (await loadOrderCatalog().catch(() => null))?.articles ?? [];
-		}
 	}
 
 	private row(l: MaterialRequestLine, r?: MaterialRequest): ShopRow {
@@ -151,56 +142,20 @@ export default class Material extends SectionBase {
 		})] : []);
 	}
 
-	// Hinzufügen: Artikel aus der Suche oder Freitext, Enter übernimmt, die nächste Zeile ist sofort bereit.
-
-	onSuggest(event: Event): void {
-		const input = event.getSource() as Input;
-		const text = String((event as unknown as { getParameter: (n: string) => unknown }).getParameter("suggestValue") ?? "").toLowerCase().trim();
-		this.picked = null;
-		input.destroySuggestionItems();
-		const words = text.split(/\s+/).filter(Boolean);
-		for (const a of this.articles.filter((x) => words.every((w) => `${x.name} ${x.articleNumber ?? ""} ${x.supplierName ?? ""}`.toLowerCase().includes(w))).slice(0, 15)) {
-			input.addSuggestionItem(new SuggestionItem({ key: a.id, text: a.name,
-				description: [a.articleNumber ? `Art.-Nr. ${a.articleNumber}` : null, `je ${a.unit}`, a.supplierName].filter(Boolean).join(", ") }));
-		}
+	/** Material anfordern im eigenen Fenster (util/materialRequestDialog.ts); die Liste lädt danach über „requestsChanged“ neu. */
+	onRequest(): void {
+		const b = this.bauakte();
+		void openMaterialRequest({ bauakteId: this.bauakteId, title: [b.number, b.title].filter(Boolean).join(" ") });
 	}
 
-	onSuggestionSelected(event: Event): void {
-		const item = (event as unknown as { getParameter: (n: string) => SuggestionItem | null }).getParameter("selectedItem");
-		const article = this.articles.find((a) => a.id === item?.getKey()) ?? null;
-		this.picked = article;
-		if (article) {
-			this.mt().setProperty("/add/text", article.name);
-			this.mt().setProperty("/add/unit", article.unit);
-		}
-	}
-
-	onAddQuantity(): void {
-		// nichts: Wert steht im Modell
-	}
-
-	async onAdd(): Promise<void> {
-		const add = this.mt().getProperty("/add") as { text: string; quantity: number; unit: string };
-		const text = add.text.trim();
-		if (!text) return;
-		const article = this.picked && this.picked.name === text ? this.picked : null;
-		const id = uuidv7();
-		await this.saveLine(id, { catalogItemId: article?.source === "lexware" ? article.id : null, materialId: article?.source === "material" ? article.id : null,
-			articleNumber: article?.articleNumber ?? null, description: text, quantity: add.quantity > 0 ? add.quantity : 1, unit: add.unit || article?.unit || "Stk",
-			notes: null, neededBy: null }, true);
-		this.picked = null;
-		this.mt().setProperty("/add", { text: "", quantity: 1, unit: "Stk" });
-		(this.v().byId("shopAdd") as Input).focus();
-	}
-
-	private saveLine(id: string, line: Record<string, unknown>, added = false): Promise<boolean> {
-		const running = this.storeLine(id, line, added);
+	private saveLine(id: string, line: Record<string, unknown>): Promise<boolean> {
+		const running = this.storeLine(id, line);
 		this.saving.add(running);
 		void running.finally(() => this.saving.delete(running));
 		return running;
 	}
 
-	private async storeLine(id: string, line: Record<string, unknown>, added: boolean): Promise<boolean> {
+	private async storeLine(id: string, line: Record<string, unknown>): Promise<boolean> {
 		try {
 			const saved = await put<MaterialRequestLine>(`material-requests/lines/${id}`, { bauakteId: this.bauakteId, ...line });
 			const rows = this.mt().getProperty("/shop") as ShopRow[];
@@ -210,7 +165,6 @@ export default class Material extends SectionBase {
 			else rows.push(row);
 			this.mt().setProperty("/shop", [...rows]);
 			this.applyGrouping();
-			if (added) showToast(`${saved.description} auf die Liste gesetzt`);
 			akte.invalidate(this.bauakteId, "history");
 			return true;
 		} catch (error) {

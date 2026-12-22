@@ -61,8 +61,8 @@ gedämpft. Ein Sonderstatus (Pausiert, Angebot abgelehnt, Storniert) steht abges
 kritisch, die anderen negativ); bei „Angebot abgelehnt“ gelten Anfrage und Angebot als erledigt. Farben nur aus Theme-Parametern
 (alle acht angebotenen Themes). Unter 54rem Breite (Container-Abfrage) nur Kreise mit Tooltip und eine Zeile „Schritt n von 11“
 mit dem aktuellen Status, sehr schmal waagerecht scrollbar. Für Screenreader eine Liste mit Zustand je Schritt und
-`aria-current="step"`. „Nächster Schritt“ als Schaltflächen; in „Zur Abschlussprüfung“ übernehmen „Abschließen“ und
-„Prüfung zurückstellen“.
+`aria-current="step"`. Der Statusfluss ist reine Anzeige; geändert wird der Status im Web nur über den Knopf „Status“
+(in „Zur Abschlussprüfung“ zusätzlich „Prüfung zurückstellen“).
 
 ## Statuskonfiguration (seit 1.0.47)
 
@@ -76,7 +76,7 @@ alle aktiviert) und berechnet `settings.bauakte.enabledPhases` (aktivierte Statu
   (Stornieren mit Grund, Altakte). Alle übrigen sind abschaltbar. Unbekannte Schlüssel werden verworfen.
 - **Anzeige:** Statusfluss, Statusauswahl, Bearbeiten, Reiter der Bauaktenliste, Filter in Planung, Cockpit und Karte zeigen
   nur aktivierte Status. Der aktuelle Status einer Bauakte erscheint immer, auch wenn er deaktiviert ist; die Bauakte behält
-  ihn. „Nächster Schritt“ überspringt deaktivierte Status (In Ausführung führt bei deaktivierter Trocknung und Belegreife
+  ihn. „Nächster Schritt“ in den Apps überspringt deaktivierte Status (In Ausführung führt bei deaktivierter Trocknung und Belegreife
   direkt zu Abgenommen). Ist „Anfrage“ deaktiviert, legt der Assistent nur Aufträge an.
 - **Automatik:** Eine Regel, deren Ziel deaktiviert ist, schaltet nicht (`BauakteAutoStatus.TryAdvanceAsync`, für
   „Zur Abschlussprüfung“ `RequestReviewAsync`) und springt auch nicht auf einen späteren Status, weil der etwas behaupten würde,

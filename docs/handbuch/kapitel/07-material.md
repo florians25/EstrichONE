@@ -45,15 +45,16 @@ bereitstellen oder **bestellen**.
 
 ### Materialbedarf der Bauakte (Web und Apps)
 
-Jede Bauakte hat unter **Material** eine fortlaufende Liste **Materialbedarf**. Oben in der Bauakte führt **Material anfordern**
-direkt dorthin, die Eingabezeile ist sofort bereit.
+Jede Bauakte hat unter **Material** eine fortlaufende Liste **Materialbedarf**. **Material anfordern** oben in
+der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 
 ![Materialbedarf](bilder/einkaufsliste.png "Materialbedarf der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
-- **Hinzufügen**: In die Eingabezeile tippen. Passende Artikel (Bezeichnung, Artikelnummer, Lieferant) erscheinen zur
-  Auswahl; ohne Auswahl wird der Text als freie Zeile übernommen. Menge und Einheit daneben, **Enter** übernimmt, die
-  nächste Zeile ist sofort bereit. Ist **Material ausschließlich aus Lexware Office** eingeschaltet, stehen nur die mit
-  Lexware Office abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn erlaubt).
+- **Anfordern**: Im Fenster je Zeile das Material eintippen. Passende Artikel (Bezeichnung, Artikelnummer, Lieferant)
+  erscheinen zur Auswahl; ohne Auswahl wird der Text als freie Zeile übernommen. Dazu Menge, Einheit, Bemerkung und auf
+  Wunsch ein Foto. **Enter** oder **Weitere Position** öffnet die nächste Zeile. **Benötigt bis** und **Lieferart** gelten
+  für alle Positionen, **Anfordern** speichert sie gemeinsam. Ist **Material ausschließlich aus Lexware Office**
+  eingeschaltet, stehen nur die mit Lexware Office abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn erlaubt).
 - **Ändern**: Bezeichnung, **Menge** (Plus und Minus), **Einheit**, **Benötigt bis** und **Bemerkung** direkt in der Zeile.
 - **Abhaken**: Über den Stand links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
   **Angefordert**.

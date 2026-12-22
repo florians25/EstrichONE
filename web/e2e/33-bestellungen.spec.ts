@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, signIn, toast } from './helpers';
+import { adminPassword, apiCall, openMaterialRequest, openSection, signIn, toast } from './helpers';
 import { fetchPdfText } from './pdfText';
 
 // Bestellmodul: Materialanforderung aus der Bauakte mit Artikelsuche (Materialstamm und Lexware Office), Materialliste als PDF,
@@ -48,33 +48,33 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
     id: bauakteId, title: 'Wohnanlage Isarauen', street: 'Auenweg 12', postalCode: '84034', city: 'Landshut', status: 'planned',
   })).status).toBe(201);
 
-  // Bauakte: Materialbedarf. Material anfordern ohne Lieferant und Lager, Enter übernimmt, die nächste Zeile ist sofort bereit.
+  // Bauakte: Material anfordern im eigenen Fenster, ohne Lieferant und Lager; Enter öffnet die nächste Zeile.
   await page.goto(`/bauakten/${bauakteId}`);
-  // „Material anfordern“ steht im Kopf; wird es eng, liegt es im Überlauf der Kopfaktionen.
-  await expect(page.locator('[data-sap-ui$="--statusButton"]')).toBeVisible();
-  const orderMaterial = page.locator('[data-sap-ui$="--orderMaterialButton"]');
-  const overflow = page.getByRole('toolbar', { name: 'Kopfbereichsaktionen' }).filter({ has: page.locator('[data-sap-ui$="--statusButton"]') })
-    .getByRole('button', { name: 'Zusätzliche Optionen' });
-  await expect(async () => {
-    if (!(await orderMaterial.isVisible()) && (await overflow.count()) > 0) await overflow.click({ timeout: 2_000 });
-    await orderMaterial.click({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  const add = page.locator('[data-sap-ui$="--shopAdd"] input');
-  await expect(add).toBeFocused();
-  await expect(page.locator('[data-sap-ui$="--needsTable"]')).toBeVisible();
-  await add.fill('ZE-25');
+  const request = await openMaterialRequest(page);
+  const material = (row: number) => request.locator('tbody tr.sapMLIB').nth(row).locator('input').first();
+  const amount = (row: number) => request.locator('tbody tr.sapMLIB').nth(row).getByRole('spinbutton');
+  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
+  await expect(request).toContainText('Bitte mindestens eine Position eintragen.');
+  await material(0).fill('ZE-25');
+  await expect(request).not.toContainText('Bitte mindestens eine Position eintragen.');
   await page.getByRole('option', { name: /Zementestrich CT-C25-F4/ }).click();
-  await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('60');
-  await add.press('Enter');
-  await expect(toast(page)).toContainText('auf die Liste gesetzt');
+  await expect(material(0)).toHaveValue(/Zementestrich CT-C25-F4/);
+  await amount(0).fill('60');
+  await material(0).press('Enter');
+  await expect(material(1)).toBeFocused();
   // Suche über die Artikelnummer: gleichnamige Artikel (z. B. aus Lexware Office) bleiben außen vor.
-  await add.fill('RD-10');
+  await material(1).fill('RD-10');
   await page.getByRole('option', { name: /Randdämmstreifen 10 mm/ }).click();
-  await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('8');
-  await add.press('Enter');
-  await expect(add).toHaveValue('');
-  await add.fill('Kantenschutz');
-  await add.press('Enter');
+  await amount(1).fill('8');
+  await request.getByRole('button', { name: 'Weitere Position' }).click();
+  await expect(material(2)).toBeFocused();
+  await material(2).fill('Kantenschutz');
+  if (shots) await page.screenshot({ path: `${shots}/material-anfordern-fenster.png` });
+  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
+  await expect(toast(page)).toContainText('3 Positionen angefordert');
+  await expect(request).toBeHidden();
+  await openSection(page, 'Material');
+  await expect(page.locator('[data-sap-ui$="--needsTable"]')).toBeVisible();
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');
   await expect(shop.getByRole('heading', { name: 'Materialbedarf' })).toBeVisible();
   await expect(shop.getByRole('row').filter({ has: page.locator('input[value="Kantenschutz"]') })).toHaveCount(1);

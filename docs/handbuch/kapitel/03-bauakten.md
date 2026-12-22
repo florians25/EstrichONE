@@ -164,14 +164,12 @@ Akte unter **Laufend**, nennt ein Hinweis über der Liste den Grund; **Altakten 
 
 ![Bauakte, Übersicht](bilder/bauakte-uebersicht.png "Kopf der Bauakte mit Statusfluss und Angaben, darunter die Übersicht")
 
-Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat drei Ebenen:
+Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat zwei Ebenen:
 
 1. **Statusfluss**: der übliche Ablauf von der Anfrage bis zum Abschluss, erledigte Schritte gedämpft, der aktuelle
-   Status hervorgehoben.
-2. **Nächster Schritt**: die sinnvollen nächsten Status zum direkten Anklicken (z. B. **Geplant**, **Pausieren**),
-   rechtsbündig unter dem Ende des Statusflusses. Im schmalen Fenster steht links in derselben Zeile der aktuelle Schritt
-   (z. B. „Schritt 5 von 9 In Ausführung“).
-3. **Angaben** in gleich breiten Spalten, so viele wie das Fenster Platz bietet: Kunde, Baustelle (mit Karte),
+   Status hervorgehoben. Er dient nur der Anzeige; im schmalen Fenster steht der aktuelle Schritt darunter
+   (z. B. „Schritt 5 von 9 In Ausführung“). Geändert wird der Status über die Schaltfläche **Status**.
+2. **Angaben** in gleich breiten Spalten, so viele wie das Fenster Platz bietet: Kunde, Baustelle (mit Karte),
    **Ansprechpartner** vor Ort mit Telefonnummer, Zuständig, nächster Einsatz, Wunschtermin,
    **Aufgaben und Mängel** (z. B. „2 offen, 1 Mangel“; ein Klick öffnet den Reiter **Aufgaben & Mängel**) und Fläche.
    Nur wenn es zutrifft, kommen hinzu: **Priorität** (bei hoher oder dringender Priorität), **Erstbegehung** „Offen“,
@@ -196,10 +194,9 @@ Erstbegehung**.
 
 Die Schaltflächen im Kopf (bei üblicher Fensterbreite ab 1280 Pixel alle sichtbar, ohne Überlaufmenü):
 
-- **Status**: öffnet die Statusauswahl mit allen Status in Gruppen, jeweils mit kurzer Erklärung. Abschließen und
-  Stornieren führen über ihre eigenen Dialoge.
-- **Als Auftrag übernehmen** (bei Anfragen) bzw. **Abschließen** (bei laufenden Bauakten). Ist ein Archivserver
-  eingerichtet, bietet der Abschlussdialog zusätzlich **Abschließen & Archivieren** an: Die Bauakte wird abgeschlossen
+- **Status**: öffnet die Statusauswahl mit allen Status in Gruppen, jeweils mit kurzer Erklärung. Auch einen Auftrag
+  übernehmen (**Beauftragt**), **Pausiert** und **Abgeschlossen** wählen Sie hier. Abschließen und Stornieren führen über
+  ihre eigenen Dialoge. Ist ein Archivserver eingerichtet, bietet der Abschlussdialog zusätzlich **Abschließen & Archivieren** an: Die Bauakte wird abgeschlossen
   und alle ihre Dokumente werden sofort revisionssicher archiviert (Fortschritt im Dialog, Nachweis unter
   **Aktionen** → **Archivnachweis**). Ist der Archivserver gerade nicht erreichbar, ist die Schaltfläche ausgegraut,
   dann nur abschließen und später archivieren.
@@ -207,10 +204,11 @@ Die Schaltflächen im Kopf (bei üblicher Fensterbreite ab 1280 Pixel alle sicht
   bearbeiten. Das Eintragen steht im Verlauf, die zuständige Person und die Disposition erhalten eine Benachrichtigung.
   Unter **Aktionen** → **Als Beteiligter austragen** tragen Sie sich wieder aus (die zuständige Person kann sich nicht
   austragen; sie übergibt zuerst die Zuständigkeit).
+- **Per E-Mail senden** (Brief-Symbol): öffnet das Mailfenster mit den Beteiligten der Bauakte als Empfänger.
 - **Baustellen-Chat** (Sprechblasen-Symbol, der Name steht im Tooltip): öffnet bzw. legt den Gruppenchat mit allen
   Beteiligten der Baustelle an (Abschnitt 8.2).
 - **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
-- **Material anfordern**: Materialbedarf der Baustelle erfassen (Kapitel 7).
+- **Material anfordern**: öffnet das Fenster zum Anfordern von Material (Kapitel 7).
 - **Aktionen**: alle Ausdrucke und weitere Funktionen, siehe Tabelle unten. Ist Microsoft Teams eingerichtet (Abschnitt 9
   „Microsoft Teams“), steht hier ganz oben das Untermenü **Teamchat**:
   - **In Teams öffnen**: öffnet den verknüpften Chat bzw. Kanal in Teams.
@@ -724,7 +722,7 @@ Protokolle, Dokumente und Nachrichten senden Sie direkt aus EstrichONE an den Ku
 E-Mail-Konto der Firma und mit Ihrer Signatur. Voraussetzung: Ein E-Mail-Konto ist eingerichtet (siehe
 [E-Mail](#e-mail)) und Sie haben das Recht **E-Mails an Kunden senden** (ab Werk für Büro und Bauleitung).
 
-Sie öffnen den Dialog über **…** → **Per E-Mail senden …** in der Bauakte, über **E-Mail senden** in **Notizen &
+Sie öffnen den Dialog über das Brief-Symbol **Per E-Mail senden** im Kopf der Bauakte, über **E-Mail senden** in **Notizen &
 Verlauf**, über die Dokumente (siehe oben) oder auf der Kundenseite über **E-Mail**.
 
 ![Per E-Mail senden](bilder/bauakte-email.png "Dialog Per E-Mail senden mit Empfängern, Vorlage und Anhängen")
