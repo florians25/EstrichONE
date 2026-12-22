@@ -461,6 +461,7 @@ li[data-dot] { display: flex; align-items: center; }
 .eoWideCard { max-width: 64rem; }
 .eoCardPanel .eoPanelIntro { display: block; padding: 0.5rem 1rem 0.25rem; }
 .eoPanelBody > .eoAlignStart { align-self: flex-start; }
+.eoAlignStart.sapMBtn { align-self: flex-start; }
 .eoCompactList .sapMLIB { min-height: 2.75rem; }
 .eoSideStack { display: flex; flex-direction: column; }
 /* Schnellzugriff: Gruppen als Spalten mit schlichten Verweisen */
@@ -1441,6 +1442,24 @@ li[data-dot] { display: flex; align-items: center; }
 .eoMeasureArea { display: block; margin-bottom: 0.5rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); overflow: hidden; }
 .eoMeasureFields { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: flex-end; margin-bottom: 0.5rem; }
 .eoMeasureAdd { gap: 0 0.25rem; }
+/* Digitale Baupläne: Zeichenfläche mit Messungen, daneben die Liste */
+.eoPlanBody { display: flex; gap: 0.75rem; align-items: stretch; }
+.eoPlanCanvas { flex: 3 1 0; min-width: 0; position: relative; }
+.eoPlanList { flex: 1 0 20rem; max-width: 26rem; max-height: min(70vh, 48rem); overflow: auto; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); background: var(--sapList_Background); }
+.eoPlanViewer { position: relative; height: min(70vh, 48rem); overflow: hidden; touch-action: none; cursor: grab; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); background: var(--sapNeutralBackground, #f4f4f4); user-select: none; }
+.eoPlanViewer:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -2px; }
+.eoPlanDraw { cursor: crosshair; }
+.eoPlanStage { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: #fff; box-shadow: var(--sapContent_Shadow1); }
+.eoPlanStage canvas, .eoPlanStage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.eoPlanStage svg { overflow: visible; }
+.eoPlanLabel { fill: #1d2d3e; stroke: #fff; paint-order: stroke; stroke-linejoin: round; font-family: var(--sapFontFamily); }
+.eoPlanHint { position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); display: flex; gap: 0.5rem; align-items: center; max-width: calc(100% - 1.5rem); padding: 0.375rem 0.75rem; border-radius: var(--sapElement_BorderCornerRadius); background: var(--sapGroup_ContentBackground); box-shadow: var(--sapContent_Shadow2); }
+.eoPlanPrevious { padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; border: 1px solid var(--sapInformationBorderColor); border-radius: var(--sapElement_BorderCornerRadius); background: var(--sapInformationBackground); }
+.eoPlanTools { margin-bottom: 0.5rem; }
+@media (max-width: 64rem) {
+	.eoPlanBody { flex-direction: column; }
+	.eoPlanList { flex: none; max-width: none; max-height: none; }
+}
 .eoMeasureNew { align-self: flex-start; }
 .eoOvMain .eoPanels { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 .eoOvMain .eoFreeTexts.eoPanels > .eoFreeText:first-child:nth-last-child(2) { grid-column: auto; }
@@ -1453,3 +1472,13 @@ li[data-dot] { display: flex; align-items: center; }
 	.eoAktePage [role="tab"][id$="-anchor"] .sapMITBFilterWrapper::after { margin-left: 0.25rem; } }
 .eoAktePage .sapUxAPObjectPageNavigation .sapMITH, .eoAktePage .sapUxAPObjectPageNavigation .sapMITH::after { box-shadow: none !important; border: none !important; }
 .eoAktePage .sapUxAPObjectPageNavigation:has(.sapMITH) { box-shadow: var(--sapContent_HeaderShadow); }
+/* Kundenmailings und Automatisierungen */
+.eoMailingCompose { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 0.75rem; align-items: start; }
+.eoMailingCompose > .eoPanel, .eoRule > .eoPanel { gap: 0.375rem; }
+.eoMailingFilter { gap: 0.5rem 0.75rem; }
+.eoPreset { gap: 0.375rem; height: 100%; box-sizing: border-box; }
+.eoPreset > .sapMBtn { margin-top: auto; align-self: flex-start; }
+.eoRule { display: flex; flex-direction: column; gap: 0.75rem; max-width: 64rem; }
+.eoRuleHead { flex-direction: row; gap: 1rem; }
+.eoRuleName { flex: 1 1 20rem; }
+.eoRuleAction { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }

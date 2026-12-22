@@ -72,6 +72,15 @@ public static class AppModules
     /// <summary>Digitales Aufmaß mit Normenverzeichnis.</summary>
     public const string Measurements = "measurements";
 
+    /// <summary>Digitale Baupläne: Messen und Markieren in Dokumenten der Bauakte.</summary>
+    public const string Plans = "plans";
+
+    /// <summary>Kundenmailings: Rundschreiben, Vorlagen, Einwilligungen und gemeinsamer Postausgang.</summary>
+    public const string Mailings = "mailings";
+
+    /// <summary>Automatisierungen: eigene Regeln aus Auslöser, Bedingung und Aktion.</summary>
+    public const string Automations = "automations";
+
     /// <summary>Eingangsbelege hochladen und an Lexware Office übergeben (Belegeingang); setzt „Eingangsbelege“ voraus.</summary>
     public const string PurchasesUpload = "purchasesUpload";
     /// <summary>
@@ -105,6 +114,12 @@ public static class AppModules
         new("backup", "core", "Sicherung", "Backup Center, Überwachung und Wiederherstellung.", [], Core: true),
 
         new(Calls, "office", "Anrufe und Anfragen", "Telefonnotizen und Anfragen erfassen, nachverfolgen und in Bauakten übernehmen.", []),
+        new(Mailings, "office", "Kundenmailings",
+            "Alle E-Mails an Kunden an einer Stelle: Postausgang mit Versandstand, Rundschreiben an ausgewählte Kunden, Vorlagen und Einwilligungen. Benötigt ein eingerichtetes E-Mail-Konto.",
+            []),
+        new(Automations, "office", "Automatisierungen",
+            "Eigene Regeln: Bei einem Ereignis oder zu einem Zeitpunkt entstehen Aufgaben, Benachrichtigungen, Statuswechsel oder E-Mails an Kunden. Ab Werk ist keine Regel aktiv.",
+            [], NotificationEvents: ["automation.rule"]),
         new(Map, "office", "Baustellenkarte", "Alle Baustellen auf der Karte (Web und Apps).", []),
 
         new(Planning, "planning", "Disposition und Kolonnenplanung",
@@ -174,6 +189,9 @@ public static class AppModules
             [], NotificationEvents: ["confirmation.decided"]),
         new(Measurements, "site", "Digitales Aufmaß",
             "Aufmaß je Bauakte mit Flächen, Aussparungen, Fugen, Dicken und Stückzahlen. Rechnet nach der gewählten Ausgabe der ATV DIN 18353, legt das Aufmaßblatt als PDF in der Bauakte ab und gibt Excel aus. Mit Normenverzeichnis.",
+            []),
+        new(Plans, "site", "Digitale Baupläne",
+            "Baupläne der Bauakte im Web öffnen, Maßstab festlegen, Flächen und Strecken messen, Markierungen setzen und gemessene Flächen in das Aufmaß übernehmen. Das Dokument bleibt unverändert.",
             []),
         new(Dossiers, "site", "Aktenarchiv", "Abgeschlossene Bauakten als unveränderliche Archivakte ablegen und abrufen.", []),
 

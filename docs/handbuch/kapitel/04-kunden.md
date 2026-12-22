@@ -13,7 +13,7 @@ Bauträger, Architekten und Gemeinden.
   vergibt EstrichONE automatisch aus dem Nummernkreis; sie lässt sich nicht von Hand eingeben oder ändern. Telefonnummern
   und E-Mail-Adressen stehen je in einer Zeile mit Art, Nummer, optionaler **Bezeichnung** (z. B. „Büro“) und Entfernen.
 - **CSV importieren** übernimmt einen vorhandenen Kundenbestand, z. B. aus der bisherigen Software.
-- **Serien-E-Mail** öffnet eine E-Mail an alle Kunden, die Sie mit dem Häkchen markiert haben.
+- **Rundschreiben** öffnet ein Rundschreiben an alle Kunden, die Sie mit dem Häkchen markiert haben (Abschnitt „Kundenmailings“).
 - **Bauakten** in einer Zeile springt zu den Bauakten dieses Kunden.
 - Die Auswahl **Aktive / Archivierte / Alle (auch inaktive)** blendet archivierte Kunden ein. Standardmäßig sind nur
   aktive Kunden zu sehen.
@@ -70,6 +70,29 @@ Jeder Schritt steht mit Kundennummer (ohne Namen) im **Protokoll** (`contact.del
 
 > **Hinweis:** Pflegen Sie Telefonnummern im Kundenstamm vollständig. Dann erkennt die Dublettenprüfung bekannte Anrufer
 > auch dann, wenn der Name anders geschrieben wird.
+
+## Kundenmailings {#kundenmailings}
+
+**Büro** → **Kundenmailings** zeigt alle E-Mails an Kunden und Beteiligte an einer Stelle. Nötig sind das Recht
+**Kundenmailings verwalten** und ein eingerichtetes E-Mail-Konto.
+
+**Postausgang** listet jede E-Mail mit Empfänger, Betreff, Bauakte, Absender und Stand. Suche und Filter grenzen ein.
+Fehlgeschlagene E-Mails nennt ein Hinweis oben; **Erneut senden** wiederholt den Versand.
+
+**Rundschreiben** gehen an viele Kunden, jeder erhält eine eigene E-Mail und sieht die anderen Empfänger nicht:
+
+1. **Neues Rundschreiben** wählen, Vorlage oder eigenen Text eingeben. Platzhalter: `{Anrede}`, `{Name}`,
+   `{Kundennummer}`, `{Ort}`.
+2. **Zweck** festlegen: **Information** (z. B. Betriebsurlaub) oder **Werbung**.
+3. Empfänger nach Kundenart, Status der Bauakte, Anlagedatum oder Postleitzahl eingrenzen und einzeln an- oder abwählen.
+4. **Vorschau** prüfen und senden, höchstens 500 Kunden je Rundschreiben. Anhänge sind nicht möglich.
+
+**Einwilligung und Sperre.** In der Kundenakte steht bei **Rundschreiben**, ob eine Einwilligung in Werbung vorliegt oder
+der Kunde keine Rundschreiben möchte. Gesperrte Kunden erhalten nie ein Rundschreiben. Werbung geht nur an Kunden mit
+vermerkter Einwilligung und enthält immer den Hinweis auf das Widerspruchsrecht. E-Mails zu laufenden Aufträgen sind davon
+nicht betroffen.
+
+**Vorlagen** speichern Betreff, Text und Zweck für wiederkehrende Rundschreiben.
 
 ## Anrufe und Telefon-Schnellerfassung {#anrufe}
 

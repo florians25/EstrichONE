@@ -449,6 +449,26 @@ Die frühere Einstellung „Nach Abnahme abschließen“ gibt es nicht mehr: Ein
 unterschriebene Abnahme setzt den Status **Abgenommen**. Die einzelnen Regeln beschreibt [Kapitel
 3](03-bauakten.md#automatische-statuswechsel).
 
+### Automatisierungen {#automatisierungen}
+
+**Verwaltung** → **Automatisierungen** erledigt wiederkehrende Schritte nach eigenen Regeln. Ab Werk ist keine Regel
+vorhanden. Nötig ist das Recht **Automatisierungen verwalten**.
+
+Eine Regel besteht aus **Wenn** und **Dann**:
+
+- **Wenn**: ein Ereignis (Bauakte angelegt, Status geändert, Mangel erfasst, Abnahme abgeschlossen, Kunde bestätigt oder
+  lehnt ab, Material angefordert, Aufmaß abgeschlossen, Subunternehmer meldet sich, E-Mail fehlgeschlagen) oder ein Zeitpunkt
+  (Tage vor Ausführungsbeginn, Tage im selben Status, Tage ohne Änderung), auf Wunsch nur in bestimmten Status.
+- **Dann**: bis zu fünf Aktionen: Aufgabe anlegen, benachrichtigen, Status weiterschalten, E-Mail an den Kunden.
+
+**Vorlagen** wie „Angebot nachfassen“ oder „Baustelle vorbereiten“ sind ein guter Anfang. **Probelauf** zeigt, welche
+Bauakten die Regel treffen würde, ohne etwas auszuführen. Eine Regel gilt ab dem Einschalten; Früheres wird nicht
+nachgeholt. Jede Regel greift je Anlass genau einmal, und Änderungen durch eine Regel lösen keine weitere aus.
+
+Ereignisse prüft der Server jede Minute, Zeitpunkte stündlich ab 6 Uhr. Regeln schalten den Status nur vorwärts;
+abschließen, ablehnen und stornieren bleiben eine Handlung im Büro. Kundenmails gehen erst hinaus, wenn unter **E-Mail** →
+**Automatische E-Mails** die Art **Automatisierungen** freigegeben ist. Das **Protokoll** zeigt jede Ausführung mit Ergebnis.
+
 ### Materialstamm und Lexware Office
 
 Ist Lexware Office mit **Artikel** (Artikelabgleich) oder **Verkauf** eingeschaltet, sind **Artikel und Leistungen** der
@@ -689,6 +709,7 @@ auch nicht bei eingerichtetem Konto. Je Art lässt sich der Versand einzeln eins
 
 - **Subunternehmerportal**: Einladung, neue Freigaben, neue Dokumente und Antworten an Nachunternehmer.
 - **Bestätigungen und Erinnerungen**: automatische Erinnerungen an offene Bestätigungen durch den Kunden.
+- **Automatisierungen**: E-Mails an Kunden aus eigenen Regeln.
 
 Ausgeschaltete E-Mails erscheinen im **Versandprotokoll** als **Nicht gesendet** mit Grund. E-Mails, die Sie selbst
 senden (z. B. **Per E-Mail senden** in der Bauakte), brauchen nur ein eingerichtetes Konto. Interne E-Mails

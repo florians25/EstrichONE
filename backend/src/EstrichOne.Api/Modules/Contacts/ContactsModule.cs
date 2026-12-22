@@ -18,6 +18,5 @@ public sealed class ContactsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         ContactEndpoints.Map(api);
-        ContactMailingEndpoints.Map(api);
     }
 }

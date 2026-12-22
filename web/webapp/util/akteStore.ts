@@ -9,7 +9,7 @@ import type {
 	BauakteHistoryEntry, DiaryEntry, FileResponse, Inspection, NoteDto, OrderResponse, PlanningRange, RoomOverview, WorkItemDto,
 } from "./models";
 
-type Key = "rooms" | "files" | "work" | "diary" | "inspections" | "notes" | "history" | "orders" | "planning";
+type Key = "rooms" | "files" | "work" | "diary" | "inspections" | "notes" | "history" | "orders" | "planning" | "measurements";
 
 const loaders: Record<Key, (id: string) => Promise<unknown>> = {
 	rooms: (id) => get<RoomOverview>(`bauakten/${id}/rooms`),
@@ -20,6 +20,7 @@ const loaders: Record<Key, (id: string) => Promise<unknown>> = {
 	notes: (id) => get<NoteDto[]>(`bauakten/${id}/notes`),
 	history: (id) => get<BauakteHistoryEntry[]>(`bauakten/${id}/history`),
 	orders: (id) => get<OrderResponse[]>("material-orders", { bauakteId: id }),
+	measurements: (id) => get<unknown[]>(`bauakten/${id}/measurements`),
 	planning: async (id) => {
 		// Der Server liefert höchstens 62 Tage je Abfrage: drei Fenster von 60 Tagen (zwei Monate zurück, vier voraus).
 		const today = isoDay(new Date());

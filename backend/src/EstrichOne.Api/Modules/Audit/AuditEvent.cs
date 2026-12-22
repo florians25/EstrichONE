@@ -59,6 +59,19 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
 
 internal sealed class AuditQueries(EstrichOneDbContext db) : IAuditQueries
 {
+    public async Task<IReadOnlyList<AuditEntityEvent>> SinceAsync(string entityType, IReadOnlyCollection<string> actions, DateTimeOffset since, int limit, CancellationToken cancellationToken)
+    {
+        var events = await db.Set<AuditEvent>().AsNoTracking()
+            .Where(e => e.OccurredAt >= since && e.EntityType == entityType && e.EntityId != null && actions.Contains(e.Action))
+            .OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).Take(limit).ToListAsync(cancellationToken);
+        return events.Select(e => new AuditEntityEvent(e.Id, e.OccurredAt, e.Action, e.EntityId!,
+            e.Details is null ? new Dictionary<string, string?>() : JsonSerializer.Deserialize<Dictionary<string, string?>>(e.Details)!)).ToList();
+    }
+
+    public async Task<IReadOnlyDictionary<string, DateTimeOffset>> LatestAsync(string entityType, string action, IReadOnlyCollection<string> entityIds, CancellationToken cancellationToken) =>
+        await db.Set<AuditEvent>().AsNoTracking().Where(e => e.EntityType == entityType && e.Action == action && e.EntityId != null && entityIds.Contains(e.EntityId))
+            .GroupBy(e => e.EntityId!).Select(g => new { g.Key, At = g.Max(e => e.OccurredAt) }).ToDictionaryAsync(g => g.Key, g => g.At, cancellationToken);
+
     public Task<bool> HasDetailAsync(string action, Guid actorUserId, string detail, CancellationToken cancellationToken) =>
         db.Set<AuditEvent>().AnyAsync(e => e.ActorUserId == actorUserId && e.Action == action
             && e.Details != null && EF.Functions.JsonExists(e.Details, detail), cancellationToken);

@@ -30,7 +30,7 @@
 ## Kundenstamm
 
 - **Büro** → **Kunden**: Suche nach Name, Nummer, Ort, Telefon, E-Mail.
-- **Neuer Kunde** (mit Dublettenprüfung), **CSV importieren**, **Serien-E-Mail** an markierte Kunden.
+- **Neuer Kunde** (mit Dublettenprüfung), **CSV importieren**, **Rundschreiben** an markierte Kunden.
 - Kundenakte: **Anrufen**, **E-Mail**, **Neue Bauakte** (Kunde vorbelegt), alle Bauakten und Dokumente des Kunden.
 
 > **Hinweis:** Telefonnummern vollständig pflegen. Dann erkennt die Dublettenprüfung bekannte Anrufer auch bei anderer

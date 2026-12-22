@@ -210,7 +210,7 @@ internal static class WorkEndpoints
     }
 
     /// <summary>Neu zugewiesene Person benachrichtigen (nur Titel und Bauakte, nie die Beschreibung).</summary>
-    private static async Task NotifyAssignedAsync(WorkItem item, Guid? previousAssignee, INotifier notifier, IBauakteReportSource bauakten,
+    internal static async Task NotifyAssignedAsync(WorkItem item, Guid? previousAssignee, INotifier notifier, IBauakteReportSource bauakten,
         CancellationToken cancellationToken)
     {
         if (item.AssigneeUserId is not { } assignee || assignee == previousAssignee || item.Status == WorkItemStatus.Done)

@@ -29,6 +29,7 @@ import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import CustomData from "sap/ui/core/CustomData";
 import SuggestionItem from "sap/m/SuggestionItem";
+import ManagedObject from "sap/ui/base/ManagedObject";
 import type Control from "sap/ui/core/Control";
 import type InputBase from "sap/m/InputBase";
 import { ValueState } from "sap/ui/core/library";
@@ -113,6 +114,9 @@ export interface FormSpec<T> {
 	submit: (values: Record<string, unknown>, context: { dialog: Dialog; warn: (messages: string[], saved?: boolean) => void }) => Promise<T | typeof KEEP_OPEN>;
 }
 
+/** Wert unverändert übergeben: Ein Text mit geschweiften Klammern (z. B. „{Anrede}“) gälte im Konstruktor sonst als Datenbindung. */
+const literal = (value: string | null | undefined): string => ManagedObject.escapeSettingsValue(value ?? "") as string;
+
 export const KEEP_OPEN = Symbol("keepOpen");
 
 interface Bound {
@@ -131,7 +135,7 @@ export function customerInput(id: string, initialId: string | null, initialText:
 	let selected: string | null = initialId;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const input = new Input(id, {
-		value: initialText ?? "",
+		value: literal(initialText),
 		placeholder: "Name, Kundennummer oder Ort",
 		showSuggestion: true,
 		filterSuggests: false,
@@ -210,7 +214,7 @@ export function bauakteInput(id: string, initialId: string | null, initialText: 
 	let selected: string | null = initialId;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const input = new Input(id, {
-		value: initialText ?? "",
+		value: literal(initialText),
 		placeholder: "Nummer oder Bauvorhaben eingeben",
 		showSuggestion: true,
 		filterSuggests: false,
@@ -253,14 +257,14 @@ function build(field: Field, initial: unknown, prefix: string, handle: () => For
 	const notify = (value: unknown) => field.onChange?.(value, handle());
 	switch (type) {
 		case "textarea": {
-			const c = new TextArea(id, { value: (initial as string) ?? "", rows: field.rows ?? 3, width: "100%", placeholder: field.placeholder,
+			const c = new TextArea(id, { value: literal(initial as string), rows: field.rows ?? 3, width: "100%", placeholder: field.placeholder,
 				maxLength: field.maxLength ?? 0, showExceededText: !!field.maxLength, growing: true, growingMaxLines: Math.max(12, field.rows ?? 3) });
 			return { field, control: c, read: () => c.getValue().trim(), write: (v) => c.setValue((v as string) ?? "") };
 		}
 		case "number":
 		case "integer": {
 			const format = (v: unknown) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("de-DE", { maximumFractionDigits: 3, useGrouping: false }));
-			const c = new Input(id, { value: format(initial), placeholder: field.placeholder, description: field.unit, fieldWidth: field.unit ? "75%" : "100%",
+			const c = new Input(id, { value: literal(format(initial)), placeholder: field.placeholder, description: field.unit, fieldWidth: field.unit ? "75%" : "100%",
 				width: "100%", type: "Text", textAlign: "End" });
 			c.attachChange(() => notify(parseNumber(c.getValue())));
 			return { field, control: c, read: () => parseNumber(c.getValue()), write: (v) => c.setValue(format(v)) };
@@ -598,7 +602,7 @@ function listField(id: string, field: Field, initial: unknown, notify: (v: unkno
 		const n = rows.length + 1;
 		const kind = phones ? new Select({ selectedKey: row.kind ?? "mobile", width: "7.5rem", tooltip: `Art ${n}` }) : undefined;
 		for (const o of phones ? phoneKinds : []) kind!.addItem(new Item({ key: o.key, text: o.text }));
-		const value = new Input({ value: row.value, width: "100%", type: phones ? "Tel" : "Email", maxLength: phones ? 50 : 320,
+		const value = new Input({ value: literal(row.value), width: "100%", type: phones ? "Tel" : "Email", maxLength: phones ? 50 : 320,
 			placeholder: phones ? `Nummer ${n}` : `E-Mail ${n}`, liveChange: () => notify(read()) });
 		const name = new InvisibleText({ text: `${phones ? "Telefonnummer" : "E-Mail-Adresse"} ${n}` });
 		value.addAriaLabelledBy(name);

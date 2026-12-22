@@ -5,6 +5,7 @@ import type Control from "sap/ui/core/Control";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { del, get, post, put } from "../util/api";
+import { consentText, type MailingConsent } from "../util/mailings";
 import { approvalStatus, type ApprovalStatus } from "../util/approvals";
 import { openBauakteWizard } from "../util/bauakteWizard";
 import { openCustomerForm } from "../util/customerForm";
@@ -135,6 +136,34 @@ export default class Customer extends BaseController {
 		m.setProperty("/busy", false);
 	}
 
+	private async loadConsent(id: string): Promise<void> {
+		if (!this.has("mailings.manage")) return;
+		const consent = await get<MailingConsent>(`mailings/consents/${id}`).catch(() => null);
+		if ((this.model().getProperty("/c") as ContactResponse | undefined)?.id !== id) return;
+		this.model().setProperty("/consent", consent && { ...consent, text: consentText(consent.state),
+			detail: consent.state ? [consent.note, consent.recordedAt ? `vermerkt am ${date(consent.recordedAt)}` : "", consent.recordedByName ?? ""].filter(Boolean).join(", ") : "" });
+	}
+
+	/** Rundschreiben: Einwilligung in Werbung oder Sperre vermerken. */
+	async onConsent(): Promise<void> {
+		const id = (this.model().getProperty("/c") as ContactResponse).id;
+		const current = this.model().getProperty("/consent") as MailingConsent | null;
+		const saved = await openForm<MailingConsent>({
+			title: "Rundschreiben", width: "36rem", initial: { state: current?.state ?? "", note: current?.note ?? "" },
+			intro: "Werbung ist nur mit Einwilligung zulässig. Ein Widerspruch gilt für alle Rundschreiben; E-Mails zu laufenden Aufträgen sind davon nicht betroffen.",
+			fields: [
+				{ key: "state", label: "Vermerk", type: "select", placeholder: "Nichts vermerkt", options: [
+					{ key: "allowed", text: "Einwilligung in Werbung liegt vor" }, { key: "blocked", text: "Möchte keine Rundschreiben" }] },
+				{ key: "note", label: "Nachweis", maxLength: 500, placeholder: "z. B. schriftlich mit Auftrag vom 12.03." },
+			],
+			submit: (v) => put<MailingConsent>(`mailings/consents/${id}`, { state: v.state || null, note: v.note || null }),
+		});
+		if (saved) {
+			this.toast("Vermerk gespeichert.");
+			await this.loadConsent(id);
+		}
+	}
+
 	private showContact(c: ContactResponse): void {
 		const m = this.model();
 		m.setProperty("/c", c);
@@ -153,6 +182,7 @@ export default class Customer extends BaseController {
 		m.setProperty("/primaryPhone", c.phones?.[0]?.number ?? c.phone ?? "");
 		m.setProperty("/primaryEmail", c.emails?.[0]?.address ?? c.email ?? "");
 		m.setProperty("/routeUrl", routeUrl(c));
+		void this.loadConsent(c.id);
 		const kindText = Object.fromEntries(phoneKinds.map((k) => [k.key, k.text]));
 		m.setProperty("/reach", [
 			...(c.phones ?? []).map((p) => ({ value: p.number, label: [kindText[p.kind] ?? p.kind, p.label].filter(Boolean).join(", "),

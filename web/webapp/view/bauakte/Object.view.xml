@@ -284,6 +284,12 @@
 					<mvc:XMLView id="secMeasurements" viewName="estrichone.view.bauakte.sections.Measurements" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="plaene" title="{i18n>akte.sec.plans}" titleUppercase="false"
+				visible="{= ${session>/modules/plans} === true &amp;&amp; ${session>/permissions/documents.read} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secPlans" viewName="estrichone.view.bauakte.sections.Plans" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="material" title="{i18n>akte.sec.material}" titleUppercase="false" visible="{= ${session>/permissions/materials.read} === true || ${session>/permissions/materials.request} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secMaterial" viewName="estrichone.view.bauakte.sections.Material" async="true"/>

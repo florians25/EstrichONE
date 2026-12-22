@@ -306,9 +306,10 @@ Bautagebuch, Protokolle, Räume, Kontakte, Notizen, Verlauf) sind sichtbar, Ausd
 zugewiesen ist, dürfen Sie erledigen. Chat-Nachrichten richten sich nach der Mitgliedschaft im Baustellen-Chat.
 
 Die Bauakte ist in **Abschnitte** gegliedert, die Sie über die Reiter unter dem Kopf erreichen. Die Reiter stehen in der
-Reihenfolge, in der sie meist gebraucht werden: **Übersicht**, **Kontakte**, **Dokumente**, **Fotos & Videos**,
-**Dokumentation**, **Aufgaben & Mängel**, **Einsätze**, **Räume & Flächen**, **Material**, **Notizen & Verlauf**, danach
-**Lexware Office** und **Subunternehmer**. Reiter ohne Recht oder mit ausgeschaltetem Modul entfallen; passen nicht alle
+Reihenfolge, in der sie meist gebraucht werden, in Gruppen mit feiner Trennlinie: **Übersicht**, **Kontakte**,
+**Dokumente**, **Notizen & Verlauf**, dann **Einsätze**, **Aufgaben & Mängel**, **Fotos & Videos**, **Dokumentation**,
+**Bautagebuch**, dann **Räume & Flächen**, **Aufmaß**, **Baupläne**, **Material**, zuletzt **Lexware Office** und **Subunternehmer**.
+Der geöffnete Reiter ist farbig gefüllt, die Zahl am Reiter nennt die Anzahl der Einträge. Reiter ohne Recht oder mit ausgeschaltetem Modul entfallen; passen nicht alle
 in die Zeile, stehen die übrigen hinter **+n** rechts. Mit dem kleinen Pfeil in der Mitte klappen Sie den Kopf ein,
 damit mehr Platz für den Inhalt bleibt.
 
@@ -696,6 +697,46 @@ sind Grundlage für den **Materialbedarf** und die Abnahme. Das **Geschoss** wä
 Außenbereich). Fehlt ein Geschoss, nehmen Sie **Weitere …** am Ende der Liste. Der Browser merkt sich das zuletzt
 gewählte Geschoss je Bauakte für den nächsten Raum. Auch den Kennwert **Geschosse** wählen Sie unter **Kennwerte
 bearbeiten** als Mehrfachauswahl aus; gespeichert wird er wie bisher als „KG, EG, OG“.
+
+## Baupläne {#bauplaene}
+
+Der Reiter **Baupläne** öffnet Pläne der Bauakte (PDF, JPEG, PNG) direkt im Browser. Das Dokument selbst bleibt
+unverändert; Messungen speichert EstrichONE getrennt dazu.
+
+1. **Plan hochladen** oder ein vorhandenes Dokument aus der Liste öffnen. **Alle Dokumente** zeigt auch andere Ablagen.
+2. **Maßstab** wählen und Anfang und Ende einer bekannten Strecke anklicken, z. B. eine Maßkette, dann die Länge in Metern
+   eingeben. Bei PDFs in Originalgröße geht auch **Maßstab wählen** (z. B. 1:100). Der Maßstab gilt je Seite.
+3. **Fläche**: Ecken nacheinander anklicken, mit Doppelklick oder Klick auf die erste Ecke abschließen und benennen.
+   **Strecke** misst Längen, **Markierung** setzt einen Punkt mit Bemerkung, z. B. einen Bodenablauf.
+4. **Ins Aufmaß übernehmen** schreibt gewählte Flächen in ein neues oder offenes Aufmaß, auf Wunsch mit dem Umfang als
+   Randdämmstreifen.
+
+Mausrad oder zwei Finger vergrößern, Ziehen verschiebt den Plan. Mit gedrückter Umschalttaste rasten Linien auf 45 Grad ein.
+**Rückgängig** nimmt die letzten Änderungen zurück. Kommt eine neue Fassung des Plans hinzu, lassen sich die Messungen der
+Vorfassung übernehmen. Bitte danach prüfen, ob sie noch passen.
+
+Ansehen darf jeder mit **Dokumente sehen**, messen nur mit **In Bauplänen messen**. Gemessene Werte hängen von der Qualität des
+Plans ab; maßgeblich für die Abrechnung bleibt das Aufmaß.
+
+## Aufmaß {#aufmass}
+
+Der Reiter **Aufmaß** rechnet nach **ATV DIN 18353**. **Aufmaß anlegen** übernimmt auf Wunsch die Räume der Bauakte mit
+Fläche und Aufbau als Vorlage. Je Fläche tragen Sie Zeilen mit einem Rechenansatz ein, z. B. `8,00 * 5,00 + 2`:
+Flächen, Aussparungen, Randdämmstreifen, Fugen, Profile, Kanten, Unterbrechungen, Stufen, CM-Messstellen und Einbauteile.
+EstrichONE speichert laufend und zeigt Bruttofläche, Abzüge, Nettofläche, mittlere Dicke und Volumen.
+
+- **Aussparungen** bis 0,10 m² je Stück werden übermessen, größere voll abgezogen.
+- **Fugen** werden übermessen.
+- **Unterbrechungen** bei Längen bis 1,00 m werden übermessen, größere abgezogen.
+- Die in anderen Gewerken übliche Grenze von 2,50 m² gilt für Estrich nicht und wird nicht verwendet.
+
+Jede Zeile zeigt, ob und warum abgezogen wurde. **Ausgeben** liefert das Aufmaßblatt als PDF und Excel. **In Räume
+übernehmen** schreibt die ermittelten Flächen zurück. **Abschließen** sperrt das Aufmaß und legt das PDF bei den Dokumenten
+ab; **Wieder öffnen** hebt die Sperre auf und steht im Verlauf. Ein Austauschformat für Ausschreibungsprogramme (GAEB X31)
+gibt es noch nicht.
+
+**Normenverzeichnis.** Unter **Verwaltung** → **Normenverzeichnis** stehen die Ausgaben der Normen mit Stand (gültig,
+Entwurf, zurückgezogen). Neue Aufmaße verwenden die neueste gültige Ausgabe; bestehende behalten ihre.
 
 ## Material und Einsätze
 

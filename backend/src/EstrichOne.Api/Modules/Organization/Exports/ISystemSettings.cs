@@ -737,6 +737,15 @@ public sealed record ModuleSettings
     /// <summary>Digitales Aufmaß.</summary>
     public bool Measurements { get; init; } = true;
 
+    /// <summary>Digitale Baupläne.</summary>
+    public bool Plans { get; init; } = true;
+
+    /// <summary>Kundenmailings und gemeinsamer Postausgang.</summary>
+    public bool Mailings { get; init; } = true;
+
+    /// <summary>Automatisierungen (Regeln sind einzeln einzuschalten).</summary>
+    public bool Automations { get; init; } = true;
+
     /// <summary>
     /// Status „Trocknung“ und „Belegreif“ (Modul „Trocknung und Belegreife“). Nicht gespeichert (ältere Installationen): Vorgabe des
     /// Serverschalters <see cref="PhaseAvailabilityOptions.DryingPhases"/> (ab Werk aus); wirksam setzt sie
@@ -783,6 +792,9 @@ public sealed record ModuleSettings
         AppModules.Timesheets => Timesheets,
         AppModules.Confirmations => Confirmations,
         AppModules.Measurements => Measurements,
+        AppModules.Plans => Plans,
+        AppModules.Mailings => Mailings,
+        AppModules.Automations => Automations,
         AppModules.DryingPhases => DryingPhases == true,
         _ => true,
     };
@@ -825,6 +837,9 @@ public sealed record ModuleSettings
         AppModules.Timesheets => this with { Timesheets = on },
         AppModules.Confirmations => this with { Confirmations = on },
         AppModules.Measurements => this with { Measurements = on },
+        AppModules.Plans => this with { Plans = on },
+        AppModules.Mailings => this with { Mailings = on },
+        AppModules.Automations => this with { Automations = on },
         AppModules.DryingPhases => this with { DryingPhases = on },
         _ => this,
     };

@@ -1,0 +1,160 @@
+<mvc:View controllerName="estrichone.controller.office.Mailings" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" showFooter="{view>/composing}">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{= ${view>/composing} ? 'Neues Rundschreiben' : ${i18n>nav.mailings} }" level="H1"/></f:heading>
+			<f:expandedContent><Text text="Alle E-Mails an Kunden an einer Stelle" visible="{= !${view>/composing} }"/></f:expandedContent>
+			<f:actions>
+				<Button text="Neues Rundschreiben" icon="sap-icon://email" type="Emphasized" press=".onCompose" visible="{= !${view>/composing} }"/>
+				<Button icon="sap-icon://refresh" tooltip="Aktualisieren" type="Transparent" press=".onReload" visible="{= !${view>/composing} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare">
+			<VBox renderType="Bare" visible="{= !${view>/composing} }">
+				<SegmentedButton id="mailingTabs" selectedKey="{view>/tab}" selectionChange=".onTab" class="sapUiSmallMarginBottom">
+					<items>
+						<SegmentedButtonItem key="postausgang" text="Postausgang"/>
+						<SegmentedButtonItem key="rundschreiben" text="Rundschreiben"/>
+						<SegmentedButtonItem key="vorlagen" text="Vorlagen"/>
+					</items>
+				</SegmentedButton>
+
+				<VBox renderType="Bare" visible="{= ${view>/tab} === 'postausgang' }">
+					<MessageStrip type="Error" showIcon="true" visible="{= ${view>/failed} > 0 &amp;&amp; ${view>/state} !== 'failed' }" class="sapUiSmallMarginBottom"
+						text="{= ${view>/failed} === 1 ? 'Eine E-Mail konnte nicht zugestellt werden.' : ${view>/failed} + ' E-Mails konnten nicht zugestellt werden.' }">
+						<link><Link text="Anzeigen" press=".onFailedOnly"/></link>
+					</MessageStrip>
+					<Table id="outboxTable" items="{view>/outbox}" busy="{view>/busy}" popinLayout="GridSmall" noDataText="Keine E-Mails in dieser Ansicht.">
+						<headerToolbar><OverflowToolbar>
+							<Title text="{= ${view>/total} === 1 ? '1 E-Mail' : ${view>/total} + ' E-Mails' }" level="H2"/>
+							<ToolbarSpacer/>
+							<SearchField width="17rem" placeholder="Kunde, Adresse, Betreff, Bauakte" value="{view>/search}" search=".onFilter"/>
+							<Select selectedKey="{view>/state}" change=".onFilter" ariaLabelledBy="outboxStateLabel" width="11rem">
+								<core:Item key="" text="Alle Stände"/><core:Item key="queued" text="Wird gesendet"/><core:Item key="sent" text="Gesendet"/>
+								<core:Item key="failed" text="Fehlgeschlagen"/><core:Item key="notSent" text="Nicht gesendet"/>
+							</Select>
+							<core:InvisibleText id="outboxStateLabel" text="Stand"/>
+							<Select selectedKey="{view>/category}" change=".onFilter" items="{view>/categories}" ariaLabelledBy="outboxCategoryLabel" width="12rem"><core:Item key="{view>key}" text="{view>text}"/></Select>
+							<core:InvisibleText id="outboxCategoryLabel" text="Art"/>
+						</OverflowToolbar></headerToolbar>
+						<columns>
+							<Column width="9rem"><Text text="Datum"/></Column>
+							<Column><Text text="Empfänger"/></Column>
+							<Column><Text text="Betreff"/></Column>
+							<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bauakte"/></Column>
+							<Column width="9rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Gesendet von"/></Column>
+							<Column width="13rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Stand"/></Column>
+						</columns>
+						<items><ColumnListItem>
+							<Text text="{view>at}" class="eoTabular"/>
+							<VBox renderType="Bare"><Link text="{view>customer}" href="/kunden/{view>contactId}" visible="{= !!${view>customer} }"/><Text text="{view>to}" class="{= ${view>customer} ? 'eoMuted' : '' }"/></VBox>
+							<VBox renderType="Bare"><Text text="{view>subject}" class="eoStrong"/><Text text="{= ${view>categoryText} + (${view>attachments} ? ', Anhang: ' + ${view>attachments} : '') }" class="eoMuted"/></VBox>
+							<Link text="{view>bauakte}" href="/bauakten/{view>bauakteId}" wrapping="true" visible="{= !!${view>bauakteId} }"/>
+							<Text text="{view>senderText}"/>
+							<VBox renderType="Bare" alignItems="Start">
+								<ObjectStatus text="{view>stateText}" state="{view>stateValue}"/>
+								<Text text="{view>error}" class="eoMuted" visible="{= !!${view>error} }"/>
+								<Button text="Erneut senden" icon="sap-icon://refresh" type="Transparent" press=".onRetry" visible="{view>canRetry}"/>
+							</VBox>
+						</ColumnListItem></items>
+					</Table>
+					<HBox justifyContent="Center" alignItems="Center" visible="{= ${view>/pages} > 1 }" class="sapUiSmallMarginTop">
+						<Button icon="sap-icon://navigation-left-arrow" tooltip="Vorherige Seite" type="Transparent" enabled="{= ${view>/page} > 1 }" press=".onPrevious"/>
+						<Text text="Seite {view>/page} von {view>/pages}" class="sapUiSmallMarginBeginEnd"/>
+						<Button icon="sap-icon://navigation-right-arrow" tooltip="Nächste Seite" type="Transparent" enabled="{= ${view>/page} &lt; ${view>/pages} }" press=".onNext"/>
+					</HBox>
+				</VBox>
+
+				<Table id="mailingTable" items="{view>/mailings}" busy="{view>/busy}" popinLayout="GridSmall" visible="{= ${view>/tab} === 'rundschreiben' &amp;&amp; !${view>/detail} }"
+					noDataText="Noch kein Rundschreiben gesendet.">
+					<columns>
+						<Column width="9rem"><Text text="Datum"/></Column><Column><Text text="Betreff"/></Column>
+						<Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Zweck"/></Column>
+						<Column width="11rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Gesendet von"/></Column>
+						<Column width="18rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Stand"/></Column>
+					</columns>
+					<items><ColumnListItem type="Navigation" press=".onMailing">
+						<Text text="{view>at}" class="eoTabular"/><Text text="{view>subject}" class="eoStrong"/><Text text="{view>purposeText}"/><Text text="{view>createdByName}"/>
+						<ObjectStatus text="{view>progress/text}" state="{view>progress/state}"/>
+					</ColumnListItem></items>
+				</Table>
+
+				<VBox renderType="Bare" visible="{= ${view>/tab} === 'rundschreiben' &amp;&amp; !!${view>/detail} }">
+					<OverflowToolbar style="Clear">
+						<Button icon="sap-icon://nav-back" type="Transparent" tooltip="Zurück zur Liste" press=".onDetailBack"/>
+						<Title text="{view>/detail/summary/subject}" level="H2"/>
+						<ObjectStatus text="{view>/detail/progress/text}" state="{view>/detail/progress/state}"/>
+						<ToolbarSpacer/>
+						<Button text="Text wiederverwenden" icon="sap-icon://duplicate" press=".onReuse"/>
+					</OverflowToolbar>
+					<Text text="{view>/detail/purposeText}, {view>/detail/at}, {view>/detail/summary/createdByName}" class="eoMuted sapUiSmallMarginBottom"/>
+					<VBox renderType="Bare" class="eoPanel sapUiSmallMarginBottom"><Text text="{view>/detail/body}" class="eoPre" renderWhitespace="true"/></VBox>
+					<Table items="{view>/detail/recipients}" popinLayout="GridSmall" growing="true" growingThreshold="100">
+						<columns><Column><Text text="Kunde"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="Adresse"/></Column><Column width="18rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Stand"/></Column></columns>
+						<items><ColumnListItem>
+							<Link text="{view>name}" href="/kunden/{view>contactId}"/><Text text="{view>address}"/>
+							<VBox renderType="Bare"><ObjectStatus text="{view>stateText}" state="{view>stateValue}"/><Text text="{view>problem}" class="eoMuted" visible="{= !!${view>problem} }"/></VBox>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+
+				<Table id="templateTable" items="{view>/templates}" busy="{view>/busy}" popinLayout="GridSmall" visible="{= ${view>/tab} === 'vorlagen' }"
+					noDataText="Noch keine Vorlage. Eine Vorlage spart das Schreiben bei wiederkehrenden Rundschreiben.">
+					<headerToolbar><OverflowToolbar><Title text="Vorlagen" level="H2"/><ToolbarSpacer/><Button text="Neue Vorlage" icon="sap-icon://add" press=".onNewTemplate"/></OverflowToolbar></headerToolbar>
+					<columns><Column><Text text="Name"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="Betreff"/></Column><Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Zweck"/></Column><Column width="6rem" hAlign="End"><Text text=""/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{view>name}" class="eoStrong"/><Text text="{view>subject}"/><Text text="{view>purposeText}"/>
+						<HBox justifyContent="End" renderType="Bare">
+							<Button icon="sap-icon://edit" type="Transparent" tooltip="Vorlage {view>name} bearbeiten" press=".onEditTemplate"/>
+							<Button icon="sap-icon://delete" type="Transparent" tooltip="Vorlage {view>name} löschen" press=".onDeleteTemplate"/>
+						</HBox>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+
+			<HBox renderType="Bare" class="eoMailingCompose" visible="{view>/composing}">
+				<VBox renderType="Bare" class="eoPanel">
+					<Title text="1. Text" level="H2" titleStyle="H5"/>
+					<Label text="Vorlage" labelFor="mailingTemplate" visible="{= ${view>/templates}.length > 0 }"/>
+					<Select id="mailingTemplate" selectedKey="{view>/compose/templateId}" items="{view>/templates}" forceSelection="false" width="100%" change=".onTemplate" visible="{= ${view>/templates}.length > 0 }"><core:Item key="{view>id}" text="{view>name}"/></Select>
+					<Label text="Zweck" labelFor="mailingPurpose"/>
+					<SegmentedButton id="mailingPurpose" selectedKey="{view>/compose/purpose}" selectionChange=".onPurpose"><items>
+						<SegmentedButtonItem key="information" text="Information"/><SegmentedButtonItem key="advertising" text="Werbung"/>
+					</items></SegmentedButton>
+					<Text text="{view>/purposeHint}" class="eoMuted"/>
+					<Label text="Betreff" labelFor="mailingSubject" required="true"/>
+					<Input id="mailingSubject" value="{view>/compose/subject}" maxLength="200"/>
+					<Label text="Text" labelFor="mailingBody" required="true"/>
+					<TextArea id="mailingBody" value="{view>/compose/body}" rows="14" width="100%" maxLength="20000"/>
+					<Text text="Platzhalter: \{Anrede\}, \{Name\}, \{Kundennummer\}, \{Ort\}. Ihre E-Mail-Signatur wird angehängt." class="eoMuted"/>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel">
+					<Title text="2. Empfänger" level="H2" titleStyle="H5"/>
+					<MessageStrip text="Auswahl aus der Kundenliste" showIcon="true" visible="{= !!${view>/compose/contactIds} }"><link><Link text="Alle Kunden anzeigen" press=".onAllCustomers"/></link></MessageStrip>
+					<FlexBox wrap="Wrap" renderType="Bare" class="eoMailingFilter">
+						<VBox renderType="Bare"><Label text="Kundenart" labelFor="mailingKind"/><Select id="mailingKind" selectedKey="{view>/compose/kind}" change=".onAudience" width="9rem"><core:Item key="" text="Alle"/><core:Item key="person" text="Person"/><core:Item key="company" text="Firma"/></Select></VBox>
+						<VBox renderType="Bare"><Label text="Bauakte im Status" labelFor="mailingPhases"/><MultiComboBox id="mailingPhases" selectedKeys="{view>/compose/phases}" items="{view>/phases}" selectionFinish=".onAudience" placeholder="Alle" width="13rem"><core:Item key="{view>key}" text="{view>text}"/></MultiComboBox></VBox>
+						<VBox renderType="Bare"><Label text="Bauakte angelegt seit" labelFor="mailingSince"/><DatePicker id="mailingSince" value="{view>/compose/activeSince}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" placeholder="TT.MM.JJJJ" change=".onAudience" width="10rem"/></VBox>
+						<VBox renderType="Bare"><Label text="PLZ beginnt mit" labelFor="mailingPostal"/><Input id="mailingPostal" value="{view>/compose/postalCode}" maxLength="5" change=".onAudience" width="7rem"/></VBox>
+					</FlexBox>
+					<Text id="mailingSelection" text="{view>/selectionText}" class="eoStrong"/>
+					<ScrollContainer vertical="true" horizontal="false" height="26rem">
+						<Table id="audienceTable" items="{view>/rows}" mode="MultiSelect" selectionChange=".onSelection" sticky="ColumnHeaders" noDataText="Kein Kunde passt zu dieser Auswahl.">
+							<columns><Column><Text text="Kunde"/></Column><Column><Text text="E-Mail"/></Column></columns>
+							<items><ColumnListItem>
+								<VBox renderType="Bare"><Text text="{view>name}" class="{= ${view>selectable} ? 'eoStrong' : 'eoMuted' }"/><Text text="{view>city}" class="eoMuted" visible="{= !!${view>city} }"/></VBox>
+								<VBox renderType="Bare"><Text text="{view>address}" visible="{= !!${view>address} }"/><ObjectStatus text="{view>hint}" state="{= ${view>selectable} ? 'Success' : 'Warning' }" visible="{= !!${view>hint} }"/></VBox>
+							</ColumnListItem></items>
+						</Table>
+					</ScrollContainer>
+				</VBox>
+			</HBox>
+		</VBox></f:content>
+		<f:footer><OverflowToolbar>
+			<Button text="Als Vorlage speichern" icon="sap-icon://save" type="Transparent" press=".onSaveAsTemplate"/>
+			<ToolbarSpacer/>
+			<Button text="Vorschau" icon="sap-icon://show" press=".onPreview"/>
+			<Button text="{= ${view>/selected} === 1 ? 'An 1 Kunden senden' : 'An ' + ${view>/selected} + ' Kunden senden' }" icon="sap-icon://paper-plane" type="Emphasized" enabled="{= ${view>/selected} > 0 }" press=".onSend"/>
+			<Button text="Abbrechen" press=".onCancel"/>
+		</OverflowToolbar></f:footer>
+	</f:DynamicPage>
+</mvc:View>

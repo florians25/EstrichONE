@@ -124,6 +124,15 @@ public static class Permissions
     /// <summary>Aufmaße anlegen, ändern, abschließen und in die Räume übernehmen.</summary>
     public const string MeasurementsEdit = "measurements.edit";
 
+    /// <summary>In Bauplänen messen und markieren (Modul „Digitale Baupläne“).</summary>
+    public const string PlansEdit = "plans.edit";
+
+    /// <summary>Kundenmailings: Postausgang sehen, Rundschreiben senden, Vorlagen und Einwilligungen pflegen.</summary>
+    public const string MailingsManage = "mailings.manage";
+
+    /// <summary>Automatisierungen: Regeln anlegen, einschalten und das Laufprotokoll sehen.</summary>
+    public const string AutomationsManage = "automations.manage";
+
     /// <summary>
     /// Bereiche der Rechtevergabe in der Reihenfolge der Verwaltung, je mit einer kurzen Erklärung.
     /// </summary>
@@ -220,6 +229,9 @@ public static class Permissions
         new(ConfirmationsRequest, "Bauakten", "Dokumente der Bauakte per E-Mail zur Bestätigung an Kunden und Beteiligte senden, Anfragen widerrufen und erneut senden (wenn das Modul „Bestätigungen per E-Mail“ aktiv ist)", "Bestätigungen anfordern"),
         new(MeasurementsRead, "Dokumentation", "Aufmaße der Bauakte ansehen, als PDF und Excel ausgeben (wenn das Modul „Digitales Aufmaß“ aktiv ist)", "Aufmaß sehen"),
         new(MeasurementsEdit, "Dokumentation", "Aufmaße anlegen, ändern, abschließen, wieder öffnen und Flächen in die Räume übernehmen", "Aufmaß bearbeiten"),
+        new(PlansEdit, "Dokumentation", "In Bauplänen den Maßstab festlegen, Flächen und Strecken messen und Markierungen setzen (wenn das Modul „Digitale Baupläne“ aktiv ist). Ansehen darf jeder mit „Dokumente sehen“", "In Bauplänen messen"),
+        new(MailingsManage, "Kontakte", "Postausgang aller Kundenmails sehen, Rundschreiben senden, Vorlagen und Einwilligungen pflegen (wenn das Modul „Kundenmailings“ aktiv ist)", "Kundenmailings verwalten"),
+        new(AutomationsManage, "Verwaltung", "Regeln für Aufgaben, Benachrichtigungen, Statuswechsel und Kundenmails anlegen und einschalten, Laufprotokoll sehen", "Automatisierungen verwalten"),
         new(UsersManage, "Verwaltung", "Benutzer anlegen, sperren und ihnen Rollen zuordnen", "Benutzer verwalten"),
         new(RolesManage, "Verwaltung", "Rollen anlegen und Rechte vergeben", "Rollen und Rechte verwalten"),
         new(NotificationsSend, "Verwaltung", "Nachrichten und Pushnachrichten an Benutzer, Rollen und Kolonnen senden", "Nachrichten senden"),

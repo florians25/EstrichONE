@@ -34,8 +34,17 @@ public static class AuditActions
 /// <summary>Ein gespeichertes Ereignis (Lesesicht, z. B. für den Verlauf einer Bauakte).</summary>
 public sealed record AuditEntry(DateTimeOffset OccurredAt, string Action, Guid? ActorUserId, IReadOnlyDictionary<string, string?> Details);
 
+/// <summary>Ereignis mit Kennung und Objekt, für Auswertungen über viele Objekte.</summary>
+public sealed record AuditEntityEvent(Guid Id, DateTimeOffset OccurredAt, string Action, string EntityId, IReadOnlyDictionary<string, string?> Details);
+
 public interface IAuditQueries
 {
+    /// <summary>Ereignisse einer Objektart seit einem Zeitpunkt, älteste zuerst.</summary>
+    Task<IReadOnlyList<AuditEntityEvent>> SinceAsync(string entityType, IReadOnlyCollection<string> actions, DateTimeOffset since, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Zeitpunkt des letzten Ereignisses je Objekt; Objekte ohne Ereignis fehlen.</summary>
+    Task<IReadOnlyDictionary<string, DateTimeOffset>> LatestAsync(string entityType, string action, IReadOnlyCollection<string> entityIds, CancellationToken cancellationToken);
+
     /// <summary>Neueste zuerst.</summary>
     Task<IReadOnlyList<AuditEntry>> ForEntityAsync(string entityType, string entityId, int limit, CancellationToken cancellationToken);
 

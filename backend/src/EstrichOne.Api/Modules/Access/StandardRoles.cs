@@ -44,7 +44,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
             P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign, P.LexwareOpen, P.LexwareContacts, P.LexwareArticles,
             P.QuotationsPrepare, P.QuotationsRead, P.OrderConfirmationsRead, P.OrderConfirmationsEdit, P.SalesInvoicesRead, P.SalesInvoicesEdit,
             P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage, P.ConfirmationsRequest,
-            P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
+            P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease, P.MeasurementsRead, P.MeasurementsEdit, P.PlansEdit, P.MailingsManage,
         ]),
         (SiteWorkerId, "Baustelle", BaustelleDescription, BaustellePermissions),
         (ItAdministratorId, "IT-Administration", "Geräte, Support und Backups verwalten.",

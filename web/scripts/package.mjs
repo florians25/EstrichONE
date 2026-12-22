@@ -28,6 +28,14 @@ function unwanted(path) {
   return false;
 }
 
+// PDF-Anzeige der Baupläne: pdf.js bleibt ein eigenes ES-Modul mit Worker und wird erst beim Öffnen eines Plans geladen.
+const pdfjs = join('node_modules', 'pdfjs-dist');
+const pdfTarget = join(source, 'thirdparty', 'pdfjs');
+for (const [from, to] of [['legacy/build/pdf.min.mjs', 'pdf.min.mjs'], ['legacy/build/pdf.worker.min.mjs', 'pdf.worker.min.mjs'],
+  ['standard_fonts', 'standard_fonts'], ['wasm', 'wasm'], ['LICENSE', 'LICENSE']]) {
+  cpSync(join(pdfjs, from), join(pdfTarget, to), { recursive: true });
+}
+
 rmSync(target, { recursive: true, force: true });
 // Einstiegsseiten (nie zwischengespeichert): App und eigenständige Störungs-, Wartungs- und Update-Seite (stoerung.html).
 const pages = ['index.html', 'stoerung.html'];

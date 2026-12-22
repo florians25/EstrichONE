@@ -37,5 +37,6 @@ public sealed class MailModule : IModule
     {
         MailEndpoints.Map(api);
         CustomerMailEndpoints.Map(api);
+        CustomerOutboxEndpoints.Map(api);
     }
 }

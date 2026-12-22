@@ -1,0 +1,96 @@
+<mvc:View controllerName="estrichone.controller.bauakte.sections.Plans" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:eo="estrichone.control"
+	core:require="{fmt: 'estrichone/model/formatter'}">
+	<VBox renderType="Bare" class="eoPlans">
+		<!-- Liste der Pläne -->
+		<Table id="planTable" items="{pl>/list}" noDataText="Noch kein Plan. Laden Sie Baupläne als PDF oder Bild hoch." popinLayout="GridSmall" visible="{= !${pl>/open} }">
+			<headerToolbar><OverflowToolbar>
+				<Title text="Baupläne ({= ${pl>/list}.length })" level="H3"/>
+				<SegmentedButton selectedKey="{= ${pl>/onlyPlans} ? 'plans' : 'all' }" selectionChange=".onFilter" class="sapUiSmallMarginBegin">
+					<items><SegmentedButtonItem key="plans" text="Pläne"/><SegmentedButtonItem key="all" text="Alle Dokumente"/></items>
+				</SegmentedButton>
+				<ToolbarSpacer/>
+				<Button text="Plan hochladen" icon="sap-icon://upload" type="Emphasized" press=".onUpload" visible="{pl>/canUpload}"/>
+			</OverflowToolbar></headerToolbar>
+			<columns>
+				<Column><Text text="Dokument"/></Column>
+				<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Ablage"/></Column>
+				<Column width="9rem"><Text text="Messungen"/></Column>
+				<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Hochgeladen"/></Column>
+			</columns>
+			<items><ColumnListItem type="Navigation" press=".onOpen">
+				<ObjectIdentifier title="{pl>originalName}" text="{pl>versionText}"/>
+				<Text text="{pl>categoryText}"/>
+				<Text text="{= ${pl>shapes} > 0 ? ${pl>shapes} : 'Keine' }"/>
+				<Text text="{path: 'pl>createdAt', formatter: 'fmt.date'}"/>
+			</ColumnListItem></items>
+		</Table>
+
+		<!-- Geöffneter Plan -->
+		<VBox id="planSheet" renderType="Bare" visible="{pl>/open}">
+			<OverflowToolbar style="Clear">
+				<Button icon="sap-icon://nav-back" type="Transparent" tooltip="Zurück zur Liste der Baupläne" press=".onBack"/>
+				<Title text="{pl>/title}" level="H3"/>
+				<Text text="{pl>/saveText}" class="eoMuted"/>
+				<ToolbarSpacer/>
+				<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="Vorige Seite" press=".onPreviousPage" enabled="{= ${pl>/page} > 1 }" visible="{= ${pl>/pages} > 1 }"/>
+				<Text text="Seite {pl>/page} von {pl>/pages}" visible="{= ${pl>/pages} > 1 }" wrapping="false"/>
+				<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="Nächste Seite" press=".onNextPage" enabled="{= ${pl>/page} &lt; ${pl>/pages} }" visible="{= ${pl>/pages} > 1 }"/>
+				<ToolbarSeparator visible="{= ${pl>/pages} > 1 }"/>
+				<Button text="Rückgängig" icon="sap-icon://undo" type="Transparent" press=".onUndo" enabled="{pl>/canUndo}" visible="{pl>/canEdit}"/>
+				<Button id="planToMeasurement" text="Ins Aufmaß übernehmen" icon="sap-icon://measure" type="Emphasized" press=".onToMeasurement" enabled="{= ${pl>/areaCount} > 0 }"
+					visible="{= ${pl>/canEdit} &amp;&amp; ${pl>/canMeasure} }"/>
+			</OverflowToolbar>
+			<MessageStrip text="{pl>/problem}" type="Error" showIcon="true" visible="{= !!${pl>/problem} }" class="sapUiTinyMarginBottom"/>
+			<MessageStrip text="{pl>/loadError}" type="Warning" showIcon="true" visible="{= !!${pl>/loadError} }" class="sapUiTinyMarginBottom"/>
+			<HBox visible="{= !!${pl>/previous} &amp;&amp; ${pl>/canEdit} }" alignItems="Center" wrap="Wrap" class="eoPlanPrevious">
+				<Text text="Dies ist eine neue Fassung. In der Vorfassung gibt es bereits Messungen."/>
+				<Button text="Messungen übernehmen" press=".onAdoptPrevious" class="sapUiTinyMarginBegin"/>
+				<Button text="Neu beginnen" type="Transparent" press=".onDismissPrevious"/>
+			</HBox>
+			<OverflowToolbar class="eoPlanTools">
+				<SegmentedButton id="planTools" selectedKey="{pl>/tool}" selectionChange=".onTool" visible="{pl>/canEdit}">
+					<items>
+						<SegmentedButtonItem key="select" text="Ansehen" icon="sap-icon://cursor-arrow"/>
+						<SegmentedButtonItem key="scale" text="Maßstab" icon="sap-icon://resize-horizontal"/>
+						<SegmentedButtonItem key="area" text="Fläche" icon="sap-icon://draw-rectangle"/>
+						<SegmentedButtonItem key="length" text="Strecke" icon="sap-icon://measure"/>
+						<SegmentedButtonItem key="pin" text="Markierung" icon="sap-icon://map"/>
+					</items>
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</SegmentedButton>
+				<ObjectStatus text="{pl>/scaleText}" title="Maßstab" state="{= ${pl>/hasScale} ? 'Success' : 'Warning' }"/>
+				<Button text="Maßstab wählen" type="Transparent" press=".onScaleRatio" visible="{= ${pl>/canEdit} &amp;&amp; ${pl>/pdf} }"/>
+				<ToolbarSpacer/>
+				<Button icon="sap-icon://zoom-out" type="Transparent" tooltip="Verkleinern" press=".onZoomOut"/>
+				<Button icon="sap-icon://zoom-in" type="Transparent" tooltip="Vergrößern" press=".onZoomIn"/>
+				<Button text="Ganzer Plan" icon="sap-icon://full-screen" type="Transparent" press=".onFit"/>
+			</OverflowToolbar>
+			<HBox renderType="Bare" class="eoPlanBody">
+				<VBox renderType="Bare" class="eoPlanCanvas">
+					<eo:PlanViewer id="planViewer" opened=".onOpened" failed=".onFailed" drawn=".onDrawn" drawing=".onDrawing" shapePress=".onShapePress"/>
+					<HBox visible="{= !!${pl>/hint} }" alignItems="Center" renderType="Bare" class="eoPlanHint">
+						<Text text="{pl>/hint}"/>
+						<Button text="Fertig" type="Emphasized" press=".onFinishDrawing" visible="{= ${pl>/tool} === 'area' ? ${pl>/points} >= 3 : ${pl>/tool} === 'length' &amp;&amp; ${pl>/points} >= 2 }"/>
+						<Button text="Abbrechen" press=".onCancelDrawing" visible="{= ${pl>/points} > 0 }"/>
+					</HBox>
+				</VBox>
+				<VBox renderType="Bare" class="eoPlanList">
+					<Table id="planShapes" items="{pl>/shapes}" noDataText="Noch keine Messung auf dieser Seite." fixedLayout="false">
+						<headerToolbar><Toolbar><Title text="Messungen" level="H4" titleStyle="H5"/><ToolbarSpacer/>
+							<Text text="Fläche {pl>/sumText}" visible="{= !!${pl>/sumText} }" class="eoTabular"/></Toolbar></headerToolbar>
+						<columns><Column width="2rem"/><Column/><Column hAlign="End"/><Column width="5.5rem" hAlign="End"/></columns>
+						<items><ColumnListItem type="Active" press=".onRowPress" highlight="{= ${pl>/selected} === ${pl>id} ? 'Information' : 'None' }">
+							<core:Icon src="{pl>icon}" decorative="true"/>
+							<ObjectIdentifier title="{pl>name}" text="{pl>floor}"/>
+							<Text text="{pl>valueText}" class="eoTabular"/>
+							<HBox justifyContent="End">
+								<Button icon="sap-icon://edit" type="Transparent" tooltip="Messung bearbeiten" press=".onEditShape" visible="{pl>/canEdit}"/>
+								<Button icon="sap-icon://delete" type="Transparent" tooltip="Messung löschen" press=".onDeleteShape" visible="{pl>/canEdit}"/>
+							</HBox>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+			</HBox>
+		</VBox>
+	</VBox>
+</mvc:View>

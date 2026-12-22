@@ -8,7 +8,7 @@
 				<f:actions>
 					<u:FileUploader id="importFile" buttonOnly="true" buttonText="CSV importieren" icon="sap-icon://upload" fileType="csv,txt"
 						change=".onImport" visible="{= ${session>/permissions/contacts.edit} === true }" sameFilenameAllowed="true" style="Transparent"/>
-					<Button text="Serien-E-Mail" icon="sap-icon://email" press=".onMailing" visible="{= ${session>/permissions/contacts.edit} === true }"
+					<Button text="Rundschreiben" icon="sap-icon://email" press=".onMailing" visible="{= ${session>/permissions/mailings.manage} === true }"
 						tooltip="E-Mail an die ausgewählten Kunden (Häkchen in der Liste)"/>
 					<Button id="bulkRemove" text="Löschen/Archivieren" icon="sap-icon://delete" press=".onBulkRemove" visible="{= ${session>/permissions/contacts.edit} === true }"
 						tooltip="Ausgewählte Kunden löschen (ohne verknüpfte Daten) oder archivieren"/>

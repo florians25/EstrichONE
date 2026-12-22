@@ -154,7 +154,8 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
             using var response = await user.SendAsync(request, Ct);
             var settingsOnly = (endpoint.RoutePattern.RawText == "/api/v1/archive/dossiers/{bauakteId:guid}" && method == "POST")
                 || (endpoint.RoutePattern.RawText == "/api/v1/confirmations/settings" && method == "PUT")
-                || (endpoint.RoutePattern.RawText!.StartsWith("/api/v1/planning/areas/", StringComparison.Ordinal) && method != "GET"); // braucht settings.manage
+                || (endpoint.RoutePattern.RawText!.StartsWith("/api/v1/planning/areas/", StringComparison.Ordinal) && method != "GET")
+                || (endpoint.RoutePattern.RawText.StartsWith("/api/v1/norms", StringComparison.Ordinal) && method != "GET"); // braucht settings.manage
             // Subunternehmerportal: nur Portalkonten (Mitarbeiter 403); die Sperre bei abgeschaltetem Modul prüft SubcontractorPortalTests.
             settingsOnly |= endpoint.RoutePattern.RawText!.StartsWith("/api/v1/portal/", StringComparison.Ordinal);
             if (response.StatusCode != (settingsOnly ? HttpStatusCode.Forbidden : HttpStatusCode.Conflict))

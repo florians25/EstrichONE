@@ -12,6 +12,7 @@ public sealed class WorkModule : IModule
         services.AddScoped<ISyncOperationHandler, WorkSync>();
         services.AddScoped<Exports.IWorkItemReferences, WorkItemReferences>();
         services.AddScoped<Exports.IWorkReportSource, WorkReportSource>();
+        services.AddScoped<Exports.IWorkItemFactory, WorkItemFactory>();
         services.AddScoped<IBauakteHintSource, WorkHints>();
         services.AddScoped<ISyncEntitySource, WorkItemSource>();
         services.AddScoped<Notifications.Exports.IDeadlineSource, WorkDeadlines>();

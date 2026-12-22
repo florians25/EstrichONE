@@ -39,6 +39,26 @@ internal sealed partial class CustomerMailSender(
                 m.Attempts, m.CreatedAt, m.SentAt, m.Error))
             .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, CustomerMailStatus>> GetStatusesAsync(IReadOnlyCollection<Guid> mailIds, CancellationToken cancellationToken)
+    {
+        if (mailIds.Count == 0)
+        {
+            return new Dictionary<Guid, CustomerMailStatus>();
+        }
+
+        var rows = await db.Set<MailLogEntry>().AsNoTracking().Where(m => mailIds.Contains(m.Id))
+            .Select(m => new { m.Id, m.Status, m.Attempts, m.CreatedAt, m.SentAt, m.Error }).ToListAsync(cancellationToken);
+        return rows.ToDictionary(m => m.Id, m => new CustomerMailStatus(m.Id, State(m.Status), m.Attempts, m.CreatedAt, m.SentAt, m.Error));
+    }
+
+    internal static CustomerMailState State(MailStatus status) => status switch
+    {
+        MailStatus.Sent => CustomerMailState.Sent,
+        MailStatus.Failed => CustomerMailState.Failed,
+        MailStatus.Skipped => CustomerMailState.NotSent,
+        _ => CustomerMailState.Queued,
+    };
+
     public async Task<CustomerMailResult> SendAsync(CustomerMailMessage message, CancellationToken cancellationToken)
     {
         if (Validate(message) is { } invalid)

@@ -117,6 +117,9 @@ public interface ICustomerMailSender
     Task<CustomerMailResult> SendAsync(CustomerMailMessage message, CancellationToken cancellationToken);
 
     Task<CustomerMailStatus?> GetStatusAsync(Guid mailId, CancellationToken cancellationToken);
+
+    /// <summary>Stand mehrerer E-Mails (Rundschreiben); unbekannte fehlen im Ergebnis.</summary>
+    Task<IReadOnlyDictionary<Guid, CustomerMailStatus>> GetStatusesAsync(IReadOnlyCollection<Guid> mailIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Kategorien im Versandprotokoll und im Verlauf der Bauakte.</summary>
@@ -133,6 +136,12 @@ public static class CustomerMailCategories
 
     /// <summary>Einladung oder Benachrichtigung aus einem Portal.</summary>
     public const string Portal = "customer.portal";
+
+    /// <summary>Rundschreiben an mehrere Kunden (je Kunde eine eigene Mail).</summary>
+    public const string Mailing = "customer.mailing";
+
+    /// <summary>Aus einer Regel des Moduls Automatisierungen.</summary>
+    public const string Automation = "customer.automation";
 }
 
 /// <summary>Arten automatischer E-Mails mit eigenem Schalter unter System › E-Mail › Automatische E-Mails.</summary>
@@ -144,10 +153,14 @@ public static class AutomaticMailTypes
     /// <summary>Bestätigungsanfragen und Erinnerungen an Kunden (Sign and Confirm), wenn sie ohne Klick auf „Senden“ entstehen.</summary>
     public const string Confirmations = "confirmations";
 
+    /// <summary>E-Mails an Kunden aus eigenen Regeln (Modul Automatisierungen).</summary>
+    public const string Automations = "automations";
+
     public static IReadOnlyList<(string Key, string Name, string Description)> All { get; } =
     [
         (Portal, "Subunternehmerportal", "Einladung mit Zugangsdaten, neue Baustellen, neue Unterlagen und Antworten des Büros"),
         (Confirmations, "Bestätigungen und Erinnerungen", "Automatische Erinnerungen an offene Bestätigungen durch den Kunden"),
+        (Automations, "Automatisierungen", "E-Mails an Kunden aus eigenen Regeln, z. B. Terminerinnerung vor Ausführungsbeginn"),
     ];
 }
 

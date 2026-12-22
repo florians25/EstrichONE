@@ -228,55 +228,6 @@
         ]
       }
     },
-    "/api/v1/contacts/mailing": {
-      "post": {
-        "tags": [
-          "Kontakte"
-        ],
-        "summary": "Serien-E-Mail an ausgewählte Kunden (je Kunde eine eigene Mail an die erste E-Mail-Adresse)",
-        "operationId": "SendContactMailing",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContactMailingRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContactMailingResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Nicht angemeldet oder Token abgelaufen"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/bauakten/{id}/history": {
       "get": {
         "tags": [
@@ -29516,6 +29467,1759 @@
         }
       }
     },
+    "/api/v1/bauakten/{id}/measurements": {
+      "get": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Aufmaße der Bauakte mit Summen",
+        "operationId": "ListMeasurements",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MeasurementSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Aufmaß anlegen, wahlweise mit den Räumen der Bauakte",
+        "operationId": "CreateMeasurement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMeasurementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/measurements/{id}": {
+      "get": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Aufmaß mit Ergebnis",
+        "operationId": "GetMeasurement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Aufmaß speichern (nur Entwurf, mit Version)",
+        "operationId": "SaveMeasurement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMeasurementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Entwurf löschen",
+        "operationId": "DeleteMeasurement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/measurements/{id}/finalize": {
+      "post": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Abschließen: PDF in den Dokumenten der Bauakte ablegen und gegen Änderungen sperren",
+        "operationId": "FinalizeMeasurement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/measurements/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Abgeschlossenes Aufmaß wieder bearbeiten",
+        "operationId": "ReopenMeasurement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/measurements/{id}/apply-rooms": {
+      "post": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Flächen und Dicken in „Räume und Flächen“ übernehmen (neue Räume werden angelegt)",
+        "operationId": "ApplyMeasurementToRooms",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/measurements/{id}/sheet.pdf": {
+      "get": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Aufmaßblatt als PDF",
+        "operationId": "GetMeasurementPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/measurements/{id}/sheet.xlsx": {
+      "get": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Aufmaßblatt als Excel-Datei",
+        "operationId": "GetMeasurementExcel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/norms": {
+      "get": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Normenverzeichnis mit Ausgaben und Stand",
+        "operationId": "ListNormEditions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NormEditionDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Neue Ausgabe einer Norm aufnehmen",
+        "operationId": "CreateNormEdition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveNormEditionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NormEditionDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/norms/{id}": {
+      "put": {
+        "tags": [
+          "Aufmaß"
+        ],
+        "summary": "Stand, Titel und Hinweis ändern (Grenzwerte nur bei eigenen Ausgaben)",
+        "operationId": "UpdateNormEdition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveNormEditionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NormEditionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/plans": {
+      "get": {
+        "tags": [
+          "Baupläne"
+        ],
+        "summary": "Dokumente der Bauakte mit Messungen",
+        "operationId": "ListPlanMarkups",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlanSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/plans/{fileId}": {
+      "get": {
+        "tags": [
+          "Baupläne"
+        ],
+        "summary": "Maßstab, Messungen und Markierungen eines Plans",
+        "operationId": "GetPlanMarkup",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanMarkupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Baupläne"
+        ],
+        "summary": "Messungen und Markierungen speichern (mit Version)",
+        "operationId": "SavePlanMarkup",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePlanMarkupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanMarkupDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings": {
+      "get": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Rundschreiben mit Versandstand",
+        "operationId": "ListMailings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MailingSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Versenden: je Kunde eine eigene E-Mail; derselbe Aufruf ein zweites Mal setzt fort statt doppelt zu senden",
+        "operationId": "SendMailing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMailingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingSummaryDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings/audience": {
+      "post": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Empfänger suchen; ausgeschlossene mit Grund",
+        "operationId": "FindMailingAudience",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailingAudienceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingAudienceResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings/preview": {
+      "post": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Text so, wie ihn ein Empfänger erhält",
+        "operationId": "PreviewMailing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailingPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings/{id}": {
+      "get": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Rundschreiben mit Empfängern",
+        "operationId": "GetMailing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings/templates": {
+      "get": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "operationId": "ListMailingTemplates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MailingTemplateDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings/templates/{id}": {
+      "put": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "operationId": "SaveMailingTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailingTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingTemplateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "operationId": "DeleteMailingTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailings/consents/{contactId}": {
+      "get": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "operationId": "GetMailingConsent",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingConsentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Einwilligung oder Sperre am Kunden vermerken",
+        "operationId": "SaveMailingConsent",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailingConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingConsentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automations": {
+      "get": {
+        "tags": [
+          "Automatisierungen"
+        ],
+        "summary": "Regeln mit Anzahl der Ausführungen der letzten 30 Tage",
+        "operationId": "ListAutomationRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationRuleDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automations/options": {
+      "get": {
+        "tags": [
+          "Automatisierungen"
+        ],
+        "summary": "Platzhalter und Freigabe für Kundenmails",
+        "operationId": "GetAutomationOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automations/{id}": {
+      "put": {
+        "tags": [
+          "Automatisierungen"
+        ],
+        "summary": "Regel anlegen oder ändern",
+        "operationId": "SaveAutomationRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAutomationRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Automatisierungen"
+        ],
+        "summary": "Regel mit ihrem Laufprotokoll löschen",
+        "operationId": "DeleteAutomationRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automations/preview": {
+      "post": {
+        "tags": [
+          "Automatisierungen"
+        ],
+        "summary": "Probelauf: welche Bauakten die Regel treffen würde, ohne etwas auszuführen",
+        "operationId": "PreviewAutomationRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAutomationRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automations/runs": {
+      "get": {
+        "tags": [
+          "Automatisierungen"
+        ],
+        "summary": "Laufprotokoll, neueste zuerst (höchstens 200)",
+        "operationId": "ListAutomationRuns",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationRunDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/teams/people": {
       "get": {
         "tags": [
@@ -38046,6 +39750,120 @@
         ]
       }
     },
+    "/api/v1/customer-outbox": {
+      "get": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Postausgang der Kundenmails, neueste zuerst",
+        "operationId": "ListCustomerOutbox",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CustomerMailState"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-outbox/{id}/retry": {
+      "post": {
+        "tags": [
+          "Kundenmailings"
+        ],
+        "summary": "Fehlgeschlagene E-Mail erneut senden",
+        "operationId": "RetryCustomerMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/archive/status": {
       "get": {
         "tags": [
@@ -41502,6 +43320,318 @@
             "type": "boolean"
           }
         }
+      },
+      "AutomationAction": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AutomationActionKind"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toResponsible": {
+            "type": "boolean",
+            "default": false
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "roleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dueInDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "phase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BauaktePhase"
+              }
+            ]
+          }
+        }
+      },
+      "AutomationActionKind": {
+        "enum": [
+          "createTask",
+          "notify",
+          "changeStatus",
+          "mailCustomer"
+        ]
+      },
+      "AutomationOptions": {
+        "required": [
+          "placeholders",
+          "customerMailsAllowed",
+          "users",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "placeholders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationPlaceholder"
+            }
+          },
+          "customerMailsAllowed": {
+            "type": "boolean"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationTarget"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationTarget"
+            }
+          }
+        }
+      },
+      "AutomationOutcome": {
+        "enum": [
+          "done",
+          "skipped",
+          "failed"
+        ]
+      },
+      "AutomationPlaceholder": {
+        "required": [
+          "key",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "AutomationPreview": {
+        "required": [
+          "period",
+          "total",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationPreviewItem"
+            }
+          }
+        }
+      },
+      "AutomationPreviewItem": {
+        "required": [
+          "bauakteId",
+          "bauakte",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakte": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AutomationRuleDto": {
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "trigger",
+          "days",
+          "phases",
+          "actions",
+          "activeSince",
+          "lastRunAt",
+          "runs",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/AutomationTrigger"
+          },
+          "days": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BauaktePhase"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationAction"
+            }
+          },
+          "activeSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AutomationRunDto": {
+        "required": [
+          "id",
+          "ruleId",
+          "ruleName",
+          "bauakteId",
+          "bauakte",
+          "at",
+          "outcome",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleName": {
+            "type": "string"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakte": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AutomationOutcome"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AutomationTarget": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AutomationTrigger": {
+        "enum": [
+          "bauakteCreated",
+          "statusChanged",
+          "defectCreated",
+          "acceptanceCompleted",
+          "confirmationConfirmed",
+          "confirmationRejected",
+          "materialRequested",
+          "measurementFinalized",
+          "subcontractorFeedback",
+          "mailFailed",
+          "daysBeforeStart",
+          "daysInStatus",
+          "daysWithoutChange"
+        ]
       },
       "AutoPhaseSettings": {
         "type": "object",
@@ -47805,56 +49935,6 @@
           "person"
         ]
       },
-      "ContactMailingRequest": {
-        "required": [
-          "contactIds",
-          "subject",
-          "body"
-        ],
-        "type": "object",
-        "properties": {
-          "contactIds": {
-            "maxItems": 500,
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "subject": {
-            "maxLength": 200,
-            "type": "string"
-          },
-          "body": {
-            "maxLength": 20000,
-            "type": "string"
-          }
-        }
-      },
-      "ContactMailingResult": {
-        "required": [
-          "queued",
-          "withoutEmail",
-          "mailConfigured"
-        ],
-        "type": "object",
-        "properties": {
-          "queued": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "withoutEmail": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "mailConfigured": {
-            "type": "boolean"
-          }
-        }
-      },
       "ContactPersonResponse": {
         "required": [
           "id",
@@ -48635,6 +50715,48 @@
             "items": {
               "$ref": "#/components/schemas/LexwareContactCandidate"
             }
+          }
+        }
+      },
+      "CreateMeasurementRequest": {
+        "required": [
+          "id",
+          "title",
+          "measuredOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "measuredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/MeasurementBasis"
+          },
+          "fromRooms": {
+            "type": "boolean",
+            "default": true
+          },
+          "normId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -49642,6 +51764,15 @@
             ]
           }
         }
+      },
+      "CustomerMailState": {
+        "enum": [
+          "queued",
+          "sent",
+          "failed",
+          "notSent",
+          null
+        ]
       },
       "CustomerMailTemplateOption": {
         "required": [
@@ -59015,6 +61146,392 @@
           "certificate"
         ]
       },
+      "MailingAudienceRequest": {
+        "required": [
+          "purpose"
+        ],
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "$ref": "#/components/schemas/MailingPurpose"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContactKind"
+              }
+            ]
+          },
+          "phases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BauaktePhase"
+            }
+          },
+          "activeSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "postalCode": {
+            "maxLength": 5,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactIds": {
+            "maxItems": 2000,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "MailingAudienceResult": {
+        "required": [
+          "rows",
+          "selectable",
+          "maxRecipients"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailingAudienceRow"
+            }
+          },
+          "selectable": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxRecipients": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MailingAudienceRow": {
+        "required": [
+          "contactId",
+          "name",
+          "customerNumber",
+          "city",
+          "address",
+          "consent",
+          "excluded"
+        ],
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "customerNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "consent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MailingConsentState"
+              }
+            ]
+          },
+          "excluded": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailingConsentDto": {
+        "required": [
+          "state",
+          "note",
+          "recordedAt",
+          "recordedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MailingConsentState"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recordedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailingConsentState": {
+        "enum": [
+          "allowed",
+          "blocked",
+          null
+        ]
+      },
+      "MailingDto": {
+        "required": [
+          "summary",
+          "body",
+          "recipients"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/MailingSummaryDto"
+          },
+          "body": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailingRecipientDto"
+            }
+          }
+        }
+      },
+      "MailingPreview": {
+        "required": [
+          "subject",
+          "text",
+          "recipient"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailingPreviewRequest": {
+        "required": [
+          "subject",
+          "body",
+          "purpose",
+          "contactId"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/MailingPurpose"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "MailingPurpose": {
+        "enum": [
+          "information",
+          "advertising"
+        ]
+      },
+      "MailingRecipientDto": {
+        "required": [
+          "contactId",
+          "name",
+          "address",
+          "state",
+          "sentAt",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CustomerMailState"
+              }
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailingSummaryDto": {
+        "required": [
+          "id",
+          "subject",
+          "purpose",
+          "createdAt",
+          "createdByName",
+          "recipients",
+          "sent",
+          "open",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/MailingPurpose"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipients": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MailingTemplateDto": {
+        "required": [
+          "id",
+          "name",
+          "subject",
+          "body",
+          "purpose"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/MailingPurpose"
+          }
+        }
+      },
       "MailLogItem": {
         "required": [
           "id",
@@ -60284,6 +62801,561 @@
           }
         }
       },
+      "MeasurementArea": {
+        "required": [
+          "id",
+          "roomId",
+          "floor",
+          "name",
+          "screedType",
+          "thicknessMillimeters",
+          "heated",
+          "thicknessPoints",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "floor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "screedType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thicknessMillimeters": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "heated": {
+            "type": "boolean"
+          },
+          "thicknessPoints": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementLine"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MeasurementAreaResult": {
+        "required": [
+          "id",
+          "lines",
+          "gross",
+          "deduction",
+          "net",
+          "averageThickness",
+          "minThickness",
+          "maxThickness",
+          "volume"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementLineResult"
+            }
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "deduction": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageThickness": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "minThickness": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxThickness": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "MeasurementBasis": {
+        "enum": [
+          "site",
+          "plan"
+        ]
+      },
+      "MeasurementDto": {
+        "required": [
+          "id",
+          "bauakteId",
+          "number",
+          "title",
+          "measuredOn",
+          "basis",
+          "status",
+          "note",
+          "rules",
+          "areas",
+          "result",
+          "finalizedAt",
+          "fileId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/MeasurementBasis"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MeasurementStatus"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "$ref": "#/components/schemas/MeasurementRules"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementArea"
+            }
+          },
+          "result": {
+            "$ref": "#/components/schemas/MeasurementResult"
+          },
+          "finalizedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MeasurementKind": {
+        "enum": [
+          "area",
+          "opening",
+          "edgeStrip",
+          "movementJoint",
+          "controlJoint",
+          "profile",
+          "edge",
+          "interruption",
+          "step",
+          "measuringPoint",
+          "fixture"
+        ]
+      },
+      "MeasurementLine": {
+        "required": [
+          "kind",
+          "text",
+          "count",
+          "expression"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "format": "double"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MeasurementKind"
+              }
+            ]
+          },
+          "perimeter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MeasurementLineResult": {
+        "required": [
+          "quantity",
+          "deducted",
+          "workingLength",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "deducted": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "workingLength": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MeasurementResult": {
+        "required": [
+          "areas",
+          "gross",
+          "deduction",
+          "overmeasured",
+          "net",
+          "volume",
+          "workingLength",
+          "totals",
+          "screeds",
+          "hasProblems"
+        ],
+        "type": "object",
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementAreaResult"
+            }
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "deduction": {
+            "type": "number",
+            "format": "double"
+          },
+          "overmeasured": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double"
+          },
+          "workingLength": {
+            "type": "number",
+            "format": "double"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementTotal"
+            }
+          },
+          "screeds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementScreedTotal"
+            }
+          },
+          "hasProblems": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MeasurementRules": {
+        "required": [
+          "normId",
+          "standard",
+          "edition",
+          "openingLimit",
+          "interruptionLimit"
+        ],
+        "type": "object",
+        "properties": {
+          "normId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "standard": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "openingLimit": {
+            "type": "number",
+            "format": "double"
+          },
+          "interruptionLimit": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MeasurementScreedTotal": {
+        "required": [
+          "screedType",
+          "thicknessMillimeters",
+          "heated",
+          "area",
+          "volume"
+        ],
+        "type": "object",
+        "properties": {
+          "screedType": {
+            "type": "string"
+          },
+          "thicknessMillimeters": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "heated": {
+            "type": "boolean"
+          },
+          "area": {
+            "type": "number",
+            "format": "double"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "MeasurementStatus": {
+        "enum": [
+          "draft",
+          "final"
+        ]
+      },
+      "MeasurementSummaryDto": {
+        "required": [
+          "id",
+          "number",
+          "title",
+          "measuredOn",
+          "basis",
+          "status",
+          "net",
+          "volume",
+          "areaCount",
+          "rules",
+          "createdByName",
+          "updatedAt",
+          "fileId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/MeasurementBasis"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MeasurementStatus"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double"
+          },
+          "areaCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rules": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MeasurementTotal": {
+        "required": [
+          "kind",
+          "unit",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MeasurementKind"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "MediaSettings": {
         "type": "object",
         "properties": {
@@ -60454,6 +63526,18 @@
             "type": "boolean"
           },
           "confirmations": {
+            "type": "boolean"
+          },
+          "measurements": {
+            "type": "boolean"
+          },
+          "plans": {
+            "type": "boolean"
+          },
+          "mailings": {
+            "type": "boolean"
+          },
+          "automations": {
             "type": "boolean"
           },
           "dryingPhases": {
@@ -60997,6 +64081,72 @@
             "default": 0
           }
         }
+      },
+      "NormEditionDto": {
+        "required": [
+          "id",
+          "standard",
+          "edition",
+          "title",
+          "status",
+          "note",
+          "openingLimit",
+          "interruptionLimit",
+          "builtIn",
+          "billingBasis"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "standard": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NormStatus"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openingLimit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "interruptionLimit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "billingBasis": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NormStatus": {
+        "enum": [
+          "valid",
+          "draft",
+          "withdrawn"
+        ]
       },
       "NoteDto": {
         "required": [
@@ -62813,6 +65963,148 @@
           }
         }
       },
+      "OutboxEntry": {
+        "required": [
+          "id",
+          "to",
+          "subject",
+          "category",
+          "state",
+          "automatic",
+          "canRetry",
+          "createdAt",
+          "sentAt",
+          "error",
+          "attachments",
+          "bauakteId",
+          "bauakte",
+          "contactId",
+          "customer",
+          "senderName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/CustomerMailState"
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "canRetry": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachments": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "bauakte": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "customer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OutboxPage": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "open",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutboxEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PairArchiveRequest": {
         "required": [
           "address",
@@ -63232,6 +66524,29 @@
           }
         }
       },
+      "PlanData": {
+        "required": [
+          "scales",
+          "shapes"
+        ],
+        "type": "object",
+        "properties": {
+          "scales": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanScale"
+            }
+          },
+          "shapes": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanShape"
+            }
+          }
+        }
+      },
       "PlanInternalRequest": {
         "required": [
           "areaId",
@@ -63295,6 +66610,40 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "PlanMarkupDto": {
+        "required": [
+          "fileId",
+          "bauakteId",
+          "data",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlanData"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -63538,6 +66887,122 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "PlanScale": {
+        "required": [
+          "page",
+          "metersPerUnit",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "metersPerUnit": {
+            "maximum": 1000,
+            "minimum": 0.000000001,
+            "type": "number",
+            "format": "double"
+          },
+          "label": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        }
+      },
+      "PlanShape": {
+        "required": [
+          "id",
+          "page",
+          "kind",
+          "points",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlanShapeKind"
+          },
+          "points": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "floor": {
+            "maxLength": 40,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PlanShapeKind": {
+        "enum": [
+          "area",
+          "length",
+          "pin"
+        ]
+      },
+      "PlanSummaryDto": {
+        "required": [
+          "fileId",
+          "shapes",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shapes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -67598,6 +71063,55 @@
           }
         }
       },
+      "SaveAutomationRuleRequest": {
+        "required": [
+          "name",
+          "enabled",
+          "trigger",
+          "days",
+          "phases",
+          "actions"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/AutomationTrigger"
+          },
+          "days": {
+            "maximum": 365,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "phases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BauaktePhase"
+            }
+          },
+          "actions": {
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationAction"
+            }
+          }
+        }
+      },
       "SaveBauakteKeyFieldsRequest": {
         "required": [
           "keyFields"
@@ -69667,6 +73181,58 @@
           }
         }
       },
+      "SaveMailingConsentRequest": {
+        "required": [
+          "state",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MailingConsentState"
+              }
+            ]
+          },
+          "note": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SaveMailingTemplateRequest": {
+        "required": [
+          "name",
+          "subject",
+          "body",
+          "purpose"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/MailingPurpose"
+          }
+        }
+      },
       "SaveMaterialRequest": {
         "required": [
           "id",
@@ -69789,6 +73355,56 @@
           }
         }
       },
+      "SaveMeasurementRequest": {
+        "required": [
+          "version",
+          "title",
+          "measuredOn",
+          "basis",
+          "note",
+          "normId",
+          "areas"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/MeasurementBasis"
+          },
+          "note": {
+            "maxLength": 4000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "normId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "areas": {
+            "maxItems": 300,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementArea"
+            }
+          }
+        }
+      },
       "SaveModulesRequest": {
         "required": [
           "modules"
@@ -69807,6 +73423,58 @@
               "integer"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "SaveNormEditionRequest": {
+        "required": [
+          "standard",
+          "edition",
+          "title",
+          "status",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "standard": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "edition": {
+            "pattern": "^[0-9]{4}(-[0-9]{2})?$",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NormStatus"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openingLimit": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "interruptionLimit": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -70031,6 +73699,24 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SavePlanMarkupRequest": {
+        "required": [
+          "version",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "maximum": 9223372036854776000,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlanData"
           }
         }
       },
@@ -71643,6 +75329,49 @@
           },
           "to": {
             "type": "string"
+          }
+        }
+      },
+      "SendMailingRequest": {
+        "required": [
+          "id",
+          "subject",
+          "body",
+          "purpose",
+          "contactIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/MailingPurpose"
+          },
+          "contactIds": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "senderAddress": {
+            "maxLength": 254,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -79306,9 +83035,6 @@
       "name": "Firmendaten"
     },
     {
-      "name": "Kontakte"
-    },
-    {
       "name": "Bauakten"
     },
     {
@@ -79328,6 +83054,9 @@
     },
     {
       "name": "Aufgaben"
+    },
+    {
+      "name": "Kontakte"
     },
     {
       "name": "Kalender (Abonnement)"
@@ -79436,6 +83165,18 @@
     },
     {
       "name": "Bestätigungen (öffentlich)"
+    },
+    {
+      "name": "Aufmaß"
+    },
+    {
+      "name": "Baupläne"
+    },
+    {
+      "name": "Kundenmailings"
+    },
+    {
+      "name": "Automatisierungen"
     },
     {
       "name": "Eingangsbelege"

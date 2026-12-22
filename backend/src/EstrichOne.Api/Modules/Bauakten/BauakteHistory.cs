@@ -116,6 +116,13 @@ internal static class BauakteHistoryEndpoints
         var kindIsDefect = Detail("kind") == "Defect";
         return entry.Action switch
         {
+            "bauakte.workitem_created" when Detail("automation").Length > 0 => $"Aufgabe automatisch angelegt (Regel „{Detail("automation")}“).",
+            "bauakte.measurement_created" => $"{actor} hat ein Aufmaß angelegt.",
+            "bauakte.measurement_finalized" => $"{actor} hat ein Aufmaß abgeschlossen und das Aufmaßblatt abgelegt.",
+            "bauakte.measurement_reopened" => $"{actor} hat ein abgeschlossenes Aufmaß wieder geöffnet.",
+            "bauakte.measurement_applied" => $"{actor} hat Flächen aus dem Aufmaß in die Räume übernommen.",
+            "bauakte.plan_measured" => $"{actor} hat in einem Bauplan gemessen.",
+            "bauakte.measurement_deleted" => $"{actor} hat ein Aufmaß gelöscht.",
             "bauakte.created" => $"{actor} hat die Bauakte angelegt.",
             "bauakte.updated" => $"{actor} hat {DescribeFields(Detail("fields"))} geändert.",
             "bauakte.status_changed" when Detail("auto") == "true" && Detail("rule").Length > 0 =>

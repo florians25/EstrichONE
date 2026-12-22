@@ -42,6 +42,8 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         builder.UseSetting("EstrichOne:CreationProtocol:Worker", "false");
         // Kalender: Erinnerungen laufen in Tests nur gezielt (RunOnceAsync).
         builder.UseSetting("EstrichOne:Calendar:ReminderWorker", "false");
+        // Automatisierungen: Durchläufe lösen die Tests selbst aus (AutomationEngine.RunAsync).
+        builder.UseSetting("EstrichOne:Automations:Worker", "false");
         builder.UseSetting("EstrichOne:Geocoding:MinIntervalMs", "0");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {

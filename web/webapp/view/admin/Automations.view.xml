@@ -1,0 +1,97 @@
+<mvc:View controllerName="estrichone.controller.admin.Automations" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:grid="sap.ui.layout.cssgrid" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" class="eoAdmin" showFooter="{= !!${view>/edit} }">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{= !${view>/edit} ? ${i18n>nav.automations} : ${view>/isNew} ? 'Neue Regel' : 'Regel bearbeiten' }" level="H1"/></f:heading>
+			<f:expandedContent><Text text="Wenn etwas geschieht oder ein Zeitpunkt erreicht ist, erledigt EstrichONE die nächsten Schritte." visible="{= !${view>/edit} }"/></f:expandedContent>
+			<f:actions><Button text="Neue Regel" icon="sap-icon://add" type="Emphasized" press=".onNew" visible="{= !${view>/edit} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare">
+			<VBox renderType="Bare" visible="{= !${view>/edit} }">
+				<SegmentedButton id="automationTabs" selectedKey="{view>/tab}" selectionChange=".onTab" class="sapUiSmallMarginBottom"><items>
+					<SegmentedButtonItem key="regeln" text="Regeln"/><SegmentedButtonItem key="protokoll" text="Protokoll"/>
+				</items></SegmentedButton>
+				<VBox renderType="Bare" visible="{= ${view>/tab} === 'regeln' }">
+					<Table id="ruleTable" items="{view>/rules}" busy="{view>/busy}" popinLayout="GridSmall" noDataText="Noch keine Regel. Beginnen Sie mit einer Vorlage.">
+						<columns>
+							<Column width="6rem"><Text text="Aktiv"/></Column><Column><Text text="Regel"/></Column>
+							<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Wenn"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="Dann"/></Column>
+						</columns>
+						<items><ColumnListItem type="Navigation" press=".onEdit">
+							<Switch state="{view>enabled}" change=".onToggle" customTextOn=" " customTextOff=" " tooltip="{= ${view>name} + (${view>enabled} ? ' ausschalten' : ' einschalten') }"/>
+							<VBox renderType="Bare"><Text text="{view>name}" class="eoStrong"/><Text text="{view>ran}" class="eoMuted"/>
+								<ObjectStatus text="{= ${view>failed} + ' fehlgeschlagen' }" state="Error" visible="{= ${view>failed} > 0 }"/></VBox>
+							<Text text="{view>when}"/><Text text="{view>then}" renderWhitespace="true"/>
+						</ColumnListItem></items>
+					</Table>
+					<Title text="Vorlagen" level="H2" titleStyle="H5" class="sapUiMediumMarginTop sapUiTinyMarginBottom"/>
+					<grid:CSSGrid items="{view>/presets}" gridTemplateColumns="repeat(auto-fill, minmax(17rem, 1fr))" gridGap="0.75rem">
+						<VBox renderType="Bare" class="eoPanel eoPreset">
+							<HBox alignItems="Center" renderType="Bare"><core:Icon src="{view>icon}" class="sapUiTinyMarginEnd"/><Title text="{view>name}" level="H3" titleStyle="H5"/></HBox>
+							<Text text="{view>description}" class="eoMuted"/>
+							<Button text="Verwenden" press=".onPreset"/>
+						</VBox>
+					</grid:CSSGrid>
+					<Text text="Feste Statuswechsel, z. B. durch Angebot, Einsatz oder Abnahme, stellen Sie weiterhin unter" class="eoMuted sapUiSmallMarginTop"/>
+					<Link text="Status und Statuswechsel" href="/system/firmendaten?bereich=statuswechsel"/>
+				</VBox>
+				<Table id="runTable" items="{view>/runs}" busy="{view>/busy}" popinLayout="GridSmall" growing="true" growingThreshold="50" visible="{= ${view>/tab} === 'protokoll' }" noDataText="Noch keine Regel ausgeführt.">
+					<columns><Column width="9rem"><Text text="Zeitpunkt"/></Column><Column><Text text="Regel"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="Bauakte"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="Ergebnis"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{view>when}" class="eoTabular"/><Text text="{view>ruleName}" class="eoStrong"/><Link text="{view>bauakte}" href="/bauakten/{view>bauakteId}" wrapping="true"/>
+						<VBox renderType="Bare"><ObjectStatus text="{view>outcomeText}" state="{view>outcomeState}"/><Text text="{view>message}" class="eoMuted"/></VBox>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+
+			<VBox renderType="Bare" class="eoRule" visible="{= !!${view>/edit} }">
+				<HBox renderType="Bare" class="eoPanel eoRuleHead" alignItems="End" wrap="Wrap">
+					<VBox renderType="Bare" class="eoRuleName"><Label text="Name der Regel" labelFor="ruleName" required="true"/><Input id="ruleName" value="{view>/edit/name}" maxLength="100"/></VBox>
+					<VBox renderType="Bare"><Label text="Eingeschaltet" labelFor="ruleEnabled"/><Switch id="ruleEnabled" state="{view>/edit/enabled}" customTextOn=" " customTextOff=" "/></VBox>
+				</HBox>
+				<VBox renderType="Bare" class="eoPanel">
+					<Title text="Wenn" level="H2" titleStyle="H5"/>
+					<FlexBox wrap="Wrap" renderType="Bare" class="eoMailingFilter">
+						<VBox renderType="Bare"><Label text="Auslöser" labelFor="ruleTrigger"/><Select id="ruleTrigger" selectedKey="{view>/edit/trigger}" items="{path: 'view>/triggers', templateShareable: false}" change=".onTrigger" width="20rem"><core:Item key="{view>key}" text="{view>text}"/></Select></VBox>
+						<VBox renderType="Bare" visible="{view>/edit/timed}"><Label text="Anzahl Tage" labelFor="ruleDays" required="true"/><Input id="ruleDays" value="{view>/edit/daysText}" maxLength="3" width="7rem"/></VBox>
+						<VBox renderType="Bare"><Label text="{= ${view>/edit/trigger} === 'statusChanged' ? 'Neuer Status' : 'Nur im Status' }" labelFor="rulePhases"/><MultiComboBox id="rulePhases" selectedKeys="{view>/edit/phases}" items="{path: 'view>/phases', templateShareable: false}" placeholder="Alle" width="22rem"><core:Item key="{view>key}" text="{view>text}"/></MultiComboBox></VBox>
+					</FlexBox>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel">
+					<Title text="Dann" level="H2" titleStyle="H5"/>
+					<VBox id="ruleActions" items="{path: 'view>/edit/actions', templateShareable: false}" renderType="Bare">
+						<VBox renderType="Bare" class="eoRuleAction">
+							<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare">
+								<Select selectedKey="{view>kind}" items="{path: 'view>/actionKinds', templateShareable: false}" width="16rem" ariaLabelledBy="ruleActionLabel"><core:Item key="{view>key}" text="{view>text}"/></Select>
+								<Button icon="sap-icon://delete" type="Transparent" tooltip="Aktion entfernen" press=".onRemoveAction" visible="{= ${view>/edit/actions}.length > 1 }"/>
+							</HBox>
+							<MessageStrip type="Warning" showIcon="true" text="Automatische E-Mails aus Regeln sind noch nicht freigegeben. Bis dahin wird nichts gesendet, das Protokoll zeigt es an." visible="{= ${view>kind} === 'mailCustomer' &amp;&amp; !${view>/options/customerMailsAllowed} }"><link><Link text="E-Mail-Einstellungen öffnen" href="/system/e-mail"/></link></MessageStrip>
+							<VBox renderType="Bare" visible="{= ${view>kind} === 'changeStatus' }"><Label text="Neuer Status" labelFor="actionPhase"/><Select id="actionPhase" selectedKey="{view>phase}" items="{path: 'view>/targetPhases', templateShareable: false}" forceSelection="false" width="16rem"><core:Item key="{view>key}" text="{view>text}"/></Select><Text text="Regeln schalten nur vorwärts. Abschließen, Ablehnen und Stornieren bleiben eine Handlung im Büro." class="eoMuted"/></VBox>
+							<VBox renderType="Bare" visible="{= ${view>kind} !== 'changeStatus' }"><Label text="{= ${view>kind} === 'mailCustomer' ? 'Betreff' : 'Titel' }" labelFor="actionTitle" required="true"/><Input id="actionTitle" value="{view>title}" maxLength="200"/></VBox>
+							<VBox renderType="Bare" visible="{= ${view>kind} !== 'changeStatus' }"><Label text="Text" labelFor="actionText"/><TextArea id="actionText" value="{view>text}" rows="{= ${view>kind} === 'mailCustomer' ? 8 : 2 }" width="100%" growing="true" maxLength="4000"/></VBox>
+							<FlexBox wrap="Wrap" alignItems="End" renderType="Bare" class="eoMailingFilter" visible="{= ${view>kind} === 'createTask' || ${view>kind} === 'notify' }">
+								<CheckBox text="Zuständige Person der Bauakte" selected="{view>toResponsible}"/>
+								<VBox renderType="Bare" visible="{= ${view>kind} === 'notify' || !${view>toResponsible} }"><Label text="Person" labelFor="actionUser"/><ComboBox id="actionUser" selectedKey="{view>userId}" items="{path: 'view>/options/users', templateShareable: false}" width="15rem"><core:Item key="{view>id}" text="{view>name}"/></ComboBox></VBox>
+								<VBox renderType="Bare" visible="{= ${view>kind} === 'notify' }"><Label text="Rolle" labelFor="actionRole"/><Select id="actionRole" selectedKey="{view>roleId}" items="{path: 'view>/options/roles', templateShareable: false}" width="15rem"><core:Item key="{view>id}" text="{view>name}"/></Select></VBox>
+								<VBox renderType="Bare" visible="{= ${view>kind} === 'createTask' }"><Label text="Frist in Tagen" labelFor="actionDays"/><Input id="actionDays" value="{view>daysText}" maxLength="3" width="8rem"/></VBox>
+							</FlexBox>
+						</VBox>
+					</VBox>
+					<Text text="{view>/placeholders}" class="eoMuted"/>
+					<Button text="Weitere Aktion" icon="sap-icon://add" type="Transparent" class="eoAlignStart" press=".onAddAction" visible="{= (${view>/edit/actions} || []).length &lt; 5 }"/>
+					<core:InvisibleText id="ruleActionLabel" text="Aktion"/>
+				</VBox>
+				<VBox id="rulePreview" renderType="Bare" class="eoPanel" visible="{= !!${view>/preview} }">
+					<Text text="{view>/preview/text}" class="eoStrong"/>
+					<List items="{path: 'view>/preview/items', templateShareable: false}" showNoData="false"><StandardListItem title="{view>bauakte}" info="{view>when}"/></List>
+				</VBox>
+			</VBox>
+		</VBox></f:content>
+		<f:footer><OverflowToolbar>
+			<Button text="Löschen" type="Reject" press=".onDelete" visible="{= !${view>/isNew} }"/>
+			<ToolbarSpacer/>
+			<Button text="Probelauf" icon="sap-icon://simulate" press=".onPreview"/>
+			<Button text="Speichern" type="Emphasized" press=".onSave"/>
+			<Button text="Abbrechen" press=".onCancel"/>
+		</OverflowToolbar></f:footer>
+	</f:DynamicPage>
+</mvc:View>

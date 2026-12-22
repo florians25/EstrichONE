@@ -2,12 +2,14 @@ using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.AppUpdates;
 using EstrichOne.Api.Modules.Archive;
 using EstrichOne.Api.Modules.Audit;
+using EstrichOne.Api.Modules.Automations;
 using EstrichOne.Api.Modules.Backup;
 using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Calls;
 using EstrichOne.Api.Modules.Chat;
 using EstrichOne.Api.Modules.Confirmations;
 using EstrichOne.Api.Modules.Contacts;
+using EstrichOne.Api.Modules.CustomerMailings;
 using EstrichOne.Api.Modules.Devices;
 using EstrichOne.Api.Modules.Documentation;
 using EstrichOne.Api.Modules.Feedback;
@@ -22,6 +24,7 @@ using EstrichOne.Api.Modules.Notices;
 using EstrichOne.Api.Modules.Notifications;
 using EstrichOne.Api.Modules.Organization;
 using EstrichOne.Api.Modules.Planning;
+using EstrichOne.Api.Modules.Plans;
 using EstrichOne.Api.Modules.Platform;
 using EstrichOne.Api.Modules.Setup;
 using EstrichOne.Api.Modules.Subcontractors;
@@ -62,6 +65,9 @@ public static class ModuleCatalog
         new SubcontractorsModule(),
         new ConfirmationsModule(),
         new MeasurementsModule(),
+        new PlansModule(),
+        new MailingsModule(),
+        new AutomationsModule(),
         new TeamsModule(),
         new LexwareModule(),
         new BackupModule(),

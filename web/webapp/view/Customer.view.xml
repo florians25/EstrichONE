@@ -59,6 +59,11 @@
 							<Label text="Geburtstag" visible="{= !!${view>/c/birthday} }"/><Text text="{path: 'view>/c/birthday', formatter: 'fmt.date'}" visible="{= !!${view>/c/birthday} }"/>
 							<Label text="Bevorzugt"/><Text text="{view>/channel}"/>
 							<Label text="Website"/><Link text="{view>/c/website}" href="{view>/c/website}" target="_blank" emptyIndicatorMode="On"/>
+							<Label text="Rundschreiben" visible="{= !!${view>/consent} }"/>
+							<HBox alignItems="Center" renderType="Bare" visible="{= !!${view>/consent} }">
+								<Text id="customerConsent" text="{= ${view>/consent/text} + (${view>/consent/detail} ? ' (' + ${view>/consent/detail} + ')' : '') }"/>
+								<Button icon="sap-icon://edit" type="Transparent" tooltip="Vermerk zu Rundschreiben ändern" press=".onConsent"/>
+							</HBox>
 							<core:Title text="Anschrift"/>
 							<Label text="Anschrift"/><Text text="{view>/address}"/>
 							<Label text="Rechnung an"/><Text text="{view>/billing}"/>

@@ -54,6 +54,7 @@ export const routes: RouteDef[] = [
 	{ name: "purchaseDocument", pattern: "/eingangsbelege/:id", view: "purchases.Document", anyPermission: purchasesRead, nav: "purchases", title: "nav.purchaseDocument" },
 	{ name: "quotation", pattern: "/angebote/:id", view: "sales.Voucher", anyPermission: salesRead, nav: "sales", title: "nav.salesVoucher" },
 	{ name: "suppliers", pattern: "/lieferanten", view: "materials.Suppliers", permission: "materials.read", nav: "suppliers", title: "nav.suppliers" },
+	{ name: "mailings", pattern: "/kundenmailings", view: "office.Mailings", permission: "mailings.manage", nav: "mailings", title: "nav.mailings" },
 	{ name: "customers", pattern: "/kunden", view: "Customers", permission: "contacts.read", nav: "customers", title: "nav.customers" },
 	{ name: "customer", pattern: "/kunden/:id", view: "Customer", permission: "contacts.read", nav: "customers", title: "nav.customers" },
 	{ name: "cockpit", pattern: "/planung/cockpit", view: "planning.Cockpit", permission: "planning.read", nav: "cockpit", title: "nav.cockpit" },
@@ -104,6 +105,7 @@ export const routes: RouteDef[] = [
 	{ name: "lexwareSettings", pattern: "/system/lexware-office", view: "admin.Lexware", permission: "lexware.settings", nav: "lexwareSettings", title: "nav.lexwareSettings" },
 	{ name: "dossiers", pattern: "/system/aktenarchiv", view: "admin.Dossiers", anyPermission: bauaktenUnassigned, nav: "dossiers", title: "nav.dossiers" },
 	{ name: "monitoring", pattern: "/system/ueberwachung", view: "admin.Monitoring", permission: "backup.manage", nav: "monitoring", title: "nav.monitoring" },
+	{ name: "automations", pattern: "/verwaltung/automatisierungen", view: "admin.Automations", permission: "automations.manage", nav: "automations", title: "nav.automations" },
 	{ name: "norms", pattern: "/verwaltung/normen", view: "admin.Norms", permission: "settings.manage", nav: "norms", title: "nav.norms" },
 	{ name: "notices", pattern: "/system/hinweise", view: "admin.Notices", permission: "settings.manage", nav: "notices", title: "nav.notices" },
 	{ name: "company", pattern: "/system/firmendaten", view: "admin.Company", permission: "settings.manage", nav: "company", title: "nav.company" },
@@ -170,6 +172,7 @@ export const navigation: NavEntry[] = [
 	{
 		key: "groupOffice", children: [
 			{ key: "customers", path: "/kunden", icon: "sap-icon://customer", permission: "contacts.read" },
+			{ key: "mailings", path: "/kundenmailings", icon: "sap-icon://email", permission: "mailings.manage" },
 			{ key: "sales", path: "/verkauf", icon: "sap-icon://sales-document", anyPermission: salesRead },
 			{ key: "purchases", path: "/eingangsbelege", icon: "sap-icon://expense-report", anyPermission: purchasesRead },
 			{ key: "calls", path: "/anrufe", icon: "sap-icon://call", permission: "contacts.read" },
