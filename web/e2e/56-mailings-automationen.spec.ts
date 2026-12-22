@@ -11,7 +11,7 @@ test('Rundschreiben: Auswahl, Sperre, Vorlage und Vorschau; Vermerk am Kunden', 
   const anna = crypto.randomUUID();
   const blocked = crypto.randomUUID();
   for (const [id, name] of [[anna, `Anna ${mark}`], [blocked, `Gesperrt ${mark}`]] as const) {
-    expect((await apiCall(page, 'POST', '/api/v1/contacts', { id, kind: 'person', name, salutation: 'Frau', email: `${id}@example.org`, postalCode: '99999', city: 'Musterstadt' })).status).toBe(201);
+    expect((await apiCall(page, 'POST', '/api/v1/contacts', { id, kind: 'person', name, lexwareSync: false, salutation: 'Frau', email: `${id}@example.org`, postalCode: '99999', city: 'Musterstadt' })).status).toBe(201);
   }
 
   await page.goto(`/kunden/${blocked}`);
