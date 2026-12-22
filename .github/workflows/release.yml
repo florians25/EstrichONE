@@ -257,6 +257,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: Bauen und veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${TAG#v}"
           owner="$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
@@ -266,6 +268,14 @@ jobs:
             ref="ghcr.io/$owner/estrichone-$image"
             docker build -f "$file" --build-arg ESTRICHONE_VERSION="$version" --label "$source" \
               --label "org.opencontainers.image.version=$version" -t "$ref:$version" -t "$ref:latest" .
-            docker push "$ref:$version"
-            docker push "$ref:latest"
+            for tag in "$version" latest; do
+              pushed=0
+              for attempt in 1 2 3; do
+                if docker push "$ref:$tag"; then pushed=1; break; fi
+                echo "::warning::Push $ref:$tag fehlgeschlagen (Versuch $attempt), erneuter Versuch ohne Layer-Übernahme aus anderen Images."
+                sleep 20
+                if skopeo copy --retry-times 3 --dest-creds "$GITHUB_ACTOR:$GH_TOKEN" "docker-daemon:$ref:$tag" "docker://$ref:$tag"; then pushed=1; break; fi
+              done
+              [ "$pushed" = 1 ] || { echo "::error::Push $ref:$tag nicht möglich"; exit 1; }
+            done
           done
