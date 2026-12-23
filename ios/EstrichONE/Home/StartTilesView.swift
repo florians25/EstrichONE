@@ -22,14 +22,19 @@ struct StartTilesGrid: View {
     var body: some View {
         VStack(spacing: wide ? Space.s : Space.m) {
             LazyVGrid(columns: columns, spacing: wide ? Space.s : Space.m) {
-                ForEach(tiles.filter { $0 != .newSite }) { button($0, wide: wide) }
+                ForEach(tiles.filter { $0 != .newSite || completesRow }) { button($0, wide: wide) }
             }
             // „Neue Baustelle“ über die ganze Breite, damit unter den Kacheln keine Lücke bleibt.
-            if tiles.contains(.newSite) { button(.newSite, wide: true) }
+            if tiles.contains(.newSite), !completesRow { button(.newSite, wide: true) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Bereiche")
         .accessibilityIdentifier("startTiles")
+    }
+
+    /// iPad (drei Kacheln je Zeile in der linken Spalte): „Neue Baustelle“ füllt den freien Platz der letzten Zeile.
+    private var completesRow: Bool {
+        !wide && minimum == 100 && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3)
     }
 
     private func button(_ tile: StartTile, wide: Bool) -> some View {
@@ -88,7 +93,8 @@ private struct StartTileLabel: View {
         }
         .padding(.vertical, Space.l)
         .padding(.horizontal, Space.xs)
-        .frame(maxWidth: .infinity, minHeight: 112)
+        // Alle Kacheln einer Zeile gleich hoch, auch wenn eine Beschriftung umbricht.
+        .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity)
     }
 }
 

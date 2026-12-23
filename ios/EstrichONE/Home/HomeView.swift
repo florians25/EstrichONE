@@ -483,27 +483,29 @@ struct HomeView: View {
             statusRows
         } header: {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(.uppercase)
-                        .accessibilityIdentifier("todayDate")
-                    Spacer(minLength: 0)
-                    weatherLabel
-                }
+                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .accessibilityIdentifier("todayDate")
                 // Gruß und Name immer in zwei Zeilen: „Guten Tag,“ und darunter „M. Huber“.
-                VStack(alignment: .leading, spacing: 0) {
-                    let greeting = greeting
-                    Text(greeting.salutation).font(greeting.name == nil ? .largeTitle.bold() : .title2.weight(.semibold))
-                    if let name = greeting.name {
-                        Text(name).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                // Das Wetter steht rechts daneben, damit das Datum auch in der schmalen Spalte des iPads in eine Zeile passt.
+                HStack(alignment: .top, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        let greeting = greeting
+                        Text(greeting.salutation).font(greeting.name == nil ? .largeTitle.bold() : .title2.weight(.semibold))
+                        if let name = greeting.name {
+                            Text(name).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                        }
                     }
-                }
                     .foregroundStyle(Color.primary)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("todayGreeting")
+                    Spacer(minLength: 0)
+                    weatherLabel
+                        .padding(.top, Space.xs)
+                }
                 syncHint
                     .padding(.top, 2)
             }
@@ -513,7 +515,7 @@ struct HomeView: View {
         }
     }
 
-    /// Wetter klein rechts neben dem Datum: Symbol und Temperatur, darunter Spanne und Regen.
+    /// Wetter klein rechts neben der Begrüßung: Symbol und Temperatur, darunter Spanne und Regen.
     @ViewBuilder
     private var weatherLabel: some View {
         if let weather {

@@ -207,7 +207,11 @@ struct MaterialRequestScreen: View {
                 } header: {
                     Text(subtitle).textCase(nil).lineLimit(2)
                 }
-                if shownTab == .request {
+                if !loaded, lines.isEmpty {
+                    ProgressView("Material wird geladen")
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                        .listRowBackground(Color.clear)
+                } else if shownTab == .request {
                     quickSection
                     draftSection
                     optionsSection

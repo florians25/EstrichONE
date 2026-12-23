@@ -539,6 +539,8 @@ object ShoppingSuggestions {
         val seen = mutableSetOf<String>()
         val result = mutableListOf<ShoppingSuggestion>()
         fun add(s: ShoppingSuggestion) {
+            // Ohne Suchtext (Kacheln) auch gleiche Bezeichnung und Einheit nur einmal, z. B. frei angefordert und im Materialstamm.
+            if (words.isEmpty() && result.any { it.unit == s.unit && it.name.equals(s.name, ignoreCase = true) }) return
             if (result.size < limit && seen.add(s.id)) result += s
         }
         // Häufig auf dieser Baustelle angefordert: ganz oben.

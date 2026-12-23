@@ -408,6 +408,14 @@ struct MaterialRequestTests {
         #expect(ShoppingSuggestions.remember(frequent[0], in: []).first?.isFrequent == false)
     }
 
+    @Test("Kacheln: gleiche Bezeichnung und Einheit nur einmal, in der Suche beide")
+    func quickTilesOnce() {
+        let used = ShoppingSuggestion(name: "PE-Folie 0,2 mm", unit: "Rolle")
+        let again = ShoppingSuggestion(name: "pe-folie 0,2 mm", unit: "Rolle", catalogItemId: UUID())
+        #expect(ShoppingSuggestions.list(query: "", catalog: nil, recents: [again], frequent: [used]).count == 1)
+        #expect(ShoppingSuggestions.list(query: "folie", catalog: nil, recents: [again], frequent: [used]).filter { $0.name.lowercased() != "folie" }.count == 2)
+    }
+
     @Test("Kacheln: Zahl und Einheit bleiben beim Umbruch zusammen")
     func tileName() {
         #expect(ShoppingSuggestion(name: "Randdämmstreifen 10 mm").tileName == "Randdämmstreifen 10\u{00A0}mm")

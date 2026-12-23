@@ -768,6 +768,8 @@ public enum ShoppingSuggestions {
         var seen = Set<String>()
         var result: [ShoppingSuggestion] = []
         func add(_ suggestion: ShoppingSuggestion) {
+            // Ohne Suchtext (Kacheln) auch gleiche Bezeichnung und Einheit nur einmal, z. B. frei angefordert und im Materialstamm.
+            if words.isEmpty, result.contains(where: { $0.unit == suggestion.unit && $0.name.caseInsensitiveCompare(suggestion.name) == .orderedSame }) { return }
             if result.count < limit, seen.insert(suggestion.id).inserted { result.append(suggestion) }
         }
         // Häufig auf dieser Baustelle angefordert: ganz oben.

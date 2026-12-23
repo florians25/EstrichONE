@@ -320,6 +320,15 @@ class MaterialRequestTests {
     }
 
     @Test
+    fun quickTilesShowSameNameOnce() {
+        val used = listOf(ShoppingSuggestion(name = "PE-Folie 0,2 mm", unit = "Rolle"), ShoppingSuggestion(name = "PE-Folie 0,2 mm", unit = "m²", materialId = "m1"))
+        val again = ShoppingSuggestion(name = "pe-folie 0,2 mm", unit = "Rolle", catalogItemId = "a1")
+        assertEquals(used.map { it.unit }, ShoppingSuggestions.list("", null, listOf(again), frequent = used).map { it.unit })
+        // In der Suche bleiben beide wählbar.
+        assertEquals(2, ShoppingSuggestions.list("folie", null, listOf(again), frequent = used.take(1)).count { !it.name.equals("folie", true) })
+    }
+
+    @Test
     fun tileNameKeepsNumberAndUnitTogether() {
         assertEquals("Randdämmstreifen 10\u00A0mm", ShoppingSuggestion(name = "Randdämmstreifen 10 mm").tileName)
         assertEquals("PE-Folie 0,2\u00A0mm, 50\u00A0m²", ShoppingSuggestion(name = "PE-Folie 0,2 mm, 50 m²").tileName)
