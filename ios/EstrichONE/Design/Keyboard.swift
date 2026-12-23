@@ -46,10 +46,16 @@ enum Keyboard {
 
 private struct FormKeyboard: ViewModifier {
     @Binding var isTyping: Bool
+    @State private var isOpen = false
 
     func body(content: Content) -> some View {
         content
             .scrollDismissesKeyboard(.interactively)
+            // Die Leiste mit „Fertig“ schwebt über der Tastatur und zählt nicht zum sicheren Bereich: Platz dafür freihalten,
+            // sonst endet das Feld mit dem Fokus hinter ihr.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isOpen { Color.clear.frame(height: 56) }
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -58,9 +64,14 @@ private struct FormKeyboard: ViewModifier {
                         .accessibilityIdentifier("keyboardDone")
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { isTyping = Keyboard.covers($0) }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { update(Keyboard.covers($0)) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in update(false) }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in Keyboard.revealInput() }
+    }
+
+    private func update(_ open: Bool) {
+        isOpen = open
+        isTyping = open
     }
 }
 
