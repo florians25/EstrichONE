@@ -773,10 +773,7 @@ struct BauakteDetailView: View {
                     Text("Hinweise und Zugang")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
-                        Button("Bearbeiten") { action = .sectionSiteNotes }
-                            .font(Typo.subhead)
-                            .textCase(nil)
-                            .accessibilityLabel("Hinweise und Zugang bearbeiten")
+                        SectionEditButton(label: "Hinweise und Zugang bearbeiten") { action = .sectionSiteNotes }
                             .accessibilityIdentifier("editSiteNotesButton")
                     }
                 }
@@ -786,7 +783,7 @@ struct BauakteDetailView: View {
     }
 
     /// Baustellenbedingungen als ruhige Karte unter „Hinweise und Zugang“: Zugang zum Gebäude, Anlieferung, Mischplatz (mit
-    /// Fotos), Wasser und Strom nebeneinander, Restsand; je Angabe Symbol und Bezeichnung klein über dem Wert. Ohne Angaben entfällt der Abschnitt (erfassen über
+    /// Fotos), Wasser, Strom, Restsand; Zeilen wie bei den Wichtigsten Angaben (`FactLine`). Ohne Angaben entfällt der Abschnitt (erfassen über
     /// „Weitere Aktionen“). „Bearbeiten“ öffnet nur die Baustellenbedingungen.
     @ViewBuilder
     private func conditions(_ content: BauakteContent) -> some View {
@@ -796,13 +793,14 @@ struct BauakteDetailView: View {
         let hasNotes = !OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess).isEmpty
         if !points.isEmpty || !mixing.isEmpty {
             Section {
-                ForEach(Array(OnSiteBoard.conditionRows(points).enumerated()), id: \.element.first?.id) { index, row in
-                    // Symbol links, Bezeichnung klein über dem Wert; Wasser und Strom nebeneinander.
-                    SiteConditionRow(points: row)
-                        .padding(.vertical, 2)
-                        .padding(.top, index == 0 ? Space.xs : 0)
+                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                    // Gleiche Zeile wie bei den Wichtigsten Angaben.
+                    FactLine(point: point)
+                        .textSelection(.enabled)
+                        .frame(minHeight: 36)
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
-                        .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(row.first?.id ?? "")")
+                        .accessibilityIdentifier("conditionPoint-\(point.id)")
+                        .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
                 }
                 if !mixing.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -819,10 +817,7 @@ struct BauakteDetailView: View {
                     Text("Baustellenbedingungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
-                        Button("Bearbeiten") { action = .sectionConditions }
-                            .font(Typo.subhead)
-                            .textCase(nil)
-                            .accessibilityLabel("Baustellenbedingungen bearbeiten")
+                        SectionEditButton(label: "Baustellenbedingungen bearbeiten") { action = .sectionConditions }
                             .accessibilityIdentifier("editConditionsButton")
                     }
                 }
@@ -950,27 +945,10 @@ struct BauakteDetailView: View {
                     Button {
                         quickField = field
                     } label: {
-                        // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander). Antippen ändert die Angabe,
-                        // „Bearbeiten“ steht in der Überschrift; der Wert hat die ganze Breite.
-                        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
-                        HStack(spacing: Space.s) {
-                            layout {
-                                Text(item.label)
-                                    .font(Typo.subhead)
-                                    .foregroundStyle(Theme.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(width: typeSize.isAccessibilitySize ? nil : 128, alignment: .leading)
-                                Text(item.value.isEmpty ? "Keine Angabe" : item.value)
-                                    .font(item.value.isEmpty ? Typo.subhead : Typo.subheadStrong)
-                                    .foregroundStyle(item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                        .frame(minHeight: 36)
-                        .contentShape(Rectangle())
-                        .accessibilityElement(children: .combine)
+                        // Antippen ändert die Angabe, der Stift in der Überschrift alle zusammen.
+                        FactLine(item: item)
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
@@ -992,9 +970,9 @@ struct BauakteDetailView: View {
                 Text("Wichtigste Angaben")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if content.canEditBauakte {
-                    Button("Bearbeiten") { action = schema?.keyFields.isEmpty == false ? .sectionKeyFacts : .projectObject }
-                        .font(Typo.subhead)
-                        .textCase(nil)
+                    SectionEditButton(label: "Wichtigste Angaben bearbeiten") {
+                        action = schema?.keyFields.isEmpty == false ? .sectionKeyFacts : .projectObject
+                    }
                         .accessibilityIdentifier("editProjectButton")
                 }
             }
@@ -1020,9 +998,7 @@ struct BauakteDetailView: View {
                     Text("Bemerkungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
-                        Button("Bearbeiten") { action = .sectionRemarks }
-                            .font(Typo.subhead)
-                            .textCase(nil)
+                        SectionEditButton(label: "Bemerkungen bearbeiten") { action = .sectionRemarks }
                             .accessibilityIdentifier("editRemarksButton")
                     }
                 }

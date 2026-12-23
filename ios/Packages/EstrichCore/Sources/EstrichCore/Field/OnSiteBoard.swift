@@ -218,20 +218,6 @@ public enum OnSiteBoard {
         }
     }
 
-    /// Zeilen der Karte: Wasser und Strom stehen nebeneinander, alles andere über die ganze Breite.
-    public static func conditionRows(_ points: [ConditionPoint]) -> [[ConditionPoint]] {
-        let pair = [SiteCondition.Key.water.rawValue, SiteCondition.Key.power.rawValue]
-        var rows: [[ConditionPoint]] = []
-        for point in points {
-            if point.id == pair[1], let last = rows.last, last.count == 1, last[0].id == pair[0] {
-                rows[rows.count - 1].append(point)
-            } else {
-                rows.append([point])
-            }
-        }
-        return rows
-    }
-
     // MARK: Zusätzlich erfasst
 
     public enum CapturedKind: String, Sendable {

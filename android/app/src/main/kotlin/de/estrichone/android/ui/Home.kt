@@ -478,7 +478,7 @@ fun TodayJobCard(
             job.bauakteAddress?.let { Secondary(it, Modifier.padding(top = 4.dp)) }
         }
         HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 4.dp, end = 8.dp), color = tones.separator)
-        JobLine(Icons.Filled.Handyman, job.activity, bold = true, detail = facts.joinToString(", ") { it.second }.ifEmpty { null })
+        JobLine(Icons.Filled.Handyman, job.activity, bold = true, detail = facts.joinToString(", ") { it.value }.ifEmpty { null })
         // Tagesbesetzung: wer heute mit im Einsatz ist; Kolonne bzw. Fahrzeugteam als Nebeninfo.
         if (me != null || job.people.isNotEmpty()) {
             JobLine(Icons.Filled.Groups, if (me != null) TodayStaffing.colleaguesText(job.people, me) else de.estrichone.core.PersonName.list(job.people.map { it.name }),

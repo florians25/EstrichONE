@@ -276,12 +276,14 @@ struct BauakteOnSiteView: View {
             ConditionPointsBlock(points: siteNotePoints, title: "Hinweise und Zugang")
                 .accessibilityIdentifier("onSiteSiteNotes")
         case .conditions:
-            // Ruhige Karte: je Zeile die Bezeichnung klein über dem Wert (in der schmalen Spalte gut lesbar), Fotos zum Mischplatz darunter.
+            // Ruhige Karte: Zeilen wie bei den Kenndaten, Fotos zum Mischplatz darunter.
             Card(spacing: Space.s) {
                 blockTitle("Baustellenbedingungen", symbol: "list.bullet.rectangle")
-                ForEach(Array(OnSiteBoard.conditionRows(conditionPoints).enumerated()), id: \.element.first?.id) { index, row in
+                ForEach(Array(conditionPoints.enumerated()), id: \.element.id) { index, point in
                     if index > 0 { Divider() }
-                    SiteConditionRow(points: row, stacked: true)
+                    FactLine(point: point)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("conditionPoint-\(point.id)")
                 }
                 if !mixingPhotos.isEmpty {
                     HStack(spacing: Space.s) {
@@ -331,38 +333,13 @@ struct BauakteOnSiteView: View {
                 }
             }
         case .keyFacts:
-            // Kenndaten kompakt zweispaltig (Bezeichnung, Wert).
+            // Kenndaten in denselben Zeilen wie die Baustellenbedingungen.
             Card(spacing: Space.s) {
                 blockTitle("Kenndaten", symbol: "square.stack.3d.up")
                 if shownFacts.isEmpty, let facts = bauakte.project.keyFactsText {
                     Text(facts).font(Typo.subhead).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
                 }
-                if typeSize.isAccessibilitySize {
-                    ForEach(shownFacts) { item in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                            Text(item.value).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                } else if !shownFacts.isEmpty {
-                    // Bezeichnung links, Wert rechts groß in ruhigen Zeilen.
-                    Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-                        ForEach(shownFacts) { item in
-                            GridRow {
-                                Text(item.label)
-                                    .font(Typo.subhead)
-                                    .foregroundStyle(Theme.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(item.value)
-                                    .font(Typo.headline)
-                                    .foregroundStyle(Theme.textPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                }
+                ForEach(shownFacts) { FactLine(item: $0) }
                 // Wer hat die Bauakte wann angelegt und zuletzt geändert (klein, unter den Kenndaten).
                 BauakteStampText(bauakte: bauakte)
                     .padding(.top, Space.xs)

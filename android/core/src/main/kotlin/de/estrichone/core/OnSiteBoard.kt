@@ -160,16 +160,6 @@ object OnSiteBoard {
             .map { ConditionPoint(it.key, it.label, it.value, it.value == SiteConditionLines.NOT_RECORDED, it.status, it.note, it.available) }
     }
 
-    /** Zeilen der Karte: Wasser und Strom stehen nebeneinander, alles andere über die ganze Breite. */
-    fun conditionRows(points: List<ConditionPoint>): List<List<ConditionPoint>> {
-        val rows = mutableListOf<List<ConditionPoint>>()
-        points.forEach { point ->
-            if (point.id == "power" && rows.lastOrNull()?.singleOrNull()?.id == "water") rows[rows.lastIndex] = rows.last() + point
-            else rows += listOf(point)
-        }
-        return rows
-    }
-
     enum class CapturedKind { Photo, Video, Document, Note, Diary }
 
     data class Captured(val id: String, val kind: CapturedKind, val title: String, val at: Instant)

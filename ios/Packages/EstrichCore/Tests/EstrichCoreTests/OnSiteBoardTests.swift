@@ -92,8 +92,8 @@ struct OnSiteBoardTests {
         #expect(OnSiteBoard.conditionPoints(lines: []).isEmpty)
     }
 
-    @Test("Baustellenbedingungen: Kernaussage und Zusatz getrennt, Wasser und Strom in einer Zeile")
-    func conditionRows() {
+    @Test("Baustellenbedingungen: Kernaussage und Zusatz getrennt")
+    func conditionParts() {
         var project = BauakteProject()
         project.buildingAccess = "Über den Hof"
         project.semiTrailerAccess = true
@@ -102,14 +102,13 @@ struct OnSiteBoardTests {
         project.waterOnSiteLocation = "Unter dem Carport"
         project.powerOnSite = false
         project.residualSand = "bigPack"
-        let rows = OnSiteBoard.conditionRows(OnSiteBoard.conditionPoints(lines: SiteConditions.lines(project)))
-        #expect(rows.map { $0.map(\.id) } == [["buildingAccess"], ["delivery"], ["water", "power"], ["residualSand"]])
-        #expect(rows[0][0].status == nil && rows[0][0].text == "Über den Hof")
-        #expect(rows[1][0].status == "Sattelzug möglich" && rows[1][0].note == "Kein 40-Tonner")
-        #expect(rows[2].map(\.status) == ["Ja", "Nein"])
-        #expect(rows[2].map(\.note) == ["Unter dem Carport", nil])
-        #expect(rows[2].map(\.available) == [true, false])
-        #expect(OnSiteBoard.conditionRows([]).isEmpty)
+        let rows = OnSiteBoard.conditionPoints(lines: SiteConditions.lines(project))
+        #expect(rows.map(\.id) == ["buildingAccess", "delivery", "water", "power", "residualSand"])
+        #expect(rows[0].status == nil && rows[0].text == "Über den Hof")
+        #expect(rows[1].status == "Sattelzug möglich" && rows[1].note == "Kein 40-Tonner")
+        #expect(rows[2...3].map(\.status) == ["Ja", "Nein"])
+        #expect(rows[2...3].map(\.note) == ["Unter dem Carport", nil])
+        #expect(rows[2...3].map(\.available) == [true, false])
     }
 
     @Test("Fotos und Videos: neueste zuerst über alle Tage; Zusätzlich erfasst nur heute und ohne Fotos und Videos")

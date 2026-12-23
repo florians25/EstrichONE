@@ -353,7 +353,6 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                        diary: List<de.estrichone.core.DiaryEntry>, split: Boolean) {
     val context = LocalContext.current
     val facts = remember(b) { session.keyFacts(b) }
-    val largeText = LocalDensity.current.fontScale >= 1.5f
     val dispo = jobs.mapNotNull { it.notes?.trim()?.ifBlank { null } }.distinct()
     val openTasks = remember(diary) { DiaryJournal.latestOpenTasks(diary) }
     val lists = remember(b.id) { session.service.valueLists() }
@@ -389,11 +388,11 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                 }
                 OnSiteBoard.InfoBlock.SiteNotes -> ConditionPointsBlock(siteNotes, Modifier.padding(bottom = Space.m).testTag("onSiteSiteNotes"),
                     title = de.estrichone.core.FreeText.SITE_NOTES_LABEL)
-                // Kompakte Karte wie am Telefon: Symbol links, in der schmalen Spalte alles untereinander.
+                // Gleiche Zeilen wie am Telefon.
                 OnSiteBoard.InfoBlock.Conditions -> Box(Modifier.testTag("onSiteConditions")) {
                     InfoCard {
                         BlockTitle("Baustellenbedingungen", Icons.Outlined.Info)
-                        OnSiteBoard.conditionRows(conditions).forEach { SiteConditionRow(it, stacked = true) }
+                        conditions.forEach { SiteConditionLine(it) }
                     }
                 }
                 OnSiteBoard.InfoBlock.Remarks -> remarks?.let { text ->
@@ -415,24 +414,11 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                     pinned.forEach { HintPoints("Angeheftete Notiz", it, Icons.Outlined.PushPin) }
                     dispo.forEach { HintPoints("Hinweis der Disposition für heute", it, Icons.Outlined.ChatBubbleOutline) }
                 }
-                // Kenndaten kompakt zweispaltig (Bezeichnung, Wert); bei großer Schrift untereinander.
+                // Kenndaten in denselben Zeilen wie die Baustellenbedingungen.
                 OnSiteBoard.InfoBlock.KeyFacts -> Box(Modifier.testTag("onSiteKeyFacts")) {
                     InfoCard {
                         BlockTitle("Kenndaten", Icons.Outlined.Layers)
-                        facts.forEach { (label, value) ->
-                            if (largeText) {
-                                Column(Modifier.semantics(mergeDescendants = true) {}) {
-                                    Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-                                    Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                }
-                            } else {
-                                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
-                                    Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.38f))
-                                    Spacer(Modifier.width(Space.m))
-                                    Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.62f))
-                                }
-                            }
-                        }
+                        facts.forEach { FactLine(it.label, it.value, valueIcon(it.key)) }
                         // Wer hat die Bauakte wann angelegt und zuletzt geändert (klein, unter den Kenndaten).
                         BauakteStamp(b, Modifier.padding(top = Space.xs))
                     }

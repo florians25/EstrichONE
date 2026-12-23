@@ -856,9 +856,8 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
 }
 
 /**
- * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als kompakte Karte: Symbol
- * links, Bezeichnung klein über dem Wert, Wasser und Strom nebeneinander; „Nicht erfasst“ zurückhaltend
- * ([de.estrichone.core.OnSiteBoard.conditionRows]). Gleich wie `SiteConditionRow` auf iOS.
+ * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als kompakte Karte, je Angabe eine
+ * Zeile ([SiteConditionLine]); „Nicht erfasst“ zurückhaltend.
  */
 @Composable
 internal fun SiteConditionRows(
@@ -878,9 +877,9 @@ internal fun SiteConditionRows(
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
             }
         }
-        de.estrichone.core.OnSiteBoard.conditionRows(points).forEachIndexed { index, row ->
+        points.forEachIndexed { index, point ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 46.dp), color = tones.separator)
-            SiteConditionRow(row, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            SiteConditionLine(point, Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp))
         }
         if (showsFooter) {
             if (points.isNotEmpty()) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
@@ -889,44 +888,80 @@ internal fun SiteConditionRows(
     }
 }
 
-/** Eine Zeile der Baustellenbedingungen; Wasser und Strom nebeneinander, bei sehr großer Schrift und in schmalen Spalten ([stacked]) untereinander. */
+/** Eine Angabe der Baustellenbedingungen, gleiche Zeile wie bei den Wichtigsten Angaben ([FactLine]). */
 @Composable
-internal fun SiteConditionRow(points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>, modifier: Modifier = Modifier, stacked: Boolean = false) {
-    if (stacked || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { points.forEach { SiteConditionCell(it, Modifier.fillMaxWidth()) } }
-    } else {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { points.forEach { SiteConditionCell(it, Modifier.weight(1f)) } }
-    }
+internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier) {
+    FactLine(point.label ?: "Hinweis", point.status ?: point.text, valueIcon(point.id), modifier.testTag("conditionPoint-${point.id}"),
+        note = point.note, missing = point.missing, available = point.available)
 }
 
-/** Symbol links, Bezeichnung klein über dem Wert, Zusatz darunter. „Ja“ mit grünem Haken, „Nein“ mit Kreuz in Warnfarbe. */
+/**
+ * Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten), wie in den Geräteeinstellungen: Symbol, Bezeichnung
+ * links, Wert rechts in derselben Zeile. Passt beides nicht nebeneinander, steht der Wert über die ganze Breite darunter; so entstehen
+ * keine schmalen Spalten mit abgerissenen Wörtern. Der Zusatz (Ort, Hinweis) steht immer darunter. Gleich wie `FactLine` auf iOS.
+ */
 @Composable
-private fun SiteConditionCell(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier) {
+internal fun FactLine(
+    label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier,
+    note: String? = null, missing: Boolean = false, available: Boolean? = null, trailing: (@Composable () -> Unit)? = null,
+) {
     val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
     fun linked(text: String) = androidx.compose.ui.text.buildAnnotatedString {
         de.estrichone.core.FreeText.segments(text).forEach { part ->
             val target = part.target
-            if (target == null || point.missing) append(part.text)
+            if (target == null || missing) append(part.text)
             else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }
         }
     }
-    Row(modifier.semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}")) {
-        Icon(valueIcon(point.id), null, tint = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 1.dp).size(20.dp))
+    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = if (missing) tones.textTertiary else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.align(Alignment.Top).size(20.dp))
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                point.available?.let { available ->
-                    Icon(if (available) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null,
-                        tint = if (available) tones.success else tones.warning, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SideBySideOrStacked {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    available?.let {
+                        Icon(if (it) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null,
+                            tint = if (it) tones.success else tones.warning, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    // Kurze Werte betont, längere Texte in normaler Stärke (ruhiger zu lesen).
+                    Text(linked(value), style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (missing || value.length > 32) FontWeight.Normal else FontWeight.SemiBold,
+                        color = if (missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
                 }
-                Text(linked(point.status ?: point.text), style = MaterialTheme.typography.bodyMedium,
-                    color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
             }
-            point.note?.let { Text(linked(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+            note?.let { Text(linked(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+        }
+        trailing?.invoke()
+    }
+}
+
+/** Zwei Inhalte in einer Zeile (links und rechts), wenn beide einzeilig hineinpassen, sonst linksbündig untereinander. */
+@Composable
+private fun SideBySideOrStacked(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = 16.dp.roundToPx()
+        val width = constraints.maxWidth
+        val (first, second) = measurables
+        val firstWidth = first.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)
+        val secondWidth = second.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)
+        val loose = androidx.compose.ui.unit.Constraints(maxWidth = width)
+        val a = first.measure(loose)
+        val b = second.measure(loose)
+        if (firstWidth + secondWidth + gap <= width) {
+            layout(width, maxOf(a.height, b.height)) {
+                a.placeRelative(0, 0)
+                b.placeRelative(width - b.width, 0)
+            }
+        } else {
+            val space = 2.dp.roundToPx()
+            layout(width, a.height + space + b.height) {
+                a.placeRelative(0, 0)
+                b.placeRelative(0, a.height + space)
+            }
         }
     }
 }

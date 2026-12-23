@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CloudOff
@@ -138,15 +139,17 @@ fun CardSlot(index: Int, count: Int, divider: Dp = 16.dp, content: @Composable C
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = Space.xl, bottom = Space.s, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = SectionTitle, modifier = Modifier.weight(1f).semantics { this.contentDescription = title })
-        if (action != null && onAction != null) {
+        if (action == "Bearbeiten" && onAction != null) {
+            // Stift rechts, nur mit Recht zum Bearbeiten.
+            androidx.compose.material3.IconButton(onClick = onAction) {
+                Icon(Icons.Outlined.Edit, "$title bearbeiten", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            }
+        } else if (action != null && onAction != null) {
             // Mindestens 48 dp hoch: auch mit Handschuhen gut zu treffen.
             Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(action, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                // Pfeil nur, wenn eine andere Ansicht aufgeht; „Bearbeiten“ öffnet ein Blatt.
-                if (action != "Bearbeiten") {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             }
         }
     }

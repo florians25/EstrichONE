@@ -794,8 +794,8 @@ private fun KeyData(session: Session, b: Bauakte) {
         val details = schema?.fields.orEmpty().filter { it.showIf == field.key && schema?.isShown(it, b.project) == true }.mapNotNull { value(it) }
         return (listOfNotNull(value(field)) + details).joinToString(", ").ifEmpty { null }
     }
-    val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to withDetails(it) }
-        else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
+    // Ohne Schema gibt es keine Felder und damit keine Angaben.
+    val facts: List<Pair<de.estrichone.core.FormField, String?>> = keyFields.map { it to withDetails(it) }
     // Wunschtermin steht im Kopf, Baustellenbedingungen im eigenen Abschnitt.
     val rest = all.filter { it.first !in keyKeys && it.first !in de.estrichone.core.FormSchema.SITE_CONDITION_KEYS && it.first != "desiredDate" }
     val roomsText = if (rooms.isEmpty()) null else {
@@ -812,16 +812,14 @@ private fun KeyData(session: Session, b: Bauakte) {
         if (facts.isEmpty() && rest.isEmpty() && roomsText == null) {
             RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id)) })
         }
-        facts.forEachIndexed { index, (label, value) ->
-            if (index > 0) RowDivider(16.dp)
-            // Antippen ändert genau diese Angabe (wie auf iOS); alles andere über „Bearbeiten“ Schritt für Schritt.
-            val field = if (schema != null && !viewOnlyFacts) keyFields.getOrNull(index) else null
-            // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander); „Bearbeiten“ steht in der Überschrift.
-            KeyFactRow(label, value, onClick = field?.let { { quickField = it } })
+        facts.forEachIndexed { index, (field, value) ->
+            if (index > 0) RowDivider(46.dp)
+            // Antippen ändert genau diese Angabe (wie auf iOS); der Stift in der Überschrift alle zusammen.
+            KeyFactRow(field.key, field.label, value, onClick = if (viewOnlyFacts) null else ({ quickField = field }))
         }
         roomsText?.let {
-            if (facts.isNotEmpty()) RowDivider(16.dp)
-            KeyFactRow("Räume", it, onClick = { nav.push(Route.Area(b.id, AreaKind.Rooms)) }, opens = true)
+            if (facts.isNotEmpty()) RowDivider(46.dp)
+            KeyFactRow("rooms", "Räume", it, onClick = { nav.push(Route.Area(b.id, AreaKind.Rooms)) }, opens = true)
         }
         if (schema != null && rest.isNotEmpty()) {
             RowDivider(16.dp)
@@ -857,35 +855,14 @@ internal fun BauakteStamp(b: Bauakte, modifier: Modifier = Modifier) {
     }
 }
 
-/** Kennwert kompakt: Bezeichnung links, Wert rechts groß; bei sehr großer Schrift untereinander. */
+/** Wichtigste Angabe als antippbare Zeile ([FactLine]). */
 @Composable
-private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, opens: Boolean = false) {
-    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+private fun KeyFactRow(key: String, label: String, value: String?, onClick: (() -> Unit)?, opens: Boolean = false) {
     val shown = value?.takeIf { it.isNotBlank() }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    FactLine(label, shown ?: "Keine Angabe", valueIcon(key), Modifier
         .then(if (onClick != null) Modifier.clickable(onClickLabel = if (opens) "$label öffnen" else "$label ändern", onClick = onClick) else Modifier)
-        .padding(horizontal = 16.dp, vertical = 8.dp)
-        .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        val valueText: @Composable (Modifier) -> Unit = { modifier ->
-            // Lange Wörter nach deutscher Silbentrennung umbrechen („Warmwasser-Fußbodenheizung“).
-            Text(shown ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium.copy(
-                    hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
-                    localeList = androidx.compose.ui.text.intl.LocaleList("de")),
-                fontWeight = if (shown != null) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (shown != null) MaterialTheme.colorScheme.onSurface else tones.textTertiary, modifier = modifier)
-        }
-        if (large) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-                valueText(Modifier)
-            }
-        } else {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.fillMaxWidth(0.38f))
-            Spacer(Modifier.width(12.dp))
-            valueText(Modifier.weight(1f))
-        }
-        if (opens) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
-    }
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), missing = shown == null,
+        trailing = if (!opens) null else ({ Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp)) }))
 }
 
 /**
@@ -1131,13 +1108,15 @@ private fun History(session: Session, b: Bauakte) {
     }
 }
 
+data class KeyFact(val key: String, val label: String, val value: String)
+
 /** Kennwerte für die Einsatzkarte auf Heute: Estrichart, Dicke, Fläche laut Basisdaten. */
-fun Session.keyFacts(b: Bauakte): List<Pair<String, String>> {
+fun Session.keyFacts(b: Bauakte): List<KeyFact> {
     val schema = service.schema("bauakte") ?: return emptyList()
     val lists = service.valueLists()
-    return keyDataFirst(schema.groups.flatMap { it.fields }.filter { it.type != "textarea" }.mapNotNull { field ->
-        field.display(b.project[field.path.removePrefix("project.")], lists)?.let { field.label to it }
-    }).filter { keyDataRank(it.first) <= 2 }
+    return schema.groups.flatMap { it.fields }.filter { it.type != "textarea" }.mapNotNull { field ->
+        field.display(b.project[field.path.removePrefix("project.")], lists)?.let { KeyFact(field.key, field.label, it) }
+    }.sortedBy { keyDataRank(it.label) }.filter { keyDataRank(it.label) <= 2 }
 }
 
 @Composable
