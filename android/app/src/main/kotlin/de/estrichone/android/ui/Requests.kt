@@ -538,7 +538,7 @@ private fun QuickTile(item: ShoppingSuggestion, present: ShoppingLine?, modifier
         }.testTag("shoppingQuick")) {
         // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
         Column(Modifier.heightIn(min = 88.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.tileName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(present?.quantityText ?: "je ${item.unit}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabular), maxLines = 1,
                     color = if (present != null) tones.success else tones.textSecondary, fontWeight = if (present != null) FontWeight.Bold else null,

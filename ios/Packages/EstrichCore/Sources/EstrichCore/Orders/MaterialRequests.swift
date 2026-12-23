@@ -694,6 +694,11 @@ public struct ShoppingSuggestion: Codable, Equatable, Identifiable, Sendable {
 
     public var isFrequent: Bool { (frequentCount ?? 0) > 0 }
 
+    /// Bezeichnung für Kacheln: Zahl und Einheit („10 mm“) bleiben beim Umbruch zusammen.
+    public var tileName: String {
+        name.replacingOccurrences(of: #"(\d) (?=(mm|cm|m|kg|g|l|t)(?![\p{L}\d]))"#, with: "$1\u{00A0}", options: .regularExpression)
+    }
+
     public init(name: String, unit: String = ShoppingUnits.defaultUnit, articleNumber: String? = nil, catalogItemId: UUID? = nil, materialId: UUID? = nil,
                 supplierName: String? = nil, recent: Bool = false, frequentCount: Int? = nil) {
         self.frequentCount = frequentCount

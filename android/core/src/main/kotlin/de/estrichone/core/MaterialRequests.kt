@@ -482,6 +482,9 @@ data class ShoppingSuggestion(
 ) {
     val isFrequent: Boolean get() = (frequentCount ?: 0) > 0
 
+    /** Bezeichnung für Kacheln: Zahl und Einheit („10 mm“) bleiben beim Umbruch zusammen. */
+    val tileName: String get() = name.replace(Regex("(\\d) (?=(mm|cm|m|kg|g|l|t)(?![\\p{L}\\d]))"), "$1\u00A0")
+
     /** Ohne Artikel (frei getippt). */
     val isFree: Boolean get() = catalogItemId == null && materialId == null
 

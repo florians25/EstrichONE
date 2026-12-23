@@ -407,4 +407,11 @@ struct MaterialRequestTests {
         #expect(found.first?.name == "Randstreifen")
         #expect(ShoppingSuggestions.remember(frequent[0], in: []).first?.isFrequent == false)
     }
+
+    @Test("Kacheln: Zahl und Einheit bleiben beim Umbruch zusammen")
+    func tileName() {
+        #expect(ShoppingSuggestion(name: "Randdämmstreifen 10 mm").tileName == "Randdämmstreifen 10\u{00A0}mm")
+        #expect(ShoppingSuggestion(name: "PE-Folie 0,2 mm, 50 m²").tileName == "PE-Folie 0,2\u{00A0}mm, 50\u{00A0}m²")
+        #expect(ShoppingSuggestion(name: "Profil 3 mal").tileName == "Profil 3 mal")
+    }
 }

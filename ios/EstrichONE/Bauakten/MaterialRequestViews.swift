@@ -289,7 +289,7 @@ struct MaterialRequestScreen: View {
         } label: {
             // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
+                Text(item.tileName)
                     .font(Typo.subheadStrong)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)

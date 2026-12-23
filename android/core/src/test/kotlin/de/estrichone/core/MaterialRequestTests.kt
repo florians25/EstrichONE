@@ -318,4 +318,11 @@ class MaterialRequestTests {
         assertTrue(basket.lines.size == 4 && basket.lines.all { it.draft && it.deliveryMode == MaterialDeliveryMode.Pickup && it.neededBy == "2026-12-07" })
         assertTrue(basket.withNeededBy(null).lines.all { it.neededBy == null })
     }
+
+    @Test
+    fun tileNameKeepsNumberAndUnitTogether() {
+        assertEquals("Randdämmstreifen 10\u00A0mm", ShoppingSuggestion(name = "Randdämmstreifen 10 mm").tileName)
+        assertEquals("PE-Folie 0,2\u00A0mm, 50\u00A0m²", ShoppingSuggestion(name = "PE-Folie 0,2 mm, 50 m²").tileName)
+        assertEquals("Profil 3 mal", ShoppingSuggestion(name = "Profil 3 mal").tileName)
+    }
 }
