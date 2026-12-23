@@ -30,7 +30,7 @@ test('Nicht zugeteilte Bauakte: alle sehen sie, nur ansehen; eintragen schaltet 
   await page.getByRole('option', { name: 'Meine Baustellen' }).click();
   await expect(page).toHaveURL(/meine=1/);
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
-  await page.getByRole('option', { name: 'Alle Bauakten' }).click();
+  await page.getByRole('option', { name: 'Alle Baustellen' }).click();
   await page.getByRole('link', { name: title }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 

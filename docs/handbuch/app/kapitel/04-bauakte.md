@@ -628,7 +628,7 @@ Lieferant, Preise und Lager sehen Sie hier nicht; das entscheidet das Büro.
 1. **Material antippen.** Unter **Was wird gebraucht?** stehen bis zu acht Kacheln: häufig auf dieser Baustelle
    angeforderte, zuletzt verwendete und weitere Artikel. Ein Tipp legt das Material auf **Ihre Liste**, jeder weitere
    erhöht die Menge um 1. Die Kachel zeigt dann die Menge mit grünem Haken.
-2. **Anderes Material suchen**: Feld **Material suchen oder eingeben**. Die App sucht in Bezeichnung, Artikelnummer und
+2. **Anderes Material**: Feld **Material suchen oder eingeben**. Die App sucht in Bezeichnung, Artikelnummer und
    Lieferant; was Sie tippen, lässt sich auch als freie Position übernehmen (in Anführungszeichen). Die Suche bleibt für
    die nächste Position offen.
 3. **Letzte Anforderung übernehmen** (solange Ihre Liste leer ist) füllt die Liste mit allen Positionen vom letzten Mal.

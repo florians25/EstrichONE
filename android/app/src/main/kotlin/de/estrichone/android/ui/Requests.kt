@@ -532,18 +532,20 @@ private fun QuickMaterial(list: ShoppingList, lines: List<ShoppingLine>, floor: 
 @Composable
 private fun QuickTile(item: ShoppingSuggestion, present: ShoppingLine?, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = tones.card, border = BorderStroke(1.dp, if (present != null) tones.success else tones.separator),
-        modifier = modifier.heightIn(min = 68.dp).semantics {
+        modifier = modifier.heightIn(min = 88.dp).semantics {
             contentDescription = "${item.name} hinzufügen"
             if (present != null) stateDescription = "auf der Liste, ${present.quantityText}"
         }.testTag("shoppingQuick")) {
-        Row(Modifier.heightIn(min = 68.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
+        Column(Modifier.heightIn(min = 88.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(present?.quantityText ?: "je ${item.unit}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabular), maxLines = 1,
-                    color = if (present != null) tones.success else tones.textSecondary, fontWeight = if (present != null) FontWeight.Bold else null)
+                    color = if (present != null) tones.success else tones.textSecondary, fontWeight = if (present != null) FontWeight.Bold else null,
+                    modifier = Modifier.weight(1f))
+                Icon(if (present != null) Icons.Filled.CheckCircle else Icons.Filled.AddCircle, null, Modifier.size(24.dp),
+                    tint = if (present != null) tones.success else MaterialTheme.colorScheme.primary)
             }
-            Icon(if (present != null) Icons.Filled.CheckCircle else Icons.Filled.AddCircle, null, Modifier.padding(start = 8.dp).size(24.dp),
-                tint = if (present != null) tones.success else MaterialTheme.colorScheme.primary)
         }
     }
 }

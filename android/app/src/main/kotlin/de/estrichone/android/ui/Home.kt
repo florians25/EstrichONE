@@ -338,12 +338,23 @@ fun HomeScreen() {
             // Weiteres zum Tag steht unten: Disposition und, für Planung und Bauleitung, alle Einsätze mit Tagesbesetzung.
             if (planner && !simple) {
                 item(key = "day-label") { SectionHeader("Weiteres zum Tag") }
-                item(key = "dispatch") { DispatchTodayRow(status.outcome) }
-                item(key = "staffing") { StaffingToday(status.outcome) }
+                item(key = "dispatch") { Minor { DispatchTodayRow(status.outcome) } }
+                item(key = "staffing") { Minor { StaffingToday(status.outcome) } }
             }
             if (simple) item(key = "simple-start") { SimpleStart(withoutJob = day.focus == null) }
         }
         }
+    }
+}
+
+/** Nebensächliches etwas kleiner; ab 130 % Schriftgröße unverändert. */
+@Composable
+private fun Minor(content: @Composable () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scale = if (density.fontScale >= 1.3f) density.fontScale else density.fontScale * 0.88f
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, scale)) {
+        androidx.compose.foundation.layout.Column { content() }
     }
 }
 

@@ -247,12 +247,17 @@ struct MaterialRequestScreen: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.xs, trailing: 0))
                 .listRowSeparator(.hidden)
+            } else {
+                Button { searching = true } label: {
+                    Label("Material suchen oder eingeben", systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
+                }
+                .accessibilityIdentifier("shoppingEmptyAdd")
             }
-            Button { searching = true } label: {
-                Label(items.isEmpty ? "Material suchen oder eingeben" : "Anderes Material suchen", systemImage: "magnifyingglass")
-                    .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
-            }
-            .accessibilityIdentifier("shoppingEmptyAdd")
+        } header: {
+            Text("Was wird gebraucht?")
+        }
+        Section {
             if !last.isEmpty {
                 Button { Task { await repeatLast(last) } } label: {
                     Label(last.count == 1 ? "Letzte Anforderung übernehmen (1 Position)" : "Letzte Anforderung übernehmen (\(last.count) Positionen)",
@@ -269,10 +274,8 @@ struct MaterialRequestScreen: View {
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("shoppingFloor")
-        } header: {
-            Text("Was wird gebraucht?")
         } footer: {
-            Text("Antippen legt das Material auf Ihre Liste. Das Geschoss gilt für neue Positionen.")
+            Text("Das Geschoss gilt für neue Positionen.")
         }
     }
 
@@ -284,27 +287,30 @@ struct MaterialRequestScreen: View {
         return Button {
             Task { await add(item) }
         } label: {
-            HStack(spacing: Space.s) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name)
-                        .font(Typo.subheadStrong)
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+            // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                HStack(spacing: Space.s) {
                     Text(present?.quantityText ?? "je \(item.unit)")
                         .font(present == nil ? Typo.meta : Typo.meta.bold())
                         .foregroundStyle(present == nil ? Theme.textSecondary : Theme.success)
                         .contentTransition(.numericText())
+                    Spacer(minLength: 0)
+                    Image(systemName: present == nil ? "plus.circle.fill" : "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(present == nil ? Theme.accent : Theme.success)
+                        .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: present == nil ? "plus.circle.fill" : "checkmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(present == nil ? Theme.accent : Theme.success)
-                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .leading)
             .background(Theme.surface, in: shape)
             .overlay(shape.strokeBorder(present == nil ? Theme.separator : Theme.success, lineWidth: 1))
             .contentShape(shape)

@@ -301,8 +301,14 @@ struct HomeView: View {
             planningSection
             if modules.isOn(AppModules.planning), canPlan { staffingSection }
         }
-        .font(.subheadline)
-        .environment(\.defaultMinListRowHeight, 38)
+        .dynamicTypeSize(minorTypeSize)
+    }
+
+    /// Zwei Stufen kleiner als am Gerät eingestellt; bei großer Bedienungshilfen-Schrift unverändert.
+    private var minorTypeSize: DynamicTypeSize {
+        let all = DynamicTypeSize.allCases
+        guard !typeSize.isAccessibilitySize, let index = all.firstIndex(of: typeSize) else { return typeSize }
+        return all[max(index - 2, 0)]
     }
 
     // MARK: Einfache Ansicht

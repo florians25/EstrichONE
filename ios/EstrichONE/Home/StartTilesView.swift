@@ -46,7 +46,8 @@ private struct StartTileLabel: View {
             HStack(spacing: Space.s) {
                 icon(.title3, size: smallCircle)
                 Text(tile.title)
-                    .font(Typo.bodyStrong)
+                    // Eine Größe, in der auch „Meine Einsätze“ ungekürzt passt, damit alle Kacheln gleich aussehen.
+                    .font(Typo.subheadStrong)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

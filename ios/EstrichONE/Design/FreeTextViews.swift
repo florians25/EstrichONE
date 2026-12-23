@@ -192,6 +192,8 @@ struct FactLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .tint(Theme.accent)
         }
+        // Mehrzeilige Angaben mit Luft zur Trennlinie; einzeilige bestimmt die Mindesthöhe der Zeile.
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
