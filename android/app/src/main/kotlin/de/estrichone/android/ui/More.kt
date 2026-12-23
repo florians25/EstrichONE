@@ -55,7 +55,6 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.SupportAgent
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -224,11 +223,6 @@ fun MoreScreen() {
             item { GroupLabel("Einstellungen") }
             item {
                 SectionCard {
-                    val simple = session.user.id in model.simpleView.collectAsState().value
-                    RowItem("Einfache Ansicht", icon = Icons.Outlined.TouchApp, subtitle = "Auf Heute nur das Wichtigste mit klaren Knöpfen",
-                        onClick = { model.setSimpleView(session.user.id, !simple) },
-                        trailing = { Switch(simple, { model.setSimpleView(session.user.id, it) }, Modifier.testTag("simpleViewSwitch")) })
-                    RowDivider()
                     RowItem("Sicherheit und Sperre", icon = Icons.Filled.Lock, showChevron = true, onClick = { nav.push(Route.Security) })
                     RowDivider()
                     RowItem("Mitteilungen", icon = Icons.Filled.Notifications, showChevron = true, onClick = { nav.push(Route.NotificationSettings) })

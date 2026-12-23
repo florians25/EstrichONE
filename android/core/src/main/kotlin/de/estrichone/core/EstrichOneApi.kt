@@ -217,8 +217,6 @@ class EstrichOneApi(
 
     suspend fun myPlanning(from: String, to: String): PlanningRange = send("GET", "planning/mine", null, query = mapOf("from" to from, "to" to to))
 
-    suspend fun company(): CompanyContact = send("GET", "company", null)
-
     suspend fun directory(): List<DirectoryUser> =
         send<List<DirectoryUser>>("GET", "directory/users", null).also { list -> PersonName.register(list.map { it.displayName }) }
 

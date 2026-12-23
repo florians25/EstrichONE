@@ -34,7 +34,6 @@ struct HomeView: View {
     /// „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf eine Baustelle planen.
     @State private var quickStaffing = false
     /// „Vorlesen“ in der Einfachen Ansicht; endet beim Verlassen der Seite, nicht beim Blättern.
-    @State private var reader = ReadAloud()
     /// Tagesplan für „Disposition heute“ (nur Planer).
     @State private var todayPlan: DayPlan?
     @State private var todayPlanLoaded = false
@@ -256,17 +255,15 @@ struct HomeView: View {
             }
             .listStyle(.insetGrouped)
             .task(id: loaded) {
-                // Screenshot-Modus: „…-unten“ zeigt den unteren Teil, „heute-einfach-mitte“ die Knöpfe für die Arbeit.
+                // Screenshot-Modus: „…-unten“ zeigt den unteren Teil.
                 guard loaded, let shotScene else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 switch shotScene {
-                case "heute-unten", "heute-einfach-unten": proxy.scrollTo("bottom", anchor: .bottom)
-                case "heute-einfach-mitte": proxy.scrollTo("simple-work", anchor: .top)
+                case "heute-unten": proxy.scrollTo("bottom", anchor: .bottom)
                 default: break
                 }
             }
         }
-        .onDisappear { reader.stop() }
         .navigationTitle("Heute")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -293,11 +290,7 @@ struct HomeView: View {
     @ViewBuilder
     private var listContent: some View {
         headerSection
-        if simple {
-            simpleContent
-        } else {
-            fullContent
-        }
+        fullContent
         Color.clear.frame(height: 1)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -306,7 +299,6 @@ struct HomeView: View {
 
     @ViewBuilder
     private var fullContent: some View {
-        offerSection
         if modules.isOn(AppModules.planning) {
             jobsSection
             internalSection
@@ -330,78 +322,11 @@ struct HomeView: View {
         return all[max(index - 2, 0)]
     }
 
-    // MARK: Einfache Ansicht
-
-    /// Große Schrift und auf „Heute“ nur das Nötige (Mehr › Einfache Ansicht).
-    private var simple: Bool {
-        SimpleMode.shared.isOn(model.active?.user.id) || shotScene?.hasPrefix("heute-einfach") == true
-    }
-
-    @ViewBuilder
-    private var offerSection: some View {
-        let user = model.active?.user.id
-        if shotScene == nil, !model.isDemo, SimpleMode.shared.isUnanswered(user) {
-            Section {
-                SimpleViewOffer { SimpleMode.shared.set(true, for: user) } decline: { SimpleMode.shared.answer(user) }
-            }
-            .accessibilityIdentifier("simpleViewOffer")
-        }
-    }
-
-    /// Der laufende bzw. nächste Einsatz groß, weitere Einsätze als Zeilen, Hinweise nur bei Bedarf, dann Kacheln und Büro.
-    @ViewBuilder
-    private var simpleContent: some View {
-        let allowed = StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
-        let list = modules.isOn(AppModules.planning) ? jobs : []
-        let focus = focusJob(in: list)
-        if let focus {
-            Section("Meine Baustelle heute") {
-                SimpleJobRows(job: focus, canCapture: bauakten[focus.bauakteId] != nil, allowed: allowed,
-                              openTasks: DiaryJournal.clean(openTasks[focus.bauakteId]?.journal.openTasks), reader: reader) { perform($0, for: focus) }
-            }
-            if list.count > 1 {
-                Section("Weitere Einsätze heute") {
-                    ForEach(list.filter { $0.id != focus.id }) { jobRow($0) }
-                }
-            }
-            if modules.isOn(AppModules.planning) { internalSection }
-        } else if modules.isOn(AppModules.planning) {
-            jobsSection
-            internalSection
-        }
-        hintsSection
-        Section {
-            StartTilesGrid(tiles: allowed.filter { tile in
-                switch tile {
-                case .jobs, .bauakten, .chat, .calendar, .newSite: true
-                // Mit Einsatz stehen Foto, Tagesbericht und Material schon als große Knöpfe an der Baustelle.
-                case .photo, .diary, .material: focus == nil
-                case .customers: false
-                }
-            }, minimum: 130) { openTile($0) }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
-            if let url = ContactLink.phone(SimpleMode.shared.officePhone) {
-                BigButton(title: "Büro anrufen", symbol: "phone.fill") { openURL(url) }
-                    .accessibilityIdentifier("simpleOffice")
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
-            }
-            Button("Zur normalen Ansicht") { SimpleMode.shared.set(false, for: model.active?.user.id) }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("simpleViewLeave")
-        }
-        .listRowSeparator(.hidden)
-    }
-
     // MARK: Startkacheln
 
-    /// Große Kacheln für die Hauptbereiche (nur mit Modul und Recht); in der einfachen Ansicht stehen sie unter dem Einsatz.
+    /// Große Kacheln für die Hauptbereiche (nur mit Modul und Recht).
     private var startTiles: [StartTile] {
-        guard !simple else { return [] }
-        return StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
+        StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
     }
 
     @ViewBuilder
@@ -478,7 +403,7 @@ struct HomeView: View {
     private var headerSection: some View {
         Section {
             // Suche und große Kacheln ganz oben, direkt unter der Begrüßung.
-            if !simple { searchRow }
+            searchRow
             startRow
             statusRows
         } header: {
@@ -607,7 +532,7 @@ struct HomeView: View {
     /// Planer: Disposition des Tages als eine Zeile („3 Kolonnen, freigegeben“); Tippen öffnet die Tagesansicht.
     @ViewBuilder
     private var dispatchRow: some View {
-        if modules.isOn(AppModules.planning), canPlan, !simple {
+        if modules.isOn(AppModules.planning), canPlan {
             NavigationLink(value: HomeRoute.dispatch) {
                 HStack(spacing: Space.m) {
                     if !typeSize.isAccessibilitySize {
@@ -1076,10 +1001,6 @@ struct HomeView: View {
     private func loadOnline() async {
         guard let active = model.active else { return }
         weather = await active.client.weatherToday(bauakteId: focusJob(in: jobs)?.bauakteId) ?? weather
-        // Nummer für „Büro anrufen“ (Einfache Ansicht), auch später ohne Netz da.
-        if let company = try? await active.client.companyContact() {
-            SimpleMode.shared.updateOfficePhone(company.phone, remember: !model.isDemo)
-        }
         if active.sync?.chat?.isAvailable == true, let fresh = try? await active.client.chatConversationsWithData() {
             try? await active.sync?.store.setMeta(ChatListView.cacheKey, String(decoding: fresh.data, as: UTF8.self))
             applyChats(fresh.items)

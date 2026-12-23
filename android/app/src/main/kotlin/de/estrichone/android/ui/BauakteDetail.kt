@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.ui.text.withLink
 import de.estrichone.core.chatBauakteGroup
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
@@ -813,24 +814,23 @@ private fun KeyData(session: Session, b: Bauakte) {
             RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id)) })
         }
         facts.forEachIndexed { index, (field, value) ->
-            if (index > 0) RowDivider(46.dp)
+            if (index > 0) RowDivider(FACT_INSET)
             // Antippen ändert genau diese Angabe (wie auf iOS); der Stift in der Überschrift alle zusammen.
             KeyFactRow(field.key, field.label, value, onClick = if (viewOnlyFacts) null else ({ quickField = field }))
         }
         roomsText?.let {
-            if (facts.isNotEmpty()) RowDivider(46.dp)
+            if (facts.isNotEmpty()) RowDivider(FACT_INSET)
             KeyFactRow("rooms", "Räume", it, onClick = { nav.push(Route.Area(b.id, AreaKind.Rooms)) }, opens = true)
         }
         if (schema != null && rest.isNotEmpty()) {
-            RowDivider(16.dp)
-            RowItem("Alle Basisdaten (${rest.size})", titleColor = MaterialTheme.colorScheme.primary,
-                onClick = { expanded = !expanded }, trailing = {
-                    Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Zuklappen" else "Aufklappen",
-                        tint = MaterialTheme.colorScheme.primary)
-                })
+            RowDivider(FACT_INSET)
+            FactLine("Alle Basisdaten", if (rest.size == 1) "1 weitere Angabe" else "${rest.size} weitere Angaben", Icons.AutoMirrored.Outlined.ListAlt,
+                Modifier.clickable(onClickLabel = if (expanded) "Zuklappen" else "Aufklappen") { expanded = !expanded }
+                    .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                trailing = { Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = tones.textTertiary) })
             if (expanded) rest.forEach { (key, label, value) ->
-                RowDivider(56.dp)
-                ValueRow(label, value, icon = valueIcon(key))
+                RowDivider(FACT_INSET)
+                FactLine(label, value, valueIcon(key), Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
     }
@@ -861,8 +861,12 @@ private fun KeyFactRow(key: String, label: String, value: String?, onClick: (() 
     val shown = value?.takeIf { it.isNotBlank() }
     FactLine(label, shown ?: "Keine Angabe", valueIcon(key), Modifier
         .then(if (onClick != null) Modifier.clickable(onClickLabel = if (opens) "$label öffnen" else "$label ändern", onClick = onClick) else Modifier)
-        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), missing = shown == null,
-        trailing = if (!opens) null else ({ Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp)) }))
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp), missing = shown == null,
+        trailing = when {
+            opens -> ({ Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary) })
+            onClick != null -> ({ EditMark() })
+            else -> null
+        })
 }
 
 /**
@@ -896,10 +900,9 @@ private fun SiteConditionsCard(session: Session, b: Bauakte) {
     if (points.isEmpty() && ids.isEmpty()) return
     var editing by remember(b.id) { mutableStateOf(false) }
     if (editing) SectionEditSheet(b.id, BauakteSection.Conditions) { editing = false }
-    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = {
-        if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions"))
-    })
-    SiteConditionRows(points, Modifier.testTag("siteConditions"), showsFooter = mixing != null && ids.isNotEmpty()) {
+    val edit: () -> Unit = { if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions")) }
+    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = edit)
+    SiteConditionRows(points, Modifier.testTag("siteConditions"), showsFooter = mixing != null && ids.isNotEmpty(), onEdit = if (viewOnly) null else edit) {
         if (mixing != null) FieldPhotosRow(session, b.id, mixing, ids, editable = false) {}
     }
 }

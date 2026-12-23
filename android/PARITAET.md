@@ -45,7 +45,6 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Morgen bzw. Demnächst mit Meine Woche und Wer fährt wohin, Zuletzt geöffnet | ✅ | ✅ | Android: langes Drücken auf Einsatz- und Baustellenzeilen für Route, Foto, Tagebuch, Mangel; Wischen nur iOS |
 | Laden: graue Platzhalterzeilen statt Drehkreisel (Listen, Bauakte) | ✅ | ✅ | |
 | „Foto“ und „Tagebuch“ im Einsatz öffnen die Bauakte und erfassen dort (Zurück führt in die Bauakte) | ✅ | ✅ | ab 1.0.32 |
-| „Einfache Ansicht“ je Person: Heute nur mit dem Einsatz in ganzen Sätzen, klaren Knöpfen, Vorlesen und „Büro anrufen“ | ✅ `SimpleView.swift` | ✅ `SimpleView.kt` | Sätze aus `SimpleDay` im Kern, gleich in beiden Apps |
 | Heute als Liste im Stil der Systemapps: Datum und Begrüßung als großer Titel, alle Einsätze in zeitlicher Reihenfolge, der nächste ausgeklappt mit Route, Anrufen, Chat, Mehr | ✅ | 🟡 | Android behält Hauptkarte und Kopfzeile (Material Design); Begrüßung `TodayHints.greeting` |
 | Abschnitt „Hinweise“: Aufgaben und Mängel, Freigaben, wartende Stundenzettel, offenes Material, neue Benachrichtigungen | ✅ | 🟡 | `TodayHints` (unit-getestet); Android zeigt Aufgaben und Freigaben, ohne Stundenzettel und Material |
 | iPad: Heute zweispaltig (Liste links, gewählte Seite rechts) | ✅ | ❌ | Android-Tablets nutzen die Telefonansicht |

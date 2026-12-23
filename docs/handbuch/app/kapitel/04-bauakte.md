@@ -99,11 +99,11 @@ nach unten:
    mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
    im Tab **Chat**), **Foto**, **Material** (Material anfordern, Abschnitt „Materialbedarf“) und, wenn verknüpft,
    **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse.
-2. **Wichtigste Angaben**: die Kennwerte kompakt, Bezeichnung links und Wert rechts. Es sind die bis zu fünf Felder, die
+2. **Wichtigste Angaben**: die Kennwerte kompakt, je Zeile Symbol, Bezeichnung und darunter der Wert. Es sind die bis zu fünf Felder, die
    Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**, **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und
    **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
-   Basisdaten** mit allen Feldern. Ein Tipp auf eine Zeile ändert genau diese Angabe (siehe **Basisdaten**),
-   **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben. Hinweise erscheinen darunter nur bei Bedarf:
+   Basisdaten** mit allen Feldern. Mit dem Recht zum Bearbeiten steht rechts in jeder Zeile ein Stift: Ein Tipp
+   ändert genau diese Angabe (siehe **Basisdaten**), der Stift in der Überschrift öffnet ein Blatt nur mit den Wichtigsten Angaben. Hinweise erscheinen darunter nur bei Bedarf:
    Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen. Klein darunter steht,
    wer die Bauakte wann angelegt und zuletzt geändert hat („Angelegt am 18.12.2026 um 09:41 von Anna Admin“,
    „Zuletzt geändert am … von …“), auch ohne Verbindung. In der Ansicht **Vor Ort** auf dem iPad und dem Android-Tablet

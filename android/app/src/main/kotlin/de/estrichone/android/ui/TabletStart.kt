@@ -119,13 +119,13 @@ private val StartTile.icon: ImageVector
  * breite Kacheln je Zeile mit dem Symbol links, damit der erste Einsatz sichtbar bleibt.
  */
 @Composable
-fun StartTiles(wide: Boolean = false, shown: (StartTile) -> Boolean = { true }) {
+fun StartTiles(wide: Boolean = false) {
     val session = LocalSession.current
     val nav = LocalNav.current
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
     val chat by session.chat.collectAsState()
-    val tiles = StartTile.available(modules, permissions, chatAvailable = chat?.isAvailable == true).filter(shown)
+    val tiles = StartTile.available(modules, permissions, chatAvailable = chat?.isAvailable == true)
     if (tiles.isEmpty()) return
     val large = largeText()
     var creating by remember { mutableStateOf(false) }

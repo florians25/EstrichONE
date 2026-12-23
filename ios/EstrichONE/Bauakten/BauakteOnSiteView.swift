@@ -339,7 +339,10 @@ struct BauakteOnSiteView: View {
                 if shownFacts.isEmpty, let facts = bauakte.project.keyFactsText {
                     Text(facts).font(Typo.subhead).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
                 }
-                ForEach(shownFacts) { FactLine(item: $0) }
+                ForEach(Array(shownFacts.enumerated()), id: \.element.id) { index, fact in
+                    if index > 0 { Divider() }
+                    FactLine(item: fact)
+                }
                 // Wer hat die Bauakte wann angelegt und zuletzt geändert (klein, unter den Kenndaten).
                 BauakteStampText(bauakte: bauakte)
                     .padding(.top, Space.xs)

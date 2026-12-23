@@ -240,22 +240,6 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun heute() = main("heute", Tab.Today)
 
-    /** „Einfache Ansicht“: klare Knöpfe, unten Kacheln und „Büro anrufen“. */
-    @Test
-    fun heuteEinfach() = simpleHome("heute-einfach")
-
-    @Test
-    fun heuteEinfachUnten() = simpleHome("heute-einfach-unten") {
-        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("simple-start")
-    }
-
-    private fun simpleHome(name: String, act: (() -> Unit)? = null) {
-        val model = demo()
-        val session = model.session.value!!
-        model.setSimpleView(session.user.id, true)
-        shot(name, act) { MainScreen(model, session, remember { Nav(Tab.Today) }) }
-    }
-
     /** Heute: nur die Einsätze (laufender aufgeklappt, nächster kompakt), ohne die Hinweise darüber. */
     @Test
     fun heuteEinsatz() {

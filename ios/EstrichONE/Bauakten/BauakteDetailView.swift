@@ -795,7 +795,7 @@ struct BauakteDetailView: View {
             Section {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     // Gleiche Zeile wie bei den Wichtigsten Angaben.
-                    FactLine(point: point)
+                    FactLine(point: point, onEdit: content.canEditBauakte ? { action = .sectionConditions } : nil)
                         .textSelection(.enabled)
                         .frame(minHeight: 36)
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
@@ -945,8 +945,8 @@ struct BauakteDetailView: View {
                     Button {
                         quickField = field
                     } label: {
-                        // Antippen ändert die Angabe, der Stift in der Überschrift alle zusammen.
-                        FactLine(item: item)
+                        // Antippen ändert die Angabe (Stift rechts), der Stift in der Überschrift alle zusammen.
+                        FactLine(item: item, mark: field == nil ? nil : .edit)
                             .frame(minHeight: 36)
                             .contentShape(Rectangle())
                     }
@@ -959,10 +959,10 @@ struct BauakteDetailView: View {
                     .id(index == 0 ? "keyData" : item.id)
                 }
             }
-            areaRow(.rooms, content: content, wide: wide)
+            factAreaRow(.rooms, content: content, wide: wide)
                 .id("roomsRow")
             if !items.isEmpty {
-                areaRow(.project, content: content, wide: wide, title: "Alle Basisdaten")
+                factAreaRow(.project, content: content, wide: wide, title: "Alle Basisdaten")
                     .accessibilityIdentifier("allKeyDataButton")
             }
         } header: {
@@ -1242,6 +1242,21 @@ struct BauakteDetailView: View {
         } footer: {
             footer(content)
         }
+    }
+
+    /// Bereich als Zeile der Wichtigsten Angaben: gleicher Aufbau wie die Angaben darüber, rechts der Pfeil.
+    private func factAreaRow(_ item: BauakteArea, content: BauakteContent, wide: Bool, title: String? = nil) -> some View {
+        let summary = item.summary(content, projectCount: item == .project ? projectItems(content.bauakte).count : 0)
+        return Button { select(item, wide: wide) } label: {
+            FactLine(label: title ?? item.title, value: summary.text.prefix(1).uppercased() + summary.text.dropFirst(), symbol: item.symbol,
+                     missing: summary.isMissing, mark: .open)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
+        .listRowBackground(wide && wideArea == item ? Theme.accentSoft : nil)
+        .accessibilityIdentifier("area-\(item.rawValue)")
     }
 
     /// Zeile zu einem Bereich mit Kurzinfo (man sieht ohne Öffnen, was drin ist); iPad: rechts in der zweiten Spalte.

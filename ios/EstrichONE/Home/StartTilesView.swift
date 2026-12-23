@@ -6,8 +6,6 @@ import SwiftUI
 /// (Module und Rechte). Große Trefferflächen; bei sehr großer Schrift weniger, dafür breitere Kacheln.
 struct StartTilesGrid: View {
     let tiles: [StartTile]
-    /// Mindestbreite einer Kachel; „Einfache Ansicht“ auf dem iPhone: zwei je Zeile.
-    var minimum: CGFloat = 100
     /// iPhone: zwei breite Kacheln je Zeile, Symbol links neben der Beschriftung, damit der erste Einsatz sichtbar bleibt.
     var wide = false
     let open: (StartTile) -> Void
@@ -16,7 +14,7 @@ struct StartTilesGrid: View {
 
     private var columns: [GridItem] {
         if wide { return Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 1 : 2) }
-        return [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : minimum), spacing: Space.m, alignment: .top)]
+        return [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : 100), spacing: Space.m, alignment: .top)]
     }
 
     var body: some View {
@@ -34,7 +32,7 @@ struct StartTilesGrid: View {
 
     /// iPad (drei Kacheln je Zeile in der linken Spalte): „Neue Baustelle“ füllt den freien Platz der letzten Zeile.
     private var completesRow: Bool {
-        !wide && minimum == 100 && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3)
+        !wide && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3)
     }
 
     private func button(_ tile: StartTile, wide: Bool) -> some View {

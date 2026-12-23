@@ -183,8 +183,6 @@ fun HomeScreen() {
     // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
     val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
     val tablet = isTabletLayout()
-    val simple = session.user.id in model.simpleView.collectAsState().value
-    val offersSimple = !simple && !session.isDemo && session.user.id !in model.simpleViewAnswered.collectAsState().value
     ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = {
         SyncAction()
         if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
@@ -217,8 +215,8 @@ fun HomeScreen() {
                 if (below) weather?.let { WeatherLabel(it, start = true) }
                 }
             }
-            if (!simple) item(key = "search") { HomeSearch { nav.searchSites() } }
-            if (!simple) item(key = "start") { StartTiles(wide = !tablet) }
+            item(key = "search") { HomeSearch { nav.searchSites() } }
+            item(key = "start") { StartTiles(wide = !tablet) }
             item(key = "status") {
                 OfflineBanner(session)
                 // Ruhiger Übertragungsstand: nur sichtbar, wenn etwas wartet oder gescheitert ist.
@@ -226,7 +224,6 @@ fun HomeScreen() {
                 TeamsRolloutCard()
             }
             item(key = "notices") { NoticeSummary(session) }
-            if (offersSimple) item(key = "simple-offer") { SimpleViewOffer() }
             if (planning) {
                 when {
                     plan == null -> item(key = "loading") { SkeletonRows(3) }
@@ -240,7 +237,7 @@ fun HomeScreen() {
                         val focus = day.focus!!
                         item(key = "focus-label") { SectionHeader("Meine Einsätze heute: ${day.focusTitle}") }
                         item(key = "focus-${focus.id}") {
-                            if (simple) SimpleJobCard(focus, session) else TodayJobCard(focus, session, day.focusPhase, me = session.user.id)
+                            TodayJobCard(focus, session, day.focusPhase, me = session.user.id)
                         }
                         if (day.others.isNotEmpty()) {
                             item(key = "others-label") { SectionHeader("Weitere Einsätze heute (${day.others.size})") }
@@ -277,8 +274,7 @@ fun HomeScreen() {
                     }
                 }
             }
-            // Einfache Ansicht: Aufgaben nur, wenn es welche gibt.
-            if (approvals > 0 || (showsTasks && (!simple || tasks.isNotEmpty()))) {
+            if (approvals > 0 || showsTasks) {
                 item(key = "tasks-label") {
                     SectionHeader(if (approvals > 0) "Aufgaben und Freigaben" else "Offene Aufgaben",
                         action = if (tasks.size > 3) "Alle (${tasks.size})" else null, onAction = { nav.push(Route.Tasks) })
@@ -301,7 +297,7 @@ fun HomeScreen() {
                     }
                 }
             }
-            if (planning && !simple) {
+            if (planning) {
                 val next = TodayStaffing.upcoming(plan?.assignments.orEmpty(), today.toString())
                 item(key = "next-label") {
                     SectionHeader("Nächste Einsätze", action = "Meine Woche", onAction = { nav.push(Route.Week) })
@@ -328,7 +324,7 @@ fun HomeScreen() {
                 if (session.isDemo) listOf(de.estrichone.core.DemoData.HALLE, de.estrichone.core.DemoData.ISARPARK) else emptyList()
             }
             val recent = recentIds.filter { it !in shownToday }.mapNotNull { session.service.bauakte(it) }.take(3)
-            if (recent.isNotEmpty() && !simple) {
+            if (recent.isNotEmpty()) {
                 item(key = "recent-label") { SectionHeader("Zuletzt geöffnet") }
                 item(key = "recent") {
                     SectionCard {
@@ -341,12 +337,11 @@ fun HomeScreen() {
                 }
             }
             // Weiteres zum Tag steht unten: Disposition und, für Planung und Bauleitung, alle Einsätze mit Tagesbesetzung.
-            if (planner && !simple) {
+            if (planner) {
                 item(key = "day-label") { SectionHeader("Weiteres zum Tag") }
                 item(key = "dispatch") { Minor { DispatchTodayRow(status.outcome) } }
                 item(key = "staffing") { Minor { StaffingToday(status.outcome) } }
             }
-            if (simple) item(key = "simple-start") { SimpleStart(withoutJob = day.focus == null) }
         }
         }
     }

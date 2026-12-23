@@ -3,6 +3,7 @@ package de.estrichone.android.ui
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.filled.PlayCircle
@@ -865,6 +866,7 @@ internal fun SiteConditionRows(
     modifier: Modifier = Modifier,
     title: String? = null,
     showsFooter: Boolean = false,
+    onEdit: (() -> Unit)? = null,
     footer: @Composable () -> Unit = {},
 ) {
     if (points.isEmpty() && !showsFooter) return
@@ -878,8 +880,10 @@ internal fun SiteConditionRows(
             }
         }
         points.forEachIndexed { index, point ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 46.dp), color = tones.separator)
-            SiteConditionLine(point, Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp))
+            if (index > 0) HorizontalDivider(Modifier.padding(start = FACT_INSET), color = tones.separator)
+            SiteConditionLine(point, Modifier
+                .then(if (onEdit != null) Modifier.clickable(onClickLabel = "${point.label ?: "Hinweis"} ändern", onClick = onEdit) else Modifier)
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp), editable = onEdit != null)
         }
         if (showsFooter) {
             if (points.isNotEmpty()) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
@@ -890,15 +894,18 @@ internal fun SiteConditionRows(
 
 /** Eine Angabe der Baustellenbedingungen, gleiche Zeile wie bei den Wichtigsten Angaben ([FactLine]). */
 @Composable
-internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier) {
+internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier, editable: Boolean = false) {
     FactLine(point.label ?: "Hinweis", point.status ?: point.text, valueIcon(point.id), modifier.testTag("conditionPoint-${point.id}"),
-        note = point.note, missing = point.missing, available = point.available)
+        note = point.note, missing = point.missing, available = point.available, trailing = if (editable) ({ EditMark() }) else null)
 }
 
+/** Einzug der Trennlinien unter [FactLine]: bündig mit dem Text. */
+internal val FACT_INSET = 52.dp
+
 /**
- * Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten), wie in den Geräteeinstellungen: Symbol, Bezeichnung
- * links, Wert rechts in derselben Zeile. Passt beides nicht nebeneinander, steht der Wert über die ganze Breite darunter; so entstehen
- * keine schmalen Spalten mit abgerissenen Wörtern. Der Zusatz (Ort, Hinweis) steht immer darunter. Gleich wie `FactLine` auf iOS.
+ * Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten): Symbol, kleine Bezeichnung, darunter der Wert. Jede
+ * Zeile ist gleich aufgebaut, egal wie lang der Wert ist; alles steht auf einer Linie links. Rechts der Stift (nur mit Recht zum
+ * Bearbeiten) bzw. der Pfeil, wenn die Zeile einen Bereich öffnet. Gleich wie `FactLine` auf iOS.
  */
 @Composable
 internal fun FactLine(
@@ -915,56 +922,33 @@ internal fun FactLine(
         }
     }
     Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = if (missing) tones.textTertiary else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.align(Alignment.Top).size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SideBySideOrStacked {
-                Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    available?.let {
-                        Icon(if (it) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null,
-                            tint = if (it) tones.success else tones.warning, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    // Kurze Werte betont, längere Texte in normaler Stärke (ruhiger zu lesen).
-                    Text(linked(value), style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (missing || value.length > 32) FontWeight.Normal else FontWeight.SemiBold,
-                        color = if (missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
+        Icon(icon, null, tint = if (missing) tones.textTertiary else MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                available?.let {
+                    Icon(if (it) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null,
+                        tint = if (it) tones.success else tones.warning, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
+                // Kurze Werte betont, längere Texte in normaler Stärke (ruhiger zu lesen).
+                Text(linked(value), style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (missing || value.length > 40) FontWeight.Normal else FontWeight.SemiBold,
+                    color = if (missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
             }
             note?.let { Text(linked(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
         }
-        trailing?.invoke()
-    }
-}
-
-/** Zwei Inhalte in einer Zeile (links und rechts), wenn beide einzeilig hineinpassen, sonst linksbündig untereinander. */
-@Composable
-private fun SideBySideOrStacked(content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
-        val gap = 16.dp.roundToPx()
-        val width = constraints.maxWidth
-        val (first, second) = measurables
-        val firstWidth = first.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)
-        val secondWidth = second.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)
-        val loose = androidx.compose.ui.unit.Constraints(maxWidth = width)
-        val a = first.measure(loose)
-        val b = second.measure(loose)
-        if (firstWidth + secondWidth + gap <= width) {
-            layout(width, maxOf(a.height, b.height)) {
-                a.placeRelative(0, 0)
-                b.placeRelative(width - b.width, 0)
-            }
-        } else {
-            val space = 2.dp.roundToPx()
-            layout(width, a.height + space + b.height) {
-                a.placeRelative(0, 0)
-                b.placeRelative(0, a.height + space)
-            }
+        trailing?.let {
+            Spacer(Modifier.width(8.dp))
+            it()
         }
     }
 }
+
+/** Stift rechts in einer Zeile, die sich durch Antippen ändern lässt. */
+@Composable
+internal fun EditMark() = Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
 
 /** Auswahl aus einer Werteliste. */
 @Composable

@@ -146,10 +146,12 @@ struct ConditionPointsBlock: View {
     }
 }
 
-/// Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten), wie in den Geräteeinstellungen: Symbol,
-/// Bezeichnung links, Wert rechts in derselben Zeile. Passt beides nicht nebeneinander, steht der Wert über die ganze Breite
-/// darunter; so entstehen keine schmalen Spalten mit abgerissenen Wörtern. Der Zusatz (Ort, Hinweis) steht immer darunter.
+/// Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten): Symbol, kleine Bezeichnung, darunter der
+/// Wert. Jede Zeile ist gleich aufgebaut, egal wie lang der Wert ist; alles steht auf einer Linie links. Rechts der Stift
+/// (nur mit Recht zum Bearbeiten) bzw. der Pfeil, wenn die Zeile einen Bereich öffnet.
 struct FactLine: View {
+    enum Mark { case edit, open }
+
     let label: String
     let value: String
     var symbol: String?
@@ -158,57 +160,57 @@ struct FactLine: View {
     var missing = false
     /// „Ja“ mit grünem Haken, „Nein“ mit Kreuz in Warnfarbe.
     var available: Bool?
+    /// Zeichen rechts; die Zeile selbst ist der Knopf.
+    var mark: Mark?
+    /// Stift als eigener Knopf, wenn die Zeile selbst nicht antippbar ist (z. B. Telefonnummern im Text).
+    var onEdit: (() -> Void)?
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 24
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+        HStack(spacing: Space.m) {
             Image(systemName: symbol ?? "list.bullet")
-                .font(Typo.subhead)
+                .font(Typo.body)
                 .foregroundStyle(missing ? Theme.textTertiary : Theme.accent)
                 .frame(width: iconWidth)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                if typeSize.isAccessibilitySize || value.contains("\n") {
-                    stacked
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: 0) {
-                            labelText.lineLimit(1).fixedSize()
-                            Spacer(minLength: Space.l)
-                            valueLine.lineLimit(1).fixedSize()
-                        }
-                        stacked
-                    }
-                }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(Typo.meta)
+                    .foregroundStyle(Theme.textSecondary)
+                valueLine
                 if let note {
                     Text(FreeTextLinks.attributed(note))
                         .font(Typo.subhead)
                         .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .tint(Theme.accent)
+            .accessibilityElement(children: .combine)
+            if let onEdit {
+                Button(action: onEdit) {
+                    pencil
+                        .frame(width: Size.minTap, height: 36, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(label) bearbeiten")
+            } else if mark == .edit {
+                pencil.accessibilityHidden(true)
+            } else if mark == .open {
+                Chevron()
+            }
         }
-        // Mehrzeilige Angaben mit Luft zur Trennlinie; einzeilige bestimmt die Mindesthöhe der Zeile.
-        .padding(.vertical, 6)
+        .padding(.vertical, 3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
-    private var labelText: some View {
-        Text(label).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-    }
-
-    private var stacked: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            labelText
-            valueLine
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private var pencil: some View {
+        Image(systemName: "pencil")
+            .font(Typo.subhead)
+            .foregroundStyle(Theme.accent)
     }
 
     private var valueLine: some View {
@@ -221,7 +223,7 @@ struct FactLine: View {
             }
             // Kurze Werte betont, längere Texte in normaler Stärke (ruhiger zu lesen).
             Text(FreeTextLinks.attributed(value))
-                .font(missing || value.count > 32 ? Typo.subhead : Typo.subheadStrong)
+                .font(missing || value.count > 40 ? Typo.subhead : Typo.subheadStrong)
                 .foregroundStyle(missing ? Theme.textTertiary : Theme.textPrimary)
         }
     }
@@ -229,13 +231,13 @@ struct FactLine: View {
 
 extension FactLine {
     /// Angabe der Baustellenbedingungen (`OnSiteBoard.conditionPoints`).
-    init(point: OnSiteBoard.ConditionPoint) {
+    init(point: OnSiteBoard.ConditionPoint, onEdit: (() -> Void)? = nil) {
         self.init(label: point.label ?? "Hinweis", value: point.status ?? point.text, symbol: point.symbol, note: point.note,
-                  missing: point.missing, available: point.available)
+                  missing: point.missing, available: point.available, onEdit: onEdit)
     }
 
-    init(item: InfoItem) {
-        self.init(label: item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol, missing: item.value.isEmpty)
+    init(item: InfoItem, mark: Mark? = nil) {
+        self.init(label: item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol, missing: item.value.isEmpty, mark: mark)
     }
 }
 
