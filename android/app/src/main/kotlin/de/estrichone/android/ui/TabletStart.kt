@@ -69,7 +69,6 @@ import de.estrichone.core.Dates
 import de.estrichone.core.DiaryEntry
 import de.estrichone.core.DiaryForm
 import de.estrichone.core.DiaryReportList
-import de.estrichone.core.QuickShortcut
 import de.estrichone.core.StartTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,8 +78,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Tablets (kürzeste Seite ab 600 dp): Startkacheln oben auf „Heute“ und die Tagesberichte der Bauakte als Liste mit
- * Spalten. Telefone bleiben unverändert. Logik in `StartTile` und `DiaryReportList` (Kern, wie iOS).
+ * Startkacheln oben auf „Heute“ (Telefon und Tablet) und, auf Tablets (kürzeste Seite ab 600 dp), die Tagesberichte der Bauakte
+ * als Liste mit Spalten. Logik in `StartTile` und `DiaryReportList` (Kern, wie iOS).
  */
 object TabletStart {
     /** Screenshots: den neuesten Tagesbericht aufgeklappt zeigen. */
@@ -110,12 +109,14 @@ private val StartTile.icon: ImageVector
 
 // MARK: Startkacheln
 
-/** Ruhige Startfläche mit großen Kacheln für die Hauptbereiche (nur mit Modul und Recht), darunter folgt „Heute“. */
+/**
+ * Ruhige Startfläche mit großen Kacheln für die Hauptbereiche (nur mit Modul und Recht), darunter folgt „Heute“. [wide]: Telefon, zwei
+ * breite Kacheln je Zeile mit dem Symbol links, damit der erste Einsatz sichtbar bleibt.
+ */
 @Composable
-fun StartTiles(shown: (StartTile) -> Boolean = { true }) {
+fun StartTiles(wide: Boolean = false, shown: (StartTile) -> Boolean = { true }) {
     val session = LocalSession.current
     val nav = LocalNav.current
-    val model = LocalModel.current
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
     val chat by session.chat.collectAsState()
@@ -123,21 +124,22 @@ fun StartTiles(shown: (StartTile) -> Boolean = { true }) {
     if (tiles.isEmpty()) return
     val large = largeText()
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s, bottom = Space.s).testTag("startTiles")) {
-        val columns = ((maxWidth / (if (large) 300.dp else 190.dp)).toInt()).coerceIn(2, 4)
-        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        val gap = if (wide) Space.s else Space.m
+        val columns = if (wide) (if (large) 1 else 2) else ((maxWidth / (if (large) 300.dp else 190.dp)).toInt()).coerceIn(2, 4)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             tiles.chunked(columns).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     line.forEach { tile ->
-                        StartTileCard(tile, Modifier.weight(1f)) {
+                        StartTileCard(tile, wide, Modifier.weight(1f)) {
                             when (tile) {
                                 StartTile.Jobs -> nav.push(Route.Week)
                                 StartTile.Bauakten -> nav.select(Tab.Bauakten)
                                 StartTile.Customers -> nav.select(Tab.Customers)
                                 StartTile.Chat -> nav.openChat()
                                 StartTile.Calendar -> nav.push(Route.Calendar())
-                                // Foto und Tagesbericht wie die Schnellzugriffe: Bauakte des heutigen Einsatzes, sonst Baustelle wählen.
-                                StartTile.Photo -> model.openAction(QuickShortcut.PHOTO)
-                                StartTile.Diary -> model.openAction(QuickShortcut.DIARY)
+                                // Foto, Tagesbericht und Material fragen immer zuerst nach der Baustelle (heutige Einsätze stehen oben).
+                                StartTile.Photo -> nav.captureTask = SiteTask.Photo.with(null)
+                                StartTile.Diary -> nav.captureTask = SiteTask.Diary.with(null)
                                 StartTile.Material -> nav.captureTask = SiteTask.Material.with(null)
                             }
                         }
@@ -150,8 +152,21 @@ fun StartTiles(shown: (StartTile) -> Boolean = { true }) {
 }
 
 @Composable
-private fun StartTileCard(tile: StartTile, modifier: Modifier, onClick: () -> Unit) {
-    // Bedienungshilfen lesen Titel und Zweck der Kachel („Fotos erfassen, Zur heutigen Baustelle“).
+private fun StartTileCard(tile: StartTile, wide: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    if (wide) {
+        Surface(onClick = onClick, modifier = modifier.heightIn(min = 64.dp).testTag("startTile-${tile.name}"), shape = RoundedCornerShape(16.dp),
+            color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
+            Row(Modifier.heightIn(min = 64.dp).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(tones.infoSoft, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(tile.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                }
+                Text(tile.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                    modifier = Modifier.padding(start = 10.dp).weight(1f))
+            }
+        }
+        return
+    }
+    // Bedienungshilfen lesen Titel und Zweck der Kachel („Fotos erfassen, Baustelle wählen und fotografieren“).
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 140.dp).testTag("startTile-${tile.name}"),
         shape = RoundedCornerShape(20.dp), color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
         Column(Modifier.padding(horizontal = Space.m, vertical = Space.l), horizontalAlignment = Alignment.CenterHorizontally,

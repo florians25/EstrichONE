@@ -54,6 +54,19 @@ struct MaterialRequestTests {
         }
     }
 
+    @Test("Lieferart und Termin für alle Positionen; Zeilen ohne Verlauf zählen nicht zur letzten Anforderung")
+    func basketOptions() throws {
+        var basket = ShoppingBasket()
+        basket.append(ShoppingLine(description: "Zementestrich", quantity: 2, unit: "Sack"))
+        basket.append(ShoppingLine(description: "PE-Folie", quantity: 1, unit: "Rolle"))
+        basket.setDelivery(.pickup)
+        basket.setNeededBy("2026-12-07")
+        #expect(basket.lines.allSatisfy { $0.deliveryMode == .pickup && $0.neededBy == "2026-12-07" })
+        basket.setNeededBy(nil)
+        #expect(basket.lines.allSatisfy { $0.neededBy == nil })
+        #expect(ShoppingOverview.lastRequest(basket.lines).isEmpty)
+    }
+
     @Test("Artikelsuche nach Bezeichnung, Artikelnummer und Lieferant")
     func search() throws {
         let catalog = try catalog()

@@ -1,25 +1,25 @@
 package de.estrichone.core
 
 /**
- * Startfläche auf dem Tablet (Reiter „Heute“ oben): große Kacheln für die Hauptbereiche der App, damit auch vor Ort beim
+ * Startfläche (Reiter „Heute“ oben, Telefon und Tablet): große Kacheln für die Hauptbereiche der App, damit auch vor Ort beim
  * Kunden alles ohne Suchen erreichbar ist. Es erscheinen nur Bereiche, deren Modul eingeschaltet ist und für die der Nutzer
  * Rechte hat. Keine Zeiterfassung, kein Wetter (wie iOS).
  */
 enum class StartTile(val title: String, val detail: String) {
     Jobs("Meine Einsätze", "Diese Woche"),
-    Bauakten("Baustellen", "Alle Bauakten"),
-    Photo("Fotos erfassen", "Zur heutigen Baustelle"),
-    Diary("Tagesbericht", "Für heute schreiben"),
-    Material("Material", "Material anfordern"),
     Calendar("Kalender", "Termine und Planung"),
-    Customers("Kunden", "Adressen und Kontakte"),
-    Chat("Chat", "Nachrichten im Team");
+    Bauakten("Baustellen", "Alle Bauakten"),
+    Chat("Chat", "Nachrichten im Team"),
+    Photo("Fotos erfassen", "Baustelle wählen und fotografieren"),
+    Diary("Tagesbericht", "Baustelle wählen und schreiben"),
+    Material("Material", "Baustelle wählen und anfordern"),
+    Customers("Kunden", "Adressen und Kontakte");
 
     /** Text für Bedienungshilfen (Titel und Zweck in einem Satz). */
     val accessibilityLabel: String get() = "$title, $detail"
 
     companion object {
-        /** Kacheln in fester Reihenfolge: zuerst die Arbeit des Tages, dann Nachschlagen und Austausch. */
+        /** Kacheln in fester Reihenfolge: Einsätze, Kalender, Baustellen, Chat, danach das Erfassen. */
         fun available(modules: AppModules, permissions: Set<String>, chatAvailable: Boolean): List<StartTile> = entries.filter { tile ->
             // Bauarbeiter: keine Kunden; ohne geladene Rechte alles anbieten (der Server entscheidet).
             val rights = BauakteRights.orUnknown(permissions)

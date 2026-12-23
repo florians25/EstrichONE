@@ -57,6 +57,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -83,7 +88,8 @@ import de.estrichone.core.SiteList
 import java.time.LocalDate
 
 /**
- * Baustellen: Suche, Filter (Heute, Laufend, Status, Alle) mit Anzahl, kompakte Zeilen mit Nummer, Bauvorhaben, Ort,
+ * Baustellen: oben „Meine Baustellen“ (zuständig oder als Beteiligter eingetragen) und „Alle Baustellen“ (auch nicht zugeteilte,
+ * online geladen), Suche, Filter (Heute, Laufend, Status, Alle) mit Anzahl, kompakte Zeilen mit Nummer, Bauvorhaben, Ort,
  * Status-Kennzeichen und nächstem Termin. Heute eingeplante zuerst, dann nach Status und nächstem Termin.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,7 +100,18 @@ fun BauaktenScreen(selected: String?) {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SiteList.Filter.Running) }
     var creating by remember { mutableStateOf(false) }
-    val all by session.local { session.service.bauakten() }
+    val stored by session.local { session.service.bauakten() }
+    // Reiter: zuletzt gewählter; beim ersten Start „Meine“, ohne eigene laufende Baustellen „Alle“.
+    val prefs = LocalModel.current.prefs
+    val syncStatus by session.status.collectAsState()
+    val memberOf by produceState(session.mySites.cached(), syncStatus.outcome) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { session.mySites.load(session.api) }
+    }
+    val own = remember(stored, memberOf) { stored.filter { de.estrichone.core.MySites.contains(it, session.user.id, memberOf) } }
+    var chosen by remember { mutableStateOf(prefs.siteListMine) }
+    val mine = chosen ?: (stored.isEmpty() || own.any { !it.phase.isClosed })
+    // Die Suche geht immer über alle Baustellen.
+    val all = if (mine && search.isBlank()) own else stored
     val today = LocalDate.now(Dates.zone)
     val plan by produceState<List<PlannedJob>>(session.cachedWeekPlan()?.assignments.orEmpty(), nav.planChanged) { value = session.weekPlan()?.assignments.orEmpty() }
     val next = remember(plan) { SiteList.nextJobs(plan, today.toString()) }
@@ -112,16 +129,28 @@ fun BauaktenScreen(selected: String?) {
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    // Alle sehen alle Bauakten: Bei der Suche auch nicht zugeteilte vom Server (nicht auf dem Gerät, nur ansehen).
-    val others by produceState<List<de.estrichone.core.BauakteListItem>>(emptyList(), search, all) {
-        if (search.isBlank()) {
+    // „Alle Baustellen“ und Suche: auch nicht zugeteilte vom Server (nicht auf dem Gerät, nur ansehen), soweit die Rechte sie zeigen.
+    val withOld = filter == SiteList.Filter.Done || filter == SiteList.Filter.All
+    val online by produceState<List<de.estrichone.core.BauakteListItem>>(emptyList(), search, stored, mine, withOld) {
+        if (search.isBlank() && mine) {
             value = emptyList()
             return@produceState
         }
-        kotlinx.coroutines.delay(400)
-        val local = all.map { it.id.lowercase() }.toSet()
-        value = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { session.api.onlineBauakten(search) } }
+        if (search.isNotBlank()) kotlinx.coroutines.delay(400)
+        val local = stored.map { it.id.lowercase() }.toSet()
+        value = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { session.api.onlineBauakten(search, limit = 200, status = if (withOld || search.isNotBlank()) "all" else "active") } }
             .getOrDefault(emptyList()).filter { it.id.lowercase() !in local }
+    }
+
+    val others = remember(online, filter, search) { online.filter { search.isNotBlank() || SiteList.matches(filter, it.phase, isToday = false) } }
+
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(nav.opensSearch) {
+        if (nav.opensSearch) {
+            nav.opensSearch = false
+            kotlinx.coroutines.delay(200)
+            runCatching { searchFocus.requestFocus() }
+        }
     }
 
     ScreenScaffold("Baustellen", root = true, floating = {
@@ -132,7 +161,13 @@ fun BauaktenScreen(selected: String?) {
         LazyColumn(state = listState, contentPadding = padding.content()) {
             item(key = "search", contentType = "search") {
                 OfflineBanner(session)
-                SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("siteOwner")) {
+                    listOf(true to "Meine Baustellen", false to "Alle Baustellen").forEachIndexed { index, (value, title) ->
+                        SegmentedButton(selected = mine == value, onClick = { chosen = value; prefs.siteListMine = value }, icon = {},
+                            shape = SegmentedButtonDefaults.itemShape(index, 2), modifier = Modifier.heightIn(min = 48.dp)) { Text(title, maxLines = 1) }
+                    }
+                }
+                SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde", Modifier.focusRequester(searchFocus))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Archiv, Alle.
                     // Filter je Status nur für aktivierte Status (Statuskonfiguration); Bauakten in deaktivierten stehen unter „Laufend“ und „Alle“.
@@ -142,10 +177,11 @@ fun BauaktenScreen(selected: String?) {
                     }
                 }
             }
-            if (list.isEmpty()) {
+            if (list.isEmpty() && others.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(Icons.Outlined.Apartment, if (search.isBlank()) "Keine Baustellen in „${filter.title}“" else "Keine Bauakte gefunden",
-                        if (search.isBlank()) "Wählen Sie oben einen anderen Filter oder legen Sie eine neue Bauakte an."
+                        if (search.isBlank() && mine) "Hier stehen Baustellen, für die Sie zuständig oder als Beteiligter eingetragen sind. Alle weiteren finden Sie unter „Alle Baustellen“."
+                        else if (search.isBlank()) "Wählen Sie oben einen anderen Filter oder legen Sie eine neue Bauakte an."
                         else "Suche nach Nummer, Bauvorhaben, Adresse, Kunde oder Kundennummer.")
                 }
             }
@@ -163,7 +199,7 @@ fun BauaktenScreen(selected: String?) {
             val rest = list.filter { it !in todayList || filter == SiteList.Filter.Today }
             if (rest.isNotEmpty()) group("rest", if (search.isBlank()) "${filter.title} (${rest.size})" else "Treffer (${rest.size})", rest)
             if (others.isNotEmpty()) {
-                item(key = "label-online", contentType = "label") { GroupLabel("Weitere Bauakten (online, nur ansehen)") }
+                item(key = "label-online", contentType = "label") { GroupLabel("Weitere Baustellen (${others.size}, nur ansehen)") }
                 itemsIndexed(others, key = { _, b -> "online-${b.id}" }, contentType = { _, _ -> "online" }) { index, b ->
                     CardSlot(index, others.size) {
                         Row(Modifier.fillMaxWidth().clickable { nav.set(nav.tab, listOf(Route.Bauakte(b.id.lowercase()))) }

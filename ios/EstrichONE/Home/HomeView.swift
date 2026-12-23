@@ -72,6 +72,8 @@ struct HomeView: View {
     @State private var now = Date.now
     /// Zuletzt bekannter Standort (nur wenn schon erlaubt) für die Entfernung.
     @State private var here: CLLocation?
+    /// Wetter von heute an der Baustelle bzw. am Lager (nur mit Verbindung).
+    @State private var weather: WeatherToday?
     @Environment(\.openURL) private var openURL
 
     /// iPad in voller Breite: zwei Spalten (bei sehr großer Schrift bleibt es bei einer Spalte).
@@ -135,7 +137,7 @@ struct HomeView: View {
         return planning?.range.assignments.filter { $0.day >= today }.count ?? 0
     }
 
-    private var greeting: String {
+    private var greeting: (salutation: String, name: String?) {
         TodayHints.greeting(name: model.active?.user.displayName ?? "", hour: Calendar.current.component(.hour, from: now))
     }
 
@@ -286,16 +288,21 @@ struct HomeView: View {
     @ViewBuilder
     private var fullContent: some View {
         offerSection
-        startSection
         if modules.isOn(AppModules.planning) {
             jobsSection
             internalSection
             upcomingSection
-            if canPlan { staffingSection }
         }
-        hintsSection
-        planningSection
         recentSection
+        // Weiteres zum Tag steht unten und kleiner: Übersicht für die Planung, Hinweise, Abwesende.
+        Group {
+            dayInfoSection
+            hintsSection
+            planningSection
+            if modules.isOn(AppModules.planning), canPlan { staffingSection }
+        }
+        .font(.subheadline)
+        .environment(\.defaultMinListRowHeight, 38)
     }
 
     // MARK: Einfache Ansicht
@@ -364,23 +371,22 @@ struct HomeView: View {
         .listRowSeparator(.hidden)
     }
 
-    // MARK: Startkacheln (iPad)
+    // MARK: Startkacheln
 
-    /// iPad: große Kacheln für die Hauptbereiche (nur mit Modul und Recht); das iPhone bleibt unverändert.
+    /// Große Kacheln für die Hauptbereiche (nur mit Modul und Recht); in der einfachen Ansicht stehen sie unter dem Einsatz.
     private var startTiles: [StartTile] {
-        guard UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular else { return [] }
+        guard !simple else { return [] }
         return StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
     }
 
     @ViewBuilder
-    private var startSection: some View {
+    private var startRow: some View {
         let tiles = startTiles
         if !tiles.isEmpty {
-            Section {
-                StartTilesGrid(tiles: tiles) { openTile($0) }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
-            }
+            StartTilesGrid(tiles: tiles, wide: UIDevice.current.userInterfaceIdiom == .phone) { openTile($0) }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.m, trailing: 0))
         }
     }
 
@@ -391,9 +397,9 @@ struct HomeView: View {
         case .customers: openTab(.customers)
         case .chat: openChat(nil)
         case .calendar: show(.calendar)
-        // Foto und Tagesbericht wie die Schnellaktionen: heutiger Einsatz, sonst zuletzt geöffnete Bauakte, sonst Auswahl.
-        case .photo: QuickActionCenter.shared.pending = .photo
-        case .diary: QuickActionCenter.shared.pending = .diary
+        // Foto, Tagesbericht und Material fragen immer zuerst nach der Baustelle (heutige Einsätze stehen oben).
+        case .photo: QuickActionCenter.shared.ask(.photo)
+        case .diary: QuickActionCenter.shared.ask(.diary)
         case .material:
             Task {
                 materialTodayIds = await TodayContext.bauakteIds(model: model)
@@ -445,22 +451,31 @@ struct HomeView: View {
     /// Ohne Mitteilungen bleibt nur der Titel (keine leere Fläche).
     private var headerSection: some View {
         Section {
+            // Suche und große Kacheln ganz oben, direkt unter der Begrüßung.
+            if !simple { searchRow }
+            startRow
             statusRows
-            if modules.isOn(AppModules.planning), loaded, !jobs.isEmpty {
-                dayStrip
-            }
-            dispatchRow
         } header: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                    .accessibilityIdentifier("todayDate")
-                Text(greeting)
-                    .font(.largeTitle.bold())
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+                        .accessibilityIdentifier("todayDate")
+                    Spacer(minLength: 0)
+                    weatherLabel
+                }
+                // Gruß und Name immer in zwei Zeilen: „Guten Tag,“ und darunter „M. Huber“.
+                VStack(alignment: .leading, spacing: 0) {
+                    let greeting = greeting
+                    Text(greeting.salutation).font(greeting.name == nil ? .largeTitle.bold() : .title2.weight(.semibold))
+                    if let name = greeting.name {
+                        Text(name).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                }
                     .foregroundStyle(Color.primary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("todayGreeting")
                 syncHint
@@ -469,6 +484,58 @@ struct HomeView: View {
             .textCase(nil)
             .padding(.bottom, Space.xs)
             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 0))
+        }
+    }
+
+    /// Wetter klein rechts neben dem Datum: Symbol und Temperatur, darunter Spanne und Regen.
+    @ViewBuilder
+    private var weatherLabel: some View {
+        if let weather {
+            VStack(alignment: .trailing, spacing: 0) {
+                HStack(spacing: Space.xs) {
+                    Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
+                    Text(weather.temperatureText).monospacedDigit().foregroundStyle(Color.primary)
+                }
+                .font(.subheadline.weight(.semibold))
+                if let detail = weather.detailText {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(["Wetter", weather.place, weather.text, weather.temperatureText, weather.detailText].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityIdentifier("todayWeather")
+        }
+    }
+
+    /// Suchfeld der Startseite: öffnet die Suche über alle Baustellen und Kunden.
+    private var searchRow: some View {
+        Button { QuickActionCenter.shared.pending = .search } label: {
+            Label("Baustelle, Kunde oder Ort suchen", systemImage: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, Space.m)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.xs, trailing: 0))
+        .accessibilityIdentifier("homeSearch")
+    }
+
+    /// Disposition des Tages und Abwesende.
+    @ViewBuilder
+    private var dayInfoSection: some View {
+        let showsAbsent = modules.isOn(AppModules.planning) && loaded && !jobs.isEmpty && !overview.absent.isEmpty
+        if showsAbsent || (modules.isOn(AppModules.planning) && canPlan) {
+            Section("Weiteres zum Tag") {
+                dispatchRow
+                if showsAbsent { dayStrip }
+            }
         }
     }
 
@@ -975,6 +1042,7 @@ struct HomeView: View {
     /// Mit Verbindung: frische Chat-Liste (letzte Nachricht je Baustelle) und offene Anträge zur Genehmigung.
     private func loadOnline() async {
         guard let active = model.active else { return }
+        weather = await active.client.weatherToday(bauakteId: focusJob(in: jobs)?.bauakteId) ?? weather
         // Nummer für „Büro anrufen“ (Einfache Ansicht), auch später ohne Netz da.
         if let company = try? await active.client.companyContact() {
             SimpleMode.shared.updateOfficePhone(company.phone, remember: !model.isDemo)

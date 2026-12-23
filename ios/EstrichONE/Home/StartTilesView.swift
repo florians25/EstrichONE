@@ -1,25 +1,28 @@
 import EstrichCore
 import SwiftUI
 
-/// iPad: ruhige Startfläche oben auf „Heute“ mit großen Kacheln (Symbol und klare Beschriftung) für die Hauptbereiche,
+/// Ruhige Startfläche oben auf „Heute“ mit großen Kacheln (Symbol und klare Beschriftung) für die Hauptbereiche,
 /// damit beim Kunden vor Ort alles ohne Suchen erreichbar ist. Welche Kacheln erscheinen, bestimmt `StartTile.available`
 /// (Module und Rechte). Große Trefferflächen; bei sehr großer Schrift weniger, dafür breitere Kacheln.
 struct StartTilesGrid: View {
     let tiles: [StartTile]
     /// Mindestbreite einer Kachel; „Einfache Ansicht“ auf dem iPhone: zwei je Zeile.
     var minimum: CGFloat = 100
+    /// iPhone: zwei breite Kacheln je Zeile, Symbol links neben der Beschriftung, damit der erste Einsatz sichtbar bleibt.
+    var wide = false
     let open: (StartTile) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : minimum), spacing: Space.m, alignment: .top)]
+        if wide { return Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 1 : 2) }
+        return [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : minimum), spacing: Space.m, alignment: .top)]
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: Space.m) {
+        LazyVGrid(columns: columns, spacing: wide ? Space.s : Space.m) {
             ForEach(tiles) { tile in
-                Button { open(tile) } label: { StartTileLabel(tile: tile) }
+                Button { open(tile) } label: { StartTileLabel(tile: tile, wide: wide) }
                     .buttonStyle(StartTileStyle())
                     .accessibilityLabel(tile.title)
                     .accessibilityHint(tile.detail)
@@ -34,16 +37,40 @@ struct StartTilesGrid: View {
 
 private struct StartTileLabel: View {
     let tile: StartTile
+    let wide: Bool
     @ScaledMetric(relativeTo: .title2) private var circle: CGFloat = 52
+    @ScaledMetric(relativeTo: .title3) private var smallCircle: CGFloat = 40
 
     var body: some View {
+        if wide {
+            HStack(spacing: Space.s) {
+                icon(.title3, size: smallCircle)
+                Text(tile.title)
+                    .font(Typo.bodyStrong)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 64)
+        } else {
+            tall
+        }
+    }
+
+    private func icon(_ font: Font, size: CGFloat) -> some View {
+        Image(systemName: tile.symbol)
+            .font(font.weight(SymbolWeight.content))
+            .foregroundStyle(Theme.accent)
+            .frame(width: size, height: size)
+            .background(Theme.accentSoft, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var tall: some View {
         VStack(spacing: Space.s) {
-            Image(systemName: tile.symbol)
-                .font(.title2.weight(SymbolWeight.content))
-                .foregroundStyle(Theme.accent)
-                .frame(width: circle, height: circle)
-                .background(Theme.accentSoft, in: Circle())
-                .accessibilityHidden(true)
+            icon(.title2, size: circle)
             Text(tile.title)
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textPrimary)

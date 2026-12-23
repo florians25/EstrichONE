@@ -613,6 +613,12 @@ data class ShoppingBasket(val lines: List<ShoppingLine> = emptyList()) {
 
     fun removed(id: String): ShoppingBasket = copy(lines = lines.filter { it.id != id })
 
+    /** Lieferart für alle Positionen der Liste. */
+    fun withDelivery(mode: MaterialDeliveryMode) = copy(lines = lines.map { it.copy(deliveryMode = mode) })
+
+    /** Wunschtermin (`JJJJ-MM-TT`) für alle Positionen der Liste; `null` entfernt ihn. */
+    fun withNeededBy(day: String?) = copy(lines = lines.map { it.copy(neededBy = day) })
+
     /** Fertige Zeile anhängen (z. B. „Erneut anfordern“); sie bleibt offen, bis angefordert wird. */
     fun appended(line: ShoppingLine): ShoppingBasket = copy(lines = lines + line.copy(draft = true))
 }
@@ -645,6 +651,18 @@ object ShoppingOverview {
     fun summary(lines: List<ShoppingLine>): String {
         if (lines.isEmpty()) return "Noch nichts angefordert"
         return sections(lines).joinToString(", ") { "${it.lines.size} ${it.group.title.lowercase(Locale.GERMANY)}" }
+    }
+
+    /**
+     * Letzte Anforderung dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas angefordert wurde (laut Verlauf). Ältere
+     * Server ohne Verlauf: leer.
+     */
+    fun lastRequest(lines: List<ShoppingLine>): List<ShoppingLine> {
+        val dated = lines.filter { !it.draft }.mapNotNull { line ->
+            line.history?.firstOrNull()?.at?.let { at -> ApiDate.parse(at) }?.let { line to it.atZone(Dates.zone).toLocalDate() }
+        }
+        val newest = dated.maxOfOrNull { it.second } ?: return emptyList()
+        return dated.filter { it.second == newest }.map { it.first }
     }
 
     /** Anzahl der noch nicht angeforderten Positionen. */

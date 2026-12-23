@@ -8,8 +8,8 @@ struct TabletStartTests {
     func tiles() {
         let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read"],
                                       chatAvailable: true)
-        #expect(all == [.jobs, .bauakten, .photo, .diary, .material, .calendar, .customers, .chat])
-        #expect(all.map(\.title) == ["Meine Einsätze", "Baustellen", "Fotos erfassen", "Tagesbericht", "Material", "Kalender", "Kunden", "Chat"])
+        #expect(all == [.jobs, .calendar, .bauakten, .chat, .photo, .diary, .material, .customers])
+        #expect(all.map(\.title) == ["Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden"])
 
         let minimal = StartTile.available(modules: AppModules(states: [AppModules.planning: false, AppModules.diary: false]),
                                           permissions: [], chatAvailable: false)
@@ -101,5 +101,28 @@ struct TabletStartTests {
         #expect(row.remarks == "Bauherr vor Ort.")
         #expect(row.answers.map(\.answer) == ["68 %"])
         #expect(DiaryReportList.number(14.25) == "14,25")
+    }
+
+    @Test("Wetter: Temperatur, Spanne und Regen ab 20 Prozent")
+    func weather() {
+        let day = WeatherToday(condition: "rain", text: "Regen", temperature: 4, low: 1, high: 6, rainChance: 70)
+        #expect(day.temperatureText == "4\u{00A0}°C")
+        #expect(day.detailText == "1 bis 6\u{00A0}°C, Regen 70\u{00A0}%")
+        #expect(WeatherToday(condition: "sunny", text: "Klar", temperature: 20, rainChance: 10).detailText == nil)
+    }
+
+    @Test("Meine Baustellen: zuständig oder als Beteiligter eingetragen")
+    func mySites() throws {
+        let me = UUID()
+        let other = UUID()
+        func site(_ user: UUID?) throws -> Bauakte {
+            Bauakte(LocalEntity(type: .bauakte, id: UUID(), data: ["title": "EFH", "responsibleUserId": user.map { .string($0.uuidString) } ?? .null], syncState: .synced))
+        }
+        let responsible = try site(me)
+        let member = try site(other)
+        #expect(MySites.contains(responsible, userId: me, memberOf: []))
+        #expect(!MySites.contains(member, userId: me, memberOf: []))
+        #expect(MySites.contains(member, userId: me, memberOf: [member.id]))
+        #expect(!MySites.contains(try site(nil), userId: nil, memberOf: []))
     }
 }

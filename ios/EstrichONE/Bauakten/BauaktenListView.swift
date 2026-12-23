@@ -1,14 +1,21 @@
 import EstrichCore
 import SwiftUI
 
-/// Reiter „Baustellen“: Suche in der Navigationsleiste, Filter (Heute, Laufend, Archiv, Alle, Status) im Filtermenü der
+/// Reiter „Baustellen“: oben „Meine Baustellen“ (zuständig oder als Beteiligter eingetragen) und „Alle Baustellen“ (auch nicht
+/// zugeteilte, online geladen), Suche in der Navigationsleiste, Filter (Heute, Laufend, Archiv, Alle, Status) im Filtermenü der
 /// Symbolleiste, darunter kompakte Zeilen mit
 /// Bezeichnung, farbigem Status, Nummer, Ort und nächstem Termin. Laufende nach Stand gruppiert, heute im Einsatz zuerst,
-/// innerhalb einer Gruppe nach dem nächsten Termin. Alles offline aus der lokalen Ablage; „Alle im Betrieb“ online im Menü.
+/// innerhalb einer Gruppe nach dem nächsten Termin. Was auf dem Gerät liegt, geht auch offline.
 /// iPad: Liste links, Bauakte rechts.
 struct BauaktenListView: View {
+    enum Owner: String, CaseIterable, Identifiable {
+        case mine, all
+        var id: String { rawValue }
+        var title: String { self == .mine ? "Meine Baustellen" : "Alle Baustellen" }
+    }
+
     enum Scope: String, CaseIterable, Identifiable {
-        case today, running, archive, all, company
+        case today, running, archive, all
         var id: String { rawValue }
         /// Bezeichnung im Filtermenü.
         var menuTitle: String {
@@ -16,8 +23,7 @@ struct BauaktenListView: View {
             case .today: "Heute im Einsatz"
             case .running: "Laufende"
             case .archive: "Archiv"
-            case .all: "Alle auf diesem Gerät"
-            case .company: "Alle im Betrieb (online)"
+            case .all: "Laufende und Archiv"
             }
         }
         var symbol: String {
@@ -26,7 +32,6 @@ struct BauaktenListView: View {
             case .running: "building.2"
             case .archive: "archivebox"
             case .all: "tray.full"
-            case .company: "network"
             }
         }
         var title: String {
@@ -34,8 +39,7 @@ struct BauaktenListView: View {
             case .today: "Heute im Einsatz"
             case .running: "Laufende"
             case .archive: "Abgeschlossen, storniert, abgelehnt"
-            case .all: "Alle"
-            case .company: "Alle im Betrieb (online)"
+            case .all: "Laufende und Archiv"
             }
         }
     }
@@ -45,7 +49,13 @@ struct BauaktenListView: View {
     @Environment(\.shotScene) private var shotScene
     @Environment(\.openURL) private var openURL
     @State private var search = ""
+    @State private var searching = false
+    @State private var quick = QuickActionCenter.shared
     @State private var scope: Scope = .running
+    /// Zuletzt gewählter Reiter; leer beim ersten Start: „Meine“, ohne eigene Baustellen „Alle“.
+    @SwiftUI.AppStorage("baustellen.reiter") private var savedOwner = ""
+    /// Bauakten, in denen man als Beteiligter eingetragen ist (oder zuständig), vom Server.
+    @State private var memberOf: Set<UUID> = []
     /// Filter je Phase; `nil` = nach Bereich (Heute, Laufend, Archiv, Alle).
     @State private var phaseFilter: BauaktePhase?
     /// Aktivierte Status (Statuskonfiguration); `nil`: alle.
@@ -64,7 +74,7 @@ struct BauaktenListView: View {
     @State private var creating = false
     @State private var captureFor: Bauakte?
     @State private var inspectFor: Bauakte?
-    /// Nicht zugeteilte Bauakten vom Server (nur online, nur ansehen) – bei Suche und „Alle im Betrieb“.
+    /// Nicht zugeteilte Bauakten vom Server (nur online, nur ansehen) bei Suche und unter „Alle Baustellen“.
     @State private var others: [RemoteBauakte] = []
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Einplanen“ beim Wischen und im Kontextmenü.
     @State private var canPlan = false
@@ -133,7 +143,16 @@ struct BauaktenListView: View {
             }
         }
         .toast($toast)
-        .task(id: "\(search)|\(scope.rawValue)|\(model.active?.sync?.revision ?? 0)") { await reload() }
+        .task(id: quick.opensSearch) {
+            // „Suchen“ auf „Heute“: Liste zeigen und das Suchfeld öffnen, sobald sie steht.
+            guard quick.opensSearch else { return }
+            path = []
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            searching = true
+            quick.opensSearch = false
+        }
+        .task(id: "\(search)|\(scope.rawValue)|\(owner.rawValue)|\(phaseFilter?.rawValue ?? "")|\(model.active?.sync?.revision ?? 0)") { await reload() }
     }
 
     // MARK: Liste
@@ -159,7 +178,7 @@ struct BauaktenListView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Baustellen")
-        .searchable(text: $search, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
+        .searchable(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
@@ -236,16 +255,54 @@ struct BauaktenListView: View {
         }
     }
 
+    private func isMine(_ bauakte: Bauakte) -> Bool {
+        MySites.contains(bauakte, userId: model.active?.user.id, memberOf: memberOf)
+    }
+
+    private var owner: Owner {
+        if let saved = Owner(rawValue: savedOwner) { return saved }
+        return !loaded || all.contains { isMine($0) && !$0.phase.isClosed } ? .mine : .all
+    }
+
+    /// Bauakten des gewählten Reiters.
+    private var owned: [Bauakte] { owner == .mine ? all.filter(isMine) : all }
+
+    /// Nicht auf dem Gerät liegende Bauakten passend zum Filter (nur „Alle Baustellen“ und Suche).
+    private var shownOthers: [RemoteBauakte] {
+        if !search.isEmpty { return others }
+        guard owner == .all else { return [] }
+        return others.filter { item in
+            if let phaseFilter { return item.bauakte.phase == phaseFilter }
+            switch scope {
+            case .today: return false
+            case .running: return !item.bauakte.phase.isClosed
+            case .archive: return item.bauakte.phase.isClosed
+            case .all: return true
+            }
+        }
+    }
+
+    private var ownerPicker: some View {
+        Picker("Baustellen", selection: Binding(get: { owner }, set: { savedOwner = $0.rawValue })) {
+            ForEach(Owner.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+        .accessibilityIdentifier("bauakteOwner")
+    }
+
     private var visible: [Bauakte] {
         let archived: (Bauakte) -> Bool = { $0.phase.isClosed }
         if !search.isEmpty { return all }
+        let all = owned
         if let phaseFilter { return all.filter { $0.phase == phaseFilter } }
         switch scope {
         case .today: return all.filter { today[$0.id] != nil }
         case .running: return all.filter { !archived($0) }
         case .archive: return all.filter(archived)
         case .all: return all
-        case .company: return all.filter { !archived($0) }
         }
     }
 
@@ -260,7 +317,12 @@ struct BauaktenListView: View {
 
     @ViewBuilder
     private var content: some View {
+        // Die Suche geht immer über alle Baustellen.
+        if search.isEmpty {
+            Section { ownerPicker }
+        }
         localContent
+        let others = shownOthers
         if !others.isEmpty {
             Section {
                 ForEach(others) { item in
@@ -276,7 +338,7 @@ struct BauaktenListView: View {
                     .accessibilityIdentifier("onlineBauakteRow")
                 }
             } header: {
-                Text("Weitere Bauakten (online)")
+                Text("Weitere Baustellen (\(others.count))")
             } footer: {
                 Text("Nicht zugeteilt, nur ansehen. Zum Bearbeiten in der Bauakte „\(BauakteViewOnly.join)“ wählen.")
             }
@@ -298,8 +360,21 @@ struct BauaktenListView: View {
                 }
             }
             .pulsing()
+        } else if shown.isEmpty, !shownOthers.isEmpty {
+            // Nur weitere Baustellen vom Server: kein Leerhinweis darüber.
+            EmptyView()
         } else if shown.isEmpty {
-            if search.isEmpty, let phaseFilter {
+            if search.isEmpty, owner == .mine, scope == .running, phaseFilter == nil {
+                ContentUnavailableView {
+                    Label("Keine eigenen Baustellen", systemImage: "building.2")
+                } description: {
+                    Text("Hier stehen Baustellen, für die Sie zuständig oder als Beteiligter eingetragen sind.")
+                } actions: {
+                    Button("Alle Baustellen anzeigen") { savedOwner = Owner.all.rawValue }
+                        .estrichButton(.primary, size: .regular)
+                }
+                .listRowBackground(Color.clear)
+            } else if search.isEmpty, let phaseFilter {
                 ContentUnavailableView {
                     Label("Keine Bauakten mit diesem Status", systemImage: phaseFilter.symbol)
                 } description: {
@@ -363,7 +438,7 @@ struct BauaktenListView: View {
                     }
                 }
             }
-            let archived = all.count - shown.count
+            let archived = owned.count - shown.count
             if archived > 0 {
                 Section {
                     Button { scope = .archive } label: {
@@ -432,10 +507,16 @@ struct BauaktenListView: View {
     private func reload() async {
         guard let service = model.active?.service else { return }
         all = (try? await service.bauakten(search: search)) ?? []
-        // Alle sehen alle Bauakten: nicht zugeteilte (nicht auf dem Gerät) online dazuholen.
-        if (scope == .company || !search.isEmpty), let client = model.active?.client {
+        if let store = model.active?.sync?.store {
+            let sites = MySites(store: store)
+            if !loaded { memberOf = await sites.cached() }
+            memberOf = await sites.load(using: model.active?.client)
+        }
+        // Nicht zugeteilte (nicht auf dem Gerät) online dazuholen, soweit die Rechte sie zeigen.
+        if owner == .all || !search.isEmpty, let client = model.active?.client {
             let local = Set(all.map(\.id))
-            let found = (try? await client.onlineBauakten(search: search, includeOld: scope == .archive || scope == .all)) ?? []
+            let includeOld = scope == .archive || scope == .all || phaseFilter?.isClosed == true
+            let found = (try? await client.onlineBauakten(search: search, includeOld: includeOld, limit: 200)) ?? []
             others = found.filter { !local.contains($0.id) }
         } else {
             others = []

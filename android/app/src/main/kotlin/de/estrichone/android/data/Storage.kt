@@ -269,6 +269,11 @@ class DevicePrefs(context: Context) {
         get() = prefs.getStringSet("simpleViewAnswered", null)?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet("simpleViewAnswered", value).apply()
 
+    /** Baustellenliste: zuletzt „Meine Baustellen“ (`true`) oder „Alle Baustellen“; `null` vor der ersten Wahl. */
+    var siteListMine: Boolean?
+        get() = if (prefs.contains("siteListMine")) prefs.getBoolean("siteListMine", true) else null
+        set(value) = prefs.edit().apply { if (value == null) remove("siteListMine") else putBoolean("siteListMine", value) }.apply()
+
     /** Telefonnummer des Betriebs für „Büro anrufen“, damit der Knopf auch ohne Netz da ist. */
     var officePhone: String?
         get() = prefs.getString("officePhone", null)

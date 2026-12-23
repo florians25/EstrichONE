@@ -1,10 +1,10 @@
 import Foundation
 
-/// Startfläche auf dem Tablet (Reiter „Heute“ oben): große Kacheln für die Hauptbereiche der App, damit auch vor Ort beim
+/// Startfläche (Reiter „Heute“ oben, Telefon und Tablet): große Kacheln für die Hauptbereiche der App, damit auch vor Ort beim
 /// Kunden alles ohne Suchen erreichbar ist. Es erscheinen nur Bereiche, deren Modul eingeschaltet ist und für die der
 /// Nutzer Rechte hat. Keine Zeiterfassung, kein Wetter (wie Web und Android).
 public enum StartTile: String, CaseIterable, Identifiable, Sendable {
-    case jobs, bauakten, photo, diary, material, calendar, customers, chat
+    case jobs, calendar, bauakten, chat, photo, diary, material, customers
 
     public var id: String { rawValue }
 
@@ -27,9 +27,9 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .jobs: "Diese Woche"
         case .bauakten: "Alle Bauakten"
-        case .photo: "Zur heutigen Baustelle"
-        case .diary: "Für heute schreiben"
-        case .material: "Material anfordern"
+        case .photo: "Baustelle wählen und fotografieren"
+        case .diary: "Baustelle wählen und schreiben"
+        case .material: "Baustelle wählen und anfordern"
         case .calendar: "Termine und Planung"
         case .customers: "Adressen und Kontakte"
         case .chat: "Nachrichten im Team"
@@ -39,7 +39,7 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
     /// Text für Bedienungshilfen (Titel und Zweck in einem Satz).
     public var accessibilityLabel: String { "\(title), \(detail)" }
 
-    /// Kacheln in fester Reihenfolge: zuerst die Arbeit des Tages, dann Nachschlagen und Austausch.
+    /// Kacheln in fester Reihenfolge: Einsätze, Kalender, Baustellen, Chat, danach das Erfassen.
     /// - Parameters:
     ///   - modules: Module der Suite (zuletzt bekannter Stand).
     ///   - permissions: eigene Rechte (zuletzt bekannter Stand).

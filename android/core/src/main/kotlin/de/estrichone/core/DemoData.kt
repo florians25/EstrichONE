@@ -188,7 +188,7 @@ object DemoData {
             result += change(EntityTypes.BAUAKTE, json(
                 "id" to id, "number" to number, "title" to title, "status" to status, "street" to street, "postalCode" to postalCode, "city" to city,
                 "customerId" to customer, "project" to project, "plannedStart" to start?.let(::day), "plannedEnd" to end?.let(::day),
-                "responsibleUserId" to user, "createdByUserId" to user, "createdAt" to time(-86_400L * 12), "createdByName" to "Anna Admin",
+                "responsibleUserId" to if (id == ISARPARK) "0193a1b2-0000-7000-8000-00000000bbbb" else user, "createdByUserId" to user, "createdAt" to time(-86_400L * 12), "createdByName" to "Anna Admin",
                 "updatedAt" to time(-5400), "updatedByName" to "Max Huber", "version" to 3,
             ).merged(json(*extra.toList().toTypedArray())))
         }

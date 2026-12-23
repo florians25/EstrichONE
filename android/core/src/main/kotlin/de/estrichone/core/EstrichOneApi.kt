@@ -195,8 +195,8 @@ class EstrichOneApi(
 
     // Fachliche Aufrufe
 
-    suspend fun bauakten(search: String? = null, limit: Int = 50, cursor: String? = null): BauaktePage =
-        send("GET", "bauakten", null, query = mapOf("search" to search, "limit" to limit.toString(), "cursor" to cursor))
+    suspend fun bauakten(search: String? = null, limit: Int = 50, cursor: String? = null, status: String? = null): BauaktePage =
+        send("GET", "bauakten", null, query = mapOf("search" to search, "limit" to limit.toString(), "cursor" to cursor, "status" to status))
 
     suspend fun bauakte(id: String): BauakteDetail = send("GET", "bauakten/$id", null)
 

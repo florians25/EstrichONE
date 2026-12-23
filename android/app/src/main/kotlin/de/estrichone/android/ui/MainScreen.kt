@@ -126,6 +126,8 @@ class Nav(initialTab: Tab) {
     var planRequest by mutableStateOf<QuickPlanRequest?>(null)
     /** Zählt übernommene Änderungen der Planung, damit „Nächster Termin“ neu lädt; [planDay] = zuletzt geplanter Tag. */
     var planChanged by mutableStateOf(0)
+    /** „Suchen“ auf „Heute“: Der Reiter „Baustellen“ setzt den Cursor in sein Suchfeld und den Wunsch zurück. */
+    var opensSearch by mutableStateOf(false)
     var planDay: String? = null
     /** Kundenansicht (Fotos, Unterschrift) im Vollbild über der ganzen App. */
     var customerView by mutableStateOf<CustomerView?>(null)
@@ -156,6 +158,13 @@ class Nav(initialTab: Tab) {
 
     fun select(target: Tab) {
         if (target == tab) root() else tab = target
+    }
+
+    /** Suche über alle Baustellen und Kunden öffnen. */
+    fun searchSites() {
+        stacks[Tab.Bauakten] = emptyList()
+        tab = Tab.Bauakten
+        opensSearch = true
     }
 
     /** Reiter „Chat“ öffnen, optional gleich eine Unterhaltung. */

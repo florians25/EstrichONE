@@ -869,6 +869,16 @@ public struct ShoppingBasket: Codable, Equatable, Sendable {
         lines.removeAll { $0.id == id }
     }
 
+    /// Lieferart für alle Positionen der Liste.
+    public mutating func setDelivery(_ mode: MaterialDeliveryMode) {
+        for index in lines.indices { lines[index].deliveryMode = mode }
+    }
+
+    /// Wunschtermin (`JJJJ-MM-TT`) für alle Positionen der Liste; `nil` entfernt ihn.
+    public mutating func setNeededBy(_ day: String?) {
+        for index in lines.indices { lines[index].neededBy = day }
+    }
+
     /// Fertige Zeile anhängen (z. B. „Erneut anfordern“); sie bleibt offen, bis angefordert wird.
     public mutating func append(_ line: ShoppingLine) {
         var added = line
@@ -937,6 +947,17 @@ public enum ShoppingOverview {
     public static func summary(_ lines: [ShoppingLine]) -> String {
         guard !lines.isEmpty else { return "Noch nichts angefordert" }
         return sections(lines).map { "\($0.lines.count) \($0.group.title.lowercased())" }.joined(separator: ", ")
+    }
+
+    /// Letzte Anforderung dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas angefordert wurde (laut Verlauf). Ältere
+    /// Server ohne Verlauf: leer.
+    public static func lastRequest(_ lines: [ShoppingLine]) -> [ShoppingLine] {
+        let dated = lines.compactMap { line -> (line: ShoppingLine, day: String)? in
+            guard !line.draft, let at = line.history?.first.flatMap({ APIDate.parse($0.at) }) else { return nil }
+            return (line, CalendarDay.string(at))
+        }
+        guard let newest = dated.map(\.day).max() else { return [] }
+        return dated.filter { $0.day == newest }.map(\.line)
     }
 
     /// Anzahl der noch nicht angeforderten Positionen.

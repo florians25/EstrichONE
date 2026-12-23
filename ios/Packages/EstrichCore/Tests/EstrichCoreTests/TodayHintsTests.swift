@@ -48,9 +48,13 @@ struct TodayHintsTests {
 
     @Test("Begrüßung nach Tageszeit mit Vornamen")
     func greeting() {
-        #expect(TodayHints.greeting(name: "Markus Huber", hour: 7) == "Guten Morgen, Markus")
-        #expect(TodayHints.greeting(name: "Markus Huber", hour: 13) == "Guten Tag, Markus")
-        #expect(TodayHints.greeting(name: "Markus Huber", hour: 19) == "Guten Abend, Markus")
-        #expect(TodayHints.greeting(name: "", hour: 9) == "Guten Morgen")
+        #expect(TodayHints.greeting(name: "Markus Huber", hour: 7).salutation == "Guten Morgen,")
+        #expect(TodayHints.greeting(name: "Markus Huber", hour: 7).name == "M.\u{00A0}Huber")
+        #expect(TodayHints.greeting(name: "Markus Huber", hour: 13).salutation == "Guten Tag,")
+        #expect(TodayHints.greeting(name: "Markus Huber", hour: 13).name == "M.\u{00A0}Huber")
+        #expect(TodayHints.greeting(name: "Markus Huber", hour: 19).salutation == "Guten Abend,")
+        #expect(TodayHints.greeting(name: "Markus Huber", hour: 19).name == "M.\u{00A0}Huber")
+        #expect(TodayHints.greeting(name: "", hour: 9).salutation == "Guten Morgen")
+        #expect(TodayHints.greeting(name: "", hour: 9).name == nil)
     }
 }

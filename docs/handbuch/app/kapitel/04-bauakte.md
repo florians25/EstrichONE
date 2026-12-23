@@ -8,9 +8,11 @@ Sie können sie ohne Netz öffnen und ergänzen. Was Sie erfassen, wird übertra
 
 ![Baustellen](bilder/iphone-baustellen.jpg "Tab Baustellen: Filter, heute im Einsatz, laufende Bauakten nach Stand"){rechts}
 
-Der Tab **Baustellen** hat oben die Suche und rechts das Trichtersymbol für den **Filter**: **Heute im Einsatz** (wo
-Sie heute eingeplant sind), **Laufende** (Standard), **Archiv** (abgeschlossen, storniert und abgelehnt), **Alle auf
-diesem Gerät** und **Alle im Betrieb (online)**; **Nach Status** filtert nach einem einzelnen Status (iPhone und iPad).
+Der Tab **Baustellen** hat oben zwei Reiter: **Meine Baustellen** zeigt die Bauakten, für die Sie zuständig oder als
+Beteiligter eingetragen sind, **Alle Baustellen** auch die übrigen (diese werden mit Verbindung geladen und lassen sich
+nur ansehen). Die Suche geht immer über alle Baustellen. Rechts oben steht das Trichtersymbol für den **Filter**: **Heute im Einsatz** (wo
+Sie heute eingeplant sind), **Laufende** (Standard), **Archiv** (abgeschlossen, storniert und abgelehnt) und **Laufende und
+Archiv**; **Nach Status** filtert nach einem einzelnen Status (iPhone und iPad).
 Weicht der Filter vom Standard ab, ist das Symbol gefüllt und der Abschnittskopf nennt den Filter mit **Aufheben**.
 Auf Android stehen die Filter als Leiste über der Liste. Unter **Laufend** stehen oben
 **Heute im Einsatz** und darunter die laufenden Bauakten, gruppiert nach Status (z. B. „In Ausführung“, „Geplant“,
@@ -19,7 +21,7 @@ innerhalb einer Gruppe nach dem nächsten Termin. Jede Zeile nennt Bauvorhaben, 
 Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne Huber“, „Morgen, 07:30“).
 
 - **Suchen**: Feld **Nummer, Bauvorhaben, Kunde, Ort**. Gesucht wird auf dem Gerät, mit Verbindung zusätzlich auf
-  dem Server: Unter **Weitere Bauakten (online)** stehen Bauakten, denen Sie nicht zugeteilt sind (Augen-Symbol).
+  dem Server: Unter **Weitere Baustellen** stehen Bauakten, denen Sie nicht zugeteilt sind (Augen-Symbol).
 - **Filter** → **Alle im Betrieb (online)** listet alle laufenden Bauakten des Betriebs, auch nicht zugeteilte.
 - **Wischen nach rechts** nimmt ein **Foto** auf, **Wischen nach links** startet die **Route**. **Langes Drücken** bietet
   **Foto aufnehmen**, **Route starten** und **Ansprechpartner anrufen**.
@@ -606,7 +608,7 @@ nur lesend; Abschläge und Schlussrechnung erstellt das Büro.
 
 ## Materialbedarf
 
-![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Materialbedarf: Suche oben, offene Positionen, darunter der Stand"){rechts}
+![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Material anfordern: Kacheln, Ihre Liste und der Knopf unten"){rechts}
 
 Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). Der
 **Materialbedarf** ist eine fortlaufende Liste je Baustelle und öffnet sich im Vollbild. So kommen Sie hin:
@@ -617,26 +619,24 @@ Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellu
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche **Material suchen oder eingeben**. Beim
-Öffnen sehen Sie zuerst die ganze Liste; die Suche mit Vorschlägen öffnet sich erst, wenn Sie in das Suchfeld oder auf
-**Material hinzufügen** tippen.
+Die Ansicht hat zwei Reiter: **Anfordern** und **Stand** (mit der Anzahl der angeforderten Positionen).
 
 ![Material suchen](bilder/iphone-bauakte-anforderung-suche.jpg "Vorschläge: zuletzt verwendet oben, darunter die Artikel"){rechts}
 
 Lieferant, Preise und Lager sehen Sie hier nicht; das entscheidet das Büro.
 
-1. Optional zuerst das **Geschoss** wählen (z. B. EG oder OG). Es gilt für alle Positionen, die Sie danach hinzufügen.
-2. Die Suche antippen. Ohne Eingabe stehen oben **Häufig auf dieser Baustelle** (mehrfach angeforderte Artikel), dann
-   **Zuletzt verwendet** und darunter die Artikel aus dem Materialstamm bzw.
-   aus Lexware Office. Mit Eingabe sucht die App in Bezeichnung, Artikelnummer und Lieferant; was Sie tippen, lässt sich
-   auch als freie Position übernehmen (in Anführungszeichen).
-3. Einen Vorschlag antippen. Die Position steht sofort unter **Noch nicht angefordert**, die Suche bleibt offen für die nächste Position.
-   Derselbe Vorschlag noch einmal erhöht die Menge um 1; der Vorschlag zeigt dann die Menge mit grünem Haken. Die
-   Eingabetaste übernimmt den passenden Artikel oder den getippten Text.
-4. Mengen und Einheiten direkt in der Zeile anpassen: **Minus** und **Plus**, daneben die **Einheit** als Menü (Stk, Sack,
-   Eimer, Rolle, Palette, kg, t, l, m, m², m³).
-5. **Anfordern** tippen (iPhone und iPad oben rechts, Android unten rechts). Alle offenen Positionen gehen ans Büro, auch
-   ohne Verbindung („wird übertragen“). Eine kurze Vibration bestätigt das.
+1. **Material antippen.** Unter **Was wird gebraucht?** stehen bis zu acht Kacheln: häufig auf dieser Baustelle
+   angeforderte, zuletzt verwendete und weitere Artikel. Ein Tipp legt das Material auf **Ihre Liste**, jeder weitere
+   erhöht die Menge um 1. Die Kachel zeigt dann die Menge mit grünem Haken.
+2. **Anderes Material suchen**: Feld **Material suchen oder eingeben**. Die App sucht in Bezeichnung, Artikelnummer und
+   Lieferant; was Sie tippen, lässt sich auch als freie Position übernehmen (in Anführungszeichen). Die Suche bleibt für
+   die nächste Position offen.
+3. **Letzte Anforderung übernehmen** (solange Ihre Liste leer ist) füllt die Liste mit allen Positionen vom letzten Mal.
+4. **Geschoss** (z. B. EG oder OG) gilt für alle Positionen, die Sie danach hinzufügen.
+5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü (Stk, Sack, Eimer, Rolle,
+   Palette, kg, t, l, m, m², m³). Unter **Für alle Positionen** wählen Sie einmal **Lieferart** und **Benötigt bis**.
+6. Unten **Anfordern** tippen, z. B. **3 Positionen anfordern**. Alle Positionen gehen ans Büro, auch ohne Verbindung
+   („wird übertragen“). Danach zeigt die App den Reiter **Stand**.
 
 Noch nicht angeforderte Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie den
 Materialbedarf mit solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. In der
@@ -645,7 +645,7 @@ enthält erst angeforderte Positionen.
 
 ![Position bearbeiten](bilder/iphone-bauakte-anforderung-zeile.jpg "Position bearbeiten: Menge, Lieferart, Termin, Bemerkung, Foto"){rechts}
 
-Darunter stehen die Positionen, gruppiert nach Stand: **Noch nicht angefordert**, **Offen** (beim Büro, noch nicht
+Der Reiter **Stand** gruppiert die angeforderten Positionen: **Offen** (beim Büro, noch nicht
 bearbeitet), **In Bearbeitung**, **Bestellt**, **Geliefert** (auch erledigt) und **Abgelehnt**. Jede Zeile zeigt das
 Material, darunter dezent Geschoss, Lieferart, Wunschtermin, Bestellung und Bemerkung, rechts die Menge.
 
@@ -657,16 +657,16 @@ Material, darunter dezent Geschoss, Lieferart, Wunschtermin, Bestellung und Beme
   wurde, jeweils mit Datum und Uhrzeit.
 - **Zurückziehen**: solange das Büro noch nicht entschieden hat (Stand **Offen**), die Zeile nach links wischen, lange
   drücken oder im Blatt **Anforderung zurückziehen** wählen. Noch nicht angeforderte Positionen werden so entfernt.
-- **Erneut anfordern**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder unter **Noch nicht
-  angefordert**, Menge und Lieferart lassen sich vor dem Anfordern anpassen.
-- **Abhaken**: bei angeforderten Positionen den Kreis links antippen oder die Zeile nach rechts wischen (mit dem Recht,
-  den Stand zu ändern). Die Position gilt dann als **Erhalten** und wandert nach **Geliefert**.
+- **Erneut anfordern**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder auf **Ihrer
+  Liste**, Menge und Lieferart lassen sich vor dem Anfordern anpassen.
+- **Erhalten**: Ist das Material da, in der Zeile **Erhalten** tippen oder die Zeile nach rechts wischen (mit dem Recht,
+  den Stand zu ändern). Die Position wandert nach **Geliefert**.
 
 ![Stand und Verlauf](bilder/iphone-bauakte-anforderung-verlauf.jpg "Angeforderte Position mit Verlauf"){rechts}
 
 Das Geschoss steht in der Bemerkung der Position vorn (z. B. „OG: 4 m breit“). So sehen es auch das Büro und die
-Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links Erfassen und
-Offen, rechts der Stand).
+Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links
+Anfordern, rechts der Stand).
 
 Zeilen, die das Büro bestellt hat, sind mit einem
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).

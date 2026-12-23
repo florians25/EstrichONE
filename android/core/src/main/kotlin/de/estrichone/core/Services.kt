@@ -199,12 +199,44 @@ suspend fun EstrichOneApi.isMemberOf(bauakteId: String, userId: String): Boolean
     (send<JsonElement>("GET", "bauakten/$bauakteId/members", null) as? kotlinx.serialization.json.JsonArray).orEmpty()
         .any { (it as? JsonObject)?.let { m -> m.str("userId").equals(userId, ignoreCase = true) && m.str("role") == "member" } == true }
 
+/** IDs der Bauakten, für die man zuständig oder als Beteiligter eingetragen ist. */
+suspend fun EstrichOneApi.myBauakteIds(): Set<String> =
+    (send<JsonElement>("GET", "bauakten/mine", null) as? JsonObject)?.strings("ids").orEmpty().map { it.lowercase() }.toSet()
+
+/**
+ * „Meine Baustellen“ (wie iOS): zuständig oder als Beteiligter eingetragen. Die Zuständigkeit steht in der Bauakte selbst, die
+ * Beteiligung liefert der Server; der letzte Stand liegt für unterwegs auf dem Gerät.
+ */
+class MySites(private val store: LocalStore) {
+    fun cached(): Set<String> = store.backend.meta(KEY)?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    /** Frisch vom Server; ohne Verbindung und bei älteren Servern der letzte Stand. */
+    suspend fun load(api: EstrichOneApi): Set<String> {
+        val ids = try {
+            api.myBauakteIds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return cached()
+        }
+        store.backend.setMeta(KEY, ids.joinToString(","))
+        return ids
+    }
+
+    companion object {
+        const val KEY = "my_bauakten"
+
+        fun contains(b: Bauakte, userId: String, memberOf: Set<String>): Boolean =
+            b.responsibleUserId.equals(userId, ignoreCase = true) || b.id.lowercase() in memberOf
+    }
+}
+
 /**
  * Alle Bauakten online (auch nicht zugeteilte). Auf dem Gerät liegen nur zugeteilte (Datenmenge, Offline-Speicher);
  * die übrigen zeigt die App als Kopf mit „Nur ansehen“ und „Mich als Beteiligten eintragen“.
  */
-suspend fun EstrichOneApi.onlineBauakten(search: String?, limit: Int = 50): List<BauakteListItem> =
-    bauakten(search = search?.trim()?.takeIf { it.isNotEmpty() }, limit = limit).items
+suspend fun EstrichOneApi.onlineBauakten(search: String?, limit: Int = 50, status: String? = null): List<BauakteListItem> =
+    bauakten(search = search?.trim()?.takeIf { it.isNotEmpty() }, limit = limit, status = status).items
 
 // Planung
 

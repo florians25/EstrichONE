@@ -136,6 +136,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "settings" -> 200 to json("settings" to json("bauakte" to json("warnMissingInspection" to true),
                 // Einladungen und Zusagen wie ab Werk aus: Teilnehmer sind zugeordnete Personen.
                 "calendar" to json("invitationsEnabled" to false)), "version" to 1)
+            path == "bauakten/mine" -> 200 to json("ids" to emptyList<String>())
+            path == "weather/today" -> 200 to json("condition" to "partlyCloudy", "text" to "Teils bewölkt", "temperature" to 7, "low" to 3, "high" to 9,
+                "rainChance" to 30, "place" to "Landshut", "source" to "Deutscher Wetterdienst")
             path == "sync/push" -> 200 to push(body)
             path == "sync/pull" -> 200 to json("changes" to entities.values.map { EstrichOneApi.json.encodeToJsonElement(SyncChange.serializer(), it) },
                 "cursor" to "demo-$version", "hasMore" to false,

@@ -204,7 +204,7 @@ struct DemoContent: Sendable {
             var data: [String: Any] = ["id": id, "number": number, "title": title, "status": status, "street": street,
                                        "postalCode": postalCode, "city": city, "customerId": customer ?? NSNull(), "project": project,
                                        "plannedStart": start.map(day) ?? NSNull(), "plannedEnd": end.map(day) ?? NSNull(),
-                                       "responsibleUserId": user, "createdByUserId": user, "createdAt": time(-86_400 * 12),
+                                       "responsibleUserId": id == Self.isarpark ? "0193a1b2-0000-7000-8000-00000000bbbb" : user, "createdByUserId": user, "createdAt": time(-86_400 * 12),
                                        "createdByName": "Anna Admin", "updatedAt": time(-5400), "updatedByName": "Max Huber", "version": 3]
             data.merge(extra) { _, new in new }
             return change("bauakte", data)

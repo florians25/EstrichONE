@@ -133,6 +133,8 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     public let geocodeState: GeocodeState
     public let description: String?
     public let customerId: UUID?
+    /// Zuständige Person im Betrieb.
+    public let responsibleUserId: UUID?
     public let templateKey: String?
     /// Ansprechpartner vor Ort (z. B. Polier), vom Büro gepflegt.
     public let siteContactName: String?
@@ -181,6 +183,7 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
         locationSource = data["locationSource"]?.string.flatMap(SiteLocationSource.init(rawValue:))
         geocodeState = data["geocodeState"]?.string.flatMap(GeocodeState.init(rawValue:)) ?? GeocodeState.none
         description = data["description"]?.string
+        responsibleUserId = data["responsibleUserId"]?.string.flatMap(UUID.init(uuidString:))
         customerId = data["customerId"]?.string.flatMap(UUID.init(uuidString:))
         templateKey = data["templateKey"]?.string
         siteContactName = data["siteContactName"]?.string

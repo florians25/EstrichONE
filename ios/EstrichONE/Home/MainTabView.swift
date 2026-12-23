@@ -170,10 +170,10 @@ struct MainTabView: View {
     /// Schnellaktion ausführen: Foto bzw. Bautagebuch für den heutigen Einsatz, sonst die zuletzt geöffnete Bauakte;
     /// ohne beides wird die Baustelle gewählt. Erfasst wird immer zu einer Bauakte.
     private func runQuickAction() async {
-        guard let action = quick.pending, let service = model.active?.service else { return }
-        quick.pending = nil
+        guard let service = model.active?.service, let (action, asks) = quick.take() else { return }
         if action == .search {
             selection = .bauakten
+            quick.opensSearch = true
             return
         }
         if model.active?.sync?.isReadOnly == true {
@@ -189,6 +189,10 @@ struct MainTabView: View {
             return
         }
         quickTodayIds = await TodayContext.bauakteIds(model: model)
+        if asks {
+            quickPick = action
+            return
+        }
         var target: Bauakte?
         // Zuerst der laufende Einsatz (sonst der nächste heute), dann die übrigen Baustellen von heute.
         if let id = await TodayContext.currentBauakteId(model: model) ?? quickTodayIds.first {
@@ -206,9 +210,9 @@ struct MainTabView: View {
 
     private static func pickerTitle(_ action: QuickAction) -> String {
         switch action {
-        case .photo: "Foto: Baustelle wählen"
+        case .photo: "Fotos: Baustelle wählen"
         case .defect: "Mangel: Baustelle wählen"
-        case .diary, .search: "Bautagebuch: Baustelle wählen"
+        case .diary, .search: "Tagesbericht: Baustelle wählen"
         }
     }
 

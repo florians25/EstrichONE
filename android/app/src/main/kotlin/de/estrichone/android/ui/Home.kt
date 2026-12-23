@@ -1,5 +1,16 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbCloudy
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Thunderstorm
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import de.estrichone.core.weatherToday
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,6 +97,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -161,6 +174,12 @@ fun HomeScreen() {
     }
     val approvals = vacation?.takeIf { it.canApprove }?.pendingApprovals ?: 0
 
+    // Kleines Wetter an der Baustelle von heute, sonst am Lager (nur mit Verbindung).
+    val weather by produceState<de.estrichone.core.WeatherToday?>(null, status.outcome, plan != null) {
+        val site = TodayOverview.plan(plan?.assignments?.filter { it.day == today.toString() }.orEmpty(), Live.clock()).focus?.bauakteId
+        value = withContext(Dispatchers.IO) { session.api.weatherToday(site) } ?: value
+    }
+
     // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
     val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
     val tablet = isTabletLayout()
@@ -182,17 +201,27 @@ fun HomeScreen() {
             val todays = plan?.assignments?.filter { it.day == today.toString() }.orEmpty()
             val day = TodayOverview.plan(todays, clock)
             val internalToday = plan?.internalOn(today.toString()).orEmpty()
+            // Begrüßung in zwei Zeilen, darunter die großen Kacheln (TabletStart.kt), dann „Heute“ wie gewohnt.
+            item(key = "greeting") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }.testTag("todayGreeting")) {
+                    Text("${Dates.greeting(clock)},", style = MaterialTheme.typography.titleMedium, color = tones.textSecondary)
+                    Text(de.estrichone.core.PersonName.short(session.user.displayName), style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                weather?.let { WeatherLabel(it) }
+                }
+            }
+            if (!simple) item(key = "search") { HomeSearch { nav.searchSites() } }
+            if (!simple) item(key = "start") { StartTiles(wide = !tablet) }
             item(key = "status") {
                 OfflineBanner(session)
                 // Ruhiger Übertragungsstand: nur sichtbar, wenn etwas wartet oder gescheitert ist.
                 TransferLine(modifier = Modifier.padding(bottom = Space.s))
                 TeamsRolloutCard()
             }
-            // Tablet: große Kacheln für die Hauptbereiche (TabletStart.kt), darunter „Heute“ wie gewohnt.
-            if (tablet && !simple) item(key = "start") { StartTiles() }
             item(key = "notices") { NoticeSummary(session) }
             if (offersSimple) item(key = "simple-offer") { SimpleViewOffer() }
-            if (planner && !simple) item(key = "dispatch") { DispatchTodayRow(status.outcome) }
             if (planning) {
                 when {
                     plan == null -> item(key = "loading") { SkeletonRows(3) }
@@ -287,8 +316,6 @@ fun HomeScreen() {
                         }
                     }
                 }
-                // Planung und Bauleitung: alle Einsätze des Tages mit Tagesbesetzung.
-                if (planner) item(key = "staffing") { StaffingToday(status.outcome) }
             }
             // Zuletzt geöffnet (wie iOS), ohne die Baustellen von heute; im Demomodus mit Beispielen.
             val shownToday = todays.map { it.bauakteId }.toSet()
@@ -308,9 +335,49 @@ fun HomeScreen() {
                     }
                 }
             }
+            // Weiteres zum Tag steht unten: Disposition und, für Planung und Bauleitung, alle Einsätze mit Tagesbesetzung.
+            if (planner && !simple) {
+                item(key = "day-label") { SectionHeader("Weiteres zum Tag") }
+                item(key = "dispatch") { DispatchTodayRow(status.outcome) }
+                item(key = "staffing") { StaffingToday(status.outcome) }
+            }
             if (simple) item(key = "simple-start") { SimpleStart(withoutJob = day.focus == null) }
         }
         }
+    }
+}
+
+/** Wetter klein rechts neben der Begrüßung: Symbol und Temperatur, darunter Spanne und Regen. */
+@Composable
+private fun WeatherLabel(weather: de.estrichone.core.WeatherToday) {
+    val icon = when (weather.condition) {
+        "sunny" -> Icons.Outlined.WbSunny
+        "partlyCloudy" -> Icons.Outlined.WbCloudy
+        "rain" -> Icons.Outlined.WaterDrop
+        "snow" -> Icons.Outlined.AcUnit
+        "thunderstorm" -> Icons.Outlined.Thunderstorm
+        "wind" -> Icons.Outlined.Air
+        else -> Icons.Outlined.Cloud
+    }
+    Column(Modifier.padding(start = 12.dp).clearAndSetSemantics {
+        contentDescription = listOfNotNull("Wetter", weather.place, weather.text, weather.temperatureText, weather.detailText).joinToString(", ")
+    }.testTag("todayWeather"), horizontalAlignment = Alignment.End) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(weather.temperatureText, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
+        }
+        weather.detailText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = tones.textSecondary, maxLines = 1) }
+    }
+}
+
+/** Suchfeld der Startseite: öffnet die Suche über alle Baustellen und Kunden. */
+@Composable
+private fun HomeSearch(onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(16.dp)).background(tones.fill).clickable(onClick = onClick)
+        .heightIn(min = 52.dp).padding(horizontal = 16.dp).testTag("homeSearch"), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Search, null, tint = tones.textSecondary)
+        Text("Baustelle, Kunde oder Ort suchen", style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
     }
 }
 

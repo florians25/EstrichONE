@@ -177,7 +177,7 @@ allen Angaben, Fotos und Videos, Kurzfragen und Unterschrift. Dort stehen **Erg�
 **Bearbeiten** (eigener Eintrag am selben Tag) und **PDF** (Bericht des Tages teilen). **Wie im letzten Bericht**
 체bernimmt im neuen Eintrag Personal und Stunden des letzten Berichts.
 
-**Materialanforderung.** Wie auf dem iPhone mit **H채ufig auf dieser Baustelle** in der Suche, Lieferart (Lieferung
+**Materialanforderung.** Wie auf dem iPhone mit den Reitern **Anfordern** und **Stand**, Kacheln f체r h채ufiges Material, Lieferart (Lieferung
 Baustelle oder Abholung Lager), Wunschtermin, Bemerkung und optionalem Foto im Blatt der Position, dazu der Verlauf
 des Stands. Langes Dr체cken bietet **Erneut anfordern** und, solange das B체ro noch nicht entschieden hat,
 **Zur체ckziehen**.

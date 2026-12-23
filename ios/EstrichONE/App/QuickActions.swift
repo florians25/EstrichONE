@@ -56,6 +56,25 @@ final class QuickActionCenter {
     static let shared = QuickActionCenter()
 
     var pending: QuickAction?
+    /// Kacheln auf „Heute“: immer zuerst die Baustelle wählen lassen, auch bei einem laufenden Einsatz.
+    private(set) var asksForSite = false
+    /// „Suchen“ auf „Heute“: Der Reiter „Baustellen“ öffnet sein Suchfeld und setzt den Wunsch zurück.
+    var opensSearch = false
+
+    func ask(_ action: QuickAction) {
+        asksForSite = true
+        pending = action
+    }
+
+    /// Wartende Aktion übernehmen; danach gilt wieder die automatische Wahl der Baustelle.
+    func take() -> (action: QuickAction, asks: Bool)? {
+        guard let action = pending else { return nil }
+        defer {
+            pending = nil
+            asksForSite = false
+        }
+        return (action, asksForSite)
+    }
 
     func receive(_ item: UIApplicationShortcutItem) {
         pending = QuickAction(rawValue: item.type)

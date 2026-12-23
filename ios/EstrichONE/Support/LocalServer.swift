@@ -549,6 +549,10 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             [{"id":"0193a1b2-0000-7000-8000-00000000bbbb","displayName":"Lukas Brandl","isActive":true},
              {"id":"0193a1b2-0000-7000-8000-00000000aaaa","displayName":"Max Huber","isActive":true}]
             """)
+        case "/api/v1/weather/today":
+            return (200, #"{"condition":"partlyCloudy","text":"Teils bewölkt","temperature":7,"low":3,"high":9,"rainChance":30,"place":"Landshut"}"#)
+        case "/api/v1/bauakten/mine":
+            return (200, #"{"ids":[]}"#)
         case let historyPath where historyPath.hasPrefix("/api/v1/bauakten/") && historyPath.hasSuffix("/history"):
             return (200, """
             [{"at":"\(APIDate.format(Date()))","action":"bauakte.created","actorUserId":"\(currentUserId)","actorName":"Max Huber",

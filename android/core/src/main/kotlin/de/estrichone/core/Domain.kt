@@ -66,6 +66,8 @@ data class Bauakte(val entity: LocalEntity) {
     val geocodeState: String = d.str("geocodeState") ?: "none"
     val description: String? = d.str("description")
     val customerId: String? = d.str("customerId")?.lowercase()
+    /** Zuständige Person im Betrieb. */
+    val responsibleUserId: String? = d.str("responsibleUserId")?.lowercase()
     val templateKey: String? = d.str("templateKey")
     val siteContactName: String? = d.str("siteContactName")
     val siteContactPhone: String? = d.str("siteContactPhone")

@@ -306,4 +306,16 @@ class MaterialRequestTests {
         assertEquals("Randstreifen", ShoppingSuggestions.list("rand", catalog, emptyList(), frequent = frequent).first().name)
         assertFalse(ShoppingSuggestions.remember(frequent[0], emptyList()).first().isFrequent)
     }
+
+    @Test
+    fun basketOptionsAndLastRequest() {
+        fun line(name: String, at: String?) = ShoppingLine(description = name, quantity = 2.0, unit = "Sack", status = MaterialRequestStatus.Requested,
+            history = at?.let { listOf(MaterialLineEvent("requested", at = it)) }).copy(draft = false)
+        val lines = listOf(line("Alt", "2026-12-01T08:00:00+00:00"), line("Neu A", "2026-12-02T08:00:00+00:00"), line("Neu B", "2026-12-02T14:00:00+00:00"), line("Ohne", null))
+        assertEquals(listOf("Neu A", "Neu B"), ShoppingOverview.lastRequest(lines).map { it.description })
+        assertEquals(emptyList<String>(), ShoppingOverview.lastRequest(lines.takeLast(1)).map { it.description })
+        val basket = lines.fold(ShoppingBasket()) { all, l -> all.appended(l.copyForRequest()) }.withDelivery(MaterialDeliveryMode.Pickup).withNeededBy("2026-12-07")
+        assertTrue(basket.lines.size == 4 && basket.lines.all { it.draft && it.deliveryMode == MaterialDeliveryMode.Pickup && it.neededBy == "2026-12-07" })
+        assertTrue(basket.withNeededBy(null).lines.all { it.neededBy == null })
+    }
 }

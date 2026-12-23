@@ -104,10 +104,10 @@ public enum TodayHints {
         items.filter { $0.status == (pieceworkOnly ? .piecework : .pieceworkDone) }.count
     }
 
-    /// Begrüßung nach Tageszeit mit Vornamen („Guten Morgen, Markus“); ohne Namen nur der Gruß.
-    public static func greeting(name: String, hour: Int) -> String {
+    /// Begrüßung nach Tageszeit in zwei Zeilen („Guten Morgen,“ und darunter „M. Huber“); ohne Namen nur der Gruß.
+    public static func greeting(name: String, hour: Int) -> (salutation: String, name: String?) {
         let part = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend"
-        let first = name.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? part : "\(part), \(first)"
+        let short = PersonName.short(name)
+        return short.isEmpty ? (part, nil) : ("\(part),", short)
     }
 }

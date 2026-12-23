@@ -34,7 +34,38 @@ public enum BauakteViewOnly {
     }
 }
 
+/// „Meine Baustellen“: Bauakten, für die man zuständig oder als Beteiligter eingetragen ist. Die Zuständigkeit steht in der Bauakte
+/// selbst, die Beteiligung liefert der Server; der letzte Stand liegt für unterwegs auf dem Gerät.
+public struct MySites: Sendable {
+    static let key = "my_bauakten"
+    public let store: LocalStore
+
+    public init(store: LocalStore) { self.store = store }
+
+    public func cached() async -> Set<UUID> {
+        guard let value = (try? await store.meta(Self.key)) ?? nil else { return [] }
+        return Set(value.split(separator: ",").compactMap { UUID(uuidString: String($0)) })
+    }
+
+    /// Frisch vom Server; ohne Verbindung und bei älteren Servern der letzte Stand.
+    public func load(using client: AuthorizedClient?) async -> Set<UUID> {
+        guard let client, let ids = try? await client.myBauakteIds() else { return await cached() }
+        try? await store.setMeta(Self.key, ids.map(\.key).joined(separator: ","))
+        return Set(ids)
+    }
+
+    public static func contains(_ bauakte: Bauakte, userId: UUID?, memberOf: Set<UUID>) -> Bool {
+        (userId != nil && bauakte.responsibleUserId == userId) || memberOf.contains(bauakte.id)
+    }
+}
+
 extension AuthorizedClient {
+    /// IDs der Bauakten, für die man zuständig oder als Beteiligter eingetragen ist.
+    public func myBauakteIds() async throws(APIError) -> [UUID] {
+        let data: JSONValue = try await get("bauakten/mine")
+        return (data["ids"]?.array ?? []).compactMap { $0.string.flatMap(UUID.init(uuidString:)) }
+    }
+
     /// Alle Bauakten online (auch nicht zugeteilte), neueste Änderung zuerst. `assigned`: nur zugeteilte.
     public func onlineBauakten(search: String?, includeOld: Bool = false, limit: Int = 50) async throws(APIError) -> [RemoteBauakte] {
         var query = [URLQueryItem(name: "limit", value: String(limit)), URLQueryItem(name: "status", value: includeOld ? "all" : "active")]

@@ -93,6 +93,7 @@ class Session(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val service = BauakteService(store, files) { user.id }
+    val mySites = de.estrichone.core.MySites(store)
     private val engine = SyncEngine(store, ApiSyncTransport(api), files)
     private val runLock = Mutex()
     private var loop: Job? = null

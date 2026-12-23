@@ -15,7 +15,7 @@ class TabletStartTests {
         val all = StartTile.available(AppModules.ALL_ON, setOf("calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read"),
             chatAvailable = true)
         assertEquals(StartTile.entries.toList(), all)
-        assertEquals(listOf("Meine Einsätze", "Baustellen", "Fotos erfassen", "Tagesbericht", "Material", "Kalender", "Kunden", "Chat"), all.map { it.title })
+        assertEquals(listOf("Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden"), all.map { it.title })
 
         val minimal = StartTile.available(AppModules(mapOf(AppModules.PLANNING to false, AppModules.DIARY to false)), emptySet(), chatAvailable = false)
         assertEquals(listOf(StartTile.Bauakten, StartTile.Photo, StartTile.Customers), minimal)
@@ -92,5 +92,13 @@ class TabletStartTests {
         val row = DiaryReportList.rows(listOf(entry("2026-12-15", remarks = " Bauherr vor Ort. ", values = mapOf("feuchte" to 68))), emptyMap(), questions).single()
         assertEquals("Bauherr vor Ort.", row.remarks)
         assertEquals(listOf("68 %"), row.answers.map { it.answer })
+    }
+
+    @Test
+    fun weatherText() {
+        val day = WeatherToday("rain", "Regen", 4, low = 1, high = 6, rainChance = 70)
+        assertEquals("4\u00A0°C", day.temperatureText)
+        assertEquals("1 bis 6\u00A0°C, Regen 70\u00A0%", day.detailText)
+        assertEquals(null, WeatherToday("sunny", "Klar", 20, rainChance = 10).detailText)
     }
 }
