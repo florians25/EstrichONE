@@ -111,8 +111,8 @@ test('Neue Bauakte: Schritte, Baustellenbedingungen, Mischplatz-Fotos, Wunschter
   const conditions = page.locator('[id$="siteConditions"]');
   await expect(conditions.getByRole('heading', { name: 'Baustellenbedingungen' })).toBeVisible();
   for (const [label, value] of [
-    ['Zugang zum Gebäude', 'Über die Garage, Schlüssel beim Nachbarn'], ['Anlieferung', 'kein Sattelzug, Nur Solofahrzeug, enge Zufahrt'],
-    ['Mischplatz', 'Hofeinfahrt links, befestigt'], ['Wasser vor Ort', 'ja, Außenhahn an der Garage'], ['Strom vor Ort', 'nein'], ['Restsand', 'BigPack'],
+    ['Zugang zum Gebäude', 'Über die Garage, Schlüssel beim Nachbarn'], ['Anlieferung', 'Kein Sattelzug'], ['Anlieferung', 'Nur Solofahrzeug, enge Zufahrt'],
+    ['Mischplatz', 'Hofeinfahrt links, befestigt'], ['Wasser vor Ort', 'Ja'], ['Wasser vor Ort', 'Außenhahn an der Garage'], ['Strom vor Ort', 'Nein'], ['Restsand', 'BigPack'],
   ]) {
     const item = conditions.locator('.eoSiteCondition').filter({ hasText: label }).first();
     await expect(item).toContainText(value);

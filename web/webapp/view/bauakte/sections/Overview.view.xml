@@ -47,136 +47,130 @@
 			</VBox>
 		</grid:CSSGrid>
 
-		<!-- Kerndaten als gleich aufgebaute Blöcke in Spalten (Raster passt sich der Breite an): Baustelle und Zugang, Termine,
-		     Dokumentation, Baustellenbedingungen. Bezeichnung links mit einheitlicher Breite, Wert rechts; leere Angaben entfallen.
+		<!-- Baustellenbedingungen (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand; util/siteConditions.ts): ohne
+		     Bearbeiten sichtbar, leere Angaben entfallen, Ja und Nein farbig; für Bearbeiter auch leer (Fotos zum Mischplatz hinzufügen). -->
+		<VBox id="siteConditions" renderType="Bare" class="eoPanel eoPanelWide eoSiteConditions"
+			visible="{= ${akte>/siteConditionsFilled} === true || ${akte>/canEdit} === true }">
+			<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoPanelHead">
+				<Title id="siteConditionsTitle" text="Baustellenbedingungen" level="H3" titleStyle="H5" class="eoPanelTitle"/>
+				<Button icon="sap-icon://edit" type="Transparent" tooltip="Baustellenbedingungen bearbeiten" press=".onEditProject"
+					visible="{= ${akte>/canEdit} === true }"/>
+			</HBox>
+			<Text id="siteConditionsEmpty" text="Noch nichts erfasst." class="eoMuted" visible="{= (${akte>/siteConditions} || []).length === 0 }"/>
+			<grid:CSSGrid id="siteConditionGrid" items="{path: 'akte>/siteConditions', templateShareable: false}" class="eoConditionGrid"
+				gridTemplateColumns="repeat(3, minmax(0, 1fr))" gridGap="0.75rem 1.5rem" visible="{= (${akte>/siteConditions} || []).length > 0 }">
+				<HBox renderType="Bare" class="eoSiteCondition">
+					<customData><core:CustomData key="condition" value="{akte>key}" writeToDom="true"/></customData>
+					<core:Icon src="{akte>icon}" class="eoSiteConditionIcon"/>
+					<VBox renderType="Bare" class="eoSiteConditionText">
+						<Label text="{akte>label}" wrapping="true"/>
+						<ObjectStatus text="{akte>status}" state="{akte>state}" visible="{= !!${akte>status} }" class="eoSiteConditionStatus"/>
+						<Text text="{akte>note}" visible="{= !!${akte>note} }" class="eoSiteConditionValue"/>
+					</VBox>
+				</HBox>
+			</grid:CSSGrid>
+			<!-- Fotos zu Feldern der Basisdaten (Mischplatz) als Vorschaubilder; Datei-IDs in project.<feld>PhotoIds -->
+			<VBox id="fieldPhotos" items="{path: 'akte>/fieldPhotos', templateShareable: false}" renderType="Bare" class="eoFieldPhotoBlocks">
+				<VBox renderType="Bare" class="eoFieldPhotoBlock" visible="{= ${akte>photos}.length > 0 || ${akte>/canEdit} === true }">
+					<HBox alignItems="Center" wrap="Wrap" renderType="Bare" class="eoFieldPhotoHead">
+						<Label text="{akte>label}" wrapping="true"/>
+						<Button text="Fotos hinzufügen …" icon="sap-icon://add-photo" type="Transparent" press=".onAddFieldPhotos"
+							visible="{= ${akte>/canEdit} === true &amp;&amp; ${akte>photos}.length &lt; 20 }"/>
+					</HBox>
+					<HBox items="{path: 'akte>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoFieldPhotos"
+						visible="{= ${akte>photos}.length > 0 }">
+						<VBox renderType="Bare" class="eoFieldPhotoItem">
+							<Image src="{akte>url}" alt="{akte>alt}" width="7.5rem" height="5.5rem" densityAware="false" press=".onOpenFieldPhoto" class="eoFieldPhoto"/>
+							<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto aus dem Feld entfernen (bleibt unter Fotos)" press=".onRemoveFieldPhoto"
+								visible="{= ${akte>/canEdit} === true }"/>
+						</VBox>
+					</HBox>
+				</VBox>
+			</VBox>
+		</VBox>
+		<!-- Kerndaten als gleich aufgebaute Blöcke in Spalten (Raster passt sich der Breite an): Baustelle und
+		     Kontakt mit Standort, Dokumentation. Bezeichnung links mit einheitlicher Breite, Wert rechts; leere Angaben entfallen.
 		     Nummer, Status und Zuständigkeit stehen im Kopf. -->
 		<grid:CSSGrid id="coreData" gridTemplateColumns="repeat(auto-fit, minmax(19rem, 1fr))" gridGap="0.75rem" class="eoPanels">
-			<VBox id="coreSite" class="eoPanel" renderType="Bare">
-				<Title text="Baustelle und Zugang" level="H3" titleStyle="H5" class="eoPanelTitle"/>
-				<FlexBox class="eoFactRow" renderType="Bare">
-					<Label text="Anschrift" wrapping="true"/>
-					<Text text="{akte>/placeText}"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/bauakte/siteContactName} }">
-					<Label text="Ansprechpartner" wrapping="true"/>
-					<Text text="{akte>/bauakte/siteContactName}"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/phone} }">
-					<Label text="Telefon" wrapping="true"/>
-					<Link text="{akte>/phone}" href="tel:{akte>/phone}"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/mail} }">
-					<Label text="E-Mail" wrapping="true"/>
-					<Link text="{akte>/mail}" href="mailto:{akte>/mail}" wrapping="true"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${ov>/coordinates} }">
-					<Label text="Koordinaten" wrapping="true"/>
-					<Text text="{ov>/coordinates}"/>
-				</FlexBox>
+			<VBox id="coreSite" class="eoPanel eoSiteStrip" renderType="Bare">
+				<Title text="Baustelle und Kontakt" level="H3" titleStyle="H5" class="eoPanelTitle"/>
+				<VBox renderType="Bare" class="eoFactGrid">
+					<FlexBox class="eoFactRow" renderType="Bare">
+						<core:Icon src="sap-icon://addresses" class="eoFactIcon"/>
+						<Label text="Anschrift" wrapping="true"/>
+						<Text text="{akte>/placeText}"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/bauakte/siteContactName} }">
+						<core:Icon src="sap-icon://person-placeholder" class="eoFactIcon"/>
+						<Label text="Ansprechpartner" wrapping="true"/>
+						<Text text="{akte>/bauakte/siteContactName}"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/phone} }">
+						<core:Icon src="sap-icon://phone" class="eoFactIcon"/>
+						<Label text="Telefon" wrapping="true"/>
+						<Link text="{akte>/phone}" href="tel:{akte>/phone}"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/mail} }">
+						<core:Icon src="sap-icon://email" class="eoFactIcon"/>
+						<Label text="E-Mail" wrapping="true"/>
+						<Link text="{akte>/mail}" href="mailto:{akte>/mail}" wrapping="true"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare">
+						<core:Icon src="sap-icon://map" class="eoFactIcon"/>
+						<Label text="{i18n>overview.location}" wrapping="true"/>
+						<VBox renderType="Bare">
+							<Text text="{ov>/coordinates}" visible="{= !!${ov>/coordinates} }"/>
+							<Text text="{i18n>overview.noLocation}" visible="{= !${ov>/hasLocation} }" class="eoMuted"/>
+							<Text id="locationInfo" text="{ov>/locationInfo/text}" visible="{= !!${ov>/locationInfo/text} }" class="eoMuted"/>
+						</VBox>
+					</FlexBox>
+				</VBox>
+				<HBox wrap="Wrap" renderType="Bare" class="eoPanelActions">
+					<Button text="Karte" icon="sap-icon://map" type="Transparent" press=".onShowMap" visible="{ov>/hasLocation}"/>
+					<Button text="{= ${ov>/hasLocation} ? ${i18n>overview.changeLocation} : ${i18n>overview.setLocation} }" icon="sap-icon://locate-me"
+						press=".onPick" visible="{= ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
+					<Button id="locationFromAddress" text="{ov>/locationInfo/fromAddress}" icon="sap-icon://addresses" press=".onLocationFromAddress"
+						visible="{= !!${ov>/locationInfo/fromAddress} &amp;&amp; ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
+				</HBox>
 			</VBox>
 			<VBox id="coreDocumentation" class="eoPanel" renderType="Bare">
 				<Title text="Dokumentation" level="H3" titleStyle="H5" class="eoPanelTitle"/>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/permissions/work.read} === true }">
-					<Label text="Offen" wrapping="true"/>
-					<Link text="{= !${ov>/openWork} ? '–' : ${ov>/openWork} === '0' ? 'Nichts offen' : ${ov>/openWork} + ' offen' + (${ov>/workFooter} ? ', ' + ${ov>/workFooter} : '') }" press=".onToWork"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/modules/inspections} !== false }">
-					<Label text="Prüfungen" wrapping="true"/>
-					<ObjectStatus text="{= (${ov>/inspectionValue} || '–') + (${ov>/inspectionScale} ? ' ' + ${ov>/inspectionScale} : '') + (${ov>/inspectionFooter} ? ', ' + ${ov>/inspectionFooter} : '') }"
-						state="{= ${ov>/inspectionColor} === 'Good' ? 'Success' : ${ov>/inspectionColor} === 'Critical' ? 'Warning' : 'None' }"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${ov>/hasInitial} &amp;&amp; ${session>/modules/inspections} !== false }">
-					<Label text="Erstbegehung" wrapping="true"/>
-					<Link text="Protokoll (PDF) öffnen" href="/api/v1/bauakten/{akte>/bauakte/id}/initial-inspection.pdf" target="_blank"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare">
-					<Label text="{i18n>overview.documents}" wrapping="true"/>
-					<Link text="{= (${ov>/documentCount} || '0') + (${ov>/documentFooter} ? ', ' + ${ov>/documentFooter} : '') }" press=".onToDocuments"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare">
-					<Label text="{i18n>overview.photos}" wrapping="true"/>
-					<Link text="{= ${ov>/photoText} || '0 Fotos' }" press=".onToPhotos"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare">
-					<Label text="{i18n>overview.diary}" wrapping="true"/>
-					<Link text="{= (${ov>/diaryCount} || '0') + (${ov>/diaryFooter} ? ', ' + ${ov>/diaryFooter} : '') }" press=".onToDiary"/>
-				</FlexBox>
+				<VBox renderType="Bare" class="eoFactGrid">
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/permissions/work.read} === true }">
+						<core:Icon src="sap-icon://task" class="eoFactIcon"/>
+						<Label text="Offen" wrapping="true"/>
+						<Link text="{= !${ov>/openWork} ? '–' : ${ov>/openWork} === '0' ? 'Nichts offen' : ${ov>/openWork} + ' offen' + (${ov>/workFooter} ? ', ' + ${ov>/workFooter} : '') }" press=".onToWork"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/modules/inspections} !== false }">
+						<core:Icon src="sap-icon://inspection" class="eoFactIcon"/>
+						<Label text="Prüfungen" wrapping="true"/>
+						<ObjectStatus text="{= ${ov>/inspectionScale} ? ${ov>/inspectionValue} + ' ' + ${ov>/inspectionScale} + ', ' + ${ov>/inspectionFooter} : ${ov>/inspectionFooter} || '–' }"
+							state="{= ${ov>/inspectionColor} === 'Good' ? 'Success' : ${ov>/inspectionColor} === 'Critical' ? 'Warning' : 'None' }"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${ov>/hasInitial} &amp;&amp; ${session>/modules/inspections} !== false }">
+						<core:Icon src="sap-icon://inspect" class="eoFactIcon"/>
+						<Label text="Erstbegehung" wrapping="true"/>
+						<Link text="Protokoll (PDF) öffnen" href="/api/v1/bauakten/{akte>/bauakte/id}/initial-inspection.pdf" target="_blank"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare">
+						<core:Icon src="sap-icon://document" class="eoFactIcon"/>
+						<Label text="{i18n>overview.documents}" wrapping="true"/>
+						<Link text="{= (${ov>/documentCount} || '0') === '0' ? 'Noch keine' : ${ov>/documentCount} + ', ' + ${ov>/documentFooter} }" press=".onToDocuments"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare">
+						<core:Icon src="sap-icon://camera" class="eoFactIcon"/>
+						<Label text="{i18n>overview.photos}" wrapping="true"/>
+						<Link text="{= ${ov>/photoText} || '0 Fotos' }" press=".onToPhotos"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare">
+						<core:Icon src="sap-icon://course-book" class="eoFactIcon"/>
+						<Label text="{i18n>overview.diary}" wrapping="true"/>
+						<Link text="{= (${ov>/diaryCount} || '0') === '0' ? 'Noch kein Eintrag' : ${ov>/diaryCount} + ', ' + ${ov>/diaryFooter} }" press=".onToDiary"/>
+					</FlexBox>
+				</VBox>
 			</VBox>
 		</grid:CSSGrid>
 
-		<!-- Alle Basisdaten: Baustellenbedingungen und die übrigen Kennwerte aus dem Formular-Schema (Formular-Designer der Stammdaten),
-		     je Gruppe ein Block im gleichen Raster; leere Felder und leere Gruppen entfallen. -->
-		<Title id="allBaseDataTitle" text="Alle Basisdaten" level="H3" titleStyle="H5" class="eoAllBaseDataTitle"
-			visible="{= (${akte>/projectGroups} || []).length > 0 || ${akte>/siteConditionsFilled} === true || ${akte>/canEdit} === true }"/>
-		<grid:CSSGrid id="baseData" gridTemplateColumns="repeat(auto-fill, minmax(19rem, 1fr))" gridGap="0.75rem" class="eoPanels">
-			<!-- Baustellenbedingungen (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand; util/siteConditions.ts): ohne
-			     Bearbeiten sichtbar, leere Angaben entfallen; für Bearbeiter auch leer (Fotos zum Mischplatz hinzufügen). -->
-			<VBox id="siteConditions" renderType="Bare" class="eoPanel eoSiteConditions"
-				visible="{= ${akte>/siteConditionsFilled} === true || ${akte>/canEdit} === true }">
-				<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoPanelHead">
-					<Title id="siteConditionsTitle" text="Baustellenbedingungen" level="H4" titleStyle="H5" class="eoPanelTitle"/>
-					<Button icon="sap-icon://edit" type="Transparent" tooltip="Baustellenbedingungen bearbeiten" press=".onEditProject"
-						visible="{= ${akte>/canEdit} === true }"/>
-				</HBox>
-				<Text id="siteConditionsEmpty" text="Noch nichts erfasst." class="eoMuted" visible="{= (${akte>/siteConditions} || []).length === 0 }"/>
-				<VBox id="siteConditionGrid" items="{path: 'akte>/siteConditions', templateShareable: false}" renderType="Bare"
-					visible="{= (${akte>/siteConditions} || []).length > 0 }">
-					<FlexBox renderType="Bare" class="eoFactRow eoSiteCondition">
-						<customData><core:CustomData key="condition" value="{akte>key}" writeToDom="true"/></customData>
-						<Label text="{akte>label}" wrapping="true"/>
-						<Text text="{akte>value}" class="eoSiteConditionValue"/>
-					</FlexBox>
-				</VBox>
-				<!-- Fotos zu Feldern der Basisdaten (Mischplatz) als Vorschaubilder; Datei-IDs in project.<feld>PhotoIds -->
-				<VBox id="fieldPhotos" items="{path: 'akte>/fieldPhotos', templateShareable: false}" renderType="Bare" class="eoFieldPhotoBlocks">
-					<VBox renderType="Bare" class="eoFieldPhotoBlock" visible="{= ${akte>photos}.length > 0 || ${akte>/canEdit} === true }">
-						<HBox alignItems="Center" wrap="Wrap" renderType="Bare" class="eoFieldPhotoHead">
-							<Label text="{akte>label}" wrapping="true"/>
-							<Button text="Fotos hinzufügen …" icon="sap-icon://add-photo" type="Transparent" press=".onAddFieldPhotos"
-								visible="{= ${akte>/canEdit} === true &amp;&amp; ${akte>photos}.length &lt; 20 }"/>
-						</HBox>
-						<HBox items="{path: 'akte>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoFieldPhotos"
-							visible="{= ${akte>photos}.length > 0 }">
-							<VBox renderType="Bare" class="eoFieldPhotoItem">
-								<Image src="{akte>url}" alt="{akte>alt}" width="7.5rem" height="5.5rem" densityAware="false" press=".onOpenFieldPhoto" class="eoFieldPhoto"/>
-								<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto aus dem Feld entfernen (bleibt unter Fotos)" press=".onRemoveFieldPhoto"
-									visible="{= ${akte>/canEdit} === true }"/>
-							</VBox>
-						</HBox>
-					</VBox>
-				</VBox>
-			</VBox>
-			<!-- Gruppen der Basisdaten: das Raster selbst tritt zurück (display: contents), die Blöcke stehen neben den Baustellenbedingungen -->
-			<grid:CSSGrid id="allBaseData" items="{path: 'akte>/projectGroups', templateShareable: false}" class="eoGridContents"
-				visible="{= (${akte>/projectGroups} || []).length > 0 }">
-				<VBox class="eoPanel" renderType="Bare">
-					<Title text="{akte>label}" level="H4" titleStyle="H5" class="eoPanelTitle"/>
-					<VBox items="{path: 'akte>rows', templateShareable: false}" renderType="Bare">
-						<FlexBox class="eoFactRow" renderType="Bare">
-							<Label text="{akte>label}" wrapping="true"/>
-							<Text text="{akte>value}"/>
-						</FlexBox>
-					</VBox>
-				</VBox>
-			</grid:CSSGrid>
-		</grid:CSSGrid>
-		<!-- Standort und neueste Bilder: eine kompakte Zeile, Karte im Dialog -->
-		<FlexBox wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="eoSiteStrip">
-			<HBox alignItems="Center" class="eoInline">
-				<core:Icon src="sap-icon://map" class="eoSiteIcon"/>
-				<VBox>
-					<Title text="{i18n>overview.location}" level="H3"/>
-					<Text text="{= (${akte>/bauakte/street} || '') + ' ' + (${akte>/bauakte/postalCode} || '') + ' ' + (${akte>/bauakte/city} || '') }" visible="{ov>/hasLocation}"/>
-					<Text text="{i18n>overview.noLocation}" visible="{= !${ov>/hasLocation} }" class="eoMuted"/>
-					<Text id="locationInfo" text="{ov>/locationInfo/text}" visible="{= !!${ov>/locationInfo/text} }" class="eoMuted"/>
-				</VBox>
-				<Button text="Karte" icon="sap-icon://map" press=".onShowMap" visible="{ov>/hasLocation}"/>
-				<Button id="locationFromAddress" text="{ov>/locationInfo/fromAddress}" icon="sap-icon://addresses" press=".onLocationFromAddress"
-					visible="{= !!${ov>/locationInfo/fromAddress} &amp;&amp; ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
-				<Button text="{= ${ov>/hasLocation} ? ${i18n>overview.changeLocation} : ${i18n>overview.setLocation} }" icon="sap-icon://locate-me"
-					press=".onPick" visible="{= ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
-			</HBox>
-		</FlexBox>
 		<MessageStrip id="locationStrip" text="{ov>/locationInfo/strip/text}" type="{= ${ov>/locationInfo/strip/type} || 'Information' }" showIcon="true"
 			visible="{= !!${ov>/locationInfo/strip} }" class="sapUiTinyMarginTop"/>
 		<VBox visible="{ov>/picking}" class="sapUiSmallMarginTop">
@@ -188,22 +182,44 @@
 			</OverflowToolbar>
 			<eo:LeafletMap id="siteMap" height="18rem" markers="{ov>/markers}" pickMode="{ov>/picking}" pick=".onPicked"/>
 		</VBox>
+		<!-- Alle Basisdaten: die übrigen Kennwerte aus dem Formular-Schema (Formular-Designer der Stammdaten) in einem Block, je Gruppe
+		     ein Abschnitt; leere Felder und leere Gruppen entfallen. -->
+		<VBox id="baseData" class="eoPanel eoPanelWide" renderType="Bare" visible="{= (${akte>/projectGroups} || []).length > 0 }">
+			<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoPanelHead">
+				<Title id="allBaseDataTitle" text="Alle Basisdaten" level="H3" titleStyle="H5" class="eoPanelTitle"/>
+				<Button icon="sap-icon://edit" type="Transparent" tooltip="Basisdaten bearbeiten" press=".onEditProject" visible="{= ${akte>/canEdit} === true }"/>
+			</HBox>
+			<grid:CSSGrid id="allBaseData" items="{path: 'akte>/projectGroups', templateShareable: false}" class="eoBaseGroups"
+				gridTemplateColumns="minmax(0, 1fr)" gridGap="0.75rem">
+				<VBox class="eoBaseGroup" renderType="Bare">
+					<Title text="{akte>label}" level="H4" titleStyle="H6" class="eoBaseGroupTitle"/>
+					<VBox items="{path: 'akte>rows', templateShareable: false}" renderType="Bare" class="eoFactGrid">
+						<FlexBox class="eoFactRow" renderType="Bare">
+							<Label text="{akte>label}" wrapping="true"/>
+							<Text text="{akte>value}"/>
+						</FlexBox>
+					</VBox>
+				</VBox>
+			</grid:CSSGrid>
+		</VBox>
 		</VBox>
 		<VBox class="eoOvSide" renderType="Bare">
 			<VBox id="coreDates" class="eoPanel" renderType="Bare">
 				<Title text="Termine" level="H3" titleStyle="H5" class="eoPanelTitle"/>
-				<FlexBox class="eoFactRow" renderType="Bare">
-					<Label text="Ausführung" wrapping="true"/>
-					<Text text="{= ${akte>/bauakte/plannedStart} || ${akte>/bauakte/plannedEnd} ? ${akte>/periodText} : 'noch nicht festgelegt' }"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/head/desiredDate} }">
-					<Label text="Wunschtermin" wrapping="true"/>
-					<Text id="desiredDateText" text="{akte>/head/desiredDate}"/>
-				</FlexBox>
-				<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/permissions/planning.read} === true }">
-					<Label text="Nächster Einsatz" wrapping="true"/>
-					<Text text="{= ${ov>/nextValue} === '–' || !${ov>/nextValue} ? 'nicht eingeplant' : ${ov>/nextValue} + ' ' + ${ov>/nextFooter} }"/>
-				</FlexBox>
+				<VBox renderType="Bare" class="eoFactGrid">
+					<FlexBox class="eoFactRow" renderType="Bare">
+						<Label text="Ausführung" wrapping="true"/>
+						<Text text="{= ${akte>/bauakte/plannedStart} || ${akte>/bauakte/plannedEnd} ? ${akte>/periodText} : 'noch nicht festgelegt' }"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${akte>/head/desiredDate} }">
+						<Label text="Wunschtermin" wrapping="true"/>
+						<Text id="desiredDateText" text="{akte>/head/desiredDate}"/>
+					</FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare" visible="{= ${session>/permissions/planning.read} === true }">
+						<Label text="Nächster Einsatz" wrapping="true"/>
+						<Text text="{= ${ov>/nextValue} === '–' || !${ov>/nextValue} ? 'nicht eingeplant' : ${ov>/nextValue} + ' ' + ${ov>/nextFooter} }"/>
+					</FlexBox>
+				</VBox>
 			</VBox>
 			<Table items="{ov>/upcoming}" noDataText="Keine Einsätze geplant." visible="{= ${session>/permissions/planning.read} === true }" class="eoDenseTable">
 				<headerToolbar><OverflowToolbar style="Clear"><Title text="Nächste Einsätze" level="H3"/><ToolbarSpacer/>

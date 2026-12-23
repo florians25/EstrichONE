@@ -24,6 +24,16 @@ describe('Baustellenbedingungen', () => {
     expect(lines(null)).toEqual([]);
   });
 
+  it('trennt kurze Antwort und Hinweis', () => {
+    const parts = (p: Parameters<typeof siteConditions>[0]) => siteConditions(p).map((c) => [c.key, c.status, c.note, c.state]);
+    expect(parts({ buildingAccess: 'Bauherr öffnet, ja', semiTrailerAccess: false, semiTrailerNote: 'enge Zufahrt', waterOnSite: true, waterOnSiteLocation: 'Garage', powerOnSite: false, powerOnSiteLocation: 'alt' })).toEqual([
+      ['buildingAccess', '', 'Bauherr öffnet, ja', 'None'], ['delivery', 'Kein Sattelzug', 'enge Zufahrt', 'Warning'], ['water', 'Ja', 'Garage', 'None'], ['power', 'Nein', '', 'Warning'],
+    ]);
+    expect(parts({ semiTrailerNote: 'nur vormittags', powerOnSite: true })).toEqual([
+      ['delivery', '', 'nur vormittags', 'None'], ['water', 'Nicht erfasst', '', 'None'], ['power', 'Ja', '', 'None'],
+    ]);
+  });
+
   it('nennt die Formularfelder, die nicht noch einmal unter „Alle Basisdaten“ stehen', () => {
     expect(SITE_CONDITION_FIELDS).toContain('semiTrailerNote');
     expect(SITE_CONDITION_FIELDS).not.toContain('desiredDate');

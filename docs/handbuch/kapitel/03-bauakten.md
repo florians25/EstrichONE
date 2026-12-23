@@ -321,23 +321,21 @@ damit mehr Platz für den Inhalt bleibt.
    Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis 3000 Zeichen), **Bemerkungen** (immer
    sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen) und eigene mehrzeilige Felder aus dem
    Formular.
-3. Drei gleich aufgebaute Blöcke nebeneinander: **Baustelle und Zugang** (Anschrift, Ansprechpartner, Telefon, E-Mail,
-   Koordinaten), **Termine** (Ausführung, Wunschtermin, nächster Einsatz; wer die Akte wann angelegt und geändert hat, steht im Kopf) und **Dokumentation**
-   (offene Aufgaben und Mängel, Prüfungen, Erstbegehung, Dokumente, Objektbilder, Bautagebuch). Nummer, Status und
+3. **Baustellenbedingungen** über die ganze Breite: je Angabe eine kurze Antwort und darunter der Hinweis.
+4. **Baustelle und Kontakt** (Anschrift, Ansprechpartner, Telefon, E-Mail, Standort mit **Karte** und **Standort ändern**)
+   und daneben **Dokumentation** (offene Aufgaben und Mängel, Prüfungen, Erstbegehung, Dokumente, Objektbilder, Bautagebuch). Nummer, Status und
    Zuständigkeit stehen im Kopf und werden hier nicht wiederholt.
-4. **Alle Basisdaten**: zuerst der Block **Baustellenbedingungen**, daneben je Gruppe des Formulars (z. B.
-   **Bauvorhaben**, **Estrich**) ein Block mit den übrigen Feldern der Basisdaten. Felder ohne Wert und Gruppen ohne
+5. **Alle Basisdaten** in einem Block, je Gruppe des Formulars (z. B. **Bauvorhaben**, **Estrich**) ein Abschnitt. Felder ohne Wert und Gruppen ohne
    Werte entfallen; die Ausführungstermine stehen unter **Termine**.
-5. Offene Aufgaben und Mängel, nächste Einsätze, neueste Dokumente, Freigaben und angeheftete Notizen als kompakte
-   Tabellen, darunter Standort und neueste Bilder.
+6. Rechts daneben, auf schmalen Fenstern darunter: **Termine** (Ausführung, Wunschtermin, nächster Einsatz), nächste Einsätze,
+   offene Aufgaben und Mängel, Freigaben, angeheftete Notizen, neueste Bilder und Dokumente.
 
-Alle Blöcke zeigen links die Bezeichnung in einheitlicher Breite und rechts den Wert. Sie stehen je nach Fensterbreite
-in drei, zwei oder einer Spalte; die Seite läuft dabei nie waagerecht über.
+Überall steht die Bezeichnung klein über dem Wert. Wie viele Angaben nebeneinander passen, richtet sich nach der Fensterbreite; die Seite läuft dabei nie waagerecht über.
 
 Die **Baustellenbedingungen** sind ohne Bearbeiten lesbar und stehen immer in derselben Reihenfolge: **Zugang zum
-Gebäude**, **Anlieferung** („Sattelzug möglich“ oder „kein Sattelzug“ mit Hinweis), **Mischplatz**, **Wasser vor Ort**
-und **Strom vor Ort** („ja“ mit Ort oder „nein“) sowie **Restsand**. Leere Angaben entfallen; nur bei Wasser und Strom
-steht „nicht erfasst“, sobald etwas anderes erfasst ist. Ist noch nichts erfasst, sehen nur Bearbeiter den Block mit dem
+Gebäude**, **Anlieferung** („Sattelzug möglich“ oder „Kein Sattelzug“ mit Hinweis), **Mischplatz**, **Wasser vor Ort**
+und **Strom vor Ort** („Ja“ mit Ort oder farbig „Nein“) sowie **Restsand**. Leere Angaben entfallen; nur bei Wasser und Strom
+steht „Nicht erfasst“, sobald etwas anderes erfasst ist. Ist noch nichts erfasst, sehen nur Bearbeiter den Block mit dem
 Hinweis „Noch nichts erfasst.“ und dem Stift zum Erfassen. Die **Fotos zum Mischplatz** stehen im Block als
 Vorschaubilder: ein Klick öffnet das Foto groß, mit Bearbeitungsrecht fügen Sie weitere Fotos hinzu oder lösen eines vom
 Mischplatz (das Foto bleibt unter **Fotos** der Bauakte). Der **Wunschtermin** steht unter **Termine** und, wenn
