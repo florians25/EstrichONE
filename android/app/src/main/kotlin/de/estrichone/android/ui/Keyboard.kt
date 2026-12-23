@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -17,22 +16,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-
-/** Nur für Tests: Platz, den die Tastatur einnimmt (die Testumgebung hat keine). Sonst zählt das System. */
-val LocalTestKeyboard = staticCompositionLocalOf<Dp?> { null }
 
 /** Bildschirmtastatur offen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun keyboardOpen(): Boolean = LocalTestKeyboard.current?.let { it > 0.dp } ?: WindowInsets.isImeVisible
+fun keyboardOpen(): Boolean = WindowInsets.isImeVisible
 
 /**
  * Inhalt eines Formulars im Scaffold, vor `verticalScroll`: Der sichtbare Bereich endet an der Tastatur (Abstand nur einmal
@@ -41,8 +34,7 @@ fun keyboardOpen(): Boolean = LocalTestKeyboard.current?.let { it > 0.dp } ?: Wi
 @Composable
 fun Modifier.formKeyboard(padding: PaddingValues): Modifier {
     val focus = LocalFocusManager.current
-    val keyboard = LocalTestKeyboard.current?.let { WindowInsets(bottom = it) } ?: WindowInsets.ime
-    return this.padding(padding).consumeWindowInsets(padding).windowInsetsPadding(keyboard)
+    return this.padding(padding).consumeWindowInsets(padding).imePadding()
         .pointerInput(focus) { detectTapGestures { focus.clearFocus() } }
 }
 

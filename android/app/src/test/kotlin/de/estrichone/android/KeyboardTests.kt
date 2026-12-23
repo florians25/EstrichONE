@@ -1,20 +1,21 @@
 package de.estrichone.android
 
+import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.estrichone.android.ui.Appearance
@@ -22,7 +23,6 @@ import de.estrichone.android.ui.EstrichTheme
 import de.estrichone.android.ui.LocalModel
 import de.estrichone.android.ui.LocalNav
 import de.estrichone.android.ui.LocalSession
-import de.estrichone.android.ui.LocalTestKeyboard
 import de.estrichone.android.ui.Nav
 import de.estrichone.android.ui.NewBauaktePreset
 import de.estrichone.android.ui.NewBauakteSheet
@@ -46,7 +46,7 @@ class KeyboardTests {
     @get:Rule
     val compose = createComposeRule()
 
-    private var keyboard by mutableStateOf(0.dp)
+    private lateinit var view: View
 
     @After
     fun reset() {
@@ -71,10 +71,10 @@ class KeyboardTests {
         val session = model.session.value!!
         NewBauaktePreset.step = step
         compose.setContent {
+            view = LocalView.current
             EstrichTheme(Appearance.Light) {
                 val nav = remember { Nav(Tab.Bauakten) }
-                CompositionLocalProvider(LocalNav provides nav, LocalSession provides session, LocalModel provides model,
-                    LocalTestKeyboard provides keyboard) {
+                CompositionLocalProvider(LocalNav provides nav, LocalSession provides session, LocalModel provides model) {
                     NewBauakteSheet(onDismiss = {}, inDialog = false) {}
                 }
             }
@@ -82,9 +82,16 @@ class KeyboardTests {
         settle()
     }
 
-    /** Tastatur mit [height] dp einblenden (0: geschlossen). */
+    /** Tastatur mit [height] dp melden, wie es das System beim Einblenden tut. */
     private fun keyboard(height: Int) {
-        compose.runOnIdle { keyboard = height.dp }
+        compose.runOnIdle {
+            val pixels = (height * view.resources.displayMetrics.density).toInt()
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, pixels))
+                .setVisible(WindowInsetsCompat.Type.ime(), height > 0)
+                .build()
+            view.dispatchApplyWindowInsets(insets.toWindowInsets()!!)
+        }
         settle()
     }
 
@@ -97,10 +104,11 @@ class KeyboardTests {
 
         // Knöpfe unten weg, das Feld liegt ganz über der Tastatur.
         compose.onAllNodesWithTag("wizardNext").assertCountEquals(0)
-        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        // Die Schreibmarke ist ein eigenes Fenster: Maß ist die Höhe der Ansicht, nicht „die“ Wurzel.
+        val top = view.height / view.resources.displayMetrics.density - 340
         val field = compose.onNodeWithTag("newCity").getUnclippedBoundsInRoot()
-        assertTrue("Ort endet bei ${field.bottom}, Tastatur ab ${root.bottom.value - 340}", field.bottom.value <= root.bottom.value - 340)
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/telefon-neue-bauakte-tastatur-hell.png")
+        assertTrue("Ort endet bei ${field.bottom}, Tastatur ab $top", field.bottom.value <= top)
+        compose.onAllNodes(isRoot()).onFirst().captureRoboImage("build/outputs/roborazzi/telefon-neue-bauakte-tastatur-hell.png")
 
         keyboard(0)
         compose.onAllNodesWithTag("wizardNext").assertCountEquals(1)
