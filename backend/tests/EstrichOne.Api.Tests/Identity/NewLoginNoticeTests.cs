@@ -69,6 +69,23 @@ public sealed class NewLoginNoticeTests(PostgresFixture postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task SimultaneousLogins_OfTheSameAccount_AllSucceed()
+    {
+        var browsers = Enumerable.Range(0, 6).Select(_ => Browser(Firefox)).ToList();
+        try
+        {
+            for (var round = 0; round < 5; round++)
+            {
+                await Task.WhenAll(browsers.Select(SignInAsync));
+            }
+        }
+        finally
+        {
+            browsers.ForEach(b => b.Dispose());
+        }
+    }
+
+    [Fact]
     public async Task FirstLoginAfterUpdate_WithEarlierSessionOfSameBrowser_IsNoFalseAlarm()
     {
         await using (var scope = _factory.Services.CreateAsyncScope())

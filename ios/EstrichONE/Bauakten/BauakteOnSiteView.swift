@@ -14,8 +14,8 @@ enum BauakteOnSiteCommand {
 }
 
 /// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf oben rechts der Status als farbiges Kennzeichen
-/// (Antippen ändert ihn, falls berechtigt) vor „Alle Details“, darunter drei Schnellaktionen „Route starten“, „Ansprechpartner
-/// anrufen“ und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ unten rechts.
+/// (Antippen ändert ihn, falls berechtigt) vor „Alle Details“. Die Route startet über den Standort, angerufen wird über die
+/// Ansprechpartner, der Tagesbericht steht unter „Erfassen“ unten rechts.
 /// Darunter „Zur Information“ (nur lesen; links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort,
 /// Bemerkungen, Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“ (nur Aufgaben
 /// und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Für die Bedienung mit
@@ -38,38 +38,13 @@ struct BauakteOnSiteView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
-    @ScaledMetric(relativeTo: .title2) private var stepSize: CGFloat = 64
 
     private var bauakte: Bauakte { content.bauakte }
     private var today: String { CalendarDay.string(.now) }
 
-    private struct CallTarget: Identifiable {
-        let name: String
-        let role: String
-        let url: URL
-        var id: URL { url }
-    }
-
-    /// Wen man von hier aus anrufen kann: Ansprechpartner vor Ort und Kunde (jede Nummer nur einmal).
-    private var callTargets: [CallTarget] {
-        var list: [CallTarget] = []
-        if let url = ContactLink.phone(bauakte.siteContactPhone) {
-            list.append(CallTarget(name: bauakte.siteContactName ?? bauakte.siteContactPhone ?? "", role: "Vor Ort", url: url))
-        }
-        if let customer = content.customer, let url = ContactLink.phone(customer.phone), !list.contains(where: { $0.url == url }) {
-            list.append(CallTarget(name: customer.name, role: "Kunde", url: url))
-        }
-        return list
-    }
-
     private var input: OnSiteBoard.Input {
-        let todayDiary = content.diary.filter { $0.day == today }.map(\.text)
-        return OnSiteBoard.Input(
+        OnSiteBoard.Input(
             today: today,
-            hasRoute: MapsLink.url(for: bauakte) != nil,
-            callNames: callTargets.map(\.name),
-            todayDiaryTexts: todayDiary,
-            diaryOn: modules.isOn(AppModules.diary),
             tasksOn: modules.anyOn(AppModules.tasks, AppModules.defects),
             openWork: content.openItems.map {
                 OnSiteBoard.WorkPoint(id: $0.id.uuidString, title: $0.title, isDefect: $0.kind == .defect, dueDate: $0.dueDate)
@@ -84,7 +59,6 @@ struct BauakteOnSiteView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 header
-                stepsRow
                 if threeColumns {
                     // Feste Spaltenbreiten: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
                     let column = (width - Space.l * 4) / 3
@@ -189,95 +163,6 @@ struct BauakteOnSiteView: View {
         .contentShape(Capsule())
     }
 
-    // MARK: Schnellaktionen
-
-    @ViewBuilder
-    private var stepsRow: some View {
-        let steps = OnSiteBoard.steps(input)
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
-                                                  : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xl))
-        if !steps.isEmpty {
-            layout {
-                ForEach(steps) { step in
-                    if step.kind == .call, callTargets.count > 1 {
-                        // Mehrere Ansprechpartner: Auswahl mit Name und Rolle.
-                        Menu {
-                            ForEach(callTargets) { target in
-                                Button { openURL(target.url) } label: {
-                                    Label {
-                                        Text(target.name)
-                                        Text(target.role)
-                                    } icon: {
-                                        Image(systemName: "phone")
-                                    }
-                                }
-                            }
-                        } label: { stepLabel(step) }
-                            .menuStyle(.button)
-                            .buttonStyle(TileButtonStyle())
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(step.title), \(step.detail)")
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("onSiteStep-call")
-                    } else {
-                        Button { run(step.kind) } label: { stepLabel(step) }
-                            .buttonStyle(TileButtonStyle())
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(step.kind == .report
-                                ? "\(step.title), \(step.state == .done ? "erledigt" : "offen"), \(step.detail)"
-                                : "\(step.title), \(step.detail)")
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("onSiteStep-\(step.kind.rawValue)")
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(Space.l)
-            .card()
-        }
-    }
-
-    private func stepLabel(_ step: OnSiteBoard.Step) -> some View {
-        let done = step.state == .done
-        return HStack(spacing: Space.m) {
-            ZStack {
-                Circle().fill(done ? Theme.success : Theme.accentFill)
-                Image(systemName: done ? "checkmark" : symbol(step.kind))
-                    .font(.system(size: stepSize * 0.4, weight: .semibold))
-                    .foregroundStyle(Theme.onAccent)
-            }
-            .frame(width: stepSize, height: stepSize)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(step.title)
-                    .font(Typo.headline)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(step.detail)
-                    .font(Typo.subhead.monospacedDigit())
-                    .foregroundStyle(done ? Theme.success : Theme.textSecondary)
-                    .lineLimit(2)
-            }
-        }
-        .frame(minHeight: Size.row)
-        .contentShape(Rectangle())
-    }
-
-    private func symbol(_ kind: OnSiteBoard.StepKind) -> String {
-        switch kind {
-        case .route: "arrow.triangle.turn.up.right.diamond.fill"
-        case .call: "phone.fill"
-        case .report: "book.fill"
-        }
-    }
-
-    private func run(_ kind: OnSiteBoard.StepKind) {
-        switch kind {
-        case .route: if let url = MapsLink.url(for: bauakte) { openURL(url) }
-        case .call: if let only = callTargets.first { openURL(only.url) }
-        case .report: perform(.capture(.diary))
-        }
-    }
-
     // MARK: Zur Information
 
     /// Hinweise und Zugang als eigener Hinweisblock, wie am Telefon.
@@ -354,7 +239,7 @@ struct BauakteOnSiteView: View {
     private func infoBlock(_ block: OnSiteBoard.InfoBlock) -> some View {
         switch block {
         case .address:
-            // Standort: Adresse und darunter eine kleine Karte (Tippen startet die Route; „Route starten“ steht oben als Schnellaktion).
+            // Standort: Adresse und darunter eine kleine Karte (Tippen startet die Route); ohne Kartenpunkt ein Knopf.
             Card(spacing: Space.s) {
                 blockTitle("Standort", symbol: "mappin.and.ellipse")
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -378,6 +263,12 @@ struct BauakteOnSiteView: View {
                         .accessibilityAddTraits(.isButton)
                         .onTapGesture { if let url = MapsLink.url(for: bauakte) { openURL(url) } }
                         .accessibilityIdentifier("onSiteMap")
+                    } else if let url = MapsLink.url(for: bauakte) {
+                        Button { openURL(url) } label: {
+                            Label("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond")
+                        }
+                        .estrichButton(.secondary, size: .regular, fullWidth: true)
+                        .accessibilityIdentifier("onSiteRoute")
                     }
                 }
             }

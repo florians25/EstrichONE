@@ -104,7 +104,11 @@ public sealed class LoginService(
         var tokens = await sessions.StartAsync(user, clientKind, clientName, rememberMe, cancellationToken);
         audit.Record(AuditActions.LoginSucceeded, user.Id, "session", tokens.SessionId.ToString(),
             new Dictionary<string, string?> { ["client"] = clientKind.ToString(), [NewClientDetail] = newClient ? "true" : "false" });
-        await db.SaveChangesAsync(cancellationToken);
+        if (!await SaveLoginAsync(user, now, cancellationToken))
+        {
+            return new LoginResult(null, null, false, LoginFailure.InvalidCredentials, null);
+        }
+
         if (newClient)
         {
             await services.GetRequiredService<INotifier>().NotifyAsync([user.Id], new NotificationRequest(NotificationCategory.System,
@@ -114,6 +118,32 @@ public sealed class LoginService(
         }
 
         return new LoginResult(tokens, user, credential.MustChange, null, null);
+    }
+
+    /// <summary>
+    /// Speichert die Anmeldung. Meldet sich dasselbe Konto gleichzeitig mehrfach an, hat eine andere Anmeldung den Benutzer schon
+    /// geändert (letzte Anmeldung): Stand neu laden und erneut speichern. <c>false</c>, wenn das Konto inzwischen gesperrt wurde.
+    /// </summary>
+    private async Task<bool> SaveLoginAsync(User user, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return true;
+            }
+            catch (DbUpdateConcurrencyException conflict) when (attempt < 10 && conflict.Entries.All(e => e.Entity == user))
+            {
+                await db.Entry(user).ReloadAsync(cancellationToken);
+                if (db.Entry(user).State == EntityState.Detached || !user.IsActive)
+                {
+                    return false;
+                }
+
+                user.RecordLogin(now);
+            }
+        }
     }
 
     /// <summary>

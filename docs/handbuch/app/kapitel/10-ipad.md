@@ -56,14 +56,15 @@ Bautagebuch, Mangel und weitere Einträge. So gibt es oben nur ein **+**.
 ![Bauakte quer](bilder/ipad-bauakte-quer.jpg "Querformat: Liste, Übersicht der Bauakte und Bereich nebeneinander"){ipad}
 
 **Bauakte vor Ort (Querformat).** Im Querformat öffnet die Bauakte die Ansicht **Vor Ort**: oben links Nummer und
-Bauvorhaben, oben rechts der **Status** (antippen zum Ändern) vor **Alle Details**, darunter die großen Knöpfe
-**Route starten**, **Ansprechpartner anrufen** und **Tagesbericht**. Links stehen die **Kenndaten** (Bezeichnung links,
+Bauvorhaben, oben rechts der **Status** (antippen zum Ändern) vor **Alle Details**. Links stehen die **Kenndaten** (Bezeichnung links,
 Wert rechts), darunter **Hinweise und Zugang** als farbiger Hinweisblock mit Punkten und die **Baustellenbedingungen**
-als eigene Karte (je Zeile die Bezeichnung über der Angabe). Daneben stehen der **Standort** (Adresse und kleine Karte, antippen
-startet die Route), die **Bemerkungen**, Ansprechpartner und weitere Hinweise. Rechts oben zeigt **Fotos und Videos** die neuesten Aufnahmen als Leiste (antippen öffnet die
+als eigene Karte (Symbol, Bezeichnung und Angabe). Daneben stehen der **Standort** (Adresse und kleine Karte, antippen
+startet die Route), die **Bemerkungen**, die Ansprechpartner (der Hörer ruft an) und weitere Hinweise. Den **Tagesbericht**
+öffnet **Erfassen** unten rechts. Rechts oben zeigt **Fotos und Videos** die neuesten Aufnahmen als Leiste (antippen öffnet die
 Vorschau, **Alle anzeigen** den Bereich, **Foto aufnehmen** die Kamera), darunter **Zur Bearbeitung** mit den offenen
 Aufgaben und Mängeln. So ist das Wichtige ohne Blättern zu sehen. **Alle Details** zeigt die vollständige Bauakte,
-**Vor Ort** führt zurück. Auf Android-Tablets ist die Ansicht gleich aufgebaut.
+**Vor Ort** führt zurück. Auf Android-Tablets ist die Ansicht gleich aufgebaut und zeigt oben zusätzlich
+**Route starten**, **Ansprechpartner anrufen** und **Tagesbericht** als Knöpfe.
 
 > **Hinweis:** Mit angeschlossener Tastatur legt **⌘ N** in der Baustellenliste eine neue Bauakte an.
 
