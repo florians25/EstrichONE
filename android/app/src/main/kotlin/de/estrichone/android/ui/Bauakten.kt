@@ -57,11 +57,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -85,6 +83,7 @@ import de.estrichone.core.Dates
 import de.estrichone.core.NewCustomer
 import de.estrichone.core.PlannedJob
 import de.estrichone.core.SiteList
+import de.estrichone.core.allOnlineBauakten
 import java.time.LocalDate
 
 /**
@@ -138,7 +137,7 @@ fun BauaktenScreen(selected: String?) {
         }
         if (search.isNotBlank()) kotlinx.coroutines.delay(400)
         val local = stored.map { it.id.lowercase() }.toSet()
-        value = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { session.api.onlineBauakten(search, limit = 200, status = if (withOld || search.isNotBlank()) "all" else "active") } }
+        value = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (search.isBlank()) session.api.allOnlineBauakten(if (withOld) "all" else "active") else session.api.onlineBauakten(search, status = "all") } }
             .getOrDefault(emptyList()).filter { it.id.lowercase() !in local }
     }
 

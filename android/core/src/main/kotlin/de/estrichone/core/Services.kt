@@ -238,6 +238,18 @@ class MySites(private val store: LocalStore) {
 suspend fun EstrichOneApi.onlineBauakten(search: String?, limit: Int = 50, status: String? = null): List<BauakteListItem> =
     bauakten(search = search?.trim()?.takeIf { it.isNotEmpty() }, limit = limit, status = status).items
 
+/** Alle sichtbaren Bauakten ohne Suche, seitenweise geladen (höchstens 2.000). */
+suspend fun EstrichOneApi.allOnlineBauakten(status: String): List<BauakteListItem> {
+    val items = mutableListOf<BauakteListItem>()
+    var cursor: String? = null
+    repeat(20) {
+        val page = bauakten(limit = 100, cursor = cursor, status = status)
+        items += page.items
+        cursor = page.nextCursor ?: return items
+    }
+    return items
+}
+
 // Planung
 
 @Serializable
