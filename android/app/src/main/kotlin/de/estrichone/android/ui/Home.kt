@@ -203,13 +203,18 @@ fun HomeScreen() {
             val internalToday = plan?.internalOn(today.toString()).orEmpty()
             // Begrüßung in zwei Zeilen, darunter die großen Kacheln (TabletStart.kt), dann „Heute“ wie gewohnt.
             item(key = "greeting") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                // Große Schrift: Wetter unter dem Namen, damit die Begrüßung nicht zusammengedrückt wird.
+                val below = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }.testTag("todayGreeting")) {
                     Text("${Dates.greeting(clock)},", style = MaterialTheme.typography.titleMedium, color = tones.textSecondary)
                     Text(de.estrichone.core.PersonName.short(session.user.displayName), style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                weather?.let { WeatherLabel(it) }
+                if (!below) weather?.let { WeatherLabel(it) }
+                }
+                if (below) weather?.let { WeatherLabel(it, start = true) }
                 }
             }
             if (!simple) item(key = "search") { HomeSearch { nav.searchSites() } }
@@ -360,7 +365,7 @@ private fun Minor(content: @Composable () -> Unit) {
 
 /** Wetter klein rechts neben der Begrüßung: Symbol und Temperatur, darunter Spanne und Regen. */
 @Composable
-private fun WeatherLabel(weather: de.estrichone.core.WeatherToday) {
+private fun WeatherLabel(weather: de.estrichone.core.WeatherToday, start: Boolean = false) {
     val icon = when (weather.condition) {
         "sunny" -> Icons.Outlined.WbSunny
         "partlyCloudy" -> Icons.Outlined.WbCloudy
@@ -370,9 +375,9 @@ private fun WeatherLabel(weather: de.estrichone.core.WeatherToday) {
         "wind" -> Icons.Outlined.Air
         else -> Icons.Outlined.Cloud
     }
-    Column(Modifier.padding(start = 12.dp).clearAndSetSemantics {
+    Column(Modifier.padding(start = if (start) 0.dp else 12.dp).clearAndSetSemantics {
         contentDescription = listOfNotNull("Wetter", weather.place, weather.text, weather.temperatureText, weather.detailText).joinToString(", ")
-    }.testTag("todayWeather"), horizontalAlignment = Alignment.End) {
+    }.testTag("todayWeather"), horizontalAlignment = if (start) Alignment.Start else Alignment.End) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Text(weather.temperatureText, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp), maxLines = 1)

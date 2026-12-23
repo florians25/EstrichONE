@@ -354,6 +354,20 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
+    /** „Heute“ mit sehr großer Schrift: Begrüßung ungekürzt, Wetter darunter, Kacheln untereinander. */
+    @Test
+    fun heuteGross() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("heute-gross") {
+            val nav = remember { Nav(Tab.Today) }
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f),
+            ) { MainScreen(model, session, nav) }
+        }
+    }
+
     @Test
     fun fotos() = main("fotos", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Photos)))
 

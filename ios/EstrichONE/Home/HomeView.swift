@@ -490,10 +490,15 @@ struct HomeView: View {
                     .accessibilityIdentifier("todayDate")
                 // Gruß und Name immer in zwei Zeilen: „Guten Tag,“ und darunter „M. Huber“.
                 // Das Wetter steht rechts daneben, damit das Datum auch in der schmalen Spalte des iPads in eine Zeile passt.
-                HStack(alignment: .top, spacing: Space.s) {
+                // Bei großer Bedienungshilfen-Schrift steht es darunter.
+                let stacked = typeSize.isAccessibilitySize
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.s))
+                layout {
                     VStack(alignment: .leading, spacing: 0) {
                         let greeting = greeting
                         Text(greeting.salutation).font(greeting.name == nil ? .largeTitle.bold() : .title2.weight(.semibold))
+                            .lineLimit(greeting.name == nil ? 2 : 1)
+                            .minimumScaleFactor(0.6)
                         if let name = greeting.name {
                             Text(name).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
                         }
@@ -502,7 +507,7 @@ struct HomeView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("todayGreeting")
-                    Spacer(minLength: 0)
+                    if !stacked { Spacer(minLength: 0) }
                     weatherLabel
                         .padding(.top, Space.xs)
                 }

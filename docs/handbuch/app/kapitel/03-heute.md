@@ -3,8 +3,8 @@
 Die Heute-Seite ist der Startpunkt für jeden Arbeitstag. Sie zeigt, wo Sie heute eingeteilt sind, was zu tun ist und
 wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit einem Tipp.
 
-![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, darunter die Einsätze des Tages als kurze Zeilen")
-![Heute weiter unten](bilder/iphone-heute-unten.jpg "Weiter unten: Nächste Einsätze, Hinweise, Planung und Zuletzt geöffnet")
+![Heute](bilder/iphone-heute.jpg "Oben: Datum, Begrüßung und Wetter, Suche und Kacheln, darunter die Einsätze des Tages")
+![Heute weiter unten](bilder/iphone-heute-unten.jpg "Ganz unten: weitere Infos zum Tag mit allen Einsätzen")
 
 ## Aufbau der Seite
 
