@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,6 +60,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,9 +74,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -309,7 +311,8 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                 )
             },
             bottomBar = {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                // Solange geschrieben wird, gehört der Platz über der Tastatur den Feldern.
+                if (!keyboardOpen()) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val previous = step.previous
                     val next = step.next
@@ -323,8 +326,13 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                 }
             },
         ) { padding ->
+            // Jeder Schritt beginnt oben und mit geschlossener Tastatur; eine Fehlermeldung steht oben und wird gezeigt.
+            val scroll = key(step, onePage) { rememberScrollState() }
+            val focus = LocalFocusManager.current
+            LaunchedEffect(step, onePage) { focus.clearFocus() }
+            LaunchedEffect(error) { if (error != null) scroll.animateScrollTo(0) }
             if (onePage) {
-                Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp)
+                Column(Modifier.formKeyboard(padding).fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (stored != null && !resumed && restored?.hasChanges == true) DraftNotice { session.drafts.clear(BasicsDraft.FORM, bauakteId); generation++ }
                     error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
@@ -334,10 +342,10 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                     }
                 }
             } else if (wide) {
-                Row(Modifier.padding(padding).fillMaxSize()) {
+                Row(Modifier.formKeyboard(padding).fillMaxSize()) {
                     StepList(guide, values, step, Modifier.width(320.dp).fillMaxHeight()) { step = it }
                     Box(Modifier.fillMaxHeight().width(1.dp).background(tones.separator))
-                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 16.dp)
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 16.dp)
                         .fillMaxWidth().wrapReadable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (stored != null && !resumed && restored?.hasChanges == true) DraftNotice { session.drafts.clear(BasicsDraft.FORM, bauakteId); generation++ }
                         error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
@@ -346,7 +354,7 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                     }
                 }
             } else {
-                Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp)
+                Column(Modifier.formKeyboard(padding).fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (stored != null && !resumed && restored?.hasChanges == true) DraftNotice { session.drafts.clear(BasicsDraft.FORM, bauakteId); generation++ }
                     error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
@@ -471,6 +479,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
     val empty = BasicsGuide.isEmpty(current)
     fun set(value: JsonElement?) = onChange(schema.clearingHidden(BasicsGuide.setting(field, value, values)))
     val important = field.key in guide.importantKeys
+    val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("basicsField-${field.key}")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (field.required) "${field.label} *" else field.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -495,7 +504,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
                 val options = listOf<Pair<Boolean?, String>>(true to "Ja", false to "Nein", null to "Keine Angabe")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("basicsYesNo-${field.key}")) {
                     options.forEachIndexed { index, (value, label) ->
-                        SegmentedButton(selected = flag == value, onClick = { set(value?.let { JsonPrimitive(it) }) },
+                        SegmentedButton(selected = flag == value, onClick = { focus.clearFocus(); set(value?.let { JsonPrimitive(it) }) },
                             shape = SegmentedButtonDefaults.itemShape(index, options.size), modifier = Modifier.heightIn(min = 52.dp)) { Text(label, maxLines = 1) }
                     }
                 }
@@ -509,7 +518,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
             // Die Bezeichnung steht schon über dem Feld; im Feld nur der Hinweis als Platzhalter.
             BasicsInput.Text -> OutlinedTextField(text ?: "", { set(if (it.isEmpty()) null else JsonPrimitive(it)) },
                 placeholder = field.help?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth().testTag("field-${field.key}"),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 trailingIcon = if (guide.offersDictation(field)) { { DictationButton { spoken -> set(JsonPrimitive(appendDictation(text ?: "", spoken))) } } } else null)
         }
         val photoKey = field.photoKey
@@ -537,6 +546,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
 @Composable
 internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
     val rows = BasicsGuide.tilesAsRows(options.map { it.second }) || LocalDensity.current.fontScale >= 1.5f
+    val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (rows) (maxWidth / 300.dp).toInt().coerceIn(1, 2) else (maxWidth / 150.dp).toInt().coerceIn(2, 4)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -544,7 +554,7 @@ internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?,
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (key, label) ->
                         val active = key == selected
-                        Surface(onClick = { onSelect(key) }, shape = RoundedCornerShape(14.dp),
+                        Surface(onClick = { focus.clearFocus(); onSelect(key) }, shape = RoundedCornerShape(14.dp),
                             color = if (active) tones.infoSoft else tones.fill,
                             border = if (active) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                             modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).testTag("basicsOption-$key")
@@ -574,17 +584,18 @@ private fun NumberStepper(field: FormField, value: Double?, onChange: (Double?) 
     var text by remember(field.key) { mutableStateOf(BasicsGuide.numberText(value)) }
     // Von außen geändert (Plus, Minus, Entwurf verworfen): Text nachziehen, beim Tippen nicht dazwischenfunken.
     LaunchedEffect(value) { if (text.replace(',', '.').toDoubleOrNull() != value) text = BasicsGuide.numberText(value) }
+    val focus = LocalFocusManager.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(onClick = { onChange(BasicsGuide.stepped(value, -1, field)) }, enabled = (value ?: 0.0) > 0.0,
+        FilledTonalIconButton(onClick = { focus.clearFocus(); onChange(BasicsGuide.stepped(value, -1, field)) }, enabled = (value ?: 0.0) > 0.0,
             modifier = Modifier.size(56.dp).testTag("basicsMinus-${field.key}")) { Icon(Icons.Filled.Remove, "${field.label} verringern") }
         OutlinedTextField(text, { input ->
             val filtered = input.filter { it.isDigit() || (field.type == "number" && (it == ',' || it == '.')) }
             text = filtered
             onChange(filtered.replace(',', '.').toDoubleOrNull())
         }, singleLine = true, suffix = field.unit?.let { { Text(it) } }, textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
-            keyboardOptions = KeyboardOptions(keyboardType = if (field.type == "integer") KeyboardType.Number else KeyboardType.Decimal),
+            keyboardOptions = KeyboardOptions(keyboardType = if (field.type == "integer") KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done),
             modifier = Modifier.weight(1f).testTag("basicsNumber-${field.key}"))
-        FilledTonalIconButton(onClick = { onChange(BasicsGuide.stepped(value, 1, field)) }, modifier = Modifier.size(56.dp).testTag("basicsPlus-${field.key}")) {
+        FilledTonalIconButton(onClick = { focus.clearFocus(); onChange(BasicsGuide.stepped(value, 1, field)) }, modifier = Modifier.size(56.dp).testTag("basicsPlus-${field.key}")) {
             Icon(Icons.Filled.Add, "${field.label} erhöhen")
         }
     }

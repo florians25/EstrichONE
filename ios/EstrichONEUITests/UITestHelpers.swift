@@ -38,6 +38,8 @@ extension XCUIApplication {
     @MainActor
     func tapElement(_ target: XCUIElement, _ name: String, timeout: TimeInterval = 15,
                     file: StaticString = #filePath, line: UInt = #line) {
+        // Formulare blenden ihre untere Leiste aus, solange die Tastatur offen ist: zuerst „Fertig“.
+        if !target.exists, element("keyboardDone").exists { dismissKeyboard() }
         // Nicht gerenderte Listenzeilen existieren erst, wenn sie in den sichtbaren Bereich gescrollt sind.
         guard target.waitForExistence(timeout: min(timeout, 6)) || reveal(target) || target.waitForExistence(timeout: timeout) else {
             XCTFail("\(name) erscheint nicht\n\(debugDescription)", file: file, line: line)
@@ -72,6 +74,12 @@ extension XCUIApplication {
     func dismissKeyboard() -> Bool {
         let keyboard = keyboards.firstMatch
         guard keyboard.exists else { return false }
+        let done = element("keyboardDone")
+        if done.exists, done.isHittable {
+            done.tap()
+            _ = keyboard.waitForNonExistence(timeout: 3)
+            return true
+        }
         let returnKey = keyboard.buttons.matching(NSPredicate(format: "identifier IN %@", ["Return", "Search", "Done", "Go"])).firstMatch
         if returnKey.exists { returnKey.tap() }
         _ = keyboard.waitForNonExistence(timeout: 3)

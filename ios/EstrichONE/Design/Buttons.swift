@@ -254,7 +254,11 @@ struct ChoiceButton: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-        Button(action: action) {
+        Button {
+            // Auswahl statt Text: eine noch offene Tastatur nicht über den Kacheln stehen lassen.
+            Keyboard.dismiss()
+            action()
+        } label: {
             label
                 .foregroundStyle(isSelected ? foreground : Theme.textSecondary)
                 .background(isSelected ? background : Theme.fill, in: shape)

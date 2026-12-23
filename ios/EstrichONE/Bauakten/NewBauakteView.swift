@@ -108,57 +108,26 @@ struct NewBauakteView: View {
     @State private var cameraFor: String?
     /// Rückfrage beim Abbrechen, wenn schon etwas erfasst ist.
     @State private var confirmsCancel = false
-    @FocusState private var titleFocused: Bool
+    /// Bildschirmtastatur offen: Die Leiste unten macht solange Platz.
+    @State private var isTyping = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable {
+        case title, street, postalCode, city
+    }
 
     var body: some View {
         NavigationStack {
-            Form {
-                if mode == .wizard {
-                    Section {
-                        VStack(alignment: .leading, spacing: Space.m) {
-                            StepProgress(steps: Step.allCases.map(\.title), current: step.rawValue)
-                            VStack(alignment: .leading, spacing: Space.xs) {
-                                Text(step.question)
-                                    .font(Typo.title)
-                                    .foregroundStyle(Theme.textPrimary)
-                                    .accessibilityAddTraits(.isHeader)
-                                Text(step.hint)
-                                    .font(Typo.subhead)
-                                    .foregroundStyle(Theme.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
-                    }
-                    switch step {
-                    case .customer:
-                        customerSection
-                    case .site:
-                        titleSection
-                        siteSection
-                    case .project:
-                        projectFields
-                    case .conditions:
-                        conditionFields
-                    case .schedule:
-                        scheduleFields
-                    case .details:
-                        freeTextFields
-                        summarySection
-                    }
-                } else {
-                    titleSection
-                    customerSection
-                    siteSection
-                    projectFields
-                    conditionFields
-                    scheduleFields
-                    freeTextFields
-                    afterCreationSection
-                }
-                similarSection
+            ScrollViewReader { proxy in
+                form
+                    // Kundensuche: Suchfeld nach oben, damit die Treffer über der Tastatur stehen.
+                    .onChange(of: customerSearch.isSearching) { showSearch(proxy) }
+                    .onChange(of: customerSearch.results.map(\.id)) { showSearch(proxy) }
+                    // Hinweise über den Feldern schieben das Feld mit dem Fokus nach unten: wieder sichtbar machen.
+                    .onChange(of: customerSearch.similar.map(\.id)) { revealInput() }
+                    .onChange(of: lexware.hits.count) { revealInput() }
             }
+            .formKeyboard(isTyping: $isTyping)
             // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder. Der gruppierte Hintergrund reicht über die
             // ganze Breite des Blatts (hell und dunkel), damit links und rechts keine abweichende Fläche entsteht.
             .scrollContentBackground(.hidden)
@@ -199,7 +168,7 @@ struct NewBauakteView: View {
             } message: {
                 Text("Die bisherigen Angaben gehen verloren.")
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .safeAreaInset(edge: .bottom) { if !isTyping { bottomBar } }
             .modifier(FieldPhotoCamera(target: $cameraFor) { key, photo in
                 if (fieldPhotos[key] ?? []).count < FieldPhotos.max { fieldPhotos[key, default: []].append(photo) }
             })
@@ -209,12 +178,15 @@ struct NewBauakteView: View {
                     customer = initialCustomer
                     if mode == .wizard { step = .site }
                 }
-                if mode == .form { titleFocused = true }
             }
-            .onChange(of: mode) { errorMessage = nil }
-            .onChange(of: step) {
+            .onChange(of: mode) {
+                Keyboard.dismiss()
                 errorMessage = nil
-                if step == .site, input.title.isEmpty { titleFocused = true }
+            }
+            .onChange(of: step) {
+                // Kein Feld öffnet die Tastatur von selbst: erst sehen, was der Schritt fragt.
+                Keyboard.dismiss()
+                errorMessage = nil
             }
             .task(id: "\(input.title)|\(input.street ?? "")|\(input.city ?? "")|\(input.latitude ?? 0)") { await findSimilar() }
             .customerChooserTasks(customerSearch, model: model, newCustomer: newCustomer, lexware: $lexware)
@@ -232,6 +204,75 @@ struct NewBauakteView: View {
         .interactiveDismissDisabled()
     }
 
+    private var form: some View {
+        Form {
+            if mode == .wizard {
+                Section {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        StepProgress(steps: Step.allCases.map(\.title), current: step.rawValue)
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            Text(step.question)
+                                .font(Typo.title)
+                                .foregroundStyle(Theme.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(step.hint)
+                                .font(Typo.subhead)
+                                .foregroundStyle(Theme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                }
+                switch step {
+                case .customer:
+                    customerSection
+                case .site:
+                    titleSection
+                    siteSection
+                case .project:
+                    projectFields
+                case .conditions:
+                    conditionFields
+                case .schedule:
+                    scheduleFields
+                case .details:
+                    freeTextFields
+                    summarySection
+                }
+            } else {
+                titleSection
+                customerSection
+                siteSection
+                projectFields
+                conditionFields
+                scheduleFields
+                freeTextFields
+                afterCreationSection
+            }
+            similarSection
+        }
+    }
+
+    /// Suchfeld an den oberen Rand rücken, solange darin geschrieben wird.
+    private func showSearch(_ proxy: ScrollViewProxy) {
+        guard customerSearch.isSearching else { return }
+        Task {
+            // Erst nach dem Einblenden der Tastatur steht der sichtbare Bereich fest.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard customerSearch.isSearching else { return }
+            withAnimation { proxy.scrollTo(CustomerSearch.fieldID, anchor: .top) }
+        }
+    }
+
+    private func revealInput() {
+        guard isTyping else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            Keyboard.revealInput()
+        }
+    }
+
     /// Schon etwas erfasst? Dann fragt „Abbrechen“ nach.
     private var hasInput: Bool {
         !input.title.isEmpty || newCustomer != nil || (customer != nil && customer?.id != initialCustomer?.id) || input.street != nil
@@ -246,7 +287,7 @@ struct NewBauakteView: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 BasicsInputLabel(title: "Bezeichnung", required: true)
                 TextField("z. B. EFH Müller, Neubau", text: $input.title)
-                    .focused($titleFocused)
+                    .focused($focus, equals: .title)
                     .submitLabel(.done)
                     .textInputAutocapitalization(.sentences)
                     .basicsTextInput()
@@ -300,6 +341,7 @@ struct NewBauakteView: View {
         Section {
             VStack(alignment: .leading, spacing: Space.s) {
                 Button {
+                    Keyboard.dismiss()
                     Task { await useCurrentLocation() }
                 } label: {
                     ActionLabel("Aktuellen Standort übernehmen", systemImage: "location.fill", isBusy: locating)
@@ -330,6 +372,9 @@ struct NewBauakteView: View {
                 BasicsInputLabel(title: "Straße und Hausnummer")
                 TextField("z. B. Birkenweg 14", text: binding(\.street))
                     .textContentType(.fullStreetAddress)
+                    .focused($focus, equals: .street)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .postalCode }
                     .basicsTextInput()
                     .accessibilityIdentifier("newStreetField")
                 HStack(alignment: .top, spacing: Space.s) {
@@ -338,6 +383,7 @@ struct NewBauakteView: View {
                         TextField("PLZ", text: binding(\.postalCode))
                             .keyboardType(.numberPad)
                             .textContentType(.postalCode)
+                            .focused($focus, equals: .postalCode)
                             .basicsTextInput()
                             .accessibilityIdentifier("newPostalCodeField")
                     }
@@ -346,6 +392,8 @@ struct NewBauakteView: View {
                         BasicsInputLabel(title: "Ort")
                         TextField("Ort", text: binding(\.city))
                             .textContentType(.addressCity)
+                            .focused($focus, equals: .city)
+                            .submitLabel(.done)
                             .basicsTextInput()
                             .accessibilityIdentifier("newCityField")
                     }
@@ -378,6 +426,7 @@ struct NewBauakteView: View {
                             FieldPhotoDrafts(title: field.label, photos: Binding {
                                 fieldPhotos[field.photoKey ?? field.key] ?? []
                             } set: { fieldPhotos[field.photoKey ?? field.key] = $0 }) {
+                                Keyboard.dismiss()
                                 cameraFor = field.photoKey ?? field.key
                             }
                         }

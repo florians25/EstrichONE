@@ -7,6 +7,11 @@ struct CustomerFields: View {
     /// Adresse der Baustelle, falls schon erfasst – oft wohnt der Bauherr dort.
     var siteAddress: (street: String?, postalCode: String?, city: String?)?
 
+    private enum Field: Hashable {
+        case name, phone, email, street, postalCode, city
+    }
+    @FocusState private var focus: Field?
+
     var body: some View {
         // Privatperson oder Firma als große Kacheln (wie die Auswahl in „Basisdaten erfassen“).
         HStack(spacing: Space.s) {
@@ -20,7 +25,9 @@ struct CustomerFields: View {
         .accessibilityIdentifier("customerKindPicker")
         TextField(customer.isCompany ? "Firmenname *" : "Vor- und Nachname *", text: $customer.name)
             .textContentType(customer.isCompany ? .organizationName : .name)
+            .focused($focus, equals: .name)
             .submitLabel(.next)
+            .onSubmit { focus = .phone }
             .accessibilityIdentifier("customerNameField")
         // Kundennummer nur aus dem Nummernkreis (Server): schreibgeschützt, ohne weitere Hinweise.
         LabeledContent("Kundennummer") {
@@ -30,22 +37,32 @@ struct CustomerFields: View {
         TextField("Telefon", text: text(\.phone))
             .keyboardType(.phonePad)
             .textContentType(.telephoneNumber)
+            .focused($focus, equals: .phone)
             .accessibilityIdentifier("customerPhoneField")
         TextField("E-Mail", text: text(\.email))
             .keyboardType(.emailAddress)
             .textContentType(.emailAddress)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .focused($focus, equals: .email)
+            .submitLabel(.next)
+            .onSubmit { focus = .street }
             .accessibilityIdentifier("customerEmailField")
         TextField("Straße, Nr.", text: text(\.street))
             .textContentType(.fullStreetAddress)
+            .focused($focus, equals: .street)
+            .submitLabel(.next)
+            .onSubmit { focus = .postalCode }
         HStack {
             TextField("PLZ", text: text(\.postalCode))
                 .keyboardType(.numberPad)
                 .textContentType(.postalCode)
+                .focused($focus, equals: .postalCode)
                 .frame(maxWidth: 90)
             TextField("Ort", text: text(\.city))
                 .textContentType(.addressCity)
+                .focused($focus, equals: .city)
+                .submitLabel(.done)
         }
         if let siteAddress, siteAddress.street != nil || siteAddress.city != nil, customer.street == nil, customer.city == nil {
             Button {
@@ -283,6 +300,7 @@ struct CustomerChooser: View {
 
     /// Suche, Treffer und Dublettenhinweise; die Abfragen laufen einmal am Formular (`customerChooserTasks`), nicht je Zeile.
     @Bindable var state: CustomerSearch
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         // Dublettenhinweis oberhalb der Eingabefelder, damit er nicht unter der Tastatur verschwindet.
@@ -327,8 +345,13 @@ struct CustomerChooser: View {
                     TextField("Kunde suchen: Name, Nummer, Ort", text: $state.search)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
+                        .focused($searchFocused)
+                        .submitLabel(.search)
+                        .onChange(of: searchFocused) { state.isSearching = searchFocused }
+                        .onDisappear { state.isSearching = false }
                         .accessibilityIdentifier("customerSearchField")
                 }
+                .id(CustomerSearch.fieldID)
                 ForEach(state.results) { contact in
                     Button {
                         withAnimation { customer = contact }
@@ -384,7 +407,12 @@ struct CustomerChooser: View {
 @Observable
 @MainActor
 final class CustomerSearch {
+    /// Zeile mit dem Suchfeld, zum Heranrollen über die Tastatur.
+    static let fieldID = "customerSearchRow"
+
     var search = ""
+    /// Es wird gerade im Suchfeld geschrieben.
+    var isSearching = false
     var results: [Contact] = []
     var recent: [Contact] = []
     var similar: [Contact] = []

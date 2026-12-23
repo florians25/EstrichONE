@@ -100,17 +100,21 @@ jobs:
             exit 1
           fi
 
-      # Kalender: senkrechtes Scrollen in Tag und 3 Tage (frühere Gestenblockade) und keine Woche am iPhone. Nur diese
-      # UI-Tests, die übrigen startet man bei Bedarf lokal. Ergebnis steht im Protokoll; ein Fehler hält den Lauf nicht an.
-      - name: UI-Test Kalender scrollen (Simulator)
+      # Kalender: senkrechtes Scrollen in Tag und 3 Tage (frühere Gestenblockade) und keine Woche am iPhone; Anlage
+      # einer Bauakte: Die Tastatur verdeckt weder Feld noch Treffer. Nur diese UI-Tests, die übrigen startet man bei Bedarf
+      # lokal. Ergebnis steht im Protokoll; ein Fehler hält den Lauf nicht an.
+      - name: UI-Tests Kalender scrollen und Tastatur bei der Anlage (Simulator)
         working-directory: ios
         continue-on-error: true
         run: |
           set -o pipefail
+          # Bildschirmtastatur zeigen, nicht die Tastatur des Rechners verwenden.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcodebuild test \
             -project EstrichONE.xcodeproj -scheme EstrichONE \
             -only-testing:EstrichONEUITests/CalendarUITests/testDayViewScrollsToLateHours \
             -only-testing:EstrichONEUITests/CalendarUITests/testPhoneHasNoWeekView \
+            -only-testing:EstrichONEUITests/KeyboardUITests \
             -destination "id=${{ steps.simulator.outputs.udid }}" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= | tee "$RUNNER_TEMP/xcodebuild-uitest.log" | grep -E "error:|Test Case|\*\* TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/xcodebuild-uitest.log"

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,8 +50,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,9 +65,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -308,14 +311,17 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                             })
                         }
                     } else {
-                        SearchField(customerSearch, { customerSearch = it }, "Kunde suchen: Name, Nummer, Ort")
-                        if (customerSearch.isNotBlank()) {
-                            val found = contacts.filter { it.matches(customerSearch) }.take(5)
-                            if (found.isEmpty()) Secondary("Kein Kunde gefunden. Mit „Neuer Kunde“ erfassen.")
-                            else SectionCard {
-                                found.forEachIndexed { i, c ->
-                                    if (i > 0) RowDivider(16.dp)
-                                    RowItem(c.name, subtitle = c.subtitle, onClick = { customerId = c.id; customerSearch = "" })
+                        // Feld und Treffer zusammen heranrollen, damit die Treffer nicht hinter der Tastatur stehen.
+                        Column(Modifier.fillMaxWidth().staysAboveKeyboard(customerSearch), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SearchField(customerSearch, { customerSearch = it }, "Kunde suchen: Name, Nummer, Ort", Modifier.testTag("newCustomerSearch"))
+                            if (customerSearch.isNotBlank()) {
+                                val found = contacts.filter { it.matches(customerSearch) }.take(5)
+                                if (found.isEmpty()) Secondary("Kein Kunde gefunden. Mit „Neuer Kunde“ erfassen.")
+                                else SectionCard {
+                                    found.forEachIndexed { i, c ->
+                                        if (i > 0) RowDivider(16.dp)
+                                        RowItem(c.name, subtitle = c.subtitle, onClick = { customerId = c.id; customerSearch = "" })
+                                    }
                                 }
                             }
                         }
@@ -337,11 +343,13 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                             InputLabel("Art")
                             ChoiceTiles(listOf("person" to "Privatperson", "company" to "Firma"), if (company) "company" else "person") { company = it == "company" }
                             InputLabel(if (company) "Firmenname *" else "Vor- und Nachname *")
-                            OutlinedTextField(customerName, { customerName = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newCustomerName"),
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                            OutlinedTextField(customerName, { customerName = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newCustomerName")
+                                // Ähnliche Kunden erscheinen darüber und schieben das Feld nach unten.
+                                .staysAboveKeyboard(similar.size),
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
                             InputLabel("Telefon")
                             OutlinedTextField(phone, { phone = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("optional") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
                             Secondary("Die Kundennummer wird automatisch vergeben.")
                             if (modules.lexwareOn) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
@@ -365,7 +373,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         InputLabel("Bezeichnung *")
                         OutlinedTextField(title, { title = it }, placeholder = { Text("z. B. EFH Müller, Neubau") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                            modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
                         val suggestion = listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
                         if (title.isBlank() && street.isNotBlank()) {
                             TextButton(onClick = { title = suggestion }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vorschlag übernehmen: $suggestion") }
@@ -387,17 +395,17 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                         }
                         InputLabel("Straße und Hausnummer")
                         OutlinedTextField(street, { street = it }, singleLine = true, placeholder = { Text("z. B. Birkenweg 14") }, modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(0.35f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 InputLabel("PLZ")
                                 OutlinedTextField(postalCode, { postalCode = it.filter(Char::isDigit).take(5) }, singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth())
                             }
                             Column(Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 InputLabel("Ort")
-                                OutlinedTextField(city, { city = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                                OutlinedTextField(city, { city = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newCity"),
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
                             }
                         }
                     }
@@ -459,7 +467,8 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                     )
                 },
                 bottomBar = {
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                    // Solange geschrieben wird, gehört der Platz über der Tastatur den Feldern.
+                    if (!keyboardOpen()) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (step.ordinal > 0) OutlinedButton(onClick = { back() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Zurück") }
                         if (step != NewBauakteStep.Details) {
@@ -482,11 +491,16 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                     Secondary(step.hint)
                     error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
                 }
+                // Jeder Schritt beginnt oben und mit geschlossener Tastatur; eine Fehlermeldung steht oben und wird gezeigt.
+                val scroll = key(step) { rememberScrollState() }
+                val focus = LocalFocusManager.current
+                LaunchedEffect(step) { focus.clearFocus() }
+                LaunchedEffect(error) { if (error != null) scroll.animateScrollTo(0) }
                 if (wide) {
-                    Row(Modifier.padding(padding).fillMaxSize()) {
+                    Row(Modifier.formKeyboard(padding).fillMaxSize()) {
                         NewBauakteStepList(step, Modifier.width(320.dp).fillMaxHeight(), ::jump)
                         Box(Modifier.fillMaxHeight().width(1.dp).background(tones.separator))
-                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 16.dp)
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 16.dp)
                             .widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             header(false)
                             StepContent()
@@ -494,7 +508,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                         }
                     }
                 } else {
-                    Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp)
+                    Column(Modifier.formKeyboard(padding).fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)
                         .padding(bottom = 24.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         header(true)
                         StepContent()

@@ -33,6 +33,8 @@ struct BasicsGuideView: View {
     @State private var editingParty: PartyEditing?
     @State private var capturingFor: FormSchema.Field?
     @State private var captureStarted = Date.now
+    /// Bildschirmtastatur offen: Die Leiste unten macht solange Platz.
+    @State private var isTyping = false
 
     private var guide: BasicsGuide { BasicsGuide(schema: schema) }
 
@@ -59,7 +61,8 @@ struct BasicsGuideView: View {
                     stepForm(showsProgress: true)
                 }
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .safeAreaInset(edge: .bottom) { if !isTyping { bottomBar } }
+            .formKeyboard(isTyping: $isTyping)
             .errorBanner($error, identifier: "basicsError")
             .navigationTitle("Basisdaten erfassen")
             .navigationBarTitleDisplayMode(.inline)
@@ -113,7 +116,10 @@ struct BasicsGuideView: View {
             .onChange(of: remarks) { _, text in
                 if text.count > Bauakte.maxRemarksLength { remarks = String(text.prefix(Bauakte.maxRemarksLength)) }
             }
-            .onChange(of: step) { error = nil }
+            .onChange(of: step) {
+                Keyboard.dismiss()
+                error = nil
+            }
             .autosavesDraft(keeper, value: draft)
             .sensoryFeedback(.selection, trigger: step)
             .keepsScreenAwake()
@@ -807,6 +813,7 @@ struct BasicsNumberInput: View {
 
     private func stepButton(_ symbol: String, label: String, delta: Double) -> some View {
         Button {
+            Keyboard.dismiss()
             value = BasicsGuide.stepped(value, by: delta, field: field)
         } label: {
             Image(systemName: symbol)
@@ -881,6 +888,7 @@ struct QuickFieldEditView: View {
                 }
             }
             .errorBanner($error)
+            .formKeyboard()
             .animation(.default, value: dependents.map(\.key))
             .navigationTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)

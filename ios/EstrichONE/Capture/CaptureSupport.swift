@@ -101,7 +101,7 @@ struct DictationRow: View {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         base = trimmed.isEmpty ? "" : (text.hasSuffix(" ") || text.hasSuffix("\n") ? text : text + " ")
         // Tastatur schließen: Das Feld soll beim Sprechen sichtbar bleiben.
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Keyboard.dismiss()
         dictation.toggle()
     }
 }
