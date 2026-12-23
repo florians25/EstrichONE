@@ -43,6 +43,9 @@ struct HomeView: View {
     @State private var bauakten: [UUID: Bauakte] = [:]
     @State private var loaded = false
     @State private var cameraFor: Bauakte?
+    /// Kachel „Neue Baustelle“: geführtes Anlegen; danach öffnet die Bauakte (auf Wunsch mit Kamera oder Anlageprotokoll).
+    @State private var creatingSite = false
+    @State private var inspectFor: Bauakte?
     @State private var diaryFor: Bauakte?
     @State private var defectFor: Bauakte?
     /// Materialbedarf im Vollbild (aus dem Einsatz oder nach „Material anfordern“ mit Baustellenauswahl).
@@ -185,6 +188,22 @@ struct HomeView: View {
                 cameraFor = nil
                 if count > 0 { toast = count == 1 ? "Foto gespeichert" : "\(count) Fotos gespeichert" }
             }
+        }
+        .sheet(isPresented: $creatingSite) {
+            NewBauakteView { id, next in
+                creatingSite = false
+                show(.bauakte(id))
+                guard next.followUp != .open else { return }
+                Task {
+                    // Erst wenn das Anlageblatt geschlossen ist, Kamera bzw. Protokoll öffnen.
+                    try? await Task.sleep(for: .milliseconds(600))
+                    let created = try? await model.active?.service?.bauakte(id)
+                    if next.followUp == .photo { cameraFor = created } else { inspectFor = created }
+                }
+            }
+        }
+        .sheet(item: $inspectFor) { bauakte in
+            InspectionEntryView(bauakte: bauakte) { inspectFor = nil }
         }
         .sheet(item: $diaryFor) { bauakte in
             NewDiaryEntryView(bauakteId: bauakte.id) { diaryFor = nil }
@@ -354,7 +373,7 @@ struct HomeView: View {
         Section {
             StartTilesGrid(tiles: allowed.filter { tile in
                 switch tile {
-                case .jobs, .bauakten, .chat, .calendar: true
+                case .jobs, .bauakten, .chat, .calendar, .newSite: true
                 // Mit Einsatz stehen Foto, Tagesbericht und Material schon als große Knöpfe an der Baustelle.
                 case .photo, .diary, .material: focus == nil
                 case .customers: false
@@ -403,6 +422,7 @@ struct HomeView: View {
         case .customers: openTab(.customers)
         case .chat: openChat(nil)
         case .calendar: show(.calendar)
+        case .newSite: creatingSite = true
         // Foto, Tagesbericht und Material fragen immer zuerst nach der Baustelle (heutige Einsätze stehen oben).
         case .photo: QuickActionCenter.shared.ask(.photo)
         case .diary: QuickActionCenter.shared.ask(.diary)

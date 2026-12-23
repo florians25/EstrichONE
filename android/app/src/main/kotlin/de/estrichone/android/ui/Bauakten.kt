@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
 import de.estrichone.core.Bauakte
+import de.estrichone.core.BauakteRights
 import de.estrichone.core.BauakteStatus
 import de.estrichone.core.BauakteTemplate
 import de.estrichone.core.Dates
@@ -99,6 +100,7 @@ fun BauaktenScreen(selected: String?) {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SiteList.Filter.Running) }
     var creating by remember { mutableStateOf(false) }
+    val granted by session.permissions.collectAsState()
     val stored by session.local { session.service.bauakten() }
     // Reiter: zuletzt gewählter; beim ersten Start „Meine“, ohne eigene laufende Baustellen „Alle“.
     val prefs = LocalModel.current.prefs
@@ -153,7 +155,7 @@ fun BauaktenScreen(selected: String?) {
     }
 
     ScreenScaffold("Baustellen", root = true, floating = {
-        ExtendedFloatingActionButton(onClick = { creating = true }, expanded = fabExpanded, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Neue Bauakte") })
+        if (BauakteRights.orUnknown(granted).createsBauakten) ExtendedFloatingActionButton(onClick = { creating = true }, expanded = fabExpanded, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Neue Bauakte") })
     }) { padding ->
         // Nach unten ziehen: sofort abgleichen (neue Bauakten, Änderungen aus dem Büro).
         PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {

@@ -6,16 +6,18 @@ import Testing
 struct TabletStartTests {
     @Test("Kacheln nur für eingeschaltete Module und vorhandene Rechte, feste Reihenfolge")
     func tiles() {
-        let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read"],
+        let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read",
+                                                                          "bauakten.create"],
                                       chatAvailable: true)
-        #expect(all == [.jobs, .calendar, .bauakten, .chat, .photo, .diary, .material, .customers])
-        #expect(all.map(\.title) == ["Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden"])
+        #expect(all == [.jobs, .calendar, .bauakten, .chat, .photo, .diary, .material, .customers, .newSite])
+        #expect(all.map(\.title) == ["Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden",
+                                      "Neue Baustelle"])
 
         let minimal = StartTile.available(modules: AppModules(states: [AppModules.planning: false, AppModules.diary: false]),
                                           permissions: [], chatAvailable: false)
-        #expect(minimal == [.bauakten, .photo, .customers])
+        #expect(minimal == [.bauakten, .photo, .customers, .newSite])
 
-        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden und kein Kalender.
+        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden, kein Kalender und keine neue Baustelle.
         let worker: Set<String> = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own"]
         #expect(StartTile.available(modules: .allOn, permissions: worker, chatAvailable: false) == [.jobs, .bauakten, .photo, .diary, .material])
 

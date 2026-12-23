@@ -4,7 +4,7 @@ import Foundation
 /// Kunden alles ohne Suchen erreichbar ist. Es erscheinen nur Bereiche, deren Modul eingeschaltet ist und für die der
 /// Nutzer Rechte hat. Keine Zeiterfassung, kein Wetter (wie Web und Android).
 public enum StartTile: String, CaseIterable, Identifiable, Sendable {
-    case jobs, calendar, bauakten, chat, photo, diary, material, customers
+    case jobs, calendar, bauakten, chat, photo, diary, material, customers, newSite
 
     public var id: String { rawValue }
 
@@ -19,6 +19,7 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
         case .calendar: "Kalender"
         case .customers: "Kunden"
         case .chat: "Chat"
+        case .newSite: "Neue Baustelle"
         }
     }
 
@@ -33,13 +34,14 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
         case .calendar: "Termine und Planung"
         case .customers: "Adressen und Kontakte"
         case .chat: "Nachrichten im Team"
+        case .newSite: "Kunde, Adresse und Angaben erfassen"
         }
     }
 
     /// Text für Bedienungshilfen (Titel und Zweck in einem Satz).
     public var accessibilityLabel: String { "\(title), \(detail)" }
 
-    /// Kacheln in fester Reihenfolge: Einsätze, Kalender, Baustellen, Chat, danach das Erfassen.
+    /// Kacheln in fester Reihenfolge: Einsätze, Kalender, Baustellen, Chat, danach das Erfassen; zuletzt „Neue Baustelle“ (über die ganze Breite).
     /// - Parameters:
     ///   - modules: Module der Suite (zuletzt bekannter Stand).
     ///   - permissions: eigene Rechte (zuletzt bekannter Stand).
@@ -57,6 +59,7 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
             case .material: MaterialAccess(modules: modules, permissions: permissions).offersRequest
             case .calendar: modules.isOn(AppModules.calendar) && (permissions.contains("calendar.read") || permissions.contains("planning.read"))
             case .chat: chatAvailable
+            case .newSite: rights.createsBauakten
             }
         }
     }

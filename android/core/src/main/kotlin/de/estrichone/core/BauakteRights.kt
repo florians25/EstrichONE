@@ -11,6 +11,8 @@ package de.estrichone.core
 data class BauakteRights(val permissions: Set<String>) {
     /** Stammdaten, Status, Abschnitte und Baustellenadresse ändern. */
     val editsMasterData: Boolean get() = "bauakten.edit" in permissions || "bauakten.edit_all" in permissions
+    /** Neue Baustellen (Bauakten) anlegen. */
+    val createsBauakten: Boolean get() = "bauakten.create" in permissions
     /** Tagesbericht (Bautagebuch) schreiben. */
     val writesDiary: Boolean get() = "diary.write" in permissions
     /** Fotos und Videos aufnehmen (auch für den Tagesbericht). */
@@ -29,7 +31,7 @@ data class BauakteRights(val permissions: Set<String>) {
     val seesUnassigned: Boolean get() = "bauakten.read_unassigned" in permissions || "bauakten.read_all" in permissions
 
     companion object {
-        private val everything = setOf("bauakten.edit", "diary.write", "files.upload", "notes.write", "work.edit", "inspections.write",
+        private val everything = setOf("bauakten.create", "bauakten.edit", "diary.write", "files.upload", "notes.write", "work.edit", "inspections.write",
             "documents.read", "contacts.read", "bauakten.read_unassigned")
 
         /** Rechte noch nicht geladen (erster Start ohne Verbindung): alles anbieten, der Server entscheidet beim Abgleich. */

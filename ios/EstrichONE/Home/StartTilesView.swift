@@ -20,18 +20,24 @@ struct StartTilesGrid: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: wide ? Space.s : Space.m) {
-            ForEach(tiles) { tile in
-                Button { open(tile) } label: { StartTileLabel(tile: tile, wide: wide) }
-                    .buttonStyle(StartTileStyle())
-                    .accessibilityLabel(tile.title)
-                    .accessibilityHint(tile.detail)
-                    .accessibilityIdentifier("startTile-\(tile.rawValue)")
+        VStack(spacing: wide ? Space.s : Space.m) {
+            LazyVGrid(columns: columns, spacing: wide ? Space.s : Space.m) {
+                ForEach(tiles.filter { $0 != .newSite }) { button($0, wide: wide) }
             }
+            // „Neue Baustelle“ über die ganze Breite, damit unter den Kacheln keine Lücke bleibt.
+            if tiles.contains(.newSite) { button(.newSite, wide: true) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Bereiche")
         .accessibilityIdentifier("startTiles")
+    }
+
+    private func button(_ tile: StartTile, wide: Bool) -> some View {
+        Button { open(tile) } label: { StartTileLabel(tile: tile, wide: wide) }
+            .buttonStyle(StartTileStyle())
+            .accessibilityLabel(tile.title)
+            .accessibilityHint(tile.detail)
+            .accessibilityIdentifier("startTile-\(tile.rawValue)")
     }
 }
 
@@ -111,6 +117,7 @@ extension StartTile {
         case .material: "shippingbox"
         case .calendar: "calendar"
         case .customers: "person.2"
+        case .newSite: "plus"
         case .chat: "bubble.left.and.bubble.right"
         }
     }

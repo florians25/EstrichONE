@@ -12,15 +12,15 @@ class TabletStartTests {
     @Test
     @DisplayName("Startkacheln nur für eingeschaltete Module und vorhandene Rechte, feste Reihenfolge")
     fun tiles() {
-        val all = StartTile.available(AppModules.ALL_ON, setOf("calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read"),
+        val all = StartTile.available(AppModules.ALL_ON, setOf("calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read", "bauakten.create"),
             chatAvailable = true)
         assertEquals(StartTile.entries.toList(), all)
-        assertEquals(listOf("Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden"), all.map { it.title })
+        assertEquals(listOf("Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden", "Neue Baustelle"), all.map { it.title })
 
         val minimal = StartTile.available(AppModules(mapOf(AppModules.PLANNING to false, AppModules.DIARY to false)), emptySet(), chatAvailable = false)
-        assertEquals(listOf(StartTile.Bauakten, StartTile.Photo, StartTile.Customers), minimal)
+        assertEquals(listOf(StartTile.Bauakten, StartTile.Photo, StartTile.Customers, StartTile.NewSite), minimal)
 
-        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden und kein Kalender.
+        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden, kein Kalender und keine neue Baustelle.
         val worker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own")
         assertEquals(listOf(StartTile.Jobs, StartTile.Bauakten, StartTile.Photo, StartTile.Diary, StartTile.Material),
             StartTile.available(AppModules.ALL_ON, worker, chatAvailable = false))

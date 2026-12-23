@@ -19,6 +19,7 @@ danach alles Weitere. Von oben nach unten:
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
    Es folgen das Suchfeld **Baustelle, Kunde oder Ort suchen** und die großen Kacheln **Meine Einsätze**, **Kalender**,
    **Baustellen**, **Chat**, **Fotos erfassen**, **Tagesbericht**, **Material** und **Kunden** (je nach Modul und Recht).
+   Darunter öffnet **Neue Baustelle** direkt das geführte Anlegen einer Bauakte (nur mit dem Recht zum Anlegen).
    Fotos, Tagesbericht und Material fragen zuerst nach der Baustelle; die heutigen Einsätze stehen dabei oben.
 2. **Mitteilungen** in einer Zeile: bei einer Mitteilung deren Titel, bei mehreren „3 Mitteilungen“ mit der
    wichtigsten. Eine **Störung** ist rot hinterlegt. Ein Tipp öffnet die Liste aller Mitteilungen mit **Details**;

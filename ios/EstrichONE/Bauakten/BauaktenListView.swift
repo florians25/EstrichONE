@@ -78,6 +78,8 @@ struct BauaktenListView: View {
     @State private var others: [RemoteBauakte] = []
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Einplanen“ beim Wischen und im Kontextmenü.
     @State private var canPlan = false
+    /// Recht zum Anlegen (`bauakten.create`): „Neue Bauakte“ nur dann anbieten.
+    @State private var canCreate = true
     @State private var planFor: Bauakte?
     @State private var toast: BannerMessage?
 
@@ -181,10 +183,12 @@ struct BauaktenListView: View {
         .searchable(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
-            ToolbarItem(placement: .primaryAction) {
-                Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
-                    .keyboardShortcut("n", modifiers: .command)
-                    .accessibilityIdentifier("newBauakteButton")
+            if canCreate {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
+                        .keyboardShortcut("n", modifiers: .command)
+                        .accessibilityIdentifier("newBauakteButton")
+                }
             }
         }
         .rootToolbar()
@@ -391,11 +395,14 @@ struct BauaktenListView: View {
                 } description: {
                     Text(scope == .archive ? "Abgeschlossene, stornierte und abgelehnte Bauakten erscheinen hier."
                          : scope == .today ? "Baustellen, auf denen Sie heute eingeplant sind, erscheinen hier."
+                         : !canCreate ? "Laufende Baustellen erscheinen hier."
                          : "Neue Bauakten legen Sie mit „+“ an, auch ohne Verbindung.")
                 } actions: {
                     if scope != .archive, scope != .today {
-                        Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
-                            .estrichButton(.primary, size: .regular)
+                        if canCreate {
+                            Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
+                                .estrichButton(.primary, size: .regular)
+                        }
                     } else {
                         Button("Laufende anzeigen") { resetFilter() }
                             .estrichButton(.secondary, size: .regular)
@@ -527,6 +534,7 @@ struct BauaktenListView: View {
         if let store = model.active?.sync?.store {
             enabledPhases = await PhaseConfiguration(store: store).cached()
             let granted = await MyPermissions(store: store).cached()
+            canCreate = BauakteRights.orUnknown(granted).createsBauakten
             let modules: AppModules = model.active?.sync?.modules ?? .allOn
             canPlan = modules.isOn(AppModules.planning) && granted.contains("planning.manage")
             let day = CalendarDay.string(.now)

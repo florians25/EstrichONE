@@ -15,6 +15,8 @@ public struct BauakteRights: Equatable, Sendable {
 
     /// Stammdaten, Status, Abschnitte und Baustellenadresse ändern.
     public var editsMasterData: Bool { has("bauakten.edit") || has("bauakten.edit_all") }
+    /// Neue Baustellen (Bauakten) anlegen.
+    public var createsBauakten: Bool { has("bauakten.create") }
     /// Tagesbericht (Bautagebuch) schreiben.
     public var writesDiary: Bool { has("diary.write") }
     /// Fotos und Videos aufnehmen (auch für den Tagesbericht).
@@ -37,7 +39,7 @@ public struct BauakteRights: Equatable, Sendable {
         BauakteRights(permissions: permissions.isEmpty ? everything : permissions)
     }
 
-    static let everything: Set<String> = ["bauakten.edit", "diary.write", "files.upload", "notes.write", "work.edit", "inspections.write",
+    static let everything: Set<String> = ["bauakten.create", "bauakten.edit", "diary.write", "files.upload", "notes.write", "work.edit", "inspections.write",
                                           "documents.read", "contacts.read", "bauakten.read_unassigned"]
 
     private func has(_ code: String) -> Bool { permissions.contains(code) }

@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Forum
@@ -105,6 +109,7 @@ private val StartTile.icon: ImageVector
         StartTile.Calendar -> Icons.Outlined.CalendarMonth
         StartTile.Customers -> Icons.Outlined.People
         StartTile.Chat -> Icons.Outlined.Forum
+        StartTile.NewSite -> Icons.Outlined.Add
     }
 
 // MARK: Startkacheln
@@ -123,20 +128,24 @@ fun StartTiles(wide: Boolean = false, shown: (StartTile) -> Boolean = { true }) 
     val tiles = StartTile.available(modules, permissions, chatAvailable = chat?.isAvailable == true).filter(shown)
     if (tiles.isEmpty()) return
     val large = largeText()
+    var creating by remember { mutableStateOf(false) }
+    if (creating) NewBauakteSheet(onDismiss = { creating = false }) { id -> creating = false; nav.push(Route.Bauakte(id)) }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s, bottom = Space.s).testTag("startTiles")) {
         val gap = if (wide) Space.s else Space.m
         val columns = if (wide) (if (large) 1 else 2) else ((maxWidth / (if (large) 300.dp else 190.dp)).toInt()).coerceIn(2, 4)
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            tiles.chunked(columns).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            tiles.filter { it != StartTile.NewSite }.chunked(columns).forEach { line ->
+                // Alle Kacheln einer Zeile gleich hoch, auch wenn eine Erklärung umbricht.
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     line.forEach { tile ->
-                        StartTileCard(tile, wide, Modifier.weight(1f)) {
+                        StartTileCard(tile, wide, Modifier.weight(1f).fillMaxHeight()) {
                             when (tile) {
                                 StartTile.Jobs -> nav.push(Route.Week)
                                 StartTile.Bauakten -> nav.select(Tab.Bauakten)
                                 StartTile.Customers -> nav.select(Tab.Customers)
                                 StartTile.Chat -> nav.openChat()
                                 StartTile.Calendar -> nav.push(Route.Calendar())
+                                StartTile.NewSite -> creating = true
                                 // Foto, Tagesbericht und Material fragen immer zuerst nach der Baustelle (heutige Einsätze stehen oben).
                                 StartTile.Photo -> nav.captureTask = SiteTask.Photo.with(null)
                                 StartTile.Diary -> nav.captureTask = SiteTask.Diary.with(null)
@@ -147,6 +156,8 @@ fun StartTiles(wide: Boolean = false, shown: (StartTile) -> Boolean = { true }) 
                     repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            // „Neue Baustelle“ über die ganze Breite, damit unter den Kacheln keine Lücke bleibt.
+            if (StartTile.NewSite in tiles) StartTileCard(StartTile.NewSite, true, Modifier.fillMaxWidth()) { creating = true }
         }
     }
 }

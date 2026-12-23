@@ -13,13 +13,14 @@ enum class StartTile(val title: String, val detail: String) {
     Photo("Fotos erfassen", "Baustelle wählen und fotografieren"),
     Diary("Tagesbericht", "Baustelle wählen und schreiben"),
     Material("Material", "Baustelle wählen und anfordern"),
-    Customers("Kunden", "Adressen und Kontakte");
+    Customers("Kunden", "Adressen und Kontakte"),
+    NewSite("Neue Baustelle", "Kunde, Adresse und Angaben erfassen");
 
     /** Text für Bedienungshilfen (Titel und Zweck in einem Satz). */
     val accessibilityLabel: String get() = "$title, $detail"
 
     companion object {
-        /** Kacheln in fester Reihenfolge: Einsätze, Kalender, Baustellen, Chat, danach das Erfassen. */
+        /** Kacheln in fester Reihenfolge: Einsätze, Kalender, Baustellen, Chat, danach das Erfassen; zuletzt „Neue Baustelle“ (über die ganze Breite). */
         fun available(modules: AppModules, permissions: Set<String>, chatAvailable: Boolean): List<StartTile> = entries.filter { tile ->
             // Bauarbeiter: keine Kunden; ohne geladene Rechte alles anbieten (der Server entscheidet).
             val rights = BauakteRights.orUnknown(permissions)
@@ -32,6 +33,7 @@ enum class StartTile(val title: String, val detail: String) {
                 StartTile.Material -> MaterialAccess.of(modules, permissions).offersRequest
                 StartTile.Calendar -> modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
                 StartTile.Chat -> chatAvailable
+                StartTile.NewSite -> rights.createsBauakten
             }
         }
     }

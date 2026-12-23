@@ -179,7 +179,7 @@ fun SimpleStart(withoutJob: Boolean) {
             if (!session.isDemo) model.prefs.officePhone = phone
         }
     }
-    val always = setOf(StartTile.Jobs, StartTile.Bauakten, StartTile.Chat, StartTile.Calendar)
+    val always = setOf(StartTile.Jobs, StartTile.Bauakten, StartTile.Chat, StartTile.Calendar, StartTile.NewSite)
     Column(Modifier.padding(top = Space.m), verticalArrangement = Arrangement.spacedBy(Space.s)) {
         // Mit Einsatz stehen Foto, Tagesbericht und Material schon als große Knöpfe an der Baustelle.
         StartTiles { it in always || (withoutJob && it != StartTile.Customers) }
