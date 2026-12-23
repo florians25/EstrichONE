@@ -105,6 +105,12 @@ export async function openSection(page: Page, name: string) {
     await expect(page.getByRole('tab', { name, exact: true }).filter({ visible: true }).first())
       .toHaveAttribute('aria-selected', 'true', { timeout: 1500 });
   }).toPass({ timeout: 20_000 });
+  // Bei einer Wiederholung kann das Überlaufmenü der Register noch offen sein und Schaltflächen verdecken.
+  const menu = page.locator('.sapMITBSelectList').filter({ visible: true });
+  await expect(async () => {
+    if (await menu.count()) await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0, { timeout: 1500 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Meldung (MessageToast) prüfen. */

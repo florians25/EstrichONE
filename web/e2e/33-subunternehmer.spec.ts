@@ -134,6 +134,8 @@ test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle,
   await page.getByRole('button', { name: 'Anmelden' }).click();
   // Einmalpasswort: erst ein eigenes Passwort, im Stil des Portals (Anmeldung mit Passwortprüfung kann dauern).
   await expect(page).toHaveURL(/\/portal\/passwort/, { timeout: 30_000 });
+  // Die Seite leert ihre Felder beim Öffnen und setzt danach den Cursor in das erste Feld: erst dann ausfüllen.
+  await expect(page.locator('[id$="portalPwCurrent"] input')).toBeFocused();
   await page.locator('[id$="portalPwCurrent"] input').fill(oneTimePassword);
   await page.locator('[id$="portalPwNew"] input').fill(portalPassword);
   await page.locator('[id$="portalPwRepeat"] input').fill(portalPassword);

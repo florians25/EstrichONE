@@ -113,7 +113,11 @@ test('Wertelisten: Eintrag löschen mit Rückfrage, verwendeter Eintrag wird abg
 
   // Noch verwendet (Estrichart einer Bauakte): klare Meldung, Eintrag bleibt.
   await page.goto('/verwaltung/stammdaten?bereich=liste-screedType');
-  await table.getByRole('button', { name: 'Zementestrich (CT) löschen' }).click();
+  // Der Klick kann verloren gehen, solange die Tabelle nach dem Laden neu aufgebaut wird.
+  await expect(async () => {
+    if (!(await ask.isVisible())) await table.getByRole('button', { name: 'Zementestrich (CT) löschen' }).click({ timeout: 3000 });
+    await expect(ask).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   await ask.getByRole('button', { name: 'Löschen' }).click();
   const refused = page.getByRole('alertdialog', { name: 'Löschen nicht möglich' }).or(page.getByRole('dialog', { name: 'Löschen nicht möglich' }));
   await expect(refused).toContainText(/„Zementestrich \(CT\)“ wird noch in \d+ Bauakten? verwendet/);
