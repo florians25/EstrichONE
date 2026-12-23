@@ -284,6 +284,11 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         _error.value = null
     }
 
+    /** Hinweis im Formular der Einrichtung bzw. Anmeldung (Eingabe fehlt), Banner oben. */
+    fun formError(text: String) {
+        _error.value = Feedback.error(text)
+    }
+
     /** Letzte fehlgeschlagene Aktion der Einrichtung bzw. Anmeldung wiederholen (nur bei Verbindungsfehlern angeboten). */
     fun retryLast() {
         retryAction?.let { run(it) }

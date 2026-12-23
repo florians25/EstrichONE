@@ -22,6 +22,8 @@ struct SignInView: View {
     @State private var error: BannerMessage?
     @State private var isWorking = false
     @State private var showsPasswordHelp = false
+    @State private var showsPassword = false
+    @State private var confirmsReset = false
     /// Der Server verlangt einen Bestätigungscode (401 TWO_FACTOR_REQUIRED).
     @State private var twoFactor = false
     @State private var code = ""
@@ -49,118 +51,81 @@ struct SignInView: View {
     private static var passwordContentType: UITextContentType? { isUITest ? nil : .password }
     private static var codeContentType: UITextContentType? { isUITest ? nil : .oneTimeCode }
 
-    private var canSubmit: Bool {
-        if isWorking || login.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty { return false }
-        return !twoFactor || TwoFactorLogin.isComplete(code, recovery: usesRecoveryCode)
+    /// Was noch fehlt, in einem Satz: Der Knopf ist immer bedienbar und sagt es, statt grau zu bleiben.
+    private var missingInput: (text: String, field: Field)? {
+        if twoFactor {
+            guard !TwoFactorLogin.isComplete(code, recovery: usesRecoveryCode) else { return nil }
+            return (usesRecoveryCode ? "Bitte den Wiederherstellungscode vollständig eingeben." : "Bitte den 6-stelligen Code eingeben.", .code)
+        }
+        if login.trimmingCharacters(in: .whitespaces).isEmpty { return ("Bitte Anmeldename oder E-Mail eingeben.", .login) }
+        return password.isEmpty ? ("Bitte das Passwort eingeben.", .password) : nil
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        BrandMark()
-                            .frame(width: 52, height: 52)
-                            .accessibilityHidden(true)
-                        Text("Anmelden")
-                            .font(Typo.display)
-                            .foregroundStyle(Theme.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        if let server = model.server {
-                            Label(server.info.serverName, systemImage: "building.2")
-                                .labelStyle(TightLabelStyle())
-                                .font(Typo.subheadStrong)
+                VStack(spacing: Space.l) {
+                    header
+
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        if model.hasEnrollmentCode, !twoFactor {
+                            Label("Einrichtungscode erkannt. Das Gerät wird nach der Anmeldung freigegeben.", systemImage: "qrcode")
+                                .font(Typo.callout)
                                 .foregroundStyle(Theme.textSecondary)
                         }
+
+                        // Im Code-Schritt ausgeblendet, aber vorhanden: Sonst fragt iOS zu früh nach „Passwort sichern“.
+                        credentials
+                            .frame(height: twoFactor ? 0 : nil, alignment: .top)
+                            .clipped()
+                            .opacity(twoFactor ? 0 : 1)
+                            .accessibilityHidden(twoFactor)
+                            .disabled(twoFactor)
+                            .padding(.bottom, twoFactor ? -Space.l : 0)
+
+                        if twoFactor {
+                            twoFactorStep
+                        }
+
+                        Button {
+                            Task { await signIn() }
+                        } label: {
+                            ActionLabel(isWorking ? (twoFactor ? "Wird geprüft …" : "Anmeldung läuft …") : (twoFactor ? "Bestätigen" : "Anmelden"),
+                                        systemImage: twoFactor ? "checkmark.shield" : "arrow.right.circle", isBusy: isWorking)
+                        }
+                        .primaryActionStyle()
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("signInButton")
+
+                        if twoFactor {
+                            quietButton("Andere Anmeldung") { leaveTwoFactor() }
+                                .disabled(isWorking)
+                                .accessibilityIdentifier("twoFactorBackButton")
+                        } else {
+                            quietButton("Passwort vergessen?") { showsPasswordHelp = true }
+                        }
                     }
-                    .padding(.bottom, Space.s)
+                    .padding(Space.l + 4)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
 
                     if model.isDemo, !twoFactor {
-                        Label("Demo: „m.huber“ oder mit Zwei-Faktor-Anmeldung „s.berger“, Passwort „demo“, Code 246810.",
-                              systemImage: "play.circle")
-                            .font(.callout)
+                        Text("Demo: „m.huber“ oder mit Zwei-Faktor-Anmeldung „s.berger“, Passwort „demo“, Code 246810.")
+                            .font(Typo.callout)
                             .foregroundStyle(Theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("demoSignInHint")
                     }
 
-                    if model.hasEnrollmentCode {
-                        Label("Einrichtungscode erkannt. Das Gerät wird nach der Anmeldung freigegeben.", systemImage: "qrcode")
-                            .font(.callout)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-
-                    field("Anmeldename oder E-Mail") {
-                        TextField("m.huber", text: $login)
-                            .textContentType(Self.loginContentType)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.next)
-                            .focused($focus, equals: .login)
-                            .onSubmit { focus = .password }
-                            .accessibilityIdentifier("loginField")
-                    }
-                    .disabled(twoFactor)
-
-                    field("Passwort") {
-                        SecureField("", text: $password)
-                            .textContentType(Self.passwordContentType)
-                            .submitLabel(.go)
-                            .focused($focus, equals: .password)
-                            .onSubmit { Task { await signIn() } }
-                            .accessibilityIdentifier("passwordField")
-                    }
-                    .disabled(twoFactor)
-
-                    if twoFactor {
-                        twoFactorStep
-                    }
-
-                    Button {
-                        Task { await signIn() }
-                    } label: {
-                        ActionLabel(isWorking ? (twoFactor ? "Wird geprüft …" : "Anmeldung läuft …") : (twoFactor ? "Bestätigen" : "Anmelden"),
-                                    systemImage: twoFactor ? "checkmark.shield" : "person.badge.key", isBusy: isWorking)
-                    }
-                    .primaryActionStyle()
-                    .disabled(!canSubmit)
-                    .accessibilityIdentifier("signInButton")
-
-                    if twoFactor {
-                        Button("Andere Anmeldung") { leaveTwoFactor() }
-                            .font(Typo.subheadStrong)
-                            .tint(Theme.accent)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .disabled(isWorking)
-                            .accessibilityIdentifier("twoFactorBackButton")
-                    }
-
-                    Button("Passwort vergessen?") { showsPasswordHelp = true }
-                        .font(Typo.subheadStrong)
-                        .tint(Theme.accent)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
-
-                    if model.canReportWithoutSignIn {
-                        Button("Problem bei der Anmeldung melden") { reporting = true }
-                            .font(Typo.subheadStrong)
-                            .tint(Theme.accent)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("reportWithoutSignInButton")
-                    }
-
-                    // Notausgang: Anmeldung klappt gar nicht (falscher Server, kaputte Daten) – alles löschen, neu einrichten.
-                    if model.deviceRegistration != nil {
-                        ResetAppButton()
-                            .frame(maxWidth: .infinity)
-                    }
+                    helpMenu
                 }
-                .padding(24)
-                .frame(maxWidth: 560)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.l)
+                .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .background(Theme.canvas.ignoresSafeArea())
             .messageBanner($error, identifier: "signInError")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -196,15 +161,123 @@ struct SignInView: View {
         }
     }
 
+    /// Bildmarke, Titel und Betrieb: Man sieht sofort, wo man sich anmeldet.
+    private var header: some View {
+        VStack(spacing: Space.s) {
+            BrandTile(size: 72)
+                .padding(.bottom, Space.xs)
+                .accessibilityHidden(true)
+            Text(twoFactor ? "Code eingeben" : "Anmelden")
+                .font(Typo.display)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let server = model.server {
+                Text(server.info.serverName)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Space.s)
+    }
+
+    private var credentials: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            field("Anmeldename oder E-Mail", systemImage: "person") {
+                TextField("", text: $login)
+                    .textContentType(Self.loginContentType)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .focused($focus, equals: .login)
+                    .onSubmit { focus = .password }
+                    .accessibilityLabel("Anmeldename oder E-Mail")
+                    .accessibilityIdentifier("loginField")
+            }
+
+            field("Passwort", systemImage: "lock") {
+                Group {
+                    if showsPassword {
+                        TextField("", text: $password)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    } else {
+                        SecureField("", text: $password)
+                    }
+                }
+                .textContentType(Self.passwordContentType)
+                .submitLabel(.go)
+                .focused($focus, equals: .password)
+                .onSubmit { Task { await signIn() } }
+                .accessibilityLabel("Passwort")
+                .accessibilityIdentifier("passwordField")
+
+                Button {
+                    showsPassword.toggle()
+                    focus = .password
+                } label: {
+                    Image(systemName: showsPassword ? "eye.slash" : "eye")
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showsPassword ? "Passwort verbergen" : "Passwort anzeigen")
+                .accessibilityIdentifier("showPasswordButton")
+                .padding(.trailing, -Space.s)
+            }
+        }
+    }
+
+    /// Selten Gebrauchtes hinter einem Knopf: Problem melden und als Notausgang (falscher Server, kaputte Daten) die
+    /// App zurücksetzen. So lenkt auf der Seite nichts von der Anmeldung ab.
+    @ViewBuilder
+    private var helpMenu: some View {
+        if model.canReportWithoutSignIn || model.deviceRegistration != nil {
+            Menu {
+                if model.canReportWithoutSignIn {
+                    Button("Problem melden", systemImage: "exclamationmark.bubble") { reporting = true }
+                        .accessibilityIdentifier("reportWithoutSignInButton")
+                }
+                if model.deviceRegistration != nil {
+                    Button("App zurücksetzen", systemImage: "arrow.counterclockwise", role: .destructive) { confirmsReset = true }
+                        .accessibilityIdentifier("resetAppButton")
+                }
+            } label: {
+                Label("Hilfe bei der Anmeldung", systemImage: "questionmark.circle")
+                    .font(Typo.subheadStrong)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .tint(Theme.accent)
+            .accessibilityIdentifier("signInHelpMenu")
+            .resetAppConfirmation(isPresented: $confirmsReset)
+        }
+    }
+
+    private func quietButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(Typo.subheadStrong)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.accent)
+    }
+
     /// Zweiter Schritt: Code aus der Authenticator-App (Ziffern, iOS schlägt Codes aus „Passwörter“ vor) oder
     /// Wiederherstellungscode `xxxxx-xxxxx`.
     @ViewBuilder
     private var twoFactorStep: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Label("Zwei-Faktor-Anmeldung", systemImage: "lock.shield")
+            Label(login, systemImage: "person")
                 .labelStyle(TightLabelStyle())
                 .font(Typo.headline)
                 .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
             Text(usesRecoveryCode
                  ? "Geben Sie einen Ihrer Wiederherstellungscodes ein (Format xxxxx-xxxxx). Jeder Code gilt nur einmal."
                  : "Ihr Konto ist zusätzlich geschützt. Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.")
@@ -213,9 +286,8 @@ struct SignInView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("twoFactorHint")
         }
-        .padding(.top, Space.xs)
 
-        field(usesRecoveryCode ? "Wiederherstellungscode" : "Bestätigungscode") {
+        field(usesRecoveryCode ? "Wiederherstellungscode" : "Bestätigungscode", systemImage: "lock.shield") {
             TextField(usesRecoveryCode ? "abcde-12345" : "123456", text: $code)
                 .textContentType(usesRecoveryCode ? nil : Self.codeContentType)
                 .keyboardType(usesRecoveryCode ? .asciiCapable : .numberPad)
@@ -243,7 +315,8 @@ struct SignInView: View {
             focus = .code
         }
         .font(Typo.subheadStrong)
-        .tint(Theme.accent)
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.accent)
         .frame(minHeight: 44)
         .disabled(isWorking)
         .accessibilityIdentifier("twoFactorModeButton")
@@ -258,16 +331,22 @@ struct SignInView: View {
         focus = .password
     }
 
-    private func field(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+    private func field(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Space.s - 2) {
             Text(title)
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textSecondary)
-            content()
-                .font(Typo.body)
+            HStack(spacing: Space.m) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(Theme.textTertiary)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                content()
+                    .font(Typo.body)
+            }
                 .padding(.horizontal, Space.m + 2)
-                .frame(minHeight: Size.minTap)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .frame(minHeight: 52)
+                .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1)
                 }
@@ -277,7 +356,13 @@ struct SignInView: View {
 
     private func signIn() async {
         guard !isWorking else { return }
+        if let missing = missingInput {
+            error = .error(missing.text)
+            focus = missing.field
+            return
+        }
         error = nil
+        showsPassword = false
         // Tastatur schließen, bevor der nächste Bildschirm (z. B. die PIN-Tastatur) erscheint.
         focus = nil
         isWorking = true

@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -34,6 +36,11 @@ import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,11 +63,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -154,15 +166,17 @@ private fun OnboardingFrame(model: AppModel, title: String, subtitle: String, co
     val error by model.error.collectAsState()
     val busy by model.busy.collectAsState()
     Box(Modifier.fillMaxSize().background(tones.canvas)) {
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 520.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
             // Fehler (falsches Passwort, gesperrt, Server nicht erreichbar, Zertifikat) oben, nicht unter der Tastatur.
             FeedbackBanner(error, model::clearError, model::retryLast, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).testTag("signInError"))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Spacer(Modifier.height(if (error == null) 24.dp else 8.dp))
-                BrandMark(64.dp)
-                Text(title, style = MaterialTheme.typography.headlineMedium)
-                Secondary(subtitle)
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(top = if (error == null) 20.dp else 4.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BrandMark(72.dp)
+                    Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 14.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
                 content()
                 if (busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             }
@@ -170,23 +184,44 @@ private fun OnboardingFrame(model: AppModel, title: String, subtitle: String, co
     }
 }
 
+/** Karte mit den Eingaben eines Schritts. */
+@Composable
+private fun FormCard(content: @Composable ColumnScope.() -> Unit) {
+    SectionCard(padding = PaddingValues(20.dp)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content) }
+}
+
+/** Hauptknopf eines Schritts: groß und immer bedienbar; fehlt eine Eingabe, sagt es der Hinweis oben. */
+@Composable
+private fun StepButton(model: AppModel, text: String, busyText: String = text, onClick: () -> Unit) {
+    val busy by model.busy.collectAsState()
+    Button(onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Text(if (busy) busyText else text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
 @Composable
 private fun ServerStep(model: AppModel, initial: String) {
     var address by rememberSaveable { mutableStateOf(initial) }
-    OutlinedTextField(address, { address = it }, label = { Text("Serveradresse") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { model.connect(address) }))
-    Button(onClick = { model.connect(address) }, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
+    val submit: () -> Unit = { if (address.isBlank()) model.formError("Bitte die Serveradresse eingeben.") else model.connect(address) }
+    FormCard {
+        OutlinedTextField(address, { address = it }, label = { Text("Serveradresse") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { Icon(Icons.Outlined.Language, null) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { submit() }))
+        StepButton(model, "Weiter", "Verbindung wird geprüft", submit)
+    }
     TextButton(onClick = model::startDemo, modifier = Modifier.fillMaxWidth()) { Text("Demo ohne Server starten") }
 }
 
 @Composable
-private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, onDone: (() -> Unit)? = null) {
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
+    kind: ContentType = ContentType.Password, onDone: (() -> Unit)? = null) {
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = modifier.fillMaxWidth().semantics { contentType = kind },
+        leadingIcon = { Icon(Icons.Outlined.Lock, null) },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (visible) "Verbergen" else "Anzeigen") } })
+        trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (visible) "Passwort verbergen" else "Passwort anzeigen") } })
 }
 
 @Composable
@@ -195,27 +230,49 @@ private fun SignInStep(model: AppModel, stage: Stage.SignIn) {
     var password by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var pool by rememberSaveable { mutableStateOf(stage.isPool) }
-    val submit = { model.signIn(login, password, code.ifBlank { null }, if (pool) DeviceKind.Pool else DeviceKind.Personal) }
-    if (stage.firstDevice) {
-        Text("Wie wird dieses Gerät genutzt?", style = MaterialTheme.typography.titleSmall)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(!pool, { pool = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Persönlich") }
-            SegmentedButton(pool, { pool = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Poolgerät") }
+    var showCode by rememberSaveable { mutableStateOf(false) }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    val loginFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
+    val submit: () -> Unit = {
+        when {
+            login.isBlank() -> { model.formError("Bitte Anmeldename oder E-Mail eingeben."); loginFocus.requestFocus() }
+            password.isBlank() -> { model.formError("Bitte das Passwort eingeben."); passwordFocus.requestFocus() }
+            else -> model.signIn(login, password, code.ifBlank { null }, if (pool) DeviceKind.Pool else DeviceKind.Personal)
         }
-        Secondary(if (pool) "Mehrere Personen teilen das Gerät (z. B. Tablet der Kolonne). Jede Person entsperrt mit einer eigenen PIN."
-            else "Nur Sie nutzen dieses Telefon. Entsperren mit Fingerabdruck oder Gesicht.")
     }
-    OutlinedTextField(login, { login = it }, label = { Text("Benutzername oder E-Mail") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-    PasswordField(password, { password = it }, "Passwort", onDone = { submit() })
-    if (stage.firstDevice) {
-        OutlinedTextField(code, { code = it.uppercase() }, label = { Text("Einrichtungscode (falls vorhanden)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            supportingText = { Text("Mit Code ist das Gerät sofort freigegeben, sonst nach Freigabe durch die Verwaltung.") })
+    FormCard {
+        OutlinedTextField(login, { login = it }, label = { Text("Anmeldename oder E-Mail") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(loginFocus).semantics { contentType = ContentType.Username },
+            leadingIcon = { Icon(Icons.Outlined.Person, null) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+        PasswordField(password, { password = it }, "Passwort", Modifier.focusRequester(passwordFocus), onDone = { submit() })
+        if (stage.firstDevice) {
+            Column {
+                Text("Wer nutzt dieses Gerät?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 6.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(!pool, { pool = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Nur ich") }
+                    SegmentedButton(pool, { pool = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Mehrere") }
+                }
+                Secondary(if (pool) "Poolgerät: Jede Person entsperrt mit einer eigenen PIN." else "Entsperren mit Fingerabdruck, Gesicht oder Gerätecode.",
+                    Modifier.padding(top = 6.dp))
+            }
+            if (showCode) {
+                OutlinedTextField(code, { code = it.uppercase() }, label = { Text("Einrichtungscode") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Outlined.Key, null) },
+                    supportingText = { Text("Mit Code ist das Gerät sofort freigegeben, sonst nach Freigabe durch die Verwaltung.") })
+            }
+        }
+        StepButton(model, "Anmelden", "Anmeldung läuft", submit)
+        TextButton(onClick = { showHelp = true }, modifier = Modifier.fillMaxWidth()) { Text("Passwort vergessen?") }
     }
-    Button(onClick = submit, enabled = login.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Anmelden") }
-    Row {
-        TextButton(onClick = model::changeServer) { Text("Anderer Server") }
-        if (stage.isPool) TextButton(onClick = model::cancelSignIn) { Text("Zur Benutzerauswahl") }
+    if (stage.firstDevice && !showCode) TextButton(onClick = { showCode = true }, modifier = Modifier.fillMaxWidth()) { Text("Einrichtungscode eingeben") }
+    if (stage.isPool) TextButton(onClick = model::cancelSignIn, modifier = Modifier.fillMaxWidth()) { Text("Zur Benutzerauswahl") }
+    TextButton(onClick = model::changeServer, modifier = Modifier.fillMaxWidth()) { Text("Anderer Server") }
+    if (showHelp) {
+        AlertDialog(onDismissRequest = { showHelp = false }, title = { Text("Passwort vergessen") },
+            text = { Text("Ihre Administration kann das Passwort in EstrichONE zurücksetzen. Sie erhalten dann ein Einmalpasswort.") },
+            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("OK") } })
     }
 }
 
@@ -223,12 +280,21 @@ private fun SignInStep(model: AppModel, stage: Stage.SignIn) {
 private fun TwoFactorStep(model: AppModel, stage: Stage.TwoFactor) {
     var code by remember { mutableStateOf("") }
     var recovery by remember { mutableStateOf(false) }
-    OutlinedTextField(code, { code = it }, label = { Text(if (recovery) "Wiederherstellungscode" else "6-stelliger Code") }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword))
-    Button(onClick = { model.signIn(stage.login, stage.password, stage.enrollmentCode, stage.kind, code) },
-        enabled = TwoFactorLogin.isComplete(code, recovery), modifier = Modifier.fillMaxWidth()) { Text("Bestätigen") }
-    TextButton(onClick = { recovery = !recovery; code = "" }) { Text(if (recovery) "Code aus der App eingeben" else "Wiederherstellungscode verwenden") }
-    TextButton(onClick = model::cancelSignIn) { Text("Abbrechen") }
+    val submit: () -> Unit = {
+        if (TwoFactorLogin.isComplete(code, recovery)) model.signIn(stage.login, stage.password, stage.enrollmentCode, stage.kind, code)
+        else model.formError(if (recovery) "Bitte den Wiederherstellungscode vollständig eingeben." else "Bitte den 6-stelligen Code eingeben.")
+    }
+    FormCard {
+        OutlinedTextField(code, { code = it }, label = { Text(if (recovery) "Wiederherstellungscode" else "6-stelliger Code") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+            keyboardOptions = KeyboardOptions(keyboardType = if (recovery) KeyboardType.Ascii else KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { submit() }))
+        StepButton(model, "Bestätigen", "Wird geprüft", submit)
+        TextButton(onClick = { recovery = !recovery; code = "" }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (recovery) "Code aus der App eingeben" else "Wiederherstellungscode verwenden")
+        }
+    }
+    TextButton(onClick = model::cancelSignIn, modifier = Modifier.fillMaxWidth()) { Text("Andere Anmeldung") }
 }
 
 @Composable
@@ -236,12 +302,15 @@ private fun ChangePasswordStep(model: AppModel) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
-    PasswordField(current, { current = it }, "Einmalpasswort")
-    PasswordField(new, { new = it }, "Neues Passwort")
-    PasswordField(repeated, { repeated = it }, "Neues Passwort wiederholen") { model.changePassword(current, new, repeated) }
-    Secondary("Mindestens 12 Zeichen. Nicht dasselbe wie das Einmalpasswort.")
-    Button(onClick = { model.changePassword(current, new, repeated) }, enabled = current.isNotBlank() && new.length >= 8, modifier = Modifier.fillMaxWidth()) {
-        Text("Passwort festlegen")
+    val submit: () -> Unit = {
+        if (current.isBlank() || new.isBlank() || repeated.isBlank()) model.formError("Bitte alle drei Felder ausfüllen.") else model.changePassword(current, new, repeated)
+    }
+    FormCard {
+        PasswordField(current, { current = it }, "Einmalpasswort")
+        PasswordField(new, { new = it }, "Neues Passwort", kind = ContentType.NewPassword)
+        PasswordField(repeated, { repeated = it }, "Neues Passwort wiederholen", kind = ContentType.NewPassword) { submit() }
+        Secondary("Mindestens 12 Zeichen. Nicht dasselbe wie das Einmalpasswort.")
+        StepButton(model, "Passwort festlegen", "Wird gespeichert", submit)
     }
 }
 
@@ -265,7 +334,7 @@ private fun ChoosePinStep(model: AppModel) {
         if (value.length == PinPolicy.LENGTH) {
             val f = first
             if (f == null) {
-                PinPolicy.violation(value)?.let { model.error(it); pin = "" } ?: run { first = value; pin = "" }
+                PinPolicy.violation(value)?.let { model.formError(it); pin = "" } ?: run { first = value; pin = "" }
             } else {
                 model.choosePin(f, value)
                 first = null

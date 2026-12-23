@@ -53,7 +53,8 @@ Bevor Sie sich anmelden, legen Sie fest, wer mit dem Gerät arbeitet:
 ![Anmelden](bilder/iphone-anmelden.jpg "Anmelden mit Anmeldename und Passwort")
 ![Zwei-Faktor-Anmeldung](bilder/iphone-anmelden-code.jpg "Zwei-Faktor-Anmeldung: Code aus der Authenticator-App")
 
-1. Geben Sie **Anmeldename oder E-Mail** und **Passwort** ein und tippen Sie auf **Anmelden**.
+1. Geben Sie **Anmeldename oder E-Mail** und **Passwort** ein und tippen Sie auf **Anmelden**. Das
+   Auge im Passwortfeld zeigt Ihre Eingabe an.
 2. Ist Ihr Konto mit der **Zwei-Faktor-Anmeldung** geschützt, fragt die App zusätzlich den **6-stelligen Code** aus Ihrer
    Authenticator-App ab. Ist das Handy mit der Authenticator-App nicht zur Hand, tippen Sie auf
    **Wiederherstellungscode verwenden** und geben einen Ihrer Wiederherstellungscodes ein (Format `xxxxx-xxxxx`, jeder
@@ -62,8 +63,8 @@ Bevor Sie sich anmelden, legen Sie fest, wer mit dem Gerät arbeitet:
    (**Passwort ändern**, mindestens 12 Zeichen). Bis dahin gibt der Server keine Daten frei.
 
 **Passwort vergessen?** Ihre Administration kann das Passwort in EstrichONE zurücksetzen; Sie erhalten dann ein
-Einmalpasswort. Klappt die Anmeldung gar nicht, schicken Sie mit **Anmeldung klappt nicht? Problem melden** eine
-Meldung an die IT, das geht auch ohne Anmeldung (Abschnitt 7.3).
+Einmalpasswort. Klappt die Anmeldung gar nicht, schicken Sie über **Hilfe bei der Anmeldung** → **Problem
+melden** eine Meldung an die IT, das geht auch ohne Anmeldung (Abschnitt 7.3).
 
 Klappt die Anmeldung nicht, nennt das Banner oben den Grund: falscher Anmeldename oder falsches Passwort, Konto
 vorübergehend gesperrt, Server nicht erreichbar (mit **Erneut versuchen**) oder ungültiges Sicherheitszertifikat des

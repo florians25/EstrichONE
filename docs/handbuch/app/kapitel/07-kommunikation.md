@@ -147,7 +147,7 @@ im Web eingerichtet hat (Apple Push, siehe Benutzerhandbuch Web).
 
 Funktioniert etwas nicht (die App, das Gerät, der Zugang), melden Sie es direkt aus der App:
 
-1. **Mehr** → **Problem melden** (oder auf der Anmeldeseite **Anmeldung klappt nicht? Problem melden**).
+1. **Mehr** → **Problem melden** (oder auf der Anmeldeseite **Hilfe bei der Anmeldung** → **Problem melden**).
 2. Beschreiben Sie unter **Was ist passiert?** das Problem, optional mit **Details**, wählen Sie **Kategorie**, falls
    angeboten eine genauere Angabe (z. B. **Drucker**), und **Priorität**. **Dringend: Arbeiten nicht möglich** hebt die
    Meldung hervor. Passen Anleitungen aus der Wissensdatenbank, zeigt Android sie schon beim Schreiben an.

@@ -31,5 +31,5 @@
 - Der QR-Code gilt nur **kurz** und nur **einmal**. Abgelaufen? Neuen Code bei der Administration holen.
 - Poolgerät übergeben: **Mehr** → **Benutzer wechseln**. Nach **5 falschen PINs** ist das Passwort nötig.
 - **Abmelden** löscht Ihre Daten auf dem Gerät, zum Unterbrechen reicht **Mehr** → **Sperren**.
-- Anmeldung klappt nicht? Auf der Anmeldeseite **Anmeldung klappt nicht? Problem melden** tippen.
+- Anmeldung klappt nicht? Auf der Anmeldeseite **Hilfe bei der Anmeldung** → **Problem melden** tippen.
 - Ohne gültiges Zertifikat des Servers lässt sich die App bewusst **nicht** einrichten.

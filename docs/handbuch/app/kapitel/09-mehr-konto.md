@@ -154,7 +154,7 @@ Daten und Einstellungen, und startet bei der Einrichtung. Auf dem Server bleibt 
 tippen Sie auf **Alles löschen und neu einrichten**.
 
 Sie brauchen das, wenn ein Gerät an eine andere Person oder einen anderen Betrieb geht oder mit einem anderen Server
-verbunden werden soll. **App zurücksetzen** steht auch auf der Anmeldeseite, bei der Benutzerauswahl und beim Warten auf
+verbunden werden soll. **App zurücksetzen** steht auch auf der Anmeldeseite unter **Hilfe bei der Anmeldung**, bei der Benutzerauswahl und beim Warten auf
 die Freigabe.
 
 > **Hinweis:** Startet die App nicht mehr richtig, öffnen Sie die **Einstellungen-App** von iOS → **EstrichONE** und

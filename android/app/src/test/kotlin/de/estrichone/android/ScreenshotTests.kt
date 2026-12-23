@@ -145,6 +145,13 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         shot("anmeldung") { Root(model) }
     }
 
+    @Test
+    fun anmeldungCode() {
+        val model = AppModel(ApplicationProvider.getApplicationContext())
+        model.showStage(Stage.TwoFactor("EstrichONE Musterbetrieb", "m.huber", "", null, de.estrichone.core.DeviceKind.Personal))
+        shot("anmeldung-code") { Root(model) }
+    }
+
     /** Anmeldefehler oben als Banner: falsches Passwort, gesperrt, Server nicht erreichbar, Zertifikat. */
     private fun signInError(name: String, error: de.estrichone.core.ApiException) {
         val model = AppModel(ApplicationProvider.getApplicationContext())

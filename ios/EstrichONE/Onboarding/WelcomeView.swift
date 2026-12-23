@@ -13,8 +13,7 @@ struct WelcomeView: View {
             Spacer(minLength: 24)
 
             VStack(alignment: .leading, spacing: Space.l) {
-                BrandMark()
-                    .frame(width: 72, height: 72)
+                BrandTile(size: 80)
                     .accessibilityHidden(true)
 
                 Text("Willkommen bei EstrichONE")
@@ -93,6 +92,19 @@ struct WelcomeView: View {
         } else {
             cameraDenied = true
         }
+    }
+}
+
+/// Bildmarke auf Navy wie das App-Symbol, für Begrüßung und Anmeldung (Android: `BrandMark`).
+struct BrandTile: View {
+    let size: CGFloat
+
+    var body: some View {
+        BrandMark(onDark: true)
+            .frame(width: size * 0.88, height: size * 0.88)
+            .frame(width: size, height: size)
+            .background(LinearGradient(colors: [Theme.navyLight, Theme.navy], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
     }
 }
 
