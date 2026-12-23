@@ -16,13 +16,17 @@ const plus = (day: string, n: number) => iso(new Date(new Date(`${day}T12:00:00Z
 /** „Weitere Aktionen“ im Kopf des Cockpits (bei schmaler Leiste im Überlauf). */
 async function moreActions(page: Page, item: string) {
   const more = page.locator('[id$="--ckMore-internalBtn"]');
+  const entry = page.getByRole('menuitem', { name: item });
+  // Lädt das Cockpit gerade nach, schließt sich das Menü wieder: Öffnen und Auswählen gemeinsam wiederholen.
   await expect(async () => {
-    if (!(await more.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click();
-    await more.click({ timeout: 3000 });
-    await expect(page.getByRole('menuitem', { name: item })).toBeVisible({ timeout: 3000 });
+    if (!(await entry.isVisible())) {
+      if (!(await more.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click({ timeout: 3000 });
+      await more.click({ timeout: 3000 });
+    }
+    await expect(entry).toBeVisible({ timeout: 3000 });
+    // Das Menü wird im Überlaufbereich laufend neu positioniert; das Klickereignis direkt am Eintrag auslösen.
+    await entry.dispatchEvent('click', undefined, { timeout: 2000 });
   }).toPass({ timeout: 30_000 });
-  // Das Menü wird im Überlaufbereich laufend neu positioniert; das Klickereignis direkt am Eintrag auslösen.
-  await page.getByRole('menuitem', { name: item }).dispatchEvent('click');
 }
 
 interface Internal { id: string; day: string; areaCode: string; standardRuleId?: string | null; people: { id: string }[] }
