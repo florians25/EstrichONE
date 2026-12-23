@@ -89,7 +89,8 @@ class KeyboardTests {
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, pixels))
                 .setVisible(WindowInsetsCompat.Type.ime(), height > 0)
                 .build()
-            view.rootView.dispatchApplyWindowInsets(insets.toWindowInsets()!!)
+            // Direkt an die Compose-Ansicht: Das Fenster der Testumgebung reicht die Tastatur nicht weiter.
+            view.dispatchApplyWindowInsets(insets.toWindowInsets()!!)
         }
         settle()
     }

@@ -374,7 +374,8 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                 // Standort: Adresse, mit Koordinaten „Auf der Karte zeigen“ („Route starten“ steht oben als Schnellaktion).
                 OnSiteBoard.InfoBlock.Address -> InfoCard {
                     BlockTitle("Standort", Icons.Outlined.Place)
-                    Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    // Straße und Ort je Zeile, damit der Ort nicht getrennt wird.
+                    Text(b.addressLine?.replace(", ", "\n") ?: "Adresse fehlt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         color = if (b.addressLine == null) tones.warning else Color.Unspecified)
                     val lat = b.latitude
                     val lon = b.longitude

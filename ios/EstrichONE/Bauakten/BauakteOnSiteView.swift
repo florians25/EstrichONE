@@ -243,7 +243,8 @@ struct BauakteOnSiteView: View {
             Card(spacing: Space.s) {
                 blockTitle("Standort", symbol: "mappin.and.ellipse")
                 VStack(alignment: .leading, spacing: Space.s) {
-                    Text(bauakte.addressLine ?? "Adresse fehlt")
+                    // Straße und Ort je Zeile, damit der Ort nicht getrennt wird.
+                    Text(bauakte.addressLine?.replacingOccurrences(of: ", ", with: "\n") ?? "Adresse fehlt")
                         .font(Typo.headline)
                         .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
