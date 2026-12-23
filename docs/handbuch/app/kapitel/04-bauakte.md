@@ -37,6 +37,10 @@ Eingaben sind dieselben wie bei **Basisdaten erfassen**: große Kacheln für Wer
 Zahlen, ein Kalender für Termine und gut lesbare Textfelder mit der Bezeichnung darüber. Auf dem iPad steht der Inhalt
 in lesbarer Breite, auf Android-Tablets stehen die Schritte links und der Schritt rechts:
 
+Die Bildschirmtastatur erscheint erst, wenn Sie ein Feld antippen. Beim Schreiben bleibt das Feld über der Tastatur
+sichtbar, die Knöpfe am unteren Rand machen solange Platz. Auf iPhone und iPad schließt **Fertig** über der Tastatur sie
+wieder, unter Android die Taste der Tastatur oder ein Tipp auf eine freie Stelle.
+
 ![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Für wen bauen wir?")
 ![Schritt 2](bilder/iphone-neu-2.jpg "Schritt 2: Wo ist die Baustelle?")
 ![Schritt 3](bilder/iphone-neu-3.jpg "Schritt 3: Was wird gebaut?")
