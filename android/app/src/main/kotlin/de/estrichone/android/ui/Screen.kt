@@ -90,10 +90,12 @@ fun ScreenScaffold(
                             titleLeading()
                             Spacer(Modifier.width(12.dp))
                         }
-                        Column {
-                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
-                                fontWeight = if (root || titleLeading != null) FontWeight.SemiBold else FontWeight.Normal)
-                            if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                        BarFontScale {
+                            Column {
+                                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = if (root || titleLeading != null) FontWeight.SemiBold else FontWeight.Normal)
+                                if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                            }
                         }
                         titleTrailing?.invoke()
                     }
@@ -110,6 +112,14 @@ fun ScreenScaffold(
         bottomBar = bottomBar,
         content = content,
     )
+}
+
+/** Schrift in Kopfzeile und Navigation: begrenzt ([max]), weil die Leisten eine feste Höhe haben (wie iOS); der Inhalt wächst voll mit. */
+@Composable
+fun BarFontScale(max: Float = 1.3f, content: @Composable () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, max)), content = content)
 }
 
 /** „Demo“ oben links mit Menü (Demo beenden, Störungen vorführen). */

@@ -284,12 +284,13 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
                         icon = {
                             val image = if (nav.tab == tab) tab.selected else tab.icon
                             if (badge > 0) {
-                                BadgedBox(badge = { CountBadge(badge) }) { Icon(image, if (tab == Tab.Chat) "$badge ungelesen" else null) }
+                                BadgedBox(badge = { BarFontScale { CountBadge(badge) } }) { Icon(image, if (tab == Tab.Chat) "$badge ungelesen" else null) }
                             } else {
                                 Icon(image, null)
                             }
                         },
-                        label = { Text(tab.label) },
+                        // Fünf Reiter nebeneinander: „Baustellen“ bleibt auch bei großer Schrift in einer Zeile.
+                        label = { BarFontScale(1.1f) { Text(tab.label, maxLines = 1, softWrap = false) } },
                     )
                 }
             },
