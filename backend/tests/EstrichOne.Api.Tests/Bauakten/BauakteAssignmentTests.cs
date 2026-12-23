@@ -61,6 +61,22 @@ public sealed class BauakteAssignmentTests(PostgresFixture postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task MineLists_OnlyResponsibleOrMember()
+    {
+        var (_, site) = await WorkerAsync();
+        using var siteClient = site;
+        var mine = await OfficeBauakteAsync("Meine Baustelle");
+        var other = await OfficeBauakteAsync("Andere Baustelle");
+        (await site.GetFromJsonAsync<MyBauaktenResponse>("/api/v1/bauakten/mine", TestJson.Options, Ct))!.Ids.ShouldBeEmpty();
+
+        (await site.PostAsync($"/api/v1/bauakten/{mine.Id}/members/me", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await site.GetFromJsonAsync<MyBauaktenResponse>("/api/v1/bauakten/mine", TestJson.Options, Ct))!.Ids.ShouldBe([mine.Id]);
+        (await site.GetFromJsonAsync<BauaktePage>("/api/v1/bauakten?mine=true", TestJson.Options, Ct))!.Items.ShouldHaveSingleItem().Id.ShouldBe(mine.Id);
+        (await site.GetFromJsonAsync<BauaktePage>("/api/v1/bauakten", TestJson.Options, Ct))!.Items.Select(i => i.Id).ShouldBe([mine.Id, other.Id], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task Worker_SeesAllBauakten_ButOnlyViewing()
     {
         var (_, site) = await WorkerAsync();

@@ -33,6 +33,9 @@ internal sealed class BauakteAccess(EstrichOneDbContext db, ICurrentUser current
     public async Task<IQueryable<Bauakte>> AssignedAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken) =>
         await CanSeeAsync(cancellationToken) ? OnlyAssigned(query) : query.Where(_ => false);
 
+    public async Task<IQueryable<Bauakte>> MineAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken) =>
+        await CanSeeAsync(cancellationToken) ? ResponsibleOrMember(query) : query.Where(_ => false);
+
     public async Task<IQueryable<Bauakte>> SyncScopeAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken)
     {
         var granted = await permissions.GetAsync(cancellationToken);
@@ -85,13 +88,19 @@ internal sealed class BauakteAccess(EstrichOneDbContext db, ICurrentUser current
         var extra = visibilitySources.Select(source => source.AdditionalVisibleIds(userId)).ToList();
         if (extra.Count == 0)
         {
-            return query.Where(bauakte => bauakte.ResponsibleUserId == userId
-                || db.Set<BauakteMember>().Any(member => member.BauakteId == bauakte.Id && member.UserId == userId));
+            return ResponsibleOrMember(query);
         }
 
         var additional = extra.Aggregate((left, right) => left.Union(right));
         return query.Where(bauakte => bauakte.ResponsibleUserId == userId
             || db.Set<BauakteMember>().Any(member => member.BauakteId == bauakte.Id && member.UserId == userId)
             || additional.Contains(bauakte.Id));
+    }
+
+    private IQueryable<Bauakte> ResponsibleOrMember(IQueryable<Bauakte> query)
+    {
+        var userId = currentUser.UserId;
+        return query.Where(bauakte => bauakte.ResponsibleUserId == userId
+            || db.Set<BauakteMember>().Any(member => member.BauakteId == bauakte.Id && member.UserId == userId));
     }
 }

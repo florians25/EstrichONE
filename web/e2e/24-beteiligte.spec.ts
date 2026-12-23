@@ -24,10 +24,10 @@ test('Nicht zugeteilte Bauakte: alle sehen sie, nur ansehen; eintragen schaltet 
   await page.getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(pageTitle(page)).toContainText(worker.name);
 
-  // Liste: auch nicht zugeteilte Bauakten; „Meine (zugeteilt)“ blendet sie aus.
+  // Liste: auch nicht zugeteilte Bauakten; „Meine Baustellen“ blendet sie aus.
   await page.goto('/bauakten');
   await expect(page.getByRole('link', { name: title })).toBeVisible();
-  await page.getByRole('option', { name: 'Meine (zugeteilt)' }).click();
+  await page.getByRole('option', { name: 'Meine Baustellen' }).click();
   await expect(page).toHaveURL(/meine=1/);
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
   await page.getByRole('option', { name: 'Alle Bauakten' }).click();

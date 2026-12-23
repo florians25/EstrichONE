@@ -66,7 +66,22 @@ extension AuthorizedClient {
         return (data["ids"]?.array ?? []).compactMap { $0.string.flatMap(UUID.init(uuidString:)) }
     }
 
-    /// Alle Bauakten online (auch nicht zugeteilte), neueste Änderung zuerst. `assigned`: nur zugeteilte.
+    /// Alle sichtbaren Bauakten ohne Suche, seitenweise geladen (höchstens 2.000).
+    public func allOnlineBauakten(includeOld: Bool) async throws(APIError) -> [RemoteBauakte] {
+        var items: [RemoteBauakte] = []
+        var cursor: String?
+        for _ in 0..<20 {
+            var query = [URLQueryItem(name: "limit", value: "100"), URLQueryItem(name: "status", value: includeOld ? "all" : "active")]
+            if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+            let page: JSONValue = try await get("bauakten", query: query)
+            items += (page["items"]?.array ?? []).compactMap(RemoteBauakte.init(remote:))
+            cursor = page["nextCursor"]?.string
+            if cursor == nil { break }
+        }
+        return items
+    }
+
+    /// Suche über alle sichtbaren Bauakten (auch nicht zugeteilte), neueste Änderung zuerst.
     public func onlineBauakten(search: String?, includeOld: Bool = false, limit: Int = 50) async throws(APIError) -> [RemoteBauakte] {
         var query = [URLQueryItem(name: "limit", value: String(limit)), URLQueryItem(name: "status", value: includeOld ? "all" : "active")]
         if let search = search?.trimmingCharacters(in: .whitespaces), !search.isEmpty {

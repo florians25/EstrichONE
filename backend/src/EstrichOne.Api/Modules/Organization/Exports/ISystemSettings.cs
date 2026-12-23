@@ -102,6 +102,9 @@ public sealed partial record MapSettings
     /// </summary>
     public string GeocoderUrl { get; init; } = DefaultGeocoderUrl;
 
+    /// <summary>Wetter von heute auf der Startseite der Apps (Deutscher Wetterdienst über Bright Sky, nur gerundete Koordinaten).</summary>
+    public bool WeatherEnabled { get; init; } = true;
+
     /// <summary>Suche auf diese Länder begrenzen (ISO-Kürzel, kommagetrennt); leer: weltweit.</summary>
     public string? GeocoderCountries { get; init; } = DefaultGeocoderCountries;
 

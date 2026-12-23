@@ -24,6 +24,9 @@ public sealed record BauakteMapPoint(
     Guid Id, string? Number, string Title, BauakteStatus Status, string? Street, string? City, double Latitude, double Longitude,
     Guid? ResponsibleUserId, BauaktePhase Phase = BauaktePhase.Ordered);
 
+/// <summary>„Meine Baustellen“ für die Apps: IDs der Bauakten, für die man zuständig oder als Beteiligter eingetragen ist.</summary>
+public sealed record MyBauaktenResponse(IReadOnlyList<Guid> Ids);
+
 public sealed record BauaktePage(IReadOnlyList<BauakteListItem> Items, string? NextCursor);
 
 public sealed record BauakteDetail(
@@ -99,7 +102,11 @@ internal static class BauakteEndpoints
         var group = api.MapGroup("/bauakten").WithTags("Bauakten");
 
         group.MapGet("/", ListAsync).WithName("ListBauakten")
-            .WithSummary("Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), phase (eine oder mehrere, kommagetrennt), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile")
+            .WithSummary("Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), phase (eine oder mehrere, kommagetrennt), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), mine (nur zuständig oder Beteiligter), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile")
+            .RequirePermission(Permissions.BauaktenRead);
+
+        group.MapGet("/mine", MineAsync).WithName("ListMyBauakten")
+            .WithSummary("„Meine Baustellen“: IDs der Bauakten, für die man zuständig oder als Beteiligter eingetragen ist")
             .RequirePermission(Permissions.BauaktenRead);
 
         group.MapGet("/map", MapPointsAsync).WithName("ListBauakteMapPoints")
@@ -157,17 +164,27 @@ internal static class BauakteEndpoints
             .RequirePermission(Permissions.BauaktenDelete);
     }
 
+    private static async Task<Ok<MyBauaktenResponse>> MineAsync(EstrichOneDbContext db, IBauakteAccess access, CancellationToken cancellationToken) =>
+        TypedResults.Ok(new MyBauaktenResponse(await (await access.MineAsync(db.Set<Bauakte>().AsNoTracking(), cancellationToken))
+            .Select(b => b.Id).ToListAsync(cancellationToken)));
+
     private static async Task<Results<Ok<BauaktePage>, ProblemHttpResult>> ListAsync(
         EstrichOneDbContext db, IBauakteAccess access, CancellationToken cancellationToken,
         [FromQuery] string? search = null, [FromQuery] string? status = null,
         [FromQuery] string? cursor = null, [FromQuery] int? limit = null,
         [FromQuery] Guid? responsibleUserId = null, [FromQuery] Guid? customerId = null, [FromQuery] string? postalCode = null,
-        [FromQuery] bool? assigned = null, [FromQuery] bool? review = null, [FromQuery] string? phase = null)
+        [FromQuery] bool? assigned = null, [FromQuery] bool? review = null, [FromQuery] string? phase = null,
+        [FromQuery] bool? mine = null)
     {
         var pageSize = Math.Clamp(limit ?? DefaultPageSize, 1, MaxPageSize);
         var query = assigned == true
             ? await access.AssignedAsync(db.Set<Bauakte>().AsNoTracking(), cancellationToken)
             : await access.VisibleAsync(db.Set<Bauakte>().AsNoTracking(), cancellationToken);
+
+        if (mine == true)
+        {
+            query = await access.MineAsync(query, cancellationToken);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {

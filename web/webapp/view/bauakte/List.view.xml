@@ -30,13 +30,13 @@
 							<Label text="{i18n>bauakten.customer}" labelFor="listCustomerHost"/>
 							<HBox id="listCustomerHost" width="16rem"/>
 						</VBox>
-						<!-- Ohne „Alle Bauakten sehen“ (Bauarbeiter) zeigt die Liste ohnehin nur zugeteilte Bauakten. -->
-						<VBox class="sapUiSmallMarginEnd" visible="{= ${session>/permissions/bauakten.read_unassigned} === true }">
+						<!-- Meine: zuständig oder als Beteiligter eingetragen. Alle: alles, was man sehen darf. -->
+						<VBox class="sapUiSmallMarginEnd">
 							<Label text="{i18n>bauakten.scope}" labelFor="listScope"/>
 							<SegmentedButton id="listScope" selectedKey="{view>/scope}" selectionChange=".onScope">
 								<items>
+									<SegmentedButtonItem key="mine" text="{i18n>bauakten.scopeMine}"/>
 									<SegmentedButtonItem key="all" text="{i18n>bauakten.scopeAll}"/>
-									<SegmentedButtonItem key="mine" text="{i18n>bauakten.scopeMine}" icon="sap-icon://employee"/>
 								</items>
 							</SegmentedButton>
 						</VBox>

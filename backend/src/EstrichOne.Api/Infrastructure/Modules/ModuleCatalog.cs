@@ -31,6 +31,7 @@ using EstrichOne.Api.Modules.Subcontractors;
 using EstrichOne.Api.Modules.Sync;
 using EstrichOne.Api.Modules.Teams;
 using EstrichOne.Api.Modules.Timesheets;
+using EstrichOne.Api.Modules.Weather;
 using EstrichOne.Api.Modules.Work;
 
 namespace EstrichOne.Api.Infrastructure.Modules;
@@ -73,6 +74,7 @@ public static class ModuleCatalog
         new BackupModule(),
         new MailModule(),
         new ArchiveModule(),
+        new WeatherModule(),
     ];
 
     public static IServiceCollection AddModules(this IServiceCollection services, IConfiguration configuration)

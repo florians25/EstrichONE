@@ -24,6 +24,9 @@ public interface IBauakteAccess
     /// <summary>Nur Bauakten, denen der Benutzer zugeteilt ist (zuständig, Beteiligter oder eingeplant).</summary>
     Task<IQueryable<Bauakte>> AssignedAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken);
 
+    /// <summary>„Meine Baustellen“: sichtbare Bauakten, für die der Benutzer zuständig oder als Beteiligter eingetragen ist (ohne nur eingeplante).</summary>
+    Task<IQueryable<Bauakte>> MineAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken);
+
     /// <summary>Bauakten, die in die Apps synchronisiert werden: zugeteilte, mit <c>bauakten.read_all</c> alle.</summary>
     Task<IQueryable<Bauakte>> SyncScopeAsync(IQueryable<Bauakte> query, CancellationToken cancellationToken);
 

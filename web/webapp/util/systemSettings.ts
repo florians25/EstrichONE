@@ -11,6 +11,8 @@ export interface SystemSettings {
 		tileUrl: string; attribution: string; maxZoom: number;
 		/** Standort aus der Baustellenadresse (Nominatim-kompatibler Dienst); ältere Server liefern die Felder nicht. */
 		geocodingEnabled?: boolean; geocoderUrl?: string; geocoderCountries?: string | null;
+		/** Wetter auf der Startseite der Apps; ältere Server liefern das Feld nicht. */
+		weatherEnabled?: boolean;
 	};
 	numbering: { bauaktePattern: string; customerPattern: string };
 	bauakte: {

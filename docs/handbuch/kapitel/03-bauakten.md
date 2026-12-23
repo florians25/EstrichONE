@@ -141,7 +141,7 @@ lässt sie sich weder eingeben noch ändern.
 **Auftragsbearbeitung** → **Bauakten** zeigt alle laufenden Bauakten. Die Reiter filtern nach Status: **Laufend** (alle
 offenen Bauakten), je ein Reiter für jeden Status von **Anfrage** bis **Pausiert** und **Altakten**. Darüber suchen Sie nach Nummer,
 Bauvorhaben und Adresse und filtern nach **Zuständig** und **Kunde**. **Anzeigen** schaltet zwischen **Alle Bauakten**
-und **Meine (zugeteilt)** um. **Filter zurücksetzen** hebt alle Filter auf.
+und **Meine Baustellen** (zuständig oder als Beteiligter eingetragen) um. **Filter zurücksetzen** hebt alle Filter auf.
 
 Alle, die Bauakten sehen dürfen, sehen **alle** Bauakten des Betriebs. Bearbeiten darf man eine Bauakte aber nur, wenn
 man ihr **zugeteilt** ist: als zuständige Person, als eingetragener Beteiligter oder über einen Einsatz bzw. die

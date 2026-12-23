@@ -1309,6 +1309,48 @@
         ]
       }
     },
+    "/api/v1/weather/today": {
+      "get": {
+        "tags": [
+          "Wetter"
+        ],
+        "summary": "Wetter von heute an der Baustelle (bauakteId) bzw. am Lager; 204, wenn ausgeschaltet, ohne Standort oder nicht verfügbar",
+        "operationId": "GetWeatherToday",
+        "parameters": [
+          {
+            "name": "bauakteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherToday"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -5794,7 +5836,7 @@
         "tags": [
           "Bauakten"
         ],
-        "summary": "Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), phase (eine oder mehrere, kommagetrennt), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile",
+        "summary": "Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), phase (eine oder mehrere, kommagetrennt), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), mine (nur zuständig oder Beteiligter), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile",
         "operationId": "ListBauakten",
         "parameters": [
           {
@@ -5868,6 +5910,13 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -5945,6 +5994,35 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/mine": {
+      "get": {
+        "tags": [
+          "Bauakten"
+        ],
+        "summary": "„Meine Baustellen“: IDs der Bauakten, für die man zuständig oder als Beteiligter eingetragen ist",
+        "operationId": "ListMyBauakten",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBauaktenResponse"
                 }
               }
             }
@@ -62196,6 +62274,9 @@
           "geocoderUrl": {
             "type": "string"
           },
+          "weatherEnabled": {
+            "type": "boolean"
+          },
           "geocoderCountries": {
             "type": [
               "null",
@@ -63901,6 +63982,21 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "MyBauaktenResponse": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -82842,6 +82938,61 @@
           }
         }
       },
+      "WeatherToday": {
+        "required": [
+          "condition",
+          "text",
+          "temperature",
+          "low",
+          "high",
+          "rainChance",
+          "place",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "condition": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "temperature": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "low": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "high": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "rainChance": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
       "WebLoginRequest": {
         "required": [
           "login",
@@ -83084,6 +83235,9 @@
     },
     {
       "name": "Überwachung"
+    },
+    {
+      "name": "Wetter"
     },
     {
       "name": "Anmeldung"

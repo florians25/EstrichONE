@@ -20,6 +20,9 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
     /// <summary>Standortermittlung ohne Netz (statt Nominatim).</summary>
     public FakeGeocoder Geocoder { get; } = new();
 
+    /// <summary>Wetter ohne Netz (statt Bright Sky).</summary>
+    public FakeWeather Weather { get; } = new();
+
     /// <summary>Eigene Dateiablage je Testinstanz.</summary>
     public string FilesRoot { get; } = Path.Combine(Path.GetTempPath(), "estrichone-tests", Guid.NewGuid().ToString("N"));
 
@@ -54,6 +57,7 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
             services.Replace(ServiceDescriptor.Singleton<EstrichOne.Api.Modules.Bauakten.IGeocoder>(Geocoder));
+            services.Replace(ServiceDescriptor.Singleton<EstrichOne.Api.Modules.Weather.IWeatherProvider>(Weather));
             RemoveAuthorizationPolicyCache(services);
             services.AddScoped<IDataInitializer, TestRoleSeed>();
             configureServices?.Invoke(services);

@@ -397,6 +397,13 @@ Ermittlung ausgeschaltet, bleiben vorhandene Standorte erhalten und neue setzen 
 zusätzlich die Servereinstellungen `EstrichOne:Geocoding:MinIntervalMs` (Mindestabstand der Anfragen in Millisekunden,
 ab Werk 1100; nur für eigene Dienste verringern) und `EstrichOne:Geocoding:BatchSize` (Bauakten je Durchlauf, ab Werk 25).
 
+**Wetter in den Apps.** Die Startseite der Apps zeigt klein das Wetter von heute an der Baustelle des laufenden bzw.
+nächsten Einsatzes, sonst am Lager (dafür muss dort der **Standort** gesetzt sein). Die Daten stammen vom Deutschen
+Wetterdienst und werden über den freien Dienst Bright Sky (`https://api.brightsky.dev`) abgerufen. Der Abruf läuft über
+Ihren Server und enthält nur auf etwa einen Kilometer gerundete Koordinaten, keine Namen oder Adressen. Unter
+**Darstellung und Karte** schalten Sie das Wetter ab. Der Server braucht dafür ausgehend HTTPS zu diesem Dienst;
+`EstrichOne:Weather:ServiceUrl` trägt einen eigenen Bright-Sky-Server ein.
+
 **Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Protokolle, Stundenzettel, Listen, Bestellung und Schreiben) zeigen
 kein Firmenlogo: im Kopf von Seite 1 steht der Firmenname fett mit Anschrift und Telefon, ohne E-Mail-Adresse und Website.
 Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Kopf, Fußzeile und Tabellen folgen dem

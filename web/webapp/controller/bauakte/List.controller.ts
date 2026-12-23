@@ -126,7 +126,7 @@ export default class List extends BaseController {
 			const page = await get<BauaktePage>("bauakten", {
 				limit: 50, status: scope, phase: scope === "all" ? key : undefined, search: m.getProperty("/search") || undefined,
 				cursor: more ? m.getProperty("/cursor") : undefined, responsibleUserId: m.getProperty("/responsible") || undefined,
-				customerId: m.getProperty("/customer") || undefined, assigned: m.getProperty("/scope") === "mine" ? true : undefined,
+				customerId: m.getProperty("/customer") || undefined, mine: m.getProperty("/scope") === "mine" ? true : undefined,
 			});
 			const items = more ? [...m.getProperty("/items"), ...page.items] : page.items;
 			m.setProperty("/items", items);
@@ -155,7 +155,7 @@ export default class List extends BaseController {
 		this.applyFilters();
 	}
 
-	/** Alle Bauakten oder nur die, denen man zugeteilt ist (zuständig, Beteiligter, eingeplant). */
+	/** Meine Baustellen (zuständig oder als Beteiligter eingetragen) oder alle. */
 	onScope(): void {
 		this.applyFilters();
 	}

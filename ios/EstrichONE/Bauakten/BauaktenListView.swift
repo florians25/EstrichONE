@@ -516,7 +516,8 @@ struct BauaktenListView: View {
         if owner == .all || !search.isEmpty, let client = model.active?.client {
             let local = Set(all.map(\.id))
             let includeOld = scope == .archive || scope == .all || phaseFilter?.isClosed == true
-            let found = (try? await client.onlineBauakten(search: search, includeOld: includeOld, limit: 200)) ?? []
+            let found = (try? await search.isEmpty ? client.allOnlineBauakten(includeOld: includeOld)
+                : client.onlineBauakten(search: search, includeOld: includeOld)) ?? []
             others = found.filter { !local.contains($0.id) }
         } else {
             others = []

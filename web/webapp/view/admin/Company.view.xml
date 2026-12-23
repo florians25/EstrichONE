@@ -340,6 +340,10 @@
 							<Input id="setGeocoderCountries" value="{view>/s/map/geocoderCountries}" placeholder="de,at,ch" maxLength="60" width="12rem"
 								enabled="{view>/s/map/geocodingEnabled}"/>
 							<Label text=""/><Text text="Der Server ermittelt den Kartenstandort neuer und geänderter Baustellenadressen im Hintergrund, höchstens eine Anfrage je Sekunde, und merkt sich die Ergebnisse. Von Hand gesetzte Standorte bleiben unverändert. Die Adresse wird dazu an den eingetragenen Dienst übermittelt; der öffentliche Dienst von OpenStreetMap ist für geringe Nutzung gedacht. Ein eigener Nominatim-Server kann eingetragen werden. Länder als Kürzel, kommagetrennt; leer bedeutet weltweit." class="eoMuted"/>
+							<core:Title text="Wetter"/>
+							<Label text="Wetter in den Apps anzeigen" labelFor="setWeather"/>
+							<Switch id="setWeather" state="{view>/s/map/weatherEnabled}" customTextOn=" " customTextOff=" "/>
+							<Label text=""/><Text text="Die Startseite der Apps zeigt klein das Wetter von heute an der Baustelle bzw. am Lager. Die Daten stammen vom Deutschen Wetterdienst (Abruf über Bright Sky). Der Server übermittelt nur gerundete Koordinaten, keine Namen oder Adressen." class="eoMuted"/>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="pdf" text="PDF-Layout">
