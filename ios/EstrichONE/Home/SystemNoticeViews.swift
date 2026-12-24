@@ -430,7 +430,7 @@ struct TodayNoticesRow: View {
                     TodayStatusRow(tone: summary.tone, symbol: summary.symbol, title: summary.title, subtitle: summary.subtitle, count: summary.count)
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(summary.hasCritical ? Theme.dangerSoft : Theme.surface)
+                .singleCardRow(summary.hasCritical ? Theme.dangerSoft : Theme.surface)
                 .accessibilityHint("Zeigt alle Mitteilungen")
                 .accessibilityIdentifier("systemNotices")
                 .swipeActions(edge: .trailing) {

@@ -507,6 +507,7 @@ struct HomeView: View {
                                    subtitle: "\(message) Erfasstes bleibt auf dem Gerät.")
                 }
                 .buttonStyle(.plain)
+                .singleCardRow()
                 .accessibilityIdentifier("maintenanceRow")
             } else if sync.summary?.hasProblems == true {
                 Button { show(.sync) } label: {
@@ -514,13 +515,14 @@ struct HomeView: View {
                                    subtitle: "Einige Änderungen wurden nicht übernommen.")
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(Theme.dangerSoft)
+                .singleCardRow(Theme.dangerSoft)
                 .accessibilityIdentifier("syncProblemRow")
             }
             TodayNoticesRow(sync: sync)
         }
         if let notice = model.active?.sync?.teams?.rolloutNotice, !notice.isEmpty {
             TeamsRolloutNotice(text: notice)
+                .singleCardRow()
         }
     }
 

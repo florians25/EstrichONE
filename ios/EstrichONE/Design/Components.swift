@@ -417,6 +417,13 @@ extension View {
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: bottom, trailing: 0))
     }
+
+    /// Einzelne Zeile als eigene Karte, wenn darüber oder darunter frei stehende Flächen liegen: Die Liste rundet nur die erste
+    /// und letzte Zeile eines Abschnitts, dazwischen blieben die Ecken sonst eckig.
+    func singleCardRow(_ color: Color = Theme.surface) -> some View {
+        listRowBackground(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(color).padding(.vertical, Space.xs))
+            .listRowSeparator(.hidden)
+    }
 }
 
 
