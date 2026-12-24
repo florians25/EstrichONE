@@ -253,9 +253,7 @@ struct DispatchView: View {
             Section {
                 ForEach(lines.indices, id: \.self) { index in lines[index] }
             }
-            .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .freeCardRow()
         }
     }
 

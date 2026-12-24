@@ -868,9 +868,7 @@ struct BauakteDetailView: View {
                             .accessibilityIdentifier("initialInspectionHint")
                     }
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
-                .listRowSeparator(.hidden)
+                .freeCardRow()
             }
         }
     }
@@ -1753,8 +1751,7 @@ struct MissingBauakteView: View {
             }
             Section {
                 Callout(tone: .info, title: "Nur ansehen", message: message ?? BauakteViewOnly.banner, symbol: "eye")
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
+                    .freeCardRow()
                     .accessibilityIdentifier("viewOnlyBanner")
                 if bauakte.status != .cancelled {
                     Button {

@@ -334,9 +334,7 @@ struct HomeView: View {
         let tiles = startTiles
         if !tiles.isEmpty {
             StartTilesGrid(tiles: tiles, wide: UIDevice.current.userInterfaceIdiom == .phone) { openTile($0) }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.m, trailing: 0))
+                .freeCardRow(bottom: Space.m)
         }
     }
 
@@ -475,13 +473,11 @@ struct HomeView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, Space.m)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.xs, trailing: 0))
+        .freeCardRow()
         .accessibilityIdentifier("homeSearch")
     }
 
@@ -502,8 +498,7 @@ struct HomeView: View {
     private var statusRows: some View {
         if model.updates.showsBanner {
             AppUpdateNotice(center: model.updates)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
+                .freeCardRow()
         }
         if let sync = model.active?.sync {
             if let message = sync.maintenanceMessage {

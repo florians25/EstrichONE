@@ -100,7 +100,7 @@ struct ChatInfoView: View {
                 .listRowBackground(Color.clear)
             }
             if let failure {
-                NoticeLine(tone: .danger, text: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                NoticeLine(tone: .danger, text: failure).freeCardRow()
             }
             if let bauakteId = detail?.bauakteId {
                 Section {
@@ -338,7 +338,7 @@ struct ChatGroupEditor: View {
     var body: some View {
         Form {
             if let failure {
-                NoticeLine(tone: .danger, text: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                NoticeLine(tone: .danger, text: failure).freeCardRow()
             }
             if isCreate {
                 Section {

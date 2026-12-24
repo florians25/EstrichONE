@@ -86,7 +86,7 @@ struct ChatForwardSheet: View {
                     Text(message.summary).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(3)
                 } header: { Text("Nachricht") }
                 if let failure {
-                    NoticeLine(tone: .danger, text: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    NoticeLine(tone: .danger, text: failure).freeCardRow()
                 }
                 Section("An") {
                     ForEach(conversations.filter { $0.id != excluding && $0.canWrite }) { conversation in

@@ -139,8 +139,7 @@ struct ChatListView: View {
             if let failure {
                 Section {
                     NoticeLine(tone: .neutral, text: failure, symbol: "wifi.slash")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .freeCardRow()
                 }
             }
             if !search.isEmpty {
@@ -620,8 +619,7 @@ private struct NewChatSheet: View {
             List {
                 if let failure {
                     NoticeLine(tone: .danger, text: failure)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .freeCardRow()
                 }
                 if canCreateGroups, search.isEmpty {
                     Section {

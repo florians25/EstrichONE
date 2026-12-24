@@ -99,7 +99,7 @@ private struct StartTileLabel: View {
 /// Kachel als Fläche auf dem Hintergrund der Liste, beim Drücken leicht dunkler und kleiner.
 private struct StartTileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.l, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
         configuration.label
             .background(configuration.isPressed ? Theme.fillStrong : Theme.surface, in: shape)
             .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1))

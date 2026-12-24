@@ -400,14 +400,25 @@ struct MetricTile: View {
                 .multilineTextAlignment(.leading)
         }
         .padding(Space.m + 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(radius: Radius.l)
-        .contentShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card(radius: Radius.xl)
+        .contentShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: Hinweise und Leerzustände
+
+extension View {
+    /// Frei stehende Fläche (Hinweis, Kachel, Suchfeld) als Zeile einer gruppierten Liste. Die Liste schneidet die Ecken ihrer
+    /// Abschnitte rund zu; mit `Radius.xl` und diesem Abstand liegt die eigene Rundung vollständig innerhalb.
+    func freeCardRow(bottom: CGFloat = Space.xs) -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: bottom, trailing: 0))
+    }
+}
+
 
 /// Hinweis mit Symbol, Titel und Text; Ton bestimmt die (gedämpfte) Farbe.
 struct Callout: View {
@@ -479,7 +490,7 @@ struct Callout: View {
         }
         .padding(Space.m + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tone.background, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+        .background(tone.background, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -593,7 +604,7 @@ struct NoticeLine: View {
         .padding(.trailing, actionTitle == nil ? Space.m : Space.s)
         .padding(.vertical, actionTitle == nil || typeSize.isAccessibilitySize ? Space.s + 2 : Space.xxs)
         .frame(minHeight: Size.minTap)
-        .background(tone.background, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .background(tone.background, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

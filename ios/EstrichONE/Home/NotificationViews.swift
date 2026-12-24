@@ -37,9 +37,7 @@ struct NotificationInboxView: View {
         List {
             if showsPushStatus {
                 Section { pushStatus }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .freeCardRow()
             }
             if loaded, !items.isEmpty {
                 Section { filterBar }

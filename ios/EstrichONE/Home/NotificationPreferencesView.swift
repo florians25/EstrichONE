@@ -15,8 +15,7 @@ struct NotificationPreferencesView: View {
             if let failure {
                 Section {
                     NoticeLine(tone: .neutral, text: failure, symbol: "exclamationmark.circle")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .freeCardRow()
                 }
             }
             ForEach(groups, id: \.self) { group in

@@ -575,7 +575,7 @@ struct CustomerCardView: View {
             header(contact)
         }
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.s, trailing: 0))
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.m, trailing: 0))
         if !contact.phones.isEmpty {
             Section("Telefon") {
                 ForEach(contact.phones) { phone in

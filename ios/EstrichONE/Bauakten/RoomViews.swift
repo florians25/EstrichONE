@@ -237,5 +237,7 @@ struct RoomTotalsView: View {
             MetricTile(value: totals.heatedArea.formatted(.number.precision(.fractionLength(0...1))), label: "m² mit Heizung", symbol: "flame")
             MetricTile(value: "\(totals.laid + totals.ready)/\(totals.count)", label: "Räume eingebracht", symbol: "square.stack.3d.up")
         }
+        // Alle drei Kacheln gleich hoch, auch wenn eine Zahl kleiner gesetzt wird.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

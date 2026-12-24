@@ -437,8 +437,7 @@ struct BauakteAreaView: View {
         } else {
             Section {
                 RoomTotalsView(rooms: content.rooms)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    .freeCardRow()
             } footer: {
                 if let planned = bauakte.project.totalArea {
                     Text(Self.areaComparison(planned: planned, measured: RoomTotals(content.rooms).area))
