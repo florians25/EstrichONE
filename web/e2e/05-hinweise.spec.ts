@@ -107,3 +107,33 @@ test('Laufende Wartung: Benutzer sehen die Wartungsseite, Administratoren arbeit
   await page.reload();
   await expect(page.locator('.eoMain .eoNoticeStack .eoNoticeKind-maintenanceRunning')).toHaveCount(0);
 });
+
+test('Wartung planen: „Apps sperren“ ist eingeschaltet und lässt sich je Wartung ausschalten', async ({ page }) => {
+  await page.goto('/anmelden');
+  await setNotices(page, { announcements: [], maintenance: null });
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/system/hinweise');
+  const lockApps = () => page.evaluate(async () => (await (await fetch('/api/v1/system/notices')).json()).maintenance?.lockApps as boolean | undefined);
+  for (const locks of [true, false]) {
+    await page.getByRole('button', { name: 'Wartung planen …' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Wartung planen' });
+    const box = dialog.getByRole('checkbox', { name: /Apps auf iPhone, iPad und Android/ });
+    await expect(box).toBeChecked();
+    if (locks) {
+      const day = new Date(Date.now() + 86_400_000);
+      await dialog.getByLabel('Beginn (Tag)').fill(day.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }));
+      await dialog.getByLabel('Beginn (Uhrzeit)').fill('18:00');
+    } else {
+      await box.click();
+      await expect(box).not.toBeChecked();
+    }
+    if (process.env['SCREENSHOT_DIR']) await page.screenshot({ path: `${process.env['SCREENSHOT_DIR']}/wartung-planen-${locks}.png` });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(lockApps).toBe(locks);
+  }
+  await expect(page.getByText(/Apps arbeiten auf dem Gerät weiter/)).toBeVisible();
+  await page.getByRole('button', { name: 'Planung verwerfen' }).click();
+  await page.getByRole('button', { name: 'Beenden', exact: true }).click();
+  await expect.poll(lockApps).toBeUndefined();
+});
