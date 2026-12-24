@@ -245,9 +245,9 @@ object NoticePresentation {
         return cards to open.filter { it !in cards }
     }
 
-    /** Leiste auf allen anderen Seiten: Störungen, Wartung in Kürze und ab 24 Stunden vor dem Beginn auch die geplante. */
+    /** Leiste auf allen anderen Seiten: Störungen, laufende Wartung (ohne Sperre), Wartung in Kürze und ab 24 Stunden vor dem Beginn auch die geplante. */
     fun showsInStrip(item: NoticeItem, now: Instant): Boolean = when (item.kind) {
-        NoticeItem.Kind.Critical, NoticeItem.Kind.MaintenanceSoon -> true
+        NoticeItem.Kind.Critical, NoticeItem.Kind.MaintenanceSoon, NoticeItem.Kind.MaintenanceRunning -> true
         NoticeItem.Kind.Maintenance -> item.start?.let { Duration.between(now, it).seconds <= 86_400 } ?: false
         else -> false
     }

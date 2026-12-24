@@ -88,6 +88,8 @@ struct UpdateMaintenanceScreen: View {
                 Text(screen.text)
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
+                    // Volle Breite auch beim Platzieren, sonst bricht der Text anders um als gemessen und wird gekürzt.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, Space.xs)
                 Text(sync.updateOffline
                      ? "Der Server wird gerade getauscht. Die App wartet automatisch."

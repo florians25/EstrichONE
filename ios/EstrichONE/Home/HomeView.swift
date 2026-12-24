@@ -502,7 +502,8 @@ struct HomeView: View {
                 .freeCardRow()
         }
         if let sync = model.active?.sync {
-            if let message = sync.maintenanceMessage {
+            // Mit den Einzelheiten vom Server steht die laufende Wartung schon als Karte ganz oben.
+            if let message = sync.maintenanceMessage, sync.notices?.maintenance?.active != true {
                 Button { show(.sync) } label: {
                     TodayStatusRow(tone: .warning, symbol: "wrench.and.screwdriver.fill", title: "Wartung des Servers",
                                    subtitle: "\(message) Erfasstes bleibt auf dem Gerät.")

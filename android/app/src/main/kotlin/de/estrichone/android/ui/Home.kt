@@ -669,13 +669,11 @@ class NoticeState(private val userId: String, private val prefs: de.estrichone.a
         prefs.setDismissedNotices(userId, dismissed)
     }
 
-    /** Offene Hinweise; eine laufende Wartung meldet schon der Abgleich („Wartung: …“), dann hier nicht doppelt. */
+    /** Offene Hinweise ohne die ausgeblendeten. */
     @Composable
     fun open(session: Session): List<NoticeItem> {
         val notices by session.notices.collectAsState()
-        val status by session.status.collectAsState()
         return NoticePresentation.selection(NoticePresentation.items(notices, now), dismissed, expanded = true).first
-            .filter { it.kind != NoticeItem.Kind.MaintenanceRunning || status.maintenanceMessage == null }
     }
 }
 

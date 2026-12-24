@@ -281,8 +281,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }) { emptyList() }
 
     /** Wartung: gesperrt bzw. mit ausgeschaltetem „Apps sperren“ weiter nutzbar (Hinweis auf „Heute“). */
-    private fun maintenanceScene(name: String, locks: Boolean) =
-        scene(name, Tab.Today, { model ->
+    private fun maintenanceScene(name: String, locks: Boolean, tab: Tab = Tab.Today) =
+        scene(name, tab, { model ->
             val session = model.session.value!!
             session.demo!!.maintenanceLocksApps = locks
             session.demo.maintenance = true
@@ -294,6 +294,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun wartungOffen() = maintenanceScene("wartung-offen", false)
+
+    @Test
+    fun wartungOffenBaustellen() = maintenanceScene("wartung-offen-baustellen", false, Tab.Bauakten)
 
     @Test
     fun updateAnkuendigung() = updateScene("update-1-ankuendigung", "announce", 47)

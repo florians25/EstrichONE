@@ -262,12 +262,12 @@ extension NoticePresentation {
         return (cards, open.filter { !ids.contains($0.id) })
     }
 
-    /// Leiste auf allen anderen Seiten: Störungen, Wartung in Kürze und ab 24 Stunden vor dem Beginn auch die geplante.
+    /// Leiste auf allen anderen Seiten: Störungen, laufende Wartung (ohne Sperre), Wartung in Kürze und ab 24 Stunden vor dem Beginn auch die geplante.
     public static func showsInStrip(_ item: NoticeItem, now: Date) -> Bool {
         switch item.kind {
-        case .critical, .maintenanceSoon: true
+        case .critical, .maintenanceSoon, .maintenanceRunning: true
         case .maintenance: item.start.map { $0.timeIntervalSince(now) <= 86_400 } ?? false
-        case .maintenanceRunning, .warning, .info: false
+        case .warning, .info: false
         }
     }
 

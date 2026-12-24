@@ -540,7 +540,10 @@ fun Banner(text: String, icon: ImageVector, color: Color, background: Color, mod
 @Composable
 fun OfflineBanner(session: Session) {
     val status = session.status.collectAsState().value
+    val notices = session.notices.collectAsState().value
     status.maintenanceMessage?.let {
+        // Mit den Einzelheiten vom Server steht die Wartung schon als Karte auf „Heute“ bzw. als Leiste oben.
+        if (notices?.maintenance?.active == true) return
         Banner("Wartung: $it Erfasstes bleibt auf dem Gerät.", Icons.Filled.ErrorOutline, tones.warning, tones.warningSoft, Modifier.padding(bottom = Space.s))
         return
     }

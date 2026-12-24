@@ -85,10 +85,12 @@ bleiben verschlüsselt auf dem Gerät und werden danach übertragen. **Erneut pr
 stehen.
 
 Hat die Administration die Apps **nicht** gesperrt, arbeiten Sie mit den Daten auf dem Gerät weiter. Oben auf **Heute**
-steht dann **Wartung des Servers**; Ihre Einträge werden nach der Wartung übertragen.
+steht dann die Karte **Wartungsarbeiten laufen**, auf den anderen Seiten eine Leiste; Ihre Einträge werden nach der Wartung übertragen.
 
 Bei einem **Update** des Servers ist die App immer gesperrt. Eine Minute vorher zählt oben eine Leiste herunter: Speichern
 Sie Ihre Arbeit. Danach zeigt die App den Fortschritt und führt nach der Freigabe zur Anmeldung.
+
+![Hinweise](bilder/iphone-hinweise.jpg "Heute: Störung und geplante Wartung als Karten"){rechts}
 
 Eine **geplante Wartung** steht vorher als farbige Karte ganz oben auf **Heute**, mit Zeitraum und der Angabe, ob die App
 in dieser Zeit gesperrt ist. Ab einem Tag vorher erscheint sie zusätzlich als Leiste auf allen anderen Seiten. Mit **x**

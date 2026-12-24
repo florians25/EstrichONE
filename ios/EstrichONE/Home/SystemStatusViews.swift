@@ -11,7 +11,7 @@ struct SystemStatusStrip: View {
     @State private var dismissals = NoticeDismissals.shared
     @State private var detail: NoticeItem?
 
-    /// Nur Dringendes, das nicht ausgeblendet wurde; laufende Wartung zeigt die Sperrseite bzw. die Startseite.
+    /// Nur Dringendes, das nicht ausgeblendet wurde; bei einer Sperre liegt die Sperrseite darüber.
     private var urgentNotices: [NoticeItem] {
         guard showsNotices else { return [] }
         return NoticePresentation.items(sync.notices, now: .now)

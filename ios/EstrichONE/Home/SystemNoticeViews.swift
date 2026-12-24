@@ -411,19 +411,24 @@ struct TodayStatusRow: View {
 /// „Heute“, ganz oben: Wartung, Störungen und Warnungen als große, farbige Karten. Tipp öffnet die Details.
 struct TodayNoticeCards: View {
     let sync: SyncController
+    @Environment(\.shotScene) private var shotScene
     @State private var dismissals = NoticeDismissals.shared
     @State private var detail: NoticeItem?
 
     var body: some View {
-        // Laufende Wartung meldet „Heute“ schon als eigene Zeile („Wartung des Servers“), hier nicht doppelt.
-        let items = NoticePresentation.items(sync.notices, now: .now).filter { !($0.kind == .maintenanceRunning && sync.maintenanceMessage != nil) }
-        let cards = NoticePresentation.today(NoticePresentation.open(items, dismissed: dismissals.keys)).cards
+        let cards = NoticePresentation.today(NoticePresentation.open(NoticePresentation.items(sync.notices, now: .now), dismissed: dismissals.keys)).cards
         ForEach(cards) { item in
             TodayNoticeCard(item: item, onDetails: { detail = item },
                             onDismiss: item.isDismissible ? { withAnimation(.snappy) { dismissals.dismiss(item.id) } } : nil)
                 .freeCardRow(bottom: item.id == cards.last?.id ? Space.s : Space.xs)
                 .sheet(item: item.id == cards.first?.id ? $detail : .constant(nil)) { item in
                     NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
+                }
+                .task(id: shotScene) {
+                    // Screenshot „hinweis-detail“: Details der geplanten Wartung.
+                    guard let shotScene, item.id == cards.first?.id else { return }
+                    try? await Task.sleep(for: .milliseconds(400))
+                    detail = shotScene == "hinweis-detail" ? cards.first { $0.kind == .maintenance || $0.kind == .maintenanceSoon } : nil
                 }
         }
     }
@@ -496,13 +501,8 @@ struct TodayNoticesRow: View {
     @State private var showsList = false
     @State private var detail: NoticeItem?
 
-    /// Laufende Wartung meldet „Heute“ schon als eigene Zeile („Wartung des Servers“), hier nicht doppelt.
-    private func items(now: Date) -> [NoticeItem] {
-        NoticePresentation.items(sync.notices, now: now).filter { !($0.kind == .maintenanceRunning && sync.maintenanceMessage != nil) }
-    }
-
     var body: some View {
-        let open = NoticePresentation.today(NoticePresentation.open(items(now: .now), dismissed: dismissals.keys)).rest
+        let open = NoticePresentation.today(NoticePresentation.open(NoticePresentation.items(sync.notices, now: .now), dismissed: dismissals.keys)).rest
         Group {
             if let summary = NoticePresentation.summary(open) {
                 Button { showsList = true } label: {
@@ -528,13 +528,11 @@ struct TodayNoticesRow: View {
         }
         .onAppear { dismissals.load(user: model.active.map { "\($0.user.id)" } ?? "anon") }
         .task(id: shotScene) {
-            // Screenshot „hinweise“: Liste der Mitteilungen, „hinweis-detail“: Details der geplanten Wartung.
+            // Screenshot „hinweise“: Liste der Mitteilungen.
             guard let shotScene else { return }
             try? await Task.sleep(for: .milliseconds(400))
             if shotScene == "hinweise" {
                 showsList = true
-            } else if shotScene == "hinweis-detail" {
-                detail = items(now: .now).first { $0.kind == .maintenance || $0.kind == .maintenanceSoon }
             } else {
                 showsList = false
                 detail = nil
@@ -554,7 +552,7 @@ struct SystemNoticesSheet: View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 let open = NoticePresentation.open(
-                    NoticePresentation.items(sync.notices, now: context.date).filter { !($0.kind == .maintenanceRunning && sync.maintenanceMessage != nil) },
+                    NoticePresentation.items(sync.notices, now: context.date),
                     dismissed: dismissals.keys)
                 ScrollView {
                     VStack(spacing: Space.s) {
