@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -508,10 +511,10 @@ private fun QuickMaterial(list: ShoppingList, lines: List<ShoppingLine>, floor: 
             val columns = (maxWidth / 160.dp).toInt().coerceIn(1, 3)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items.chunked(columns).forEach { group ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         group.forEach { item ->
                             val present = lines.firstOrNull { it.draft && item.matches(it) && it.unit == item.unit && it.floor == wanted }
-                            QuickTile(item, present, Modifier.weight(1f)) { add(item) }
+                            QuickTile(item, present, Modifier.weight(1f).fillMaxHeight()) { add(item) }
                         }
                         repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -537,8 +540,8 @@ private fun QuickTile(item: ShoppingSuggestion, present: ShoppingLine?, modifier
             if (present != null) stateDescription = "auf der Liste, ${present.quantityText}"
         }.testTag("shoppingQuick")) {
         // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
-        Column(Modifier.heightIn(min = 88.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(item.tileName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxHeight().heightIn(min = 88.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(item.tileName, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(present?.quantityText ?: "je ${item.unit}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabular), maxLines = 1,
                     color = if (present != null) tones.success else tones.textSecondary, fontWeight = if (present != null) FontWeight.Bold else null,

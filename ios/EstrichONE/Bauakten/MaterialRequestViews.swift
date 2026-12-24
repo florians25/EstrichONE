@@ -249,7 +249,9 @@ struct MaterialRequestScreen: View {
                     ForEach(items) { quickTile($0) }
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.xs, trailing: 0))
+                // Die Liste schneidet die Ecken des Abschnitts rund ab: Kacheln mit gleicher Rundung und etwas Abstand, damit
+                // Rand und Ecken der äußeren Kacheln ganz bleiben.
+                .listRowInsets(EdgeInsets(top: 3, leading: 3, bottom: 3, trailing: 3))
                 .listRowSeparator(.hidden)
             } else {
                 Button { searching = true } label: {
@@ -264,9 +266,17 @@ struct MaterialRequestScreen: View {
         Section {
             if !last.isEmpty {
                 Button { Task { await repeatLast(last) } } label: {
-                    Label(last.count == 1 ? "Letzte Anforderung übernehmen (1 Position)" : "Letzte Anforderung übernehmen (\(last.count) Positionen)",
-                          systemImage: "arrow.clockwise")
-                        .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Letzte Anforderung übernehmen")
+                            Text(last.count == 1 ? "1 Position" : "\(last.count) Positionen")
+                                .font(Typo.meta)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                    } icon: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
                 }
                 .accessibilityIdentifier("shoppingRepeatLast")
             }
@@ -287,7 +297,7 @@ struct MaterialRequestScreen: View {
     private func quickTile(_ item: ShoppingSuggestion) -> some View {
         let wanted = FloorChoice.normalize(floor)
         let present = lines.first { $0.draft && item.matches($0) && $0.unit == item.unit && $0.floor == wanted }
-        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
         return Button {
             Task { await add(item) }
         } label: {
@@ -296,10 +306,11 @@ struct MaterialRequestScreen: View {
                 Text(item.tileName)
                     .font(Typo.subheadStrong)
                     .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
+                    // Eine Schriftgröße für alle Kacheln; lange Namen bekommen eine dritte Zeile.
+                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.xs)
                 HStack(spacing: Space.s) {
                     Text(present?.quantityText ?? "je \(item.unit)")
                         .font(present == nil ? Typo.meta : Typo.meta.bold())
@@ -313,8 +324,8 @@ struct MaterialRequestScreen: View {
                 }
             }
             .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .leading)
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .leading)
             .background(Theme.surface, in: shape)
             .overlay(shape.strokeBorder(present == nil ? Theme.separator : Theme.success, lineWidth: 1))
             .contentShape(shape)
