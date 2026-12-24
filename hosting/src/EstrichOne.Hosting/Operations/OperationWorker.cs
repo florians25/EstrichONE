@@ -74,6 +74,10 @@ public sealed class OperationWorker(
         var pump = log.PumpAsync(pumpStop.Token);
         var audit = scope.ServiceProvider.GetRequiredService<AuditLog>();
         var label = OperationService.Labels[operation.Kind];
+        // Endstand erst zusammen mit Protokoll und Endzeit speichern: Der Audit-Eintrag speichert denselben Kontext,
+        // sonst erschiene der Vorgang kurz als abgeschlossen, aber ohne Protokoll.
+        var status = operation.Status;
+        string? error = null;
         try
         {
             if (tenant is null || tenant.State == TenantState.Deleted)
@@ -83,17 +87,17 @@ public sealed class OperationWorker(
 
             var slug = tenant.Slug;
             await scope.ServiceProvider.GetRequiredService<TenantLifecycle>().ExecuteAsync(operation, tenant, log, cancellationToken);
-            operation.Status = OperationStatus.Succeeded;
             log.Write("Abgeschlossen.");
             await audit.WriteAsync($"{label} abgeschlossen", tenant.State == TenantState.Deleted ? null : tenant,
                 tenant.State == TenantState.Deleted ? $"Mandant {slug}" : null, actor: operation.RequestedBy, cancellationToken: cancellationToken);
+            status = OperationStatus.Succeeded;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(exception, "Vorgang {Kind} für {Tenant} fehlgeschlagen.", operation.Kind, tenant?.Slug);
             log.Write("FEHLER: " + exception.Message);
-            operation.Status = OperationStatus.Failed;
-            operation.Error = exception.Message;
+            status = OperationStatus.Failed;
+            error = exception.Message;
             if (tenant is not null && tenant.State != TenantState.Deleted)
             {
                 db.ChangeTracker.Entries().Where(e => e.Entity is not Operation && e.Entity is not Tenant).ToList()
@@ -116,6 +120,8 @@ public sealed class OperationWorker(
         {
             await pumpStop.CancelAsync();
             await pump;
+            operation.Status = status;
+            operation.Error = error ?? operation.Error;
             operation.FinishedAt = clock.GetUtcNow().UtcDateTime;
             operation.Log = log.Text;
             (operation.Phase, operation.PhaseUntil) = log.Phase;
