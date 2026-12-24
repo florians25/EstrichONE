@@ -155,6 +155,8 @@ struct RootView: View {
 
         content
             .animation(.default, value: model.screen)
+            // Wartung und Update des Servers sperren die App (eigenes Fenster über allen Blättern); die Outbox bleibt.
+            .background { SystemLockHost() }
             // Im App-Umschalter keine Inhalte zeigen (11, Abschnitt 4.3).
             .overlay {
                 if scenePhase != .active {
@@ -226,14 +228,6 @@ struct RootView: View {
             // Screenshot-Modus: je Bildschirm frisch aufbauen (Blätter und Navigation zurücksetzen).
             MainTabView()
                 .id(shotScene ?? "")
-                // Wartung sperrt die App (nur Nicht-Administratoren bekommen 503 MAINTENANCE); die Outbox bleibt.
-                .overlay {
-                    if let sync = model.active?.sync, sync.isMaintenanceLocked {
-                        MaintenanceLockView(sync: sync)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(.default, value: model.active?.sync?.isMaintenanceLocked)
         case let .blocked(end):
             BlockedView(end: end)
         }

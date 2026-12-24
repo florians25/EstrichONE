@@ -63,4 +63,59 @@ class UpdateMaintenanceTests {
         assertEquals("Gesperrt, bis das Problem behoben ist", failed.countdownLabel)
         assertEquals("EstrichONE wurde auf Version 1.0.16 aktualisiert. Bitte erneut anmelden.", UpdatePresentation.doneText("1.0.16", false))
     }
+
+    private fun notices(maintenance: String, update: String = "null") = EstrichOneApi.json.decodeFromString(SystemNotices.serializer(),
+        """{"announcements":[],"maintenance":$maintenance,"update":$update}""")
+
+    @Test
+    fun appSperreNachSchalterUndBeimUpdateImmer() {
+        fun window(active: Boolean, extra: String = "") = """{"active":$active,"startsAt":"${at(-60)}"$extra}"""
+        val rejected = SyncOutcome.Maintenance("Umzug")
+        fun locks(outcome: SyncOutcome?, notices: SystemNotices?) = AppLockRule.maintenanceLocks(outcome, notices, now)
+        assertFalse(locks(rejected, notices(window(true, ",\"lockApps\":false"))))
+        assertTrue(locks(rejected, notices(window(true, ",\"lockApps\":true"))))
+        // Älterer Server ohne Angabe, Wartung am Server ohne Hinweise, noch geplante Wartung.
+        assertTrue(locks(rejected, notices(window(true))))
+        assertTrue(locks(rejected, null))
+        assertTrue(locks(rejected, notices(window(false, ",\"lockApps\":false"))))
+        // Administratoren arbeiten weiter; ein 503 ohne Angaben (Proxy) sperrt nicht.
+        assertFalse(locks(SyncOutcome.Completed, notices(window(true))))
+        assertFalse(locks(SyncOutcome.Maintenance("x", declared = false), null))
+        // Update sperrt auch, wenn die Wartung die Apps offen lässt.
+        assertTrue(locks(rejected, notices(window(true, ",\"lockApps\":false"), """{"id":"u1","phase":"update","phaseEndsAt":"${at(30)}"}""")))
+        for (phase in listOf("update", "finish", "rollback", "failed")) assertTrue(AppLockRule.updateLocks(state(phase, -5, 30), now))
+        assertFalse(AppLockRule.updateLocks(state("announce", -5, 30), now))
+        assertTrue(AppLockRule.updateLocks(state("announce", -65, -5), now))
+        assertFalse(AppLockRule.updateLocks(null, now))
+    }
+
+    @Test
+    fun standDesUpdatesNebenDerApi() = kotlinx.coroutines.runBlocking {
+        var expires = at(3600)
+        val paths = mutableListOf<String>()
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            paths += chain.request().url.encodedPath
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body(okhttp3.ResponseBody.create(null, """{"id":"u1","phase":"update","expiresAt":"$expires","source":"update.sh"}""")).build()
+        }.build()
+        val api = EstrichOneApi("https://estrich.example.com", MemorySessionStore(), SoftwareDeviceKeys(), http)
+        assertEquals("update", api.updateStatus(now)?.phase)
+        expires = at(-1)
+        assertEquals(null, api.updateStatus(now))
+        assertEquals(listOf("/update-status.json", "/update-status.json"), paths)
+    }
+
+    @Test
+    fun hinweiseAufHeuteUndLeiste() {
+        fun item(id: String, kind: NoticeItem.Kind, hours: Long? = null) =
+            NoticeItem(id, kind, id, "", "", "", "", "", hours?.let { now.plusSeconds(it * 3600) }, null)
+        val list = listOf(item("c", NoticeItem.Kind.Critical), item("w", NoticeItem.Kind.Warning), item("m", NoticeItem.Kind.Maintenance), item("i", NoticeItem.Kind.Info))
+        val (cards, rest) = NoticePresentation.today(list)
+        assertEquals(listOf("c", "w"), cards.map { it.id })
+        assertEquals(listOf("m", "i"), rest.map { it.id })
+        assertTrue(NoticePresentation.showsInStrip(item("m", NoticeItem.Kind.Maintenance, 23), now))
+        assertFalse(NoticePresentation.showsInStrip(item("m", NoticeItem.Kind.Maintenance, 25), now))
+        assertTrue(NoticePresentation.showsInStrip(list[0], now))
+        assertFalse(NoticePresentation.showsInStrip(list[3], now))
+    }
 }

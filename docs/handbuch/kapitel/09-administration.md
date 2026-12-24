@@ -1038,6 +1038,9 @@ der Startseite und als Pushnachricht an die Administratoren.
 - **Wartung planen …**: Nachricht an die Benutzer, Beginn und Ende. Die geplante Wartung wird vorab angekündigt (Banner)
   und sperrt zum Beginn die Anmeldung. Mit **Administratoren dürfen während der Wartung weiterarbeiten** bleiben Sie
   selbst handlungsfähig.
+- **Apps auf iPhone, iPad und Android während der Wartung sperren**: Eingeschaltet (Standard) zeigen die Apps bis zum Ende
+  nur den Bildschirm „Wartungsarbeiten“. Ausgeschaltet arbeiten sie mit den Daten auf dem Gerät weiter und übertragen
+  danach. Bei einem **Update** sind die Apps immer gesperrt, unabhängig von dieser Einstellung.
 - **Jetzt starten …** beginnt die Wartung sofort.
 
 ![Wartung planen](bilder/wartung-planen.png "Dialog Wartung planen")
@@ -1062,7 +1065,8 @@ sudo /opt/estrichone/update.sh --wartung-an "Umzug auf neue Hardware, bis etwa 1
 sudo /opt/estrichone/update.sh --wartung-aus
 ```
 
-Alle sehen dann die Seite „Wartungsarbeiten“ mit Ihrem Text; die Apps behalten Eingaben, bis die Wartung endet.
+Alle sehen dann die Seite „Wartungsarbeiten“ mit Ihrem Text. Auch die Apps sind gesperrt; sie behalten Eingaben, bis die
+Wartung endet.
 Installation aus dem Quellcode: Datei `data/backup-status/wartung.json` anlegen bzw. löschen (Einzelheiten in
 deploy/README.md, „Störungsseite und Wartungsmodus“).
 

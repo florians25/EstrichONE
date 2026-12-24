@@ -43,6 +43,7 @@ public sealed class NoticeDistributor(IServiceScopeFactory scopes, IInstanceProb
                 startsAt = Utc(maintenance.StartsAt) ?? new DateTimeOffset(maintenance.CreatedAt, TimeSpan.Zero),
                 endsAt = Utc(maintenance.EndsAt),
                 adminsMayWork = maintenance.AdminsMayWork,
+                lockApps = maintenance.LockApps,
             },
         };
     }

@@ -34,6 +34,7 @@ public sealed class NoticeTests
         json.GetProperty("announcements").EnumerateArray().Select(x => x.GetProperty("title").GetString()).ShouldBe(["Für alle"]);
         json.GetProperty("maintenance").GetProperty("message").GetString().ShouldBe("Update");
         json.GetProperty("maintenance").GetProperty("adminsMayWork").GetBoolean().ShouldBeTrue();
+        json.GetProperty("maintenance").GetProperty("lockApps").GetBoolean().ShouldBeTrue();
         var forB = JsonSerializer.SerializeToElement(NoticeDistributor.BuildDocument(b, notices, now), Web);
         forB.GetProperty("maintenance").ValueKind.ShouldBe(JsonValueKind.Null);
     }

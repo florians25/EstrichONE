@@ -73,6 +73,7 @@ public sealed class MaintenanceGate(RequestDelegate next)
                 extensions: new Dictionary<string, object?>
                 {
                     ["code"] = "MAINTENANCE", ["reason"] = "restore", ["startsAt"] = restore.At, ["endsAt"] = null, ["adminsMayWork"] = false,
+                    ["lockApps"] = true,
                 }).ExecuteAsync(context);
             return;
         }
@@ -109,7 +110,7 @@ public sealed class MaintenanceGate(RequestDelegate next)
             extensions: new Dictionary<string, object?>
             {
                 ["code"] = "MAINTENANCE", ["reason"] = "maintenance", ["startsAt"] = window.StartsAt, ["endsAt"] = window.EndsAt,
-                ["adminsMayWork"] = window.AdminsMayWork,
+                ["adminsMayWork"] = window.AdminsMayWork, ["lockApps"] = window.LockApps,
             }).ExecuteAsync(context);
     }
 
@@ -126,6 +127,7 @@ public sealed class MaintenanceGate(RequestDelegate next)
             {
                 ["code"] = "MAINTENANCE", ["reason"] = "update", ["phase"] = update.Phase, ["targetVersion"] = update.TargetVersion,
                 ["startsAt"] = update.StartedAt, ["endsAt"] = update.PhaseEndsAt, ["adminsMayWork"] = false,
+                ["lockApps"] = true,
             }).ExecuteAsync(context);
     }
 }

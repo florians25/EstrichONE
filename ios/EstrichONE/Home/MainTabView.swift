@@ -74,8 +74,6 @@ struct MainTabView: View {
         }
         .modifier(TabBarOnly())
         }
-        // Update-Ablauf: Wartungsbildschirm über allem, solange das Update läuft (ohne Fehlermeldungen oder Abmelde-Schleifen).
-        .overlay { if let sync = model.active?.sync { UpdateMaintenanceScreen(sync: sync) } }
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)
         .onChange(of: showsChat) { _, visible in
             if !visible, selection == .chat { selection = .today }
@@ -84,6 +82,8 @@ struct MainTabView: View {
             if showsChat { selection = .chat }
         }
         .task { applyShotScene() }
+        // Ausgeblendete Hinweise des Benutzers: gelten für Karten, Zeile und Leiste auf allen Reitern.
+        .task { NoticeDismissals.shared.load(user: model.active.map { "\($0.user.id)" } ?? "anon") }
         .task(id: quick.pending) { await runQuickAction() }
         .fullScreenCover(item: $quickCamera) { bauakte in
             CameraView(bauakte: bauakte) { count in
@@ -339,8 +339,16 @@ struct RootToolbar: ViewModifier {
             .alert("Wartung des Servers", isPresented: $explainsMaintenance) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("\(maintenanceMessage ?? "Der Server wird gewartet.")\n\nAls Administrator können Sie weiterarbeiten; für alle anderen ist die App bis zum Ende der Wartung gesperrt.")
+                Text("\(maintenanceMessage ?? "Der Server wird gewartet.")\n\n\(maintenanceNote)")
             }
+    }
+
+    private var maintenanceNote: String {
+        let sync = model.active?.sync
+        if sync?.isRejectedByMaintenance == true { return "Sie können weiterarbeiten. Einträge bleiben auf dem Gerät und werden nach der Wartung übertragen." }
+        return sync?.notices?.maintenance?.locksApps == false
+            ? "Als Administrator können Sie weiterarbeiten. Alle anderen arbeiten mit den Daten auf dem Gerät weiter."
+            : "Als Administrator können Sie weiterarbeiten. Für alle anderen ist die App bis zum Ende der Wartung gesperrt."
     }
 
     private var maintenanceMessage: String? {

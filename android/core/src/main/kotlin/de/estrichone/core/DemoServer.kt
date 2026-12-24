@@ -42,6 +42,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     @Volatile var archiveDelayMillis = 1500L
     @Volatile var maintenance = false
 
+    /** Schalter „Apps sperren“ der vorgeführten Wartung. */
+    @Volatile var maintenanceLocksApps = true
+
     /** Demonutzer zusätzlich als IT-Bearbeiter (Recht helpdesk.agent) – Menü „Demo“ und Bildschirmfotos der Bearbeitung. */
     @Volatile var itAgent = false
 
@@ -190,7 +193,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path.startsWith("planning/") -> planning.handle(method, parts, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path == "system/notices" -> 200 to if (maintenance) json("announcements" to emptyList<String>(), "maintenance" to mapOf("active" to true,
                 "message" to "Update auf Version 1.1. EstrichONE ist in Kürze wieder verfügbar.", "startsAt" to ApiDate.format(now.minusSeconds(120)),
-                "endsAt" to ApiDate.format(now.plusSeconds(20 * 60)), "adminsMayWork" to true), "serverTime" to ApiDate.format(now)) else DemoData.notices(now)
+                "endsAt" to ApiDate.format(now.plusSeconds(20 * 60)), "adminsMayWork" to true, "lockApps" to maintenanceLocksApps), "serverTime" to ApiDate.format(now)) else DemoData.notices(now)
             path == "system/health-banner" -> 200 to health(now)
             path == "notifications" -> 200 to notifications.inbox(now)
             path == "notifications/read-all" -> 200 to json("count" to notifications.readAll())

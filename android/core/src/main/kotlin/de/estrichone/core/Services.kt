@@ -159,6 +159,11 @@ suspend fun EstrichOneApi.saveNotificationPreference(event: String, delivery: St
 
 // Systemzustand
 
+/** Stand eines laufenden Updates, solange die API selbst getauscht wird (`/update-status.json` neben der API); ohne Update 404. */
+suspend fun EstrichOneApi.updateStatus(now: java.time.Instant = java.time.Instant.now()): UpdateMaintenance? =
+    send<UpdateMaintenance>("GET", "../../update-status.json", null, authenticated = false)
+        .takeIf { it.phase in UpdatePresentation.phases && !it.isExpired(now) }
+
 suspend fun EstrichOneApi.systemNotices(): SystemNotices = send("GET", "system/notices", null, authenticated = false)
 
 suspend fun EstrichOneApi.healthBanners(): List<HealthBanner> = try {

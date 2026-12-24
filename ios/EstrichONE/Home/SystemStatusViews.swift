@@ -15,7 +15,7 @@ struct SystemStatusStrip: View {
     private var urgentNotices: [NoticeItem] {
         guard showsNotices else { return [] }
         return NoticePresentation.items(sync.notices, now: .now)
-            .filter { ($0.kind == .critical || $0.kind == .maintenanceSoon) && (!$0.isDismissible || !dismissals.keys.contains($0.id)) }
+            .filter { NoticePresentation.showsInStrip($0, now: .now) && (!$0.isDismissible || !dismissals.keys.contains($0.id)) }
     }
 
     var body: some View {
@@ -23,7 +23,7 @@ struct SystemStatusStrip: View {
         let longOffline = sync.connection.isLongOffline(at: .now)
         let notices = urgentNotices
         // Server gerade weg oder gestört (vor „Nur Ansicht“ nach 5 Minuten): Gespeichertes bleibt nutzbar, erneut versuchen.
-        let problem = sync.isReadOnly || longOffline || sync.isMaintenanceLocked ? nil : ServerProblem.current(sync.lastOutcome)
+        let problem = sync.isReadOnly || longOffline || sync.isRejectedByMaintenance ? nil : ServerProblem.current(sync.lastOutcome)
         if !banners.isEmpty || sync.isReadOnly || longOffline || !notices.isEmpty || problem != nil {
             VStack(spacing: 0) {
                 ForEach(notices) { item in
@@ -146,6 +146,71 @@ struct StripRow: View {
         .background(tone == .neutral ? Theme.fill : tone.background)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.separator).frame(height: 0.5) }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Sperre in einem eigenen Fenster über der App: verdeckt auch offene Blätter und die Kamera, Eingaben darunter bleiben stehen.
+/// Update des Servers sperrt immer, Wartung nach dem Schalter „Apps sperren“ (``AppLockRule``).
+struct SystemLockHost: View {
+    @Environment(AppModel.self) private var model
+    @State private var presenter = SystemLockPresenter()
+
+    var body: some View {
+        // Alle Zustände hier lesen, damit jede Änderung sofort wirkt; der Takt läuft nur während eines Updates (Ende der Ankündigung).
+        let sync = model.screen == .home ? model.active?.sync : nil
+        let update = sync?.update
+        let maintenance = sync?.isMaintenanceLocked ?? false
+        TimelineView(.animation(minimumInterval: 1, paused: update == nil)) { _ in
+            let lock: SystemLock? = AppLockRule.updateLocks(update, now: .now) ? .update : maintenance ? .maintenance : nil
+            Color.clear
+                .onChange(of: lock, initial: true) { _, lock in presenter.show(lock, sync: sync, model: model) }
+        }
+        .onDisappear { presenter.show(nil, sync: nil, model: model) }
+        .accessibilityHidden(true)
+    }
+}
+
+enum SystemLock {
+    case update, maintenance
+}
+
+@MainActor
+final class SystemLockPresenter {
+    private var window: UIWindow?
+    private var shown: SystemLock?
+
+    func show(_ lock: SystemLock?, sync: SyncController?, model: AppModel) {
+        guard lock != shown else { return }
+        shown = lock
+        guard let lock, let sync else {
+            window?.isHidden = true
+            window = nil
+            shown = nil
+            return
+        }
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            shown = nil
+            return
+        }
+        // Tastatur schließen: Sie läge sonst über der Sperre.
+        for window in scene.windows { window.endEditing(true) }
+        let window = window ?? UIWindow(windowScene: scene)
+        window.windowLevel = .normal + 1
+        window.rootViewController = UIHostingController(rootView: SystemLockView(lock: lock, sync: sync).environment(model))
+        window.isHidden = false
+        self.window = window
+    }
+}
+
+private struct SystemLockView: View {
+    let lock: SystemLock
+    let sync: SyncController
+
+    var body: some View {
+        switch lock {
+        case .update: UpdateMaintenanceScreen(sync: sync)
+        case .maintenance: MaintenanceLockView(sync: sync)
+        }
     }
 }
 

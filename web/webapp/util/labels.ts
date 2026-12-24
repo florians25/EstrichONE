@@ -404,7 +404,7 @@ export const auditDetailLabels: Record<string, string> = {
 	recipients: "Personen", address: "Adresse", fingerprint: "Fingerabdruck", reason: "Grund", user: "Benutzer", userName: "Anmeldename",
 	roles: "Rollen", title: "Titel", version: "Version", autoUpdate: "automatisch", status: "Status", message: "Meldung", files: "Dateien",
 	bytes: "Größe", number: "Nummer", email: "E-Mail", device: "Gerät", platform: "Plattform", target: "Ziel",
-	generated: "automatisch erzeugt", active: "aktiv", admins: "Administratoren", adminsMayWork: "Administratoren arbeiten weiter",
+	generated: "automatisch erzeugt", active: "aktiv", admins: "Administratoren", adminsMayWork: "Administratoren arbeiten weiter", lockApps: "Apps gesperrt",
 	announcementOnly: "nur Ankündigung", apns: "Apple Push", attachments: "Anhänge", automatic: "automatisch", bauakte: "Bauakte", by: "durch",
 	code: "Code", comment: "Kommentar", conversation: "Unterhaltung", dailyTime: "täglich um", emailed: "per E-Mail", endsAt: "bis",
 	expires: "gültig bis", fields: "Felder", fileId: "Datei", hours: "Stunden", incrementalEveryHours: "Zwischensicherung (Stunden)",

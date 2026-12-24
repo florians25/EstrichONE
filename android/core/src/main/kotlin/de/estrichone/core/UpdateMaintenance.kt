@@ -20,7 +20,10 @@ data class UpdateMaintenance(
     val phaseStartedAt: String? = null,
     val phaseEndsAt: String? = null,
     val message: String? = null,
+    /** Spätestens dann gilt der Stand als verwaist (abgebrochenes Update). */
+    val expiresAt: String? = null,
 ) {
+    fun isExpired(now: Instant): Boolean = ApiDate.parse(expiresAt)?.let { it <= now } ?: false
     val phaseStart: Instant? get() = ApiDate.parse(phaseStartedAt)
     val phaseEnd: Instant? get() = ApiDate.parse(phaseEndsAt)
 }

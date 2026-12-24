@@ -36,6 +36,14 @@ public struct NoticeItem: Sendable, Equatable, Identifiable {
     public let source: String
     public let start: Date?
     public let end: Date?
+    /// Nur Wartung: ob die App in dieser Zeit gesperrt ist.
+    public var locksApp: Bool?
+
+    /// Satz zur Wartung („Die App ist in dieser Zeit gesperrt.“); leer bei anderen Hinweisen.
+    public var lockText: String {
+        guard let locksApp else { return "" }
+        return locksApp ? "Die App ist in dieser Zeit gesperrt." : "Die App bleibt nutzbar, Einträge werden danach übertragen."
+    }
 
     public var tone: Tone {
         switch kind {
@@ -205,7 +213,7 @@ public enum NoticePresentation {
             period: period(start: start, end: end, now: now, calendar: calendar),
             relative: relative(start: start, end: end, now: now, calendar: calendar),
             remaining: running ? remaining(end: end, now: now) : "",
-            source: sourceText(m.source), start: start, end: end)
+            source: sourceText(m.source), start: start, end: end, locksApp: m.locksApps)
     }
 
     /// Alle aktuellen Hinweise in Anzeige-Reihenfolge (laufende Wartung, Störung, Wartung in Kürze, Warnung, geplante Wartung, Info).
@@ -247,6 +255,22 @@ public struct NoticeSummary: Equatable, Sendable {
 }
 
 extension NoticePresentation {
+    /// „Heute“: Wartung, Störungen und Warnungen als große Karten ganz oben (höchstens `limit`), der Rest als eine Zeile.
+    public static func today(_ open: [NoticeItem], limit: Int = 2) -> (cards: [NoticeItem], rest: [NoticeItem]) {
+        let cards = Array(open.filter { $0.kind != .info }.prefix(limit))
+        let ids = Set(cards.map(\.id))
+        return (cards, open.filter { !ids.contains($0.id) })
+    }
+
+    /// Leiste auf allen anderen Seiten: Störungen, Wartung in Kürze und ab 24 Stunden vor dem Beginn auch die geplante.
+    public static func showsInStrip(_ item: NoticeItem, now: Date) -> Bool {
+        switch item.kind {
+        case .critical, .maintenanceSoon: true
+        case .maintenance: item.start.map { $0.timeIntervalSince(now) <= 86_400 } ?? false
+        case .maintenanceRunning, .warning, .info: false
+        }
+    }
+
     /// Offene Mitteilungen: ausgeblendete (nur ausblendbare) fallen weg, Reihenfolge bleibt.
     public static func open(_ items: [NoticeItem], dismissed: Set<String>) -> [NoticeItem] {
         items.filter { !$0.isDismissible || !dismissed.contains($0.id) }

@@ -77,13 +77,22 @@ selbst und alles wird übertragen.
 
 ![Wartung](bilder/iphone-wartung.jpg "Wartungsarbeiten: die App wartet und gibt sich danach selbst frei"){rechts}
 
-Wird der Server gewartet (z. B. für ein Update), zeigt die App den Bildschirm **Wartungsarbeiten** mit dem Grund und
+Wird der Server gewartet und hat die Administration die Apps dafür gesperrt, zeigt die App den Bildschirm **Wartungsarbeiten** mit dem Grund und
 **Voraussichtlich bis …**. Darunter sehen Sie, ob auf dem Gerät noch etwas aussteht, und wann zuletzt geprüft wurde.
 
 Sie müssen nichts tun: Die App prüft regelmäßig und **gibt sich nach der Wartung automatisch wieder frei**. Ihre Daten
-bleiben verschlüsselt auf dem Gerät und werden danach übertragen. **Erneut prüfen** fragt sofort nach.
+bleiben verschlüsselt auf dem Gerät und werden danach übertragen. **Erneut prüfen** fragt sofort nach. Was Sie gerade eingegeben haben, bleibt unter der Sperre
+stehen.
 
-Eine **geplante Wartung** kündigt die App vorher als Hinweis an; ihn können Sie mit **Hinweis ausblenden** schließen.
+Hat die Administration die Apps **nicht** gesperrt, arbeiten Sie mit den Daten auf dem Gerät weiter. Oben auf **Heute**
+steht dann **Wartung des Servers**; Ihre Einträge werden nach der Wartung übertragen.
+
+Bei einem **Update** des Servers ist die App immer gesperrt. Eine Minute vorher zählt oben eine Leiste herunter: Speichern
+Sie Ihre Arbeit. Danach zeigt die App den Fortschritt und führt nach der Freigabe zur Anmeldung.
+
+Eine **geplante Wartung** steht vorher als farbige Karte ganz oben auf **Heute**, mit Zeitraum und der Angabe, ob die App
+in dieser Zeit gesperrt ist. Ab einem Tag vorher erscheint sie zusätzlich als Leiste auf allen anderen Seiten. Mit **x**
+blenden Sie den Hinweis aus; eine Stunde vor dem Beginn erinnert die App noch einmal.
 
 ## Hinweise zu Backup- und Archivserver
 

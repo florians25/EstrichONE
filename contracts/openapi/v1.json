@@ -62221,6 +62221,10 @@
               "null",
               "string"
             ]
+          },
+          "lockApps": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -62250,6 +62254,10 @@
             "format": "date-time"
           },
           "adminsMayWork": {
+            "type": "boolean",
+            "default": true
+          },
+          "lockApps": {
             "type": "boolean",
             "default": true
           }

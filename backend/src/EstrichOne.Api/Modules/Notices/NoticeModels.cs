@@ -17,11 +17,14 @@ public sealed record SystemAnnouncement(
     bool Notify = false);
 
 /// <summary>Geplanter Wartungszeitraum. Während der Wartung sind nur Administratoren angemeldet arbeitsfähig.</summary>
+/// <param name="LockApps">Apps (iPhone, iPad, Android) während der Wartung sperren. Aus: Sie arbeiten mit den Daten auf dem
+/// Gerät weiter und übertragen danach. Bei einem Update sind die Apps immer gesperrt.</param>
 public sealed record MaintenanceWindow(
     string? Message,
     DateTimeOffset StartsAt,
     DateTimeOffset? EndsAt,
-    bool AdminsMayWork = true);
+    bool AdminsMayWork = true,
+    bool LockApps = true);
 
 /// <summary>Vollständiger Stand der Systemhinweise (wird von der Hosting-Konsole als Ganzes gesetzt).</summary>
 public sealed record SystemNoticesDocument(
@@ -35,7 +38,8 @@ public sealed record MaintenanceState(
     DateTimeOffset StartsAt,
     DateTimeOffset? EndsAt,
     bool AdminsMayWork,
-    string? Source = null);
+    string? Source = null,
+    bool LockApps = true);
 
 /// <summary>Verwaltungsansicht für Instanz-Administratoren: eigene Hinweise (bearbeitbar) und die der Konsole (nur lesen).</summary>
 public sealed record AdminNoticesResponse(SystemNoticesDocument Instance, SystemNoticesDocument Console, bool ConsoleManaged, DateTimeOffset ServerTime);

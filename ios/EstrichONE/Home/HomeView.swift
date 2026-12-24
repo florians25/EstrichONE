@@ -400,7 +400,8 @@ struct HomeView: View {
     /// Ohne Mitteilungen bleibt nur der Titel (keine leere Fläche).
     private var headerSection: some View {
         Section {
-            // Suche und große Kacheln ganz oben, direkt unter der Begrüßung.
+            // Wartung, Störung und Warnungen stehen groß vor allem anderen; darunter Suche und große Kacheln.
+            if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
             searchRow
             startRow
             statusRows

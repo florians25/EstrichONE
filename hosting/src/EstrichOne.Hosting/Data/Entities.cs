@@ -192,6 +192,8 @@ public sealed class Notice
     public DateTime? EndsAt { get; set; }
     /// <summary>Nur Wartung: Administratoren dürfen weiterarbeiten.</summary>
     public bool AdminsMayWork { get; set; } = true;
+    /// <summary>Nur Wartung: Apps während der Wartung sperren (sonst arbeiten sie mit den Daten auf dem Gerät weiter).</summary>
+    public bool LockApps { get; set; } = true;
     public bool AllTenants { get; set; } = true;
     /// <summary>Ziel-Mandanten (IDs, kommagetrennt), wenn nicht alle.</summary>
     public string TenantIds { get; set; } = string.Empty;

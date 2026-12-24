@@ -306,8 +306,12 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
                     Box(if (announcing) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier) { HealthStrip(session) }
                     // Neuere App-Version: Hinweis mit „Aktualisieren“ (unter einem Ausfall-Hinweis ohne eigene Statusleiste).
                     if (banners.isEmpty() && !announcing) UpdateBanner(model) else Box(Modifier.consumeWindowInsets(WindowInsets.statusBars)) { UpdateBanner(model) }
+                    // Störung und Wartung auf allen Seiten außer „Heute“ (dort stehen sie als Karte).
+                    val strip = noticeStripItem(session, visible = nav.tab != Tab.Today || nav.stack().isNotEmpty())
+                    val covered = banners.isNotEmpty() || updateBanner || announcing
+                    if (strip != null) Box(if (covered) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier) { NoticeStrip(strip) }
                     // Unter einem Hinweis gehört die Statusleiste schon dem Hinweis.
-                    Box(Modifier.weight(1f).then(if (banners.isNotEmpty() || updateBanner || announcing) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+                    Box(Modifier.weight(1f).then(if (covered || strip != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                         TabContent(nav)
                         // Meldungen (Fehler, Warnung, Erfolg) oben unter der Navigationsleiste, nie von Tastatur oder unteren Knöpfen verdeckt.
                         MessageBannerHost(banner, model::dismissBanner,
@@ -318,8 +322,8 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
         }
         // Kundenansicht: Vollbild über Inhalt und Navigation, damit beim Zeigen des Geräts nichts Internes zu sehen ist.
         nav.customerView?.let { view -> CustomerViewOverlay(view) { nav.customerView = null } }
-        // Update-Ablauf: Wartungsbildschirm über allem (auch über die Navigation).
-        UpdateMaintenanceOverlay(session)
+        // Wartung und Update: Sperrbildschirm über allem (auch über Navigation und offenen Fenstern).
+        SystemLockOverlay(session)
       }
         nav.captureOpenFor?.let { id -> CaptureHub(bauakteId = id, onDismiss = { nav.captureOpenFor = null }) }
         nav.captureTask?.let { request -> CaptureFlow(request, onDone = { nav.captureTask = null }) }

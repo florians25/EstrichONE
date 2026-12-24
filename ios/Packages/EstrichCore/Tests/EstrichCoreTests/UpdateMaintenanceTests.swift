@@ -29,6 +29,46 @@ struct UpdateMaintenanceTests {
         #expect(none.activeUpdate == nil)
     }
 
+    private func notices(_ maintenance: String, update: String = "null") throws -> SystemNotices {
+        try JSONCoding.decoder.decode(SystemNotices.self, from: Data("""
+        {"announcements":[],"maintenance":\(maintenance),"serverTime":null,"update":\(update)}
+        """.utf8))
+    }
+
+    @Test("Sperre: Wartung nach Schalter, Update immer, ohne Hinweise gesperrt")
+    func lockRule() throws {
+        func window(_ active: Bool, _ extra: String) -> String {
+            #"{"active":\#(active),"message":null,"startsAt":"\#(at(-60))","endsAt":null,"adminsMayWork":true\#(extra)}"#
+        }
+        let open = try notices(window(true, #","lockApps":false"#))
+        #expect(!AppLockRule.maintenanceLocks(rejected: true, notices: open, now: now))
+        #expect(AppLockRule.maintenanceLocks(rejected: true, notices: try notices(window(true, #","lockApps":true"#)), now: now))
+        // Älterer Server ohne Angabe, Wartung am Server ohne Hinweise, noch geplante Wartung.
+        #expect(AppLockRule.maintenanceLocks(rejected: true, notices: try notices(window(true, "")), now: now))
+        #expect(AppLockRule.maintenanceLocks(rejected: true, notices: nil, now: now))
+        #expect(AppLockRule.maintenanceLocks(rejected: true, notices: try notices(window(false, #","lockApps":false"#)), now: now))
+        // Administratoren arbeiten weiter: Der Server weist sie nicht ab.
+        #expect(!AppLockRule.maintenanceLocks(rejected: false, notices: try notices(window(true, "")), now: now))
+        // Update sperrt auch, wenn die Wartung die Apps offen lässt.
+        let update = #"{"id":"u1","phase":"update","phaseEndsAt":"\#(at(30))"}"#
+        #expect(AppLockRule.maintenanceLocks(rejected: true, notices: try notices(window(true, #","lockApps":false"#), update: update), now: now))
+        for phase in ["update", "finish", "rollback", "failed"] {
+            #expect(AppLockRule.updateLocks(state(phase, -5, 30), now: now))
+        }
+        #expect(!AppLockRule.updateLocks(state("announce", -5, 30), now: now))
+        #expect(AppLockRule.updateLocks(state("announce", -65, -5), now: now))
+        #expect(!AppLockRule.updateLocks(nil, now: now))
+    }
+
+    @Test("Stand des Updates neben der API, verwaister Stand gilt nicht")
+    func statusFile() async throws {
+        let transport = RoutingTransport()
+        let api = APIClient(server: try ServerAddress.parse("estrich.example.com"), transport: transport)
+        transport.on("GET", "/update-status.json", reply: .json(#"{"id":"u1","phase":"update","expiresAt":"\#(at(3600))"}"#))
+        let state: UpdateMaintenance = try await api.get("/update-status.json")
+        #expect(state.isKnownPhase && !state.isExpired(at: now) && state.isExpired(at: now.addingTimeInterval(3600)))
+    }
+
     @Test("Ankündigung mit Countdown, danach Wartungsbildschirm")
     func announce() {
         #expect(UpdatePresentation.clock(59) == "0:59")

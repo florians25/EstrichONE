@@ -17,12 +17,14 @@ danach alles Weitere. Von oben nach unten:
    übertragen“, „Offline“, „Bitte prüfen“; ein Tipp öffnet die Synchronisation). Oben rechts stehen der **Kalender**
    (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
+   Eine angekündigte **Wartung**, eine **Störung** oder eine **Warnung** steht als farbige Karte direkt darunter, vor allem
+   anderen (höchstens zwei); ein Tipp öffnet die Details.
    Es folgen das Suchfeld **Baustelle, Kunde oder Ort suchen** und die großen Kacheln **Meine Einsätze**, **Kalender**,
    **Baustellen**, **Chat**, **Fotos erfassen**, **Tagesbericht**, **Material** und **Kunden** (je nach Modul und Recht).
    Darunter öffnet **Neue Baustelle** direkt das geführte Anlegen einer Bauakte (nur mit dem Recht zum Anlegen).
    Fotos, Tagesbericht und Material fragen zuerst nach der Baustelle; die heutigen Einsätze stehen dabei oben.
-2. **Mitteilungen** in einer Zeile: bei einer Mitteilung deren Titel, bei mehreren „3 Mitteilungen“ mit der
-   wichtigsten. Eine **Störung** ist rot hinterlegt. Ein Tipp öffnet die Liste aller Mitteilungen mit **Details**;
+2. **Übrige Mitteilungen** in einer Zeile: bei einer Mitteilung deren Titel, bei mehreren „3 Mitteilungen“ mit der
+   wichtigsten. Ein Tipp öffnet die Liste aller Mitteilungen mit **Details**;
    Mitteilungen mit **x** lassen sich dort ausblenden, Störungen und laufende Wartung nicht. Ebenfalls je eine Zeile:
    **Wartung des Servers** und **Übertragung prüfen**, nur wenn es sie gibt.
 3. **Meine Einsätze heute**: alle Einsätze, für die Sie heute eingeteilt sind, in zeitlicher Reihenfolge als kurze

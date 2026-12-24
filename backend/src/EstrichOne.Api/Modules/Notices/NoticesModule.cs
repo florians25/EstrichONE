@@ -120,6 +120,7 @@ public sealed partial class NoticesModule : IModule
                 audit.Record("notices.maintenance_set", current.UserId, "notice", "maintenance", new Dictionary<string, string?>
                 {
                     ["startsAt"] = window.StartsAt.ToString("O"), ["endsAt"] = window.EndsAt?.ToString("O"), ["adminsMayWork"] = window.AdminsMayWork.ToString(),
+                    ["lockApps"] = window.LockApps.ToString(),
                 });
                 await db.SaveChangesAsync(ct);
 

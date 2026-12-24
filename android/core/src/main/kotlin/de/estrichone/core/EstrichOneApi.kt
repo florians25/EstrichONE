@@ -23,7 +23,10 @@ import java.util.concurrent.TimeUnit
  * Fehler der API mit verständlicher Meldung und stabilem [code]. [requestId] ist die Fehlerkennung des Servers (traceId,
  * gleich dem Eintrag im Server-Log) für „Fehlernummer kopieren“; [code] `TIMEOUT` heißt: keine Antwort in der Zeitgrenze.
  */
-class ApiException(val status: Int, val code: String?, message: String, val requestId: String? = null) : Exception(message) {
+class ApiException(val status: Int, val code: String?, message: String, val requestId: String? = null,
+    /** `false`: [code] nur aus dem Status abgeleitet (503 ohne Angaben, etwa von einem Proxy). */
+    val declared: Boolean = true,
+) : Exception(message) {
     /** Kein Netz bzw. Server nicht erreichbar (auch Zeitüberschreitung). */
     val isOffline: Boolean get() = status == 0
 
@@ -370,7 +373,7 @@ class EstrichOneApi(
     private fun problem(status: Int, text: String): ApiException {
         val parsed = runCatching { json.decodeFromString(Problem.serializer(), text) }.getOrNull()
         if (status == 503 && parsed?.code == null) {
-            return ApiException(status, "MAINTENANCE", parsed?.detail ?: "Der Server wird gerade gewartet.")
+            return ApiException(status, "MAINTENANCE", parsed?.detail ?: "Der Server wird gerade gewartet.", declared = false)
         }
         val exception = ApiException(status, parsed?.code, parsed?.detail ?: parsed?.title ?: "Der Server meldet einen Fehler ($status).",
             parsed?.traceId)

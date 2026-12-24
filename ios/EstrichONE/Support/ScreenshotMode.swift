@@ -154,7 +154,9 @@ final class ScreenshotDirector {
         }
         // „hinweise“, „hinweis-detail“: Störung, geplante Wartung (übermorgen 22:00–23:30 Uhr) und eine Information.
         // „systemupdate-ankuendigung|-update|-abschluss“: Update-Ablauf (Countdown-Leiste bzw. Wartungsbildschirm).
+        // „wartung-offen“: laufende Wartung ohne Sperre der Apps (Hinweis auf „Heute“).
         sync?.simulateNotices(scene.hasPrefix("hinweis") ? Self.demoNotices()
+            : scene == "wartung-offen" ? Self.openMaintenance()
             : scene.hasPrefix("systemupdate-") ? Self.updateNotices(String(scene.dropFirst("systemupdate-".count))) : nil)
         // „stoerung“: Backup- und Archivserver ausgefallen, Server seit 12 Minuten nicht erreichbar (Nur Ansicht).
         if scene.hasPrefix("stoerung") {
@@ -207,6 +209,14 @@ final class ScreenshotDirector {
         {"announcements":[],"maintenance":null,"serverTime":null,"update":{"id":"shot-update","phase":"\(phase)","fromVersion":"1.0.15",
          "targetVersion":"1.0.16","startedAt":"\(APIDate.format(now.addingTimeInterval(-90)))","phaseStartedAt":"\(APIDate.format(now.addingTimeInterval(left - 60)))",
          "phaseEndsAt":"\(APIDate.format(now.addingTimeInterval(left)))"}}
+        """
+        return try? JSONCoding.decoder.decode(SystemNotices.self, from: Data(json.utf8))
+    }
+
+    private static func openMaintenance() -> SystemNotices? {
+        let json = """
+        {"announcements":[],"maintenance":{"active":true,"message":"Umzug des Servers.","startsAt":"\(APIDate.format(Date.now.addingTimeInterval(-600)))",
+         "endsAt":"\(APIDate.format(Date.now.addingTimeInterval(3000)))","adminsMayWork":true,"lockApps":false},"serverTime":null}
         """
         return try? JSONCoding.decoder.decode(SystemNotices.self, from: Data(json.utf8))
     }

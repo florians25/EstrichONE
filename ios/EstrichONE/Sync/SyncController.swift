@@ -95,14 +95,20 @@ final class SyncController {
 
     var isOffline: Bool { lastOutcome == .offline }
 
-    /// Wartung sperrt die App (nur Nicht-Administratoren bekommen 503 `MAINTENANCE`); die Outbox bleibt erhalten.
+    /// Wartung sperrt die App, wenn dort „Apps sperren“ eingeschaltet ist (nur Nicht-Administratoren bekommen 503 `MAINTENANCE`);
+    /// die Outbox bleibt erhalten.
     var isMaintenanceLocked: Bool {
+        AppLockRule.maintenanceLocks(rejected: isRejectedByMaintenance, notices: notices, now: .now)
+    }
+
+    /// Der Server weist die App wegen Wartung ab (gesperrt oder mit den Daten auf dem Gerät weiter nutzbar).
+    var isRejectedByMaintenance: Bool {
         if case .maintenance = lastOutcome { return true }
         return false
     }
 
     /// Geplantes Ende der laufenden Wartung (aus den Systemhinweisen).
-    var maintenanceEnd: Date? { notices?.maintenance?.end }
+    var maintenanceEnd: Date? { notices?.maintenance.flatMap { $0.active ? $0.end : nil } }
 
     /// Rote/gelbe Hinweise zu Backup- und Archivserver, die jetzt gelten.
     var healthBanners: [HealthBanner] { health?.banners() ?? [] }
@@ -181,12 +187,17 @@ final class SyncController {
     /// Hinweise neu laden (Start, Vordergrund, mit jeder Synchronisation). Ohne Verbindung bleibt der letzte Stand.
     func refreshNotices() async {
         if simulatingNotices { return }
-        if let fresh = try? await client.systemNotices() {
+        var fresh = try? await client.systemNotices()
+        // Während eines Updates lässt sich das Zugriffstoken nicht erneuern: Hinweise dann ohne Anmeldung lesen.
+        if fresh == nil { fresh = try? await client.systemNoticesAnonymously() }
+        if let fresh {
             notices = fresh
             updateOffline = false
             applyUpdate(fresh.activeUpdate)
-        } else if update != nil {
-            updateOffline = true
+        } else {
+            // API wird gerade getauscht: Der Stand des Updates liegt neben der API, die Sperre bleibt.
+            if let state = try? await client.updateStatus() { applyUpdate(state) }
+            if update != nil { updateOffline = true }
         }
         // Backup-/Archivstatus höchstens alle 5 Minuten (der Server speichert ihn zwischen), sofort nach dem Wiederverbinden.
         let reconnected = healthFetchedWhileUnreachable && !connection.unreachable
@@ -245,6 +256,7 @@ final class SyncController {
                 let fast = self?.update != nil
                 try? await Task.sleep(for: .seconds(fast ? 5 : 30))
                 await self?.refreshNotices()
+                await self?.checkMaintenanceStart()
             }
         }
         loop = Task { [weak self] in
@@ -257,6 +269,15 @@ final class SyncController {
             }
         }
     }
+
+    /// Eine Wartung hat begonnen: einmal sofort abgleichen, damit die App gleich im richtigen Zustand ist (statt erst nach 2 Minuten).
+    private func checkMaintenanceStart() async {
+        guard let window = notices?.maintenance, window.active, window.startsAt != maintenanceChecked else { return }
+        maintenanceChecked = window.startsAt
+        if !isRejectedByMaintenance { await run() }
+    }
+
+    private var maintenanceChecked: String?
 
     func stop() {
         noticeLoop?.cancel()
@@ -321,6 +342,9 @@ final class SyncController {
         }
         rerunRequested = false
         progressPoll?.cancel()
+        // Erst die Hinweise, dann der Zustand: Ob die Wartung die App sperrt, steht im Hinweis.
+        let rejected = if case .maintenance = outcome { true } else { false }
+        if rejected { await refreshNotices() }
         lastOutcome = outcome
         // Nur Codes und Zahlen ins Diagnoseprotokoll (14, Abschnitt 3).
         switch outcome {
@@ -346,8 +370,8 @@ final class SyncController {
         }
         await evaluateConnection()
         await refreshSummary()
-        await refreshNotices()
-        if !isMaintenanceLocked, outcome != .offline {
+        if !rejected { await refreshNotices() }
+        if !rejected, outcome != .offline {
             await refreshChat()
             await refreshModules()
             await refreshOfficeSettings()

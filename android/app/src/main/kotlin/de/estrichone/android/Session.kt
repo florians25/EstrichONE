@@ -40,6 +40,7 @@ import de.estrichone.core.enabledPhases
 import de.estrichone.core.myTickets
 import de.estrichone.core.notifications
 import de.estrichone.core.systemNotices
+import de.estrichone.core.updateStatus
 import de.estrichone.core.assignToMe
 import de.estrichone.core.leaveBauakte
 import kotlinx.coroutines.CoroutineScope
@@ -183,10 +184,10 @@ class Session(
         loop = scope.launch {
             launch { store.revision.drop(1).debounce(1500).collect { if (!store.summary().isSettled) synchronize() } }
             // Systemhinweise und Update-Ablauf: alle 30 s, während eines Updates alle 5 s (Countdown, Freigabe).
-            launch { while (true) { delay(if (_update.value != null) 5_000 else 30_000); refreshNotices() } }
+            launch { while (true) { delay(if (_update.value != null) 5_000 else 30_000); refreshNotices(); checkMaintenanceStart() } }
             while (true) {
-                synchronize()
-                delay(120_000)
+                // Wartung: alle 30 Sekunden nachfragen, damit die Sperre nach dem Ende zügig fällt.
+                delay(if (synchronize() is SyncOutcome.Maintenance) 30_000 else 120_000)
             }
         }
     }
@@ -196,6 +197,8 @@ class Session(
         _status.value = _status.value.copy(running = true)
         val outcome = withContext(Dispatchers.IO) { engine.synchronize(includeScope = firstRun) }
         if (outcome == SyncOutcome.Completed) firstRun = false
+        // Erst die Hinweise, dann der Zustand: Ob die Wartung die App sperrt, steht im Hinweis.
+        if (outcome is SyncOutcome.Maintenance) refreshNotices()
         _status.value = SyncStatus(false, outcome, store.summary())
         withContext(Dispatchers.IO) { refreshExtras() }
         // Bauakten der heutigen und kommenden Einsätze: Dokumente und Vorschaubilder nachladen, ohne den Abgleich aufzuhalten.
@@ -293,7 +296,22 @@ class Session(
             _notices.value = notices
             if (!previewing) _updateOffline.value = false
             applyUpdate(notices.activeUpdate)
-        }.onFailure { if (_update.value != null) _updateOffline.value = true }
+        }.onFailure {
+            // API wird gerade getauscht: Der Stand des Updates liegt neben der API, die Sperre bleibt.
+            val state = if (previewing) null else withContext(Dispatchers.IO) { runCatching { api.updateStatus() }.getOrNull() }
+            if (state != null) applyUpdate(state)
+            if (_update.value != null) _updateOffline.value = true
+        }
+    }
+
+    private var maintenanceChecked: String? = null
+
+    /** Eine Wartung hat begonnen: einmal sofort abgleichen, damit die App gleich im richtigen Zustand ist (statt erst nach 2 Minuten). */
+    private fun checkMaintenanceStart() {
+        val window = _notices.value?.maintenance?.takeIf { it.active } ?: return
+        if (window.startsAt == maintenanceChecked) return
+        maintenanceChecked = window.startsAt
+        if (_status.value.outcome !is SyncOutcome.Maintenance) synchronizeNow()
     }
 
     /** Vorschau und Bildschirmfotos: Update-Stand direkt setzen. */
@@ -325,9 +343,12 @@ class Session(
     }
 
     private suspend fun refreshExtras() {
-        runCatching { api.systemNotices() }.onSuccess { _notices.value = it; if (!previewing) _updateOffline.value = false; withContext(Dispatchers.Main) { applyUpdate(it.activeUpdate) } }
+        val maintenance = _status.value.outcome is SyncOutcome.Maintenance
+        // In der Wartung sind die Hinweise schon geladen.
+        if (!maintenance) withContext(Dispatchers.Main) { refreshNotices() }
         if (_status.value.outcome == SyncOutcome.Offline) return
         runCatching { api.healthBanners() }.onSuccess { _health.value = it }
+        if (maintenance) return
         runCatching { api.chatStatus() }.onSuccess { _chat.value = it }.onFailure { if (it is ApiException && it.status == 404) _chat.value = null }
         runCatching { api.teamsStatus() }.onSuccess { _teams.value = it }
         runCatching { api.notifications() }.onSuccess { _unread.value = it.unreadCount }

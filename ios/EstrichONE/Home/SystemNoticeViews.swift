@@ -270,7 +270,8 @@ struct NoticeDetailSheet: View {
 
                     if item.kind == .maintenance || item.kind == .maintenanceSoon || item.kind == .maintenanceRunning {
                         Callout(tone: .neutral, title: "Während der Wartung",
-                                message: "Sie können in der App weiterarbeiten. Fotos und Einträge bleiben sicher auf dem Gerät und werden danach automatisch übertragen.",
+                                message: (item.locksApp == false ? "Sie können in der App weiterarbeiten." : "Die App ist gesperrt und gibt sich danach selbst wieder frei.")
+                                    + " Fotos und Einträge bleiben sicher auf dem Gerät und werden danach automatisch übertragen.",
                                 symbol: "lock.shield")
                     }
 
@@ -407,7 +408,85 @@ struct TodayStatusRow: View {
     }
 }
 
-/// „Heute“: alle Mitteilungen der Verwaltung und des Betreibers als eine Zeile („3 Mitteilungen“, Störungen rot).
+/// „Heute“, ganz oben: Wartung, Störungen und Warnungen als große, farbige Karten. Tipp öffnet die Details.
+struct TodayNoticeCards: View {
+    let sync: SyncController
+    @State private var dismissals = NoticeDismissals.shared
+    @State private var detail: NoticeItem?
+
+    var body: some View {
+        // Laufende Wartung meldet „Heute“ schon als eigene Zeile („Wartung des Servers“), hier nicht doppelt.
+        let items = NoticePresentation.items(sync.notices, now: .now).filter { !($0.kind == .maintenanceRunning && sync.maintenanceMessage != nil) }
+        let cards = NoticePresentation.today(NoticePresentation.open(items, dismissed: dismissals.keys)).cards
+        ForEach(cards) { item in
+            TodayNoticeCard(item: item, onDetails: { detail = item },
+                            onDismiss: item.isDismissible ? { withAnimation(.snappy) { dismissals.dismiss(item.id) } } : nil)
+                .freeCardRow(bottom: item.id == cards.last?.id ? Space.s : Space.xs)
+                .sheet(item: item.id == cards.first?.id ? $detail : .constant(nil)) { item in
+                    NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
+                }
+        }
+    }
+}
+
+struct TodayNoticeCard: View {
+    let item: NoticeItem
+    let onDetails: () -> Void
+    var onDismiss: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button(action: onDetails) {
+                HStack(alignment: .top, spacing: Space.m) {
+                    Image(systemName: item.symbol)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(item.tone.tint)
+                        .frame(width: 32)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title).font(.headline)
+                        if !item.period.isEmpty { Text(item.period).font(.subheadline.weight(.semibold)) }
+                        let when = item.relative.isEmpty ? item.remaining : item.relative
+                        if !when.isEmpty {
+                            Text(when.prefix(1).uppercased() + when.dropFirst())
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(item.tone.tint)
+                        }
+                        if !item.text.isEmpty { Text(item.text).font(.subheadline).lineLimit(3) }
+                        if !item.lockText.isEmpty { Text(item.lockText).font(.subheadline.weight(.semibold)) }
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, Space.l)
+                .padding(.leading, Space.l)
+                .padding(.trailing, onDismiss == nil ? Space.l : 0)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Zeigt Details")
+            if let onDismiss {
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: Size.minTap, height: Size.minTap)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hinweis ausblenden")
+                .padding(Space.xs)
+            }
+        }
+        .background(item.tone.soft, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+        .accessibilityIdentifier("todayNotice-\(item.kind.rawValue)")
+    }
+}
+
+/// „Heute“: übrige Mitteilungen der Verwaltung und des Betreibers als eine Zeile („3 Mitteilungen“, Störungen rot).
 /// Tipp öffnet die Liste mit Details; ausblendbare Mitteilungen lassen sich dort schließen.
 struct TodayNoticesRow: View {
     let sync: SyncController
@@ -423,7 +502,7 @@ struct TodayNoticesRow: View {
     }
 
     var body: some View {
-        let open = NoticePresentation.open(items(now: .now), dismissed: dismissals.keys)
+        let open = NoticePresentation.today(NoticePresentation.open(items(now: .now), dismissed: dismissals.keys)).rest
         Group {
             if let summary = NoticePresentation.summary(open) {
                 Button { showsList = true } label: {

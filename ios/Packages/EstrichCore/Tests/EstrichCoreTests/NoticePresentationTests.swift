@@ -96,6 +96,7 @@ struct NoticePresentationTests {
         let live = try #require(NoticePresentation.items(running, now: now, calendar: calendar).first)
         #expect(live.kind == .maintenanceRunning && !live.isDismissible)
         #expect(live.relative == "läuft seit 10 Min." && live.remaining == "noch 20 Min.")
+        #expect(live.lockText == "Die App ist in dieser Zeit gesperrt.")
     }
 }
 
@@ -103,6 +104,22 @@ struct NoticePresentationTests {
 struct NoticeSummaryTests {
     private func item(_ id: String, _ kind: NoticeItem.Kind, _ title: String, relative: String = "") -> NoticeItem {
         NoticeItem(id: id, kind: kind, title: title, text: "", period: "", relative: relative, remaining: "", source: "", start: nil, end: nil)
+    }
+
+    @Test("„Heute“: Wichtiges als Karten, der Rest als Zeile; Leiste ab 24 Stunden vor der Wartung")
+    func prominence() {
+        let list = [item("c", .critical, "Störung"), item("w", .warning, "Achtung"), item("m", .maintenance, "Wartung"), item("i", .info, "Neu")]
+        let today = NoticePresentation.today(list)
+        #expect(today.cards.map(\.id) == ["c", "w"])
+        #expect(today.rest.map(\.id) == ["m", "i"])
+        let now = Date(timeIntervalSince1970: 1_794_477_600)
+        func planned(_ hours: Double) -> NoticeItem {
+            NoticeItem(id: "m", kind: .maintenance, title: "", text: "", period: "", relative: "", remaining: "", source: "",
+                       start: now.addingTimeInterval(hours * 3600), end: nil)
+        }
+        #expect(NoticePresentation.showsInStrip(planned(23), now: now))
+        #expect(!NoticePresentation.showsInStrip(planned(25), now: now))
+        #expect(NoticePresentation.showsInStrip(list[0], now: now) && !NoticePresentation.showsInStrip(list[3], now: now))
     }
 
     @Test("Eine Mitteilung mit Art und Zeitpunkt, mehrere als Zahl; Störung bleibt rot und nicht ausblendbar")

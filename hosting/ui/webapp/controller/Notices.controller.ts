@@ -9,7 +9,7 @@ import { del, get, post, put } from "../model/Api";
 interface Target { slug: string; synced?: boolean | null; error?: string | null }
 interface Notice {
 	id: string; kind: string; title: string; text: string; severity: string; startsAt?: string | null; endsAt?: string | null;
-	adminsMayWork: boolean; allTenants: boolean; tenantIds: string[]; targets: Target[];
+	adminsMayWork: boolean; lockApps: boolean; allTenants: boolean; tenantIds: string[]; targets: Target[];
 }
 
 /**
@@ -64,7 +64,7 @@ export default class NoticesController extends BaseController {
 	private async open(data: Partial<Notice> & { kind: string }): Promise<void> {
 		const tenants = await this.run(() => get<{ id: string; slug: string; companyName: string }[]>("/api/tenants"));
 		this.notice.setData({
-			severity: "info", adminsMayWork: true, allTenants: true, tenantIds: [], text: "", title: "",
+			severity: "info", adminsMayWork: true, lockApps: true, allTenants: true, tenantIds: [], text: "", title: "",
 			...data,
 			startsAt: data.startsAt ? new Date(data.startsAt) : data.kind === "Maintenance" ? new Date(Date.now() + 86_400_000) : null,
 			endsAt: data.endsAt ? new Date(data.endsAt) : data.kind === "Maintenance" ? new Date(Date.now() + 86_400_000 + 7_200_000) : null,
@@ -91,7 +91,7 @@ export default class NoticesController extends BaseController {
 			kind: data.kind, title: data.title, text: data.text, severity: data.severity,
 			startsAt: data.startsAt ? (data.startsAt as Date).toISOString() : null,
 			endsAt: data.endsAt ? (data.endsAt as Date).toISOString() : null,
-			adminsMayWork: data.adminsMayWork, allTenants: data.allTenants, tenantIds: data.allTenants ? [] : data.tenantIds
+			adminsMayWork: data.adminsMayWork, lockApps: data.lockApps, allTenants: data.allTenants, tenantIds: data.allTenants ? [] : data.tenantIds
 		};
 		const dialog = this.byId("noticeDialog") as Dialog;
 		const done = await this.run(async () => {

@@ -119,7 +119,7 @@ public sealed class NoticeStore(IOptions<NoticeSettings> options, TimeProvider c
             if (maintenance is null && window is not null && (window.EndsAt is null || window.EndsAt > now)
                 && window.StartsAt - now <= options.Value.MaintenancePreview)
             {
-                maintenance = new MaintenanceState(window.StartsAt <= now, window.Message, window.StartsAt, window.EndsAt, window.AdminsMayWork, source);
+                maintenance = new MaintenanceState(window.StartsAt <= now, window.Message, window.StartsAt, window.EndsAt, window.AdminsMayWork, source, window.LockApps);
             }
         }
 

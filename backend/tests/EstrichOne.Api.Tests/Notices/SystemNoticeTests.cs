@@ -134,6 +134,8 @@ public sealed class SystemNoticeEndpointTests(PostgresFixture postgres) : IAsync
         (await anonymous.GetAsync(new Uri("/api/v1/server-info", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var notices = await anonymous.GetFromJsonAsync<SystemNoticesResponse>("/api/v1/system/notices", TestJson.Options, Ct);
         notices!.Maintenance!.Active.ShouldBeTrue();
+        // Ohne Angabe (ältere Konsole) sperrt die Wartung auch die Apps.
+        notices.Maintenance.LockApps.ShouldBeTrue();
 
         _factory.Clock.Advance(TimeSpan.FromMinutes(5));
         (await worker.GetAsync(new Uri("/api/v1/bauakten", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -171,6 +173,29 @@ public sealed class SystemNoticeEndpointTests(PostgresFixture postgres) : IAsync
         (await worker.GetAsync(new Uri("/api/v1/bauakten", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (await admin.DeleteAsync(new Uri("/api/v1/system/notices/admin/maintenance", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await worker.GetAsync(new Uri("/api/v1/bauakten", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Wartung_AppsNichtSperren_StehtInHinweisUndAntwort()
+    {
+        using var worker = await _factory.CreateClientAsAsync("baustelle", TestRoles.FieldLeadId);
+        using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
+        var now = _factory.Clock.GetUtcNow();
+        async Task SetAsync(bool lockApps) =>
+            (await admin.PutAsJsonAsync("/api/v1/system/notices/admin/maintenance",
+                new { message = "Umzug", startsAt = now.AddMinutes(-1), endsAt = now.AddHours(1), adminsMayWork = true, lockApps }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        foreach (var lockApps in new[] { false, true })
+        {
+            await SetAsync(lockApps);
+            var notices = await worker.GetFromJsonAsync<SystemNoticesResponse>("/api/v1/system/notices", TestJson.Options, Ct);
+            notices!.Maintenance!.LockApps.ShouldBe(lockApps);
+            // Der Server weist fachliche Aufrufe in beiden Fällen ab; nur die Apps verhalten sich verschieden.
+            using var blocked = await worker.GetAsync(new Uri("/api/v1/bauakten", UriKind.Relative), Ct);
+            blocked.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            var problem = await blocked.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
+            problem.GetProperty("lockApps").GetBoolean().ShouldBe(lockApps);
+        }
     }
 
     [Fact]

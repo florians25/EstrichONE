@@ -101,7 +101,9 @@ public struct APIClient: Sendable {
     }
 
     public func perform<Response: Decodable & Sendable>(_ spec: APIRequest, accessToken: String?) async throws(APIError) -> Response {
-        var components = URLComponents(url: server.url(for: "api/v1/" + spec.path), resolvingAgainstBaseURL: false)
+        // Führender Schrägstrich: neben der API (z. B. „/update-status.json“), sonst unter api/v1.
+        let path = spec.path.hasPrefix("/") ? String(spec.path.dropFirst()) : "api/v1/" + spec.path
+        var components = URLComponents(url: server.url(for: path), resolvingAgainstBaseURL: false)
         if !spec.query.isEmpty {
             components?.queryItems = spec.query
         }

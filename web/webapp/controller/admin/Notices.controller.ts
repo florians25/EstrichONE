@@ -14,7 +14,7 @@ import { announcementCard, buildCards, maintenanceCard, type NoticeCard as Card 
 import { cardSettings, openNoticeDetails } from "../../util/noticeDialog";
 
 interface Announcement { id: string; title: string; text: string; severity: string; startsAt: string | null; endsAt: string | null; roleIds: string[] | null; notify: boolean }
-interface Maintenance { message: string | null; startsAt: string; endsAt: string | null; adminsMayWork: boolean }
+interface Maintenance { message: string | null; startsAt: string; endsAt: string | null; adminsMayWork: boolean; lockApps?: boolean }
 interface Doc { announcements: Announcement[]; maintenance: Maintenance | null }
 interface Overview { instance: Doc; console: Doc; consoleManaged: boolean; serverTime: string }
 interface Role { id: string; name: string }
@@ -70,7 +70,7 @@ export default class Notices extends BaseController {
 			has: !!w && (!w.endsAt || new Date(w.endsAt).getTime() > now), running,
 			text: running ? "Wartung läuft" : w && (!w.endsAt || new Date(w.endsAt).getTime() > now) ? "Wartung geplant" : "Keine Wartung",
 			state: running ? "Error" : w ? "Warning" : "Success",
-			detail: w ? `${period(w)}${w.message ? `, ${w.message}` : ""}${w.adminsMayWork ? ", Administratoren arbeiten weiter" : ", auch Administratoren gesperrt"}` : "",
+			detail: w ? `${period(w)}${w.message ? `, ${w.message}` : ""}${w.adminsMayWork ? ", Administratoren arbeiten weiter" : ", auch Administratoren gesperrt"}${w.lockApps === false ? ", Apps arbeiten auf dem Gerät weiter" : ", Apps gesperrt"}` : "",
 		});
 		// Vorschau: genau die Karten, die Benutzer jetzt sehen (Hinweise der Konsole und der Instanz, Wartung der Konsole hat Vorrang).
 		const nowDate = new Date(now);
@@ -167,17 +167,19 @@ export default class Notices extends BaseController {
 			title: now ? "Wartung jetzt starten" : "Wartung planen", width: "34rem", danger: now,
 			intro: now ? "Mit dem Start erhalten alle Benutzer sofort die Wartungsseite; offene Eingaben gehen ggf. verloren. Bitte vorher eine Ankündigung schalten."
 				: "Die geplante Wartung wird Benutzern vorab angekündigt (Banner) und sperrt zum Beginn die Anmeldung.",
-			initial: { message: w?.message ?? "", startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time, adminsMayWork: w?.adminsMayWork ?? true },
+			initial: { message: w?.message ?? "", startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time, adminsMayWork: w?.adminsMayWork ?? true, lockApps: w?.lockApps ?? true },
 			fields: [
 				{ key: "message", label: "Nachricht an die Benutzer", type: "textarea", rows: 3, maxLength: 2000, placeholder: "z. B. Update auf die neue Version, ab ca. 18 Uhr wieder verfügbar." },
 				...(now ? [] : [{ key: "startDate", label: "Beginn (Tag)", type: "date" as const, required: true }, { key: "startTime", label: "Beginn (Uhrzeit)", type: "time" as const, required: true }]),
 				{ key: "endDate", label: "Ende (Tag)", type: "date" }, { key: "endTime", label: "Ende (Uhrzeit)", type: "time" },
 				{ key: "adminsMayWork", label: "Administratoren", type: "checkbox", placeholder: "Administratoren dürfen während der Wartung weiterarbeiten" },
+				{ key: "lockApps", label: "Apps", type: "checkbox", placeholder: "Apps auf iPhone, iPad und Android während der Wartung sperren",
+					help: "Ohne Sperre arbeiten die Apps mit den Daten auf dem Gerät weiter und übertragen nach der Wartung. Bei einem Update sind sie immer gesperrt." },
 			],
 			submitText: now ? "Wartung starten" : "Speichern",
 			submit: (v) => put<Maintenance>("system/notices/admin/maintenance", {
 				message: v.message || null, startsAt: now ? new Date().toISOString() : toIso(v.startDate, v.startTime),
-				endsAt: toIso(v.endDate, v.endTime), adminsMayWork: !!v.adminsMayWork,
+				endsAt: toIso(v.endDate, v.endTime), adminsMayWork: !!v.adminsMayWork, lockApps: !!v.lockApps,
 			}),
 		});
 		if (saved) {

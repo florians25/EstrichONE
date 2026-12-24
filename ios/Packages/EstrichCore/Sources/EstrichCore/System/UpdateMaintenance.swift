@@ -12,9 +12,11 @@ public struct UpdateMaintenance: Decodable, Sendable, Equatable {
     public let phaseStartedAt: String?
     public let phaseEndsAt: String?
     public let message: String?
+    /// Spätestens dann gilt der Stand als verwaist (abgebrochenes Update).
+    public let expiresAt: String?
 
     public init(id: String, phase: String, fromVersion: String? = nil, targetVersion: String? = nil, startedAt: String? = nil,
-                phaseStartedAt: String? = nil, phaseEndsAt: String? = nil, message: String? = nil) {
+                phaseStartedAt: String? = nil, phaseEndsAt: String? = nil, message: String? = nil, expiresAt: String? = nil) {
         self.id = id
         self.phase = phase
         self.fromVersion = fromVersion
@@ -23,6 +25,7 @@ public struct UpdateMaintenance: Decodable, Sendable, Equatable {
         self.phaseStartedAt = phaseStartedAt
         self.phaseEndsAt = phaseEndsAt
         self.message = message
+        self.expiresAt = expiresAt
     }
 
     /// Nachsichtig: Fehlt etwas, wird das Update ignoriert, statt die ganzen Hinweise zu verwerfen.
@@ -36,14 +39,16 @@ public struct UpdateMaintenance: Decodable, Sendable, Equatable {
         phaseStartedAt = try? c.decodeIfPresent(String.self, forKey: .phaseStartedAt)
         phaseEndsAt = try? c.decodeIfPresent(String.self, forKey: .phaseEndsAt)
         message = try? c.decodeIfPresent(String.self, forKey: .message)
+        expiresAt = try? c.decodeIfPresent(String.self, forKey: .expiresAt)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, phase, fromVersion, targetVersion, startedAt, phaseStartedAt, phaseEndsAt, message
+        case id, phase, fromVersion, targetVersion, startedAt, phaseStartedAt, phaseEndsAt, message, expiresAt
     }
 
     public var phaseStart: Date? { phaseStartedAt.flatMap(APIDate.parse) }
     public var phaseEnd: Date? { phaseEndsAt.flatMap(APIDate.parse) }
+    public func isExpired(at now: Date) -> Bool { expiresAt.flatMap(APIDate.parse).map { $0 <= now } ?? false }
     public var isKnownPhase: Bool { !id.isEmpty && UpdatePresentation.phases.contains(phase) }
 }
 

@@ -108,6 +108,11 @@ public actor AuthorizedClient {
         try await perform { api, token throws(APIError) in try await api.get(path, query: query, accessToken: token) }
     }
 
+    /// Abruf ohne Anmeldung und ohne Erneuern des Zugriffstokens.
+    func anonymous<Response: Decodable & Sendable>(_ path: String) async throws(APIError) -> Response {
+        try await api.get(path)
+    }
+
     public func send<Response: Decodable & Sendable>(_ request: APIRequest) async throws(APIError) -> Response {
         try await perform { api, token throws(APIError) in try await api.perform(request, accessToken: token) }
     }

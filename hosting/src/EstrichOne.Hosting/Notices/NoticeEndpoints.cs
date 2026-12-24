@@ -15,13 +15,15 @@ public sealed record NoticeInput(
     DateTime? EndsAt,
     bool? AdminsMayWork,
     bool? AllTenants,
-    IReadOnlyList<Guid>? TenantIds);
+    IReadOnlyList<Guid>? TenantIds,
+    bool? LockApps = null);
 
 public sealed record NoticeTarget(Guid TenantId, string Slug, string CompanyName, bool? Synced, string? Error, DateTime? At);
 
 public sealed record NoticeDto(
     Guid Id, NoticeKind Kind, string Title, string Text, string Severity, DateTime? StartsAt, DateTime? EndsAt, bool AdminsMayWork,
-    bool AllTenants, IReadOnlyList<Guid> TenantIds, string Status, string CreatedBy, DateTime CreatedAt, IReadOnlyList<NoticeTarget> Targets);
+    bool AllTenants, IReadOnlyList<Guid> TenantIds, string Status, string CreatedBy, DateTime CreatedAt, IReadOnlyList<NoticeTarget> Targets,
+    bool LockApps);
 
 /// <summary>Systemhinweise: Ankündigungen und Wartungsfenster für einzelne, ausgewählte oder alle Instanzen.</summary>
 public static class NoticeEndpoints
@@ -92,7 +94,7 @@ public static class NoticeEndpoints
             {
                 var state = distributor.States.GetValueOrDefault(t.Id);
                 return new NoticeTarget(t.Id, t.Slug, t.CompanyName, state?.Success, state?.Error, state?.At);
-            }).ToList())));
+            }).ToList(), n.LockApps)));
     }
 
     private static async Task<IResult> SaveAsync(Guid? id, NoticeInput input, HostingDbContext db, AuditLog audit, NoticeDistributor distributor,
@@ -140,6 +142,7 @@ public static class NoticeEndpoints
         notice.StartsAt = starts;
         notice.EndsAt = ends;
         notice.AdminsMayWork = input.AdminsMayWork != false;
+        notice.LockApps = input.LockApps != false;
         notice.AllTenants = all;
         notice.TenantIds = all ? string.Empty : string.Join(',', targets);
         notice.UpdatedAt = now;

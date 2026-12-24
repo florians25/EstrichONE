@@ -65,6 +65,8 @@
 						<DateTimePicker id="nEnd" dateValue="{notice>/endsAt}" placeholder="offen" />
 						<Label text="" visible="{= ${notice>/kind} === 'Maintenance' }" />
 						<CheckBox text="Administratoren dürfen während der Wartung weiterarbeiten" selected="{notice>/adminsMayWork}" visible="{= ${notice>/kind} === 'Maintenance' }" />
+						<Label text="" visible="{= ${notice>/kind} === 'Maintenance' }" />
+						<CheckBox text="Apps während der Wartung sperren" selected="{notice>/lockApps}" visible="{= ${notice>/kind} === 'Maintenance' }" />
 						<Label text="Instanzen" />
 						<CheckBox id="nAll" text="Alle Instanzen" selected="{notice>/allTenants}" />
 						<Label text="" visible="{= !${notice>/allTenants} }" />

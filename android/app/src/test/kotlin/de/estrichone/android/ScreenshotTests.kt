@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -118,7 +119,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
             compose.mainClock.advanceTimeBy(500)
             compose.waitForIdle()
         }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$device-$name-$suffix.png")
+        // Der Sperrbildschirm liegt in einem eigenen Fenster über der App: das oberste Fenster aufnehmen.
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureRoboImage("build/outputs/roborazzi/$device-$name-$suffix.png")
     }
 
     private fun main(name: String, tab: Tab, routes: List<Route> = emptyList()) = scene(name, tab, {}) { routes }
@@ -277,6 +279,21 @@ abstract class ScreenshotBase(private val device: String, private val appearance
                 now.plusSeconds(seconds).toString(),
             ), offline)
         }) { emptyList() }
+
+    /** Wartung: gesperrt bzw. mit ausgeschaltetem „Apps sperren“ weiter nutzbar (Hinweis auf „Heute“). */
+    private fun maintenanceScene(name: String, locks: Boolean) =
+        scene(name, Tab.Today, { model ->
+            val session = model.session.value!!
+            session.demo!!.maintenanceLocksApps = locks
+            session.demo.maintenance = true
+            session.synchronizeNow()
+        }) { emptyList() }
+
+    @Test
+    fun wartungGesperrt() = maintenanceScene("wartung-gesperrt", true)
+
+    @Test
+    fun wartungOffen() = maintenanceScene("wartung-offen", false)
 
     @Test
     fun updateAnkuendigung() = updateScene("update-1-ankuendigung", "announce", 47)

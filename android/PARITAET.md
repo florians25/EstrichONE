@@ -27,7 +27,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Fotos verschlüsselt auf dem Gerät, 7 Tage nach Upload aufbewahrt | ✅ | ✅ | |
 | Synchronisationsseite (Warteschlange, abgelehnte Änderungen) | ✅ | ✅ | |
 | „Nur Ansicht“ nach längerem Serverausfall | ✅ | 🟡 | Android zeigt „Offline“ und speichert lokal weiter, ohne eigenen Nur-Ansicht-Modus |
-| Wartung (503 MAINTENANCE) | ✅ | ✅ | Hinweis, Abgleich pausiert |
+| Wartung (503 MAINTENANCE) | ✅ | ✅ | Sperrbildschirm nach Schalter „Apps sperren“, beim Update immer; ohne Sperre Hinweis, Abgleich pausiert |
 | Push-Benachrichtigungen | ✅ APNs | 🟡 | Server hat noch kein FCM („Android-Push ist noch nicht eingerichtet“): Postfach wird im Hintergrund abgefragt und als Mitteilung gezeigt; Antippen öffnet das Ziel (Bauakte mit Aufgaben bzw. Dokumenten, Chat, Urlaub, Anträge) |
 
 ## Heute

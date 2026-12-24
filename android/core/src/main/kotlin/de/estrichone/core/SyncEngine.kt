@@ -101,7 +101,8 @@ sealed interface SyncOutcome {
     /** Kein Netz: alles bleibt lokal gespeichert und wird später gesendet. */
     data object Offline : SyncOutcome
     data object RetryLater : SyncOutcome
-    data class Maintenance(val message: String?) : SyncOutcome
+    /** [declared]: Der Server hat die Wartung ausdrücklich gemeldet (nicht nur ein 503 ohne Angaben, etwa von einem Proxy). */
+    data class Maintenance(val message: String?, val declared: Boolean = true) : SyncOutcome
     data class Failed(val error: ApiException) : SyncOutcome
 }
 
@@ -149,7 +150,7 @@ class SyncEngine(
     } catch (e: ApiException) {
         when {
             e.isOffline -> SyncOutcome.Offline
-            e.isMaintenance -> SyncOutcome.Maintenance(e.message)
+            e.isMaintenance -> SyncOutcome.Maintenance(e.message, e.declared)
             e.status >= 500 || e.status == 429 -> SyncOutcome.RetryLater
             else -> SyncOutcome.Failed(e)
         }

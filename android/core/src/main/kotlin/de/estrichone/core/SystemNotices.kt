@@ -35,6 +35,8 @@ data class SystemNotices(
     data class Maintenance(
         val active: Boolean = false, val message: String? = null, val startsAt: String, val endsAt: String? = null,
         val adminsMayWork: Boolean = true, val source: String? = null,
+        /** Schalter „Apps sperren“ der Wartung; ohne Angabe (älterer Server) wird gesperrt. */
+        val lockApps: Boolean = true,
     ) {
         val start: Instant? get() = ApiDate.parse(startsAt)
         val end: Instant? get() = ApiDate.parse(endsAt)
@@ -43,11 +45,39 @@ data class SystemNotices(
     fun currentAnnouncements(now: Instant = Instant.now()) = announcements.filter { it.isCurrent(now) }
 }
 
+/** Wann die App vollständig gesperrt ist (Wartung bzw. Update des Servers). Die Daten auf dem Gerät bleiben in jedem Fall erhalten. */
+object AppLockRule {
+    /** Laufendes Update (alles nach der Ankündigung): immer gesperrt, unabhängig vom Schalter der Wartung. */
+    fun updateLocks(update: UpdateMaintenance?, now: Instant): Boolean =
+        update != null && update.phase in UpdatePresentation.phases && UpdatePresentation.screen(update, now).page
+
+    /**
+     * Wartung: gesperrt, wenn der Server die App abweist (503 `MAINTENANCE`; Administratoren mit Freigabe betrifft das nicht),
+     * außer die laufende Wartung lässt die Apps ausdrücklich offen. Ohne Hinweise (z. B. Wartung am Server) wird gesperrt.
+     */
+    fun maintenanceLocks(outcome: SyncOutcome?, notices: SystemNotices?, now: Instant): Boolean {
+        if (outcome !is SyncOutcome.Maintenance || !outcome.declared) return false
+        if (updateLocks(notices?.activeUpdate, now)) return true
+        val maintenance = notices?.maintenance?.takeIf { it.active } ?: return true
+        return maintenance.lockApps
+    }
+}
+
 /** Aufbereiteter Hinweis für eine Karte (Art, Farbe, Zeitraum, Countdown). */
 data class NoticeItem(
     val id: String, val kind: Kind, val title: String, val text: String, val period: String, val relative: String, val remaining: String,
     val source: String, val start: Instant?, val end: Instant?,
+    /** Nur Wartung: ob die App in dieser Zeit gesperrt ist. */
+    val locksApp: Boolean? = null,
 ) {
+    /** Satz zur Wartung („Die App ist in dieser Zeit gesperrt.“); leer bei anderen Hinweisen. */
+    val lockText: String
+        get() = when (locksApp) {
+            null -> ""
+            true -> "Die App ist in dieser Zeit gesperrt."
+            false -> "Die App bleibt nutzbar, Einträge werden danach übertragen."
+        }
+
     enum class Kind(val rank: Int) { MaintenanceRunning(0), Critical(1), MaintenanceSoon(2), Warning(3), Maintenance(4), Info(5) }
 
     /** Farbe: Information (blau), Warnung (gelb), Fehler (rot). */
@@ -189,7 +219,7 @@ object NoticePresentation {
             kind = kind, title = if (running) "Wartungsarbeiten laufen" else "Geplante Wartung",
             text = m.message ?: "EstrichONE ist in dieser Zeit nicht erreichbar. Bitte vorher abgleichen. Erfasste Daten bleiben auf dem Gerät gespeichert.",
             period = period(start, end, now, zone), relative = relative(start, end, now, zone), remaining = if (running) remaining(end, now) else "",
-            source = sourceText(m.source), start = start, end = end,
+            source = sourceText(m.source), start = start, end = end, locksApp = m.lockApps,
         )
     }
 
@@ -207,6 +237,19 @@ object NoticePresentation {
         if (expanded || open.size <= 1) return open to 0
         val shown = open.filterIndexed { index, item -> index == 0 || !item.isDismissible }
         return shown to open.size - shown.size
+    }
+
+    /** „Heute“: Wartung, Störungen und Warnungen als große Karten ganz oben (höchstens [limit]), der Rest als eine Zeile. */
+    fun today(open: List<NoticeItem>, limit: Int = 2): Pair<List<NoticeItem>, List<NoticeItem>> {
+        val cards = open.filter { it.kind != NoticeItem.Kind.Info }.take(limit)
+        return cards to open.filter { it !in cards }
+    }
+
+    /** Leiste auf allen anderen Seiten: Störungen, Wartung in Kürze und ab 24 Stunden vor dem Beginn auch die geplante. */
+    fun showsInStrip(item: NoticeItem, now: Instant): Boolean = when (item.kind) {
+        NoticeItem.Kind.Critical, NoticeItem.Kind.MaintenanceSoon -> true
+        NoticeItem.Kind.Maintenance -> item.start?.let { Duration.between(now, it).seconds <= 86_400 } ?: false
+        else -> false
     }
 
     fun moreText(count: Int) = if (count == 1) "1 weiterer Hinweis" else "$count weitere Hinweise"

@@ -159,6 +159,7 @@ fun HomeScreen() {
     val model = LocalModel.current
     val today = remember { LocalDate.now(Dates.zone) }
     val status by session.status.collectAsState()
+    val noticeState = rememberNoticeState(session)
     val cached = remember { session.cachedWeekPlan() }
     val plan by produceState(cached, status.outcome) { value = session.weekPlan(today) ?: value }
     val scope = rememberCoroutineScope()
@@ -215,6 +216,8 @@ fun HomeScreen() {
                 if (below) weather?.let { WeatherLabel(it, start = true) }
                 }
             }
+            // Wartung, Störung und Warnungen stehen groß ganz oben, vor allem anderen.
+            item(key = "noticeCards") { TodayNoticeCards(session, noticeState) }
             item(key = "search") { HomeSearch { nav.searchSites() } }
             item(key = "start") { StartTiles(wide = !tablet) }
             item(key = "status") {
@@ -223,7 +226,7 @@ fun HomeScreen() {
                 TransferLine(modifier = Modifier.padding(bottom = Space.s))
                 TeamsRolloutCard()
             }
-            item(key = "notices") { NoticeSummary(session) }
+            item(key = "notices") { NoticeSummary(session, noticeState) }
             if (planning) {
                 when {
                     plan == null -> item(key = "loading") { SkeletonRows(3) }
@@ -655,23 +658,101 @@ fun parseColor(hex: String?): Color? = hex?.removePrefix("#")?.takeIf { it.lengt
 
 // Systemhinweise
 
+/** Ausgeblendete Hinweise des Benutzers und die Uhr für Zeitangaben; gemeinsam für Karten, Zeile und Leiste. */
+class NoticeState(private val userId: String, private val prefs: de.estrichone.android.data.DevicePrefs) {
+    var dismissed by mutableStateOf(prefs.dismissedNotices(userId))
+        private set
+    var now: Instant by mutableStateOf(Instant.now())
+
+    fun dismiss(id: String) {
+        dismissed = dismissed + id
+        prefs.setDismissedNotices(userId, dismissed)
+    }
+
+    /** Offene Hinweise; eine laufende Wartung meldet schon der Abgleich („Wartung: …“), dann hier nicht doppelt. */
+    @Composable
+    fun open(session: Session): List<NoticeItem> {
+        val notices by session.notices.collectAsState()
+        val status by session.status.collectAsState()
+        return NoticePresentation.selection(NoticePresentation.items(notices, now), dismissed, expanded = true).first
+            .filter { it.kind != NoticeItem.Kind.MaintenanceRunning || status.maintenanceMessage == null }
+    }
+}
+
+@Composable
+fun rememberNoticeState(session: Session, key: Any? = null): NoticeState {
+    val prefs = LocalModel.current.prefs
+    val state = remember(session, key) { NoticeState(session.user.id, prefs) }
+    LaunchedEffect(state) { while (Live.polling) { delay(30_000); state.now = Instant.now() } }
+    return state
+}
+
+/** Wartung, Störungen und Warnungen als große, farbige Karten ganz oben auf „Heute“. */
+@Composable
+fun TodayNoticeCards(session: Session, state: NoticeState) {
+    var details by remember { mutableStateOf<NoticeItem?>(null) }
+    val cards = NoticePresentation.today(state.open(session)).first
+    if (cards.isEmpty()) return
+    Column(Modifier.padding(bottom = Space.s).testTag("noticeCards"), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        cards.forEach { item ->
+            val (color, soft) = noticeColors(item)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(soft)
+                .clickable(onClickLabel = "Details") { details = item }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp)) {
+                Icon(noticeIcon(item), null, tint = color, modifier = Modifier.padding(top = 2.dp).size(28.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (item.period.isNotEmpty()) Text(item.period, style = MaterialTheme.typography.titleSmall)
+                    val countdown = item.relative.ifEmpty { item.remaining }
+                    if (countdown.isNotEmpty()) Text(countdown.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = color)
+                    Text(item.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (item.lockText.isNotEmpty()) Text(item.lockText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+                if (item.isDismissible) {
+                    IconButton(onClick = { state.dismiss(item.id) }) { Icon(Icons.Filled.Close, "Ausblenden", tint = tones.textSecondary) }
+                } else {
+                    Spacer(Modifier.width(12.dp))
+                }
+            }
+        }
+    }
+    details?.let { NoticeDetails(it) { details = null } }
+}
+
+/** Wichtigster Hinweis für die Leiste oben auf allen Seiten außer „Heute“; `null` ohne. */
+@Composable
+fun noticeStripItem(session: Session, visible: Boolean): NoticeItem? {
+    val state = rememberNoticeState(session, visible)
+    val item = state.open(session).firstOrNull { NoticePresentation.showsInStrip(it, state.now) }
+    return if (visible) item else null
+}
+
+@Composable
+fun NoticeStrip(item: NoticeItem) {
+    var details by remember { mutableStateOf<NoticeItem?>(null) }
+    val (color, soft) = noticeColors(item)
+    Row(Modifier.fillMaxWidth().background(soft).clickable(onClickLabel = "Details") { details = item }.windowInsetsPadding(WindowInsets.statusBars)
+        .heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp).testTag("noticeStrip"), verticalAlignment = Alignment.CenterVertically) {
+        Icon(noticeIcon(item), null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(listOf(item.title, item.relative).filter { it.isNotEmpty() }.joinToString(", "), style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = color, modifier = Modifier.size(20.dp))
+    }
+    details?.let { NoticeDetails(it) { details = null } }
+}
+
 /**
- * Mitteilungen der Verwaltung bzw. des Betreibers (Störung, Wartung, Neuigkeiten) als eine kompakte Zeile: „3 Mitteilungen“
+ * Übrige Mitteilungen der Verwaltung bzw. des Betreibers (Neuigkeiten, weitere Hinweise) als eine kompakte Zeile: „3 Mitteilungen“
  * bzw. der Titel der einen. Störungen rot hervorgehoben. Antippen klappt die Liste auf; ausblendbare Mitteilungen lassen sich
  * dort schließen, Details öffnen ein Blatt.
  */
 @Composable
-fun NoticeSummary(session: Session) {
-    val model = LocalModel.current
-    val notices by session.notices.collectAsState()
-    var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(Unit) { while (Live.polling) { delay(30_000); now = Instant.now() } }
-    var dismissed by remember { mutableStateOf(model.prefs.dismissedNotices(session.user.id)) }
+fun NoticeSummary(session: Session, state: NoticeState) {
     var expanded by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<NoticeItem?>(null) }
-    val items = NoticePresentation.items(notices, now)
-    val summary = TodayOverview.noticeSummary(items, dismissed) ?: return
-    val (shown, _) = NoticePresentation.selection(items, dismissed, expanded = true)
+    val shown = NoticePresentation.today(state.open(session)).second
+    val summary = TodayOverview.noticeSummary(shown, state.dismissed) ?: return
     val color = when (summary.tone) {
         NoticeItem.Tone.Error -> tones.danger
         NoticeItem.Tone.Warning -> tones.warning
@@ -701,10 +782,7 @@ fun NoticeSummary(session: Session) {
         if (expanded) {
             shown.forEach { item ->
                 NoticeCard(item, onDetails = { details = item }, onDismiss = if (item.isDismissible) {
-                    {
-                        dismissed = dismissed + item.id
-                        model.prefs.setDismissedNotices(session.user.id, dismissed)
-                    }
+                    { state.dismiss(item.id) }
                 } else null)
             }
         }
@@ -785,8 +863,10 @@ private fun NoticeDetails(item: NoticeItem, onDismiss: () -> Unit) {
                 if (item.source.isNotEmpty()) { RowDivider(); RowItem("Absender", icon = Icons.Outlined.AccountCircle, subtitle = item.source) }
             }
             Text(item.text, style = MaterialTheme.typography.bodyLarge)
-            if (item.kind == NoticeItem.Kind.Maintenance || item.kind == NoticeItem.Kind.MaintenanceSoon) {
-                Secondary("Während der Wartung können Sie offline weiterarbeiten. Erfasstes bleibt auf dem Gerät und wird danach übertragen.")
+            when (item.locksApp) {
+                true -> Secondary("Die App ist während der Wartung gesperrt und gibt sich danach selbst wieder frei. Erfasstes bleibt auf dem Gerät und wird danach übertragen.")
+                false -> Secondary("Während der Wartung können Sie in der App weiterarbeiten. Erfasstes bleibt auf dem Gerät und wird danach übertragen.")
+                null -> Unit
             }
         }
     }

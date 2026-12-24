@@ -465,13 +465,16 @@ Content-Type: application/problem+json
 
 { "title": "Wartungsarbeiten", "detail": "EstrichONE wird auf Version 0.1.0 aktualisiert.", "status": 503,
   "code": "MAINTENANCE", "reason": "maintenance", "startsAt": "2026-10-28T18:00:00Z", "endsAt": "2026-10-28T18:30:00Z",
-  "adminsMayWork": true }
+  "adminsMayWork": true, "lockApps": true }
 ```
 
 - `reason` = `maintenance` (geplante Wartung) oder `restore` (Wiederherstellung aus dem Backup Center – dann sind auch
   Administratoren gesperrt, `endsAt` ist `null`).
 - Erreichbar bleiben: `/server-info`, `/auth/*`, `/setup`, `/system/notices`, `/system/health-banner`.
-- **Apps (iOS/Android):** bei `503` + `code = MAINTENANCE` Sperrbildschirm mit `title`, `detail`, `endsAt`
+- `lockApps` (auch in `GET /system/notices` unter `maintenance`): Schalter „Apps sperren“ der Wartung. `false`: Die Apps
+  arbeiten mit den Daten auf dem Gerät weiter, der Abgleich pausiert. Fehlt die Angabe, wird gesperrt. Bei
+  Wiederherstellung und Update immer `true`.
+- **Apps (iOS/Android):** bei `503` + `code = MAINTENANCE` und `lockApps` Sperrbildschirm mit `title`, `detail`, `endsAt`
   („voraussichtlich bis 18:30 Uhr“); **Outbox nicht verwerfen** – der Server hat nichts übernommen, alles wird nach dem
   Ende erneut gesendet. Freigabe erkennen: `GET /system/notices` (ohne Anmeldung) alle 60 Sekunden bzw. nach
   `Retry-After`; `maintenance` fehlt oder `active = false` → entsperren und Sync anstoßen. Nach einer Wiederherstellung
