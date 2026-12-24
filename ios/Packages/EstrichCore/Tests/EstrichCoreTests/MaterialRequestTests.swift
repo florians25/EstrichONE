@@ -285,6 +285,7 @@ struct MaterialRequestTests {
         #expect(ShoppingOverview.open(lines).map(\.description) == ["Estrichzusatz", "Kantenschutz"])
         #expect(ShoppingOverview.summary(lines) == "1 offen, 1 bestellt, 1 geliefert, 1 abgelehnt")
         #expect(ShoppingOverview.summary(Array(lines.prefix(1))) == "1 bestellt")
+        #expect(ShoppingOverview.summary([ShoppingLine(description: "Folie", status: .fromStock)]) == "1 in Bearbeitung")
         let draft = ShoppingLine(description: "Folie", draft: true)
         #expect(ShoppingOverview.summary([draft] + lines.prefix(2)) == "1 noch nicht angefordert, 1 offen, 1 bestellt")
         #expect(ShoppingOverview.open([draft] + lines).first?.draft == true)

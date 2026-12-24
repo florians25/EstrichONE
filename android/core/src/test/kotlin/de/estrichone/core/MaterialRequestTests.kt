@@ -207,6 +207,7 @@ class MaterialRequestTests {
         assertEquals(listOf("Estrichzusatz", "Kantenschutz"), ShoppingOverview.open(lines).map { it.description })
         assertEquals("1 offen, 1 bestellt, 1 geliefert, 1 abgelehnt", ShoppingOverview.summary(lines))
         assertEquals("1 bestellt", ShoppingOverview.summary(lines.take(1)))
+        assertEquals("1 in Bearbeitung", ShoppingOverview.summary(listOf(ShoppingLine(description = "Folie", status = MaterialRequestStatus.FromStock))))
         val draft = ShoppingLine(description = "Folie", draft = true)
         assertEquals("1 noch nicht angefordert, 1 offen, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
         assertTrue(ShoppingOverview.open(listOf(draft) + lines).first().draft)

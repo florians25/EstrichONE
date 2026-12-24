@@ -655,7 +655,7 @@ object ShoppingOverview {
     /** „2 offen, 3 angefordert, 1 geliefert“ bzw. „Noch nichts angefordert“. */
     fun summary(lines: List<ShoppingLine>): String {
         if (lines.isEmpty()) return "Noch nichts angefordert"
-        return sections(lines).joinToString(", ") { "${it.lines.size} ${it.group.title.lowercase(Locale.GERMANY)}" }
+        return sections(lines).joinToString(", ") { "${it.lines.size} ${it.group.title.replaceFirstChar(Char::lowercase)}" }
     }
 
     /**

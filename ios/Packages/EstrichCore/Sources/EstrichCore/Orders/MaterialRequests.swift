@@ -953,7 +953,7 @@ public enum ShoppingOverview {
     /// „2 noch nicht angefordert, 3 offen, 1 geliefert“ bzw. „Noch nichts angefordert“.
     public static func summary(_ lines: [ShoppingLine]) -> String {
         guard !lines.isEmpty else { return "Noch nichts angefordert" }
-        return sections(lines).map { "\($0.lines.count) \($0.group.title.lowercased())" }.joined(separator: ", ")
+        return sections(lines).map { "\($0.lines.count) \($0.group.title.prefix(1).lowercased())\($0.group.title.dropFirst())" }.joined(separator: ", ")
     }
 
     /// Letzte Anforderung dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas angefordert wurde (laut Verlauf). Ältere
