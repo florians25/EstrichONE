@@ -21,7 +21,10 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await signIn(page, 'admin', adminPassword);
   await call(page, 'PUT', '/api/v1/settings/modules', { modules: { customerPortal: true } });
   const customerId = crypto.randomUUID();
-  await call(page, 'POST', '/api/v1/contacts', { id: customerId, kind: 'person', name: 'Familie Huber Portal' });
+  await call(page, 'POST', '/api/v1/contacts', {
+    // Frühere Tests verbinden Lexware Office; dieser Kunde bleibt lokal.
+    id: customerId, kind: 'person', name: 'Familie Huber Portal', lexwareSync: false, lexwareCreateAnyway: true, lexwareSkipCheck: true,
+  });
   const { id: bauakteId } = await call<{ id: string }>(page, 'POST', '/api/v1/bauakten', {
     id: crypto.randomUUID(), title: 'Neubau Kundenportal', customerId, street: 'Am Hang 3', postalCode: '84028', city: 'Landshut',
   });

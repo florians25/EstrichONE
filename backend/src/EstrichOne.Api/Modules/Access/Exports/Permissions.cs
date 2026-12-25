@@ -154,6 +154,7 @@ public static class Permissions
         new("Eingangsbelege", "Eingangsbelege und Kosten der Bauakte (Beträge)."),
         new("Chat", "Unterhaltungen mit Kollegen und Büro."),
         new("Subunternehmerportal", "Zugänge und Freigaben für Subunternehmer."),
+        new("Kundenportal", "Zugänge für Kunden, Freigaben je Bauakte und Nachrichten."),
         new("Verwaltung", "Benutzer, Rollen und Nachrichten."),
         new("IT Center", "Geräte, Support und Rückmeldungen."),
         new("System", "Firmendaten, Integrationen, Sicherungen und Protokoll."),
