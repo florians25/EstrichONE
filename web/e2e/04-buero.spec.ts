@@ -89,11 +89,16 @@ test('Büro: Telefon-Schnellerfassung mit Wiedervorlage, Anfrage erfassen und in
   await form.getByLabel('Anliegen').fill('Heizestrich Halle Süd');
   await form.getByLabel('Ort', { exact: true }).fill('Landshut');
   await form.getByRole('button', { name: 'Speichern' }).click();
-  await page.getByRole('row', { name: /Lang Bau GmbH/ }).click();
-  const detail = page.getByRole('dialog', { name: /Anfrage.*: Petra Lang/ });
-  await detail.getByRole('button', { name: 'In Bearbeitung' }).click();
-  await detail.getByRole('button', { name: 'In Bauakte umwandeln' }).last().click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Umwandeln', exact: true }).click();
+  // Nach dem Speichern öffnet sich die Seite der Anfrage; sie steht auch in der Liste.
+  await expect(page).toHaveURL(/\/anfragen\/[0-9a-f-]{36}/);
+  await nav(page, 'Anfragen').click();
+  await page.getByRole('row', { name: /Heizestrich Halle Süd/ }).click();
+  await page.getByRole('button', { name: 'In Bearbeitung nehmen' }).click();
+  await page.getByRole('button', { name: 'In Bauakte umwandeln' }).click();
+  const convert = page.getByRole('dialog', { name: 'In Bauakte umwandeln' });
+  await expect(convert.getByRole('textbox', { name: 'Bauvorhaben' })).toHaveValue('Heizestrich Halle Süd, Landshut'); // Vorschlag aus Anliegen und Ort
+  await convert.getByRole('textbox', { name: 'Bauvorhaben' }).fill('Heizestrich Halle Süd');
+  await convert.getByRole('button', { name: 'Bauakte anlegen' }).click();
   await expect(page.getByRole('heading', { name: 'Heizestrich Halle Süd' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Lang Bau GmbH' })).toBeVisible();
 
