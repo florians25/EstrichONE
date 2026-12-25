@@ -11,6 +11,7 @@ const kindText: Record<InquiryFieldKind, string> = { ...Object.fromEntries(field
 /** Felder, die direkt in die Angaben der Anfrage übernommen werden. */
 export const standardFields: InquiryFormField[] = [
 	{ key: "name", label: "Name", kind: "text", required: true, half: true },
+	{ key: "firstName", label: "Vorname", kind: "text", half: true },
 	{ key: "company", label: "Firma", kind: "text", half: true },
 	{ key: "email", label: "E-Mail", kind: "email", required: true, half: true },
 	{ key: "phone", label: "Telefon", kind: "phone", half: true },
@@ -19,7 +20,7 @@ export const standardFields: InquiryFormField[] = [
 	{ key: "sitePostalCode", label: "PLZ", kind: "text", half: true },
 	{ key: "siteCity", label: "Ort", kind: "text", half: true },
 	{ key: "areaSquareMeters", label: "Fläche in m²", kind: "number", half: true },
-	{ key: "screedType", label: "Gewünschter Estrich", kind: "select", options: ["Zementestrich", "Calciumsulfatestrich", "Schnellestrich", "Weiß ich noch nicht"] },
+	{ key: "screedType", label: "Gewünschter Estrich", kind: "select", options: ["Beratung gewünscht", "Zementestrich", "Calciumsulfatestrich", "Heizestrich", "Schnellestrich", "Sichtestrich"] },
 	{ key: "desiredStart", label: "Wunschtermin", kind: "date", half: true },
 	{ key: "message", label: "Nachricht", kind: "textarea" },
 	{ key: "files", label: "Fotos und Pläne", kind: "files" },
@@ -38,13 +39,13 @@ export interface FieldRow extends InquiryFormField {
 }
 
 export const toRow = (f: InquiryFormField, open = false): FieldRow => ({
-	...f, help: f.help ?? "", required: !!f.required, half: !!f.half, standard: isStandard(f.key), kindText: kindText[f.kind], optionText: (f.options ?? []).join("\n"),
+	...f, help: f.help ?? "", placeholder: f.placeholder ?? "", required: !!f.required, half: !!f.half, standard: isStandard(f.key), kindText: kindText[f.kind], optionText: (f.options ?? []).join("\n"),
 	fixed: f.key === "name", open,
 });
 
 export function toField(row: FieldRow): InquiryFormField {
 	const options = row.kind === "select" ? row.optionText.split("\n").map((o) => o.trim()).filter(Boolean) : null;
-	return { key: row.key, label: row.label.trim(), kind: row.kind, required: !!row.required, half: !!row.half, help: row.help?.trim() || null, options };
+	return { key: row.key, label: row.label.trim(), kind: row.kind, required: !!row.required, half: !!row.half, help: row.help?.trim() || null, options, placeholder: row.placeholder?.trim() || null };
 }
 
 /** Neuer eindeutiger Schlüssel für ein eigenes Feld. */
@@ -81,17 +82,28 @@ export function checkForm(d: FormDraft): string | null {
 	if (empty) return `„${empty.label}“ braucht mindestens eine Auswahlmöglichkeit.`;
 	const wrong = lines(d.notifyText).find((e) => !mail.test(e));
 	if (wrong) return `Ungültige E-Mail-Adresse: ${wrong}`;
-	if (!/^#[0-9a-f]{6}$/i.test(d.color)) return "Die Farbe ist ungültig (Beispiel: #0a6ed1).";
+	if (!/^#[0-9a-f]{6}$/i.test(d.color)) return "Die Farbe ist ungültig (Beispiel: #0f62fe).";
 	if (d.privacyUrl?.trim() && !/^https?:\/\//i.test(d.privacyUrl.trim())) return "Die Adresse der Datenschutzerklärung muss mit https:// beginnen.";
 	return null;
 }
 
 export type PresetKey = "short" | "site" | "callback";
-export const formPresets: { key: PresetKey; name: string; description: string; icon: string; fields: string[]; title: string; intro: string }[] = [
-	{ key: "site", name: "Bauvorhaben anfragen", icon: "sap-icon://building", title: "Estrich anfragen",
-		description: "Kontakt, Baustelle, Fläche, Estrich, Wunschtermin sowie Fotos und Pläne",
+const standard = (key: string): InquiryFormField => standardFields.find((f) => f.key === key)!;
+
+export const formPresets: { key: PresetKey; name: string; description: string; icon: string; fields: (string | InquiryFormField)[]; title: string; intro: string }[] = [
+	{ key: "site", name: "Bauvorhaben anfragen", icon: "sap-icon://building", title: "Anfrage Estricharbeiten",
+		description: "Projektart, Estrich, Fläche, Zeitraum, Kontakt, Baustelle sowie Fotos und Pläne",
 		intro: "Beschreiben Sie kurz Ihr Bauvorhaben. Je genauer die Angaben, desto schneller können wir Ihnen ein Angebot machen.",
-		fields: ["screedType", "areaSquareMeters", "desiredStart", "message", "files", "siteStreet", "sitePostalCode", "siteCity", "name", "company", "email", "phone"] },
+		fields: [
+			{ key: "projectType", label: "Projektart", kind: "select", options: ["Neubau", "Sanierung", "Anbau / Erweiterung", "Gewerbe / Industrie", "Sonstiges"] },
+			{ ...standard("screedType"), label: "Estrichart" },
+			{ ...standard("areaSquareMeters"), label: "Ungefähre Fläche (m²)", placeholder: "z. B. 120" },
+			{ key: "period", label: "Gewünschter Zeitraum", kind: "text", half: true, placeholder: "z. B. Frühjahr" },
+			{ key: "underfloorHeating", label: "Fußbodenheizung vorhanden oder geplant", kind: "checkbox" },
+			{ ...standard("firstName"), required: true }, { ...standard("name"), label: "Nachname" }, "email", "phone",
+			{ ...standard("siteStreet"), required: true }, { ...standard("sitePostalCode"), required: true }, { ...standard("siteCity"), required: true },
+			{ ...standard("message"), label: "Ihre Nachricht", required: true, placeholder: "Beschreiben Sie kurz Ihr Vorhaben" }, "files",
+		] },
 	{ key: "short", name: "Kontaktformular", icon: "sap-icon://email", title: "Nehmen Sie Kontakt auf", description: "Name, E-Mail, Telefon und Nachricht",
 		intro: "Schreiben Sie uns. Wir melden uns in Kürze.", fields: ["name", "email", "phone", "subject", "message"] },
 	{ key: "callback", name: "Rückrufbitte", icon: "sap-icon://call", title: "Rückruf vereinbaren", description: "Nur Name, Telefon und kurzes Anliegen",
@@ -101,9 +113,9 @@ export const formPresets: { key: PresetKey; name: string; description: string; i
 export function presetFields(key: PresetKey): FieldRow[] {
 	const preset = formPresets.find((p) => p.key === key)!;
 	return preset.fields.map((k) => {
-		const f = standardFields.find((s) => s.key === k)!;
+		const f = typeof k === "string" ? standard(k) : k;
 		// Ohne E-Mail im Formular ist das Telefon die einzige Rückmeldemöglichkeit.
-		return toRow({ ...f, required: f.required || (k === "phone" && !preset.fields.includes("email")) });
+		return toRow({ ...f, required: f.required || (f.key === "phone" && !preset.fields.includes("email")) });
 	});
 }
 

@@ -52,6 +52,12 @@ internal sealed partial class InquiryService(
         return await db.Set<CallRecord>().IgnoreQueryFilters().CountAsync(c => c.FormId == formId && c.CalledAt > since, cancellationToken) >= MaxSubmissionsPerFormAndHour;
     }
 
+    private static string? FullName(IReadOnlyDictionary<string, string> values)
+    {
+        var name = $"{Value(values, InquiryFieldKeys.FirstName)} {Value(values, InquiryFieldKeys.Name)}".Trim();
+        return name.Length > 200 ? name[..200] : name;
+    }
+
     public async Task<InquiryReceipt> SubmitAsync(InquiryForm form, InquirySubmission submission, string baseUrl, CancellationToken cancellationToken)
     {
         // Zweimal gesendet (Doppelklick, Seite neu geladen): dieselbe Bestätigung zeigen, nichts doppelt anlegen.
@@ -63,7 +69,7 @@ internal sealed partial class InquiryService(
         var now = clock.GetUtcNow();
         var v = submission.Values;
         var call = CallRecord.Create(submission.Id, CallKind.Inquiry, form.ResponsibleUserId, now);
-        call.Update(new CallDetails(CallDirection.Inbound, CallSource.Website, CallPriority.Normal, Value(v, InquiryFieldKeys.Name), Value(v, InquiryFieldKeys.Phone),
+        call.Update(new CallDetails(CallDirection.Inbound, CallSource.Website, CallPriority.Normal, FullName(v), Value(v, InquiryFieldKeys.Phone),
             Value(v, InquiryFieldKeys.Email), Value(v, InquiryFieldKeys.Company), null, null, Value(v, InquiryFieldKeys.Subject) ?? form.Title,
             Value(v, InquiryFieldKeys.Message), false, null, null, Number(Value(v, InquiryFieldKeys.Area)), Value(v, InquiryFieldKeys.ScreedType),
             Date(Value(v, InquiryFieldKeys.DesiredStart)), Value(v, InquiryFieldKeys.SiteStreet), Value(v, InquiryFieldKeys.SitePostalCode),

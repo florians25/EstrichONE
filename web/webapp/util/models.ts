@@ -706,6 +706,7 @@ export interface InquiryFormField {
   help?: string | null;
   options?: string[] | null;
   half?: boolean;
+  placeholder?: string | null;
 }
 
 export interface InquiryFormDto {

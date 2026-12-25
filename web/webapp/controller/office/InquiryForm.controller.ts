@@ -55,7 +55,7 @@ export default class InquiryForm extends BaseController {
 		const withMail = fields.some((f) => f.key === "email");
 		const site = company?.website?.trim();
 		return {
-			id: uuidv7(), key: "", name: preset.name, title: preset.title, intro: preset.intro, submitText: "Anfrage senden", thanksText: null, consentText: "", privacyUrl: null, color: "#0a6ed1",
+			id: uuidv7(), key: "", name: preset.name, title: preset.title, intro: preset.intro, submitText: "Anfrage senden", thanksText: null, consentText: "", privacyUrl: null, color: "#0f62fe",
 			showLogo: true, steps: true, active: true, fields: fields.map(toField), sites: site ? [site.includes("://") ? site : `https://${site}`] : [], notifyEmails: company?.email ? [company.email] : [],
 			responsibleUserId: session.data.user?.id ?? "", responsibleName: null, confirmByMail: withMail, confirmText: null, statusPage: withMail, version: 0, updatedAt: "", url: "", previewUrl: "",
 			embedCode: "", inquiries: 0, lastInquiryAt: null,

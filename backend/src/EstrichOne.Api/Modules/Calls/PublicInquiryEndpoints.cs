@@ -69,7 +69,7 @@ internal static class PublicInquiryEndpoints
     {
         var companies = http.RequestServices.GetRequiredService<ICompanyProfiles>();
         return new InquiryPageFrame(await companies.GetDisplayNameAsync(cancellationToken),
-            await http.RequestServices.GetRequiredService<IPdfBranding>().HasLogoAsync(cancellationToken), color ?? "#0a6ed1", http.Request.Query["einbetten"] == "1",
+            await http.RequestServices.GetRequiredService<IPdfBranding>().HasLogoAsync(cancellationToken), color ?? InquiryForm.DefaultColor, http.Request.Query["einbetten"] == "1",
             await companies.GetProfileAsync(cancellationToken));
     }
 

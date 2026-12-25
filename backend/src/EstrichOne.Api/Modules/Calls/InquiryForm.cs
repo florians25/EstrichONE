@@ -28,8 +28,9 @@ public enum InquiryFieldKind
 
 /// <summary>Ein Feld eines Webformulars. Felder mit bekanntem Schlüssel füllen die Anfrage, alle anderen stehen dort als Zusatzangaben.</summary>
 /// <param name="Half">Halbe Breite (zwei Felder nebeneinander).</param>
+/// <param name="Placeholder">Beispiel im leeren Feld, z. B. „z. B. 120“.</param>
 public sealed record InquiryFormField(string Key, string Label, InquiryFieldKind Kind, bool Required = false, string? Help = null,
-    IReadOnlyList<string>? Options = null, bool Half = false);
+    IReadOnlyList<string>? Options = null, bool Half = false, string? Placeholder = null);
 
 /// <summary>Antwort auf ein eigenes Feld.</summary>
 public sealed record InquiryAnswer(string Label, string Value);
@@ -38,6 +39,9 @@ public sealed record InquiryAnswer(string Label, string Value);
 public static class InquiryFieldKeys
 {
     public const string Name = "name";
+
+    /// <summary>Vorname als eigenes Feld; „name“ ist dann der Nachname. In der Anfrage steht beides zusammen.</summary>
+    public const string FirstName = "firstName";
     public const string Company = "company";
     public const string Email = "email";
     public const string Phone = "phone";
@@ -55,6 +59,7 @@ public static class InquiryFieldKeys
         new Dictionary<string, (InquiryFieldKind[], int)>(StringComparer.Ordinal)
         {
             [Name] = ([InquiryFieldKind.Text], 200),
+            [FirstName] = ([InquiryFieldKind.Text], 80),
             [Company] = ([InquiryFieldKind.Text], 200),
             [Email] = ([InquiryFieldKind.Email], 254),
             [Phone] = ([InquiryFieldKind.Phone], 80),
@@ -76,6 +81,8 @@ public static class InquiryFieldKeys
 /// </summary>
 public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
 {
+    /// <summary>Hauptfarbe neuer Formulare und der Kundenseiten ohne Formular.</summary>
+    public const string DefaultColor = "#0f62fe";
     public const int MaxFields = 40;
     public const int MaxOptions = 40;
     public const int MaxNotifyAddresses = 10;
@@ -148,10 +155,10 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
             throw new ArgumentException("Die Adresse der Datenschutzerklärung muss mit https:// beginnen.");
         }
 
-        Color = Blank(d.Color)?.ToLowerInvariant() ?? "#0a6ed1";
+        Color = Blank(d.Color)?.ToLowerInvariant() ?? DefaultColor;
         if (!HexColor().IsMatch(Color))
         {
-            throw new ArgumentException("Die Farbe ist ungültig (Beispiel: #0a6ed1).");
+            throw new ArgumentException("Die Farbe ist ungültig (Beispiel: #0f62fe).");
         }
 
         Fields = CheckFields(d.Fields);
@@ -219,7 +226,8 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
             }
 
             result.Add(new InquiryFormField(f.Key!, label.Length > 200 ? label[..200] : label, f.Kind, f.Required || f.Key == InquiryFieldKeys.Name,
-                Blank(f.Help) is { Length: > 300 } help ? help[..300] : Blank(f.Help), f.Kind == InquiryFieldKind.Select ? options : null, f.Half));
+                Blank(f.Help) is { Length: > 300 } help ? help[..300] : Blank(f.Help), f.Kind == InquiryFieldKind.Select ? options : null, f.Half,
+                Blank(f.Placeholder) is { Length: > 100 } example ? example[..100] : Blank(f.Placeholder)));
         }
 
         if (result.All(f => f.Key != InquiryFieldKeys.Name) || !result.Any(f => f.Key is InquiryFieldKeys.Email or InquiryFieldKeys.Phone))

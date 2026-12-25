@@ -260,12 +260,47 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task FirstAndLastName_AreStoredTogether_AndSiteBelongsToContactStep()
+    {
+        var form = await FormAsync(new
+        {
+            name = "Lang", title = "Anfrage stellen", notifyEmails = new[] { "anfragen@firma.example" },
+            fields = new object[]
+            {
+                new { key = "projectType", label = "Projektart", kind = "select", options = new[] { "Neubau", "Anbau / Erweiterung" } },
+                new { key = "underfloorHeating", label = "Fußbodenheizung", kind = "checkbox" },
+                new { key = "firstName", label = "Vorname", kind = "text", required = true },
+                new { key = "name", label = "Nachname", kind = "text" },
+                new { key = "email", label = "E-Mail", kind = "email", required = true },
+                new { key = "siteCity", label = "Ort", kind = "text" },
+                new { key = "message", label = "Ihre Nachricht", kind = "textarea" },
+            },
+        });
+        var html = await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms/{form.Key}", UriKind.Relative), Ct);
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        var (status, _) = await PostAsync(form.Key, new Dictionary<string, string>
+        {
+            ["_kennung"] = ticket, ["_einwilligung"] = "ja", ["projectType"] = "Neubau", ["underfloorHeating"] = "ja", ["firstName"] = "Markus", ["name"] = "Huber",
+            ["email"] = "markus.huber@example.org", ["siteCity"] = "Musterstadt", ["message"] = "Neubau",
+        });
+
+        status.ShouldBe(HttpStatusCode.OK);
+        var call = (await InquiriesAsync()).ShouldHaveSingleItem();
+        call.CallerName.ShouldBe("Markus Huber");
+        (await DetailAsync(call.Id)).Answers.Select(a => a.Label).ShouldBe(["Projektart", "Fußbodenheizung"]);
+        html.ShouldNotContain(">Baustelle</legend>");
+        html.ShouldContain(">Nachricht</legend>");
+    }
+
+    [Fact]
     public async Task LongForm_IsGroupedIntoSteps_AndKeepsOrderOfFields()
     {
         object[] fields =
         [
             new { key = "screedType", label = "Gewünschter Estrich", kind = "select", required = true, options = new[] { "Zementestrich", "Weiß ich noch nicht" } },
-            new { key = "message", label = "Nachricht", kind = "textarea" },
+            new { key = "message", label = "Nachricht", kind = "textarea", placeholder = "Ihr \"Vorhaben\"" },
             new { key = "siteStreet", label = "Straße", kind = "text" },
             new { key = "sitePostalCode", label = "PLZ", kind = "text", half = true },
             new { key = "siteCity", label = "Ort", kind = "text", half = true },
@@ -280,10 +315,11 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
 
         form.Steps.ShouldBeTrue();
         html.ShouldContain("novalidate data-schritte>");
-        var titles = new[] { ">Ihr Bauvorhaben</legend>", ">Baustelle</legend>", ">Ihre Kontaktdaten</legend>" }.Select(t => html.IndexOf(t, StringComparison.Ordinal)).ToList();
+        var titles = new[] { ">Ihr Projekt</legend>", ">Baustelle</legend>", ">Ihre Kontaktdaten</legend>" }.Select(t => html.IndexOf(t, StringComparison.Ordinal)).ToList();
         titles.ShouldAllBe(i => i > 0);
         titles.ShouldBeInOrder();
         html.ShouldContain("type=\"radio\" name=\"screedType\" value=\"Zementestrich\" required");
+        html.ShouldContain("placeholder=\"Ihr \"Vorhaben\"\"");
         undivided.ShouldNotContain("novalidate data-schritte>");
         undivided.ShouldContain("<legend");
     }

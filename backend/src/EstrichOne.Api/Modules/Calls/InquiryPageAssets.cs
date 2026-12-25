@@ -11,11 +11,11 @@ internal static class InquiryPageAssets
         @font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/fonts/plex-sans-600.woff2) format("woff2")}
         *,:before,:after{box-sizing:border-box}
         html{-webkit-text-size-adjust:100%}
-        body{margin:0;font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#161616;background:#fff}
-        .frei{background:#f4f4f4;min-height:100vh}
-        .leiste{display:flex;align-items:center;min-height:48px;padding:8px 16px;background:#161616;color:#f4f4f4;font-size:14px;line-height:1.3}
+        body{margin:0;font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#12233d;background:#fff}
+        .frei{background:#e9f0f9;min-height:100vh}
+        .leiste{display:flex;align-items:center;min-height:48px;padding:8px 16px;background:#0c1f3d;color:#fff;font-size:14px;line-height:1.3}
         .leiste strong{font-weight:600}
-        .leiste span{margin-left:12px;padding-left:12px;border-left:1px solid #6f6f6f;white-space:nowrap}
+        .leiste span{margin-left:12px;padding-left:12px;border-left:1px solid #5b7397;white-space:nowrap}
         main{max-width:720px;margin:0 auto}
         .frei main{background:#fff;padding:32px;margin:32px auto}
         .eingebettet main{padding:4px;max-width:none}
@@ -33,72 +33,73 @@ internal static class InquiryPageAssets
         .plz{grid-column:span 2}
         .ort{grid-column:span 4}
         .weg{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-        label,.titel{display:block;font-size:14px;color:#393939;margin-bottom:8px}
-        .wahl{display:flex;gap:12px;align-items:flex-start;color:#161616;margin:0}
-        .wahl input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#161616}
-        input:not([type=checkbox]):not([type=radio]),select,textarea{display:block;width:100%;min-height:48px;padding:11px 16px;font:inherit;color:inherit;background:#f4f4f4;border:0;border-bottom:1px solid #8d8d8d;border-radius:0}
+        label,.titel{display:block;font-size:14px;color:#2f405a;margin-bottom:8px}
+        .wahl{display:flex;gap:12px;align-items:flex-start;color:#12233d;margin:0}
+        .wahl input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--haupt)}
+        input:not([type=checkbox]):not([type=radio]),select,textarea{display:block;width:100%;min-height:48px;padding:11px 16px;font:inherit;color:inherit;background:#f0f5fb;border:0;border-bottom:1px solid #7f93ad;border-radius:0}
+        ::placeholder{color:#66788f;opacity:1}
         textarea{resize:vertical}
-        input:hover,select:hover,textarea:hover{background:#e8e8e8}
+        input:hover,select:hover,textarea:hover{background:#e2ebf6}
         input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}
         a:focus-visible,.wahl input:focus-visible{outline:2px solid #0f62fe;outline-offset:2px}
         button:focus-visible,.knopf:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px;box-shadow:inset 0 0 0 3px #fff}
         [aria-invalid=true]{outline:2px solid #da1e28;outline-offset:-2px}
         .fehler{color:#da1e28;font-size:14px;margin-top:6px}
         .pflicht{color:#da1e28}
-        .klein{color:#525252;font-size:14px}
+        .klein{color:#4a5b73;font-size:14px}
         .hinweis{margin-top:8px}
         .kacheln{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-        .kacheln label{position:relative;margin:0;font-size:16px;color:#161616;cursor:pointer}
+        .kacheln label{position:relative;margin:0;font-size:16px;color:#12233d;cursor:pointer}
         .kacheln input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-        .kacheln span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;height:100%;padding:12px 16px;border:1px solid transparent;background:#f4f4f4}
-        .kacheln span:after{content:"";flex:none;width:18px;height:18px;border:1px solid #8d8d8d;border-radius:50%}
-        .kacheln label:hover span{background:#e8e8e8}
-        .kacheln input:checked+span{border-color:#161616}
+        .kacheln span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;height:100%;padding:12px 16px;border:1px solid transparent;background:#f0f5fb}
+        .kacheln span:after{content:"";flex:none;width:18px;height:18px;border:1px solid #7f93ad;border-radius:50%}
+        .kacheln label:hover span{background:#e2ebf6}
+        .kacheln input:checked+span{border-color:var(--haupt);background:#e5effd}
         .kacheln input:checked+span:after{border:5px solid var(--haupt)}
         .kacheln input:focus-visible+span{outline:2px solid #0f62fe;outline-offset:-2px}
         .kacheln[aria-invalid=true]{outline-offset:4px}
         .ablagetext{display:none}
-        .js .ablage{position:relative;display:flex;align-items:center;min-height:96px;padding:16px;border:1px dashed #8d8d8d;background:#fff}
+        .js .ablage{position:relative;display:flex;align-items:center;min-height:96px;padding:16px;border:1px dashed #7f93ad;background:#fff}
         .js .ablagetext{display:block}
         .js .ablagetext strong{color:#0f62fe;font-weight:400}
         .js .ablage input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
-        .js .ablage:hover{background:#f4f4f4}
+        .js .ablage:hover{background:#f0f5fb}
         .js .ablage:focus-within,.js .ablage.zieht{outline:2px solid #0f62fe;outline-offset:-2px}
-        .js .ablage.zieht{background:#edf5ff}
+        .js .ablage.zieht{background:#e5effd}
         .dateien{list-style:none;margin:0;padding:0}
-        .dateien li{display:flex;align-items:center;gap:12px;margin-top:8px;padding:0 0 0 8px;background:#f4f4f4;min-height:64px}
-        .bild{flex:none;width:48px;height:48px;object-fit:cover;background:#e0e0e0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#525252}
+        .dateien li{display:flex;align-items:center;gap:12px;margin-top:8px;padding:0 0 0 8px;background:#f0f5fb;min-height:64px}
+        .bild{flex:none;width:48px;height:48px;object-fit:cover;background:#d9e2ee;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#4a5b73}
         .dateiname{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;padding:8px 0}
         #meldung:focus{outline:none}
-        .hint,.alert,.ok{padding:14px 16px;margin:16px 0;border-left:3px solid #0043ce;background:#edf5ff}
+        .hint,.alert,.ok{padding:14px 16px;margin:16px 0;border-left:3px solid #0043ce;background:#e5effd}
         .alert{border-color:#da1e28;background:#fff1f1}
         .ok{border-color:#198038;background:#defbe6}
         .fuss{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px}
         button,.knopf{display:inline-flex;align-items:center;min-height:48px;padding:12px 64px 12px 16px;border:0;border-radius:0;background:var(--haupt);color:var(--schrift);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
         button:hover,.knopf:hover{filter:brightness(.9)}
         button:disabled{opacity:.6;cursor:default}
-        button.zweit{background:#fff;color:#161616;border:1px solid #161616;padding-right:40px}
+        button.zweit{background:#fff;color:#12233d;border:1px solid #12233d;padding-right:40px}
         .dateien button.zweit{align-self:stretch;min-height:48px;padding:8px 16px;font-size:14px;border:0;background:transparent;color:#0f62fe}
-        .dateien button.zweit:hover{background:#e8e8e8;filter:none}
+        .dateien button.zweit:hover{background:#e2ebf6;filter:none}
         .fortschritt{margin:24px 0}
         .fortschritt div{display:flex;gap:2px;margin-top:8px}
-        .fortschritt i{flex:1;height:2px;background:#c6c6c6}
+        .fortschritt i{flex:1;height:2px;background:#c3d0e0}
         .fortschritt i.an{background:var(--haupt)}
         [hidden]{display:none!important}
         .laedt:before{content:"";width:16px;height:16px;margin-right:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dreh .8s linear infinite}
         @keyframes dreh{to{transform:rotate(1turn)}}
         .haken{width:48px;height:48px;margin:0 0 20px;border-radius:50%;background:#198038;position:relative}
         .haken:after{content:"";position:absolute;left:18px;top:11px;width:12px;height:21px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
-        .kontakt{margin:32px 0 0;padding-top:16px;border-top:1px solid #e0e0e0}
+        .kontakt{margin:32px 0 0;padding-top:16px;border-top:1px solid #d9e2ee}
         .frei main.portal{max-width:none;margin:0;padding:0;background:none}
-        .kopf{background:#fff;border-bottom:1px solid #e0e0e0;padding:32px 16px}
+        .kopf{background:#fff;border-bottom:1px solid #d9e2ee;padding:32px 16px}
         .raster{max-width:1152px;margin:0 auto}
         .kopf>*{max-width:1120px;margin-left:auto;margin-right:auto}
         .kopf h1{font-size:32px;margin-top:4px}
         .schritte{list-style:none;display:flex;margin-top:32px;margin-bottom:0;padding:0}
-        .schritte li{flex:1;padding:10px 12px 0 0;border-top:2px solid #c6c6c6;font-size:14px;color:#525252;display:flex;gap:8px}
-        .schritte span{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid #8d8d8d;border-radius:50%;position:relative}
-        .schritte .an{border-color:var(--haupt);color:#161616}
+        .schritte li{flex:1;padding:10px 12px 0 0;border-top:2px solid #c3d0e0;font-size:14px;color:#4a5b73;display:flex;gap:8px}
+        .schritte span{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid #7f93ad;border-radius:50%;position:relative}
+        .schritte .an{border-color:var(--haupt);color:#12233d}
         .schritte .an span{background:var(--haupt);border-color:var(--haupt)}
         .schritte .an span:after{content:"";position:absolute;left:4.5px;top:2px;width:5px;height:8px;border:solid var(--schrift);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
         .schritte [aria-current]{font-weight:600}
@@ -106,18 +107,18 @@ internal static class InquiryPageAssets
         .kachel{background:#fff;padding:24px;margin-bottom:16px}
         .seite .kachel:last-child{margin-bottom:0}
         dl{margin:0}
-        dl div{padding:10px 0;border-top:1px solid #e0e0e0}
-        dt{font-size:14px;color:#525252}
+        dl div{padding:10px 0;border-top:1px solid #d9e2ee}
+        dt{font-size:14px;color:#4a5b73}
         dd{margin:0;overflow-wrap:anywhere}
         .liste{list-style:none;margin:0;padding:0}
-        .liste li{padding:10px 0;border-top:1px solid #e0e0e0;overflow-wrap:anywhere}
-        .nachricht{padding:14px 16px;margin:0 64px 8px 0;background:#f4f4f4;border-left:3px solid #8d8d8d}
+        .liste li{padding:10px 0;border-top:1px solid #d9e2ee;overflow-wrap:anywhere}
+        .nachricht{padding:14px 16px;margin:0 64px 8px 0;background:#f0f5fb;border-left:3px solid #7f93ad}
         .nachricht p{margin:4px 0 0}
-        .eigene{margin:0 0 8px 64px;background:#edf5ff;border-color:var(--haupt)}
-        .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #e0e0e0}
+        .eigene{margin:0 0 8px 64px;background:#e5effd;border-color:var(--haupt)}
+        .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #d9e2ee}
         @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
         @media(max-width:860px){.raster{grid-template-columns:minmax(0,1fr);gap:0}}
-        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln{grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopf h1{font-size:26px}.raster{padding:8px 0}.kachel{padding:20px 16px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
+        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopf h1{font-size:26px}.raster{padding:8px 0}.kachel{padding:20px 16px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
         """;
 
     /// <summary>

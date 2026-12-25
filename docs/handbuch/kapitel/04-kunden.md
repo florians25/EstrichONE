@@ -151,7 +151,7 @@ Anfrage in EstrichONE an. Zum Ändern ist das Recht **Einstellungen ändern** n�
 ![Webformular bearbeiten](bilder/webformular.png "Formular mit Feldern und Vorschau")
 
 1. Wählen Sie eine Vorlage: **Bauvorhaben anfragen**, **Kontaktformular** oder **Rückrufbitte**.
-2. Passen Sie die Felder an: Bezeichnung, Pflicht, Reihenfolge, Hinweis. **Eigene Frage** ergänzt beliebige Angaben, auch
+2. Passen Sie die Felder an: Bezeichnung, Pflicht, Reihenfolge, Beispieltext und Hinweis. **Eigene Frage** ergänzt beliebige Angaben, auch
    als Auswahl, Zahl oder Datum.
 3. Unter **Eingang im Betrieb** legen Sie fest, wer zuständig ist und an welche Adressen zusätzlich eine E-Mail mit allen
    Angaben und Dateien geht. Eine Antwort auf diese E-Mail geht direkt an den Kunden.
@@ -160,8 +160,8 @@ Anfrage in EstrichONE an. Zum Ändern ist das Recht **Einstellungen ändern** n�
 
 ![Formular auf der Website](bilder/webformular-website.png "Eingebettetes Formular auf einer Beispiel-Website")
 
-Formulare ab sieben Feldern teilt EstrichONE in Schritte, etwa Bauvorhaben, Baustelle und Kontaktdaten. Maßgeblich ist die
-Reihenfolge der Felder. Unter **Aussehen** lässt sich das ausschalten. Eine Auswahl mit bis zu sechs Möglichkeiten
+Formulare ab sieben Feldern teilt EstrichONE in Schritte, etwa Projekt, Kontaktdaten und Nachricht. Maßgeblich ist die
+Reihenfolge der Felder. Unter **Aussehen** lässt sich das ausschalten. Eine Auswahl mit bis zu fünf Möglichkeiten
 erscheint als Schaltflächen zum Antippen, längere als Liste.
 
 Fehlende oder falsche Angaben zeigt das Formular direkt am Feld. Kunden können bis zu fünf Fotos oder PDF-Dateien

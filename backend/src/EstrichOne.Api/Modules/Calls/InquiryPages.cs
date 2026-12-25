@@ -74,7 +74,7 @@ internal static class InquiryPages
             var narrow = fields.Any(f => f.Key == InquiryFieldKeys.SitePostalCode && f.Half) && fields.Any(f => f.Key == InquiryFieldKeys.SiteCity && f.Half);
             foreach (var field in fields)
             {
-                Field(b, field, view.Values.GetValueOrDefault(field.Key), view.Errors.GetValueOrDefault(field.Key), narrow);
+                Field(b, field, view.Values.GetValueOrDefault(field.Key), view.Errors.GetValueOrDefault(field.Key), narrow, form.Fields.Any(f => f.Key == InquiryFieldKeys.FirstName));
             }
 
             if (i == sections.Count - 1)
@@ -88,7 +88,7 @@ internal static class InquiryPages
         b.Append("<div class=\"fuss\"><button type=\"submit\">").Append(E(form.SubmitText)).Append("</button><span class=\"klein\">* Pflichtangabe</span></div></form>");
         if (!frame.Embedded)
         {
-            Contact(b, frame, "Lieber persönlich? Sie erreichen uns");
+            ContactLine(b, frame, "Lieber persönlich? Sie erreichen uns");
         }
 
         return Page(form.Title, b.ToString(), frame with { HasLogo = frame.HasLogo && form.ShowLogo }, nonce, form.Key);
@@ -110,23 +110,29 @@ internal static class InquiryPages
         b.Append("</div>");
     }
 
+    private const string Project = "Ihr Projekt";
+    private const string Contact = "Ihre Kontaktdaten";
+
     /// <summary>
     /// Längere Formulare in Abschnitte gliedern: zusammenhängende Felder zu Bauvorhaben, Baustelle und Kontakt. Die Reihenfolge des Betriebs bleibt;
     /// kurze oder stark gemischte Formulare bleiben ungeteilt.
     /// </summary>
     internal static IReadOnlyList<(string? Title, IReadOnlyList<InquiryFormField> Fields)> Sections(IReadOnlyList<InquiryFormField> fields)
     {
-        static string Group(string key) => key switch
+        // Eigene Fragen und Nachricht gehören zum laufenden Abschnitt; nach den Kontaktdaten beginnt die Nachricht einen eigenen.
+        static string Group(string key, string? current) => key switch
         {
-            InquiryFieldKeys.Name or InquiryFieldKeys.Company or InquiryFieldKeys.Email or InquiryFieldKeys.Phone => "Ihre Kontaktdaten",
-            InquiryFieldKeys.SiteStreet or InquiryFieldKeys.SitePostalCode or InquiryFieldKeys.SiteCity => "Baustelle",
-            _ => "Ihr Bauvorhaben",
+            InquiryFieldKeys.Name or InquiryFieldKeys.FirstName or InquiryFieldKeys.Company or InquiryFieldKeys.Email or InquiryFieldKeys.Phone => Contact,
+            InquiryFieldKeys.SiteStreet or InquiryFieldKeys.SitePostalCode or InquiryFieldKeys.SiteCity => current == Contact ? Contact : "Baustelle",
+            InquiryFieldKeys.Message or InquiryFieldKeys.Files => current is null or Project ? Project : "Nachricht",
+            _ when InquiryFieldKeys.Standard.ContainsKey(key) => Project,
+            _ => current ?? Project,
         };
 
         var runs = new List<(string? Title, IReadOnlyList<InquiryFormField> Fields)>();
         foreach (var field in fields)
         {
-            var title = Group(field.Key);
+            var title = Group(field.Key, runs.Count > 0 ? runs[^1].Title : null);
             if (runs.Count > 0 && runs[^1].Title == title)
             {
                 ((List<InquiryFormField>)runs[^1].Fields).Add(field);
@@ -145,12 +151,14 @@ internal static class InquiryPages
         return runs.Select((r, i) => (runs.Take(i).Any(p => p.Title == r.Title) ? "Weitere Angaben" : r.Title, r.Fields)).ToList();
     }
 
-    private static void Field(StringBuilder b, InquiryFormField f, string? value, string? error, bool narrow)
+    private static void Field(StringBuilder b, InquiryFormField f, string? value, string? error, bool narrow, bool split)
     {
         var id = $"f-{f.Key}";
         var described = string.Join(' ', new[] { f.Help is null && f.Kind != InquiryFieldKind.Files ? null : $"{id}-h", error is null ? null : $"{id}-e" }.OfType<string>());
+        var example = f.Placeholder is null || f.Kind is InquiryFieldKind.Select or InquiryFieldKind.Checkbox or InquiryFieldKind.Files or InquiryFieldKind.Date
+            ? string.Empty : $" placeholder=\"{E(f.Placeholder)}\"";
         var common = $" id=\"{id}\" name=\"{E(f.Key)}\"{(f.Required ? " required" : string.Empty)}{(error is null ? string.Empty : " aria-invalid=\"true\"")}"
-            + (described.Length == 0 ? string.Empty : $" aria-describedby=\"{described}\"");
+            + (described.Length == 0 ? string.Empty : $" aria-describedby=\"{described}\"") + example;
         var width = narrow && f.Key == InquiryFieldKeys.SitePostalCode ? " plz" : narrow && f.Key == InquiryFieldKeys.SiteCity ? " ort" : f.Half ? " halb" : string.Empty;
         b.Append("<div class=\"feld").Append(width).Append(f.Key is InquiryFieldKeys.Email or InquiryFieldKeys.Phone ? " kontaktweg" : string.Empty).Append("\">");
         var star = f.Required ? " <span class=\"pflicht\" aria-hidden=\"true\">*</span>" : string.Empty;
@@ -159,10 +167,10 @@ internal static class InquiryPages
             b.Append("<label class=\"wahl\"><input type=\"checkbox\" value=\"ja\"").Append(common).Append(value is null ? string.Empty : " checked").Append("><span>")
                 .Append(E(f.Label)).Append(star).Append("</span></label>");
         }
-        else if (f.Kind == InquiryFieldKind.Select && f.Options is { Count: <= 6 } options)
+        else if (f.Kind == InquiryFieldKind.Select && f.Options is { Count: <= 5 } options)
         {
             // Wenige Möglichkeiten offen zeigen: ein Fingertipp statt Liste öffnen, lesen, wählen.
-            b.Append("<div class=\"titel\" id=\"").Append(id).Append("-t\">").Append(E(f.Label)).Append(star).Append("</div><div class=\"kacheln\" role=\"radiogroup\" id=\"")
+            b.Append("<div class=\"titel\" id=\"").Append(id).Append("-t\">").Append(E(f.Label)).Append(star).Append("</div><div class=\"kacheln").Append(options.All(o => o.Split(' ', '-').All(w => w.Length <= 11)) ? " eng" : string.Empty).Append("\" role=\"radiogroup\" id=\"")
                 .Append(id).Append("\" aria-labelledby=\"").Append(id).Append("-t\"").Append(f.Required ? " aria-required=\"true\"" : string.Empty)
                 .Append(error is null ? string.Empty : " aria-invalid=\"true\"").Append(described.Length == 0 ? string.Empty : $" aria-describedby=\"{described}\"").Append('>');
             foreach (var option in options)
@@ -202,7 +210,8 @@ internal static class InquiryPages
                         InquiryFieldKind.Number => "type=\"text\" inputmode=\"decimal\" data-zahl",
                         _ => f.Key switch
                         {
-                            InquiryFieldKeys.Name => "type=\"text\" autocomplete=\"name\"",
+                            InquiryFieldKeys.Name => $"type=\"text\" autocomplete=\"{(split ? "family-name" : "name")}\"",
+                            InquiryFieldKeys.FirstName => "type=\"text\" autocomplete=\"given-name\"",
                             InquiryFieldKeys.Company => "type=\"text\" autocomplete=\"organization\"",
                             InquiryFieldKeys.SiteStreet => "type=\"text\" autocomplete=\"address-line1\"",
                             InquiryFieldKeys.SitePostalCode => "type=\"text\" inputmode=\"numeric\" autocomplete=\"postal-code\"",
@@ -233,7 +242,7 @@ internal static class InquiryPages
 
     private const string FileList = "<ul class=\"dateien\" aria-live=\"polite\"></ul>";
 
-    private static void Contact(StringBuilder b, InquiryPageFrame frame, string lead)
+    private static void ContactLine(StringBuilder b, InquiryPageFrame frame, string lead)
     {
         if (frame.Contact is not { } c || (c.Phone ?? c.Email) is null)
         {

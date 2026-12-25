@@ -58763,6 +58763,12 @@
           "half": {
             "type": "boolean",
             "default": false
+          },
+          "placeholder": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -33,7 +33,7 @@ describe('Webformulare', () => {
     expect(move(rows, 0, 1).map((r) => r.key).slice(0, 2)).toEqual(['email', 'name']);
     expect(newKey([{ key: 'frage1' }])).toBe('frage2');
     expect(unusedStandard(rows).map((f) => f.key)).not.toContain('email');
-    expect(toField({ ...toRow({ key: 'frage1', label: ' Etage ', kind: 'select' }), optionText: 'EG\n\n OG ' })).toEqual({ key: 'frage1', label: 'Etage', kind: 'select', required: false, half: false, help: null, options: ['EG', 'OG'] });
+    expect(toField({ ...toRow({ key: 'frage1', label: ' Etage ', kind: 'select' }), optionText: 'EG\n\n OG ' })).toEqual({ key: 'frage1', label: 'Etage', kind: 'select', required: false, half: false, help: null, options: ['EG', 'OG'], placeholder: null });
     expect(lines('a@example.com; b@example.com\n')).toEqual(['a@example.com', 'b@example.com']);
   });
 
