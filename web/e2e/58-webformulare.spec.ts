@@ -16,6 +16,7 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await page.getByRole('button', { name: 'Verwenden' }).first().click();
   await page.getByRole('textbox', { name: 'Name im Büro' }).fill(`Website ${mark}`);
   await page.getByRole('button', { name: 'Eigene Frage' }).click();
+  await expect(page.locator('.eoFormField')).toHaveCount(13);
   await page.locator('.eoFormField').last().getByRole('textbox').first().fill('Etage');
   await page.locator('[id$="formNotify-inner"]').fill('buero@example.com');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();

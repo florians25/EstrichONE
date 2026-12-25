@@ -25,8 +25,8 @@
 					<Title text="Kontakt" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<VBox renderType="Bare" class="eoFactGrid">
 						<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://person-placeholder" class="eoFactIcon"/><Label text="Name"/><Text text="{= ${view>/c/callerName} || 'nicht angegeben' }"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/company} }"><core:Icon src="sap-icon://building" class="eoFactIcon"/><Label text="Firma"/><Text text="{view>/c/company}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/callerPhone} }"><core:Icon src="sap-icon://phone" class="eoFactIcon"/><Label text="Telefon"/><Link text="{view>/c/callerPhone}" href="tel:{view>/c/callerPhone}"/></FlexBox>
+						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/company} }"><core:Icon src="sap-icon://company-view" class="eoFactIcon"/><Label text="Firma"/><Text text="{view>/c/company}"/></FlexBox>
+						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/callerPhone} }"><core:Icon src="sap-icon://call" class="eoFactIcon"/><Label text="Telefon"/><Link text="{view>/c/callerPhone}" href="tel:{view>/c/callerPhone}"/></FlexBox>
 						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/callerEmail} }"><core:Icon src="sap-icon://email" class="eoFactIcon"/><Label text="E-Mail"/><Link text="{view>/c/callerEmail}" href="mailto:{view>/c/callerEmail}" wrapping="true" class="eoWrapAny"/></FlexBox>
 						<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://customer" class="eoFactIcon"/><Label text="Kundenstamm"/>
 							<VBox renderType="Bare"><Link text="{view>/c/customerName}" href="/kunden/{view>/c/customerId}" visible="{= !!${view>/c/customerId} }"/><Text text="noch nicht zugeordnet" visible="{= !${view>/c/customerId} }"/></VBox></FlexBox>
@@ -39,7 +39,7 @@
 						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/subject} }"><core:Icon src="sap-icon://message-information" class="eoFactIcon"/><Label text="Anliegen"/><Text text="{view>/c/subject}"/></FlexBox>
 						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/site} }"><core:Icon src="sap-icon://addresses" class="eoFactIcon"/><Label text="Baustelle"/><Text text="{view>/site}"/></FlexBox>
 						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/areaSquareMeters} }"><core:Icon src="sap-icon://measure" class="eoFactIcon"/><Label text="Fläche"/><Text text="{path: 'view>/c/areaSquareMeters', formatter: 'fmt.area'}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/screedType} }"><core:Icon src="sap-icon://layout-bottom-pane" class="eoFactIcon"/><Label text="Estrich"/><Text text="{view>/c/screedType}"/></FlexBox>
+						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/screedType} }"><core:Icon src="sap-icon://building" class="eoFactIcon"/><Label text="Estrich"/><Text text="{view>/c/screedType}"/></FlexBox>
 						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/desiredStart} }"><core:Icon src="sap-icon://appointment-2" class="eoFactIcon"/><Label text="Wunschtermin"/><Text text="{path: 'view>/c/desiredStart', formatter: 'fmt.date'}"/></FlexBox>
 					</VBox>
 					<VBox items="{path: 'view>/answers', templateShareable: false}" renderType="Bare" class="eoFactGrid eoInquiryAnswers" visible="{= ${view>/answers}.length > 0 }">

@@ -4,6 +4,8 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { get } from "../../util/api";
 import { callForm, callTime, caller } from "../../util/callForm";
+import { date } from "../../util/format";
+import { callSources } from "../../util/labels";
 import { session } from "../../util/session";
 import type { RouteMatch } from "../../util/router";
 import type { CallResponse } from "../../util/models";
@@ -30,7 +32,8 @@ export default class Inquiries extends BaseController {
 		try {
 			const items = await get<CallResponse[]>("calls", { kind: "inquiry", open: m.getProperty("/tab") === "open" || undefined, limit: 500 });
 			await session.people();
-			m.setProperty("/all", items.map((c) => ({ ...c, who: caller(c), time: callTime(c.calledAt), by: session.shortName(c.handledByUserId), channel: c.formName ?? "" })));
+			m.setProperty("/all", items.map((c) => ({ ...c, who: caller(c), time: callTime(c.calledAt), by: session.shortName(c.handledByUserId), channel: c.formName ? `Webformular ${c.formName}` : callSources[c.source] ?? "",
+				wish: c.desiredStart ? `Wunschtermin ${date(c.desiredStart)}` : "" })));
 			m.setProperty("/waiting", items.filter((c) => c.awaitingReply).length);
 			this.onSearch();
 		} catch (error) {

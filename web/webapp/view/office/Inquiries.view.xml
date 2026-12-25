@@ -30,27 +30,21 @@
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
-					<Column width="9rem"><Text text="Status"/></Column>
-					<Column width="9.5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Eingang"/></Column>
+					<Column width="8.5rem"><Text text="Status"/></Column>
 					<Column><Text text="Anfragender"/></Column>
 					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Anliegen"/></Column>
-					<Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Ort"/></Column>
-					<Column width="5.5rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Fläche"/></Column>
-					<Column width="7.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Wunschtermin"/></Column>
-					<Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Kanal"/></Column>
-					<Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Zuständig"/></Column>
+					<Column width="13rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Baustelle"/></Column>
+					<Column width="11rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Eingang"/></Column>
+					<Column width="8.5rem" minScreenWidth="70rem" demandPopin="true"><Text text="Zuständig"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen">
 						<ObjectStatus text="{path: 'view>inquiryStatus', formatter: 'fmt.inquiryStatusText'}" state="{path: 'view>inquiryStatus', formatter: 'fmt.inquiryStatusState'}" inverted="true"/>
-						<Text text="{view>time}" class="eoTabular"/>
-						<VBox renderType="Bare"><ObjectIdentifier title="{view>who}" text="{view>number}"/>
+						<VBox renderType="Bare"><Text text="{view>who}" class="eoStrong"/><Text text="{view>number}" class="eoMuted"/>
 							<ObjectStatus text="Wartet auf Antwort" state="Warning" icon="sap-icon://comment" visible="{= ${view>awaitingReply} === true }"/></VBox>
-						<Text text="{= ${view>subject} || '' }"/>
-						<Text text="{= ${view>siteCity} || '' }"/>
-						<Text text="{path: 'view>areaSquareMeters', formatter: 'fmt.area'}" class="eoTabular"/>
-						<Text text="{path: 'view>desiredStart', formatter: 'fmt.date'}" class="eoTabular"/>
-						<VBox renderType="Bare"><Text text="{path: 'view>source', formatter: 'fmt.callSourceText'}"/><Text text="{view>channel}" class="eoMuted" visible="{= !!${view>channel} }"/></VBox>
+						<VBox renderType="Bare"><Text text="{= ${view>subject} || '' }" maxLines="2"/><Text text="{view>wish}" class="eoMuted" visible="{= !!${view>wish} }"/></VBox>
+						<VBox renderType="Bare"><Text text="{= ${view>siteCity} || '' }"/><Text text="{path: 'view>areaSquareMeters', formatter: 'fmt.area'}" class="eoMuted eoTabular" visible="{= !!${view>areaSquareMeters} }"/></VBox>
+						<VBox renderType="Bare"><Text text="{view>time}" class="eoTabular"/><Text text="{view>channel}" class="eoMuted"/></VBox>
 						<Text text="{view>by}"/>
 					</ColumnListItem>
 				</items>

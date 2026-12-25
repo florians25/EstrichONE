@@ -3,6 +3,8 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type HTML from "sap/ui/core/HTML";
 import type Select from "sap/m/Select";
+import type HBox from "sap/m/HBox";
+import type VBox from "sap/m/VBox";
 import type MenuItem from "sap/m/MenuItem";
 import { del, get, put } from "../../util/api";
 import { showEmbedCode } from "../../util/embedDialog";
@@ -107,7 +109,14 @@ export default class InquiryForm extends BaseController {
 		if (field) this.setFields([...this.draft().fields, toRow(field)]);
 	}
 
-	onAddOwn(): void { this.setFields([...this.draft().fields, toRow({ key: newKey(this.draft().fields), label: "", kind: "text" }, true)]); }
+	onAddOwn(): void { this.setFields([...this.draft().fields, toRow({ key: newKey(this.draft().fields), label: "", kind: "text" }, true)]); this.focusLast(); }
+
+	/** Cursor in die Bezeichnung des neuen Feldes. */
+	private focusLast(): void {
+		const rows = (this.byId("fieldList") as VBox).getItems();
+		const input = (rows[rows.length - 1] as VBox | undefined)?.getItems()[0] as HBox | undefined;
+		setTimeout(() => input?.getItems()[0]?.focus());
+	}
 	onColor(event: Event): void { this.model().setProperty("/f/color", String(event.getParameter("key" as never)).toLowerCase()); }
 
 	private body(): Record<string, unknown> {

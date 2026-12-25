@@ -22,7 +22,7 @@
 					<VBox id="fieldList" items="{path: 'view>/f/fields', templateShareable: false}" renderType="Bare">
 						<VBox renderType="Bare" class="eoFormField">
 							<HBox renderType="Bare" alignItems="Center" class="eoFormFieldHead">
-								<Input value="{view>label}" maxLength="200" ariaLabelledBy="fieldLabelText" placeholder="Bezeichnung" class="eoFormFieldName"/>
+								<Input value="{view>label}" valueLiveUpdate="true" maxLength="200" ariaLabelledBy="fieldLabelText" placeholder="Bezeichnung" class="eoFormFieldName"/>
 								<Text text="{view>kindText}" class="eoMuted eoFormFieldKind" wrapping="false"/>
 								<CheckBox text="Pflicht" selected="{view>required}" enabled="{= !${view>fixed} }"/>
 								<Button icon="sap-icon://slim-arrow-up" type="Transparent" tooltip="Nach oben" press=".onUp"/>
@@ -32,7 +32,7 @@
 							</HBox>
 							<VBox renderType="Bare" class="eoFormFieldMore" visible="{view>open}">
 								<VBox renderType="Bare" visible="{= !${view>standard} }"><Label text="Art"/><Select selectedKey="{path: 'view>kind', mode: 'OneWay'}" items="{path: 'view>/kinds', templateShareable: false}" change=".onKind" width="100%"><core:Item key="{view>key}" text="{view>text}"/></Select></VBox>
-								<VBox renderType="Bare" visible="{= ${view>kind} === 'select' }"><Label text="Auswahlmöglichkeiten (eine je Zeile)"/><TextArea value="{view>optionText}" rows="4" growing="true" width="100%"/></VBox>
+								<VBox renderType="Bare" visible="{= ${view>kind} === 'select' }"><Label text="Auswahlmöglichkeiten (eine je Zeile)"/><TextArea value="{view>optionText}" valueLiveUpdate="true" rows="4" growing="true" width="100%"/></VBox>
 								<VBox renderType="Bare"><Label text="Hinweis unter dem Feld"/><Input value="{view>help}" maxLength="300"/></VBox>
 								<CheckBox text="Halbe Breite (zwei Felder nebeneinander)" selected="{view>half}"/>
 							</VBox>
