@@ -20,7 +20,11 @@ internal sealed record CustomerSiteCard(Guid Id, string? Number, string Title, s
 
 internal sealed record CustomerItemView(string Title, string? Detail, DateTimeOffset At, string State, string? Url, string? Hint);
 
-internal sealed record CustomerOverviewView(string Name, IReadOnlyList<CustomerItemView> Open, IReadOnlyList<CustomerSiteCard> Sites, IReadOnlyList<CustomerItemView> Inquiries);
+/// <param name="Site">Bezeichnung der Baustelle, nur in der Übersicht.</param>
+internal sealed record CustomerNewsView(Guid SiteId, string? Site, string Title, string? Detail, DateTimeOffset At);
+
+internal sealed record CustomerOverviewView(string Name, IReadOnlyList<CustomerItemView> Open, IReadOnlyList<CustomerSiteCard> Sites, IReadOnlyList<CustomerItemView> Inquiries,
+    IReadOnlyList<CustomerNewsView> News);
 
 internal sealed record CustomerFileView(Guid Id, string Name, bool Photo, bool Preview, DateTimeOffset At);
 
@@ -31,9 +35,9 @@ internal sealed record CustomerAppointmentView(string When, string Title, string
 /// <param name="Step">Position in <see cref="CustomerPage.Steps"/>; null bei pausierten und beendeten Baustellen.</param>
 internal sealed record CustomerSiteView(CustomerSiteCard Card, int? Step, string? Info, IReadOnlyList<CustomerAppointmentView> Appointments,
     IReadOnlyList<CustomerFileView> Documents, IReadOnlyList<CustomerFileView> Photos, IReadOnlyList<CustomerItemView> Open, bool AllowMessages,
-    IReadOnlyList<CustomerMessageView> Messages, string? Error, string? Draft, bool Sent);
+    IReadOnlyList<CustomerMessageView> Messages, string? Error, string? Draft, bool Sent, IReadOnlyList<CustomerNewsView> News);
 
-internal sealed record CustomerAccountView(string Name, string Email, string? Error, bool Changed);
+internal sealed record CustomerAccountView(string Name, string Email, string? Error, bool Changed, bool MailUpdates, bool Saved = false);
 
 /// <summary>Seite des Kundenportals mit Anmeldung als Daten; der Container „portal“ stellt sie dar (wie <see cref="InquiryPage"/>).</summary>
 internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login = null, CustomerForgotView? Forgot = null, CustomerPasswordView? Password = null,
@@ -219,6 +223,37 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
         b.Append("</ul></section>");
     }
 
+    private static void News(StringBuilder b, IReadOnlyList<CustomerNewsView> news)
+    {
+        if (news.Count == 0)
+        {
+            return;
+        }
+
+        b.Append("<section class=\"kachel\"><h2>Neuigkeiten</h2><ol class=\"neues\">");
+        // Was zusammen gespeichert wurde, steht unter einem Zeitpunkt.
+        foreach (var group in news.GroupBy(n => (n.SiteId, When: InquiryPages.When(n.At))))
+        {
+            var first = group.First();
+            b.Append("<li><div class=\"klein\">").Append(E(first.Site is null ? group.Key.When : $"{group.Key.When}, {first.Site}")).Append("</div>");
+            foreach (var n in group)
+            {
+                var title = E(n.Title);
+                b.Append("<div class=\"neu\">").Append(n.Site is null ? $"<strong>{title}</strong>" : $"<a href=\"/kunde/baustelle/{n.SiteId}\">{title}</a>");
+                if (n.Detail is { } detail)
+                {
+                    b.Append("<div class=\"klein\">").Append(E(detail).ReplaceLineEndings("<br>")).Append("</div>");
+                }
+
+                b.Append("</div>");
+            }
+
+            b.Append("</li>");
+        }
+
+        b.Append("</ol></section>");
+    }
+
     private string OverviewPage(StringBuilder b, CustomerOverviewView v)
     {
         Head(b, null, "Übersicht", $"Guten Tag, {v.Name}. Hier finden Sie alles zu Ihren Aufträgen bei uns.");
@@ -255,6 +290,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             b.Append("<section class=\"kachel\"><h2>Ihre Baustellen</h2><p class=\"klein\">Zurzeit ist keine Baustelle für Sie freigegeben. Sobald es etwas zu sehen gibt, finden Sie es hier.</p></section>");
         }
 
+        News(b, v.News);
         Items(b, "Ihre Anfragen", v.Inquiries, false);
         b.Append("</div><aside class=\"seite\">");
         InquiryPages.ContactCard(b, Frame);
@@ -267,6 +303,8 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
     private static string FileItem(CustomerSiteView v, CustomerFileView f) =>
         $"<li><span class=\"art\" aria-hidden=\"true\">{(f.Photo ? "Foto" : f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Datei")}</span><div><a href=\"{FileUrl(v, f)}\" target=\"_blank\" rel=\"noopener\">{E(f.Name)}</a><div class=\"klein\">{Day(f.At)}</div></div></li>";
+
+    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 
     private string SitePage(StringBuilder b, CustomerSiteView v)
     {
@@ -282,8 +320,12 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             b.Append("</ol>");
         }
 
+        b.Append("<dl class=\"fakten\"><div><dt>Nächster Termin</dt><dd>").Append(v.Appointments.FirstOrDefault(a => !a.Past) is { } next ? $"{E(next.Title)}<br><span class=\"klein\">{E(next.When)}</span>" : "Noch nicht eingetragen")
+            .Append("</dd></div><div><dt>Unterlagen und Fotos</dt><dd>").Append(Count(v.Documents.Count, "Dokument", "Dokumente")).Append(", ").Append(Count(v.Photos.Count, "Foto", "Fotos"))
+            .Append("</dd></div><div><dt>Zuletzt aktualisiert</dt><dd>").Append(v.News.Count > 0 ? Day(v.News[0].At) : "Noch keine Neuigkeiten").Append("</dd></div></dl>");
         b.Append("</div><div class=\"raster\"><div>");
         Items(b, "Wartet auf Ihre Antwort", v.Open, true);
+        News(b, v.News);
         if (v.Info is { } info)
         {
             b.Append("<section class=\"kachel\"><h2>Hinweise für Sie</h2>").Append(InquiryPages.Paragraphs(info)).Append("</section>");
@@ -381,7 +423,16 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
     private string AccountPage(StringBuilder b, CustomerAccountView v)
     {
         Head(b, null, "Konto", null);
-        b.Append("</div><div class=\"raster\"><section class=\"kachel\"><h2>Passwort ändern</h2>");
+        b.Append("</div><div class=\"raster\"><div><section class=\"kachel\"><h2>Benachrichtigungen</h2>");
+        if (v.Saved)
+        {
+            Ok(b, "Ihre Einstellung ist gespeichert.");
+        }
+
+        b.Append("<form class=\"schlicht\" method=\"post\" action=\"/kunde/konto/benachrichtigungen\" novalidate><div class=\"felder\"><div class=\"feld\"><label class=\"wahl\"><input type=\"checkbox\" name=\"neuigkeiten\" value=\"ja\"")
+            .Append(v.MailUpdates ? " checked" : string.Empty).Append("><span>Informieren Sie mich per E-Mail, wenn es Neues zu meiner Baustelle gibt</span></label>")
+            .Append("<div class=\"klein hinweis\">Neue Termine, Unterlagen, Fotos, Nachrichten und Änderungen am Stand.</div></div></div><div class=\"fuss\"><button type=\"submit\">Speichern</button></div></form></section>")
+            .Append("<section class=\"kachel\"><h2>Passwort ändern</h2>");
         if (v.Changed)
         {
             Ok(b, "Ihr Passwort ist geändert. Andere Geräte sind abgemeldet.");
@@ -392,7 +443,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             .Append(E(v.Email)).Append("\"></div><div class=\"felder\">");
         Input(b, "alt", "Bisheriges Passwort", "password", "current-password");
         NewPassword(b);
-        b.Append("</div><div class=\"fuss\"><button type=\"submit\">Passwort ändern</button></div></form></section><aside class=\"seite\"><section class=\"kachel\"><h2>Ihr Zugang</h2><dl><div><dt>Name</dt><dd>")
+        b.Append("</div><div class=\"fuss\"><button type=\"submit\">Passwort ändern</button></div></form></section></div><aside class=\"seite\"><section class=\"kachel\"><h2>Ihr Zugang</h2><dl><div><dt>Name</dt><dd>")
             .Append(E(v.Name)).Append("</dd></div><div><dt>E-Mail-Adresse</dt><dd>").Append(E(v.Email))
             .Append("</dd></div></dl><p class=\"klein\">Stimmt etwas nicht? Bitte melden Sie sich bei uns.</p></section>");
         InquiryPages.ContactCard(b, Frame);

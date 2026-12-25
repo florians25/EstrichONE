@@ -146,7 +146,7 @@ public static class CustomerMailCategories
     /// <summary>Bestätigung, Nachricht oder Statuswechsel zu einer Anfrage.</summary>
     public const string Inquiry = "customer.inquiry";
 
-    /// <summary>Kundenportal: Einladung, neues Passwort, Hinweis auf Neues (immer von Hand oder vom Kunden ausgelöst).</summary>
+    /// <summary>Kundenportal: Einladung, neues Passwort, Neuigkeiten zur Baustelle. Neuigkeiten gehen hinaus, solange die Freigabe der Bauakte es vorsieht.</summary>
     public const string CustomerPortal = "customer.customerportal";
 }
 
@@ -212,7 +212,7 @@ public static class CustomerMailHtml
         }
 
         return "<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:16px 0\"><tr><td style=\"border-radius:6px;background:#0a6ed1\">"
-            + $"<a href=\"{Encode(uri.AbsoluteUri)}\" style=\"display:inline-block;padding:10px 20px;color:#ffffff;text-decoration:none;font-weight:bold;"
+            + $"<a href=\"{Encode(uri.AbsoluteUri)}\" style=\"display:inline-block;padding:10px 20px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;"
             + $"font-family:Arial,Helvetica,sans-serif\">{Encode(text)}</a></td></tr></table>";
     }
 }

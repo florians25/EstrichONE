@@ -52,6 +52,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/public/customer/{**rest}"] = "public", // nur „Seite nicht gefunden“
         ["GET /api/v1/public/customer/passwort"] = "token", ["POST /api/v1/public/customer/passwort"] = "token",
         ["GET /api/v1/public/customer/konto"] = "public", ["POST /api/v1/public/customer/konto"] = "public",
+        ["POST /api/v1/public/customer/konto/benachrichtigungen"] = "public",
         ["GET /api/v1/public/customer/baustelle/{id:guid}"] = "public", ["POST /api/v1/public/customer/baustelle/{id:guid}"] = "public",
         ["GET /api/v1/public/customer/baustelle/{id:guid}/termine.ics"] = "public", ["GET /api/v1/public/customer/datei/{id:guid}/{fileId:guid}"] = "public",
         ["POST /api/v1/tickets/device"] = "token", // Gerät ohne Konto meldet ein Problem (Geräteschlüssel, Rate-Limit)

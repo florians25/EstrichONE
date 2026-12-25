@@ -59,6 +59,7 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await appointment.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(share).toContainText('Estrich verlegen');
   await shot(page, 'kundenportal-freigabe');
+  await expect(share.getByRole('checkbox', { name: 'Kunden bei Neuem automatisch per E-Mail informieren' })).toBeChecked();
   await share.getByRole('button', { name: 'Freigeben' }).click();
   await expect(page.locator('[id$="--portalShareState"]')).toHaveText(/Freigegeben/);
 
@@ -72,7 +73,8 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await shot(guest, 'kundenportal-uebersicht');
   await guest.getByRole('link', { name: /Neubau Kundenportal/ }).click();
   await expect(guest.getByText('Bitte halten Sie die Fenster drei Tage geschlossen.')).toBeVisible();
-  await expect(guest.getByText('Estrich verlegen')).toBeVisible();
+  await expect(guest.locator('.neues')).toContainText('Neuer Termin: Estrich verlegen');
+  await expect(guest.locator('.fakten')).toContainText('14.06.2032');
   await guest.getByLabel('Nachricht an uns').fill('Können wir am Montag noch einmal ins Haus?');
   await guest.locator('input[type="file"]').setInputFiles({ name: 'Grundriss.pdf', mimeType: 'application/pdf', buffer: pdf });
   await guest.getByRole('button', { name: 'Nachricht senden' }).click();
@@ -89,6 +91,14 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await expect(page.locator('[id$="--portalMessages"]')).toContainText('Ja, bis 10 Uhr gerne.');
   await guest.goto('/kunde');
   await expect(guest.getByText('1 neue Nachricht')).toBeVisible();
+
+  // Benachrichtigungen abbestellen.
+  await guest.getByRole('link', { name: 'Konto' }).click();
+  await expect(guest.getByLabel('Informieren Sie mich per E-Mail')).toBeChecked();
+  await guest.getByText('Informieren Sie mich per E-Mail').click();
+  await guest.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(guest.getByText('Ihre Einstellung ist gespeichert.')).toBeVisible();
+  await expect(guest.getByLabel('Informieren Sie mich per E-Mail')).not.toBeChecked();
 
   // Abmelden und wieder anmelden; ohne Sitzung führt jede Seite zur Anmeldung.
   await guest.getByRole('button', { name: 'Abmelden' }).click();

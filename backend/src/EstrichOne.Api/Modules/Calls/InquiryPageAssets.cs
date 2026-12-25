@@ -131,6 +131,13 @@ internal static class InquiryPageAssets
         .leiste nav a:hover,.leiste nav button:hover{background:#1f3a66;filter:none}
         .leiste nav [aria-current]{box-shadow:inset 0 -3px #78a9ff}
         .leiste nav form{display:flex;margin:0}
+        .fakten{display:flex;flex-wrap:wrap;gap:16px 48px;margin-top:24px;padding-top:20px;border-top:1px solid #d9e2ee}
+        .fakten div{padding:0;border:0}
+        .neues{list-style:none;margin:0;padding:0}
+        .neues li{position:relative;padding:0 0 20px 24px;border-left:1px solid #c3d0e0;margin-left:5px;overflow-wrap:anywhere}
+        .neues li:last-child{padding-bottom:0}
+        .neu{margin-top:6px}
+        .neues li:before{content:"";position:absolute;left:-6px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--haupt)}
         @media(max-width:640px){.leiste:has(nav){flex-wrap:wrap}.leiste nav{flex:1 0 100%;margin:8px -16px -8px;border-top:1px solid #33496c}}
         .baustellen{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:16px}
         .baustelle{display:flex;flex-direction:column;background:#fff;padding:24px;color:inherit;text-decoration:none;border-bottom:3px solid transparent}

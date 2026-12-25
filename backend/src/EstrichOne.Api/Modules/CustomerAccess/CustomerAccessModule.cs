@@ -13,6 +13,7 @@ public sealed class CustomerAccessModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<CustomerAccessService>();
+        services.AddHostedService<CustomerStatusJob>();
         services.AddScoped<ICustomerReferenceSource, CustomerAccessReferences>();
 
         // Ohne Anmeldung erreichbar: Aufrufe (mit Vorschaubildern) und Eingaben je Adresse begrenzen.

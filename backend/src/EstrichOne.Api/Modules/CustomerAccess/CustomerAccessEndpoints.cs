@@ -14,8 +14,9 @@ namespace EstrichOne.Api.Modules.CustomerAccess;
 
 /// <param name="HasPassword">Der Kunde hat seinen Zugang eingerichtet.</param>
 /// <param name="LinkExpiresAt">Offener Link für das erste oder ein neues Passwort.</param>
+/// <param name="MailUpdates">Der Kunde möchte E-Mails über Neuigkeiten.</param>
 public sealed record CustomerAccountResponse(Guid Id, string Name, string Email, bool IsActive, bool HasPassword, DateTimeOffset? LastLoginAt, DateTimeOffset? LinkExpiresAt,
-    DateTimeOffset? LockedUntil);
+    DateTimeOffset? LockedUntil, bool MailUpdates);
 
 public sealed record CustomerPortalSiteResponse(Guid BauakteId, string? Number, string Title, int Files, int Appointments, int Unread);
 
@@ -43,20 +44,29 @@ public sealed record CustomerShareFileResponse(Guid Id, string Name, string Kind
 
 public sealed record CustomerMessageResponse(Guid Id, bool FromOffice, string AuthorName, string Text, IReadOnlyList<Guid> FileIds, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt);
 
+/// <param name="Mailed">Der Kunde wurde darüber per E-Mail informiert.</param>
+public sealed record CustomerUpdateResponse(string Kind, string Title, string? Detail, DateTimeOffset CreatedAt, bool Mailed);
+
 /// <param name="Shared">Für den jetzigen Kunden der Bauakte freigegeben.</param>
 /// <param name="ActiveAccounts">Eingerichtete, nicht gesperrte Zugänge des Kunden.</param>
 /// <param name="Files">Alles, was freigegeben werden kann (ohne Angebote, Aufträge und Rechnungen).</param>
+/// <param name="MailUpdates">Den Kunden bei Neuem von selbst per E-Mail informieren.</param>
+/// <param name="News">Die letzten Neuigkeiten aus Sicht des Kunden.</param>
 public sealed record CustomerShareResponse(Guid BauakteId, Guid? CustomerId, string? CustomerName, int Accounts, int ActiveAccounts, bool Shared, string? Info, bool AllowMessages,
-    IReadOnlyList<CustomerAppointmentDto> Appointments, IReadOnlyList<CustomerShareFileResponse> Files, IReadOnlyList<CustomerMessageResponse> Messages, long Version, string Url);
+    IReadOnlyList<CustomerAppointmentDto> Appointments, IReadOnlyList<CustomerShareFileResponse> Files, IReadOnlyList<CustomerMessageResponse> Messages, long Version, string Url,
+    bool MailUpdates, IReadOnlyList<CustomerUpdateResponse> News);
 
 /// <param name="Version">Beim Ändern die gelesene Version; 0 beim Freigeben.</param>
-/// <param name="NotifyByMail">Kunden jetzt per E-Mail auf Neues hinweisen.</param>
+/// <param name="NotifyByMail">Kunden über diese Änderung per E-Mail informieren; ohne Angabe wie <paramref name="MailUpdates"/>.</param>
+/// <param name="MailUpdates">Kunden bei Neuem von selbst per E-Mail informieren (Vorgabe).</param>
 public sealed record SaveCustomerShareRequest(
     [property: MaxLength(CustomerShare.MaxInfoLength)] string? Info, bool AllowMessages,
     [property: Required, MaxLength(CustomerShare.MaxAppointments)] IReadOnlyList<CustomerAppointmentDto> Appointments,
-    [property: Required, MaxLength(CustomerShare.MaxFiles)] IReadOnlyList<Guid> FileIds, long Version, bool NotifyByMail);
+    [property: Required, MaxLength(CustomerShare.MaxFiles)] IReadOnlyList<Guid> FileIds, long Version,
+    bool? NotifyByMail = null, bool MailUpdates = true);
 
-public sealed record CustomerReplyRequest([property: Required, MaxLength(CustomerMessage.MaxTextLength)] string Text, bool NotifyByMail);
+/// <param name="NotifyByMail">Antwort zusätzlich per E-Mail senden; ohne Angabe wie in der Freigabe eingestellt.</param>
+public sealed record CustomerReplyRequest([property: Required, MaxLength(CustomerMessage.MaxTextLength)] string Text, bool? NotifyByMail = null);
 
 /// <param name="MailInfo">Ergebnis der gewünschten E-Mail in einem Satz.</param>
 public sealed record CustomerShareResult(CustomerShareResponse Share, string? MailInfo);
@@ -95,7 +105,7 @@ internal static class CustomerAccessEndpoints
     private static ProblemHttpResult AccountNotFound() => Problem(StatusCodes.Status404NotFound, "ACCOUNT_NOT_FOUND", "Diesen Zugang gibt es nicht (mehr).");
 
     private static CustomerAccountResponse Dto(CustomerAccount a, DateTimeOffset now) => new(a.Id, a.Name, a.Email, a.IsActive, a.PasswordHash is not null, a.LastLoginAt,
-        a.LinkHash is not null && a.LinkExpiresAt > now ? a.LinkExpiresAt : null, a.LockedUntil > now ? a.LockedUntil : null);
+        a.LinkHash is not null && a.LinkExpiresAt > now ? a.LinkExpiresAt : null, a.LockedUntil > now ? a.LockedUntil : null, a.MailUpdates);
 
     // Zugänge
 
@@ -215,12 +225,15 @@ internal static class CustomerAccessEndpoints
         var accounts = await db.Set<CustomerAccount>().AsNoTracking().Where(a => a.ContactId == bauakte.CustomerId).Select(a => new { a.IsActive, Ready = a.PasswordHash != null }).ToListAsync(cancellationToken);
         var list = await files.ListAsync(bauakte.Id, cancellationToken);
         var messages = await db.Set<CustomerMessage>().AsNoTracking().Where(m => m.BauakteId == bauakte.Id && m.ContactId == bauakte.CustomerId).OrderBy(m => m.CreatedAt).ToListAsync(cancellationToken);
+        var news = share is null ? [] : await db.Set<CustomerUpdate>().AsNoTracking().Where(u => u.BauakteId == bauakte.Id && u.ContactId == bauakte.CustomerId)
+            .OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id).Take(10).ToListAsync(cancellationToken);
         return new CustomerShareResponse(bauakte.Id, bauakte.CustomerId, customer, accounts.Count, accounts.Count(a => a.IsActive && a.Ready), share is not null, share?.Info, share?.AllowMessages ?? true,
             share?.Appointments.Select(a => new CustomerAppointmentDto(a.Date, a.EndDate, a.StartTime, a.EndTime, a.Title, a.Note)).ToList() ?? [],
             list.Where(CustomerAccessService.Shareable).Select(f => new CustomerShareFileResponse(f.Id, f.Name, f.Kind, f.Category, f.CapturedAt ?? f.CreatedAt, f.HasPreview,
                 share is not null && CustomerAccessService.IsShared(share, f))).ToList(),
             messages.Select(m => new CustomerMessageResponse(m.Id, m.FromOffice, m.AuthorName, m.Text, m.FileIds, m.CreatedAt, m.ReadAt)).ToList(), share?.Version ?? 0,
-            $"{service.PortalUrl(http.Request)}/baustelle/{bauakte.Id}");
+            $"{service.PortalUrl(http.Request)}/baustelle/{bauakte.Id}", share?.MailUpdates ?? true,
+            news.Select(u => new CustomerUpdateResponse(u.Kind, u.Title, u.Detail, u.CreatedAt, u.Mailed)).ToList());
     }
 
     private static async Task<(Bauakte? Bauakte, ProblemHttpResult? Problem)> BauakteAsync(Guid id, bool write, EstrichOneDbContext db, IBauakteAccess access, CancellationToken cancellationToken)
@@ -280,6 +293,7 @@ internal static class CustomerAccessEndpoints
             return Problem(StatusCodes.Status412PreconditionFailed, "VERSION_CONFLICT", "Die Freigabe wurde inzwischen geändert. Bitte neu laden.");
         }
 
+        var before = created ? null : new CustomerShareState(share!.Info, share.Appointments, share.FileIds);
         if (share is null)
         {
             share = CustomerShare.Create(id, current.UserId);
@@ -287,14 +301,21 @@ internal static class CustomerAccessEndpoints
         }
 
         share.Update(customerId, request.Info, request.AllowMessages, request.FileIds,
-            request.Appointments.Select(a => new CustomerAppointment(a.Date, a.EndDate, a.StartTime, a.EndTime, a.Title.Trim(), string.IsNullOrWhiteSpace(a.Note) ? null : a.Note.Trim())));
+            request.Appointments.Select(a => new CustomerAppointment(a.Date, a.EndDate, a.StartTime, a.EndTime, a.Title.Trim(), string.IsNullOrWhiteSpace(a.Note) ? null : a.Note.Trim())),
+            request.MailUpdates, service.PortalUrl(http.Request));
+        if (created)
+        {
+            share.StatusKnown(CustomerAccessService.Status(bauakte.Phase).Text);
+        }
+
         history.Record(id, created ? BauakteHistoryActions.CustomerPortalShared : BauakteHistoryActions.CustomerPortalChanged, new Dictionary<string, string?>
         {
             ["files"] = share.FileIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["appointments"] = share.Appointments.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
         await db.SaveChangesAsync(cancellationToken);
-        var info = request.NotifyByMail ? await service.NotifyCustomerAsync(share, "Neue Informationen", service.PortalUrl(http.Request), current.UserId, cancellationToken) : null;
+        var info = await service.AnnounceAsync(share, service.Changes(before, share, bauakte, available), request.NotifyByMail ?? request.MailUpdates, service.PortalUrl(http.Request),
+            current.UserId, cancellationToken);
         return TypedResults.Ok(new CustomerShareResult(await DtoAsync(bauakte, db, files, service, http, cancellationToken), info));
     }
 
@@ -340,7 +361,8 @@ internal static class CustomerAccessEndpoints
         db.Add(CustomerMessage.Create(share, true, author, request.Text, [], clock.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
         await MarkReadAsync(bauakte, db, clock, cancellationToken);
-        var info = request.NotifyByMail ? await service.NotifyCustomerAsync(share, "Eine neue Nachricht", service.PortalUrl(http.Request), current.UserId, cancellationToken) : null;
+        var info = await service.AnnounceAsync(share, [new CustomerNewsItem("message", $"Nachricht von {author}", CustomerNews.Shorten(request.Text.Trim()))],
+            request.NotifyByMail ?? share.MailUpdates, service.PortalUrl(http.Request), current.UserId, cancellationToken);
         return TypedResults.Ok(new CustomerShareResult(await DtoAsync(bauakte, db, files, service, http, cancellationToken), info));
     }
 

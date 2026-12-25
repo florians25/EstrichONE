@@ -5,7 +5,7 @@ import { del, get, post } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
 import { dateTime } from "../../../util/format";
 import { appointmentText } from "../../../util/subcontractors";
-import { shareHint, type CustomerShare, type CustomerShareResult } from "../../../util/customerPortal";
+import { newsLine, shareHint, type CustomerShare, type CustomerShareResult } from "../../../util/customerPortal";
 import { editCustomerShare } from "../../../util/customerPortalDialogs";
 import type { BauakteDetail } from "../../../util/models";
 
@@ -15,7 +15,7 @@ export default class CustomerPortal extends SectionBase {
 	private customerId: string | null = null;
 
 	protected init(): void {
-		this.v().setModel(new JSONModel({ share: null, messages: [], hint: "", reply: "", notify: false }), "kp");
+		this.v().setModel(new JSONModel({ share: null, messages: [], news: [], hint: "", reply: "", notify: true }), "kp");
 	}
 
 	private kp(): JSONModel {
@@ -23,7 +23,7 @@ export default class CustomerPortal extends SectionBase {
 	}
 
 	async show(bauakteId: string): Promise<void> {
-		if (bauakteId !== this.bauakteId) this.kp().setData({ share: null, messages: [], hint: "", reply: "", notify: false });
+		if (bauakteId !== this.bauakteId) this.kp().setData({ share: null, messages: [], news: [], hint: "", reply: "", notify: true });
 		await super.show(bauakteId);
 	}
 
@@ -49,6 +49,8 @@ export default class CustomerPortal extends SectionBase {
 		m.setProperty("/customerUrl", share.customerId ? `/kunden/${share.customerId}?abschnitt=kundenportal` : "");
 		m.setProperty("/appointmentsText", share.appointments.map((a) => `${appointmentText(a)}: ${a.title}`).join("\n") || "Keine");
 		m.setProperty("/filesText", [...shared.slice(0, 6).map((f) => f.name), shared.length > 6 ? `und ${shared.length - 6} weitere` : ""].filter(Boolean).join("\n") || "Keine");
+		m.setProperty("/notify", share.mailUpdates);
+		m.setProperty("/news", share.news.map((n) => ({ ...n, line: newsLine(n) })));
 		m.setProperty("/messages", share.messages.map((x) => ({ ...x, head: `${x.authorName}${x.fromOffice ? " (Büro)" : ""}, ${dateTime(x.createdAt)} Uhr`,
 			filesText: x.fileIds.length ? `Dateien: ${x.fileIds.map((id) => names.get(id) ?? "gelöschte Datei").join(", ")}` : "" })));
 	}
@@ -74,7 +76,6 @@ export default class CustomerPortal extends SectionBase {
 		const result = await this.run(() => post<CustomerShareResult>(`customer-portal/bauakten/${this.bauakteId}/messages`, { text, notifyByMail: m.getProperty("/notify") === true }));
 		if (!result) return;
 		m.setProperty("/reply", "");
-		m.setProperty("/notify", false);
 		this.saved(result, "Antwort gesendet");
 	}
 

@@ -15,6 +15,7 @@ using EstrichOne.Api.Tests.Support;
 using EstrichOne.Api.Tests.Sync;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 #pragma warning disable CA1861 // Anfragekörper im Test
 
@@ -291,7 +292,7 @@ public sealed partial class CustomerPortalAccessTests(PostgresFixture postgres) 
     }
 
     [Fact]
-    public async Task Nachrichten_mit_Dateien_in_beide_Richtungen_ohne_automatische_Mail()
+    public async Task Nachrichten_mit_Dateien_in_beide_Richtungen_und_Antwort_per_Mail()
     {
         await EnableAsync();
         await MailAsync();
@@ -334,11 +335,12 @@ public sealed partial class CustomerPortalAccessTests(PostgresFixture postgres) 
         page.Html.ShouldContain("&lt;i&gt;rein&lt;/i&gt;");
         (await SendAsync(HttpMethod.Get, "", session)).Html.ShouldNotContain("neue Nachricht");
 
-        var told = await ReadAsync<CustomerShareResult>(_admin.PostAsJsonAsync($"/api/v1/customer-portal/bauakten/{bauakte}/messages", new { text = "Geheimer Inhalt", notifyByMail = true }, Ct));
-        told.MailInfo.ShouldBe("Der Kunde ist per E-Mail benachrichtigt.");
+        var told = await ReadAsync<CustomerShareResult>(_admin.PostAsJsonAsync($"/api/v1/customer-portal/bauakten/{bauakte}/messages", new { text = "Bitte vorher anrufen." }, Ct));
+        told.MailInfo.ShouldBe("Der Kunde ist per E-Mail informiert.");
         (await _smtp.WaitForAsync(1, TimeSpan.FromSeconds(10))).ShouldBe(1);
         _smtp.Messages[0].To.ShouldBe(["huber@example.org"]);
-        _smtp.Messages[0].Data.ShouldNotContain("Geheimer");
+        _smtp.Messages[0].Data.ShouldContain("Bitte vorher anrufen.");
+        _smtp.Messages[0].Data.ShouldContain("Nachricht von");
         (await _admin.GetStringAsync(new Uri($"/api/v1/bauakten/{bauakte}/history", UriKind.Relative), Ct)).ShouldContain("Kundenportal eine Nachricht");
 
         // Ohne Nachrichten nimmt die Seite nichts an.
@@ -346,6 +348,98 @@ public sealed partial class CustomerPortalAccessTests(PostgresFixture postgres) 
         (await WriteAsync("Noch etwas", "", [])).Status.ShouldBe(HttpStatusCode.NotFound);
         (await _admin.DeleteAsync(new Uri($"/api/v1/customer-portal/bauakten/{bauakte}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await SendAsync(HttpMethod.Get, $"/baustelle/{bauakte}", session)).Status.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Neuigkeiten_gehen_von_selbst_per_Mail_hinaus_und_stehen_im_Portal()
+    {
+        await EnableAsync();
+        await MailAsync();
+        var customer = await CustomerAsync("Familie Huber");
+        var bauakte = await BauakteAsync("Neubau Huber", customer);
+        var (plan, sheet) = (await FileAsync(bauakte, "Raumplan.pdf", "other"), await FileAsync(bauakte, "Merkblatt.pdf", "other"));
+        var (_, session) = await AccountAsync(customer, "huber@example.org");
+        var day = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().DateTime).AddDays(9);
+        Task<CustomerShareResult> SaveAsync(long version, Guid[] files, params object[] appointments) => ReadAsync<CustomerShareResult>(
+            _admin.PutAsJsonAsync($"/api/v1/customer-portal/bauakten/{bauakte}", new { info = (string?)null, allowMessages = true, appointments, fileIds = files, version }, Ct));
+
+        // Ohne weitere Angabe wird der Kunde informiert, mit dem Inhalt der Neuigkeit.
+        var first = await SaveAsync(0, [plan], new { date = day, title = "Estrich verlegen" });
+        first.MailInfo.ShouldBe("Der Kunde ist per E-Mail informiert.");
+        first.Share.MailUpdates.ShouldBeTrue();
+        first.Share.News.Select(n => n.Kind).ShouldBe(["shared", "appointment", "document"], ignoreOrder: true);
+        first.Share.News.ShouldAllBe(n => n.Mailed);
+        (await _smtp.WaitForAsync(1, TimeSpan.FromSeconds(10))).ShouldBe(1);
+        _smtp.Messages[0].Data.ShouldContain("Raumplan.pdf");
+        _smtp.Messages[0].Data.ShouldContain("Neuer Termin: Estrich verlegen");
+        _smtp.Messages[0].Data.ShouldNotContain("Merkblatt.pdf");
+
+        // Nichts geändert: keine E-Mail. Geänderter Termin: nur diese Änderung.
+        var same = await SaveAsync(first.Share.Version, [plan], new { date = day, title = "Estrich verlegen" });
+        same.MailInfo.ShouldNotBeNull().ShouldContain("nichts ge");
+        var moved = await SaveAsync(same.Share.Version, [plan], new { date = day.AddDays(1), title = "Estrich verlegen" });
+        (await _smtp.WaitForAsync(2, TimeSpan.FromSeconds(10))).ShouldBe(2);
+        _smtp.Messages[1].Data.ShouldContain("Bisher: ");
+        _smtp.Messages[1].Data.ShouldNotContain("Raumplan.pdf");
+        var page = await SendAsync(HttpMethod.Get, $"/baustelle/{bauakte}", session);
+        page.Html.ShouldContain("Neuigkeiten");
+        page.Html.ShouldContain("Bisher: ");
+
+        // Abbestellt: Neues steht weiter im Portal, aber es geht keine E-Mail hinaus.
+        (await PostAsync("/konto/benachrichtigungen", session)).Location.ShouldBe("/kunde/konto?gespeichert=1");
+        _factory.Clock.Advance(TimeSpan.FromMinutes(1));
+        var quiet = await SaveAsync(moved.Share.Version, [plan, sheet], new { date = day.AddDays(1), title = "Estrich verlegen" });
+        quiet.MailInfo.ShouldNotBeNull().ShouldContain("abbestellt");
+        quiet.Share.News[0].Mailed.ShouldBeFalse();
+        (await PostAsync("/konto/benachrichtigungen", session, ("neuigkeiten", "ja"))).Status.ShouldBe(HttpStatusCode.Redirect);
+        (await SendAsync(HttpMethod.Get, "", session)).Html.ShouldContain("Neues Dokument");
+        (await _smtp.WaitForAsync(3, TimeSpan.FromSeconds(2))).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Neuer_Stand_wird_nach_zehn_Minuten_genau_einmal_gemeldet()
+    {
+        await EnableAsync();
+        await MailAsync();
+        var customer = await CustomerAsync("Familie Huber");
+        var bauakte = await BauakteAsync("Neubau Huber", customer);
+        var (_, session) = await AccountAsync(customer, "huber@example.org");
+        var shared = await ReadAsync<CustomerShareResult>(ShareAsync(bauakte));
+
+        async Task PhaseAsync(string phase)
+        {
+            var detail = await _admin.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{bauakte}", TestJson.Options, Ct);
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/bauakten/{bauakte}") { Content = JsonContent.Create(new { title = detail!.Title, customerId = customer, status = detail.Status, phase }, options: TestJson.Options) };
+            request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{detail.Version}\""));
+            using var response = await _admin.SendAsync(request, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        }
+
+        async Task<int> CheckAsync()
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<CustomerAccessService>().AnnounceStatusAsync(Ct);
+        }
+
+        // Versehentlich gewechselt und zurückgenommen: keine Meldung.
+        await PhaseAsync("inProgress");
+        await CheckAsync();
+        await PhaseAsync("ordered");
+        await CheckAsync();
+        _factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        await PhaseAsync("inProgress");
+        await CheckAsync();
+        _factory.Clock.Advance(TimeSpan.FromMinutes(8));
+        await CheckAsync();
+        (await _smtp.WaitForAsync(1, TimeSpan.FromSeconds(2))).ShouldBe(0);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(3));
+        await CheckAsync();
+        await CheckAsync();
+        (await _smtp.WaitForAsync(2, TimeSpan.FromSeconds(4))).ShouldBe(1);
+        _smtp.Messages[0].Data.ShouldContain("Neuer Stand: In Ausf");
+        (await SendAsync(HttpMethod.Get, $"/baustelle/{bauakte}", session)).Html.ShouldContain("Neuer Stand: In Ausf");
+        _admin.WithToken((await _admin.LoginOkAsync("chefin")).AccessToken); // die Uhr ist vorgestellt
+        (await _admin.GetFromJsonAsync<CustomerShareResponse>($"/api/v1/customer-portal/bauakten/{bauakte}", TestJson.Options, Ct))!.Version.ShouldBe(shared.Share.Version);
     }
 
     [Fact]

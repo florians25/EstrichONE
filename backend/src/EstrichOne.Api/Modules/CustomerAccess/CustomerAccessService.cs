@@ -25,6 +25,7 @@ internal sealed class CustomerAccessService(
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
     public static readonly TimeSpan RememberedLifetime = TimeSpan.FromDays(30);
     private const int MaxMessagesPerDay = 30;
+    private static readonly TimeSpan StatusDelay = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan ResetPause = TimeSpan.FromMinutes(5);
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
@@ -163,6 +164,12 @@ internal sealed class CustomerAccessService(
             + "Haben Sie das nicht angefordert, müssen Sie nichts tun. Ihr bisheriges Passwort bleibt gültig.", "Neues Passwort wählen", LinkUrl(portalUrl, link), null, null, cancellationToken);
     }
 
+    public async Task SetMailUpdatesAsync(CustomerAccount account, bool on, CancellationToken cancellationToken)
+    {
+        account.SetMailUpdates(on);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public static string LinkUrl(string portalUrl, string link) => $"{portalUrl}/passwort?link={link}";
 
     /// <summary>Einladung, vom Büro ausdrücklich ausgelöst.</summary>
@@ -175,8 +182,10 @@ internal sealed class CustomerAccessService(
     }
 
     private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string button, string url, Guid? bauakteId, Guid? userId,
-        CancellationToken cancellationToken) => mail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(account.Email, account.Name)],
-            new string(subject.Where(c => !char.IsControl(c)).ToArray()), $"{text}\n\n{button}:\n{url}", CustomerMailHtml.FromText(text) + CustomerMailHtml.Button(button, url),
+        CancellationToken cancellationToken) => SendAsync(account, subject, $"{text}\n\n{button}:\n{url}", CustomerMailHtml.FromText(text) + CustomerMailHtml.Button(button, url), bauakteId, userId, cancellationToken);
+
+    private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string html, Guid? bauakteId, Guid? userId, CancellationToken cancellationToken) => mail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(account.Email, account.Name)],
+            new string(subject.Where(c => !char.IsControl(c)).ToArray()), text, html,
             BauakteId: bauakteId, ContactId: account.ContactId, Category: CustomerMailCategories.CustomerPortal, SenderUserId: userId), cancellationToken);
 
     // Sicht des Kunden
@@ -203,7 +212,8 @@ internal sealed class CustomerAccessService(
         return new CustomerOverviewView(account.Name, items.Where(i => i.NeedsAnswer).Select(View).ToList(),
             shares.Select(s => (Share: s, Bauakte: bauakten[s.BauakteId])).OrderBy(x => BauaktePhases.IsClosed(x.Bauakte.Phase)).ThenByDescending(x => x.Bauakte.CreatedAt)
                 .Select(x => Card(x.Bauakte, x.Share, unread.GetValueOrDefault(x.Bauakte.Id))).ToList(),
-            items.Where(i => !i.NeedsAnswer).OrderByDescending(i => i.At).Select(View).ToList());
+            items.Where(i => !i.NeedsAnswer).OrderByDescending(i => i.At).Select(View).ToList(),
+            await NewsAsync(account.ContactId, ids, bauakten.ToDictionary(b => b.Key, b => b.Value.Title), 6, cancellationToken));
     }
 
     private async Task<List<CustomerPortalItem>> ItemsAsync(CustomerAccount account, IReadOnlyCollection<Guid> bauakteIds, CancellationToken cancellationToken)
@@ -266,7 +276,8 @@ internal sealed class CustomerAccessService(
             visible.Where(f => f.Kind == "document").Select(File).ToList(), visible.Where(f => f.Kind == "photo").Select(File).ToList(),
             (await ItemsAsync(account, [bauakte.Id], cancellationToken)).Where(i => i.NeedsAnswer && i.BauakteId == bauakte.Id).Select(View).ToList(), share.AllowMessages,
             messages.Select(m => new CustomerMessageView(!m.FromOffice, m.AuthorName, m.Text, m.CreatedAt,
-                m.FileIds.Where(byId.ContainsKey).Select(id => File(byId[id])).ToList())).ToList(), error, draft, sent);
+                m.FileIds.Where(byId.ContainsKey).Select(id => File(byId[id])).ToList())).ToList(), error, draft, sent,
+            await NewsAsync(account.ContactId, [bauakte.Id], null, 12, cancellationToken));
         await db.Set<CustomerMessage>().Where(m => m.BauakteId == bauakte.Id && m.ContactId == account.ContactId && m.FromOffice && m.ReadAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(m => m.ReadAt, clock.GetUtcNow()), cancellationToken);
         return view;
@@ -331,29 +342,112 @@ internal sealed class CustomerAccessService(
         return null;
     }
 
-    /// <summary>E-Mail an alle Zugänge des Kunden mit Passwort, vom Büro ausdrücklich gewünscht. Enthält keine Inhalte, nur den Link.</summary>
-    public async Task<string> NotifyCustomerAsync(CustomerShare share, string what, string portalUrl, Guid userId, CancellationToken cancellationToken)
+    /// <summary>Was sich gegenüber der bisherigen Freigabe für den Kunden geändert hat.</summary>
+    public IReadOnlyList<CustomerNewsItem> Changes(CustomerShareState? before, CustomerShare share, Bauakte bauakte, IReadOnlyDictionary<Guid, PortalFileInfo> available) =>
+        CustomerNews.Compare(before, new CustomerShareState(share.Info, share.Appointments, share.FileIds), Status(bauakte.Phase).Text, available, Today);
+
+    /// <summary>Vermerkt Neuigkeiten im Portal und informiert auf Wunsch alle eingerichteten Zugänge des Kunden per E-Mail. Liefert das Ergebnis in einem Satz.</summary>
+    public async Task<string?> AnnounceAsync(CustomerShare share, IReadOnlyList<CustomerNewsItem> news, bool byMail, string portalUrl, Guid? userId, CancellationToken cancellationToken)
     {
-        var accounts = await db.Set<CustomerAccount>().AsNoTracking().Where(a => a.ContactId == share.ContactId && a.IsActive && a.PasswordHash != null).ToListAsync(cancellationToken);
-        if (accounts.Count == 0)
+        if (news.Count == 0)
         {
-            return "Keine E-Mail gesendet: Der Kunde hat noch keinen eingerichteten Zugang.";
+            return byMail ? "Gespeichert. Keine E-Mail gesendet, weil sich für den Kunden nichts geändert hat." : null;
         }
 
-        var title = await db.Set<Bauakte>().AsNoTracking().Where(b => b.Id == share.BauakteId).Select(b => b.Title).SingleAsync(cancellationToken);
-        var company = await companies.GetDisplayNameAsync(cancellationToken);
+        var (sent, info) = byMail ? await MailNewsAsync(share, news, portalUrl, userId, cancellationToken) : (false, null);
+        var now = clock.GetUtcNow();
+        // Hinweise und Nachrichten stehen auf der Seite schon im Wortlaut. Die Millisekunden erhalten die Reihenfolge.
+        db.AddRange(news.Select((n, i) => CustomerUpdate.Create(share, n.Kind is "info" or "message" ? n with { Detail = null } : n, sent, now.AddMilliseconds(-i))));
+        await db.SaveChangesAsync(cancellationToken);
+        return info;
+    }
+
+    private async Task<(bool Sent, string Info)> MailNewsAsync(CustomerShare share, IReadOnlyList<CustomerNewsItem> news, string portalUrl, Guid? userId, CancellationToken cancellationToken)
+    {
+        var ready = await db.Set<CustomerAccount>().AsNoTracking().Where(a => a.ContactId == share.ContactId && a.IsActive && a.PasswordHash != null).ToListAsync(cancellationToken);
+        if (ready.Count == 0)
+        {
+            return (false, "Keine E-Mail gesendet: Der Kunde hat noch keinen eingerichteten Zugang.");
+        }
+
+        var accounts = ready.Where(a => a.MailUpdates).ToList();
+        if (accounts.Count == 0)
+        {
+            return (false, "Keine E-Mail gesendet: Der Kunde hat die Benachrichtigungen abbestellt.");
+        }
+
+        var bauakte = await db.Set<Bauakte>().AsNoTracking().SingleAsync(b => b.Id == share.BauakteId, cancellationToken);
         var sent = 0;
         string? problem = null;
         foreach (var account in accounts)
         {
-            var result = await SendAsync(account, $"{company}: Neues zu Ihrer Baustelle", $"Guten Tag,\n\n{what} zu Ihrer Baustelle „{title}“ finden Sie in unserem Kundenportal.",
-                "Kundenportal öffnen", $"{portalUrl}/baustelle/{share.BauakteId}", share.BauakteId, userId, cancellationToken);
+            var (text, html) = CustomerNews.Mail(account.Name, bauakte.Title, Address(bauakte), news, $"{portalUrl}/baustelle/{share.BauakteId}", $"{portalUrl}/konto", share.AllowMessages);
+            var result = await SendAsync(account, CustomerNews.Subject(news, bauakte.Title), text, html, share.BauakteId, userId, cancellationToken);
             sent += result.IsQueued ? 1 : 0;
             problem ??= result.IsQueued ? null : result.Message;
         }
 
-        return sent == 0 ? $"Keine E-Mail gesendet: {problem}" : sent == 1 ? "Der Kunde ist per E-Mail benachrichtigt." : $"{sent} Zugänge sind per E-Mail benachrichtigt.";
+        return (sent > 0, sent == 0 ? $"Keine E-Mail gesendet: {problem}" : sent == 1 ? "Der Kunde ist per E-Mail informiert." : $"{sent} Zugänge sind per E-Mail informiert.");
     }
+
+    /// <summary>
+    /// Meldet den neuen Stand freigegebener Baustellen. Zehn Minuten Wartezeit, damit ein versehentlicher Wechsel niemanden erreicht.
+    /// Schreibt am Versionszähler vorbei, sonst würde eine gerade geöffnete Freigabe im Büro ungültig.
+    /// </summary>
+    public async Task<int> AnnounceStatusAsync(CancellationToken cancellationToken)
+    {
+        if (!(await settings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.CustomerPortal))
+        {
+            return 0;
+        }
+
+        var now = clock.GetUtcNow();
+        var announced = 0;
+        var all = await db.Set<CustomerShare>().AsNoTracking().Join(db.Set<Bauakte>(), s => s.BauakteId, b => b.Id, (s, b) => new { Share = s, b.Phase, b.CustomerId })
+            .Where(x => x.CustomerId == x.Share.ContactId).ToListAsync(cancellationToken);
+        foreach (var (share, phase) in all.Select(x => (x.Share, x.Phase)))
+        {
+            var (status, _) = Status(phase);
+            var row = db.Set<CustomerShare>().Where(s => s.BauakteId == share.BauakteId && s.ContactId == share.ContactId && s.KnownStatus == share.KnownStatus);
+            if (share.KnownStatus == status)
+            {
+                if (share.PendingStatus is not null)
+                {
+                    await row.ExecuteUpdateAsync(set => set.SetProperty(s => s.PendingStatus, (string?)null).SetProperty(s => s.PendingSince, (DateTimeOffset?)null), cancellationToken);
+                }
+
+                continue;
+            }
+
+            if (share.PendingStatus != status)
+            {
+                await row.ExecuteUpdateAsync(set => set.SetProperty(s => s.PendingStatus, status).SetProperty(s => s.PendingSince, now), cancellationToken);
+                continue;
+            }
+
+            if (share.PendingSince > now - StatusDelay || await row.ExecuteUpdateAsync(set => set.SetProperty(s => s.KnownStatus, status)
+                .SetProperty(s => s.PendingStatus, (string?)null).SetProperty(s => s.PendingSince, (DateTimeOffset?)null), cancellationToken) == 0)
+            {
+                continue;
+            }
+
+            // Zurück in die Vorbereitung und ein Abbruch sind Sache eines Gesprächs, keine Meldung.
+            if (phase is BauaktePhase.Inquiry or BauaktePhase.Quoted or BauaktePhase.Cancelled or BauaktePhase.Declined || share.KnownStatus is null)
+            {
+                continue;
+            }
+
+            await AnnounceAsync(share, [new CustomerNewsItem("status", $"Neuer Stand: {status}", $"Bisher: {share.KnownStatus}")], share.MailUpdates && share.PortalUrl is not null,
+                share.PortalUrl ?? string.Empty, null, cancellationToken);
+            announced++;
+        }
+
+        return announced;
+    }
+
+    private async Task<List<CustomerNewsView>> NewsAsync(Guid contactId, List<Guid> bauakteIds, Dictionary<Guid, string>? titles, int count, CancellationToken cancellationToken) =>
+        (await db.Set<CustomerUpdate>().AsNoTracking().Where(u => u.ContactId == contactId && bauakteIds.Contains(u.BauakteId)).OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id)
+            .Take(count).ToListAsync(cancellationToken)).Select(u => new CustomerNewsView(u.BauakteId, titles?.GetValueOrDefault(u.BauakteId), u.Title, u.Detail, u.CreatedAt)).ToList();
 
     /// <summary>Kommende Termine der Baustelle als Kalenderdatei (RFC 5545), Ortszeit Deutschland.</summary>
     public string Calendar(CustomerShare share, Bauakte bauakte, string company)

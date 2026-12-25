@@ -15,6 +15,7 @@ Installationen, Administratoren immer.
 | Zugang | `customer_accounts` | Name, E-Mail-Adresse (Anmeldename), Passwort, Sperre, Link zum Wählen des Passworts; gehört genau zu einem Kunden |
 | Sitzung | `customer_sessions` | SHA-256 der Sitzungskennung, Ablauf nach 12 Stunden oder auf Wunsch 30 Tagen |
 | Freigabe | `customer_shares` | je Bauakte eine, gebunden an den Kunden: Hinweise, Termine, einzelne Dateien, Nachrichten erlaubt |
+| Neuigkeit | `customer_updates` | was sich für den Kunden geändert hat, wann, ob per E-Mail gesendet |
 | Nachricht | `customer_messages` | Text, Dateien, Absender, gelesen am |
 
 Bezeichnung, Anschrift und Stand der Baustelle sieht der Kunde mit der Freigabe immer. Der Stand ist gröber als im Büro
@@ -28,8 +29,13 @@ Nie im Portal: Preise, interne Notizen, Planung und Personen, Aufgaben, Mängel,
 
 - Wechselt der Kunde einer Bauakte, endet die Freigabe für den bisherigen Kunden sofort. Der neue Kunde erhält nichts, bis das Büro
   neu freigibt.
-- E-Mails gehen nur hinaus, wenn das Büro es im Einzelfall anhakt (Einladung, Hinweis auf Neues) oder der Kunde „Passwort
-  vergessen“ nutzt. Sie enthalten keine Inhalte, nur den Link.
+- Neuigkeiten gehen als Vorgabe von selbst per E-Mail an alle eingerichteten Zugänge des Kunden: neue, geänderte und entfallene Termine,
+  Dokumente (mit Namen), Fotos (Anzahl), Hinweise, Nachrichten des Büros (im Wortlaut) und ein neuer Stand. Ohne Änderung für den
+  Kunden geht keine E-Mail hinaus. Dieselben Punkte stehen im Portal unter „Neuigkeiten“.
+- Je Bauakte lässt sich das in der Freigabe ausschalten, ebenso für eine einzelne Änderung oder Antwort. Der Kunde kann die E-Mails unter
+  „Konto“ abbestellen. Der Hauptschalter „Automatische E-Mails an Kunden“ gilt hier nicht, ein eingerichtetes E-Mail-Konto ist nötig.
+- Einen neuen Stand meldet EstrichONE erst, wenn er zehn Minuten Bestand hat. „In Vorbereitung“ und „Beendet“ werden nicht gemeldet.
+  Eine neue Fassung eines freigegebenen Dokuments wird mit dem nächsten Speichern der Freigabe gemeldet.
 - Nachrichten des Kunden erreichen die zuständige Person der Bauakte als Benachrichtigung (`customerportal.message`). Dateien (PDF
   und Bilder, höchstens fünf, zusammen 25 MB) liegen in der Bauakte, Dokumente im Ordner „Kundenportal“.
 - Abnahmeprotokolle: Solange ein Freigabelink offen ist, öffnet das Portal die Freigabe direkt. Der Zugang dafür ist signiert und

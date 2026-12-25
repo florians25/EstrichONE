@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { accountState, filesByKind, shareHint, siteSummary, sortAppointments, type CustomerAccount, type CustomerShareFile } from "../webapp/util/customerPortal";
+import { accountState, filesByKind, newsLine, shareHint, siteSummary, sortAppointments, type CustomerAccount, type CustomerShareFile } from "../webapp/util/customerPortal";
 
-const account: CustomerAccount = { id: "1", name: "Markus Huber", email: "huber@example.org", isActive: true, hasPassword: true, lastLoginAt: null, linkExpiresAt: null, lockedUntil: null };
+const account: CustomerAccount = { id: "1", name: "Markus Huber", email: "huber@example.org", isActive: true, hasPassword: true, lastLoginAt: null, linkExpiresAt: null, lockedUntil: null, mailUpdates: true };
 const file = (name: string, kind: string, createdAt: string): CustomerShareFile => ({ id: name, name, kind, category: null, createdAt, hasPreview: false, shared: false });
 
 describe("Kundenportal", () => {
@@ -11,6 +11,12 @@ describe("Kundenportal", () => {
 		expect(accountState({ ...account, lockedUntil: "2026-01-01T10:00:00Z" }).text).toBe("Vorübergehend gesperrt");
 		expect(accountState({ ...account, hasPassword: false, linkExpiresAt: "2026-01-01T10:00:00Z" }).text).toBe("Eingeladen");
 		expect(accountState({ ...account, hasPassword: false }).text).toBe("Einladung abgelaufen");
+	});
+	it("sagt, ob der Kunde E-Mails erhält", () => {
+		expect(accountState(account).detail).toBe("Noch nicht angemeldet");
+		expect(accountState({ ...account, mailUpdates: false }).detail).toBe("Noch nicht angemeldet, E-Mails über Neues abbestellt");
+		expect(newsLine({ createdAt: "2026-01-01T10:00:00Z", mailed: true })).toContain("per E-Mail gesendet");
+		expect(newsLine({ createdAt: "2026-01-01T10:00:00Z", mailed: false })).toContain("nur im Portal");
 	});
 	it("fasst eine Freigabe zusammen", () => {
 		expect(siteSummary(1, 0)).toBe("1 Datei, 0 Termine");

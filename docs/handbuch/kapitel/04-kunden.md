@@ -227,10 +227,20 @@ Werk aus und lässt sich unter **System** → **Module** einschalten. Nötig ist
 3. **Nachrichten beantworten:** Schreibt der Kunde, erhält die zuständige Person der Bauakte eine Benachrichtigung. Dateien des Kunden liegen in
    der Bauakte, Dokumente im Ordner **Kundenportal**.
 
+4. **Kunden informieren:** Speichern Sie eine Freigabe oder antworten Sie, erhält der Kunde automatisch eine E-Mail. Darin steht, was neu
+   ist, zum Beispiel der geänderte Termin mit altem und neuem Datum oder der Name des neuen Dokuments. Auch ein neuer Stand der
+   Baustelle wird gemeldet, zehn Minuten nach der Änderung. Hat sich für den Kunden nichts geändert, geht keine E-Mail hinaus.
+
+Möchten Sie über eine einzelne Änderung nicht informieren, nehmen Sie beim Speichern den Haken bei **Auch über diese Änderung
+informieren** heraus. Ganz ausschalten lässt es sich je Bauakte mit **Kunden bei Neuem automatisch per E-Mail informieren**. Kunden können
+die E-Mails im Portal unter **Konto** abbestellen. In der Bauakte sehen Sie unter **Neuigkeiten für den Kunden**, was gemeldet wurde und ob
+eine E-Mail hinausging.
+
+![E-Mail an den Kunden](bilder/kundenportal-email.png "E-Mail an den Kunden mit allen Neuigkeiten")
+
 ![Freigabe in der Bauakte](bilder/kundenportal-bauakte.png "Reiter Kundenportal mit Freigabe und Nachrichten")
 
-Preise, Angebote, Rechnungen, interne Notizen und die Planung sieht der Kunde nie. Eine E-Mail an den Kunden geht nur hinaus, wenn Sie den
-Haken **Kunden jetzt per E-Mail auf Neues hinweisen** setzen. **Freigabe beenden** nimmt dem Kunden die Baustelle sofort, **Zugang
+Preise, Angebote, Rechnungen, interne Notizen und die Planung sieht der Kunde nie. **Freigabe beenden** nimmt dem Kunden die Baustelle sofort, **Zugang
 sperren** beim Kunden meldet ihn ab. Hat ein Kunde sein Passwort vergessen, hilft er sich auf der Anmeldeseite selbst.
 
 > **Hinweis:** Bauakten im Status **Anfrage** sind etwas anderes als Vorgänge unter **Anfragen**: Eine Anfrage ist der

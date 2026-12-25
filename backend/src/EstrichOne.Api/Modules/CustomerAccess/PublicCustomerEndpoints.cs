@@ -34,6 +34,7 @@ internal static class PublicCustomerEndpoints
         send.MapPost("/vergessen", ForgotAsync);
         send.MapPost("/passwort", SetPasswordAsync);
         send.MapPost("/konto", ChangePasswordAsync);
+        send.MapPost("/konto/benachrichtigungen", MailUpdatesAsync);
         send.MapPost("/baustelle/{id:guid}", MessageAsync);
         view.MapPost("/abmelden", LogoutAsync);
     }
@@ -153,7 +154,7 @@ internal static class PublicCustomerEndpoints
 
     private static async Task<IResult> AccountAsync(HttpContext http, CustomerAccessService service, CancellationToken cancellationToken) =>
         await CurrentAsync(http, service, cancellationToken) is not { } account ? ToLogin()
-            : await SendAsync(http, f => new CustomerPage(f, Account: new CustomerAccountView(account.Name, account.Email, null, http.Request.Query["geaendert"] == "1")), cancellationToken);
+            : await SendAsync(http, f => new CustomerPage(f, Account: new CustomerAccountView(account.Name, account.Email, null, http.Request.Query["geaendert"] == "1", account.MailUpdates, http.Request.Query["gespeichert"] == "1")), cancellationToken);
 
     private static async Task<IResult> ChangePasswordAsync(HttpContext http, CustomerAccessService service, CancellationToken cancellationToken)
     {
@@ -168,11 +169,22 @@ internal static class PublicCustomerEndpoints
             : await service.SetPasswordAsync(account, form?["neu"], form?["wiederholung"], cancellationToken);
         if (problem is not null)
         {
-            return await SendAsync(http, f => new CustomerPage(f, Account: new CustomerAccountView(account.Name, account.Email, problem, false)), cancellationToken, StatusCodes.Status422UnprocessableEntity);
+            return await SendAsync(http, f => new CustomerPage(f, Account: new CustomerAccountView(account.Name, account.Email, problem, false, account.MailUpdates)), cancellationToken, StatusCodes.Status422UnprocessableEntity);
         }
 
         SetCookie(http, await service.SignInAsync(account, CustomerAccessService.SessionLifetime, cancellationToken), null);
         return Results.LocalRedirect("~/kunde/konto?geaendert=1");
+    }
+
+    private static async Task<IResult> MailUpdatesAsync(HttpContext http, CustomerAccessService service, CancellationToken cancellationToken)
+    {
+        if (await CurrentAsync(http, service, cancellationToken) is not { } account)
+        {
+            return ToLogin();
+        }
+
+        await service.SetMailUpdatesAsync(account, (await FormAsync(http, cancellationToken))?["neuigkeiten"].ToString() == "ja", cancellationToken);
+        return Results.LocalRedirect("~/kunde/konto?gespeichert=1");
     }
 
     // Seiten

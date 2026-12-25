@@ -38,6 +38,9 @@ public sealed class CustomerAccount : IVersionedEntity
     public DateTimeOffset? LockedUntil { get; private set; }
     public DateTimeOffset? LastLoginAt { get; private set; }
 
+    /// <summary>E-Mails über Neuigkeiten; der Kunde kann sie im Portal abbestellen.</summary>
+    public bool MailUpdates { get; private set; } = true;
+
     /// <summary>SHA-256 des Links für Einladung oder neues Passwort; der Link selbst wird nie gespeichert.</summary>
     public string? LinkHash { get; private set; }
     public DateTimeOffset? LinkIssuedAt { get; private set; }
@@ -90,6 +93,8 @@ public sealed class CustomerAccount : IVersionedEntity
         LockedUntil = null;
         LastLoginAt = now;
     }
+
+    public void SetMailUpdates(bool on) => MailUpdates = on;
 
     public void SetActive(bool active)
     {
@@ -148,10 +153,23 @@ public sealed class CustomerShare : IVersionedEntity
     public string? Info { get; private set; }
     public bool AllowMessages { get; private set; } = true;
 
+    /// <summary>Kunden bei Neuem von selbst per E-Mail informieren.</summary>
+    public bool MailUpdates { get; private set; } = true;
+
     /// <summary>Einzeln freigegebene Dokumente und Fotos.</summary>
     public List<Guid> FileIds { get; private set; } = [];
     public List<CustomerAppointment> Appointments { get; private set; } = [];
     public Guid CreatedByUserId { get; private set; }
+
+    /// <summary>Adresse des Portals beim letzten Speichern, für E-Mails ohne laufende Anfrage.</summary>
+    public string? PortalUrl { get; private set; }
+
+    /// <summary>Stand, den der Kunde kennt.</summary>
+    public string? KnownStatus { get; private set; }
+
+    /// <summary>Abweichender Stand, der erst nach kurzer Wartezeit gemeldet wird.</summary>
+    public string? PendingStatus { get; private set; }
+    public DateTimeOffset? PendingSince { get; private set; }
 
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -161,16 +179,54 @@ public sealed class CustomerShare : IVersionedEntity
     {
     }
 
+    /// <summary>Beim Freigeben steht der Stand schon in der ersten Meldung.</summary>
+    public void StatusKnown(string status)
+    {
+        KnownStatus = status;
+        PendingStatus = null;
+        PendingSince = null;
+    }
+
     public static CustomerShare Create(Guid bauakteId, Guid createdBy) => new() { BauakteId = bauakteId, CreatedByUserId = createdBy };
 
-    public void Update(Guid contactId, string? info, bool allowMessages, IEnumerable<Guid> fileIds, IEnumerable<CustomerAppointment> appointments)
+    public void Update(Guid contactId, string? info, bool allowMessages, IEnumerable<Guid> fileIds, IEnumerable<CustomerAppointment> appointments, bool mailUpdates, string portalUrl)
     {
         ContactId = contactId;
+        MailUpdates = mailUpdates;
+        PortalUrl = portalUrl;
         Info = string.IsNullOrWhiteSpace(info) ? null : info.Trim();
         AllowMessages = allowMessages;
         FileIds = fileIds.Distinct().ToList();
         Appointments = appointments.OrderBy(a => a.Date).ThenBy(a => a.StartTime).ToList();
     }
+}
+
+/// <summary>Neuigkeit zu einer freigegebenen Bauakte, wie der Kunde sie im Portal liest.</summary>
+public sealed class CustomerUpdate
+{
+    public const int MaxDetailLength = 4000;
+
+    public Guid Id { get; private set; }
+    public Guid BauakteId { get; private set; }
+    public Guid ContactId { get; private set; }
+    public string Kind { get; private set; } = string.Empty;
+    public string Title { get; private set; } = string.Empty;
+    public string? Detail { get; private set; }
+
+    /// <summary>Der Kunde wurde darüber per E-Mail informiert.</summary>
+    public bool Mailed { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    private CustomerUpdate()
+    {
+    }
+
+    internal static CustomerUpdate Create(CustomerShare share, CustomerNewsItem item, bool mailed, DateTimeOffset at) => new()
+    {
+        Id = Guid.CreateVersion7(at), BauakteId = share.BauakteId, ContactId = share.ContactId, Kind = item.Kind,
+        Title = item.Title.Length > 300 ? item.Title[..300] : item.Title, Detail = item.Detail is { Length: > MaxDetailLength } d ? d[..MaxDetailLength] : item.Detail,
+        Mailed = mailed, CreatedAt = at,
+    };
 }
 
 /// <summary>Nachricht zwischen Kunde und Büro zu einer Bauakte.</summary>
@@ -216,6 +272,7 @@ internal sealed class CustomerAccountConfiguration : IEntityTypeConfiguration<Cu
         builder.Property(a => a.Email).HasMaxLength(CustomerAccount.MaxEmailLength);
         builder.HasIndex(a => a.Email).IsUnique();
         builder.Property(a => a.PasswordHash).HasMaxLength(300);
+        builder.Property(a => a.MailUpdates).HasDefaultValue(true).HasSentinel(true);
         builder.Property(a => a.LinkHash).HasMaxLength(64);
         builder.HasIndex(a => a.LinkHash).IsUnique().HasFilter("link_hash IS NOT NULL");
         builder.HasOne<Contact>().WithMany().HasForeignKey(a => a.ContactId).OnDelete(DeleteBehavior.Cascade);
@@ -245,12 +302,31 @@ internal sealed class CustomerShareConfiguration : IEntityTypeConfiguration<Cust
         builder.Property(s => s.BauakteId).ValueGeneratedNever();
         builder.ConfigureVersioned();
         builder.Property(s => s.Info).HasMaxLength(CustomerShare.MaxInfoLength);
+        builder.Property(s => s.MailUpdates).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(s => s.PortalUrl).HasMaxLength(500);
+        builder.Property(s => s.KnownStatus).HasMaxLength(60);
+        builder.Property(s => s.PendingStatus).HasMaxLength(60);
         builder.Property(s => s.Appointments).HasColumnType("jsonb").HasConversion(
             list => JsonSerializer.Serialize(list, Json), json => JsonSerializer.Deserialize<List<CustomerAppointment>>(json, Json) ?? new List<CustomerAppointment>(),
             new ValueComparer<List<CustomerAppointment>>((a, b) => a!.SequenceEqual(b!), v => v.Count, v => v.ToList()));
         builder.HasOne<Bauakte>().WithMany().HasForeignKey(s => s.BauakteId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Contact>().WithMany().HasForeignKey(s => s.ContactId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CustomerUpdateConfiguration : IEntityTypeConfiguration<CustomerUpdate>
+{
+    public void Configure(EntityTypeBuilder<CustomerUpdate> builder)
+    {
+        builder.ToTable("customer_updates");
+        builder.Property(u => u.Id).ValueGeneratedNever();
+        builder.Property(u => u.Kind).HasMaxLength(20);
+        builder.Property(u => u.Title).HasMaxLength(300);
+        builder.Property(u => u.Detail).HasMaxLength(CustomerUpdate.MaxDetailLength);
+        builder.HasIndex(u => new { u.BauakteId, u.ContactId, u.CreatedAt });
+        builder.HasOne<Bauakte>().WithMany().HasForeignKey(u => u.BauakteId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Contact>().WithMany().HasForeignKey(u => u.ContactId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -279,5 +355,6 @@ internal sealed class CustomerAccessReferences(EstrichOneDbContext db) : ICustom
         db.RemoveRange(await db.Set<CustomerAccount>().Where(a => a.ContactId == contactId).ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<CustomerShare>().Where(s => s.ContactId == contactId).ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<CustomerMessage>().Where(m => m.ContactId == contactId).ToListAsync(cancellationToken));
+        db.RemoveRange(await db.Set<CustomerUpdate>().Where(u => u.ContactId == contactId).ToListAsync(cancellationToken));
     }
 }

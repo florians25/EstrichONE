@@ -52740,7 +52740,8 @@
           "hasPassword",
           "lastLoginAt",
           "linkExpiresAt",
-          "lockedUntil"
+          "lockedUntil",
+          "mailUpdates"
         ],
         "type": "object",
         "properties": {
@@ -52780,6 +52781,9 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "mailUpdates": {
+            "type": "boolean"
           }
         }
       },
@@ -53617,8 +53621,7 @@
       },
       "CustomerReplyRequest": {
         "required": [
-          "text",
-          "notifyByMail"
+          "text"
         ],
         "type": "object",
         "properties": {
@@ -53627,7 +53630,10 @@
             "type": "string"
           },
           "notifyByMail": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -53685,7 +53691,9 @@
           "files",
           "messages",
           "version",
-          "url"
+          "url",
+          "mailUpdates",
+          "news"
         ],
         "type": "object",
         "properties": {
@@ -53750,6 +53758,15 @@
           },
           "url": {
             "type": "string"
+          },
+          "mailUpdates": {
+            "type": "boolean"
+          },
+          "news": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerUpdateResponse"
+            }
           }
         }
       },
@@ -53768,6 +53785,37 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CustomerUpdateResponse": {
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "createdAt",
+          "mailed"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mailed": {
+            "type": "boolean"
           }
         }
       },
@@ -74663,8 +74711,7 @@
           "allowMessages",
           "appointments",
           "fileIds",
-          "version",
-          "notifyByMail"
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -74698,7 +74745,14 @@
             "format": "int64"
           },
           "notifyByMail": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "mailUpdates": {
+            "type": "boolean",
+            "default": true
           }
         }
       },

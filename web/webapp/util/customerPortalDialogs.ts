@@ -148,7 +148,10 @@ export function editCustomerShare(share: CustomerShare): Promise<CustomerShareRe
 		renderFiles();
 
 		const allow = new CheckBox({ text: "Der Kunde kann Nachrichten und Dateien senden", selected: share.allowMessages, wrapping: true });
-		const notify = new CheckBox({ text: "Kunden jetzt per E-Mail auf Neues hinweisen", selected: false, wrapping: true, enabled: share.activeAccounts > 0 });
+		const mails = new CheckBox({ text: "Kunden bei Neuem automatisch per E-Mail informieren", selected: share.mailUpdates, wrapping: true, select: (e) => {
+			notify.setSelected(!!e.getParameter("selected"));
+		} });
+		const notify = new CheckBox({ text: "Auch über diese Änderung informieren", selected: share.mailUpdates, wrapping: true });
 		const head = (text: string) => new Title({ text, level: "H4" }).addStyleClass("sapUiSmallMarginTop");
 		const dialog = new Dialog({
 			title: share.shared ? "Freigabe für den Kunden bearbeiten" : "Für den Kunden freigeben", contentWidth: "46rem", resizable: true, draggable: true,
@@ -161,14 +164,16 @@ export function editCustomerShare(share: CustomerShare): Promise<CustomerShareRe
 				new HBox({ alignItems: "Center", justifyContent: "SpaceBetween", renderType: "Bare", items: [head("Dokumente und Fotos"), chosen] }),
 				new Text({ text: "Angebote, Aufträge und Rechnungen lassen sich nicht freigeben." }).addStyleClass("eoHelpText"),
 				...(share.files.length > 8 ? [new SearchField({ placeholder: "Datei suchen", liveChange: (e) => renderFiles(e.getParameter("newValue") ?? "") })] : []), files,
-				head("Nachrichten"), allow, notify,
+				head("Nachrichten"), allow,
+				head("Benachrichtigung"), mails, notify,
+				new Text({ text: "Die E-Mail nennt, was neu ist: Termine, Dokumente, Fotos, Hinweise, Ihre Nachrichten und den Stand der Baustelle. Ein neuer Stand geht zehn Minuten nach der Änderung hinaus." }).addStyleClass("eoHelpText"),
 			] }).addStyleClass("sapUiSmallMargin")],
 			beginButton: new Button({ text: share.shared ? "Speichern" : "Freigeben", type: "Emphasized", press: async () => {
 				error.setVisible(false);
 				dialog.setBusy(true);
 				try {
 					result = await put<CustomerShareResult>(`customer-portal/bauakten/${share.bauakteId}`, {
-						info: info.getValue().trim() || null, allowMessages: allow.getSelected(), appointments, fileIds: [...selected], version: share.version, notifyByMail: notify.getSelected(),
+						info: info.getValue().trim() || null, allowMessages: allow.getSelected(), appointments, fileIds: [...selected], version: share.version, mailUpdates: mails.getSelected(), notifyByMail: notify.getSelected(),
 					});
 					dialog.close();
 				} catch (e) {

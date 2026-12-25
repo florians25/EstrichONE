@@ -138,7 +138,8 @@ den Benutzern des Programms. Passwörter wie im Büro (Argon2id, mindestens zwö
 Fehlversuchen, Mengenbegrenzung in API und Caddy, gleiche Antwort für unbekannte Adresse und falsches Passwort. Sitzung und Links
 mit 256 Bit Zufall, gespeichert nur als SHA-256; Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, nur für `/kunde`. Eingaben von
 fremden Seiten werden abgelehnt (`Sec-Fetch-Site`). Jede Abfrage geht vom Kunden des Zugangs aus und verlangt eine Freigabe der
-Bauakte für genau diesen Kunden; Fremdes ergibt dieselbe Antwort wie Unbekanntes. Tests: `CustomerPortalAccessTests`. Einzelheiten:
+Bauakte für genau diesen Kunden. E-Mails über Neuigkeiten nennen nur Freigegebenes, gehen nur an eingerichtete, nicht gesperrte Zugänge
+dieses Kunden und enthalten keinen Anmeldelink; Fremdes ergibt dieselbe Antwort wie Unbekanntes. Tests: `CustomerPortalAccessTests`. Einzelheiten:
 [kundenportal.md](kundenportal.md).
 
 ## Subunternehmerportal

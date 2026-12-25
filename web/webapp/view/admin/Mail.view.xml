@@ -169,7 +169,7 @@
 					</IconTabFilter>
 					<IconTabFilter key="automatic" text="Automatische E-Mails">
 						<VBox class="sapUiSmallMargin" width="52rem">
-							<MessageStrip text="Ohne eingerichtetes E-Mail-Konto werden keine E-Mails versendet. Automatische E-Mails an Kunden und andere Externe gehen nur hinaus, wenn sie hier eingeschaltet sind. Nicht gesendete E-Mails stehen im Versandprotokoll als „Nicht gesendet“."
+							<MessageStrip text="Ohne eingerichtetes E-Mail-Konto werden keine E-Mails versendet. Automatische E-Mails an Kunden und andere Externe gehen nur hinaus, wenn sie hier eingeschaltet sind. Ausgenommen sind Neuigkeiten im Kundenportal mit Anmeldung: Sie werden je Bauakte in der Freigabe eingestellt. Nicht gesendete E-Mails stehen im Versandprotokoll als „Nicht gesendet“."
 								type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
 							<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4">
 								<Label text="Automatische E-Mails an Kunden" labelFor="mlAuto"/>
