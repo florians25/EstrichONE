@@ -439,6 +439,31 @@ public sealed class MailLogEntry : IAuditedEntity
         }
     }
 
+    /// <summary>Fehlgeschlagene Mail erneut senden, wartende sofort. Ohne Inhalt oder schon gesendet: <c>false</c>.</summary>
+    public bool SendNow(DateTimeOffset now)
+    {
+        if (Status is not (MailStatus.Failed or MailStatus.Queued) || Body.Length == 0)
+        {
+            return false;
+        }
+
+        Status = MailStatus.Queued;
+        NextAttemptAt = now;
+        return true;
+    }
+
+    /// <summary>Wartende Mail nicht mehr senden.</summary>
+    public bool Cancel()
+    {
+        if (Status != MailStatus.Queued)
+        {
+            return false;
+        }
+
+        Skip("Versand in der Verwaltung abgebrochen.");
+        return true;
+    }
+
     public void Retry(DateTimeOffset now)
     {
         if (Status == MailStatus.Failed)

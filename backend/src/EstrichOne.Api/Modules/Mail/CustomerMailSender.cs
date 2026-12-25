@@ -4,6 +4,7 @@ using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Mail.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.EntityFrameworkCore;
 using MimeKit;
 
@@ -15,7 +16,7 @@ namespace EstrichOne.Api.Modules.Mail;
 /// </summary>
 internal sealed partial class CustomerMailSender(
     EstrichOneDbContext db, MailSignatureRenderer signatures, TimeProvider clock, MailSignal signal, IAuditLog audit, ICurrentUser currentUser,
-    MailSenderResolver senders, ILogger<CustomerMailSender> logger) : ICustomerMailSender
+    MailSenderResolver senders, ICompanyProfiles companies, ILogger<CustomerMailSender> logger) : ICustomerMailSender
 {
     public const int MaxRecipients = 20;
     public const long MaxAttachmentBytes = 20 * 1024 * 1024;
@@ -106,6 +107,14 @@ internal sealed partial class CustomerMailSender(
         var text = signature is null ? message.TextBody.TrimEnd() : $"{message.TextBody.TrimEnd()}\n\n-- \n{signature.Text}";
         var bodyHtml = message.HtmlBody ?? CustomerMailHtml.FromText(message.TextBody.TrimEnd());
         var html = Document(bodyHtml, signature?.Html);
+        if (message.Layout is { } layout)
+        {
+            // Im Kopf steht immer der Betrieb, nie der Produktname.
+            var company = await companies.GetDisplayNameAsync(cancellationToken);
+            company = MailSenderResolver.IsProductName(company) && !string.IsNullOrWhiteSpace(account.FromName) ? account.FromName : company;
+            text = layout.Text(message.TextBody, signature?.Text, company);
+            html = Document(layout.Html(bodyHtml, signature?.Html, company), null, framed: true);
+        }
 
         var attachments = (message.Attachments ?? []).Select(a => new StoredAttachment(SafeFileName(a.FileName), a.ContentType, Convert.ToBase64String(a.Content), null))
             .ToList();
@@ -131,8 +140,9 @@ internal sealed partial class CustomerMailSender(
     }
 
     /// <summary>Vollständiges HTML-Dokument aus Inhalt und Signatur.</summary>
-    internal static string Document(string bodyHtml, string? signatureHtml) =>
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#32363a\">"
+    internal static string Document(string bodyHtml, string? signatureHtml, bool framed = false) =>
+        "<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\""
+        + (framed ? "margin:0;padding:0;background:#eaf0f8;" : string.Empty) + "font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#32363a\">"
         + bodyHtml + (signatureHtml ?? string.Empty) + "</body></html>";
 
     /// <summary>Verlauf der Bauakte: Empfänger, Betreff, Anhänge (nie der Inhalt).</summary>

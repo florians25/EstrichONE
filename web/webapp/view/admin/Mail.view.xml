@@ -4,8 +4,8 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.mail}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="E-Mail-Konto (SMTP oder Microsoft 365) für Benachrichtigungen, Zugangsbriefe und E-Mails an Kunden aus der Bauakte. Signatur, automatische E-Mails, Vorlagen und Versandprotokoll."/></f:expandedContent>
-				<f:actions><Button id="mailSave" text="{i18n>common.save}" icon="sap-icon://save" type="Emphasized" press=".onSave" enabled="{view>/loaded}"/></f:actions>
+				<f:expandedContent><Text text="E-Mail-Konto (SMTP oder Microsoft 365) für Benachrichtigungen, Zugangsbriefe und E-Mails an Kunden aus der Bauakte. Signatur, automatische E-Mails und Vorlagen."/></f:expandedContent>
+				<f:actions><Button text="Versandprotokoll" icon="sap-icon://outbox" press=".onLog"/><Button id="mailSave" text="{i18n>common.save}" icon="sap-icon://save" type="Emphasized" press=".onSave" enabled="{view>/loaded}"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>
@@ -229,28 +229,6 @@
 								</HBox>
 							</VBox>
 						</HBox>
-					</IconTabFilter>
-					<IconTabFilter key="log" text="Versandprotokoll">
-						<Table id="mlLog" items="{view>/log}" growing="true" growingThreshold="50" noDataText="Noch keine E-Mails versendet.">
-							<headerToolbar><OverflowToolbar><ToolbarSpacer/><Button icon="sap-icon://refresh" tooltip="Aktualisieren" press=".onRefreshLog"/></OverflowToolbar></headerToolbar>
-							<columns>
-								<Column width="11rem"><Text text="Zeit"/></Column>
-								<Column><Text text="Empfänger / Betreff"/></Column>
-								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Status"/></Column>
-								<Column width="4rem" hAlign="End"><Text text=""/></Column>
-							</columns>
-							<items>
-								<ColumnListItem>
-									<Text text="{view>time}"/>
-									<ObjectIdentifier title="{view>to}" text="{view>subject}"/>
-									<VBox>
-										<ObjectStatus text="{view>statusText}" state="{view>statusState}"/>
-										<Text text="{view>error}" visible="{= !!${view>error} }" wrapping="true"/>
-									</VBox>
-									<Button icon="sap-icon://refresh" tooltip="Erneut senden" type="Transparent" visible="{= ${view>status} === 'failed' }" press=".onRetry"/>
-								</ColumnListItem>
-							</items>
-						</Table>
 					</IconTabFilter>
 				</items>
 			</IconTabBar>

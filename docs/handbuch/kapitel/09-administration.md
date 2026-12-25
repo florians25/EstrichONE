@@ -745,12 +745,26 @@ Zeilen, deren Platzhalter alle leer sind, entfallen. Die **Vorschau** zeigt die 
 Ist **Eigene Signaturen erlauben** an, kann jeder Benutzer im Dialog **Per E-Mail senden** über
 **Meine Signatur bearbeiten** eine eigene Fassung hinterlegen.
 
-### Vorlagen und Versandprotokoll
+### Vorlagen
 
 Im Reiter **Vorlagen** passen Sie Betreff und Text jeder E-Mail an (**Standardtext wiederherstellen** setzt zurück),
-auch die Vorlagen für E-Mails an Kunden (Nachricht, Unterlagen, Protokoll). Das **Versandprotokoll** zeigt jede
-E-Mail mit Status (**Wartet**, **Gesendet**, **Fehlgeschlagen**, **Nicht gesendet**); fehlgeschlagene lassen sich
-**erneut senden**.
+auch die Vorlagen für E-Mails an Kunden (Nachricht, Unterlagen, Protokoll).
+
+### Versandprotokoll {#versandprotokoll}
+
+**Verwaltung** → **Versandprotokoll** zeigt jede E-Mail mit Empfänger, Betreff, Art und Stand (**Wartet**, **Gesendet**,
+**Fehlgeschlagen**, **Nicht gesendet**). Suchen Sie nach Empfänger, Betreff oder Anhang und grenzen Sie nach Zeitraum, Art und Stand ein.
+Nötig ist das Recht **Einstellungen verwalten**.
+
+![Versandprotokoll](bilder/versandprotokoll.png "Versandprotokoll mit Filtern und Aktionen")
+
+- **Einzelheiten:** Ein Klick auf die Zeile zeigt alle Angaben, auch den Grund eines Fehlers und wer die E-Mail ausgelöst hat.
+- **Erneut senden:** für fehlgeschlagene E-Mails, zum Beispiel nach einer Störung des Postfachs. Wartende gehen sofort hinaus.
+- **Versand abbrechen:** für wartende E-Mails. Sie werden nicht mehr gesendet.
+- **Löschen** und **Aufräumen:** entfernt einzelne oder alle älteren Einträge. Damit entfällt der Nachweis über den Versand.
+
+Der Inhalt einer E-Mail wird nach dem Versand nicht aufbewahrt und hier nie angezeigt, weil er Zugangsdaten enthalten kann. Aktionen
+stehen im **Protokoll**.
 
 ## Microsoft Teams {#teams}
 

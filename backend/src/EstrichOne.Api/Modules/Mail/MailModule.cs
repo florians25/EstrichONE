@@ -36,6 +36,7 @@ public sealed class MailModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         MailEndpoints.Map(api);
+        MailLogEndpoints.Map(api);
         CustomerMailEndpoints.Map(api);
         CustomerOutboxEndpoints.Map(api);
     }

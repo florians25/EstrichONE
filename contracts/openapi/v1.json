@@ -40441,6 +40441,170 @@
         ]
       }
     },
+    "/api/v1/mail/log/search": {
+      "get": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Versandprotokoll mit Filtern, seitenweise",
+        "operationId": "SearchMailLog",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailLogPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/log/actions": {
+      "post": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Ausgewählte E-Mails erneut senden, abbrechen oder aus dem Protokoll löschen",
+        "operationId": "ManageMailLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailLogActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailLogActionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/log/cleanup": {
+      "post": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Abgeschlossene Einträge löschen, die älter als die angegebenen Tage sind",
+        "operationId": "CleanupMailLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailLogCleanupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailLogActionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bauakten/{id}/mail/compose": {
       "get": {
         "tags": [
@@ -63825,6 +63989,92 @@
           }
         }
       },
+      "MailLogAction": {
+        "enum": [
+          "retry",
+          "cancel",
+          "delete"
+        ]
+      },
+      "MailLogActionRequest": {
+        "required": [
+          "action",
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/MailLogAction"
+          },
+          "ids": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "MailLogActionResult": {
+        "required": [
+          "done",
+          "ignored"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ignored": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MailLogCleanupRequest": {
+        "required": [
+          "olderThanDays"
+        ],
+        "type": "object",
+        "properties": {
+          "olderThanDays": {
+            "maximum": 3650,
+            "minimum": 30,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MailLogCounts": {
+        "required": [
+          "queued",
+          "sent",
+          "failed",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "MailLogItem": {
         "required": [
           "id",
@@ -63918,6 +64168,166 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "MailLogPage": {
+        "required": [
+          "items",
+          "total",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailLogRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MailLogCounts"
+          }
+        }
+      },
+      "MailLogRow": {
+        "required": [
+          "id",
+          "createdAt",
+          "to",
+          "cc",
+          "bcc",
+          "subject",
+          "source",
+          "fromName",
+          "fromAddress",
+          "replyTo",
+          "status",
+          "attempts",
+          "nextAttemptAt",
+          "sentAt",
+          "error",
+          "attachmentNames",
+          "automatic",
+          "senderName",
+          "bauakteId",
+          "contactId",
+          "hasContent"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string"
+          },
+          "cc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bcc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replyTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MailStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachmentNames": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "senderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "hasContent": {
+            "type": "boolean"
           }
         }
       },

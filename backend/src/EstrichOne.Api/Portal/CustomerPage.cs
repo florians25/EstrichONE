@@ -232,8 +232,14 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
         b.Append("<section class=\"kachel\"><h2>Neuigkeiten</h2><ol class=\"neues\">");
         // Was zusammen gespeichert wurde, steht unter einem Zeitpunkt.
-        foreach (var group in news.GroupBy(n => (n.SiteId, When: InquiryPages.When(n.At))))
+        var groups = news.GroupBy(n => (n.SiteId, When: InquiryPages.When(n.At))).ToList();
+        foreach (var (i, group) in groups.Index())
         {
+            if (i == 3)
+            {
+                b.Append("</ol><details class=\"mehr\"><summary>Frühere Neuigkeiten</summary><ol class=\"neues\">");
+            }
+
             var first = group.First();
             b.Append("<li><div class=\"klein\">").Append(E(first.Site is null ? group.Key.When : $"{group.Key.When}, {first.Site}")).Append("</div>");
             foreach (var n in group)
@@ -242,7 +248,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
                 b.Append("<div class=\"neu\">").Append(n.Site is null ? $"<strong>{title}</strong>" : $"<a href=\"/kunde/baustelle/{n.SiteId}\">{title}</a>");
                 if (n.Detail is { } detail)
                 {
-                    b.Append("<div class=\"klein\">").Append(E(detail).ReplaceLineEndings("<br>")).Append("</div>");
+                    b.Append("<div class=\"klein\">").Append(E(detail).ReplaceLineEndings("<br>").Replace(" Uhr", "&nbsp;Uhr", StringComparison.Ordinal)).Append("</div>");
                 }
 
                 b.Append("</div>");
@@ -251,7 +257,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             b.Append("</li>");
         }
 
-        b.Append("</ol></section>");
+        b.Append(groups.Count > 3 ? "</ol></details></section>" : "</ol></section>");
     }
 
     private string OverviewPage(StringBuilder b, CustomerOverviewView v)
@@ -331,24 +337,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             b.Append("<section class=\"kachel\"><h2>Hinweise für Sie</h2>").Append(InquiryPages.Paragraphs(info)).Append("</section>");
         }
 
-        if (v.Photos.Count > 0)
-        {
-            b.Append("<section class=\"kachel\"><h2>Fotos</h2><div class=\"bilder\">");
-            foreach (var f in v.Photos)
-            {
-                b.Append("<a href=\"").Append(FileUrl(v, f, f.Preview ? "display" : null)).Append("\" target=\"_blank\" rel=\"noopener\"><img loading=\"lazy\" src=\"")
-                    .Append(FileUrl(v, f, f.Preview ? "thumb" : null)).Append("\" alt=\"Foto vom ").Append(Day(f.At)).Append("\"></a>");
-            }
-
-            b.Append("</div></section>");
-        }
-
-        if (v.AllowMessages || v.Messages.Count > 0)
-        {
-            Messages(b, v);
-        }
-
-        b.Append("</div><aside class=\"seite\"><section class=\"kachel\"><h2>Termine</h2>");
+        b.Append("<div class=\"paar\"><section class=\"kachel\"><h2>Termine</h2>");
         if (v.Appointments.Count == 0)
         {
             b.Append("<p class=\"klein\">Noch kein Termin eingetragen.</p>");
@@ -376,7 +365,26 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
         b.Append("</section><section class=\"kachel\"><h2>Unterlagen</h2>");
         b.Append(v.Documents.Count == 0 ? "<p class=\"klein\">Noch keine Unterlagen.</p>"
-            : $"<ul class=\"liste\">{string.Concat(v.Documents.Select(f => FileItem(v, f)))}</ul>").Append("</section>");
+            : $"<ul class=\"liste\">{string.Concat(v.Documents.Select(f => FileItem(v, f)))}</ul>").Append("</section></div>");
+
+        if (v.Photos.Count > 0)
+        {
+            b.Append("<section class=\"kachel\"><h2>Fotos</h2><div class=\"bilder\">");
+            foreach (var f in v.Photos)
+            {
+                b.Append("<a href=\"").Append(FileUrl(v, f, f.Preview ? "display" : null)).Append("\" target=\"_blank\" rel=\"noopener\"><img loading=\"lazy\" src=\"")
+                    .Append(FileUrl(v, f, f.Preview ? "thumb" : null)).Append("\" alt=\"Foto vom ").Append(Day(f.At)).Append("\"></a>");
+            }
+
+            b.Append("</div></section>");
+        }
+
+        b.Append("</div><aside class=\"seite gespraech\">");
+        if (v.AllowMessages || v.Messages.Count > 0)
+        {
+            Messages(b, v);
+        }
+
         InquiryPages.ContactCard(b, Frame);
         b.Append("</aside></div>");
         return v.Card.Title;
@@ -384,14 +392,25 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
     private void Messages(StringBuilder b, CustomerSiteView v)
     {
-        b.Append("<section class=\"kachel\"><h2>Nachrichten</h2>");
+        b.Append("<section class=\"kachel\" id=\"nachrichten\"><h2>Nachrichten</h2>");
         if (v.Messages.Count == 0)
         {
             b.Append("<p class=\"klein\">Noch keine Nachrichten. Fragen oder Hinweise können Sie uns hier direkt schreiben.</p>");
         }
 
-        foreach (var m in v.Messages)
+        var earlier = v.Messages.Count > 4 ? v.Messages.Count - 3 : 0;
+        if (earlier > 0)
         {
+            b.Append("<details class=\"mehr\"><summary>").Append(earlier).Append(" ältere Nachrichten</summary>");
+        }
+
+        foreach (var (i, m) in v.Messages.Index())
+        {
+            if (earlier > 0 && i == earlier)
+            {
+                b.Append("</details>");
+            }
+
             b.Append("<div class=\"nachricht").Append(m.Own ? " eigene" : string.Empty).Append("\"><div class=\"klein\">").Append(E(m.Own ? m.Author : $"{m.Author}, {Frame.Company}")).Append(", ")
                 .Append(InquiryPages.When(m.At)).Append("</div>").Append(InquiryPages.Paragraphs(m.Text));
             if (m.Files.Count > 0)
@@ -411,7 +430,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
         if (v.AllowMessages)
         {
             b.Append("<form method=\"post\" action=\"/kunde/baustelle/").Append(v.Card.Id).Append("\" enctype=\"multipart/form-data\" novalidate><div class=\"felder\"><div class=\"feld\"><label for=\"f-text\">Nachricht an uns</label>")
-                .Append("<textarea id=\"f-text\" name=\"text\" rows=\"4\" maxlength=\"3000\" required>").Append(E(v.Draft)).Append("</textarea></div>")
+                .Append("<textarea id=\"f-text\" name=\"text\" rows=\"3\" maxlength=\"3000\" required>").Append(E(v.Draft)).Append("</textarea></div>")
                 .Append("<div class=\"feld\"><label for=\"f-files\">Fotos oder PDF (freiwillig)</label>");
             InquiryPages.Files(b, " id=\"f-files\" name=\"files\"");
             b.Append(InquiryPages.FileList).Append("</div></div><div class=\"fuss\"><button type=\"submit\">Nachricht senden</button></div></form>");

@@ -85,10 +85,12 @@ internal static class CustomerNews
 
     public static string Shorten(string text) => text.Length <= MaxText ? text : $"{text[..MaxText].TrimEnd()} ...";
 
-    public static string Subject(IReadOnlyList<CustomerNewsItem> news, string site)
+    public static string Subject(IReadOnlyList<CustomerNewsItem> news, string site) => $"{Headline(news)}: {site}";
+
+    private static string Headline(IReadOnlyList<CustomerNewsItem> news)
     {
         var kinds = news.Select(n => n.Kind).Distinct().ToList();
-        var subject = kinds is not [var kind] ? "Neues zu Ihrer Baustelle" : kind switch
+        return news.Any(n => n.Kind == "shared") ? "Ihre Baustelle im Kundenportal" : kinds is not [var kind] ? "Neues zu Ihrer Baustelle" : kind switch
         {
             "message" => "Neue Nachricht zu Ihrer Baustelle",
             "appointment" => news.Count > 1 ? "Termine zu Ihrer Baustelle" : news[0].Title.Split(':')[0] + " zu Ihrer Baustelle",
@@ -98,45 +100,46 @@ internal static class CustomerNews
             "info" => "Hinweise zu Ihrer Baustelle",
             _ => "Ihre Baustelle im Kundenportal",
         };
-        return $"{subject}: {site}";
     }
 
     /// <summary>E-Mail mit allen Neuigkeiten; Text und HTML haben denselben Inhalt.</summary>
-    public static (string Text, string Html) Mail(string name, string site, string? address, IReadOnlyList<CustomerNewsItem> news, string url, string accountUrl, bool answers)
+    /// <summary>Inhalt und Rahmen der E-Mail: worum es geht, für welche Baustelle, dann jede Neuigkeit als eigene Zeile.</summary>
+    public static (string Text, string Html, CustomerMailLayout Layout) Mail(string name, string site, string? address, string? number, string status, IReadOnlyList<CustomerNewsItem> news,
+        string url, string accountUrl, bool answers)
     {
-        var place = address is null ? $"„{site}“" : $"„{site}“, {address},";
-        var intro = $"Guten Tag {name},\n\nzu Ihrer Baustelle {place} gibt es Neues:";
+        var intro = $"Guten Tag {name},\n\n{(news.Any(n => n.Kind == "shared") ? "Ihre Baustelle ist jetzt in unserem Kundenportal. Dort finden Sie jederzeit den aktuellen Stand." : "zu Ihrer Baustelle gibt es Neues.")}";
+        var facts = new (string Label, string? Value)[] { ("Baustelle", site), ("Anschrift", address), ("Auftrag", number), ("Stand", status) };
+        // Der Stand steht schon oben. Nachrichten zuerst, sie erwarten am ehesten eine Reaktion.
+        var rows = news.Where(n => n.Kind != "shared").OrderBy(n => n.Kind == "message" ? 0 : 1).Select(Row).ToList();
         const string button = "Im Kundenportal ansehen";
-        var answer = answers ? "Fragen beantworten wir gern. Schreiben Sie uns dazu direkt im Kundenportal." : null;
-        var why = "Sie erhalten diese E-Mail, weil Sie einen Zugang zu unserem Kundenportal haben. Abbestellen können Sie die Benachrichtigungen dort unter Konto";
+        var target = news.All(n => n.Kind == "message") ? $"{url}#nachrichten" : url;
+        var answer = answers ? "Haben Sie Fragen? Schreiben Sie uns direkt im Kundenportal." : null;
 
-        var text = new StringBuilder(intro);
-        var html = new StringBuilder(CustomerMailHtml.FromText(intro)).Append("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;margin:0 0 8px 0\">");
-        foreach (var item in news)
+        var text = new StringBuilder(intro).Append("\n\n").AppendJoin('\n', facts.Where(f => f.Value is not null).Select(f => $"{f.Label}: {f.Value}"));
+        foreach (var (label, value, detail) in rows)
         {
-            text.Append("\n\n").Append(item.Title);
-            html.Append("<tr><td style=\"padding:12px 16px;border-left:3px solid #0f62fe;background:#f0f5fb;border-bottom:8px solid #ffffff;font-size:14px;line-height:1.45\"><strong>").Append(CustomerMailHtml.Encode(item.Title)).Append("</strong>");
-            if (item.Detail is { } detail)
-            {
-                text.Append('\n').Append(detail);
-                html.Append("<br>").AppendJoin("<br>", detail.ReplaceLineEndings("\n").Split('\n').Select(CustomerMailHtml.Encode));
-            }
-
-            html.Append("</td></tr>");
+            text.Append("\n\n").Append(value is null ? label : value.Contains('\n', StringComparison.Ordinal) ? $"{label}:\n{value}" : $"{label}: {value}").Append(detail is null ? string.Empty : $"\n{detail}");
         }
 
-        text.Append("\n\n").Append(button).Append(":\n").Append(url);
-        html.Append("</table>").Append(CustomerMailHtml.Button(button, url));
-        if (answer is not null)
+        text.Append("\n\n").Append(button).Append(":\n").Append(target).Append(answer is null ? string.Empty : $"\n\n{answer}");
+        var html = CustomerMailHtml.FromText(intro) + CustomerMailHtml.Facts(facts) + (rows.Count == 0 ? string.Empty : CustomerMailHtml.Rows(rows))
+            + CustomerMailHtml.Button(button, target) + (answer is null ? string.Empty : CustomerMailHtml.FromText(answer));
+        var layout = new CustomerMailLayout("Kundenportal", Headline(news), string.Join(", ", news.Take(4).Select(n => n.Title)),
+            "Sie erhalten diese E-Mail, weil Sie einen Zugang zu unserem Kundenportal haben.", ("Benachrichtigungen abbestellen", accountUrl));
+        return (text.ToString(), html, layout);
+    }
+
+    /// <summary>„Neuer Termin: Estrich verlegen“ wird zur Zeile „Neuer Termin“ mit dem Wert „Estrich verlegen“.</summary>
+    private static (string Label, string? Value, string? Detail) Row(CustomerNewsItem item)
+    {
+        if (item.Kind == "document")
         {
-            text.Append("\n\n").Append(answer);
-            html.Append(CustomerMailHtml.FromText(answer));
+            return (item.Title, item.Detail, null);
         }
 
-        text.Append("\n\n").Append(why).Append(":\n").Append(accountUrl);
-        html.Append("<p style=\"margin:0 0 12px 0;font-size:12px;color:#4a5b73\">").Append(CustomerMailHtml.Encode(why)).Append(": <a href=\"").Append(CustomerMailHtml.Encode(accountUrl))
-            .Append("\" style=\"color:#4a5b73\">").Append(CustomerMailHtml.Encode(accountUrl)).Append("</a></p>");
-        return (text.ToString(), html.ToString());
+        var split = item.Kind is "appointment" or "status" ? item.Title.IndexOf(": ", StringComparison.Ordinal) : -1;
+        return split > 0 ? (item.Title[..split], item.Title[(split + 2)..], item.Detail)
+            : item.Kind == "photo" ? ("Fotos", item.Title.Replace("Neues Foto", "1 neues Foto", StringComparison.Ordinal), item.Detail) : (item.Title, null, item.Detail);
     }
 }
 

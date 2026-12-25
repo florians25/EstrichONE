@@ -6,9 +6,9 @@ import MessageBox from "sap/m/MessageBox";
 import type Select from "sap/m/Select";
 import { del, get, post, put } from "../../util/api";
 import { dateTime } from "../../util/format";
-import { mailStatus, sandboxedFrame } from "../../util/customerMail";
+import { sandboxedFrame } from "../../util/customerMail";
 import type {
-	GraphConnectionTestResult, MailLogItem, MailSecurity, MailSenderAddressDto, MailSendersDto, MailSettingsDto, MailSignatureDto, MailSignaturePreview,
+	GraphConnectionTestResult, MailSecurity, MailSenderAddressDto, MailSendersDto, MailSettingsDto, MailSignatureDto, MailSignaturePreview,
 	MailTemplateDto, TestMailResult,
 } from "../../util/infraModels";
 
@@ -16,13 +16,13 @@ interface SenderRow { address: string; displayName: string; sendAs: boolean; tes
 
 const defaultPort: Record<MailSecurity, number> = { startTls: 587, sslOnConnect: 465, none: 25 };
 
-/** System › E-Mail: Konto (SMTP oder Microsoft 365), automatische E-Mails, Signatur, Vorlagen, Versandprotokoll. @namespace estrichone.controller.admin */
+/** System › E-Mail: Konto (SMTP oder Microsoft 365), automatische E-Mails, Signatur, Vorlagen. @namespace estrichone.controller.admin */
 export default class Mail extends BaseController {
 	private previewTimer: ReturnType<typeof setTimeout> | undefined;
 
 	onInit(): void {
 		this.local({
-			s: null, loaded: false, busy: false, password: "", graphSecret: "", graphCertificate: "", testTo: "", templates: [], t: null, log: [],
+			s: null, loaded: false, busy: false, password: "", graphSecret: "", graphCertificate: "", testTo: "", templates: [], t: null,
 			sig: null, sigPreview: { text: "", html: "" }, sigPreviewFrame: "", exchangeSmtp: false, senders: null, senderChoices: [],
 		});
 	}
@@ -43,7 +43,6 @@ export default class Mail extends BaseController {
 		if (senders) this.applySenders(senders);
 		if (sig) this.applySignature(sig);
 		m.setProperty("/templates", templates ?? []);
-		await this.loadLog();
 	}
 
 	private applySettings(s: MailSettingsDto): void {
@@ -57,23 +56,10 @@ export default class Mail extends BaseController {
 		this.mailStatus(s);
 	}
 
-	private async loadLog(): Promise<void> {
-		const log = await this.run(() => get<MailLogItem[]>("mail/log", { take: 300 }));
-		this.model().setProperty("/log", (log ?? []).map((l) => {
-			const st = mailStatus[l.status] ?? mailStatus.queued;
-			return {
-				...l, time: dateTime(l.createdAt),
-				statusText: `${st.text}${l.attempts > 1 ? ` (${l.attempts} Versuche)` : ""}${l.sentAt ? `, ${dateTime(l.sentAt)}` : ""}${l.attachmentNames ? `, Anhang: ${l.attachmentNames}` : ""}`,
-				statusState: st.state,
-			};
-		}));
-	}
-
-	onRefreshLog(): void { void this.loadLog(); }
+	onLog(): void { this.nav("/system/versandprotokoll"); }
 
 	onTab(e: Event): void {
 		if (e.getParameter("key" as never) === "signature") void this.refreshPreview();
-		if (e.getParameter("key" as never) === "log") void this.loadLog();
 	}
 
 	onSecurity(): void {
@@ -296,11 +282,5 @@ export default class Mail extends BaseController {
 		else MessageBox.error(result.error ?? "Unbekannter Fehler", { title: "Senden als nicht möglich" });
 		const senders = await this.run(() => get<MailSendersDto>("mail/senders"));
 		if (senders) this.applySenders(senders);
-	}
-
-	async onRetry(e: Event): Promise<void> {
-		const l = (e.getSource() as Control).getBindingContext("view")?.getObject() as MailLogItem;
-		await this.run(() => post(`mail/log/${l.id}/retry`), "Wird erneut gesendet");
-		setTimeout(() => void this.loadLog(), 3000);
 	}
 }

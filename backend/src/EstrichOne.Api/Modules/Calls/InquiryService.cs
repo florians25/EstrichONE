@@ -177,17 +177,21 @@ internal sealed partial class InquiryService(
 
         var company = await companies.GetDisplayNameAsync(cancellationToken);
         var text = form.ConfirmText ?? "vielen Dank für Ihre Anfrage. Wir haben sie erhalten und melden uns in Kürze bei Ihnen.";
-        var result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", $"Guten Tag,\n\n{text}\n\nIhre Anfragenummer: {call.Number}", token, baseUrl,
+        var result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", "Wir haben Ihre Anfrage erhalten", $"Guten Tag,\n\n{text}", token, baseUrl,
             AutomaticMailTypes.Inquiries, form.ResponsibleUserId, cancellationToken);
         await LogMailAsync(call.Id, result.IsQueued ? "Eingangsbestätigung an den Kunden gesendet." : $"Eingangsbestätigung nicht gesendet: {result.Message}", null, cancellationToken);
         return result.IsQueued;
     }
 
-    private Task<CustomerMailResult> SendAsync(CallRecord call, string subject, string text, string? token, string baseUrl, string? automaticType, Guid? senderUserId,
+    private Task<CustomerMailResult> SendAsync(CallRecord call, string subject, string title, string text, string? token, string baseUrl, string? automaticType, Guid? senderUserId,
         CancellationToken cancellationToken)
     {
-        var body = new StringBuilder(text);
-        var html = new StringBuilder(CustomerMailHtml.FromText(text));
+        var facts = new (string Label, string? Value)[]
+        {
+            ("Anfrage", call.Number), ("Betreff", call.Subject), ("Eingegangen", InquiryPages.When(call.CalledAt)), ("Stand", InquiryPages.StatusName(call.InquiryStatus)),
+        };
+        var body = new StringBuilder(text).Append("\n\n").AppendJoin('\n', facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => $"{f.Label}: {f.Value}"));
+        var html = new StringBuilder(CustomerMailHtml.FromText(text)).Append(CustomerMailHtml.Facts(facts));
         if (token is not null)
         {
             var link = StatusUrl(baseUrl, token);
@@ -197,7 +201,8 @@ internal sealed partial class InquiryService(
 
         return customerMail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(call.CallerEmail!)], subject, body.ToString(), html.ToString(),
             ContactId: call.CustomerId, Category: CustomerMailCategories.Inquiry, 
-            Trigger: automaticType is null ? CustomerMailTrigger.Manual : CustomerMailTrigger.Automatic, AutomaticType: automaticType, SenderUserId: senderUserId), cancellationToken);
+            Trigger: automaticType is null ? CustomerMailTrigger.Manual : CustomerMailTrigger.Automatic, AutomaticType: automaticType, SenderUserId: senderUserId,
+            Layout: new CustomerMailLayout("Anfragen", title, Footnote: token is null ? null : "Der Link zum Kundenportal gilt nur für Ihre Anfrage. Bitte leiten Sie diese E-Mail nicht weiter.")), cancellationToken);
     }
 
     /// <summary>
@@ -233,9 +238,8 @@ internal sealed partial class InquiryService(
         }
 
         var company = await companies.GetDisplayNameAsync(cancellationToken);
-        var number = call.Number is null ? string.Empty : $"\n\nIhre Anfragenummer: {call.Number}";
         var result = await SendAsync(call, OneLine($"Ihre Anfrage {call.Number} bei {company}: {InquiryPages.StatusName(call.InquiryStatus)}"),
-            $"Guten Tag,\n\n{headline}. {info}{number}", TokenOf(call), baseUrl, AutomaticMailTypes.InquiryUpdates, userId, cancellationToken);
+            headline, $"Guten Tag,\n\n{info}", TokenOf(call), baseUrl, AutomaticMailTypes.InquiryUpdates, userId, cancellationToken);
         await LogMailAsync(call.Id, result.IsQueued ? log : $"Kunde nicht benachrichtigt: {result.Message}", null, cancellationToken);
     }
 
@@ -278,7 +282,7 @@ internal sealed partial class InquiryService(
         }
 
         var text = $"{intro}\n\n{string.Join('\n', lines.OfType<string>())}\n\nIn EstrichONE bearbeiten:\n{baseUrl}/anfragen/{call.Id}";
-        var html = OfficeHtml(intro, details, note, attachments is null ? TooLarge(files.Count) : null, $"{baseUrl}/anfragen/{call.Id}");
+        var html = OfficeHtml(await companies.GetDisplayNameAsync(cancellationToken), subject, intro, details, note, attachments is null ? TooLarge(files.Count) : null, $"{baseUrl}/anfragen/{call.Id}");
         foreach (var address in addresses)
         {
             try
@@ -296,28 +300,11 @@ internal sealed partial class InquiryService(
     private static string TooLarge(int count) => $"{count} Dateien sind für die E-Mail zu groß und liegen in EstrichONE.";
 
     /// <summary>Angaben als Tabelle, damit das Büro die Anfrage in der Mail auf einen Blick erfasst. Alle Eingaben sind maskiert.</summary>
-    private static string OfficeHtml(string intro, IReadOnlyList<(string Label, string? Value)> details, string? note, string? hint, string link)
+    private static string OfficeHtml(string company, string title, string intro, IReadOnlyList<(string Label, string? Value)> details, string? note, string? hint, string link)
     {
-        var html = new StringBuilder(CustomerMailHtml.FromText(intro)).Append("<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;margin:0 0 16px 0\">");
-        foreach (var (label, value) in details.Where(d => !string.IsNullOrWhiteSpace(d.Value)))
-        {
-            html.Append("<tr><td style=\"padding:6px 24px 6px 0;border-bottom:1px solid #e3e7eb;color:#556b82;vertical-align:top\">").Append(CustomerMailHtml.Encode(label))
-                .Append("</td><td style=\"padding:6px 0;border-bottom:1px solid #e3e7eb;vertical-align:top\">").Append(CustomerMailHtml.Encode(value)).Append("</td></tr>");
-        }
-
-        html.Append("</table>");
-        if (note is not null)
-        {
-            html.Append("<p style=\"margin:0 0 4px 0;color:#556b82\">Nachricht</p><div style=\"margin:0 0 16px 0;padding:12px 14px;background:#f4f6f8;border-radius:6px\">")
-                .Append(string.Join("<br>", note.ReplaceLineEndings("\n").Split('\n').Select(CustomerMailHtml.Encode))).Append("</div>");
-        }
-
-        if (hint is not null)
-        {
-            html.Append(CustomerMailHtml.FromText(hint));
-        }
-
-        return html.Append(CustomerMailHtml.Button("In EstrichONE öffnen", link)).ToString();
+        var html = CustomerMailHtml.FromText(intro) + CustomerMailHtml.Facts(details) + (note is null ? string.Empty : CustomerMailHtml.Rows([("Nachricht", null, note)]))
+            + (hint is null ? string.Empty : CustomerMailHtml.FromText(hint)) + CustomerMailHtml.Button("In EstrichONE öffnen", link);
+        return new CustomerMailLayout("Anfragen", title, Greeting: false).Html(html, null, company);
     }
 
     // Kundenportal
@@ -422,7 +409,7 @@ internal sealed partial class InquiryService(
         if (byMail)
         {
             var company = await companies.GetDisplayNameAsync(cancellationToken);
-            result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", $"Guten Tag,\n\n{text.Trim()}", token, baseUrl, null, userId,
+            result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", "Unsere Nachricht zu Ihrer Anfrage", $"Guten Tag,\n\n{text.Trim()}", token, baseUrl, null, userId,
                 cancellationToken);
             if (!result.IsQueued)
             {

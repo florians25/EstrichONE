@@ -109,11 +109,14 @@ export interface TestMailResult { ok: boolean; error: string | null; at: string 
 
 export interface MailTemplateDto { key: string; name: string; subject: string; body: string; customized: boolean; placeholders: string[] }
 
-export interface MailLogItem {
-	id: string; createdAt: string; to: string; subject: string; templateKey: string | null; category: string | null; relatedEntity: string | null;
-	status: MailStatus; attempts: number; sentAt: string | null; error: string | null; attachmentNames: string | null;
-	cc?: string | null; bauakteId?: string | null; automaticType?: string | null;
+/** Zeile der Seite Verwaltung, Versandprotokoll. */
+export interface MailLogRow {
+	id: string; createdAt: string; to: string; cc: string | null; bcc: string | null; subject: string; source: string | null; fromName: string | null; fromAddress: string | null;
+	replyTo: string | null; status: MailStatus; attempts: number; nextAttemptAt: string | null; sentAt: string | null; error: string | null; attachmentNames: string | null;
+	automatic: boolean; senderName: string | null; bauakteId: string | null; contactId: string | null; hasContent: boolean;
 }
+export interface MailLogPage { items: MailLogRow[]; total: number; counts: Record<MailStatus, number> }
+export type MailLogAction = "retry" | "cancel" | "delete";
 
 export const triggerText: Record<ArchiveTrigger, string> = {
 	onUpload: "Sofort nach dem Hochladen",

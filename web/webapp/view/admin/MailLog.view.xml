@@ -1,0 +1,63 @@
+<mvc:View controllerName="estrichone.controller.admin.MailLog" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" class="eoAdmin">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>nav.mailLog}" level="H1"/></f:heading>
+				<f:expandedContent><Text text="Jede E-Mail mit Empfänger, Stand und Fehlerursache. Der Inhalt wird nach dem Versand nicht aufbewahrt."/></f:expandedContent>
+				<f:actions>
+					<Button text="Aufräumen" icon="sap-icon://eraser" press=".onCleanup"/>
+					<Button text="E-Mail-Einstellungen" icon="sap-icon://action-settings" press=".onSettings"/>
+					<Button icon="sap-icon://refresh" tooltip="Aktualisieren" press=".onRefresh"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox renderType="Bare">
+				<MessageStrip id="adminStatus" text="{view>/status/text}" type="{view>/status/type}" customIcon="{view>/status/icon}" showIcon="true"
+					visible="{= !!${view>/status} }" class="eoAdminStatus"/>
+				<OverflowToolbar style="Clear" class="sapUiSmallMarginBottom">
+					<SearchField width="20rem" placeholder="Empfänger, Betreff oder Anhang" value="{view>/search}" search=".onFilter"/>
+					<Select selectedKey="{view>/kind}" change=".onFilter" ariaLabelledBy="mlKindLabel">
+						<core:Item key="" text="Alle E-Mails"/><core:Item key="customer" text="An Kunden"/><core:Item key="internal" text="Intern und Lieferanten"/>
+					</Select>
+					<DateRangeSelection dateValue="{view>/from}" secondDateValue="{view>/to}" change=".onFilter" displayFormat="dd.MM.yyyy" width="15rem" placeholder="Zeitraum" ariaLabelledBy="mlRangeLabel"/>
+				</OverflowToolbar>
+				<Table id="mailLogTable" items="{view>/items}" mode="MultiSelect" selectionChange=".onSelect" busy="{view>/busy}" noDataText="Keine E-Mails für diese Auswahl."
+					sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall">
+					<headerToolbar>
+						<OverflowToolbar>
+							<SegmentedButton selectedKey="{view>/statusKey}" selectionChange=".onFilter" items="{view>/filters}">
+								<items><SegmentedButtonItem key="{view>key}" text="{view>label}"/></items>
+							</SegmentedButton>
+							<ToolbarSpacer/>
+							<Button text="Erneut senden" type="Transparent" icon="sap-icon://paper-plane" enabled="{view>/can/retry}" press=".onAction('retry')"/>
+							<Button text="Versand abbrechen" type="Transparent" icon="sap-icon://cancel" enabled="{view>/can/cancel}" press=".onAction('cancel')"/>
+							<Button text="Löschen" type="Transparent" icon="sap-icon://delete" enabled="{view>/can/delete}" press=".onAction('delete')"/>
+						</OverflowToolbar>
+					</headerToolbar>
+					<columns>
+						<Column width="10rem"><Text text="Zeitpunkt"/></Column>
+						<Column><Text text="Empfänger und Betreff"/></Column>
+						<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Art"/></Column>
+						<Column width="16rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Status"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem type="Navigation" press=".onOpen">
+							<Text text="{view>time}" class="eoTabular"/>
+							<ObjectIdentifier title="{view>toText}" text="{view>subject}"/>
+							<VBox renderType="Bare"><Text text="{view>sourceText}"/><Text text="{view>originText}" class="eoMuted"/></VBox>
+							<VBox renderType="Bare">
+								<ObjectStatus text="{view>statusText}" state="{view>statusState}"/>
+								<Text text="{view>statusNote}" class="eoMuted" visible="{= !!${view>statusNote} }"/>
+								<Text text="{view>error}" class="eoMuted" maxLines="2" visible="{= !!${view>error} }"/>
+							</VBox>
+						</ColumnListItem>
+					</items>
+				</Table>
+				<Button text="Weitere laden" type="Transparent" width="100%" visible="{= ${view>/items}.length &lt; ${view>/total} }" press=".onMore"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+	<core:InvisibleText id="mlKindLabel" text="Art der E-Mails"/>
+	<core:InvisibleText id="mlRangeLabel" text="Zeitraum"/>
+</mvc:View>

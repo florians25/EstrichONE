@@ -133,6 +133,13 @@ internal static class InquiryPageAssets
         .leiste nav form{display:flex;margin:0}
         .fakten{display:flex;flex-wrap:wrap;gap:16px 48px;margin-top:24px;padding-top:20px;border-top:1px solid #d9e2ee}
         .fakten div{padding:0;border:0}
+        .paar{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        .gespraech{position:static}
+        .gespraech .nachricht{margin-right:24px}
+        .gespraech .eigene{margin:0 0 8px 24px}
+        #nachrichten{scroll-margin-top:16px}
+        .mehr{margin-bottom:12px}
+        .mehr summary{padding:10px 0;color:#0f62fe;font-size:14px;cursor:pointer}
         .neues{list-style:none;margin:0;padding:0}
         .neues li{position:relative;padding:0 0 20px 24px;border-left:1px solid #c3d0e0;margin-left:5px;overflow-wrap:anywhere}
         .neues li:last-child{padding-bottom:0}
@@ -156,7 +163,9 @@ internal static class InquiryPageAssets
         .kachel form.schlicht{border:0;margin:0;padding:0}
         .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #d9e2ee}
         @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
-        @media(max-width:1023px){.raster{grid-template-columns:minmax(0,1fr);gap:0}.seite{position:static}}
+        @media(max-width:1023px){.raster{grid-template-columns:minmax(0,1fr);gap:0}.seite{position:static}
+            .raster:has(.gespraech){display:flex;flex-direction:column;align-items:stretch}.gespraech{display:contents}#nachrichten{order:-1}}
+        @media(max-width:640px){.paar{grid-template-columns:minmax(0,1fr);gap:0}}
         @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel,.baustelle{padding:20px 16px}.kachel{margin-bottom:8px}.baustellen{gap:8px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
         """;
 

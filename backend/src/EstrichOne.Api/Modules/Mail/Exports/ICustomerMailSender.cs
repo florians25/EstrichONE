@@ -42,6 +42,7 @@ public sealed record CustomerMailRecipient(string Address, string? Name = null);
 /// „Senden als“: Adresse aus der Liste erlaubter Absender (System, E-Mail) oder, wenn erlaubt, die eigene Adresse des Benutzers; leer = Standard-Absender.
 /// Andere Adressen werden abgelehnt (<see cref="CustomerMailOutcome.Invalid"/>). Bei <see cref="CustomerMailCategories.Confirmation"/> fest das Postfach des Kontos.
 /// </param>
+/// <param name="Layout">Rahmen für Mitteilungen (Kundenportal, Anfragen, Bestätigungen); ohne Angabe ein schlichtes Schreiben. Gruß und Signatur setzt der Rahmen.</param>
 public sealed record CustomerMailMessage(
     IReadOnlyList<CustomerMailRecipient> To,
     string Subject,
@@ -58,7 +59,8 @@ public sealed record CustomerMailMessage(
     IReadOnlyList<CustomerMailRecipient>? Bcc = null,
     string? ReplyTo = null,
     bool AppendSignature = true,
-    string? SenderAddress = null);
+    string? SenderAddress = null,
+    CustomerMailLayout? Layout = null);
 
 public enum CustomerMailOutcome
 {
@@ -203,16 +205,57 @@ public static class CustomerMailHtml
         return builder.ToString();
     }
 
-    /// <summary>Schaltfläche als Link (nur https bzw. http für lokale Tests).</summary>
-    public static string Button(string text, string url)
+    /// <summary>Angaben als Zeilen: kleine Bezeichnung, darunter der Wert und auf Wunsch Einzelheiten. Leere Werte entfallen, alles wird maskiert.</summary>
+    public static string Rows(IEnumerable<(string Label, string? Value, string? Detail)> rows)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        static string Lines(string text) => string.Join("<br>", text.ReplaceLineEndings("\n").Split('\n').Select(Encode)).Replace(" Uhr", "&nbsp;Uhr", StringComparison.Ordinal);
+        var html = new StringBuilder("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"width:100%;margin:4px 0 8px 0;border-bottom:1px solid #d9e2ee\">");
+        foreach (var (label, value, detail) in rows.Where(r => !string.IsNullOrWhiteSpace(r.Value) || !string.IsNullOrWhiteSpace(r.Detail)))
         {
-            throw new ArgumentException("Nur http(s)-Adressen sind als Schaltfläche erlaubt.", nameof(url));
+            html.Append("<tr><td style=\"padding:12px 0;border-top:1px solid #d9e2ee;font-size:15px;line-height:1.5;color:#12233d;word-break:break-word\"><span style=\"font-size:13px;color:#4a5b73\">")
+                .Append(Encode(label)).Append("</span>");
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                html.Append("<br><strong>").Append(Lines(value)).Append("</strong>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                html.Append("<br>").Append(Lines(detail));
+            }
+
+            html.Append("</td></tr>");
         }
 
-        return "<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:16px 0\"><tr><td style=\"border-radius:6px;background:#0a6ed1\">"
-            + $"<a href=\"{Encode(uri.AbsoluteUri)}\" style=\"display:inline-block;padding:10px 20px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;"
+        return html.Append("</table>").ToString();
+    }
+
+    /// <summary>Kurze Angaben zweispaltig (Bezeichnung links, Wert rechts); leere entfallen, alles wird maskiert.</summary>
+    public static string Facts(IEnumerable<(string Label, string? Value)> facts)
+    {
+        var html = new StringBuilder("<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:0 0 16px 0\">");
+        foreach (var (label, value) in facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)))
+        {
+            html.Append("<tr><td style=\"padding:3px 20px 3px 0;font-size:14px;line-height:1.5;color:#4a5b73;vertical-align:top\">").Append(Encode(label))
+                .Append("</td><td style=\"padding:3px 0;font-size:14px;line-height:1.5;color:#12233d;vertical-align:top;word-break:break-word\">").Append(Encode(value)).Append("</td></tr>");
+        }
+
+        return html.Append("</table>").ToString();
+    }
+
+    /// <summary>Link im Fließtext.</summary>
+    public static string Link(string text, string url) => $"<a href=\"{Encode(Address(url))}\" style=\"color:#0f62fe\">{Encode(text)}</a>";
+
+    private static string Address(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? uri.AbsoluteUri
+            : throw new ArgumentException("Nur http(s)-Adressen sind als Link erlaubt.", nameof(url));
+
+    /// <summary>Schaltfläche als Link (nur https bzw. http für lokale Tests). <paramref name="secondary"/>: umrandet statt gefüllt.</summary>
+    public static string Button(string text, string url, bool secondary = false)
+    {
+        var (fill, color) = secondary ? ("#ffffff", "#0f62fe") : ("#0f62fe", "#ffffff");
+        return $"<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:20px 0\"><tr><td bgcolor=\"{fill}\" style=\"background:{fill};border:1px solid #0f62fe\">"
+            + $"<a href=\"{Encode(Address(url))}\" style=\"display:inline-block;padding:12px 24px;color:{color};text-decoration:none;font-weight:bold;font-size:15px;"
             + $"font-family:Arial,Helvetica,sans-serif\">{Encode(text)}</a></td></tr></table>";
     }
 }

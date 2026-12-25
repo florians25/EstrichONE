@@ -339,6 +339,7 @@ export const auditTexts: Record<string, string> = {
 	"company.logo_changed": "Firmenlogo geändert", "company.logo_removed": "Firmenlogo entfernt", "settings.saved": "Systemeinstellungen gespeichert",
 	"contacts.mailing": "Serienbrief erstellt", "mailing.sent": "Rundschreiben gesendet", "mailing.consent_changed": "Vermerk zu Rundschreiben geändert",
 	"automation.saved": "Automatisierung gespeichert", "automation.deleted": "Automatisierung gelöscht", "mail.settings.changed": "E-Mail-Konto geändert", "mail.test": "Testmail gesendet",
+	"mail.log.retry": "E-Mails erneut gesendet", "mail.log.cancel": "Versand von E-Mails abgebrochen", "mail.log.delete": "Einträge im Versandprotokoll gelöscht", "mail.log.cleanup": "Versandprotokoll aufgeräumt",
 	"notices.announcement_created": "Ankündigung angelegt", "notices.announcement_updated": "Ankündigung geändert",
 	"notices.announcement_deleted": "Ankündigung gelöscht", "notices.maintenance_set": "Wartung geplant oder gestartet",
 	"notices.maintenance_ended": "Wartung beendet", "notifications.sent": "Nachricht gesendet",

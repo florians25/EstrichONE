@@ -120,3 +120,18 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await guest.context().close();
   await call(page, 'PUT', '/api/v1/settings/modules', { modules: { customerPortal: false } });
 });
+
+test('Versandprotokoll: suchen, Einzelheiten, löschen', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/system/versandprotokoll');
+  const table = page.locator('[id$="mailLogTable"]');
+  await expect(table).toBeVisible();
+  await expect(page.getByRole('option', { name: /^Alle \(/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Erneut senden' })).toBeDisabled();
+  await page.getByPlaceholder('Empfänger, Betreff oder Anhang').fill('gibt es bestimmt nicht');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Keine E-Mails für diese Auswahl.')).toBeVisible();
+  await page.getByRole('button', { name: 'Aufräumen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByText(/E-Mails? gelöscht/)).toBeVisible();
+});

@@ -358,7 +358,8 @@ internal sealed class ConfirmationService(
         var result = await customerMail.SendAsync(new CustomerMailMessage(
             [new CustomerMailRecipient(request.RecipientEmail, request.RecipientName)], $"Ihr Bestätigungscode für {request.DocumentName}",
             ConfirmationMails.CodeBody(company, request.DocumentName, code, request.CodeExpiresAt!.Value),
-            Category: CustomerMailCategories.Confirmation, AppendSignature: false), cancellationToken);
+            Category: CustomerMailCategories.Confirmation, AppendSignature: false,
+            Layout: ConfirmationMails.Layout("Ihr Bestätigungscode")), cancellationToken);
         LogIfNotQueued(request, result);
         return request.CodeExpiresAt!.Value;
     }
@@ -474,7 +475,8 @@ internal sealed class ConfirmationService(
             $"Bitte um Bestätigung: {request.DocumentName}{(site is null ? "" : $" ({site})")}",
             ConfirmationMails.RequestBody(company, request, site, sender, link, withAttachment),
             ConfirmationMails.RequestHtml(company, request, site, sender, link, withAttachment),
-            attachments, BauakteId: request.BauakteId, Category: CustomerMailCategories.Confirmation, SenderUserId: request.RequestedByUserId),
+            attachments, BauakteId: request.BauakteId, Category: CustomerMailCategories.Confirmation, SenderUserId: request.RequestedByUserId,
+            Layout: ConfirmationMails.Layout("Bitte prüfen und bestätigen")),
             cancellationToken);
         LogIfNotQueued(request, result);
     }

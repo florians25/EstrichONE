@@ -56,6 +56,53 @@ public sealed class CustomerMailTests(PostgresFixture postgres) : IAsyncLifetime
         saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task Versandprotokoll_suchen_erneut_senden_abbrechen_loeschen()
+    {
+        async Task<MailLogPage> SearchAsync(string query = "") => (await _admin.GetFromJsonAsync<MailLogPage>($"/api/v1/mail/log/search{query}", TestJson.Options, Ct))!;
+        async Task<MailLogActionResult> ActAsync(string action, params Guid[] ids)
+        {
+            using var response = await _admin.PostAsJsonAsync("/api/v1/mail/log/actions", new { action, ids }, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return (await response.Content.ReadFromJsonAsync<MailLogActionResult>(TestJson.Options, Ct))!;
+        }
+
+        // Einträge unmittelbar anlegen: ohne Konto sendet niemand.
+        var now = DateTimeOffset.UtcNow;
+        var waiting = MailLogEntry.Queue("erika@example.org", "Termin 100%", "Text", null, CustomerMailCategories.Message, null, null, null, now);
+        var failed = MailLogEntry.Queue("max@example.org", "Zugang", "Einmalpasswort 123", MailTemplateKeys.UserWelcome, null, null, null, "Plan.pdf", now);
+        failed.Failed("Postfach unbekannt", now, permanent: true);
+        var sent = MailLogEntry.Queue("max@example.org", "Unterlagen", "Text", null, CustomerMailCategories.Document, null, null, null, now);
+        sent.Sent(now);
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+            db.AddRange(waiting, failed, sent);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var all = await SearchAsync();
+        all.Total.ShouldBe(3);
+        all.Counts.ShouldBe(new MailLogCounts(1, 1, 1, 0));
+        (await SearchAsync("?status=failed")).Items.ShouldHaveSingleItem().Error.ShouldBe("Postfach unbekannt");
+        (await SearchAsync("?search=100%25")).Items.ShouldHaveSingleItem().Id.ShouldBe(waiting.Id);
+        (await SearchAsync("?search=plan.PDF")).Items.ShouldHaveSingleItem().Id.ShouldBe(failed.Id);
+        (await SearchAsync("?kind=customer&take=1")).ShouldSatisfyAllConditions(p => p.Total.ShouldBe(2), p => p.Items.Count.ShouldBe(1));
+        (await _admin.GetStringAsync("/api/v1/mail/log/search", Ct)).ShouldNotContain("Einmalpasswort"); // Inhalte bleiben verborgen
+
+        (await ActAsync("retry", failed.Id, sent.Id)).ShouldBe(new MailLogActionResult(1, 1)); // Gesendetes hat keinen Inhalt mehr
+        (await ActAsync("delete", waiting.Id, sent.Id)).ShouldBe(new MailLogActionResult(1, 1)); // Wartendes erst abbrechen
+        (await ActAsync("cancel", waiting.Id)).Done.ShouldBe(1);
+        (await SearchAsync("?status=skipped")).Items.ShouldHaveSingleItem().HasContent.ShouldBeFalse();
+        (await ActAsync("delete", waiting.Id)).Done.ShouldBe(1);
+
+        using var tooShort = await _admin.PostAsJsonAsync("/api/v1/mail/log/cleanup", new { olderThanDays = 1 }, Ct);
+        tooShort.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        using var denied = await office.GetAsync("/api/v1/mail/log/search", Ct);
+        denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
     private Task<HttpResponseMessage> GraphAsync(string? secret = GraphSecret, string tenant = "00000000-0000-4000-8000-0000000000aa") =>
         _admin.PutAsJsonAsync("/api/v1/mail/settings", new
         {

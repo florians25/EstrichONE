@@ -103,6 +103,7 @@ export const routes: RouteDef[] = [
 	{ name: "backupTargets", pattern: "/system/backup-ziele", view: "admin.BackupTargets", permission: "backup.manage", nav: "backupTargets", title: "nav.backupTargets" },
 	{ name: "archive", pattern: "/system/archiv", view: "admin.Archive", permission: "settings.manage", nav: "archive", title: "nav.archive" },
 	{ name: "offload", pattern: "/system/auslagerung", view: "admin.Offload", permission: "settings.manage", nav: "offload", title: "nav.offload" },
+	{ name: "mailLog", pattern: "/system/versandprotokoll", view: "admin.MailLog", permission: "settings.manage", nav: "mailLog", title: "nav.mailLog" },
 	{ name: "mail", pattern: "/system/e-mail", view: "admin.Mail", permission: "settings.manage", nav: "mail", title: "nav.mail" },
 	{ name: "teamsSettings", pattern: "/system/microsoft-teams", view: "admin.Teams", permission: "settings.integrations", nav: "teamsSettings", title: "nav.teamsSettings" },
 	{ name: "lexwareSettings", pattern: "/system/lexware-office", view: "admin.Lexware", permission: "lexware.settings", nav: "lexwareSettings", title: "nav.lexwareSettings" },
