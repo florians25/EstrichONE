@@ -17,14 +17,14 @@ public sealed record InquiryEntryResponse(Guid Id, InquiryEntryKind Kind, string
 
 public sealed record InquiryFileResponse(Guid Id, string Name, string ContentType, long SizeBytes);
 
-/// <param name="StatusUrl">Link zur Statusseite des Kunden; null, wenn sie nicht eingeschaltet ist.</param>
+/// <param name="StatusUrl">Link zum Kundenportal; null, wenn es nicht eingeschaltet ist.</param>
 /// <param name="CanMail">E-Mail-Konto eingerichtet und Adresse vorhanden.</param>
 public sealed record InquiryDetailResponse(CallResponse Inquiry, IReadOnlyList<InquiryAnswer> Answers, IReadOnlyList<InquiryEntryResponse> Entries,
     IReadOnlyList<InquiryFileResponse> Files, string? StatusUrl, bool CanMail);
 
 public sealed record InquiryNoteRequest([property: Required, MaxLength(InquiryEntry.MaxText)] string Text);
 
-/// <param name="ByMail">Zusätzlich als E-Mail senden; sonst nur auf der Statusseite.</param>
+/// <param name="ByMail">Zusätzlich als E-Mail senden; sonst nur im Kundenportal.</param>
 public sealed record InquiryMessageRequest([property: Required, MaxLength(InquiryEntry.MaxText)] string Text, bool ByMail = true);
 
 public sealed record AssignInquiryRequest(Guid UserId);
@@ -36,7 +36,7 @@ public sealed record InquiryStatusPageRequest(bool Enabled);
 /// <param name="EmbedCode">Fertiger Code für die Website.</param>
 public sealed record InquiryFormResponse(Guid Id, string Key, string Name, string Title, string? Intro, string SubmitText, string? ThanksText, string ConsentText,
     string? PrivacyUrl, string Color, bool ShowLogo, bool Active, IReadOnlyList<InquiryFormField> Fields, IReadOnlyList<string> Sites, IReadOnlyList<string> NotifyEmails,
-    Guid ResponsibleUserId, string? ResponsibleName, bool ConfirmByMail, string? ConfirmText, bool StatusPage, long Version, DateTimeOffset UpdatedAt, string Url,
+    Guid ResponsibleUserId, string? ResponsibleName, bool ConfirmByMail, string? ConfirmText, bool StatusPage, bool Steps, long Version, DateTimeOffset UpdatedAt, string Url,
     string PreviewUrl, string EmbedCode, int Inquiries, DateTimeOffset? LastInquiryAt);
 
 /// <param name="Version">Gelesener Stand beim Ändern; weicht er ab, antwortet der Server mit 409.</param>
@@ -58,9 +58,10 @@ public sealed record SaveInquiryFormRequest(
     bool ConfirmByMail = true,
     [property: MaxLength(4000)] string? ConfirmText = null,
     bool StatusPage = true,
+    bool Steps = true,
     long? Version = null);
 
-/// <summary>Anfragen bearbeiten (Verlauf, Nachrichten, Zuständigkeit, Statusseite) und Webformulare verwalten.</summary>
+/// <summary>Anfragen bearbeiten (Verlauf, Nachrichten, Zuständigkeit, Kundenportal) und Webformulare verwalten.</summary>
 internal static class InquiryEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
@@ -76,15 +77,15 @@ internal static class InquiryEndpoints
         forms.MapDelete("/{id:guid}", DeleteFormAsync).WithName("DeleteInquiryForm").WithSummary("Webformular löschen; eingegangene Anfragen bleiben")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.SettingsManage);
 
-        group.MapGet("/{id:guid}", GetAsync).WithName("GetInquiry").WithSummary("Anfrage mit Zusatzangaben, Verlauf, Dateien und Link zur Statusseite")
+        group.MapGet("/{id:guid}", GetAsync).WithName("GetInquiry").WithSummary("Anfrage mit Zusatzangaben, Verlauf, Dateien und Link zum Kundenportal")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.ContactsRead);
         group.MapPost("/{id:guid}/notes", NoteAsync).WithName("AddInquiryNote").WithSummary("Interne Notiz (für den Kunden nicht sichtbar)")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.ContactsEdit);
-        group.MapPost("/{id:guid}/messages", MessageAsync).WithName("SendInquiryMessage").WithSummary("Nachricht an den Kunden (Statusseite und auf Wunsch E-Mail)")
+        group.MapPost("/{id:guid}/messages", MessageAsync).WithName("SendInquiryMessage").WithSummary("Nachricht an den Kunden (Kundenportal und auf Wunsch E-Mail)")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.ContactsEdit);
         group.MapPut("/{id:guid}/responsible", AssignAsync).WithName("AssignInquiry").ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.ContactsEdit);
-        group.MapPut("/{id:guid}/status-page", StatusPageAsync).WithName("SetInquiryStatusPage").WithSummary("Statusseite des Kunden ein- oder ausschalten (aus: Link gilt nicht mehr)")
+        group.MapPut("/{id:guid}/status-page", StatusPageAsync).WithName("SetInquiryStatusPage").WithSummary("Kundenportal ein- oder ausschalten (aus: Link gilt nicht mehr)")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.ContactsEdit);
     }
 
@@ -150,7 +151,7 @@ internal static class InquiryEndpoints
 
         if (!request.ByMail && call.StatusTokenHash is null)
         {
-            return CallEndpoints.Validation("Ohne Statusseite erreicht die Nachricht den Kunden nur als E-Mail.");
+            return CallEndpoints.Validation("Ohne Kundenportal erreicht die Nachricht den Kunden nur als E-Mail.");
         }
 
         var result = await service.MessageAsync(call, request.Text, request.ByMail, user.UserId, service.BaseUrl(http), cancellationToken);
@@ -220,14 +221,14 @@ internal static class InquiryEndpoints
             var url = $"{baseUrl}/formular/{f.Key}";
             var count = counts.GetValueOrDefault(f.Id);
             return new InquiryFormResponse(f.Id, f.Key, f.Name, f.Title, f.Intro, f.SubmitText, f.ThanksText, f.ConsentText, f.PrivacyUrl, f.Color, f.ShowLogo, f.Active, f.Fields,
-                f.Sites, f.NotifyEmails, f.ResponsibleUserId, users.GetValueOrDefault(f.ResponsibleUserId), f.ConfirmByMail, f.ConfirmText, f.StatusPage, f.Version, f.UpdatedAt, url,
+                f.Sites, f.NotifyEmails, f.ResponsibleUserId, users.GetValueOrDefault(f.ResponsibleUserId), f.ConfirmByMail, f.ConfirmText, f.StatusPage, f.Steps, f.Version, f.UpdatedAt, url,
                 $"/formular/{f.Key}?vorschau={PublicInquiryEndpoints.PreviewToken(protection, f.Key, clock.GetUtcNow())}", EmbedCode(f, baseUrl), count?.Count ?? 0, count?.Last);
         }).ToList();
     }
 
     /// <summary>Rahmen mit Titel und kleinem Skript, das die Höhe an den Inhalt anpasst; ohne Skript bleibt der Rahmen mit fester Höhe benutzbar.</summary>
     private static string EmbedCode(InquiryForm form, string baseUrl) => $$"""
-        <iframe id="anfrage-{{form.Key}}" src="{{baseUrl}}/formular/{{form.Key}}?einbetten=1" title="{{CustomerMailHtml.Encode(form.Title)}}" style="width:100%;height:1100px;border:0" loading="lazy"></iframe>
+        <iframe id="anfrage-{{form.Key}}" src="{{baseUrl}}/formular/{{form.Key}}?einbetten=1" title="{{CustomerMailHtml.Encode(form.Title)}}" style="width:100%;height:760px;border:0" loading="lazy"></iframe>
         <script>
         addEventListener("message", function (e) {
           if (e.origin === "{{baseUrl}}" && e.data && e.data.estrichoneFormular === "{{form.Key}}")
@@ -281,7 +282,7 @@ internal static class InquiryEndpoints
         {
             form.Update(new InquiryFormDetails(request.Name, request.Title, request.Intro, request.SubmitText, request.ThanksText, request.ConsentText, request.PrivacyUrl,
                 request.Color, request.ShowLogo, request.Active, request.Fields, request.Sites ?? [], request.NotifyEmails ?? [], responsible, request.ConfirmByMail,
-                request.ConfirmText, request.StatusPage));
+                request.ConfirmText, request.StatusPage, request.Steps));
         }
         catch (ArgumentException exception)
         {

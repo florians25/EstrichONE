@@ -1,0 +1,244 @@
+namespace EstrichOne.Api.Modules.Calls;
+
+/// <summary>
+/// Stil und Skript der Kundenseiten; beide werden mit der Einmalkennung der Seite ausgeliefert. Gestaltung nach den Regeln des offenen
+/// Carbon Design System (Schrift IBM Plex aus web/public/fonts), Akzentfarbe und Name kommen vom Betrieb.
+/// </summary>
+internal static class InquiryPageAssets
+{
+    public const string Css = """
+        @font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/fonts/plex-sans-400.woff2) format("woff2")}
+        @font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/fonts/plex-sans-600.woff2) format("woff2")}
+        *,:before,:after{box-sizing:border-box}
+        html{-webkit-text-size-adjust:100%}
+        body{margin:0;font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#161616;background:#fff}
+        .frei{background:#f4f4f4;min-height:100vh}
+        .leiste{display:flex;align-items:center;min-height:48px;padding:8px 16px;background:#161616;color:#f4f4f4;font-size:14px;line-height:1.3}
+        .leiste strong{font-weight:600}
+        .leiste span{margin-left:12px;padding-left:12px;border-left:1px solid #6f6f6f;white-space:nowrap}
+        main{max-width:720px;margin:0 auto}
+        .frei main{background:#fff;padding:32px;margin:32px auto}
+        .eingebettet main{padding:4px;max-width:none}
+        .logo{display:block;max-height:56px;max-width:240px;margin:0 0 24px}
+        h1{font-size:28px;font-weight:400;line-height:1.3;margin:0 0 12px}
+        h2{font-size:20px;font-weight:400;line-height:1.4;margin:0 0 16px}
+        p{margin:0 0 12px;overflow-wrap:anywhere}
+        a{color:#0f62fe}
+        fieldset{border:0;margin:0;padding:0;min-width:0}
+        legend{font-size:20px;padding:0;margin:32px 0 0;outline:none}
+        .js [data-schritte] legend{margin:0}
+        .felder{display:grid;grid-template-columns:repeat(6,1fr);gap:24px 16px;margin-top:20px}
+        .feld{grid-column:1/-1;min-width:0}
+        .halb{grid-column:span 3}
+        .plz{grid-column:span 2}
+        .ort{grid-column:span 4}
+        .weg{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+        label,.titel{display:block;font-size:14px;color:#393939;margin-bottom:8px}
+        .wahl{display:flex;gap:12px;align-items:flex-start;color:#161616;margin:0}
+        .wahl input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#161616}
+        input:not([type=checkbox]):not([type=radio]),select,textarea{display:block;width:100%;min-height:48px;padding:11px 16px;font:inherit;color:inherit;background:#f4f4f4;border:0;border-bottom:1px solid #8d8d8d;border-radius:0}
+        textarea{resize:vertical}
+        input:hover,select:hover,textarea:hover{background:#e8e8e8}
+        input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}
+        a:focus-visible,.wahl input:focus-visible{outline:2px solid #0f62fe;outline-offset:2px}
+        button:focus-visible,.knopf:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px;box-shadow:inset 0 0 0 3px #fff}
+        [aria-invalid=true]{outline:2px solid #da1e28;outline-offset:-2px}
+        .fehler{color:#da1e28;font-size:14px;margin-top:6px}
+        .pflicht{color:#da1e28}
+        .klein{color:#525252;font-size:14px}
+        .hinweis{margin-top:8px}
+        .kacheln{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .kacheln label{position:relative;margin:0;font-size:16px;color:#161616;cursor:pointer}
+        .kacheln input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+        .kacheln span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;height:100%;padding:12px 16px;border:1px solid transparent;background:#f4f4f4}
+        .kacheln span:after{content:"";flex:none;width:18px;height:18px;border:1px solid #8d8d8d;border-radius:50%}
+        .kacheln label:hover span{background:#e8e8e8}
+        .kacheln input:checked+span{border-color:#161616}
+        .kacheln input:checked+span:after{border:5px solid var(--haupt)}
+        .kacheln input:focus-visible+span{outline:2px solid #0f62fe;outline-offset:-2px}
+        .kacheln[aria-invalid=true]{outline-offset:4px}
+        .ablagetext{display:none}
+        .js .ablage{position:relative;display:flex;align-items:center;min-height:96px;padding:16px;border:1px dashed #8d8d8d;background:#fff}
+        .js .ablagetext{display:block}
+        .js .ablagetext strong{color:#0f62fe;font-weight:400}
+        .js .ablage input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+        .js .ablage:hover{background:#f4f4f4}
+        .js .ablage:focus-within,.js .ablage.zieht{outline:2px solid #0f62fe;outline-offset:-2px}
+        .js .ablage.zieht{background:#edf5ff}
+        .dateien{list-style:none;margin:0;padding:0}
+        .dateien li{display:flex;align-items:center;gap:12px;margin-top:8px;padding:0 0 0 8px;background:#f4f4f4;min-height:64px}
+        .bild{flex:none;width:48px;height:48px;object-fit:cover;background:#e0e0e0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#525252}
+        .dateiname{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;padding:8px 0}
+        #meldung:focus{outline:none}
+        .hint,.alert,.ok{padding:14px 16px;margin:16px 0;border-left:3px solid #0043ce;background:#edf5ff}
+        .alert{border-color:#da1e28;background:#fff1f1}
+        .ok{border-color:#198038;background:#defbe6}
+        .fuss{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px}
+        button,.knopf{display:inline-flex;align-items:center;min-height:48px;padding:12px 64px 12px 16px;border:0;border-radius:0;background:var(--haupt);color:var(--schrift);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+        button:hover,.knopf:hover{filter:brightness(.9)}
+        button:disabled{opacity:.6;cursor:default}
+        button.zweit{background:#fff;color:#161616;border:1px solid #161616;padding-right:40px}
+        .dateien button.zweit{align-self:stretch;min-height:48px;padding:8px 16px;font-size:14px;border:0;background:transparent;color:#0f62fe}
+        .dateien button.zweit:hover{background:#e8e8e8;filter:none}
+        .fortschritt{margin:24px 0}
+        .fortschritt div{display:flex;gap:2px;margin-top:8px}
+        .fortschritt i{flex:1;height:2px;background:#c6c6c6}
+        .fortschritt i.an{background:var(--haupt)}
+        [hidden]{display:none!important}
+        .laedt:before{content:"";width:16px;height:16px;margin-right:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dreh .8s linear infinite}
+        @keyframes dreh{to{transform:rotate(1turn)}}
+        .haken{width:48px;height:48px;margin:0 0 20px;border-radius:50%;background:#198038;position:relative}
+        .haken:after{content:"";position:absolute;left:18px;top:11px;width:12px;height:21px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+        .kontakt{margin:32px 0 0;padding-top:16px;border-top:1px solid #e0e0e0}
+        .frei main.portal{max-width:none;margin:0;padding:0;background:none}
+        .kopf{background:#fff;border-bottom:1px solid #e0e0e0;padding:32px 16px}
+        .raster{max-width:1152px;margin:0 auto}
+        .kopf>*{max-width:1120px;margin-left:auto;margin-right:auto}
+        .kopf h1{font-size:32px;margin-top:4px}
+        .schritte{list-style:none;display:flex;margin-top:32px;margin-bottom:0;padding:0}
+        .schritte li{flex:1;padding:10px 12px 0 0;border-top:2px solid #c6c6c6;font-size:14px;color:#525252;display:flex;gap:8px}
+        .schritte span{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid #8d8d8d;border-radius:50%;position:relative}
+        .schritte .an{border-color:var(--haupt);color:#161616}
+        .schritte .an span{background:var(--haupt);border-color:var(--haupt)}
+        .schritte .an span:after{content:"";position:absolute;left:4.5px;top:2px;width:5px;height:8px;border:solid var(--schrift);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+        .schritte [aria-current]{font-weight:600}
+        .raster{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+        .kachel{background:#fff;padding:24px;margin-bottom:16px}
+        .seite .kachel:last-child{margin-bottom:0}
+        dl{margin:0}
+        dl div{padding:10px 0;border-top:1px solid #e0e0e0}
+        dt{font-size:14px;color:#525252}
+        dd{margin:0;overflow-wrap:anywhere}
+        .liste{list-style:none;margin:0;padding:0}
+        .liste li{padding:10px 0;border-top:1px solid #e0e0e0;overflow-wrap:anywhere}
+        .nachricht{padding:14px 16px;margin:0 64px 8px 0;background:#f4f4f4;border-left:3px solid #8d8d8d}
+        .nachricht p{margin:4px 0 0}
+        .eigene{margin:0 0 8px 64px;background:#edf5ff;border-color:var(--haupt)}
+        .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #e0e0e0}
+        @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
+        @media(max-width:860px){.raster{grid-template-columns:minmax(0,1fr);gap:0}}
+        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln{grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopf h1{font-size:26px}.raster{padding:8px 0}.kachel{padding:20px 16px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
+        """;
+
+    /// <summary>
+    /// Schritte, Prüfung am Feld, Dateiliste, Höhe für die einbettende Website. Ohne Skript bleibt das Formular vollständig nutzbar; maßgeblich
+    /// ist immer die Prüfung auf dem Server.
+    /// </summary>
+    public const string Script = """
+        (function(){
+        'use strict';
+        var K=__FORMULAR__,MAXN=5,MB=1048576,MAXF=10*MB,MAXT=25*MB;
+        document.body.classList.add('js');
+        function hoehe(){if(K&&parent!==window)parent.postMessage({estrichoneFormular:K,hoehe:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')}
+        hoehe();addEventListener('load',hoehe);if(window.ResizeObserver)new ResizeObserver(hoehe).observe(document.body);
+        addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
+        var meldung=document.getElementById('meldung');
+        if(meldung){meldung.focus();meldung.scrollIntoView({block:'center'})}
+        var f=document.querySelector('form');if(!f)return;
+        var vorschau=f.hasAttribute('data-vorschau'),senden=f.querySelector('button[type=submit]');
+        function alle(sel,in_){return Array.prototype.slice.call((in_||f).querySelectorAll(sel))}
+        function neu(tag,klasse,text){var e=document.createElement(tag);if(klasse)e.className=klasse;if(text)e.textContent=text;return e}
+
+        // Meldung direkt am Feld
+        function ziel(box){return box.querySelector('[role=radiogroup]')||box.querySelector('input,select,textarea')}
+        function fehler(box,text){
+        var c=ziel(box),e=box.querySelector('.fehler'),id=c.id+'-e';
+        var rest=(c.getAttribute('aria-describedby')||'').split(' ').filter(function(x){return x&&x!==id});
+        if(text){if(!e){e=neu('div','fehler');e.id=id;box.appendChild(e)}e.textContent=text;c.setAttribute('aria-invalid','true');rest.push(id)}
+        else{if(e)e.remove();c.removeAttribute('aria-invalid')}
+        if(rest.length)c.setAttribute('aria-describedby',rest.join(' '));else c.removeAttribute('aria-describedby')}
+        function pruefe(box){
+        var c=box.querySelector('input,select,textarea'),v=(c.value||'').trim();
+        if(c.type==='file')return c.required&&!c.files.length?'Bitte mindestens eine Datei auswählen.':'';
+        if(c.type==='radio')return c.required&&!box.querySelector('input:checked')?'Bitte auswählen.':'';
+        if(c.type==='checkbox')return c.required&&!c.checked?(c.name==='_einwilligung'?'Bitte bestätigen, damit wir Ihre Anfrage bearbeiten dürfen.':'Bitte bestätigen.'):'';
+        if(c.type==='date'&&c.validity.badInput)return 'Bitte ein gültiges Datum angeben.';
+        if(!v)return c.required?(c.tagName==='SELECT'?'Bitte auswählen.':'Bitte ausfüllen.'):'';
+        if(c.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v))return 'Bitte eine gültige E-Mail-Adresse angeben.';
+        if(c.type==='tel'&&v.replace(/\D/g,'').length<5)return 'Bitte eine vollständige Telefonnummer angeben.';
+        if(c.hasAttribute('data-zahl')&&!/^[\d., ]*\d[\d., ]*$/.test(v))return 'Bitte eine Zahl angeben, zum Beispiel 120,5.';
+        return ''}
+        function pruefeBereich(bereich){
+        var erster=null;
+        alle('.feld',bereich).forEach(function(box){var t=pruefe(box);fehler(box,t);if(t&&!erster)erster=box});
+        var wege=alle('.kontaktweg');
+        if(!erster&&wege.length&&bereich.contains(wege[wege.length-1])&&!wege.some(function(w){return w.querySelector('input').value.trim()})){
+        erster=bereich.contains(wege[0])?wege[0]:wege[wege.length-1];fehler(erster,'Bitte E-Mail oder Telefon angeben, damit wir antworten können.')}
+        return erster}
+        function hin(box){var c=ziel(box),x=c.getAttribute('role')?c.querySelector('input'):c;x.focus({preventScroll:true});box.scrollIntoView({block:'center'})}
+        f.addEventListener('focusout',function(e){var box=e.target.closest('.feld');if(!box||e.target.type==='file'||e.target.type==='radio')return;
+        if((e.target.value||'').trim()&&e.target.type!=='checkbox'||ziel(box).getAttribute('aria-invalid'))fehler(box,pruefe(box))});
+        f.addEventListener('input',function(e){var box=e.target.closest('.feld');if(!box||e.target.type==='file')return;
+        if(ziel(box).getAttribute('aria-invalid')&&!pruefe(box))fehler(box,'');
+        if(box.classList.contains('kontaktweg')&&e.target.value.trim())alle('.kontaktweg').forEach(function(w){if(!pruefe(w))fehler(w,'')});
+        if(e.target.tagName==='TEXTAREA'){e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight+2,480)+'px'}});
+        // Freiwillige Auswahl lässt sich durch erneutes Antippen wieder aufheben
+        alle('.kacheln input:not([required])').forEach(function(r){var an=false;
+        r.parentNode.addEventListener('pointerdown',function(){an=r.checked});r.addEventListener('click',function(){if(an){r.checked=false;an=false}})});
+        alle('[data-ab-heute]').forEach(function(d){var t=new Date();d.min=new Date(t-t.getTimezoneOffset()*60000).toISOString().slice(0,10)});
+
+        // Dateien: sammeln, Vorschau, entfernen; große Fotos vor dem Senden verkleinern
+        var arbeit=[];
+        function klein(d){
+        if(!/^image\/(jpeg|png|webp)$/.test(d.type)||d.size<1.5*MB||!window.createImageBitmap)return Promise.resolve(d);
+        return createImageBitmap(d).then(function(b){
+        var q=Math.min(1,2560/Math.max(b.width,b.height)),c=neu('canvas');c.width=Math.round(b.width*q);c.height=Math.round(b.height*q);
+        var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);if(b.close)b.close();
+        return new Promise(function(ok){c.toBlob(function(x){ok(x&&x.size<d.size?new File([x],d.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}):d)},'image/jpeg',.86)})
+        }).catch(function(){return d})}
+        alle('.ablage input').forEach(function(ein){
+        var box=ein.closest('.feld'),zone=ein.parentNode,ul=box.querySelector('.dateien'),liste=[];
+        try{new DataTransfer()}catch(x){document.body.classList.remove('js');return}
+        function setze(){var t=new DataTransfer();liste.forEach(function(d){t.items.add(d)});ein.files=t.files}
+        function groesse(n){return n>=MB?(n/MB).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB'}
+        function zeige(){
+        alle('img',ul).forEach(function(i){URL.revokeObjectURL(i.src)});ul.textContent='';
+        liste.forEach(function(d){
+        var li=neu('li'),b=neu('span','bild',/pdf$/i.test(d.type||d.name)?'PDF':'Foto');
+        if(/^image\//.test(d.type)){var i=neu('img','bild');i.alt='';i.onerror=function(){i.replaceWith(b)};i.src=URL.createObjectURL(d);li.appendChild(i)}else li.appendChild(b);
+        var n=neu('span','dateiname',d.name);n.appendChild(neu('br'));n.appendChild(neu('span','klein',groesse(d.size)));li.appendChild(n);
+        var w=neu('button','zweit','Entfernen');w.type='button';w.setAttribute('aria-label',d.name+' entfernen');
+        w.onclick=function(){liste.splice(liste.indexOf(d),1);setze();zeige();fehler(box,'');ein.focus()};li.appendChild(w);ul.appendChild(li)})}
+        ein.addEventListener('change',function(){
+        var dazu=Array.prototype.slice.call(ein.files);setze();
+        var p=Promise.all(dazu.map(klein)).then(function(d){
+        var text='';
+        d.forEach(function(x){
+        if(!/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/.test(x.type)&&!/\.(jpe?g|png|webp|hei[cf]|pdf)$/i.test(x.name))text='Bitte nur Fotos (JPEG, PNG, WebP, HEIC) oder PDF-Dateien auswählen.';
+        else if(x.size>MAXF)text='„'+x.name+'“ ist größer als 10 MB.';
+        else if(liste.some(function(y){return y.name===x.name&&y.size===x.size}))return;
+        else if(liste.length>=MAXN)text='Es sind höchstens '+MAXN+' Dateien möglich.';
+        else if(liste.reduce(function(s,y){return s+y.size},x.size)>MAXT)text='Alle Dateien zusammen dürfen höchstens 25 MB groß sein.';
+        else liste.push(x)});
+        setze();zeige();fehler(box,text)}).then(function(){arbeit.splice(arbeit.indexOf(p),1)});
+        arbeit.push(p)});
+        ['dragenter','dragover'].forEach(function(n){zone.addEventListener(n,function(){zone.classList.add('zieht')})});
+        ['dragleave','drop'].forEach(function(n){zone.addEventListener(n,function(){zone.classList.remove('zieht')})})});
+
+        // Schritte
+        var teile=alle('.abschnitt'),schritt=0,schritte=f.hasAttribute('data-schritte')&&teile.length>1,leiste,stand,zurueck,weiter,intro=document.querySelector('.intro');
+        function zeigeSchritt(n,springen){
+        schritt=n;teile.forEach(function(t,i){t.hidden=i!==n});if(intro)intro.hidden=n>0;
+        stand.textContent='Schritt '+(n+1)+' von '+teile.length;alle('i',leiste).forEach(function(i,x){i.className=x<=n?'an':''});
+        zurueck.hidden=n===0;weiter.hidden=n===teile.length-1;senden.hidden=n<teile.length-1;
+        if(springen){leiste.scrollIntoView({block:'nearest'});var l=teile[n].querySelector('legend');if(l)l.focus({preventScroll:true})}}
+        function vor(){var x=pruefeBereich(teile[schritt]);if(x)hin(x);else zeigeSchritt(schritt+1,true)}
+        if(schritte){
+        leiste=neu('div','fortschritt');stand=neu('span','klein');stand.setAttribute('aria-live','polite');leiste.appendChild(stand);
+        var balken=neu('div');balken.setAttribute('aria-hidden','true');teile.forEach(function(){balken.appendChild(neu('i'))});leiste.appendChild(balken);f.insertBefore(leiste,f.firstChild);
+        weiter=neu('button','','Weiter');weiter.type='button';weiter.onclick=vor;zurueck=neu('button','zweit','Zurück');zurueck.type='button';zurueck.onclick=function(){zeigeSchritt(schritt-1,true)};
+        senden.parentNode.insertBefore(weiter,senden);senden.parentNode.insertBefore(zurueck,senden.nextSibling);
+        var falsch=f.querySelector('[aria-invalid]');zeigeSchritt(falsch?teile.findIndex(function(t){return t.contains(falsch)}):0,false)}
+
+        var fertig=false;
+        f.addEventListener('submit',function(e){
+        if(fertig){e.preventDefault();return}
+        if(schritte&&schritt<teile.length-1){e.preventDefault();vor();return}
+        var x=null,wo=0;(teile.length?teile:[f]).forEach(function(t,i){var y=pruefeBereich(t);if(y&&!x){x=y;wo=i}});
+        if(x){e.preventDefault();if(schritte)zeigeSchritt(wo,false);hin(x);return}
+        if(vorschau){e.preventDefault();return}
+        if(arbeit.length){e.preventDefault();senden.disabled=true;Promise.all(arbeit).then(function(){senden.disabled=false;senden.click()});return}
+        fertig=true;senden.textContent='Wird gesendet';senden.classList.add('laedt');setTimeout(function(){senden.disabled=true},0)});
+        })();
+        """;
+}

@@ -54,8 +54,8 @@
 				<VBox renderType="Bare" class="eoPanel eoFormFields">
 					<Title text="Rückmeldung an den Kunden" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<Label text="Text nach dem Absenden" labelFor="formThanks"/><TextArea id="formThanks" value="{view>/f/thanksText}" rows="2" growing="true" width="100%" maxLength="4000" placeholder="Ihre Anfrage ist bei uns eingegangen. Wir melden uns in Kürze bei Ihnen."/>
-					<CheckBox text="Statusseite: Der Kunde sieht über einen persönlichen Link den Stand und kann schreiben" selected="{view>/f/statusPage}" wrapping="true"/>
-					<CheckBox id="formConfirm" text="Bestätigung per E-Mail mit Anfragenummer und Link zur Statusseite" selected="{view>/f/confirmByMail}" wrapping="true"/>
+					<CheckBox text="Kundenportal: Der Kunde sieht über einen persönlichen Link den Stand und kann schreiben" selected="{view>/f/statusPage}" wrapping="true"/>
+					<CheckBox id="formConfirm" text="Bestätigung per E-Mail mit Anfragenummer und Link zum Kundenportal" selected="{view>/f/confirmByMail}" wrapping="true"/>
 					<MessageStrip type="Warning" showIcon="true" visible="{= ${view>/f/confirmByMail} &amp;&amp; ${view>/mailsOff} === true }" text="Automatische Bestätigungen sind noch nicht freigegeben. Bis dahin wird nichts gesendet."><link><Link text="Freigeben" press=".onAllowMails"/></link></MessageStrip>
 					<VBox renderType="Bare" visible="{view>/f/confirmByMail}"><Label text="Text der Bestätigung" labelFor="formConfirmText"/><TextArea id="formConfirmText" value="{view>/f/confirmText}" rows="3" growing="true" width="100%" maxLength="4000" placeholder="vielen Dank für Ihre Anfrage. Wir haben sie erhalten und melden uns in Kürze bei Ihnen."/></VBox>
 				</VBox>
@@ -72,6 +72,7 @@
 					<Label text="Eigene Farbe" labelFor="formColor"/><Input id="formColor" value="{view>/f/color}" maxLength="7" width="8rem"/>
 					<Label text="Beschriftung der Schaltfläche" labelFor="formSubmit"/><Input id="formSubmit" value="{view>/f/submitText}" maxLength="60" width="18rem"/>
 					<CheckBox text="Firmenlogo zeigen (direkter Link)" selected="{view>/f/showLogo}"/>
+					<CheckBox text="Längere Formulare in Schritten zeigen (Bauvorhaben, Baustelle, Kontakt)" selected="{view>/f/steps}" wrapping="true"/>
 				</VBox>
 			</VBox>
 			<VBox renderType="Bare" class="eoFormEditorSide">

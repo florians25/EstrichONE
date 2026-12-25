@@ -349,9 +349,9 @@ public sealed class MailLogEntry : IAuditedEntity
     }
 
     public static MailLogEntry Queue(string to, string subject, string body, string? templateKey, string? category, string? relatedEntity,
-        string? attachmentsJson, string? attachmentNames, DateTimeOffset now) => new()
+        string? attachmentsJson, string? attachmentNames, DateTimeOffset now, string? html = null) => new()
     {
-        Id = Guid.CreateVersion7(now), To = to, Subject = subject, Body = body, TemplateKey = templateKey, Category = category,
+        Id = Guid.CreateVersion7(now), To = to, Subject = subject, Body = body, HtmlBody = html, TemplateKey = templateKey, Category = category,
         RelatedEntity = relatedEntity, AttachmentsJson = attachmentsJson, AttachmentNames = attachmentNames, NextAttemptAt = now,
     };
 

@@ -19,7 +19,7 @@ export const standardFields: InquiryFormField[] = [
 	{ key: "sitePostalCode", label: "PLZ", kind: "text", half: true },
 	{ key: "siteCity", label: "Ort", kind: "text", half: true },
 	{ key: "areaSquareMeters", label: "Fläche in m²", kind: "number", half: true },
-	{ key: "screedType", label: "Gewünschter Estrich", kind: "select", half: true, options: ["Zementestrich", "Calciumsulfatestrich", "Schnellestrich", "Weiß ich noch nicht"] },
+	{ key: "screedType", label: "Gewünschter Estrich", kind: "select", options: ["Zementestrich", "Calciumsulfatestrich", "Schnellestrich", "Weiß ich noch nicht"] },
 	{ key: "desiredStart", label: "Wunschtermin", kind: "date", half: true },
 	{ key: "message", label: "Nachricht", kind: "textarea" },
 	{ key: "files", label: "Fotos und Pläne", kind: "files" },
@@ -74,7 +74,7 @@ export function checkForm(d: FormDraft): string | null {
 	if (!d.name.trim()) return "Bitte einen Namen für das Formular angeben.";
 	if (!d.title.trim()) return "Bitte eine Überschrift angeben.";
 	if (!d.fields.some((f) => f.key === "email" || f.key === "phone")) return "Das Formular braucht „E-Mail“ oder „Telefon“, damit Sie antworten können.";
-	if ((d.confirmByMail || d.statusPage) && !d.fields.some((f) => f.key === "email")) return "Für Bestätigung und Statusseite braucht das Formular das Feld „E-Mail“.";
+	if ((d.confirmByMail || d.statusPage) && !d.fields.some((f) => f.key === "email")) return "Für Bestätigung und Kundenportal braucht das Formular das Feld „E-Mail“.";
 	const unnamed = d.fields.findIndex((f) => !f.label.trim());
 	if (unnamed >= 0) return `Feld ${unnamed + 1} hat noch keine Bezeichnung.`;
 	const empty = d.fields.find((f) => f.kind === "select" && !toField(f).options?.length);
@@ -91,7 +91,7 @@ export const formPresets: { key: PresetKey; name: string; description: string; i
 	{ key: "site", name: "Bauvorhaben anfragen", icon: "sap-icon://building", title: "Estrich anfragen",
 		description: "Kontakt, Baustelle, Fläche, Estrich, Wunschtermin sowie Fotos und Pläne",
 		intro: "Beschreiben Sie kurz Ihr Bauvorhaben. Je genauer die Angaben, desto schneller können wir Ihnen ein Angebot machen.",
-		fields: ["name", "company", "email", "phone", "siteStreet", "sitePostalCode", "siteCity", "areaSquareMeters", "screedType", "desiredStart", "message", "files"] },
+		fields: ["screedType", "areaSquareMeters", "desiredStart", "message", "files", "siteStreet", "sitePostalCode", "siteCity", "name", "company", "email", "phone"] },
 	{ key: "short", name: "Kontaktformular", icon: "sap-icon://email", title: "Nehmen Sie Kontakt auf", description: "Name, E-Mail, Telefon und Nachricht",
 		intro: "Schreiben Sie uns. Wir melden uns in Kürze.", fields: ["name", "email", "phone", "subject", "message"] },
 	{ key: "callback", name: "Rückrufbitte", icon: "sap-icon://call", title: "Rückruf vereinbaren", description: "Nur Name, Telefon und kurzes Anliegen",

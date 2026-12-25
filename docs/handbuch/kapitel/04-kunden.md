@@ -137,7 +137,7 @@ Links stehen Kontakt, Bauvorhaben, Zusatzangaben und Dateien, rechts Zuständigk
 - **Bearbeiten** ändert alle Angaben. Erkennt EstrichONE den Kunden an Telefonnummer oder E-Mail-Adresse, schlägt es ihn
   vor; **Zuordnen** übernimmt ihn.
 - **Zuständig** gibt die Anfrage weiter. Die Person wird benachrichtigt.
-- **Nachricht an Kunden** erscheint auf der Statusseite und geht auf Wunsch zusätzlich als E-Mail hinaus. **Interne Notiz**
+- **Nachricht an Kunden** erscheint im Kundenportal und geht auf Wunsch zusätzlich als E-Mail hinaus. **Interne Notiz**
   sieht nur das Büro.
 - **In Bauakte umwandeln** zeigt die Angaben zur Prüfung: Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
   Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in der Beschreibung der Bauakte.
@@ -158,14 +158,25 @@ Anfrage in EstrichONE an. Zum Ändern ist das Recht **Einstellungen ändern** n�
 4. Unter **Website und Datenschutz** tragen Sie die Adresse Ihrer Website ein. Nur dort lässt sich das Formular einbetten.
 5. Nach dem Speichern erhalten Sie den Code für die Website und den direkten Link.
 
-Kunden können bis zu fünf Fotos oder PDF-Dateien mitschicken (je 10 MB, zusammen 25 MB).
+![Formular auf der Website](bilder/webformular-website.png "Eingebettetes Formular auf einer Beispiel-Website")
 
-### Bestätigung und Statusseite {#statusseite}
+Formulare ab sieben Feldern teilt EstrichONE in Schritte, etwa Bauvorhaben, Baustelle und Kontaktdaten. Maßgeblich ist die
+Reihenfolge der Felder. Unter **Aussehen** lässt sich das ausschalten. Eine Auswahl mit bis zu sechs Möglichkeiten
+erscheint als Schaltflächen zum Antippen, längere als Liste.
 
-- **Statusseite**: Der Kunde sieht über einen persönlichen Link Anfragenummer, Stand und Ihre Nachrichten und kann selbst
-  schreiben. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort nicht. **Ausschalten** in der Anfrage macht den Link
+Fehlende oder falsche Angaben zeigt das Formular direkt am Feld. Kunden können bis zu fünf Fotos oder PDF-Dateien
+mitschicken (je 10 MB, zusammen 25 MB); große Fotos verkleinert das Formular vor dem Senden.
+
+### Bestätigung und Kundenportal {#statusseite}
+
+![E-Mails zur Anfrage](bilder/anfrage-mails.png "Links die Bestätigung an den Kunden, rechts die E-Mail an den Betrieb")
+
+![Kundenportal](bilder/kundenportal.png "Kundenportal mit Stand, Nachrichten und Eckdaten")
+
+- **Kundenportal**: Der Kunde sieht über einen persönlichen Link Anfragenummer, Stand, Eckdaten, die Namen seiner Dateien
+  und Ihre Nachrichten und kann selbst schreiben. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort nicht. **Ausschalten** in der Anfrage macht den Link
   ungültig.
-- **Bestätigung per E-Mail**: Der Kunde erhält die Anfragenummer und den Link zur Statusseite. Ab Werk sendet EstrichONE keine
+- **Bestätigung per E-Mail**: Der Kunde erhält die Anfragenummer und den Link zum Kundenportal. Ab Werk sendet EstrichONE keine
   automatischen E-Mails an Kunden. Solange die Bestätigung nicht freigegeben ist, zeigt das Formular einen Hinweis mit
   **Freigeben**; dieselbe Einstellung steht unter **System** → **E-Mail** → **Automatische E-Mails**.
 

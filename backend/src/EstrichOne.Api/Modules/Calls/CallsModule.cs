@@ -13,7 +13,7 @@ public sealed class CallsModule : IModule
         services.AddScoped<InquiryService>();
         services.AddScoped<IFileReadGrant, InquiryFileGrant>();
 
-        // Webformular und Statusseite sind ohne Anmeldung erreichbar: Aufrufe und Eingaben je Adresse begrenzen.
+        // Webformular und Kundenportal sind ohne Anmeldung erreichbar: Aufrufe und Eingaben je Adresse begrenzen.
         var views = Math.Max(1, configuration.GetValue("EstrichOne:Inquiries:ViewsPerMinutePerAddress", 60));
         var sends = Math.Max(1, configuration.GetValue("EstrichOne:Inquiries:SubmissionsPerTenMinutesPerAddress", 20));
         services.AddRateLimiter(limiter =>

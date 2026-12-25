@@ -92,13 +92,13 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
     /// <summary>Zusatzangaben aus eigenen Feldern des Webformulars.</summary>
     public List<InquiryAnswer> Answers { get; private set; } = [];
 
-    /// <summary>Prüfsumme des Links zur Statusseite; leer = keine Statusseite.</summary>
+    /// <summary>Prüfsumme des Links zum Kundenportal; leer = kein Kundenportal.</summary>
     public string? StatusTokenHash { get; private set; }
 
     /// <summary>Derselbe Link verschlüsselt, damit er in späteren E-Mails gleich bleibt.</summary>
     public string? StatusTokenProtected { get; private set; }
 
-    /// <summary>Der Kunde hat über die Statusseite geschrieben und noch keine Antwort.</summary>
+    /// <summary>Der Kunde hat über das Kundenportal geschrieben und noch keine Antwort.</summary>
     public bool AwaitingReply { get; private set; }
 
     /// <summary>Wer die Anfrage aufgenommen hat bzw. bearbeitet.</summary>

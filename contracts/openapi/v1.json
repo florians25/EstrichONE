@@ -20340,7 +20340,7 @@
         "tags": [
           "Anfragen und Webformulare"
         ],
-        "summary": "Anfrage mit Zusatzangaben, Verlauf, Dateien und Link zur Statusseite",
+        "summary": "Anfrage mit Zusatzangaben, Verlauf, Dateien und Link zum Kundenportal",
         "operationId": "GetInquiry",
         "parameters": [
           {
@@ -20460,7 +20460,7 @@
         "tags": [
           "Anfragen und Webformulare"
         ],
-        "summary": "Nachricht an den Kunden (Statusseite und auf Wunsch E-Mail)",
+        "summary": "Nachricht an den Kunden (Kundenportal und auf Wunsch E-Mail)",
         "operationId": "SendInquiryMessage",
         "parameters": [
           {
@@ -20599,7 +20599,7 @@
         "tags": [
           "Anfragen und Webformulare"
         ],
-        "summary": "Statusseite des Kunden ein- oder ausschalten (aus: Link gilt nicht mehr)",
+        "summary": "Kundenportal ein- oder ausschalten (aus: Link gilt nicht mehr)",
         "operationId": "SetInquiryStatusPage",
         "parameters": [
           {
@@ -58788,6 +58788,7 @@
           "confirmByMail",
           "confirmText",
           "statusPage",
+          "steps",
           "version",
           "updatedAt",
           "url",
@@ -58882,6 +58883,9 @@
             ]
           },
           "statusPage": {
+            "type": "boolean"
+          },
+          "steps": {
             "type": "boolean"
           },
           "version": {
@@ -74112,6 +74116,10 @@
             ]
           },
           "statusPage": {
+            "type": "boolean",
+            "default": true
+          },
+          "steps": {
             "type": "boolean",
             "default": true
           },

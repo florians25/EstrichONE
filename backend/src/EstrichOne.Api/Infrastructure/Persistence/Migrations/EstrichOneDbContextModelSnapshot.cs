@@ -1848,6 +1848,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("status_page");
 
+                    b.Property<bool>("Steps")
+                        .HasColumnType("boolean")
+                        .HasColumnName("steps");
+
                     b.Property<string>("SubmitText")
                         .IsRequired()
                         .HasMaxLength(60)

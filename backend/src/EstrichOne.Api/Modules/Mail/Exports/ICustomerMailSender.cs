@@ -167,7 +167,7 @@ public static class AutomaticMailTypes
         (Portal, "Subunternehmerportal", "Einladung mit Zugangsdaten, neue Baustellen, neue Unterlagen und Antworten des Büros"),
         (Confirmations, "Bestätigungen und Erinnerungen", "Automatische Erinnerungen an offene Bestätigungen durch den Kunden"),
         (Automations, "Automatisierungen", "E-Mails an Kunden aus eigenen Regeln, z. B. Terminerinnerung vor Ausführungsbeginn"),
-        (Inquiries, "Anfragen", "Eingangsbestätigung mit Link zur Statusseite nach dem Absenden eines Webformulars"),
+        (Inquiries, "Anfragen", "Eingangsbestätigung mit Link zum Kundenportal nach dem Absenden eines Webformulars"),
     ];
 }
 

@@ -215,7 +215,8 @@ internal sealed partial class MailService(
         var entry = MailLogEntry.Queue(request.To.Trim(), Limit(request.Subject, 300), request.TextBody, templateKey, request.Category,
             request.RelatedEntity, attachments.Count == 0 ? null : JsonSerializer.Serialize(attachments.Select(a =>
                 new StoredAttachment(a.FileName, a.ContentType, Convert.ToBase64String(a.Content)))),
-            attachments.Count == 0 ? null : Limit(string.Join(", ", attachments.Select(a => a.FileName)), 1000), clock.GetUtcNow());
+            attachments.Count == 0 ? null : Limit(string.Join(", ", attachments.Select(a => a.FileName)), 1000), clock.GetUtcNow(),
+            request.HtmlBody is { } html ? CustomerMailSender.Document(html, null) : null);
         entry.UseSender(sender);
         if (request.ReplyTo is { } replyTo && MailboxAddress.TryParse(replyTo, out var parsed))
         {

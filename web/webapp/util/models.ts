@@ -691,7 +691,7 @@ export interface InquiryDetail {
   answers: { label: string; value: string }[];
   entries: InquiryEntry[];
   files: { id: string; name: string; contentType: string; sizeBytes: number }[];
-  /** Link zur Statusseite des Kunden; null, wenn sie aus ist. */
+  /** Link zum Kundenportal; null, wenn es aus ist. */
   statusUrl: string | null;
   canMail: boolean;
 }
@@ -720,6 +720,7 @@ export interface InquiryFormDto {
   privacyUrl: string | null;
   color: string;
   showLogo: boolean;
+  steps: boolean;
   active: boolean;
   fields: InquiryFormField[];
   sites: string[];

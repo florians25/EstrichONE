@@ -56,7 +56,7 @@ export default class InquiryForm extends BaseController {
 		const site = company?.website?.trim();
 		return {
 			id: uuidv7(), key: "", name: preset.name, title: preset.title, intro: preset.intro, submitText: "Anfrage senden", thanksText: null, consentText: "", privacyUrl: null, color: "#0a6ed1",
-			showLogo: true, active: true, fields: fields.map(toField), sites: site ? [site.includes("://") ? site : `https://${site}`] : [], notifyEmails: company?.email ? [company.email] : [],
+			showLogo: true, steps: true, active: true, fields: fields.map(toField), sites: site ? [site.includes("://") ? site : `https://${site}`] : [], notifyEmails: company?.email ? [company.email] : [],
 			responsibleUserId: session.data.user?.id ?? "", responsibleName: null, confirmByMail: withMail, confirmText: null, statusPage: withMail, version: 0, updatedAt: "", url: "", previewUrl: "",
 			embedCode: "", inquiries: 0, lastInquiryAt: null,
 		};
@@ -124,7 +124,7 @@ export default class InquiryForm extends BaseController {
 		const text = (v: string | null) => v?.trim() || null;
 		return {
 			name: d.name.trim(), title: d.title.trim(), intro: text(d.intro), submitText: text(d.submitText), thanksText: text(d.thanksText), consentText: text(d.consentText), privacyUrl: text(d.privacyUrl),
-			color: d.color.trim(), showLogo: d.showLogo, active: d.active, fields: d.fields.map(toField), sites: lines(d.sitesText), notifyEmails: lines(d.notifyText),
+			color: d.color.trim(), showLogo: d.showLogo, steps: d.steps, active: d.active, fields: d.fields.map(toField), sites: lines(d.sitesText), notifyEmails: lines(d.notifyText),
 			responsibleUserId: d.responsibleUserId || null, confirmByMail: d.confirmByMail, confirmText: text(d.confirmText), statusPage: d.statusPage,
 		};
 	}

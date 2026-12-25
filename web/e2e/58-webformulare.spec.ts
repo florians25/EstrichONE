@@ -26,7 +26,7 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await use.getByRole('button', { name: 'Schließen' }).click();
   await expect(use).toHaveCount(0);
   await expect(page.frameLocator('.eoFormPreviewFrame').getByRole('heading', { name: 'Estrich anfragen' })).toBeVisible();
-  await expect(page.frameLocator('.eoFormPreviewFrame').getByLabel('Etage')).toBeVisible();
+  await expect(page.frameLocator('.eoFormPreviewFrame').getByText('Schritt 1 von 4')).toBeVisible();
   await page.screenshot({ path: `${shots}/web-formular-bearbeiten.png` });
   expect(await layoutIssues(page)).toEqual([]);
   const form = (await apiCall<{ name: string; key: string }[]>(page, 'GET', '/api/v1/inquiries/forms')).json.find((f) => f.name === `Website ${mark}`)!;
@@ -35,18 +35,45 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   const guest = await browser.newContext({ viewport: { width: 900, height: 1300 } });
   const site = await guest.newPage();
   await site.goto(`/formular/${form.key}`);
-  await site.getByLabel('Name').fill(`Petra Beispiel ${mark}`);
-  await site.getByLabel('E-Mail').fill(`${mark}@example.org`);
+  const next = site.getByRole('button', { name: 'Weiter' });
+  const radio = site.getByRole('radio', { name: 'Zementestrich' });
+  await radio.click();
+  await radio.click(); // freiwillige Auswahl wieder aufheben
+  await expect(radio).not.toBeChecked();
+  await radio.click();
+  await site.getByLabel('Fläche in m²').fill('viel');
+  await next.click();
+  await expect(site.getByText('Bitte eine Zahl angeben, zum Beispiel 120,5.')).toBeVisible();
+  await site.getByLabel('Fläche in m²').fill('120');
+  await site.getByLabel('Nachricht').fill('Neubau, Heizestrich im ganzen Haus.');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await site.locator('input[type=file]').setInputFiles({ name: 'Grundriss.png', mimeType: 'image/png', buffer: png });
+  await site.locator('input[type=file]').setInputFiles({ name: 'Falsch.png', mimeType: 'image/png', buffer: Buffer.concat([png, png]) });
+  await expect(site.locator('.dateien li')).toHaveCount(2); // zweite Auswahl kommt dazu
+  await site.getByRole('button', { name: 'Falsch.png entfernen' }).click();
+  await site.locator('input[type=file]').setInputFiles({ name: 'Liste.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await expect(site.getByText(/Bitte nur Fotos/)).toBeVisible();
+  await expect(site.locator('.dateien li')).toHaveCount(1);
+  await site.screenshot({ path: `${shots}/web-formular-kunde.png`, fullPage: true });
+  await next.click();
+  await expect(site.getByText('Schritt 2 von 4')).toBeVisible();
   await site.getByLabel('Straße und Hausnummer der Baustelle').fill('Musterweg 4');
   await site.getByLabel('PLZ').fill('99999');
-  await site.getByLabel('Ort', { exact: false }).first().fill('Musterstadt');
-  await site.getByLabel('Fläche in m²').fill('120');
+  await site.getByLabel('Ort', { exact: true }).fill('Musterstadt');
+  await next.click();
+  await next.click();
+  await expect(site.getByText('Bitte ausfüllen.')).toHaveCount(2); // Name und E-Mail
+  await site.getByLabel('Name').fill(`Petra Beispiel ${mark}`);
+  await site.getByLabel('E-Mail').fill(`${mark}@example.org`);
+  await expect(site.getByText('Bitte ausfüllen.')).toHaveCount(0);
+  await site.getByRole('button', { name: 'Zurück' }).click();
+  await expect(site.getByLabel('PLZ')).toHaveValue('99999');
+  await next.click();
+  await next.click();
   await site.getByLabel('Etage').fill('Erdgeschoss');
-  await site.getByLabel('Nachricht').fill('Neubau, Heizestrich im ganzen Haus.');
-  await site.locator('input[type=file]').setInputFiles({ name: 'Grundriss.png', mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await site.getByRole('button', { name: 'Anfrage senden' }).click();
+  await expect(site.getByText('Bitte bestätigen, damit wir')).toBeVisible();
   await site.locator('input[name="_einwilligung"]').check();
-  await site.screenshot({ path: `${shots}/web-formular-kunde.png`, fullPage: true });
   await site.waitForTimeout(2200); // Sperre gegen Programme: zwei Sekunden Mindestzeit
   await site.getByRole('button', { name: 'Anfrage senden' }).click();
   await expect(site.locator('body')).toContainText('eingegangen');

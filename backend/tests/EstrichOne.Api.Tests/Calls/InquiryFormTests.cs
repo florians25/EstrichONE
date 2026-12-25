@@ -10,7 +10,7 @@ using EstrichOne.Api.Tests.Support;
 
 namespace EstrichOne.Api.Tests.Calls;
 
-/// <summary>Webformulare: Eingang als Anfrage, E-Mail an den Betrieb, Bestätigung nur wenn eingeschaltet, Statusseite, Schutz, Umwandlung.</summary>
+/// <summary>Webformulare: Eingang als Anfrage, E-Mail an den Betrieb, Bestätigung nur wenn eingeschaltet, Kundenportal, Schutz, Umwandlung.</summary>
 public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -116,7 +116,7 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
             {
                 using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(found[index]));
                 using var message = await MimeKit.MimeMessage.LoadAsync(stream, Ct);
-                return $"{message.Subject}\n{message.ReplyTo}\n{message.TextBody}\n{string.Join('\n', message.Attachments.Select(a => a.ContentDisposition?.FileName))}";
+                return $"{message.Subject}\n{message.ReplyTo}\n{message.TextBody}\n{message.HtmlBody}\n{string.Join('\n', message.Attachments.Select(a => a.ContentDisposition?.FileName))}";
             }
 
             await Task.Delay(100, Ct);
@@ -165,6 +165,8 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
         mail.ShouldContain("petra.lang@example.org");
         mail.ShouldContain("Stockwerk: Keller");
         mail.ShouldContain("Grundriss.png");
+        mail.ShouldContain("In EstrichONE &#246;ffnen");
+        mail.ShouldContain("Petra &lt;b&gt;Lang&lt;/b&gt;</td>");
         Mails("petra.lang@example.org").ShouldBeEmpty();
         detail.Entries.ShouldContain(e => e.Kind == InquiryEntryKind.Mail && e.Text!.Contains("nicht gesendet", StringComparison.Ordinal));
     }
@@ -212,10 +214,13 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
         var detail = await DetailAsync(id);
         page.ShouldContain("in Bearbeitung");
         page.ShouldContain("Passt Ihnen Dienstag?");
+        page.ShouldContain("<span>Kundenportal</span>");
+        page.ShouldContain("120,5 m");
+        page.ShouldNotContain("Stockwerk"); // Zusatzangaben und Notizen kann das Büro ergänzen, sie bleiben intern
         page.ShouldContain("Ja, &lt;script&gt;gern&lt;/script&gt;");
         page.ShouldNotContain("Interne Kalkulation");
         (await MailToAsync("petra.lang@example.org")).ShouldContain("Passt Ihnen Dienstag?");
-        (await MailToAsync("anfragen@firma.example", 1)).ShouldContain("Statusseite");
+        (await MailToAsync("anfragen@firma.example", 1)).ShouldContain("Kundenportal");
         detail.Inquiry.AwaitingReply.ShouldBeTrue();
         detail.Files.Count.ShouldBe(1);
 
@@ -252,6 +257,35 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
         program.Html.ShouldContain("nur Fotos");
         forged.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await InquiriesAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task LongForm_IsGroupedIntoSteps_AndKeepsOrderOfFields()
+    {
+        object[] fields =
+        [
+            new { key = "screedType", label = "Gewünschter Estrich", kind = "select", required = true, options = new[] { "Zementestrich", "Weiß ich noch nicht" } },
+            new { key = "message", label = "Nachricht", kind = "textarea" },
+            new { key = "siteStreet", label = "Straße", kind = "text" },
+            new { key = "sitePostalCode", label = "PLZ", kind = "text", half = true },
+            new { key = "siteCity", label = "Ort", kind = "text", half = true },
+            new { key = "name", label = "Name", kind = "text", required = true },
+            new { key = "email", label = "E-Mail", kind = "email", required = true },
+        ];
+        var form = await FormAsync(new { name = "Lang", title = "Estrich anfragen", fields });
+        var plain = await FormAsync(new { name = "Lang", title = "Estrich anfragen", fields, steps = false });
+
+        var html = WebUtility.HtmlDecode(await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms/{form.Key}", UriKind.Relative), Ct));
+        var undivided = await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms/{plain.Key}", UriKind.Relative), Ct);
+
+        form.Steps.ShouldBeTrue();
+        html.ShouldContain("novalidate data-schritte>");
+        var titles = new[] { ">Ihr Bauvorhaben</legend>", ">Baustelle</legend>", ">Ihre Kontaktdaten</legend>" }.Select(t => html.IndexOf(t, StringComparison.Ordinal)).ToList();
+        titles.ShouldAllBe(i => i > 0);
+        titles.ShouldBeInOrder();
+        html.ShouldContain("type=\"radio\" name=\"screedType\" value=\"Zementestrich\" required");
+        undivided.ShouldNotContain("novalidate data-schritte>");
+        undivided.ShouldContain("<legend");
     }
 
     [Fact]

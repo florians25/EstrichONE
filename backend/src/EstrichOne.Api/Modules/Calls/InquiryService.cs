@@ -18,18 +18,18 @@ internal sealed record InquiryUpload(string FileName, byte[] Content);
 /// <param name="Values">Geprüfte Eingaben je Feldschlüssel (leere fehlen).</param>
 internal sealed record InquirySubmission(Guid Id, IReadOnlyDictionary<string, string> Values, IReadOnlyList<InquiryUpload> Files);
 
-/// <param name="StatusToken">Link zur Statusseite; null ohne Statusseite.</param>
+/// <param name="StatusToken">Link zum Kundenportal; null ohne Kundenportal.</param>
 internal sealed record InquiryReceipt(string Number, string? StatusToken, bool MailQueued);
 
 /// <summary>
-/// Anfragen aus Webformularen: anlegen, Betrieb und Kunde benachrichtigen, Statusseite, Nachrichten. E-Mails an Kunden laufen über
+/// Anfragen aus Webformularen: anlegen, Betrieb und Kunde benachrichtigen, Kundenportal, Nachrichten. E-Mails an Kunden laufen über
 /// <see cref="ICustomerMailSender"/>; die Eingangsbestätigung ist eine automatische E-Mail und damit ab Werk aus.
 /// </summary>
 internal sealed partial class InquiryService(
     EstrichOneDbContext db, INumberRanges numbers, IGeneratedDocuments documents, IMailService mail, ICustomerMailSender customerMail, INotifier notifier,
     ICompanyProfiles companies, IDataProtectionProvider protection, IOptions<EstrichOneOptions> options, TimeProvider clock, ILogger<InquiryService> logger)
 {
-    /// <summary>So lange bleibt die Statusseite nach der letzten Änderung erreichbar.</summary>
+    /// <summary>So lange bleibt das Kundenportal nach der letzten Änderung erreichbar.</summary>
     public static readonly TimeSpan StatusPageLifetime = TimeSpan.FromDays(180);
 
     private const int MaxSubmissionsPerFormAndHour = 120;
@@ -157,8 +157,8 @@ internal sealed partial class InquiryService(
         if (token is not null)
         {
             var link = StatusUrl(baseUrl, token);
-            body.Append("\n\nAktuellen Stand ansehen oder uns schreiben:\n").Append(link);
-            html.Append(CustomerMailHtml.Button("Stand der Anfrage ansehen", link));
+            body.Append("\n\nIm Kundenportal sehen Sie den aktuellen Stand und können uns schreiben:\n").Append(link);
+            html.Append(CustomerMailHtml.Button("Zum Kundenportal", link));
         }
 
         return customerMail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(call.CallerEmail!)], subject, body.ToString(), html.ToString(),
@@ -177,18 +177,20 @@ internal sealed partial class InquiryService(
         string baseUrl, CancellationToken cancellationToken)
     {
         await notifier.NotifyAsync([call.HandledByUserId], new NotificationRequest(NotificationCategory.Work, subject,
-            message is null ? "Eingang über das Webformular" : "Nachricht über die Statusseite", $"/anfragen/{call.Id}", "inquiry", call.Id,
+            message is null ? "Eingang über das Webformular" : "Nachricht über das Kundenportal", $"/anfragen/{call.Id}", "inquiry", call.Id,
             Event: NotificationEvents.InquiryReceived), cancellationToken);
 
-        var lines = new List<string?>
+        var details = new List<(string Label, string? Value)>
         {
-            Line("Name", call.CallerName), Line("Firma", call.Company), Line("Telefon", call.CallerPhone), Line("E-Mail", call.CallerEmail), Line("Betreff", call.Subject),
-            Line("Baustelle", string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)))),
-            Line("Fläche", call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null), Line("Estrich", call.ScreedType),
-            Line("Wunschtermin", call.DesiredStart?.ToString("dd.MM.yyyy", German)),
+            ("Name", call.CallerName), ("Firma", call.Company), ("Telefon", call.CallerPhone), ("E-Mail", call.CallerEmail), ("Betreff", call.Subject),
+            ("Baustelle", string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)))),
+            ("Fläche", call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null), ("Estrich", call.ScreedType),
+            ("Wunschtermin", call.DesiredStart?.ToString("dd.MM.yyyy", German)),
         };
-        lines.AddRange(call.Answers.Select(a => Line(a.Label, a.Value)));
-        if ((message ?? call.Notes) is { } note)
+        details.AddRange(call.Answers.Select(a => (a.Label, (string?)a.Value)));
+        var lines = details.Select(d => Line(d.Label, d.Value)).ToList();
+        var note = message ?? call.Notes;
+        if (note is not null)
         {
             lines.Add($"\nNachricht:\n{note}");
         }
@@ -199,16 +201,17 @@ internal sealed partial class InquiryService(
             : null;
         if (files.Count > 0)
         {
-            lines.Add(attachments is null ? $"\n{files.Count} Dateien sind für die E-Mail zu groß und liegen in EstrichONE." : null);
+            lines.Add(attachments is null ? $"\n{TooLarge(files.Count)}" : null);
         }
 
         var text = $"{intro}\n\n{string.Join('\n', lines.OfType<string>())}\n\nIn EstrichONE bearbeiten:\n{baseUrl}/anfragen/{call.Id}";
+        var html = OfficeHtml(intro, details, note, attachments is null ? TooLarge(files.Count) : null, $"{baseUrl}/anfragen/{call.Id}");
         foreach (var address in addresses)
         {
             try
             {
                 await mail.QueueAsync(new MailRequest(address, OneLine($"{subject}: {call.CallerName}"), text, "inquiry.received", $"inquiry:{call.Id}", attachments,
-                    ReplyTo: call.CallerEmail), cancellationToken);
+                    ReplyTo: call.CallerEmail, HtmlBody: html), cancellationToken);
             }
             catch (ArgumentException exception)
             {
@@ -217,11 +220,38 @@ internal sealed partial class InquiryService(
         }
     }
 
-    // Statusseite
+    private static string TooLarge(int count) => $"{count} Dateien sind für die E-Mail zu groß und liegen in EstrichONE.";
+
+    /// <summary>Angaben als Tabelle, damit das Büro die Anfrage in der Mail auf einen Blick erfasst. Alle Eingaben sind maskiert.</summary>
+    private static string OfficeHtml(string intro, IReadOnlyList<(string Label, string? Value)> details, string? note, string? hint, string link)
+    {
+        var html = new StringBuilder(CustomerMailHtml.FromText(intro)).Append("<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;margin:0 0 16px 0\">");
+        foreach (var (label, value) in details.Where(d => !string.IsNullOrWhiteSpace(d.Value)))
+        {
+            html.Append("<tr><td style=\"padding:6px 24px 6px 0;border-bottom:1px solid #e3e7eb;color:#556b82;vertical-align:top\">").Append(CustomerMailHtml.Encode(label))
+                .Append("</td><td style=\"padding:6px 0;border-bottom:1px solid #e3e7eb;vertical-align:top\">").Append(CustomerMailHtml.Encode(value)).Append("</td></tr>");
+        }
+
+        html.Append("</table>");
+        if (note is not null)
+        {
+            html.Append("<p style=\"margin:0 0 4px 0;color:#556b82\">Nachricht</p><div style=\"margin:0 0 16px 0;padding:12px 14px;background:#f4f6f8;border-radius:6px\">")
+                .Append(string.Join("<br>", note.ReplaceLineEndings("\n").Split('\n').Select(CustomerMailHtml.Encode))).Append("</div>");
+        }
+
+        if (hint is not null)
+        {
+            html.Append(CustomerMailHtml.FromText(hint));
+        }
+
+        return html.Append(CustomerMailHtml.Button("In EstrichONE öffnen", link)).ToString();
+    }
+
+    // Kundenportal
 
     public static string StatusUrl(string baseUrl, string token) => $"{baseUrl}/anfrage/{token}";
 
-    /// <summary>Token des bestehenden Links; null ohne Statusseite oder wenn der Schlüssel des Servers gewechselt hat.</summary>
+    /// <summary>Token des bestehenden Links; null ohne Kundenportal oder wenn der Schlüssel des Servers gewechselt hat.</summary>
     public string? TokenOf(CallRecord call)
     {
         if (call.StatusTokenProtected is not { } stored)
@@ -239,7 +269,7 @@ internal sealed partial class InquiryService(
         }
     }
 
-    /// <summary>Statusseite einschalten bzw. bestehenden Link liefern; der Aufrufer speichert.</summary>
+    /// <summary>Kundenportal einschalten bzw. bestehenden Link liefern; der Aufrufer speichert.</summary>
     public string OpenStatusPage(CallRecord call)
     {
         if (TokenOf(call) is { } current)
@@ -268,6 +298,13 @@ internal sealed partial class InquiryService(
         db.Set<InquiryEntry>().AsNoTracking().Where(e => e.InquiryId == inquiryId
                 && (e.Kind == InquiryEntryKind.MessageToCustomer || e.Kind == InquiryEntryKind.CustomerMessage))
             .OrderBy(e => e.At).ToListAsync(cancellationToken);
+
+    /// <summary>Namen der Dateien, die der Kunde geschickt hat (nur Namen; der Abruf bleibt dem Büro vorbehalten).</summary>
+    public async Task<IReadOnlyList<string>> PublicFileNamesAsync(Guid inquiryId, IStoredFiles storedFiles, CancellationToken cancellationToken)
+    {
+        var ids = await db.Set<InquiryFile>().AsNoTracking().Where(f => f.InquiryId == inquiryId).Select(f => f.FileId).ToListAsync(cancellationToken);
+        return (await storedFiles.FindAsync(ids, cancellationToken)).Values.OrderBy(f => f.Id).Select(f => f.OriginalName).ToList();
+    }
 
     /// <summary>Nachricht des Kunden; liefert einen Satz, wenn sie nicht angenommen wird.</summary>
     public async Task<string?> CustomerMessageAsync(CallRecord call, string text, IReadOnlyList<InquiryUpload> files, string baseUrl, CancellationToken cancellationToken)
@@ -298,13 +335,13 @@ internal sealed partial class InquiryService(
         var addresses = call.FormId is { } formId
             ? await db.Set<InquiryForm>().IgnoreQueryFilters().AsNoTracking().Where(f => f.Id == formId).Select(f => f.NotifyEmails).SingleOrDefaultAsync(cancellationToken) ?? []
             : [];
-        await NotifyOfficeAsync(call, addresses, $"Nachricht zur Anfrage {call.Number}", "Der Kunde hat über die Statusseite geschrieben.", text, files, baseUrl, cancellationToken);
+        await NotifyOfficeAsync(call, addresses, $"Nachricht zur Anfrage {call.Number}", "Der Kunde hat über das Kundenportal geschrieben.", text, files, baseUrl, cancellationToken);
         return null;
     }
 
     // Büro
 
-    /// <summary>Nachricht an den Kunden: steht auf der Statusseite und geht auf Wunsch als E-Mail hinaus (von Hand ausgelöst).</summary>
+    /// <summary>Nachricht an den Kunden: steht im Kundenportal und geht auf Wunsch als E-Mail hinaus (von Hand ausgelöst).</summary>
     public async Task<CustomerMailResult?> MessageAsync(CallRecord call, string text, bool byMail, Guid userId, string baseUrl, CancellationToken cancellationToken)
     {
         var token = TokenOf(call);

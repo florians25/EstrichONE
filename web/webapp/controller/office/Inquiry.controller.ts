@@ -62,8 +62,8 @@ export default class Inquiry extends BaseController {
 		m.setProperty("/statusUrl", detail.statusUrl);
 		m.setProperty("/canMail", detail.canMail);
 		m.setProperty("/byMail", detail.canMail);
-		m.setProperty("/mailHint", detail.canMail ? "" : !c.callerEmail ? "Der Kunde hat keine E-Mail-Adresse angegeben. Die Nachricht erscheint nur auf der Statusseite."
-			: "Es ist kein E-Mail-Konto eingerichtet. Die Nachricht erscheint nur auf der Statusseite.");
+		m.setProperty("/mailHint", detail.canMail ? "" : !c.callerEmail ? "Der Kunde hat keine E-Mail-Adresse angegeben. Die Nachricht erscheint nur im Kundenportal."
+			: "Es ist kein E-Mail-Konto eingerichtet. Die Nachricht erscheint nur im Kundenportal.");
 		m.setProperty("/canWrite", write);
 		m.setProperty("/canEdit", write && open);
 		m.setProperty("/canConvert", write && this.has("bauakten.create") && open && c.inquiryStatus !== "cancelled");
@@ -106,7 +106,7 @@ export default class Inquiry extends BaseController {
 	}
 
 	async onDelete(): Promise<void> {
-		if (!(await this.confirm("Anfrage mit Verlauf löschen? Der Link zur Statusseite gilt dann nicht mehr.", { action: "Löschen", danger: true }))) return;
+		if (!(await this.confirm("Anfrage mit Verlauf löschen? Der Link zum Kundenportal gilt dann nicht mehr.", { action: "Löschen", danger: true }))) return;
 		await this.run(async () => { await del(`calls/${this.id}`); this.toast("Anfrage gelöscht"); this.nav("/anfragen", true); });
 	}
 
@@ -145,11 +145,11 @@ export default class Inquiry extends BaseController {
 	onStatusCopy(): void { void navigator.clipboard?.writeText(this.detail().statusUrl!).then(() => this.toast("Link kopiert")); }
 	onStatusOn(): void { void this.setStatusPage(true); }
 	async onStatusOff(): Promise<void> {
-		if (await this.confirm("Statusseite ausschalten? Der Link des Kunden gilt dann nicht mehr.", { action: "Ausschalten" })) await this.setStatusPage(false);
+		if (await this.confirm("Kundenportal ausschalten? Der Link des Kunden gilt dann nicht mehr.", { action: "Ausschalten" })) await this.setStatusPage(false);
 	}
 
 	private async setStatusPage(enabled: boolean): Promise<void> {
-		const detail = await this.run(() => put<InquiryDetail>(`inquiries/${this.id}/status-page`, { enabled }), enabled ? "Statusseite eingeschaltet" : "Statusseite ausgeschaltet");
+		const detail = await this.run(() => put<InquiryDetail>(`inquiries/${this.id}/status-page`, { enabled }), enabled ? "Kundenportal eingeschaltet" : "Kundenportal ausgeschaltet");
 		if (detail) this.show(detail);
 	}
 }

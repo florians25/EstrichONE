@@ -4,7 +4,7 @@ const { existsSync, statSync, createReadStream } = require('node:fs');
 const { request } = require('node:http');
 const { join, normalize, extname } = require('node:path');
 
-const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.mjs': 'text/javascript', '.js': 'text/javascript' };
+const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.mjs': 'text/javascript', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 
 module.exports = function () {
   const publicDir = join(__dirname, '..', 'public');

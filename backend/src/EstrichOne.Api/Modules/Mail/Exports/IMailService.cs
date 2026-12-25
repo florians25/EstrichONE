@@ -8,10 +8,12 @@ public sealed record MailAttachment(string FileName, string ContentType, byte[] 
 /// <paramref name="SenderAddress"/>: „Senden als“ (nur erlaubte Absender, sonst <see cref="ArgumentException"/>); leer = Standard-Absender.
 /// <paramref name="SenderUserId"/>: auslösender Benutzer (Anzeigename „Benutzer, Firma“, eigene Adresse).
 /// <paramref name="ReplyTo"/>: abweichende Antwortadresse, z. B. der Kunde bei einer Anfrage.
+/// <paramref name="HtmlBody"/>: gestalteter Inhalt zusätzlich zum Text; Benutzereingaben darin mit <see cref="CustomerMailHtml.Encode"/> maskieren.
 /// </summary>
 public sealed record MailRequest(
     string To, string Subject, string TextBody, string? Category = null, string? RelatedEntity = null,
-    IReadOnlyList<MailAttachment>? Attachments = null, string? SenderAddress = null, Guid? SenderUserId = null, string? ReplyTo = null);
+    IReadOnlyList<MailAttachment>? Attachments = null, string? SenderAddress = null, Guid? SenderUserId = null, string? ReplyTo = null,
+    string? HtmlBody = null);
 
 /// <summary>Auswahl im Feld „Senden als“; <paramref name="Name"/> ist der Anzeigename im Absender (immer der Betrieb).</summary>
 /// <param name="Kind"><c>account</c> (Postfach des Kontos), <c>list</c> (erlaubte Adresse) oder <c>own</c> (eigene Adresse des Benutzers).</param>

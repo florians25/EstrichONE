@@ -60,7 +60,7 @@
 					<Label text="Zuständig" labelFor="inquiryUser"/>
 					<ComboBox id="inquiryUser" selectedKey="{path: 'view>/c/handledByUserId', mode: 'OneWay'}" items="{path: 'view>/people', templateShareable: false}" change=".onAssign" width="100%" enabled="{view>/canWrite}"><core:Item key="{view>id}" text="{view>displayName}"/></ComboBox>
 					<VBox renderType="Bare" visible="{= ${view>/c/followUp} === true }" class="sapUiSmallMarginTop"><Label text="Wiedervorlage"/><Text text="{view>/followText}"/></VBox>
-					<Label text="Statusseite des Kunden" class="sapUiSmallMarginTop"/>
+					<Label text="Kundenportal" class="sapUiSmallMarginTop"/>
 					<Text text="Der Kunde sieht dort den Stand und kann Ihnen schreiben." visible="{= !!${view>/statusUrl} }" class="eoMuted"/>
 					<Text text="Nicht eingeschaltet." visible="{= !${view>/statusUrl} }" class="eoMuted"/>
 					<HBox renderType="Bare" wrap="Wrap" class="eoPanelActions">

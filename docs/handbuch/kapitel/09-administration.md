@@ -721,7 +721,7 @@ auch nicht bei eingerichtetem Konto. Je Art lässt sich der Versand einzeln eins
 - **Subunternehmerportal**: Einladung, neue Freigaben, neue Dokumente und Antworten an Nachunternehmer.
 - **Bestätigungen und Erinnerungen**: automatische Erinnerungen an offene Bestätigungen durch den Kunden.
 - **Automatisierungen**: E-Mails an Kunden aus eigenen Regeln.
-- **Anfragen**: Eingangsbestätigung mit Link zur Statusseite nach dem Absenden eines Webformulars.
+- **Anfragen**: Eingangsbestätigung mit Link zum Kundenportal nach dem Absenden eines Webformulars.
 
 Ausgeschaltete E-Mails erscheinen im **Versandprotokoll** als **Nicht gesendet** mit Grund. E-Mails, die Sie selbst
 senden (z. B. **Per E-Mail senden** in der Bauakte), brauchen nur ein eingerichtetes Konto. Interne E-Mails

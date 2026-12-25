@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Http.Features;
 namespace EstrichOne.Api.Modules.Calls;
 
 /// <summary>
-/// Seiten für Kunden ohne Anmeldung: Webformular (/formular/{key}) und Statusseite (/anfrage/{token}); der Reverse Proxy leitet beide Adressen
+/// Seiten für Kunden ohne Anmeldung: Webformular (/formular/{key}) und Kundenportal (/anfrage/{token}); der Reverse Proxy leitet beide Adressen
 /// hierher. Schutz: Grenze je Adresse, unsichtbares Feld, signierte Kennung mit Mindestzeit, Grenze je Formular, Dateien nur nach Inhalt geprüft.
 /// </summary>
 internal static class PublicInquiryEndpoints
@@ -220,8 +220,9 @@ internal static class PublicInquiryEndpoints
         CancellationToken cancellationToken)
     {
         var entries = await service.PublicEntriesAsync(call.Id, cancellationToken);
+        var files = await service.PublicFileNamesAsync(call.Id, http.RequestServices.GetRequiredService<IStoredFiles>(), cancellationToken);
         var frame = await FrameAsync(http, await service.ColorAsync(call.FormId, cancellationToken), cancellationToken) with { Embedded = false };
-        return Html(http, nonce => InquiryPages.Status(call, entries, error, draft, sent, frame, nonce), null,
+        return Html(http, nonce => InquiryPages.Status(call, entries, files, error, draft, sent, frame, nonce), null,
             error is null ? StatusCodes.Status200OK : StatusCodes.Status422UnprocessableEntity);
     }
 

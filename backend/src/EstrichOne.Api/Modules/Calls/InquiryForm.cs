@@ -99,6 +99,9 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
     /// <summary>Hauptfarbe (#rrggbb).</summary>
     public string Color { get; private set; } = string.Empty;
     public bool ShowLogo { get; private set; }
+
+    /// <summary>Längere Formulare in Schritten zeigen.</summary>
+    public bool Steps { get; private set; }
     public bool Active { get; private set; }
     public List<InquiryFormField> Fields { get; private set; } = [];
 
@@ -115,7 +118,7 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
     public bool ConfirmByMail { get; private set; }
     public string? ConfirmText { get; private set; }
 
-    /// <summary>Statusseite für den Kunden, auf der er den Stand sieht und Nachrichten schreiben kann.</summary>
+    /// <summary>Kundenportal, in dem er den Stand sieht und Nachrichten schreiben kann.</summary>
     public bool StatusPage { get; private set; }
 
     public long Version { get; set; }
@@ -166,13 +169,14 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
 
         ResponsibleUserId = d.ResponsibleUserId;
         ShowLogo = d.ShowLogo;
+        Steps = d.Steps;
         Active = d.Active;
         ConfirmByMail = d.ConfirmByMail;
         ConfirmText = Blank(d.ConfirmText);
         StatusPage = d.StatusPage;
         if ((ConfirmByMail || StatusPage) && Fields.All(f => f.Key != InquiryFieldKeys.Email))
         {
-            throw new ArgumentException("Für Bestätigung und Statusseite braucht das Formular das Feld „E-Mail“.");
+            throw new ArgumentException("Für Bestätigung und Kundenportal braucht das Formular das Feld „E-Mail“.");
         }
     }
 
@@ -255,7 +259,7 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
 public sealed record InquiryFormDetails(
     string Name, string Title, string? Intro, string? SubmitText, string? ThanksText, string? ConsentText, string? PrivacyUrl, string? Color, bool ShowLogo,
     bool Active, IReadOnlyList<InquiryFormField> Fields, IReadOnlyList<string> Sites, IReadOnlyList<string> NotifyEmails, Guid ResponsibleUserId,
-    bool ConfirmByMail, string? ConfirmText, bool StatusPage);
+    bool ConfirmByMail, string? ConfirmText, bool StatusPage, bool Steps);
 
 public enum InquiryEntryKind
 {
@@ -266,10 +270,10 @@ public enum InquiryEntryKind
     /// <summary>Interne Notiz, für den Kunden nie sichtbar.</summary>
     Note,
 
-    /// <summary>Nachricht des Betriebs, auf der Statusseite sichtbar.</summary>
+    /// <summary>Nachricht des Betriebs, im Kundenportal sichtbar.</summary>
     MessageToCustomer,
 
-    /// <summary>Nachricht des Kunden von der Statusseite.</summary>
+    /// <summary>Nachricht des Kunden aus dem Kundenportal.</summary>
     CustomerMessage,
 
     /// <summary>E-Mail an den Kunden (Text nennt Anlass oder warum sie nicht gesendet wurde).</summary>
@@ -323,7 +327,7 @@ public sealed class InquiryFile
     }
 }
 
-/// <summary>Link zur Statusseite: 256 Bit Zufall, gespeichert als Prüfsumme zum Finden und verschlüsselt zum erneuten Versenden.</summary>
+/// <summary>Link zum Kundenportal: 256 Bit Zufall, gespeichert als Prüfsumme zum Finden und verschlüsselt zum erneuten Versenden.</summary>
 internal static class InquiryTokens
 {
     public static string New() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
