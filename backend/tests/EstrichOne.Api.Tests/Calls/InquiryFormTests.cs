@@ -170,7 +170,7 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         mail.ShouldContain("Stockwerk: Keller");
         mail.ShouldContain("Grundriss.png");
         mail.ShouldContain("In EstrichONE &#246;ffnen");
-        mail.ShouldContain("Petra &lt;b&gt;Lang&lt;/b&gt;</td>");
+        mail.ShouldContain("Petra &lt;b&gt;Lang&lt;/b&gt;<br>");
         Mails("petra.lang@example.org").ShouldBeEmpty();
         detail.Entries.ShouldContain(e => e.Kind == InquiryEntryKind.Mail && e.Text!.Contains("nicht gesendet", StringComparison.Ordinal));
     }

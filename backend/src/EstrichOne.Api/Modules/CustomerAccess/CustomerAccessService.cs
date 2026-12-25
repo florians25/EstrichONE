@@ -161,7 +161,7 @@ internal sealed class CustomerAccessService(
         var company = await companies.GetDisplayNameAsync(cancellationToken);
         await SendAsync(account, $"Kundenportal von {company}: neues Passwort",
             $"Guten Tag,\n\nfür Ihren Zugang zum Kundenportal wurde ein neues Passwort angefordert. Der Link gilt {(account.PasswordHash is null ? "sieben Tage" : "eine Stunde")}.\n\n"
-            + "Haben Sie das nicht angefordert, müssen Sie nichts tun. Ihr bisheriges Passwort bleibt gültig.", "Neues Passwort wählen", LinkUrl(portalUrl, link), "Neues Passwort wählen", null, cancellationToken);
+            + "Haben Sie das nicht angefordert, müssen Sie nichts tun. Ihr bisheriges Passwort bleibt gültig.", "Neues Passwort wählen", LinkUrl(portalUrl, link), null, cancellationToken);
     }
 
     public async Task SetMailUpdatesAsync(CustomerAccount account, bool on, CancellationToken cancellationToken)
@@ -178,12 +178,12 @@ internal sealed class CustomerAccessService(
         var company = await companies.GetDisplayNameAsync(cancellationToken);
         return await SendAsync(account, $"Ihr Zugang zum Kundenportal von {company}",
             $"Guten Tag,\n\nwir haben für Sie einen Zugang zu unserem Kundenportal eingerichtet. Dort sehen Sie den Stand Ihrer Baustelle, Termine und Unterlagen und können uns schreiben.\n\n"
-            + $"Bitte wählen Sie zuerst ein Passwort. Der Link gilt sieben Tage.\n\nIhr Anmeldename: {account.Email}", "Zugang einrichten", LinkUrl(portalUrl, link), "Ihr Zugang zum Kundenportal", userId, cancellationToken);
+            + $"Bitte wählen Sie zuerst ein Passwort. Der Link gilt sieben Tage.\n\nIhr Anmeldename: {account.Email}", "Zugang einrichten", LinkUrl(portalUrl, link), userId, cancellationToken);
     }
 
-    private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string button, string url, string title, Guid? userId,
-        CancellationToken cancellationToken) => SendAsync(account, subject, $"{text}\n\n{button}:\n{url}", CustomerMailHtml.FromText(text) + CustomerMailHtml.Button(button, url),
-            new CustomerMailLayout("Kundenportal", title, Footnote: "Der Link gilt nur für Sie. Bitte leiten Sie diese E-Mail nicht weiter."), null, userId, cancellationToken);
+    private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string button, string url, Guid? userId,
+        CancellationToken cancellationToken) => SendAsync(account, subject, $"{text}\n\n{button}:\n{url}", CustomerMailHtml.FromText(text) + CustomerMailHtml.LinkLine(button, url),
+            new CustomerMailLayout("Der Link gilt nur für Sie. Bitte leiten Sie diese E-Mail nicht weiter."), null, userId, cancellationToken);
 
     private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string html, CustomerMailLayout layout, Guid? bauakteId, Guid? userId,
         CancellationToken cancellationToken) => mail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(account.Email, account.Name)],

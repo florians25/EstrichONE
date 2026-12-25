@@ -102,20 +102,20 @@ internal static class CustomerNews
         };
     }
 
-    /// <summary>E-Mail mit allen Neuigkeiten; Text und HTML haben denselben Inhalt.</summary>
-    /// <summary>Inhalt und Rahmen der E-Mail: worum es geht, für welche Baustelle, dann jede Neuigkeit als eigene Zeile.</summary>
+    /// <summary>E-Mail mit allen Neuigkeiten; Text und HTML haben denselben Inhalt. Eine einzelne Nachricht kommt ohne weitere Angaben zur Baustelle aus.</summary>
     public static (string Text, string Html, CustomerMailLayout Layout) Mail(string name, string site, string? address, string? number, string status, IReadOnlyList<CustomerNewsItem> news,
         string url, string accountUrl, bool answers)
     {
-        var intro = $"Guten Tag {name},\n\n{(news.Any(n => n.Kind == "shared") ? "Ihre Baustelle ist jetzt in unserem Kundenportal. Dort finden Sie jederzeit den aktuellen Stand." : "zu Ihrer Baustelle gibt es Neues.")}";
-        var facts = new (string Label, string? Value)[] { ("Baustelle", site), ("Anschrift", address), ("Auftrag", number), ("Stand", status) };
+        var onlyMessages = news.All(n => n.Kind == "message");
+        var intro = $"Guten Tag {name},\n\n{(news.Any(n => n.Kind == "shared") ? "Ihre Baustelle ist jetzt in unserem Kundenportal. Dort finden Sie jederzeit den aktuellen Stand." : onlyMessages ? $"zu Ihrer Baustelle {site} haben wir Ihnen geschrieben." : "zu Ihrer Baustelle gibt es Neues.")}";
+        var facts = onlyMessages ? [] : new (string Label, string? Value)[] { ("Baustelle", site), ("Anschrift", address), ("Auftrag", number), ("Stand", status) };
         // Der Stand steht schon oben. Nachrichten zuerst, sie erwarten am ehesten eine Reaktion.
         var rows = news.Where(n => n.Kind != "shared").OrderBy(n => n.Kind == "message" ? 0 : 1).Select(Row).ToList();
         const string button = "Im Kundenportal ansehen";
-        var target = news.All(n => n.Kind == "message") ? $"{url}#nachrichten" : url;
+        var target = onlyMessages ? $"{url}#nachrichten" : url;
         var answer = answers ? "Haben Sie Fragen? Schreiben Sie uns direkt im Kundenportal." : null;
 
-        var text = new StringBuilder(intro).Append("\n\n").AppendJoin('\n', facts.Where(f => f.Value is not null).Select(f => $"{f.Label}: {f.Value}"));
+        var text = new StringBuilder(intro).Append(onlyMessages ? string.Empty : "\n\n").AppendJoin('\n', facts.Where(f => f.Value is not null).Select(f => $"{f.Label}: {f.Value}"));
         foreach (var (label, value, detail) in rows)
         {
             text.Append("\n\n").Append(value is null ? label : value.Contains('\n', StringComparison.Ordinal) ? $"{label}:\n{value}" : $"{label}: {value}").Append(detail is null ? string.Empty : $"\n{detail}");
@@ -123,9 +123,8 @@ internal static class CustomerNews
 
         text.Append("\n\n").Append(button).Append(":\n").Append(target).Append(answer is null ? string.Empty : $"\n\n{answer}");
         var html = CustomerMailHtml.FromText(intro) + CustomerMailHtml.Facts(facts) + (rows.Count == 0 ? string.Empty : CustomerMailHtml.Rows(rows))
-            + CustomerMailHtml.Button(button, target) + (answer is null ? string.Empty : CustomerMailHtml.FromText(answer));
-        var layout = new CustomerMailLayout("Kundenportal", Headline(news), string.Join(", ", news.Take(4).Select(n => n.Title)),
-            "Sie erhalten diese E-Mail, weil Sie einen Zugang zu unserem Kundenportal haben.", ("Benachrichtigungen abbestellen", accountUrl));
+            + CustomerMailHtml.LinkLine(button, target) + (answer is null ? string.Empty : CustomerMailHtml.FromText(answer));
+        var layout = new CustomerMailLayout("Sie erhalten diese E-Mail, weil Sie einen Zugang zu unserem Kundenportal haben.", ("Benachrichtigungen abbestellen", accountUrl));
         return (text.ToString(), html, layout);
     }
 
@@ -138,8 +137,7 @@ internal static class CustomerNews
         }
 
         var split = item.Kind is "appointment" or "status" ? item.Title.IndexOf(": ", StringComparison.Ordinal) : -1;
-        return split > 0 ? (item.Title[..split], item.Title[(split + 2)..], item.Detail)
-            : item.Kind == "photo" ? ("Fotos", item.Title.Replace("Neues Foto", "1 neues Foto", StringComparison.Ordinal), item.Detail) : (item.Title, null, item.Detail);
+        return split > 0 ? (item.Title[..split], item.Title[(split + 2)..], item.Detail) : (item.Title, null, item.Detail);
     }
 }
 

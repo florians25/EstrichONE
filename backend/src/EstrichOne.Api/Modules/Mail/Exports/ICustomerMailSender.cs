@@ -42,7 +42,7 @@ public sealed record CustomerMailRecipient(string Address, string? Name = null);
 /// „Senden als“: Adresse aus der Liste erlaubter Absender (System, E-Mail) oder, wenn erlaubt, die eigene Adresse des Benutzers; leer = Standard-Absender.
 /// Andere Adressen werden abgelehnt (<see cref="CustomerMailOutcome.Invalid"/>). Bei <see cref="CustomerMailCategories.Confirmation"/> fest das Postfach des Kontos.
 /// </param>
-/// <param name="Layout">Rahmen für Mitteilungen (Kundenportal, Anfragen, Bestätigungen); ohne Angabe ein schlichtes Schreiben. Gruß und Signatur setzt der Rahmen.</param>
+/// <param name="Layout">Gruß, Signatur und Fußnote für Mitteilungen (Kundenportal, Anfragen, Bestätigungen); ohne Angabe steht der Gruß im Text.</param>
 public sealed record CustomerMailMessage(
     IReadOnlyList<CustomerMailRecipient> To,
     string Subject,
@@ -205,43 +205,33 @@ public static class CustomerMailHtml
         return builder.ToString();
     }
 
-    /// <summary>Angaben als Zeilen: kleine Bezeichnung, darunter der Wert und auf Wunsch Einzelheiten. Leere Werte entfallen, alles wird maskiert.</summary>
+    /// <summary>Absätze mit fetter Überschrift („Bezeichnung: Wert“) und Einzelheiten darunter. Leere Absätze entfallen, alles wird maskiert.</summary>
     public static string Rows(IEnumerable<(string Label, string? Value, string? Detail)> rows)
     {
         static string Lines(string text) => string.Join("<br>", text.ReplaceLineEndings("\n").Split('\n').Select(Encode)).Replace(" Uhr", "&nbsp;Uhr", StringComparison.Ordinal);
-        var html = new StringBuilder("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"width:100%;margin:4px 0 8px 0;border-bottom:1px solid #d9e2ee\">");
-        foreach (var (label, value, detail) in rows.Where(r => !string.IsNullOrWhiteSpace(r.Value) || !string.IsNullOrWhiteSpace(r.Detail)))
+        var html = new StringBuilder();
+        foreach (var (label, value, detail) in rows)
         {
-            html.Append("<tr><td style=\"padding:12px 0;border-top:1px solid #d9e2ee;font-size:15px;line-height:1.5;color:#12233d;word-break:break-word\"><span style=\"font-size:13px;color:#4a5b73\">")
-                .Append(Encode(label)).Append("</span>");
-            if (!string.IsNullOrWhiteSpace(value))
+            // Mehrere Werte (Dateinamen) stehen untereinander statt in der Überschrift.
+            var list = value?.Contains('\n', StringComparison.Ordinal) == true;
+            html.Append("<p style=\"margin:0 0 12px 0\"><strong>").Append(Lines(string.IsNullOrWhiteSpace(value) || list ? label : $"{label}: {value}")).Append("</strong>");
+            foreach (var part in new[] { list ? value : null, detail }.Where(p => !string.IsNullOrWhiteSpace(p)))
             {
-                html.Append("<br><strong>").Append(Lines(value)).Append("</strong>");
+                html.Append("<br>").Append(Lines(part!));
             }
 
-            if (!string.IsNullOrWhiteSpace(detail))
-            {
-                html.Append("<br>").Append(Lines(detail));
-            }
-
-            html.Append("</td></tr>");
+            html.Append("</p>");
         }
 
-        return html.Append("</table>").ToString();
+        return html.ToString();
     }
 
-    /// <summary>Kurze Angaben zweispaltig (Bezeichnung links, Wert rechts); leere entfallen, alles wird maskiert.</summary>
-    public static string Facts(IEnumerable<(string Label, string? Value)> facts)
-    {
-        var html = new StringBuilder("<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:0 0 16px 0\">");
-        foreach (var (label, value) in facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)))
-        {
-            html.Append("<tr><td style=\"padding:3px 20px 3px 0;font-size:14px;line-height:1.5;color:#4a5b73;vertical-align:top\">").Append(Encode(label))
-                .Append("</td><td style=\"padding:3px 0;font-size:14px;line-height:1.5;color:#12233d;vertical-align:top;word-break:break-word\">").Append(Encode(value)).Append("</td></tr>");
-        }
+    /// <summary>Kurze Angaben als Zeilen „Bezeichnung: Wert“; leere entfallen, alles wird maskiert.</summary>
+    public static string Facts(IEnumerable<(string Label, string? Value)> facts) =>
+        FromText(string.Join('\n', facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => $"{f.Label}: {f.Value!.ReplaceLineEndings(", ")}")));
 
-        return html.Append("</table>").ToString();
-    }
+    /// <summary>Link als eigener Absatz.</summary>
+    public static string LinkLine(string text, string url) => $"<p style=\"margin:0 0 12px 0\">{Link(text, url)}</p>";
 
     /// <summary>Link im Fließtext.</summary>
     public static string Link(string text, string url) => $"<a href=\"{Encode(Address(url))}\" style=\"color:#0f62fe\">{Encode(text)}</a>";

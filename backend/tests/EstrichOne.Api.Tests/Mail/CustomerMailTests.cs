@@ -534,4 +534,18 @@ public sealed class CustomerMailTests(PostgresFixture postgres) : IAsyncLifetime
 
         private static string B64(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
+
+    [Fact]
+    public void Mitteilungen_bleiben_schlicht_und_maskieren_Eingaben()
+    {
+        var body = CustomerMailHtml.FromText("Guten Tag,") + CustomerMailHtml.Rows([("Neuer Termin", "Estrich <b>", "08:00 Uhr"), ("2 neue Dokumente", "a.pdf\nb.pdf", null)])
+            + CustomerMailHtml.LinkLine("Im Kundenportal ansehen", "https://kunde.example.org/x");
+        var html = new CustomerMailLayout("Fußnote").Html(body, null, "Estrichbau Muster");
+
+        html.ShouldNotContain("<table");
+        html.ShouldNotContain("background");
+        html.ShouldContain("<strong>Neuer Termin: Estrich &lt;b&gt;</strong><br>08:00&nbsp;Uhr");
+        html.ShouldContain("<strong>2 neue Dokumente</strong><br>a.pdf<br>b.pdf");
+        html.ShouldContain("Estrichbau Muster");
+    }
 }

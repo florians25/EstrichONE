@@ -74,7 +74,7 @@ internal static class ConfirmationMails
         return html.ToString();
     }
 
-    public static CustomerMailLayout Layout(string title) => new("Bestätigung", title, Footnote: "Wenn Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren.");
+    public static CustomerMailLayout Layout { get; } = new("Wenn Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren.");
 
     public static string CodeBody(string company, string document, string code, DateTimeOffset expires) =>
         $"Guten Tag,\n\nIhr Bestätigungscode für „{document}“ lautet:\n\n    {code}\n\n"

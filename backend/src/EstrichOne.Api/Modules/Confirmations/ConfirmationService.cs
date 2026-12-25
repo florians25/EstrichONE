@@ -359,7 +359,7 @@ internal sealed class ConfirmationService(
             [new CustomerMailRecipient(request.RecipientEmail, request.RecipientName)], $"Ihr Bestätigungscode für {request.DocumentName}",
             ConfirmationMails.CodeBody(company, request.DocumentName, code, request.CodeExpiresAt!.Value),
             Category: CustomerMailCategories.Confirmation, AppendSignature: false,
-            Layout: ConfirmationMails.Layout("Ihr Bestätigungscode")), cancellationToken);
+            Layout: ConfirmationMails.Layout), cancellationToken);
         LogIfNotQueued(request, result);
         return request.CodeExpiresAt!.Value;
     }
@@ -476,7 +476,7 @@ internal sealed class ConfirmationService(
             ConfirmationMails.RequestBody(company, request, site, sender, link, withAttachment),
             ConfirmationMails.RequestHtml(company, request, site, sender, link, withAttachment),
             attachments, BauakteId: request.BauakteId, Category: CustomerMailCategories.Confirmation, SenderUserId: request.RequestedByUserId,
-            Layout: ConfirmationMails.Layout("Bitte prüfen und bestätigen")),
+            Layout: ConfirmationMails.Layout),
             cancellationToken);
         LogIfNotQueued(request, result);
     }
