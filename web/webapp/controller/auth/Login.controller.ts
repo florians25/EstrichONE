@@ -98,7 +98,7 @@ export default class Login extends BaseController {
 			// Zweiter Schritt: Passwort stimmt, jetzt den Code aus der Authenticator-App abfragen.
 			if (error instanceof ApiError && error.code === "TWO_FACTOR_REQUIRED") {
 				model.setProperty("/needCode", true);
-				setTimeout(() => this.v().byId("loginCode")?.focus(), 100);
+				this.focusOnOpen("loginCode");
 				return;
 			}
 			if (error instanceof ApiError && error.code === "TWO_FACTOR_INVALID") {

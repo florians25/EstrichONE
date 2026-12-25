@@ -91,6 +91,11 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
   await expect(diary.getByText('Sonstige Anmerkungen')).toBeVisible();
   await expect(diary.getByRole('button', { name: 'Foto oder Video hinzufügen' })).toBeVisible();
 
+  // Wer gleich nach dem Öffnen in ein anderes Feld wechselt, behält dort den Cursor.
+  await diary.locator('#diaryDlgOpenTasks textarea').click();
+  await page.waitForTimeout(700);
+  await expect(diary.locator('#diaryDlgOpenTasks textarea')).toBeFocused();
+
   // Ohne „Was wurde gemacht?“ kein Speichern.
   await diary.locator('#diaryDlgSave').click();
   await expect(diary.getByText('Bitte ausfüllen: Was wurde gemacht?')).toBeVisible();

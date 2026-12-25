@@ -52,6 +52,8 @@ export EstrichOne__Lexware__VoucherCreation=true
 # Systemhinweise wie von der Hosting-Konsole setzen (Instanz-Schlüssel nur für den Test).
 export EstrichOne__Notices__ManagementToken="e2e-notices-token"
 export E2E_NOTICES_TOKEN="$EstrichOne__Notices__ManagementToken"
+# Alle Tests melden sich von einer Adresse an: Bremse je Adresse so weit, dass ein schneller Lauf sie nicht erreicht.
+export EstrichOne__Authentication__RequestsPerMinutePerAddress=200
 # Update-Ablauf: Statusdatei wie von update.sh (21-update-ablauf.spec.ts schreibt sie).
 export EstrichOne__Notices__UpdateStatePath="$WORK/update-maintenance.json"
 export E2E_UPDATE_STATE="$EstrichOne__Notices__UpdateStatePath"
@@ -104,7 +106,7 @@ if [[ -n "${WEB_IMAGE:-}" ]]; then
   docker rm -f estrichone-web-e2e estrichone-proxy-e2e >/dev/null 2>&1 || true
   if [[ "${E2E_PROXY:-}" == "npm" ]]; then
     # Wie der Docker-Installer mit -e ESTRICHONE_MODE=proxy -e ESTRICHONE_HTTP_PORT=… (compose.proxy.yml: private Netze vertraut).
-    docker run -d --name estrichone-web-e2e --network host -e ESTRICHONE_MODE=proxy -e ESTRICHONE_HTTP_PORT=8088 \
+    docker run -d --name estrichone-web-e2e --network host -e ESTRICHONE_RATE_LOGIN=200 -e ESTRICHONE_MODE=proxy -e ESTRICHONE_HTTP_PORT=8088 \
       -e ESTRICHONE_DOMAIN=estrichone.deinefirma.de -e ESTRICHONE_TRUSTED_PROXIES=private_ranges \
       -v "$WORK/Caddyfile:/etc/caddy/Caddyfile:ro" "$WEB_IMAGE" >/dev/null
     openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=app.estrichone.de" -addext "subjectAltName=DNS:app.estrichone.de" \
@@ -177,7 +179,7 @@ NGINX
     E2E_DIRECT_URL="http://$(hostname -I | awk '{print $1}'):8088"
     export E2E_DIRECT_URL
   elif [[ "${E2E_PROXY:-}" == "nginx" ]]; then
-    docker run -d --name estrichone-web-e2e --network host -e ESTRICHONE_MODE=proxy -e ESTRICHONE_HTTP_PORT=8088 \
+    docker run -d --name estrichone-web-e2e --network host -e ESTRICHONE_RATE_LOGIN=200 -e ESTRICHONE_MODE=proxy -e ESTRICHONE_HTTP_PORT=8088 \
       -v "$WORK/Caddyfile:/etc/caddy/Caddyfile:ro" "$WEB_IMAGE" >/dev/null
     cat >"$WORK/nginx.conf" <<'NGINX'
 events {}
@@ -199,7 +201,7 @@ NGINX
     CLEANUP_CONTAINER="estrichone-web-e2e estrichone-proxy-e2e"
     export E2E_BASE_URL=http://localhost:8089
   else
-    docker run -d --name estrichone-web-e2e --network host -e ESTRICHONE_DOMAIN=localhost -e ESTRICHONE_HTTPS_PORT=8443 -e ESTRICHONE_HTTP_PORT=8088 \
+    docker run -d --name estrichone-web-e2e --network host -e ESTRICHONE_RATE_LOGIN=200 -e ESTRICHONE_DOMAIN=localhost -e ESTRICHONE_HTTPS_PORT=8443 -e ESTRICHONE_HTTP_PORT=8088 \
       -v "$WORK/Caddyfile:/etc/caddy/Caddyfile:ro" "$WEB_IMAGE" >/dev/null
     CLEANUP_CONTAINER=estrichone-web-e2e
     export E2E_BASE_URL=https://localhost:8443

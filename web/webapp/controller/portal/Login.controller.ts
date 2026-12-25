@@ -74,7 +74,7 @@ export default class Login extends BaseController {
 		} catch (error) {
 			if (error instanceof ApiError && error.code === "TWO_FACTOR_REQUIRED") {
 				m.setProperty("/needCode", true);
-				setTimeout(() => this.v().byId("portalLoginCode")?.focus(), 100);
+				this.focusOnOpen("portalLoginCode");
 			} else {
 				m.setProperty("/error", loginMessage(error instanceof ApiError ? error.code : undefined, problemMessage(error)));
 			}

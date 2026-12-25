@@ -6,6 +6,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type Control from "sap/ui/core/Control";
 import MessageBox from "sap/m/MessageBox";
 import { showToast, type ToastOptions } from "../util/toast";
+import { writesIn } from "../util/dialogFooter";
 import { showProblem } from "../util/errorDialog";
 import { navTo, setQuery } from "../util/navigation";
 import type { RouteMatch } from "../util/router";
@@ -30,8 +31,7 @@ export default class BaseController extends Controller {
 	/** Cursor beim Öffnen einer Seite in das erste Feld setzen. Wer schon in einem anderen Feld schreibt, behält den Cursor. */
 	protected focusOnOpen(id: string): void {
 		setTimeout(() => {
-			const active = document.activeElement;
-			if (active instanceof HTMLInputElement && this.v().getDomRef()?.contains(active)) return;
+			if (writesIn(this.v().getDomRef())) return;
 			(this.v().byId(id) as Control | undefined)?.focus();
 		}, 200);
 	}
