@@ -337,8 +337,8 @@ jobs:
           sudo -E VERSION="$VERSION" deploy/backup/test-installer-restore.sh
       - name: Fernaktualisierung der Zusatzserver – alte Version, Rücksprung bei Fehler, Update mit erhaltenen Daten, Ziel, das zieht
         env:
-          OLD_VERSION: 1.0.99-ci
-          BROKEN_VERSION: 1.0.99-ci.2
+          OLD_VERSION: 1.0.98-ci
+          BROKEN_VERSION: 1.0.98-ci.2
         run: |
           shellcheck deploy/backup-target/test-remote-update.sh
           # Alte Test-Version (gleicher Code, ältere Versionsnummer) und eine Version, deren Container nie gesund wird.
