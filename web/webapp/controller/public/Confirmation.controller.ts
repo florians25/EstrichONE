@@ -2,7 +2,8 @@ import BaseController from "../BaseController";
 import Device from "sap/ui/Device";
 import type HTML from "sap/ui/core/HTML";
 import { api, problemMessage } from "../../util/api";
-import { dateTime } from "../../util/format";
+import { setCompanyContact, type CompanyContact } from "../../util/companyContact";
+import { date, dateTime } from "../../util/format";
 import type { RouteMatch } from "../../util/router";
 
 interface PublicView {
@@ -20,6 +21,7 @@ interface PublicView {
 	expiresAt: string;
 	requireCode: boolean;
 	codeActive: boolean;
+	contact?: CompanyContact | null;
 }
 
 interface Result {
@@ -40,7 +42,7 @@ export default class Confirmation extends BaseController {
 
 	onInit(): void {
 		this.local({ v: null, state: "loading", busy: false, mode: "confirm", name: "", comment: "", reason: "", code: "", accepted: false, error: "",
-			codeSent: false, codeInfo: "", result: null, doneText: "", previewUrl: "" }, "pub");
+			codeSent: false, codeInfo: "", result: null, doneText: "", previewUrl: "", status: {} }, "pub");
 	}
 
 	private base(): string {
@@ -56,6 +58,8 @@ export default class Confirmation extends BaseController {
 		try {
 			const v = await api<PublicView>(this.base(), { quiet: true });
 			m.setProperty("/v", v);
+			m.setProperty("/status", { text: `Antwort offen bis ${date(v.expiresAt)}`, state: "Information" });
+			setCompanyContact(this.v(), v.contact, v.documentName);
 			m.setProperty("/name", v.recipientName ?? "");
 			m.setProperty("/codeSent", v.codeActive);
 			m.setProperty("/state", "open");
@@ -79,6 +83,15 @@ export default class Confirmation extends BaseController {
 		this.model("pub").setProperty("/previewUrl", url);
 		const html = this.byId("confPreview") as HTML | undefined;
 		html?.setContent(url ? `<iframe class="eoConfirmPreview" title="Vorschau des Dokuments" src="${url}"></iframe>` : "<div></div>");
+	}
+
+	/** Am Handy direkt zum Formular. */
+	onJump(): void {
+		this.v().byId("confDecision")?.getDomRef()?.scrollIntoView({ behavior: "smooth", block: "start" });
+	}
+
+	onPrint(): void {
+		window.print();
 	}
 
 	onOpenDocument(): void {
@@ -120,8 +133,9 @@ export default class Confirmation extends BaseController {
 			});
 			m.setProperty("/result", result);
 			m.setProperty("/doneText", result.state === "confirmed"
-				? `Vielen Dank, ${result.name}. Sie haben „${result.documentName}“ am ${dateTime(result.decidedAt)} Uhr bestätigt. ${result.companyName} erhält einen Nachweis. Sie können diese Seite schließen.`
-				: `Ihre Antwort zu „${result.documentName}“ wurde am ${dateTime(result.decidedAt)} Uhr an ${result.companyName} übermittelt. Sie erhalten eine Rückmeldung.`);
+				? `„${result.documentName}“ ist bestätigt. ${result.companyName} erhält einen Nachweis. Sie können diese Seite schließen.`
+				: `Ihre Antwort zu „${result.documentName}“ wurde an ${result.companyName} übermittelt. Sie erhalten eine Rückmeldung.`);
+			m.setProperty("/status", result.state === "confirmed" ? { text: "Bestätigt", state: "Success" } : { text: "Beantwortet", state: "Warning" });
 			m.setProperty("/state", "done");
 			m.setProperty("/previewUrl", "");
 			(this.byId("confPreview") as HTML | undefined)?.setContent("<div></div>");

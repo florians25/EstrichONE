@@ -2,6 +2,7 @@
  * Subunternehmerportal: Typen der API (Verwaltung und Portal) und Texte für Zeitraum, Bereiche und Termine.
  * Ohne UI5-Abhängigkeit (mit Vitest geprüft). Rechte und Freigaben prüft immer der Server.
  */
+import type { CompanyContact } from "./companyContact";
 
 export interface SubcontractorListItem {
 	id: string;
@@ -119,6 +120,7 @@ export interface PortalProfile {
 	displayName: string;
 	map: { tileUrl: string; attribution: string; maxZoom: number };
 	hasLogo?: boolean;
+	contact?: CompanyContact | null;
 }
 
 export interface PortalSite {

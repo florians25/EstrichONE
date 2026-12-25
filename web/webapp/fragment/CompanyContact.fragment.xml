@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Kontakt des Betriebs auf den Seiten für Kunden und Subunternehmer (Modell „kontakt“, util/companyContact). -->
+	<VBox renderType="Bare" class="eoPublicTile eoCbContact" visible="{= !!${kontakt>/visible} }">
+		<Title text="Ihr Kontakt" level="H2"/>
+		<VBox renderType="Bare" class="eoPublicFacts">
+			<VBox renderType="Bare"><Label text="Betrieb"/><Text text="{kontakt>/name}"/><Text text="{kontakt>/address}" visible="{= !!${kontakt>/address} }" renderWhitespace="true"/></VBox>
+			<VBox renderType="Bare" visible="{= !!${kontakt>/phone} }"><Label text="Telefon"/><Link text="{kontakt>/phone}" href="{kontakt>/phoneHref}"/></VBox>
+			<VBox renderType="Bare" visible="{= !!${kontakt>/email} }"><Label text="E-Mail"/><Link text="{kontakt>/email}" href="{kontakt>/emailHref}" wrapping="true"/></VBox>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

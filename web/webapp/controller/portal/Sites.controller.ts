@@ -12,7 +12,7 @@ export default class Sites extends PortalBase {
 	private rows: SiteRow[] = [];
 
 	onInit(): void {
-		this.local({ sites: [], visible: [], markers: [], busy: false, filter: "all", query: "", showMap: false, greeting: "", intro: "" });
+		this.local({ sites: [], visible: [], markers: [], busy: false, filter: "all", query: "", showMap: false, figures: [], upcoming: [], greeting: "", intro: "" });
 		this.portalModel();
 	}
 
@@ -24,6 +24,17 @@ export default class Sites extends PortalBase {
 			const profile = this.portalModel().getProperty("/profile") as { displayName: string; subcontractorName: string; companyName: string };
 			m.setProperty("/greeting", greeting(profile.displayName || session.data.user?.displayName || ""));
 			const sites = await portalSites();
+			const files = sites.reduce((n, s) => n + (s.newFiles ?? 0), 0);
+			const replies = sites.reduce((n, s) => n + (s.unreadMessages ?? 0), 0);
+			const dated = sites.filter((s) => s.nextAppointment).sort((a, b) => a.nextAppointment!.date.localeCompare(b.nextAppointment!.date));
+			m.setProperty("/figures", [
+				{ value: String(sites.length), label: sites.length === 1 ? "Baustelle" : "Baustellen" },
+				{ value: String(dated.length), label: dated.length === 1 ? "Baustelle mit Termin" : "Baustellen mit Termin" },
+				{ value: String(files), label: files === 1 ? "Neue Datei" : "Neue Dateien" },
+				{ value: String(replies), label: replies === 1 ? "Neue Antwort" : "Neue Antworten" },
+			]);
+			m.setProperty("/upcoming", dated.slice(0, 5).map((s) => ({ when: appointmentText(s.nextAppointment!), what: s.nextAppointment!.title,
+				site: [s.number, s.title].filter(Boolean).join(" "), href: `/portal/baustellen/${s.id}` })));
 			const news = sites.reduce((n, s) => n + (s.newFiles ?? 0) + (s.unreadMessages ?? 0), 0);
 			m.setProperty("/intro", `${profile.subcontractorName}: ${sites.length === 1 ? "1 freigegebene Baustelle" : `${sites.length} freigegebene Baustellen`} von ${profile.companyName}`
 				+ (news > 0 ? ". Neuigkeiten sind gekennzeichnet." : "."));

@@ -7,6 +7,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import Theming from "sap/ui/core/Theming";
 import { session } from "../../util/session";
 import { portalProfile, resetPortal } from "../../util/portal";
+import { setCompanyContact } from "../../util/companyContact";
 import { setTiles } from "../../util/systemSettings";
 import { resolve, storeChoice, storedChoice, SYSTEM } from "../../util/theme";
 
@@ -29,6 +30,7 @@ export default abstract class PortalBase extends BaseController {
 		const profile = await portalProfile();
 		// Kartenkacheln der Installation (die Einstellungen selbst sind für Portalkonten gesperrt).
 		setTiles(profile.map);
+		setCompanyContact(this.v(), profile.contact);
 		this.portalModel().setData({
 			profile, company: profile.companyName, logo: profile.hasLogo ? "/api/v1/company/logo" : "/logo.svg",
 			initials: profile.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join(""),

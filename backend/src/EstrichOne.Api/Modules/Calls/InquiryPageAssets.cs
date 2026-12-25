@@ -93,9 +93,16 @@ internal static class InquiryPageAssets
         .haken:after{content:"";position:absolute;left:18px;top:11px;width:12px;height:21px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
         .kontakt{margin:32px 0 0;padding-top:16px;border-top:1px solid #d9e2ee}
         .frei main.portal{max-width:none;margin:0;padding:0;background:none}
-        .kopf{background:#fff;border-bottom:1px solid #d9e2ee;padding:32px 16px}
-        .raster{max-width:1152px;margin:0 auto}
-        .kopf>*{max-width:1120px;margin-left:auto;margin-right:auto}
+        .portal,.leiste{--rand:max(16px,calc((100% - 1184px) / 2))}
+        .kopf{background:#fff;border-bottom:1px solid #d9e2ee;padding:32px var(--rand)}
+        .leiste{padding-left:var(--rand);padding-right:var(--rand)}
+        .kopfzeile{display:flex;justify-content:space-between;align-items:flex-start;gap:32px}
+        .kopfzeile .logo{margin:0;max-width:224px}
+        .kopfzeile p:last-child{margin:0}
+        .stand{display:inline-block;margin:0 0 12px;padding:2px 10px;border-radius:12px;background:#d0e2ff;font-size:14px}
+        .stand.gut{background:#defbe6}
+        .ende{max-width:720px;margin:0 auto 32px;padding:0 16px}
+        .portal+.ende{max-width:1216px;margin:0 auto;padding:8px 16px 32px}
         .kopf h1{font-size:32px;margin-top:4px}
         .schritte{list-style:none;display:flex;margin-top:32px;margin-bottom:0;padding:0}
         .schritte li{flex:1;padding:10px 12px 0 0;border-top:2px solid #c3d0e0;font-size:14px;color:#4a5b73;display:flex;gap:8px}
@@ -104,8 +111,11 @@ internal static class InquiryPageAssets
         .schritte .an span{background:var(--haupt);border-color:var(--haupt)}
         .schritte .an span:after{content:"";position:absolute;left:4.5px;top:2px;width:5px;height:8px;border:solid var(--schrift);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
         .schritte [aria-current]{font-weight:600}
-        .raster{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+        .raster{display:grid;grid-template-columns:minmax(0,1fr) 384px;gap:16px;padding:16px var(--rand);align-items:start}
+        .seite{position:sticky;top:16px}
         .kachel{background:#fff;padding:24px;margin-bottom:16px}
+        .liste li{display:flex;gap:12px;align-items:center}
+        .art{flex:none;width:40px;padding:4px 0;background:#f0f5fb;font-size:12px;font-weight:600;color:#4a5b73;text-align:center}
         .seite .kachel:last-child{margin-bottom:0}
         dl{margin:0}
         dl div{padding:10px 0;border-top:1px solid #d9e2ee}
@@ -118,8 +128,8 @@ internal static class InquiryPageAssets
         .eigene{margin:0 0 8px 64px;background:#e5effd;border-color:var(--haupt)}
         .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #d9e2ee}
         @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
-        @media(max-width:860px){.raster{grid-template-columns:minmax(0,1fr);gap:0}}
-        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopf h1{font-size:26px}.raster{padding:8px 0}.kachel{padding:20px 16px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
+        @media(max-width:1023px){.raster{grid-template-columns:minmax(0,1fr);gap:0}.seite{position:static}}
+        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel{padding:20px 16px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
         """;
 
     /// <summary>

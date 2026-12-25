@@ -176,6 +176,8 @@ test('Abnahmeprotokoll: Freigabe per Link durch den Kunden, PDF unter „Abnahme
   await customer.getByLabel('Ihr Name').fill('Petra Kraus');
   await customer.getByRole('button', { name: 'Freigeben' }).click();
   await expect(customer.getByText(/Das Abnahmeprotokoll ist freigegeben/)).toBeVisible();
+  await expect(customer.locator('.eoCbReceipt')).toContainText('Petra Kraus'); // Quittung mit Name und Zeitpunkt
+  await expect(customer.locator('.eoCbContact')).toContainText('Ihr Kontakt');
   await customer.close();
 
   await openAkte(page);

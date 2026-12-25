@@ -18,12 +18,13 @@ public sealed record PublicAcceptanceRoom(string Name, string? Floor, decimal? A
 
 public sealed record PublicAcceptanceDefect(string Title, DateOnly? DueDate);
 
-/// <summary>Was der Kunde über den Freigabelink sieht – nur dieses Protokoll.</summary>
+/// <summary>Was der Kunde über den Freigabelink sieht: nur dieses Protokoll.</summary>
+/// <param name="Contact">Anschrift, Telefon und E-Mail des Betriebs für Rückfragen.</param>
 public sealed record PublicAcceptanceView(
     string CompanyName, bool HasCompanyLogo, string? BauakteNumber, string BauakteTitle, string? Address, DateTimeOffset PerformedAt,
     string? Location, string? ClientName, string? ContractorName, string? Scope, IReadOnlyList<PublicAcceptanceRoom> Rooms, AcceptanceResult Result,
     IReadOnlyList<PublicAcceptanceDefect> Defects, string? Notes, IReadOnlyList<Guid> PhotoFileIds, bool HasContractorSignature,
-    DateTimeOffset ExpiresAt, AcceptanceState State, CustomerDecision? Decision);
+    DateTimeOffset ExpiresAt, AcceptanceState State, CustomerDecision? Decision, DateTimeOffset? DecidedAt = null, string? DecidedByName = null, CompanyInfo? Contact = null);
 
 public sealed record PublicAcceptanceDecision(
     bool Approve,
@@ -163,7 +164,8 @@ internal static class AcceptanceEndpoints
         return TypedResults.Ok(new PublicAcceptanceView(company?.Name ?? "EstrichONE", hasLogo, info?.Number, info?.Title ?? "Bauvorhaben", address,
             p.PerformedAt, p.Location, p.ClientName, p.ContractorName, p.Scope, rooms, p.Result,
             rows.Where(r => p.DefectWorkItemIds.Contains(r.Id)).Select(r => new PublicAcceptanceDefect(r.Title, r.DueDate)).ToList(),
-            p.Notes, p.PhotoFileIds, p.ContractorSignature is not null, p.CustomerLinkExpiresAt!.Value, p.State, p.CustomerDecision));
+            p.Notes, p.PhotoFileIds, p.ContractorSignature is not null, p.CustomerLinkExpiresAt!.Value, p.State, p.CustomerDecision,
+            p.CustomerDecidedAt, p.CustomerDecisionName, company));
     }
 
     private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> PublicPhotoAsync(
@@ -223,7 +225,7 @@ internal static class AcceptanceEndpoints
         {
             var view = (await PublicViewAsync(token, db, bauakten, work, companies, branding, clock, cancellationToken)).Result as Ok<PublicAcceptanceView>;
             await service.DecideAsync(p, request.Approve, request.Name, request.Comment, http.Connection.RemoteIpAddress?.ToString(), signature, cancellationToken);
-            return TypedResults.Ok(view!.Value! with { State = p.State, Decision = p.CustomerDecision });
+            return TypedResults.Ok(view!.Value! with { State = p.State, Decision = p.CustomerDecision, DecidedAt = p.CustomerDecidedAt, DecidedByName = p.CustomerDecisionName });
         }
         catch (ArgumentException exception)
         {

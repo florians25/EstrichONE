@@ -50050,6 +50050,59 @@
           }
         }
       },
+      "CompanyInfo": {
+        "required": [
+          "name",
+          "street",
+          "postalCode",
+          "city",
+          "phone",
+          "email",
+          "website"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CompanyLogoInfo": {
         "required": [
           "hasLogo",
@@ -68459,6 +68512,16 @@
           "hasLogo": {
             "type": "boolean",
             "default": false
+          },
+          "contact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CompanyInfo"
+              }
+            ]
           }
         }
       },
@@ -68900,6 +68963,29 @@
                 "$ref": "#/components/schemas/CustomerDecision"
               }
             ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CompanyInfo"
+              }
+            ]
           }
         }
       },
@@ -69060,6 +69146,16 @@
           },
           "codeActive": {
             "type": "boolean"
+          },
+          "contact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CompanyInfo"
+              }
+            ]
           }
         }
       },

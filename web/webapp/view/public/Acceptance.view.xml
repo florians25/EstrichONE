@@ -7,70 +7,103 @@
 				<Text text="Freigabe" class="eoCbBarArea"/>
 			</HBox>
 			<VBox renderType="Bare" class="eoPublicHead">
-				<VBox renderType="Bare" class="eoPublicHeadIn">
-					<Image src="/api/v1/company/logo" visible="{= !!${pub>/v/hasCompanyLogo} }" height="3rem" alt="{pub>/v/companyName}" decorative="false" class="eoPublicLogo"/>
-					<Title text="Abnahmeprotokoll" level="H1" wrapping="true"/>
-					<Text text="{pub>/v/bauakteNumber}, {pub>/v/bauakteTitle}" visible="{= !!${pub>/v} }"/>
-					<Text text="{pub>/v/address}" visible="{= !!${pub>/v/address} }" class="eoMuted"/>
-					<MessageStrip id="pubDone" type="{= ${pub>/decision} === 'approved' ? 'Success' : 'Warning' }" showIcon="true" visible="{= ${pub>/state} === 'done' }"
-						text="{= ${pub>/decision} === 'approved' ? 'Vielen Dank. Das Abnahmeprotokoll ist freigegeben. Sie erhalten es vom Estrichbetrieb als PDF.' : 'Ihre Ablehnung wurde übermittelt. Der Estrichbetrieb meldet sich bei Ihnen.' }"
-						class="sapUiSmallMarginTop"/>
+				<HBox renderType="Bare" class="eoPublicHeadIn">
+					<VBox renderType="Bare" class="eoPublicHeadText">
+						<ObjectStatus text="{pub>/status/text}" state="{pub>/status/state}" inverted="true" visible="{= !!${pub>/v} }"/>
+						<Title text="Abnahmeprotokoll" level="H1" wrapping="true"/>
+						<Text text="{= (${pub>/v/bauakteNumber} ? ${pub>/v/bauakteNumber} + ', ' : '') + ${pub>/v/bauakteTitle} }" visible="{= !!${pub>/v} }"/>
+						<Text text="{pub>/v/address}" visible="{= !!${pub>/v/address} }" class="eoMuted"/>
+						<Button text="Zur Freigabe" type="Emphasized" icon="sap-icon://arrow-bottom" iconFirst="false" class="eoCbJump" press=".onJump" visible="{= ${pub>/state} === 'open' }"/>
+					</VBox>
+					<Image src="/api/v1/company/logo" visible="{= !!${pub>/v/hasCompanyLogo} }" alt="{pub>/v/companyName}" decorative="false" class="eoPublicLogo"/>
+				</HBox>
+			</VBox>
+			<VBox renderType="Bare" class="eoPublicBody" visible="{= ${pub>/state} === 'invalid' }">
+				<VBox renderType="Bare" class="eoPublicTile eoCbNotice">
+					<Title text="Dieser Link ist nicht gültig" level="H2"/>
+					<MessageStrip id="pubInvalid" type="Error" showIcon="true" text="{pub>/error}"/>
 				</VBox>
 			</VBox>
-			<VBox class="eoPublicCard" renderType="Bare">
-			<MessageStrip id="pubInvalid" type="Error" showIcon="true" visible="{= ${pub>/state} === 'invalid' }" text="{pub>/error}"/>
-			<VBox visible="{= ${pub>/state} !== 'invalid' &amp;&amp; !!${pub>/v} }" renderType="Bare" class="eoPublicStack">
-				<Panel headerText="Abnahme">
-					<VBox renderType="Bare" class="eoPublicFacts">
-						<VBox renderType="Bare"><Label text="Ergebnis"/><ObjectStatus text="{pub>/resultText}" state="{pub>/resultState}" inverted="true"/></VBox>
-						<VBox renderType="Bare"><Label text="Datum"/><Text text="{path: 'pub>/v/performedAt', formatter: 'fmt.dateTime'}"/></VBox>
-						<VBox renderType="Bare" visible="{= !!${pub>/v/location} }"><Label text="Ort"/><Text text="{pub>/v/location}"/></VBox>
-						<VBox renderType="Bare"><Label text="Für den Auftraggeber"/><Text text="{= ${pub>/v/clientName} || 'Nicht angegeben' }"/></VBox>
-						<VBox renderType="Bare"><Label text="Für den Auftragnehmer"/><Text text="{= ${pub>/v/contractorName} || 'Nicht angegeben' }"/></VBox>
+			<HBox renderType="Bare" class="eoPublicBody eoPublicCols" visible="{= ${pub>/state} !== 'invalid' &amp;&amp; !!${pub>/v} }">
+				<VBox renderType="Bare" class="eoPublicStack">
+					<VBox renderType="Bare" class="eoPublicTile">
+						<Title text="Angaben zur Abnahme" level="H2"/>
+						<VBox renderType="Bare" class="eoPublicFacts eoPublicFactsGrid">
+							<VBox renderType="Bare"><Label text="Ergebnis"/><ObjectStatus text="{pub>/resultText}" state="{pub>/resultState}" inverted="true"/></VBox>
+							<VBox renderType="Bare"><Label text="Datum"/><Text text="{path: 'pub>/v/performedAt', formatter: 'fmt.dateTime'} Uhr"/></VBox>
+							<VBox renderType="Bare" visible="{= !!${pub>/v/location} }"><Label text="Ort"/><Text text="{pub>/v/location}"/></VBox>
+							<VBox renderType="Bare" visible="{= !!${pub>/v/clientName} }"><Label text="Für den Auftraggeber"/><Text text="{pub>/v/clientName}"/></VBox>
+							<VBox renderType="Bare" visible="{= !!${pub>/v/contractorName} }"><Label text="Für den Auftragnehmer"/><Text text="{pub>/v/contractorName}"/></VBox>
+						</VBox>
 					</VBox>
-				</Panel>
-				<Panel headerText="Abgenommene Leistung">
-					<VBox>
-						<Text text="{pub>/v/scope}" class="eoPre"/>
+					<VBox renderType="Bare" class="eoPublicTile">
+						<Title text="Abgenommene Leistung" level="H2"/>
+						<Text text="{pub>/v/scope}" class="eoPre" visible="{= !!${pub>/v/scope} }"/>
 						<Table items="{pub>/v/rooms}" visible="{= !!${pub>/v/rooms} &amp;&amp; ${pub>/v/rooms}.length > 0 }" class="sapUiSmallMarginTop" popinLayout="GridSmall">
-							<columns><Column><Text text="Raum"/></Column><Column width="6rem"><Text text="Geschoss"/></Column><Column hAlign="End" width="7rem"><Text text="Fläche"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="Estrich"/></Column></columns>
+							<columns>
+								<Column><Text text="Raum"/><footer><Text text="Gesamt"/></footer></Column>
+								<Column width="6rem"><Text text="Geschoss"/></Column>
+								<Column hAlign="End" width="7rem"><Text text="Fläche"/><footer><Text text="{path: 'pub>/totalArea', formatter: 'fmt.area'}" class="eoTabular"/></footer></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="Estrich"/></Column>
+							</columns>
 							<items><ColumnListItem><Text text="{pub>name}"/><Text text="{= ${pub>floor} || '' }"/><Text text="{path: 'pub>areaSquareMeters', formatter: 'fmt.area'}" class="eoTabular"/><Text text="{= ${pub>screedType} || '' }"/></ColumnListItem></items>
 						</Table>
 					</VBox>
-				</Panel>
-				<Panel headerText="Mängel und Restarbeiten" visible="{= !!${pub>/v/defects} &amp;&amp; ${pub>/v/defects}.length > 0 }">
-					<List items="{pub>/v/defects}">
-						<StandardListItem title="{pub>title}" description="{= ${pub>dueDate} ? 'Frist ' + ${pub>dueText} : '' }" wrapping="true"/>
-					</List>
-				</Panel>
-				<Panel headerText="Notizen" visible="{= !!${pub>/v/notes} }"><Text text="{pub>/v/notes}" class="eoPre"/></Panel>
-				<Panel headerText="Fotos" visible="{= ${pub>/photos}.length > 0 }">
-					<FlexBox wrap="Wrap" items="{pub>/photos}" class="eoEntryRow">
-						<Image src="{pub>url}" width="12rem" height="9rem" alt="Foto zur Abnahme" decorative="false" class="eoPhoto"/>
-					</FlexBox>
-				</Panel>
-				<Panel headerText="Unterschrift Auftragnehmer" visible="{= !!${pub>/v/hasContractorSignature} }">
-					<Image src="{pub>/signatureUrl}" height="5rem" alt="Unterschrift Auftragnehmer" decorative="false"/>
-				</Panel>
-				<VBox visible="{= ${pub>/state} === 'open' }" class="eoPublicDecision">
-					<Title text="Ihre Freigabe" level="H3"/>
-					<Text text="Bitte prüfen Sie das Protokoll. Mit „Freigeben“ bestätigen Sie die Abnahme wie protokolliert. Gültig bis {path: 'pub>/v/expiresAt', formatter: 'fmt.dateTime'}." class="sapUiTinyMarginBottom"/>
-					<Label text="Ihr Name" labelFor="pubName" required="true"/>
-					<Input id="pubName" value="{pub>/name}" valueLiveUpdate="true" maxLength="200"/>
-					<Label text="Unterschrift (optional)" labelFor="pubSignature" class="sapUiSmallMarginTop"/>
-					<eo:SignaturePad id="pubSignature"/>
-					<Button text="Unterschrift löschen" type="Transparent" icon="sap-icon://eraser" press=".onClearSignature"/>
-					<Label text="Kommentar (bei Ablehnung Pflicht)" labelFor="pubComment" class="sapUiSmallMarginTop"/>
-					<TextArea id="pubComment" value="{pub>/comment}" valueLiveUpdate="true" rows="3" width="100%" maxLength="2000"/>
-					<MessageStrip type="Error" showIcon="true" visible="{= !!${pub>/error} }" text="{pub>/error}" class="sapUiSmallMarginTop"/>
-					<HBox class="sapUiMediumMarginTop eoEntryRow" wrap="Wrap" renderType="Bare">
-						<Button id="pubApprove" text="Freigeben" type="Accept" icon="sap-icon://accept" class="eoCbMain" press=".onApprove" enabled="{= !!${pub>/name}.trim() }"/>
-						<Button id="pubReject" text="Ablehnen" type="Reject" icon="sap-icon://decline" class="eoCbMain" press=".onReject" enabled="{= !!${pub>/name}.trim() }"/>
-					</HBox>
+					<VBox renderType="Bare" class="eoPublicTile" visible="{= !!${pub>/v/defects} &amp;&amp; ${pub>/v/defects}.length > 0 }">
+						<Title text="Mängel und Restarbeiten" level="H2"/>
+						<List items="{pub>/v/defects}">
+							<StandardListItem title="{pub>title}" description="{= ${pub>dueDate} ? 'Erledigung bis ' + ${pub>dueText} : '' }" wrapping="true"/>
+						</List>
+					</VBox>
+					<VBox renderType="Bare" class="eoPublicTile" visible="{= !!${pub>/v/notes} }">
+						<Title text="Notizen" level="H2"/>
+						<Text text="{pub>/v/notes}" class="eoPre"/>
+					</VBox>
+					<VBox renderType="Bare" class="eoPublicTile" visible="{= ${pub>/photos}.length > 0 }">
+						<Title text="Fotos" level="H2"/>
+						<FlexBox wrap="Wrap" items="{pub>/photos}" renderType="Bare" class="eoPublicPhotos">
+							<Image src="{pub>url}" alt="Foto zur Abnahme, in voller Größe öffnen" decorative="false" press=".onPhoto"/>
+						</FlexBox>
+					</VBox>
+					<VBox renderType="Bare" class="eoPublicTile" visible="{= !!${pub>/v/hasContractorSignature} }">
+						<Title text="Unterschrift Auftragnehmer" level="H2"/>
+						<Image src="{pub>/signatureUrl}" alt="Unterschrift Auftragnehmer" decorative="false" class="eoPublicSignature"/>
+						<Text text="{pub>/v/contractorName}" class="eoMuted"/>
+					</VBox>
 				</VBox>
-			</VBox>
-			<Text text="Bereitgestellt mit EstrichONE, nur dieses Protokoll ist über den Link sichtbar." class="eoMuted eoPublicFoot"/>
-			</VBox>
+				<VBox renderType="Bare" class="eoPublicAside">
+					<VBox id="pubDecision" visible="{= ${pub>/state} === 'open' }" class="eoPublicDecision" renderType="Bare">
+						<Title text="Ihre Freigabe" level="H2"/>
+						<Text text="Mit „Freigeben“ bestätigen Sie die Abnahme wie protokolliert. Der Link gilt bis {path: 'pub>/v/expiresAt', formatter: 'fmt.dateTime'} Uhr." class="eoMuted"/>
+						<Label text="Ihr Name" labelFor="pubName" required="true" class="sapUiSmallMarginTop"/>
+						<Input id="pubName" value="{pub>/name}" valueLiveUpdate="true" maxLength="200" placeholder="Vor- und Nachname"/>
+						<HBox justifyContent="SpaceBetween" alignItems="End" renderType="Bare" class="sapUiSmallMarginTop eoPublicLabelRow">
+							<Label text="Unterschrift (optional)" labelFor="pubSignature"/>
+							<Button text="Löschen" tooltip="Unterschrift löschen" type="Transparent" press=".onClearSignature"/>
+						</HBox>
+						<eo:SignaturePad id="pubSignature"/>
+						<Label text="Kommentar (bei Ablehnung Pflicht)" labelFor="pubComment" class="sapUiSmallMarginTop"/>
+						<TextArea id="pubComment" value="{pub>/comment}" valueLiveUpdate="true" rows="3" width="100%" maxLength="2000"/>
+						<MessageStrip type="Error" showIcon="true" visible="{= !!${pub>/error} }" text="{pub>/error}" class="sapUiSmallMarginTop"/>
+						<VBox class="eoPublicActions" renderType="Bare">
+							<Button id="pubApprove" text="Freigeben" type="Accept" icon="sap-icon://accept" class="eoCbMain" press=".onApprove" enabled="{= !!${pub>/name}.trim() }"/>
+							<Button id="pubReject" text="Ablehnen" type="Reject" icon="sap-icon://decline" class="eoCbMain" press=".onReject" enabled="{= !!${pub>/name}.trim() }"/>
+						</VBox>
+					</VBox>
+					<VBox id="pubDone" visible="{= ${pub>/state} === 'done' }" class="eoPublicTile eoCbReceipt" renderType="Bare">
+						<core:Icon src="{= ${pub>/decision} === 'approved' ? 'sap-icon://accept' : 'sap-icon://message-information' }" decorative="true" class="eoCbReceiptIcon"/>
+						<Title text="{= ${pub>/decision} === 'approved' ? 'Vielen Dank. Das Abnahmeprotokoll ist freigegeben.' : 'Ihre Ablehnung ist übermittelt.' }" level="H2" wrapping="true"/>
+						<Text text="{= ${pub>/decision} === 'approved' ? 'Sie erhalten das Abnahmeprotokoll vom Betrieb als PDF.' : 'Der Betrieb meldet sich bei Ihnen.' }"/>
+						<VBox renderType="Bare" class="eoPublicFacts" visible="{= !!${pub>/v/decidedAt} }">
+							<VBox renderType="Bare" visible="{= !!${pub>/v/decidedByName} }"><Label text="Name"/><Text text="{pub>/v/decidedByName}"/></VBox>
+							<VBox renderType="Bare"><Label text="Zeitpunkt"/><Text text="{path: 'pub>/v/decidedAt', formatter: 'fmt.dateTime'} Uhr"/></VBox>
+						</VBox>
+						<Button text="Seite drucken" icon="sap-icon://print" press=".onPrint" class="sapUiSmallMarginTop eoNoPrint"/>
+					</VBox>
+					<core:Fragment fragmentName="estrichone.fragment.CompanyContact" type="XML"/>
+				</VBox>
+			</HBox>
+			<Text text="Über diesen Link ist nur dieses Protokoll sichtbar. Bereitgestellt mit EstrichONE." class="eoMuted eoPublicFoot"/>
 		</VBox>
 	</ScrollContainer>
 </mvc:View>

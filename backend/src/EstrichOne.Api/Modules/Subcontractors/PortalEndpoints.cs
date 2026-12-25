@@ -17,7 +17,9 @@ public sealed record PortalMap(string TileUrl, string Attribution, int MaxZoom);
 /// <param name="CompanyName">Betrieb, der das Portal anbietet.</param>
 /// <param name="SubcontractorName">Firma des angemeldeten Subunternehmers.</param>
 /// <param name="HasLogo">Firmenlogo des Betriebs vorhanden (GET /company/logo).</param>
-public sealed record PortalProfile(string CompanyName, string SubcontractorName, string? Trade, string DisplayName, PortalMap Map, bool HasLogo = false);
+/// <param name="Contact">Anschrift, Telefon und E-Mail des Betriebs.</param>
+public sealed record PortalProfile(string CompanyName, string SubcontractorName, string? Trade, string DisplayName, PortalMap Map, bool HasLogo = false,
+    CompanyInfo? Contact = null);
 
 /// <summary>Freigegebene Bereiche einer Baustelle.</summary>
 public sealed record PortalAreas(bool Plans, bool Documents, bool Info, bool Appointments, bool Photos, bool Upload, bool Messages);
@@ -128,7 +130,8 @@ internal static class PortalEndpoints
         var map = (await settings.GetAsync(cancellationToken)).Map;
         var name = await db.Set<User>().AsNoTracking().Where(u => u.Id == current.UserId).Select(u => u.DisplayName).SingleAsync(cancellationToken);
         return TypedResults.Ok(new PortalProfile(await company.GetDisplayNameAsync(cancellationToken), firm.Name, firm.Trade, name,
-            new PortalMap(map.TileUrl, map.Attribution, map.MaxZoom), await branding.HasLogoAsync(cancellationToken)));
+            new PortalMap(map.TileUrl, map.Attribution, map.MaxZoom), await branding.HasLogoAsync(cancellationToken),
+            await company.GetProfileAsync(cancellationToken)));
     }
 
     private static async Task<Ok<List<PortalSite>>> SitesAsync(PortalScope scope, PortalView view, ICurrentUser current, CancellationToken cancellationToken) =>

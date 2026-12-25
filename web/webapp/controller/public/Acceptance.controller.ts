@@ -1,8 +1,11 @@
 import BaseController from "../BaseController";
+import type Event from "sap/ui/base/Event";
+import type Image from "sap/m/Image";
 import { api, problemMessage } from "../../util/api";
 import { acceptanceResults, type AcceptanceResult } from "../../util/acceptanceWizard";
 import { date } from "../../util/format";
 import type { RouteMatch } from "../../util/router";
+import { setCompanyContact, type CompanyContact } from "../../util/companyContact";
 import type SignaturePad from "../../control/SignaturePad";
 
 interface PublicView {
@@ -10,6 +13,13 @@ interface PublicView {
 	hasCompanyLogo: boolean;
 	result: AcceptanceResult;
 	photoFileIds: string[];
+	rooms: { areaSquareMeters: number | null }[];
+	bauakteNumber: string | null;
+	bauakteTitle: string;
+	expiresAt: string;
+	decidedAt?: string | null;
+	decidedByName?: string | null;
+	contact?: CompanyContact | null;
 	defects: { title: string; dueDate: string | null }[];
 	state: "recorded" | "awaitingCustomer" | "completed";
 	decision: "approved" | "rejected" | null;
@@ -25,7 +35,7 @@ export default class Acceptance extends BaseController {
 
 	onInit(): void {
 		this.local({ v: null, state: "loading", busy: false, name: "", comment: "", error: "", decision: null, photos: [], signatureUrl: "",
-			resultText: "", resultState: "None" }, "pub");
+			resultText: "", resultState: "None", totalArea: null, status: {} }, "pub");
 	}
 
 	private base(): string {
@@ -56,6 +66,11 @@ export default class Acceptance extends BaseController {
 		m.setProperty("/signatureUrl", `/api/v1/${this.base()}/signature`);
 		m.setProperty("/state", v.decision ? "done" : "open");
 		m.setProperty("/decision", v.decision);
+		const total = v.rooms.reduce((sum, r) => sum + (r.areaSquareMeters ?? 0), 0);
+		m.setProperty("/totalArea", total > 0 ? total : null);
+		m.setProperty("/status", v.decision === "approved" ? { text: "Freigegeben", state: "Success" } : v.decision ? { text: "Abgelehnt", state: "Error" }
+			: { text: `Freigabe offen bis ${date(v.expiresAt)}`, state: "Information" });
+		setCompanyContact(this.v(), v.contact, `Abnahmeprotokoll ${v.bauakteNumber ?? v.bauakteTitle}`);
 	}
 
 	onClearSignature(): void {
@@ -76,13 +91,24 @@ export default class Acceptance extends BaseController {
 			const signature = (this.v().byId("pubSignature") as unknown as SignaturePad).toPng();
 			const v = await api<PublicView>(`${this.base()}/decision`, { method: "POST", body: { approve, name, comment: comment || null, signaturePng: signature }, quiet: true });
 			this.apply(v);
-			m.setProperty("/state", "done");
-			m.setProperty("/decision", approve ? "approved" : "rejected");
 		} catch (error) {
 			m.setProperty("/error", problemMessage(error));
 		} finally {
 			m.setProperty("/busy", false);
 		}
+	}
+
+	/** Am Handy direkt zum Formular. */
+	onJump(): void {
+		this.v().byId("pubDecision")?.getDomRef()?.scrollIntoView({ behavior: "smooth", block: "start" });
+	}
+
+	onPhoto(event: Event): void {
+		window.open((event.getSource() as Image).getSrc(), "_blank", "noopener");
+	}
+
+	onPrint(): void {
+		window.print();
 	}
 
 	onApprove(): void {

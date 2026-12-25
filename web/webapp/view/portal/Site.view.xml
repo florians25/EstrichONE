@@ -37,48 +37,53 @@
 							<Label text="Nächster Termin"/>
 							<Text text="{= ${view>/next} || 'Kein Termin geplant' }" wrapping="true"/>
 						</VBox>
-						<HBox items="{view>/d/contacts}" wrap="Wrap" renderType="Bare" class="eoPortalHeaderContacts">
-							<VBox class="eoPortalHeaderFact eoPortalContact" renderType="Bare">
-								<Label text="{view>role}"/>
-								<Text text="{view>name}"/>
-								<HBox renderType="Bare" class="eoPortalContactActions">
-									<Button icon="sap-icon://call" type="Transparent" tooltip="{= 'Anrufen: ' + ${view>phone} }" visible="{= !!${view>phone} }" press=".onCall"/>
-									<Button icon="sap-icon://email" type="Transparent" tooltip="{= 'E-Mail: ' + ${view>email} }" visible="{= !!${view>email} }" press=".onMail"/>
-								</HBox>
-							</VBox>
-						</HBox>
 					</FlexBox>
 				</uxap:headerContent>
 				<uxap:sections>
 					<uxap:ObjectPageSection id="psOverview" title="Übersicht" titleUppercase="false">
 						<uxap:subSections><uxap:ObjectPageSubSection>
-							<VBox renderType="Bare" class="eoPortalOverview">
-								<MessageStrip text="{view>/d/info}" visible="{= !!${view>/d/info} }" type="Information" showIcon="true" customIcon="sap-icon://message-information"
-									class="sapUiSmallMarginBottom"/>
-								<Panel headerText="Hinweise und Zugang" backgroundDesign="Solid" visible="{= !!${view>/d/siteNotes} }" class="eoPortalCardPanel sapUiSmallMarginBottom">
+							<HBox renderType="Bare" class="eoPortalOverview eoPublicCols">
+								<VBox renderType="Bare" class="eoPublicStack">
+								<MessageStrip text="{view>/d/info}" visible="{= !!${view>/d/info} }" type="Information" showIcon="true" customIcon="sap-icon://message-information"/>
+								<Panel headerText="Hinweise und Zugang" backgroundDesign="Solid" visible="{= !!${view>/d/siteNotes} }" class="eoPortalCardPanel">
 									<Text text="{view>/d/siteNotes}" wrapping="true" renderWhitespace="true"/>
 								</Panel>
 								<Panel headerText="{= 'Neu seit Ihrem letzten Besuch (' + ${view>/news}.length + ')' }" backgroundDesign="Solid"
-									visible="{= ${view>/news}.length > 0 }" class="eoPortalCardPanel sapUiSmallMarginBottom">
+									visible="{= ${view>/news}.length > 0 }" class="eoPortalCardPanel">
 									<List items="{view>/news}" showSeparators="Inner" backgroundDesign="Transparent">
 										<StandardListItem wrapping="true" title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
 											info="Neu" infoState="Information"/>
 									</List>
 								</Panel>
-								<Panel headerText="Nächste Termine" backgroundDesign="Solid" visible="{= ${view>/upcoming}.length > 0 }" class="eoPortalCardPanel sapUiSmallMarginBottom">
+								<Panel headerText="Nächste Termine" backgroundDesign="Solid" visible="{= ${view>/upcoming}.length > 0 }" class="eoPortalCardPanel">
 									<List items="{view>/upcoming}" showSeparators="Inner" backgroundDesign="Transparent">
 										<StandardListItem wrapping="true" title="{view>title}" description="{view>when}" icon="sap-icon://appointment-2"/>
 									</List>
 								</Panel>
-								<Panel headerText="Lage" backgroundDesign="Solid" class="eoPortalCardPanel">
-									<eo:LeafletMap id="portalSiteMap" height="16rem" width="100%" zoom="15" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"/>
-									<Text text="Für diese Baustelle ist kein Standort hinterlegt." visible="{= ${view>/markers}.length === 0 }"/>
-									<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop" renderType="Bare">
-										<Text text="{view>/address}"/>
-										<Button text="Route in der Karten-App" icon="sap-icon://map-3" type="Transparent" press=".onRoute" visible="{= !!${view>/route} }"/>
-									</HBox>
-								</Panel>
-							</VBox>
+									<Panel headerText="Keine besonderen Hinweise" backgroundDesign="Solid" class="eoPortalCardPanel"
+										visible="{= !${view>/d/info} &amp;&amp; !${view>/d/siteNotes} &amp;&amp; ${view>/news}.length === 0 &amp;&amp; ${view>/upcoming}.length === 0 }">
+										<Text text="Das Büro hat für diese Baustelle noch keine Hinweise oder Termine eingetragen."/>
+									</Panel>
+								</VBox>
+								<VBox renderType="Bare" class="eoPublicAside">
+									<VBox renderType="Bare" class="eoPublicTile" visible="{= !!${view>/d/contacts} &amp;&amp; ${view>/d/contacts}.length > 0 }">
+										<Title text="Ansprechpartner" level="H2"/>
+										<VBox items="{view>/d/contacts}" renderType="Bare" class="eoPublicFacts eoPortalContacts">
+											<VBox renderType="Bare" class="eoPortalContact">
+												<Label text="{view>role}"/>
+												<Text text="{view>name}"/>
+												<Link text="{view>phone}" visible="{= !!${view>phone} }" press=".onCall"/>
+												<Link text="{view>email}" visible="{= !!${view>email} }" press=".onMail" wrapping="true"/>
+											</VBox>
+										</VBox>
+									</VBox>
+									<Panel headerText="Lage" backgroundDesign="Solid" class="eoPortalCardPanel">
+										<eo:LeafletMap id="portalSiteMap" height="16rem" width="100%" zoom="15" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"/>
+										<Text text="Für diese Baustelle ist kein Standort hinterlegt." visible="{= ${view>/markers}.length === 0 }"/>
+									</Panel>
+									<core:Fragment fragmentName="estrichone.fragment.CompanyContact" type="XML"/>
+								</VBox>
+							</HBox>
 						</uxap:ObjectPageSubSection></uxap:subSections>
 					</uxap:ObjectPageSection>
 					<uxap:ObjectPageSection id="psDocuments" title="{= 'Pläne und Dokumente' + (${view>/docNew} > 0 ? ' (' + ${view>/docNew} + ' neu)' : '') }" titleUppercase="false"

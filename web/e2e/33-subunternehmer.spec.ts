@@ -144,6 +144,8 @@ test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle,
   await page.getByRole('button', { name: 'Passwort speichern' }).click();
   await expect(page).toHaveURL(/\/portal$/);
   await expect(page.locator('[id$="portalGreeting"]')).toContainText('Paul Kachel');
+  // Kontakt des Betriebs steht auf jeder Seite des Portals.
+  await expect(page.locator('.eoCbContact')).toContainText('Ihr Kontakt');
   await expect(page.locator('.sapTntSideNavigation')).toHaveCount(0);
   const card = page.locator('.eoPortalSiteCard').filter({ hasText: 'EFH Portal Sonnenweg' });
   await expect(card).toBeVisible();

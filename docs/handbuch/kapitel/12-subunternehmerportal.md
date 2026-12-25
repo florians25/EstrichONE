@@ -134,20 +134,20 @@ sind alle bisherigen Anmeldungen beendet. Aus Sicherheitsgründen sagt die Seite
 
 Nach der Anmeldung begrüßt das Portal den Subunternehmer mit Namen und zeigt seine heute freigegebenen Baustellen als
 Karten: Bezeichnung, Adresse, Zeitraum der Freigabe und nächster Termin. Dezente Kennzeichen weisen auf Neues hin:
-**neue Datei** seit dem letzten Besuch, **neue Antwort** vom Büro und **Freigabe endet in … Tagen**. Darüber stehen
-Suche, die Filter **Mit Neuigkeiten** und **Termine in 7 Tagen**, die **Karte** aller Baustellen und **Alle Termine in den
-Kalender** (Kalenderdatei für Outlook, Google Kalender oder das Handy). Andere Seiten von EstrichONE gibt es für ihn nicht.
+**neue Datei** seit dem letzten Besuch, **neue Antwort** vom Büro und **Freigabe endet in … Tagen**. Oben
+zeigt das Portal, wie viele Baustellen, Termine, neue Dateien und neue Antworten es gibt, rechts den Kontakt zu Ihrem
+Betrieb. Dazu kommen Suche, die Filter **Mit Neuigkeiten** und **Termine in 7 Tagen**, die **Karte** aller Baustellen und
+**Alle Termine in den Kalender** (Kalenderdatei für Outlook, Google Kalender oder das Handy). Andere Seiten von EstrichONE gibt es für ihn nicht.
 
 ![Portal](bilder/portal-baustellen.png "Subunternehmerportal: Meine Baustellen")
 
 ### Eine Baustelle
 
-Der Kopf einer Baustelle zeigt Adresse, Zeitraum, nächsten Termin und die Ansprechpartner mit **Anrufen** und **E-Mail**,
-dazu **Hochladen**, **Route** (öffnet die Karten-App des Geräts) und **Kalender**. Darunter liegen die Reiter:
+Der Kopf einer Baustelle zeigt Adresse, Zeitraum und nächsten Termin, dazu **Hochladen**, **Route** (öffnet die Karten-App des Geräts) und **Kalender**. Darunter liegen die Reiter:
 
 | Reiter | Inhalt |
 |---|---|
-| **Übersicht** | Ihr Hinweis, Hinweise und Zugang, die nächsten Termine, Karte |
+| **Übersicht** | Ihr Hinweis, Hinweise und Zugang, die nächsten Termine, rechts Ansprechpartner mit Telefon und E-Mail, Lage und Kontakt zum Betrieb |
 | **Pläne und Dokumente** | gruppiert nach Ordner bzw. Art (Pläne zuerst), Suche, Filter **Pläne**, **Dokumente**, **Meine Uploads**, **Neu**; Neues ist markiert |
 | **Fotos** | Fotos der Bauakte und eigene Fotos; ein Klick öffnet die Galerie im Vollbild (Pfeile, am Handy wischen) |
 | **Termine** | Agenda nach Tagen mit Uhrzeit und Hinweis, **In den Kalender übernehmen** |

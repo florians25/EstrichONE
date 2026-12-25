@@ -343,9 +343,10 @@ internal static class InquiryPages
     public static string Status(CallRecord call, IReadOnlyList<InquiryEntry> entries, IReadOnlyList<string> files, string? error, string? draft, bool sent, InquiryPageFrame frame, string nonce)
     {
         var (step, headline, text) = StatusText(call.InquiryStatus);
-        var b = new StringBuilder("<div class=\"kopf\">");
+        var b = new StringBuilder("<div class=\"kopf\"><div class=\"kopfzeile\"><div>");
+        b.Append("<span class=\"stand s").Append(step).Append(call.InquiryStatus == InquiryStatus.Converted ? " gut" : string.Empty).Append("\">").Append(StatusName(call.InquiryStatus)).Append("</span>");
         b.Append("<p class=\"klein\">Anfrage ").Append(E(call.Number)).Append(" vom ").Append(TimeZoneInfo.ConvertTime(call.CalledAt, Berlin).ToString("dd.MM.yyyy", German)).Append("</p>");
-        b.Append("<h1>").Append(headline).Append("</h1>").Append(Paragraphs(text));
+        b.Append("<h1>").Append(headline).Append("</h1>").Append(Paragraphs(text)).Append("</div>").Append(frame.HasLogo ? Logo(frame) : string.Empty).Append("</div>");
         MaintenanceHint(b, frame);
         b.Append("<ol class=\"schritte\">");
         var names = new[] { "Eingegangen", "In Bearbeitung", call.InquiryStatus == InquiryStatus.Converted ? "Übernommen" : "Abgeschlossen" };
@@ -357,7 +358,7 @@ internal static class InquiryPages
         b.Append("</ol></div><div class=\"raster\"><section class=\"kachel\"><h2>Nachrichten</h2>");
         if (entries.Count == 0)
         {
-            b.Append("<p class=\"klein\">Noch keine Nachrichten.</p>");
+            b.Append("<p class=\"klein\">Noch keine Nachrichten. Fragen oder Ergänzungen können Sie uns hier direkt schreiben.</p>");
         }
 
         foreach (var entry in entries)
@@ -408,13 +409,13 @@ internal static class InquiryPages
         b.Append("</dl></section>");
         if (files.Count > 0)
         {
-            b.Append("<section class=\"kachel\"><h2>Ihre Dateien</h2><ul class=\"liste\">").AppendJoin(string.Empty, files.Select(f => $"<li>{E(f)}</li>")).Append("</ul></section>");
+            b.Append("<section class=\"kachel\"><h2>Ihre Dateien</h2><ul class=\"liste\">").AppendJoin(string.Empty, files.Select(f => $"<li><span class=\"art\" aria-hidden=\"true\">{(f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Foto")}</span><span>{E(f)}</span></li>")).Append("</ul></section>");
         }
     }
 
     private static void ContactCard(StringBuilder b, InquiryPageFrame frame)
     {
-        b.Append("<section class=\"kachel\">").Append(frame.HasLogo ? Logo(frame) : string.Empty).Append("<h2>Ihr Kontakt</h2><dl><div><dt>Betrieb</dt><dd>").Append(E(frame.Company));
+        b.Append("<section class=\"kachel\"><h2>Ihr Kontakt</h2><dl><div><dt>Betrieb</dt><dd>").Append(E(frame.Company));
         if (frame.Contact is { } c)
         {
             foreach (var line in new[] { c.Street, $"{c.PostalCode} {c.City}".Trim() }.Where(l => !string.IsNullOrWhiteSpace(l)))
@@ -454,12 +455,13 @@ internal static class InquiryPages
         var head = frame.Embedded ? string.Empty
             : $"<header class=\"leiste\"><strong>{E(frame.Company)}</strong>{(portal ? "<span>Kundenportal</span>" : string.Empty)}</header>";
         var logo = !portal && !frame.Embedded && frame.HasLogo ? Logo(frame) : string.Empty;
+        var foot = frame.Embedded ? string.Empty : "<footer class=\"ende klein\">" + (portal ? "Dieser Link ist persönlich. Bitte geben Sie ihn nicht weiter. " : string.Empty) + "Bereitgestellt mit EstrichONE.</footer>";
         var script = InquiryPageAssets.Script.Replace("__FORMULAR__", key is null ? "null" : $"'{key}'", StringComparison.Ordinal);
         return $"""
             <!doctype html>
             <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
             <title>{E(title)}</title><style nonce="{nonce}">:root{"{"}--haupt:{frame.Color};--schrift:{ink}{"}"}{InquiryPageAssets.Css}</style></head>
-            <body class="{(frame.Embedded ? "eingebettet" : "frei")}">{head}<main{(portal ? " class=\"portal\"" : string.Empty)}>{logo}{body}</main><script nonce="{nonce}">{script}</script></body></html>
+            <body class="{(frame.Embedded ? "eingebettet" : "frei")}">{head}<main{(portal ? " class=\"portal\"" : string.Empty)}>{logo}{body}</main>{foot}<script nonce="{nonce}">{script}</script></body></html>
             """;
     }
 

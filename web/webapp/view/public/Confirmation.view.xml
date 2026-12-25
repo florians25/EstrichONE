@@ -7,91 +7,107 @@
 				<Text text="Freigabe" class="eoCbBarArea"/>
 			</HBox>
 			<VBox renderType="Bare" class="eoPublicHead">
-				<VBox renderType="Bare" class="eoPublicHeadIn">
-					<Image src="/api/v1/company/logo" visible="{= !!${pub>/v/hasCompanyLogo} }" height="3rem" alt="{pub>/v/companyName}" decorative="false" class="eoPublicLogo"/>
-					<Title id="confTitle" text="Bitte um Bestätigung" level="H1" wrapping="true"/>
-					<Text text="{pub>/v/companyName} bittet Sie, das folgende Dokument zu prüfen und zu bestätigen." visible="{= ${pub>/state} === 'open' }"/>
-					<MessageStrip id="confDone" type="{= ${pub>/result/state} === 'confirmed' ? 'Success' : 'Warning' }" showIcon="true" visible="{= ${pub>/state} === 'done' }"
-						text="{pub>/doneText}" class="sapUiSmallMarginTop"/>
-				</VBox>
-			</VBox>
-			<VBox class="eoPublicCard eoPublicStack" renderType="Bare">
-
-			<!-- Ungültiger Link: nur eine allgemeine Meldung, keine Daten. -->
-			<VBox visible="{= ${pub>/state} === 'invalid' }" renderType="Bare">
-				<MessageStrip id="confInvalid" type="Error" showIcon="true" text="{pub>/error}"/>
-				<Text text="Aus Sicherheitsgründen zeigen wir zu ungültigen Links keine weiteren Angaben." class="eoMuted sapUiSmallMarginTop"/>
-			</VBox>
-
-			<VBox visible="{= ${pub>/state} === 'open' || ${pub>/state} === 'done' }" renderType="Bare" class="eoPublicStack">
-				<VBox class="eoConfirmDoc" renderType="Bare">
-					<HBox alignItems="Start" class="eoConfirmDocHead">
-						<core:Icon src="sap-icon://pdf-attachment" size="2rem" color="Critical" class="sapUiSmallMarginEnd" decorative="true"/>
-						<VBox>
-							<Text id="confDocName" text="{pub>/v/documentName}" class="eoPublicLead" wrapping="true"/>
-							<Text text="{= (${pub>/v/bauakteNumber} ? ${pub>/v/bauakteNumber} + ', ' : '') + ${pub>/v/bauakteTitle} }" wrapping="true"/>
-							<Text text="{path: 'pub>/v/documentSize', formatter: 'fmt.fileSize'}, gesendet von {= ${pub>/v/requestedByName} || ${pub>/v/companyName} }" class="eoMuted"/>
-						</VBox>
-					</HBox>
-					<FlexBox wrap="Wrap" class="sapUiSmallMarginTop eoEntryRow">
-						<Button id="confOpen" text="Dokument öffnen" icon="sap-icon://inspection" press=".onOpenDocument"/>
-						<Button id="confDownload" text="Herunterladen" icon="sap-icon://download" press=".onDownload"/>
-					</FlexBox>
-					<core:HTML id="confPreview" preferDOM="false" sanitizeContent="false" visible="{= !!${pub>/previewUrl} }"/>
-					<Text text="Prüfsumme (SHA-256): {pub>/v/documentSha256}" class="eoMuted eoConfirmHash sapUiTinyMarginTop" wrapping="true"/>
-				</VBox>
-				<Panel headerText="Nachricht" visible="{= !!${pub>/v/message} }">
-					<Text text="{pub>/v/message}" class="eoPre"/>
-				</Panel>
-				<Text text="Antwort bitte bis {path: 'pub>/v/expiresAt', formatter: 'fmt.dateTime'} Uhr. Der Link gilt nur für {pub>/v/recipientEmail} und nur einmal."
-					class="eoMuted eoPublicFoot" wrapping="true" visible="{= ${pub>/state} === 'open' }"/>
-			</VBox>
-
-			<VBox visible="{= ${pub>/state} === 'open' }" class="eoPublicDecision">
-				<Title text="Ihre Antwort" level="H3"/>
-				<SegmentedButton id="confMode" selectedKey="{pub>/mode}" width="100%" class="sapUiSmallMarginTop">
-					<items>
-						<SegmentedButtonItem key="confirm" text="Bestätigen" icon="sap-icon://accept"/>
-						<SegmentedButtonItem key="reject" text="Ablehnen oder Rückfrage" icon="sap-icon://decline"/>
-					</items>
-				</SegmentedButton>
-				<Label text="Ihr Name" labelFor="confName" required="true" class="sapUiSmallMarginTop"/>
-				<Input id="confName" value="{pub>/name}" valueLiveUpdate="true" maxLength="200" autocomplete="false" placeholder="Vor- und Nachname"/>
-
-				<VBox visible="{= ${pub>/mode} === 'confirm' }">
-					<VBox visible="{= !!${pub>/v/requireCode} }" class="sapUiSmallMarginTop">
-						<Label text="Bestätigungscode aus der E-Mail" labelFor="confCode" required="true"/>
-						<HBox alignItems="Center" class="eoEntryRow" wrap="Wrap">
-							<Input id="confCode" value="{pub>/code}" valueLiveUpdate="true" maxLength="6" width="9rem" type="Number" placeholder="6 Ziffern"/>
-							<Button id="confSendCode" text="{= ${pub>/codeSent} ? 'Neuen Code senden' : 'Code per E-Mail senden' }" icon="sap-icon://email" press=".onSendCode"/>
-						</HBox>
-						<Text text="{pub>/codeInfo}" visible="{= !!${pub>/codeInfo} }" class="eoMuted"/>
+				<HBox renderType="Bare" class="eoPublicHeadIn">
+					<VBox renderType="Bare" class="eoPublicHeadText">
+						<ObjectStatus text="{pub>/status/text}" state="{pub>/status/state}" inverted="true" visible="{= !!${pub>/v} }"/>
+						<Title id="confTitle" text="Bitte um Bestätigung" level="H1" wrapping="true"/>
+						<Text text="{= (${pub>/v/bauakteNumber} ? ${pub>/v/bauakteNumber} + ', ' : '') + ${pub>/v/bauakteTitle} }" visible="{= !!${pub>/v} }"/>
+						<Button text="Zur Antwort" type="Emphasized" icon="sap-icon://arrow-bottom" iconFirst="false" class="eoCbJump" press=".onJump" visible="{= ${pub>/state} === 'open' }"/>
 					</VBox>
-					<Label text="Kommentar (optional)" labelFor="confComment" class="sapUiSmallMarginTop"/>
-					<TextArea id="confComment" value="{pub>/comment}" valueLiveUpdate="true" rows="2" width="100%" maxLength="2000"/>
-					<CheckBox id="confAccepted" selected="{pub>/accepted}" wrapping="true" class="sapUiSmallMarginTop"
-						text="Ich habe das Dokument gelesen und bestätige es."/>
-				</VBox>
-				<VBox visible="{= ${pub>/mode} === 'reject' }">
-					<Label text="Grund oder Rückfrage" labelFor="confReason" required="true" class="sapUiSmallMarginTop"/>
-					<TextArea id="confReason" value="{pub>/reason}" valueLiveUpdate="true" rows="4" width="100%" maxLength="2000"
-						placeholder="z. B. Die Fläche im Bad stimmt nicht, bitte prüfen."/>
-				</VBox>
-
-				<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginTop"
-					text="Ihre Antwort ist eine einfache elektronische Signatur (eIDAS). Gespeichert werden Zeitpunkt, Ihr Name, Ihre E-Mail-Adresse, IP-Adresse und Browserkennung als Nachweis. Eine Antwort auf die E-Mail selbst wird nicht ausgewertet."/>
-				<MessageStrip id="confError" type="Error" showIcon="true" visible="{= !!${pub>/error} }" text="{pub>/error}" class="sapUiSmallMarginTop"/>
-				<HBox class="sapUiSmallMarginTop eoEntryRow">
-					<Button id="confSubmitConfirm" text="Verbindlich bestätigen" type="Accept" icon="sap-icon://accept" class="eoCbMain" press=".onConfirm"
-						visible="{= ${pub>/mode} === 'confirm' }"
-						enabled="{= !!${pub>/name}.trim() &amp;&amp; ${pub>/accepted} &amp;&amp; (!${pub>/v/requireCode} || ${pub>/code}.length === 6) }"/>
-					<Button id="confSubmitReject" text="Ablehnung senden" type="Reject" icon="sap-icon://decline" class="eoCbMain" press=".onReject"
-						visible="{= ${pub>/mode} === 'reject' }" enabled="{= !!${pub>/name}.trim() &amp;&amp; !!${pub>/reason}.trim() }"/>
+					<Image src="/api/v1/company/logo" visible="{= !!${pub>/v/hasCompanyLogo} }" alt="{pub>/v/companyName}" decorative="false" class="eoPublicLogo"/>
 				</HBox>
 			</VBox>
 
-			<Text text="Bereitgestellt mit EstrichONE. Über diesen Link ist nur dieses eine Dokument sichtbar." class="eoMuted eoPublicFoot"/>
+			<!-- Ungültiger Link: nur eine allgemeine Meldung, keine Daten. -->
+			<VBox visible="{= ${pub>/state} === 'invalid' }" renderType="Bare" class="eoPublicBody">
+				<VBox renderType="Bare" class="eoPublicTile eoCbNotice">
+					<Title text="Dieser Link ist nicht gültig" level="H2"/>
+					<MessageStrip id="confInvalid" type="Error" showIcon="true" text="{pub>/error}"/>
+					<Text text="Aus Sicherheitsgründen zeigen wir zu ungültigen Links keine weiteren Angaben." class="eoMuted sapUiSmallMarginTop"/>
+				</VBox>
 			</VBox>
+
+			<HBox renderType="Bare" class="eoPublicBody eoPublicCols" visible="{= ${pub>/state} === 'open' || ${pub>/state} === 'done' }">
+				<VBox renderType="Bare" class="eoPublicStack">
+					<VBox class="eoPublicTile" renderType="Bare" visible="{= !!${pub>/v/message} }">
+						<Title text="{= 'Nachricht von ' + (${pub>/v/requestedByName} || ${pub>/v/companyName}) }" level="H2" wrapping="true"/>
+						<Text text="{pub>/v/message}" class="eoPre"/>
+					</VBox>
+					<VBox class="eoConfirmDoc" renderType="Bare">
+						<HBox renderType="Bare" class="eoConfirmDocHead">
+							<core:Icon src="sap-icon://pdf-attachment" class="eoConfirmDocIcon" decorative="true"/>
+							<VBox renderType="Bare" class="eoConfirmDocText">
+								<Text id="confDocName" text="{pub>/v/documentName}" class="eoPublicLead" wrapping="true"/>
+								<Text text="PDF, {path: 'pub>/v/documentSize', formatter: 'fmt.fileSize'}, gesendet von {= ${pub>/v/requestedByName} || ${pub>/v/companyName} }" class="eoMuted"/>
+							</VBox>
+							<HBox renderType="Bare" class="eoConfirmDocActions">
+								<Button id="confOpen" text="Dokument öffnen" icon="sap-icon://inspection" press=".onOpenDocument"/>
+								<Button id="confDownload" text="Herunterladen" icon="sap-icon://download" press=".onDownload"/>
+							</HBox>
+						</HBox>
+						<core:HTML id="confPreview" preferDOM="false" sanitizeContent="false" visible="{= !!${pub>/previewUrl} }"/>
+						<Text text="Prüfsumme (SHA-256): {pub>/v/documentSha256}" class="eoMuted eoConfirmHash" wrapping="true"/>
+					</VBox>
+				</VBox>
+
+				<VBox renderType="Bare" class="eoPublicAside">
+					<VBox id="confDecision" visible="{= ${pub>/state} === 'open' }" class="eoPublicDecision" renderType="Bare">
+						<Title text="Ihre Antwort" level="H2"/>
+						<Text text="Der Link gilt bis {path: 'pub>/v/expiresAt', formatter: 'fmt.dateTime'} Uhr, nur für {pub>/v/recipientEmail} und nur einmal." class="eoMuted" wrapping="true"/>
+						<SegmentedButton id="confMode" selectedKey="{pub>/mode}" width="100%" class="sapUiSmallMarginTop">
+							<items>
+								<SegmentedButtonItem key="confirm" text="Bestätigen" icon="sap-icon://accept"/>
+								<SegmentedButtonItem key="reject" text="Ablehnen oder Rückfrage" icon="sap-icon://decline"/>
+							</items>
+						</SegmentedButton>
+						<Label text="Ihr Name" labelFor="confName" required="true" class="sapUiSmallMarginTop"/>
+						<Input id="confName" value="{pub>/name}" valueLiveUpdate="true" maxLength="200" autocomplete="false" placeholder="Vor- und Nachname"/>
+
+						<VBox visible="{= ${pub>/mode} === 'confirm' }">
+							<VBox visible="{= !!${pub>/v/requireCode} }" class="sapUiSmallMarginTop">
+								<Label text="Bestätigungscode aus der E-Mail" labelFor="confCode" required="true"/>
+								<HBox alignItems="Center" class="eoEntryRow" wrap="Wrap">
+									<Input id="confCode" value="{pub>/code}" valueLiveUpdate="true" maxLength="6" width="7rem" type="Number" placeholder="6 Ziffern"/>
+									<Button id="confSendCode" text="{= ${pub>/codeSent} ? 'Neuen Code senden' : 'Code per E-Mail senden' }" icon="sap-icon://email" press=".onSendCode"/>
+								</HBox>
+								<Text text="{pub>/codeInfo}" visible="{= !!${pub>/codeInfo} }" class="eoMuted"/>
+							</VBox>
+							<Label text="Kommentar (optional)" labelFor="confComment" class="sapUiSmallMarginTop"/>
+							<TextArea id="confComment" value="{pub>/comment}" valueLiveUpdate="true" rows="2" width="100%" maxLength="2000"/>
+							<CheckBox id="confAccepted" selected="{pub>/accepted}" wrapping="true" class="sapUiSmallMarginTop"
+								text="Ich habe das Dokument gelesen und bestätige es."/>
+						</VBox>
+						<VBox visible="{= ${pub>/mode} === 'reject' }">
+							<Label text="Grund oder Rückfrage" labelFor="confReason" required="true" class="sapUiSmallMarginTop"/>
+							<TextArea id="confReason" value="{pub>/reason}" valueLiveUpdate="true" rows="4" width="100%" maxLength="2000"
+								placeholder="z. B. Die Fläche im Bad stimmt nicht, bitte prüfen."/>
+						</VBox>
+
+						<MessageStrip type="Information" showIcon="true" class="sapUiSmallMarginTop"
+							text="Ihre Antwort ist eine einfache elektronische Signatur (eIDAS). Gespeichert werden Zeitpunkt, Ihr Name, Ihre E-Mail-Adresse, IP-Adresse und Browserkennung als Nachweis. Eine Antwort auf die E-Mail selbst wird nicht ausgewertet."/>
+						<MessageStrip id="confError" type="Error" showIcon="true" visible="{= !!${pub>/error} }" text="{pub>/error}" class="sapUiSmallMarginTop"/>
+						<VBox class="eoPublicActions" renderType="Bare">
+							<Button id="confSubmitConfirm" text="Verbindlich bestätigen" type="Accept" icon="sap-icon://accept" class="eoCbMain" press=".onConfirm"
+								visible="{= ${pub>/mode} === 'confirm' }"
+								enabled="{= !!${pub>/name}.trim() &amp;&amp; ${pub>/accepted} &amp;&amp; (!${pub>/v/requireCode} || ${pub>/code}.length === 6) }"/>
+							<Button id="confSubmitReject" text="Ablehnung senden" type="Reject" icon="sap-icon://decline" class="eoCbMain" press=".onReject"
+								visible="{= ${pub>/mode} === 'reject' }" enabled="{= !!${pub>/name}.trim() &amp;&amp; !!${pub>/reason}.trim() }"/>
+						</VBox>
+					</VBox>
+					<VBox id="confDone" visible="{= ${pub>/state} === 'done' }" class="eoPublicTile eoCbReceipt" renderType="Bare">
+						<core:Icon src="{= ${pub>/result/state} === 'confirmed' ? 'sap-icon://accept' : 'sap-icon://message-information' }" decorative="true" class="eoCbReceiptIcon"/>
+						<Title text="{= ${pub>/result/state} === 'confirmed' ? 'Vielen Dank. Sie haben das Dokument bestätigt.' : 'Ihre Antwort ist übermittelt.' }" level="H2" wrapping="true"/>
+						<Text text="{pub>/doneText}"/>
+						<VBox renderType="Bare" class="eoPublicFacts">
+							<VBox renderType="Bare"><Label text="Name"/><Text text="{pub>/result/name}"/></VBox>
+							<VBox renderType="Bare"><Label text="Zeitpunkt"/><Text text="{path: 'pub>/result/decidedAt', formatter: 'fmt.dateTime'} Uhr"/></VBox>
+						</VBox>
+						<Button text="Seite drucken" icon="sap-icon://print" press=".onPrint" class="sapUiSmallMarginTop eoNoPrint"/>
+					</VBox>
+					<core:Fragment fragmentName="estrichone.fragment.CompanyContact" type="XML"/>
+				</VBox>
+			</HBox>
+			<Text text="Über diesen Link ist nur dieses eine Dokument sichtbar. Bereitgestellt mit EstrichONE." class="eoMuted eoPublicFoot"/>
 		</VBox>
 	</ScrollContainer>
 </mvc:View>

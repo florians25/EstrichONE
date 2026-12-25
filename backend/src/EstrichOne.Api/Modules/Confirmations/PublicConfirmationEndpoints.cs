@@ -10,11 +10,12 @@ namespace EstrichOne.Api.Modules.Confirmations;
 
 /// <summary>Was der Empfänger über den Link sieht: nur dieses eine Dokument und die Angaben zur Anfrage.</summary>
 /// <param name="RecipientEmail">Adresse der Anfrage, teilweise unkenntlich (z. B. k***@example.org).</param>
+/// <param name="Contact">Anschrift, Telefon und E-Mail des Betriebs für Rückfragen.</param>
 /// <param name="CodeActive">Ein Code wurde gesendet und ist noch gültig.</param>
 public sealed record PublicConfirmationView(
     string CompanyName, bool HasCompanyLogo, string? BauakteNumber, string BauakteTitle, string DocumentName, long DocumentSize, string DocumentSha256,
     string? RecipientName, string RecipientEmail, string? Message, string? RequestedByName, DateTimeOffset RequestedAt, DateTimeOffset ExpiresAt,
-    bool RequireCode, bool CodeActive);
+    bool RequireCode, bool CodeActive, CompanyInfo? Contact = null);
 
 /// <param name="Confirm">true = bestätigen, false = ablehnen bzw. Rückfrage (dann ist <paramref name="Comment"/> Pflicht).</param>
 /// <param name="Accepted">Kästchen „Ich habe das Dokument gelesen und bestätige es“ (Pflicht beim Bestätigen).</param>
@@ -98,7 +99,8 @@ internal static class PublicConfirmationEndpoints
             var now = clock.GetUtcNow();
             return TypedResults.Ok(new PublicConfirmationView(await companies.GetDisplayNameAsync(cancellationToken), await branding.HasLogoAsync(cancellationToken),
                 info?.Number, info?.Title ?? "Bauvorhaben", r.DocumentName, r.DocumentSize, r.DocumentSha256, r.RecipientName, Mask(r.RecipientEmail), r.Message,
-                sender, r.RequestedAt, r.ExpiresAt, r.RequireCode, r.CodeHash is not null && r.CodeExpiresAt > now));
+                sender, r.RequestedAt, r.ExpiresAt, r.RequireCode, r.CodeHash is not null && r.CodeExpiresAt > now,
+                await companies.GetProfileAsync(cancellationToken)));
         }
         catch (ConfirmationException exception)
         {

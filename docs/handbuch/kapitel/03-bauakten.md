@@ -659,7 +659,9 @@ unterschrieben.
 
 Ist der Auftraggeber nicht vor Ort, setzen Sie das Häkchen **Auftraggeber nicht vor Ort: Freigabe per Link an den
 Kunden**. Der Kunde erhält einen Link (auf Wunsch per E-Mail) und bestätigt die Abnahme auf einer eigenen Seite, ohne
-Konto in EstrichONE. Wie lange der Link gilt, stellt die Administration ein.
+Konto in EstrichONE. Wie lange der Link gilt, stellt die Administration ein. Links steht das Protokoll mit Gesamtfläche,
+Mängeln und Fotos, rechts die Antwort und der Kontakt zu Ihrem Betrieb. Nach der Antwort zeigt die Seite Name und
+Zeitpunkt und lässt sich drucken.
 
 ![Freigabe durch den Kunden](bilder/freigabe-abnahme.png "Freigabeseite des Kunden am Rechner, am Handy ebenso nutzbar")
 
