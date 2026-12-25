@@ -36,7 +36,7 @@ public sealed class ProxyManager(
         {
             var db = scope.ServiceProvider.GetRequiredService<HostingDbContext>();
             routes = (await db.Tenants.AsNoTracking().Where(t => t.State != TenantState.Deleted).ToListAsync(cancellationToken))
-                .Select(t => new ProxyRoute(t.Slug, t.Domain, ProxyConfigBuilder.ShowsMaintenance(t.State)))
+                .Select(t => new ProxyRoute(t.Slug, t.Domain, ProxyConfigBuilder.ShowsMaintenance(t.State), InstanceFiles.PortalDomain(t.Slug, Settings)))
                 .ToList();
         }
 

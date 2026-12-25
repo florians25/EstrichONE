@@ -24860,6 +24860,75 @@
         ]
       }
     },
+    "/api/v1/system/notices/admin/portal": {
+      "put": {
+        "tags": [
+          "Systemhinweise"
+        ],
+        "summary": "Kundenportal für einen Zeitraum sperren (Beginn ≤ jetzt: sofort); Büro und Apps arbeiten weiter",
+        "operationId": "SetPortalClosure",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalClosure"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalClosure"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Systemhinweise"
+        ],
+        "summary": "Sperre des Kundenportals aufheben bzw. Planung verwerfen",
+        "operationId": "EndPortalClosure",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "tags": [
@@ -42249,6 +42318,12 @@
           "serverTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "portalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -68283,6 +68358,59 @@
           }
         }
       },
+      "PortalClosure": {
+        "required": [
+          "message",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isMaintenance": {
+            "type": "boolean",
+            "default": true
+          },
+          "forms": {
+            "type": "boolean",
+            "default": true
+          },
+          "inquiries": {
+            "type": "boolean",
+            "default": true
+          },
+          "approvals": {
+            "type": "boolean",
+            "default": true
+          },
+          "subcontractors": {
+            "type": "boolean",
+            "default": false
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PortalContact": {
         "required": [
           "role",
@@ -78533,6 +78661,16 @@
               },
               {
                 "$ref": "#/components/schemas/MaintenanceWindow"
+              }
+            ]
+          },
+          "portal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortalClosure"
               }
             ]
           }

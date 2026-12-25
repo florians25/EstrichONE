@@ -21,6 +21,20 @@ public static class PublicAddress
         return $"{configured?.Scheme ?? request.Scheme}://{request.Host}";
     }
 
+    /// <summary>Adresse der Kundenseiten: eigene Domain, sonst die Hauptadresse. Schema und Port wie die Hauptadresse.</summary>
+    public static string ResolvePortal(EstrichOneOptions options, HttpRequest request) =>
+        Portal(options) ?? Resolve(options, request);
+
+    /// <summary>Eigene Adresse des Kundenportals; <c>null</c>, wenn keine eingerichtet ist.</summary>
+    public static string? Portal(EstrichOneOptions options)
+    {
+        var domain = options.PortalDomain?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(domain) || Uri.CheckHostName(domain) != UriHostNameType.Dns)
+            return null;
+        var main = options.PublicUrl;
+        return $"{main?.Scheme ?? Uri.UriSchemeHttps}://{domain}{(main is null or { IsDefaultPort: true } ? string.Empty : $":{main.Port}")}";
+    }
+
     public static bool IsLoopback(string host) =>
         string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
         || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)

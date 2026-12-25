@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.notices}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Ankündigungen (Banner im Web, Hinweis in den Apps, optional per E-Mail) und Wartungsmodus dieser Instanz"/></f:expandedContent>
+				<f:expandedContent><Text text="Ankündigungen (Banner im Web, Hinweis in den Apps, optional per E-Mail), Wartungsmodus und Sperre des Kundenportals"/></f:expandedContent>
 				<f:actions>
 					<Button text="Neue Ankündigung" icon="sap-icon://add" type="Emphasized" press=".onNew"/>
 					<Button icon="sap-icon://refresh" tooltip="Neu laden" press=".onRefresh"/>
@@ -77,6 +77,20 @@
 							<Button text="Jetzt starten …" icon="sap-icon://media-play" type="Reject" press=".onStartMaintenance" visible="{= !${view>/maintenance/running} }"/>
 							<Button text="{= ${view>/maintenance/running} ? 'Wartung beenden' : 'Planung verwerfen' }" icon="sap-icon://stop" press=".onEndMaintenance"
 								visible="{= ${view>/maintenance/has} }"/>
+						</HBox>
+					</VBox>
+				</Panel>
+				<Panel id="portalPanel" backgroundDesign="Solid" class="sapUiSmallMarginTop">
+					<headerToolbar><OverflowToolbar style="Clear"><core:Icon src="sap-icon://customer-view"/><Title text="Kundenportal" level="H2"/><Text text="(nur Kunden, Büro und Apps arbeiten weiter)" class="eoMuted"/></OverflowToolbar></headerToolbar>
+					<VBox class="sapUiSmallMarginBeginEnd sapUiSmallMarginBottom">
+						<ObjectStatus id="portalState" text="{view>/portal/text}" state="{view>/portal/state}" icon="sap-icon://{= ${view>/portal/running} ? 'locked' : 'unlocked' }" class="sapUiTinyMarginBottom"/>
+						<Text text="{view>/portal/detail}" visible="{= !!${view>/portal/detail} }" class="eoMuted"/>
+						<Text text="{view>/portal/address}" class="eoMuted"/>
+						<HBox wrap="Wrap" class="eoSystemItem sapUiSmallMarginTop">
+							<Button id="portalPlan" text="{= ${view>/portal/has} ? 'Sperre ändern …' : 'Sperre planen …' }" icon="sap-icon://appointment-2" press=".onPlanPortal"/>
+							<Button id="portalClose" text="Jetzt sperren …" icon="sap-icon://locked" type="Reject" press=".onClosePortal" visible="{= !${view>/portal/running} }"/>
+							<Button id="portalOpen" text="{= ${view>/portal/running} ? 'Sperre aufheben' : 'Planung verwerfen' }" icon="sap-icon://unlocked" press=".onOpenPortal"
+								visible="{= !!${view>/portal/has} }"/>
 						</HBox>
 					</VBox>
 				</Panel>

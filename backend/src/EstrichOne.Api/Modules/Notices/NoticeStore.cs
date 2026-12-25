@@ -134,6 +134,13 @@ public sealed class NoticeStore(IOptions<NoticeSettings> options, TimeProvider c
         return Running(Current.Maintenance) ? Current.Maintenance : Running(Instance.Maintenance) ? Instance.Maintenance : null;
     }
 
+    /// <summary>Läuft gerade eine Sperre des Kundenportals?</summary>
+    public PortalClosure? ActivePortalClosure()
+    {
+        var now = clock.GetUtcNow();
+        return Instance.Portal is { } p && p.StartsAt <= now && (p.EndsAt is null || p.EndsAt > now) ? p : null;
+    }
+
     private SystemNoticesDocument Load()
     {
         var empty = new SystemNoticesDocument([], null);

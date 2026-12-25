@@ -67,6 +67,10 @@ public sealed class TenantService(
         {
             errors["domain"] = domainError;
         }
+        else if (domain != existing?.Domain && domain.EndsWith(InstanceFiles.PortalSuffix + Validation.NormalizeDomain(Settings.BaseDomain), StringComparison.Ordinal))
+        {
+            errors["domain"] = "Domains mit der Endung „-kd“ sind für die Kundenportale reserviert.";
+        }
         else if (domain == Validation.NormalizeDomain(Settings.ConsoleDomain))
         {
             errors["domain"] = "Diese Domain gehört zur Hosting-Konsole.";

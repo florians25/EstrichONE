@@ -219,6 +219,16 @@ if [ -n "${ESTRICHONE_TRUSTED_PROXIES+x}" ]; then
     set_env ESTRICHONE_TRUSTED_PROXIES "\"$proxies\""
   fi
 fi
+# Eigene Domain des Kundenportals (Webformular, Kundenportal, Freigabelinks): -e ESTRICHONE_PORTAL_DOMAIN=firma-kd.estrichone.de; „aus“ schaltet ab.
+if [ -n "${ESTRICHONE_PORTAL_DOMAIN:-}" ]; then
+  case "$ESTRICHONE_PORTAL_DOMAIN" in
+    aus|off) sed -i '/^ESTRICHONE_PORTAL_DOMAIN=/d' "$DIR/.env" ;;
+    *) echo "$ESTRICHONE_PORTAL_DOMAIN" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' || fail "Ungültige Domain des Kundenportals: $ESTRICHONE_PORTAL_DOMAIN"
+       grep -q "^ESTRICHONE_DOMAIN=$ESTRICHONE_PORTAL_DOMAIN\$" "$DIR/.env" && fail "Das Kundenportal braucht eine andere Domain als EstrichONE."
+       set_env ESTRICHONE_PORTAL_DOMAIN "$ESTRICHONE_PORTAL_DOMAIN" ;;
+  esac
+  unset ESTRICHONE_PORTAL_DOMAIN
+fi
 # Die .env enthält Datenbank- und Sicherungspasswort: nur root (auch bei älteren Installationen nachziehen).
 chmod 600 "$DIR/.env"
 
@@ -297,6 +307,7 @@ if [ "$ESTRICHONE_MODE" = "proxy" ]; then
   echo
   echo "Im Nginx Proxy Manager einen Proxy Host anlegen:"
   echo "  Domain: $ESTRICHONE_DOMAIN   →   Scheme http, Host <server-ip>, Port $ESTRICHONE_HTTP_PORT"
+  [ -z "${ESTRICHONE_PORTAL_DOMAIN:-}" ] || echo "  Zweiter Proxy Host für das Kundenportal: $ESTRICHONE_PORTAL_DOMAIN   →   dasselbe Ziel, derselbe Port"
   echo "  SSL: Let's-Encrypt-Zertifikat, Force SSL, HTTP/2 und HSTS einschalten (die Anmeldung im Web braucht HTTPS)"
   echo "  Details: Block Common Exploits und Websockets Support einschalten"
   echo "  Advanced (große Videos, Chat-Echtzeit):"

@@ -8,7 +8,8 @@ using EstrichOne.Hosting.Instances;
 namespace EstrichOne.Hosting.Proxy;
 
 /// <summary>Ein Eintrag im gemeinsamen Reverse Proxy.</summary>
-public sealed record ProxyRoute(string Slug, string Domain, bool Maintenance);
+/// <param name="PortalDomain">Zweite Domain für das Kundenportal; gleiches Ziel, der Caddy der Instanz trennt nach Namen.</param>
+public sealed record ProxyRoute(string Slug, string Domain, bool Maintenance, string? PortalDomain = null);
 
 /// <summary>
 /// Erzeugt das Caddyfile des gemeinsamen Reverse Proxys: je Mandant ein Site-Block mit der Domain, Weiterleitung an den
@@ -83,7 +84,9 @@ public static class ProxyConfigBuilder
             }
 
             builder.AppendLine(CultureInfo.InvariantCulture, $"# Mandant {route.Slug}{(route.Maintenance ? " – Wartungsseite" : string.Empty)}");
-            builder.AppendLine(CultureInfo.InvariantCulture, $"{scheme}{route.Domain} {{");
+            var portal = route.PortalDomain is { } second && second != route.Domain && second != console && Validation.CheckDomain(second) is null
+                ? $", {scheme}{second}" : string.Empty;
+            builder.AppendLine(CultureInfo.InvariantCulture, $"{scheme}{route.Domain}{portal} {{");
             builder.AppendLine("\timport gemeinsam");
             if (route.Maintenance)
             {

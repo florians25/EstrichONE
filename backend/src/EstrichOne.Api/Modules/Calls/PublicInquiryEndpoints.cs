@@ -33,6 +33,7 @@ internal static class PublicInquiryEndpoints
         });
         open.MapGet("/forms/{key}", FormAsync).RequireRateLimiting(ViewPolicy);
         open.MapPost("/forms/{key}", SubmitAsync).RequireRateLimiting(SendPolicy).DisableAntiforgery();
+        open.MapGet("/start", StartAsync).RequireRateLimiting(ViewPolicy);
         open.MapGet("/status/{token}", StatusAsync).RequireRateLimiting(ViewPolicy);
         open.MapPost("/status/{token}", MessageAsync).RequireRateLimiting(SendPolicy).DisableAntiforgery();
     }
@@ -73,14 +74,20 @@ internal static class PublicInquiryEndpoints
         return new InquiryPageFrame(await companies.GetDisplayNameAsync(cancellationToken),
             await http.RequestServices.GetRequiredService<IPdfBranding>().HasLogoAsync(cancellationToken), color ?? InquiryForm.DefaultColor, http.Request.Query["einbetten"] == "1",
             await companies.GetProfileAsync(cancellationToken),
-            http.RequestServices.GetRequiredService<IMaintenanceOutlook>().StartsWithin(TimeSpan.FromHours(1)));
+            http.RequestServices.GetRequiredService<IMaintenanceOutlook>().StartsWithin(TimeSpan.FromHours(1), http.Request.Path));
     }
 
-    private static IResult Html(HttpContext http, Func<string, string> render, IReadOnlyList<string>? framing, int status = StatusCodes.Status200OK)
+    /// <summary>Als Daten für den Container „portal“, sonst als fertige Seite.</summary>
+    private static IResult Send(HttpContext http, InquiryPage page, int status = StatusCodes.Status200OK)
     {
+        if (http.Request.Headers.Accept.Contains(InquiryPage.MediaType))
+        {
+            return Results.Json(page, InquiryPage.Json, InquiryPage.MediaType, status);
+        }
+
         var nonce = InquiryPages.Nonce();
-        http.Items[SecurityHeadersMiddleware.PagePolicyKey] = InquiryPages.Policy(nonce, framing);
-        return Results.Content(render(nonce), "text/html; charset=utf-8", null, status);
+        http.Items[SecurityHeadersMiddleware.PagePolicyKey] = InquiryPages.Policy(nonce, page.Framing);
+        return Results.Content(page.Render(nonce), "text/html; charset=utf-8", null, status);
     }
 
     private static async Task<bool> ModuleOffAsync(HttpContext http, CancellationToken cancellationToken) =>
@@ -89,8 +96,8 @@ internal static class PublicInquiryEndpoints
     private static async Task<IResult> UnavailableAsync(HttpContext http, IReadOnlyList<string>? framing, CancellationToken cancellationToken)
     {
         var frame = await FrameAsync(http, null, cancellationToken);
-        return Html(http, nonce => InquiryPages.Notice("Formular nicht verfügbar", "Dieses Formular ist zurzeit nicht erreichbar. Bitte nehmen Sie direkt Kontakt mit uns auf.",
-            frame, nonce), framing ?? [], StatusCodes.Status404NotFound);
+        return Send(http, new InquiryPage(frame, framing ?? [], Notice: new InquiryNoticeView("Formular nicht verfügbar",
+            "Dieses Formular ist zurzeit nicht erreichbar. Bitte nehmen Sie direkt Kontakt mit uns auf.")), StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> FormAsync(string key, HttpContext http, InquiryService service, IDataProtectionProvider protection, TimeProvider clock,
@@ -103,9 +110,9 @@ internal static class PublicInquiryEndpoints
             return await UnavailableAsync(http, form?.Sites, cancellationToken);
         }
 
-        var view = new InquiryFormView(form, preview ? string.Empty : NewTicket(protection, form, clock.GetUtcNow()), Empty, Empty, null, preview);
+        var view = new InquiryFormView(InquiryFormText.Of(form), preview ? string.Empty : NewTicket(protection, form, clock.GetUtcNow()), Empty, Empty, null, preview);
         var frame = await FrameAsync(http, form.Color, cancellationToken);
-        return Html(http, nonce => InquiryPages.Form(view, frame, nonce), form.Sites);
+        return Send(http, new InquiryPage(frame, form.Sites, Form: view));
     }
 
     private static async Task<IResult> SubmitAsync(string key, HttpContext http, InquiryService service, IDataProtectionProvider protection, TimeProvider clock,
@@ -118,12 +125,15 @@ internal static class PublicInquiryEndpoints
         }
 
         var frame = await FrameAsync(http, form.Color, cancellationToken);
+        var text = InquiryFormText.Of(form);
         var now = clock.GetUtcNow();
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        IResult Again(string? message, Guid? id = null, int status = StatusCodes.Status422UnprocessableEntity) => Html(http, nonce => InquiryPages.Form(
-            new InquiryFormView(form, NewTicket(protection, form, now.Subtract(MinFillTime), id), values, errors, message, false), frame, nonce), form.Sites, status);
+        IResult Again(string? message, Guid? id = null, int status = StatusCodes.Status422UnprocessableEntity) => Send(http, new InquiryPage(
+            frame, form.Sites, Form: new InquiryFormView(text, NewTicket(protection, form, now.Subtract(MinFillTime), id), values, errors, message, false)), status);
+        IResult Thanks(string? number, bool mailQueued = false, string? statusUrl = null) =>
+            Send(http, new InquiryPage(frame, form.Sites, Thanks: new InquiryThanksView(text, number, mailQueued, statusUrl)));
 
         var (posted, files, problem) = await ReadAsync(http, cancellationToken);
         if (posted is null)
@@ -134,7 +144,7 @@ internal static class PublicInquiryEndpoints
         // Automatische Einträge: freundlich danken, nichts speichern.
         if (!string.IsNullOrEmpty(posted["_webseite"]))
         {
-            return Html(http, nonce => InquiryPages.Thanks(form, null, null, frame, nonce), form.Sites);
+            return Thanks(null);
         }
 
         foreach (var field in form.Fields)
@@ -207,21 +217,27 @@ internal static class PublicInquiryEndpoints
         {
             case { Number: { } number }:
                 // Dieselbe Anfrage liegt schon vor: bestätigen, aber weder doppelt anlegen noch den Link zum Kundenportal zeigen.
-                return Html(http, nonce => InquiryPages.Thanks(form, new InquiryReceipt(number, null, false), null, frame, nonce), form.Sites);
+                return Thanks(number);
             case { TooMany: true }:
                 return Again("Von Ihnen liegen heute bereits mehrere Anfragen vor. Bitte rufen Sie uns an, wenn Sie etwas ergänzen möchten.", id, StatusCodes.Status429TooManyRequests);
         }
 
         var baseUrl = service.BaseUrl(http.Request);
-        var receipt = await service.SubmitAsync(form, new InquirySubmission(id, values.Where(v => v.Key[0] != '_').ToDictionary(), files), baseUrl, cancellationToken);
-        return Html(http, nonce => InquiryPages.Thanks(form, receipt, receipt.StatusToken is { } token ? InquiryService.StatusUrl(baseUrl, token) : null, frame, nonce), form.Sites);
+        var receipt = await service.SubmitAsync(form, new InquirySubmission(id, values.Where(v => v.Key[0] != '_').ToDictionary(), files), baseUrl, service.OfficeUrl(http.Request), cancellationToken);
+        return Thanks(receipt.Number, receipt.MailQueued, receipt.StatusToken is { } token ? InquiryService.StatusUrl(baseUrl, token) : null);
     }
+
+    /// <summary>Startseite der Kundenportal-Domain: Die persönlichen Seiten öffnen sich nur über den Link aus der E-Mail.</summary>
+    private static async Task<IResult> StartAsync(HttpContext http, CancellationToken cancellationToken) =>
+        Send(http, new InquiryPage(await FrameAsync(http, null, cancellationToken), null, Notice: new InquiryNoticeView("Kundenportal",
+            "Hier sehen Sie den Stand Ihrer Anfrage und geben Dokumente frei.\n\nBitte öffnen Sie dazu den persönlichen Link aus unserer E-Mail. Sie finden die E-Mail nicht mehr? "
+            + "Melden Sie sich bei uns, wir senden Ihnen den Link gern erneut.")));
 
     private static async Task<IResult> InvalidLinkAsync(HttpContext http, CancellationToken cancellationToken)
     {
         var frame = await FrameAsync(http, null, cancellationToken);
-        return Html(http, nonce => InquiryPages.Notice("Link nicht gültig", "Zu diesem Link gibt es keine Anfrage mehr. Bitte nehmen Sie direkt Kontakt mit uns auf.", frame, nonce),
-            null, StatusCodes.Status404NotFound);
+        return Send(http, new InquiryPage(frame, null, Notice: new InquiryNoticeView("Link nicht gültig",
+            "Zu diesem Link gibt es keine Anfrage mehr. Bitte nehmen Sie direkt Kontakt mit uns auf.")), StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> StatusAsync(string token, HttpContext http, InquiryService service, CancellationToken cancellationToken) =>
@@ -235,7 +251,10 @@ internal static class PublicInquiryEndpoints
         var entries = await service.PublicEntriesAsync(call.Id, cancellationToken);
         var files = await service.PublicFileNamesAsync(call.Id, http.RequestServices.GetRequiredService<IStoredFiles>(), cancellationToken);
         var frame = await FrameAsync(http, await service.ColorAsync(call.FormId, cancellationToken), cancellationToken) with { Embedded = false };
-        return Html(http, nonce => InquiryPages.Status(call, entries, files, error, draft, sent, frame, nonce), null,
+        var view = new InquiryStatusView(call.Number ?? string.Empty, call.CalledAt, call.InquiryStatus, call.Subject, call.SiteStreet, call.SitePostalCode, call.SiteCity,
+            call.AreaSquareMeters, call.ScreedType, call.DesiredStart,
+            entries.Select(e => new InquiryMessageView(e.Kind == InquiryEntryKind.CustomerMessage, e.Text ?? string.Empty, e.At)).ToList(), files, error, draft, sent);
+        return Send(http, new InquiryPage(frame, null, Inquiry: view),
             error is null ? StatusCodes.Status200OK : StatusCodes.Status422UnprocessableEntity);
     }
 
@@ -249,7 +268,7 @@ internal static class PublicInquiryEndpoints
         var (posted, files, problem) = await ReadAsync(http, cancellationToken);
         var text = InquiryService.Clean(posted?["text"], true);
         var error = problem ?? (text.Length == 0 ? "Bitte eine Nachricht eingeben." : text.Length > 3000 ? "Die Nachricht ist zu lang (höchstens 3000 Zeichen)." : null)
-            ?? await service.CustomerMessageAsync(call, text, files, service.BaseUrl(http.Request), cancellationToken);
+            ?? await service.CustomerMessageAsync(call, text, files, service.OfficeUrl(http.Request), cancellationToken);
         if (error is not null)
         {
             return await StatusPageAsync(http, service, call, error, text, false, cancellationToken);

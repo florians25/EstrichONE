@@ -6,6 +6,8 @@
  * Bewusst ohne UI5-Abhängigkeit, damit die Logik mit Vitest geprüft werden kann.
  */
 
+import type { CompanyContact } from "./contactView";
+
 export interface Problem {
 	status?: number;
 	title?: string;
@@ -16,6 +18,8 @@ export interface Problem {
 	/** Wartung: <c>maintenance</c>, <c>restore</c> oder <c>update</c> (Update-Ablauf, util/updateView.ts). */
 	reason?: string;
 	phase?: string;
+	/** Kundenportal gesperrt: Kontaktdaten des Betriebs. */
+	contact?: CompanyContact | null;
 	/** Fehlerkennung der API (gleich der Kopfzeile X-Request-Id und dem Eintrag im Server-Log). */
 	traceId?: string;
 }
@@ -47,6 +51,13 @@ let maintenanceHit: (problem: Problem | undefined) => void = () => undefined;
 /** Wartungsmodus: jede 503-Antwort mit Code MAINTENANCE meldet sich hier (Wartungsseite). */
 export function onMaintenance(listener: (problem: Problem | undefined) => void): void {
 	maintenanceHit = listener;
+}
+
+let portalClosedHit: (problem: Problem | undefined) => void = () => undefined;
+
+/** Kundenportal gesperrt: jede 503-Antwort mit Code PORTAL_CLOSED (Freigabelinks, Subunternehmerportal) meldet sich hier. */
+export function onPortalClosed(listener: (problem: Problem | undefined) => void): void {
+	portalClosedHit = listener;
 }
 
 let updateHint: (phase: string) => void = () => undefined;
@@ -117,7 +128,7 @@ export function setTimeouts(read: number, write: number): void {
 export function isUnreachable(error: unknown): boolean {
 	if (error instanceof NetworkError) return true;
 	if (error instanceof ApiError) {
-		return error.status === 502 || error.status === 504 || (error.status === 503 && error.code !== "MAINTENANCE");
+		return error.status === 502 || error.status === 504 || (error.status === 503 && error.code !== "MAINTENANCE" && error.code !== "PORTAL_CLOSED");
 	}
 	return false;
 }
@@ -333,6 +344,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 		const error = await toError(response);
 		if (response.status === 503 && error.code === "MAINTENANCE") {
 			maintenanceHit(error.problem);
+		}
+		if (response.status === 503 && error.code === "PORTAL_CLOSED") {
+			portalClosedHit(error.problem);
 		}
 		if (response.status === 403 && error.code === "PASSWORD_CHANGE_REQUIRED") {
 			passwordChangeHit();

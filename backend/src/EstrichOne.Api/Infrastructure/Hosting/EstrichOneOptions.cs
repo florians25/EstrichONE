@@ -11,6 +11,12 @@ public sealed class EstrichOneOptions
     /// <summary>Öffentliche Basisadresse, z. B. <c>https://estrichone.meinefirma.de</c>.</summary>
     public Uri? PublicUrl { get; set; }
 
+    /// <summary>
+    /// Eigene Domain des Kundenportals ohne https://, z. B. <c>firma-kd.estrichone.de</c>: Links an Kunden (Webformular, Kundenportal, Freigaben) zeigen
+    /// dorthin. Leer: Kundenseiten laufen unter der Hauptadresse.
+    /// </summary>
+    public string? PortalDomain { get; set; }
+
     /// <summary>Älteste App-Version, die dieser Server noch akzeptiert.</summary>
     public string MinClientVersion { get; set; } = "0.1.0";
 

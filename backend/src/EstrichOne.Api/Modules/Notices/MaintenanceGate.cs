@@ -86,6 +86,13 @@ public sealed class MaintenanceGate(RequestDelegate next)
 
         if (store.ActiveMaintenance() is not { } window)
         {
+            // Vorschau des Büros (signierter Link) bleibt auch bei gesperrtem Kundenportal möglich.
+            if (store.ActivePortalClosure() is { } closure && closure.Covers(path) && !(HttpMethods.IsGet(context.Request.Method) && context.Request.Query.ContainsKey("vorschau")))
+            {
+                await customers.WriteClosedAsync(context, closure);
+                return;
+            }
+
             await next(context);
             return;
         }

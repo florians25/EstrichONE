@@ -8,6 +8,7 @@ namespace EstrichOne.Api.Infrastructure.Hosting;
 /// <list type="bullet">
 /// <item><c>migrate</c> – Datenbankschema aktualisieren und Erstzustand anlegen (manuell; im Docker-Stack erledigt das die API beim Start).</item>
 /// <item><c>healthcheck</c> – prüft <c>/health/live</c> des laufenden Servers (für Docker; das Image hat keine Shell).</item>
+/// <item><c>portal</c> – Kundenportal als eigener Dienst, spricht nur mit der API (<see cref="Portal.CustomerPortal"/>).</item>
 /// </list>
 /// </summary>
 public static partial class CommandLine

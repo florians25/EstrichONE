@@ -95,8 +95,9 @@ public sealed class TenantTests
         File.Exists(Path.Combine(directory, ".env")).ShouldBeTrue();
         File.Exists(Path.Combine(directory, "compose.hosting.yml")).ShouldBeTrue();
         var caddyfile = await File.ReadAllTextAsync(Path.Combine(console.Root, "proxy", "Caddyfile"), Ct);
-        caddyfile.ShouldContain("mueller.hosting.test {");
+        caddyfile.ShouldContain("mueller.hosting.test, mueller-kd.hosting.test {");
         caddyfile.ShouldContain("reverse_proxy estrichone-mueller-caddy-1:8181");
+        (await File.ReadAllTextAsync(Path.Combine(directory, ".env"), Ct)).ShouldContain("ESTRICHONE_PORTAL_DOMAIN=mueller-kd.hosting.test\n");
         File.Exists(Path.Combine(console.Root, "proxy", "maintenance", "index.html")).ShouldBeTrue();
         console.Docker.Networks.ShouldContain("estrichone-mueller-edge");
         console.Docker.IsConnected("estrichone-mueller-edge", "estrichone-hosting-proxy").ShouldBeTrue();
@@ -120,6 +121,14 @@ public sealed class TenantTests
             planId = await PlanIdAsync(client),
         }, Ct);
         duplicate.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // Die Domain eines Kundenportals kann kein anderer Mandant belegen.
+        var reserved = await client.PostAsJsonAsync("/api/tenants", new
+        {
+            companyName = "Andere Firma", contactEmail = "a@b.de", slug = "andere", domain = "mueller-kd.hosting.test", planId = await PlanIdAsync(client),
+        }, Ct);
+        reserved.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await reserved.Content.ReadAsStringAsync(Ct)).ShouldContain("Kundenportale reserviert");
 
         var suggestion = await client.GetFromJsonAsync<JsonElement>("/api/tenants/suggest?company=Estrichbau%20M%C3%BCller", Ct);
         suggestion.GetProperty("slug").GetString().ShouldBe("estrichbau-mueller");
@@ -242,7 +251,7 @@ public sealed class TenantTests
         env.ShouldContain("ESTRICHONE_PUBLIC_URL=https://estrichone.sued.de");
         env.ShouldContain("ESTRICHONE_SERVER_NAME=\"Estrich Süd GmbH\"");
         (await File.ReadAllTextAsync(Path.Combine(console.Root, "instances", "sued", "compose.hosting.yml"), Ct)).ShouldContain("mem_limit: 2048m");
-        (await File.ReadAllTextAsync(Path.Combine(console.Root, "proxy", "Caddyfile"), Ct)).ShouldContain("estrichone.sued.de {");
+        (await File.ReadAllTextAsync(Path.Combine(console.Root, "proxy", "Caddyfile"), Ct)).ShouldContain("estrichone.sued.de, sued-kd.hosting.test {");
     }
 
     [Fact]

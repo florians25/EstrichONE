@@ -14,11 +14,12 @@
  * „EstrichONE ist gerade nicht erreichbar“ mit automatischem Neuversuch – ohne die geöffnete Seite zu verwerfen.
  */
 import JSONModel from "sap/ui/model/json/JSONModel";
-import { onMaintenance, onUnreachable, onUpdateHint, type Problem } from "./api";
+import { onMaintenance, onPortalClosed, onUnreachable, onUpdateHint, type Problem } from "./api";
 import { doneKey, doneText, isUpdateState, updateView, type UpdateState } from "./updateView";
 import { session } from "./session";
 import { addressStrip, healthStrips, type AddressCheck, type HealthBanner } from "./health";
 import { bannerSelection, buildCards, moreText, remainingLabel, shortDate, type NoticeCard } from "./noticeView";
+import { closedView, type ClosedView } from "./portalClosure";
 import { openNoticeDetails } from "./noticeDialog";
 
 export interface Announcement {
@@ -72,6 +73,7 @@ class Notices {
 		health: [], outage: false, outageTitle: "", outageText: "", outageSince: "", outageNext: "",
 		upd: { banner: false, bannerText: "", page: false, title: "", text: "", countdown: "", countdownLabel: "", percent: 0, steps: [], failed: false, version: "" },
 		updateOffline: false, updateDone: "",
+		closed: { page: false } as Partial<ClosedView>,
 	});
 	/** Laufendes Update (Server bzw. /update-status.json); null ohne Update. */
 	private update: UpdateState | null = null;
@@ -100,6 +102,7 @@ class Notices {
 		if (this.started) return;
 		this.started = true;
 		onMaintenance((problem) => this.enterFromProblem(problem));
+		onPortalClosed((problem) => this.model.setProperty("/closed", closedView(problem)));
 		onUnreachable(() => void this.checkOutage());
 		onUpdateHint((phase) => this.updateHinted(phase));
 		window.addEventListener("offline", () => void this.checkOutage());

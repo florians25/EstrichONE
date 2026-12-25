@@ -142,6 +142,20 @@
 			<Text text="{notices>/outageNext}" class="eoMaintHint"/>
 		</VBox>
 	</VBox>
+	<!-- Kundenportal gesperrt (System, Hinweise und Wartung): Freigabelinks und Subunternehmerportal -->
+	<VBox id="closedOverlay" visible="{= !!${notices>/closed/page} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance" renderType="Bare">
+		<HBox renderType="Bare" class="eoMaintBar"><Text text="{= ${notices>/closed/contact/name} || 'EstrichONE' }"/></HBox>
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Title text="{notices>/closed/title}" level="H1" wrapping="true"/>
+			<Text text="{notices>/closed/text}" renderWhitespace="true"/>
+			<Text text="{notices>/closed/until}" visible="{= !!${notices>/closed/until} }" class="eoMaintFact"/>
+			<Link text="{notices>/closed/contact/phone}" href="{notices>/closed/contact/phoneHref}" visible="{= !!${notices>/closed/contact/phone} }"/>
+			<Link text="{notices>/closed/contact/email}" href="{notices>/closed/contact/emailHref}" visible="{= !!${notices>/closed/contact/email} }" wrapping="true"/>
+			<FlexBox renderType="Bare" class="eoMaintActions">
+				<Button text="Erneut prüfen" type="Emphasized" press=".onReload"/>
+			</FlexBox>
+		</VBox>
+	</VBox>
 	<core:InvisibleText id="profileLabel" text="{i18n>shell.profileMenu} {session>/user/displayName}"/>
 	<core:InvisibleText id="globalSearchLabel" text="{i18n>shell.searchLabel}"/>
 	<core:InvisibleText id="newBauakteShortcut" text="{i18n>shell.newBauakteShortcut}"/>

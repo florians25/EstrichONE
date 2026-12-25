@@ -2,12 +2,13 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using EstrichOne.Api.Modules.Mail.Exports;
+using EstrichOne.Api.Modules.Notices.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 
 namespace EstrichOne.Api.Modules.Calls;
 
 /// <summary>Kopf der Kundenseiten.</summary>
-internal sealed record InquiryPageFrame(string Company, bool HasLogo, string Color, bool Embedded, CompanyInfo? Contact, DateTimeOffset? MaintenanceAt = null);
+internal sealed record InquiryPageFrame(string Company, bool HasLogo, string Color, bool Embedded, CompanyInfo? Contact, UpcomingPause? Pause = null);
 
 /// <summary>
 /// Kundenseiten (Webformular, Danke, Kundenportal) als schlankes HTML vom Server: laden schnell, funktionieren ohne Skript und in jeder Website.
@@ -246,12 +247,12 @@ internal static class InquiryPages
     /// <summary>Warnung kurz vor Wartung oder Update: Danach nimmt die Seite nichts an.</summary>
     private static void MaintenanceHint(StringBuilder b, InquiryPageFrame frame)
     {
-        if (frame.MaintenanceAt is not { } at)
+        if (frame.Pause is not { } pause)
         {
             return;
         }
 
-        b.Append("<div class=\"hint warnung\" role=\"status\"><strong>Wartungsarbeiten ab ").Append(TimeZoneInfo.ConvertTime(at, Berlin).ToString("HH:mm", German))
+        b.Append("<div class=\"hint warnung\" role=\"status\"><strong>").Append(E(pause.Title)).Append(" ab ").Append(TimeZoneInfo.ConvertTime(pause.At, Berlin).ToString("HH:mm", German))
             .Append(" Uhr.</strong> Danach ist diese Seite vorübergehend nicht verfügbar. ");
         if (frame.Contact?.Email is { } email)
         {
@@ -294,21 +295,22 @@ internal static class InquiryPages
         }
     }
 
-    public static string Thanks(InquiryForm form, InquiryReceipt? receipt, string? statusUrl, InquiryPageFrame frame, string nonce)
+    public static string Thanks(InquiryThanksView view, InquiryPageFrame frame, string nonce)
     {
+        var form = view.Form;
         var b = new StringBuilder("<div class=\"fertig\" id=\"meldung\" tabindex=\"-1\"><div class=\"haken\" aria-hidden=\"true\"></div><h1>Vielen Dank</h1>");
         b.Append(Paragraphs(form.ThanksText ?? "Ihre Anfrage ist bei uns eingegangen. Wir melden uns in Kürze bei Ihnen."));
-        if (receipt is { Number.Length: > 0 })
+        if (view.Number is { Length: > 0 } number)
         {
-            b.Append("<p>Ihre Anfragenummer: <strong>").Append(E(receipt.Number)).Append("</strong></p>");
+            b.Append("<p>Ihre Anfragenummer: <strong>").Append(E(number)).Append("</strong></p>");
         }
 
-        if (receipt?.MailQueued == true)
+        if (view.MailQueued)
         {
             b.Append("<p>Sie erhalten gleich eine Bestätigung per E-Mail.</p>");
         }
 
-        if (statusUrl is not null)
+        if (view.StatusUrl is { } statusUrl)
         {
             b.Append("<p><a class=\"knopf\" href=\"").Append(E(statusUrl)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">Zum Kundenportal</a></p>")
                 .Append("<p class=\"klein\">Tipp: Speichern Sie die Seite als Lesezeichen.</p>");
@@ -318,8 +320,12 @@ internal static class InquiryPages
     }
 
     /// <summary>Einfache Meldung (Formular nicht verfügbar, Link ungültig).</summary>
-    public static string Notice(string title, string text, InquiryPageFrame frame, string nonce) =>
-        Page(title, $"<h1>{E(title)}</h1>{Paragraphs(text)}", frame, nonce, null);
+    public static string Notice(string title, string text, InquiryPageFrame frame, string nonce)
+    {
+        var b = new StringBuilder($"<h1>{E(title)}</h1>{Paragraphs(text)}");
+        ContactLine(b, frame, "Sie erreichen uns");
+        return Page(title, b.ToString(), frame, nonce, null);
+    }
 
     // Kundenportal
 
@@ -340,57 +346,55 @@ internal static class InquiryPages
         _ => "Eingegangen",
     };
 
-    public static string Status(CallRecord call, IReadOnlyList<InquiryEntry> entries, IReadOnlyList<string> files, string? error, string? draft, bool sent, InquiryPageFrame frame, string nonce)
+    public static string Status(InquiryStatusView call, InquiryPageFrame frame, string nonce)
     {
-        var (step, headline, text) = StatusText(call.InquiryStatus);
+        var (step, headline, text) = StatusText(call.Status);
         var b = new StringBuilder("<div class=\"kopf\"><div class=\"kopfzeile\"><div>");
-        b.Append("<span class=\"stand s").Append(step).Append(call.InquiryStatus == InquiryStatus.Converted ? " gut" : string.Empty).Append("\">").Append(StatusName(call.InquiryStatus)).Append("</span>");
-        b.Append("<p class=\"klein\">Anfrage ").Append(E(call.Number)).Append(" vom ").Append(TimeZoneInfo.ConvertTime(call.CalledAt, Berlin).ToString("dd.MM.yyyy", German)).Append("</p>");
+        b.Append("<span class=\"stand s").Append(step).Append(call.Status == InquiryStatus.Converted ? " gut" : string.Empty).Append("\">").Append(StatusName(call.Status)).Append("</span>");
+        b.Append("<p class=\"klein\">Anfrage ").Append(E(call.Number)).Append(" vom ").Append(TimeZoneInfo.ConvertTime(call.ReceivedAt, Berlin).ToString("dd.MM.yyyy", German)).Append("</p>");
         b.Append("<h1>").Append(headline).Append("</h1>").Append(Paragraphs(text)).Append("</div>").Append(frame.HasLogo ? Logo(frame) : string.Empty).Append("</div>");
         MaintenanceHint(b, frame);
         b.Append("<ol class=\"schritte\">");
-        var names = new[] { "Eingegangen", "In Bearbeitung", call.InquiryStatus == InquiryStatus.Converted ? "Übernommen" : "Abgeschlossen" };
+        var names = new[] { "Eingegangen", "In Bearbeitung", call.Status == InquiryStatus.Converted ? "Übernommen" : "Abgeschlossen" };
         for (var i = 0; i < names.Length; i++)
         {
             b.Append("<li class=\"").Append(i <= step ? "an" : "aus").Append('"').Append(i == step ? " aria-current=\"step\"" : string.Empty).Append("><span></span>").Append(names[i]).Append("</li>");
         }
 
         b.Append("</ol></div><div class=\"raster\"><section class=\"kachel\"><h2>Nachrichten</h2>");
-        if (entries.Count == 0)
+        if (call.Messages.Count == 0)
         {
             b.Append("<p class=\"klein\">Noch keine Nachrichten. Fragen oder Ergänzungen können Sie uns hier direkt schreiben.</p>");
         }
 
-        foreach (var entry in entries)
+        foreach (var entry in call.Messages)
         {
-            var own = entry.Kind == InquiryEntryKind.CustomerMessage;
-            b.Append("<div class=\"nachricht").Append(own ? " eigene" : string.Empty).Append("\"><div class=\"klein\">").Append(own ? "Sie" : E(frame.Company)).Append(", ")
-                .Append(When(entry.At)).Append("</div>").Append(Paragraphs(entry.Text ?? string.Empty)).Append("</div>");
+            b.Append("<div class=\"nachricht").Append(entry.Own ? " eigene" : string.Empty).Append("\"><div class=\"klein\">").Append(entry.Own ? "Sie" : E(frame.Company)).Append(", ")
+                .Append(When(entry.At)).Append("</div>").Append(Paragraphs(entry.Text)).Append("</div>");
         }
 
-        if (sent)
+        if (call.Sent)
         {
             b.Append("<div class=\"ok\" role=\"status\" id=\"meldung\" tabindex=\"-1\">Ihre Nachricht ist angekommen.</div>");
         }
 
-        if (error is not null)
+        if (call.Error is { } error)
         {
             b.Append("<div class=\"alert\" role=\"alert\" id=\"meldung\" tabindex=\"-1\">").Append(E(error)).Append("</div>");
         }
 
         b.Append("<form method=\"post\" enctype=\"multipart/form-data\" novalidate><div class=\"felder\"><div class=\"feld\"><label for=\"f-text\">Nachricht an uns</label>")
-            .Append("<textarea id=\"f-text\" name=\"text\" rows=\"4\" maxlength=\"3000\" required>").Append(E(draft)).Append("</textarea></div>")
+            .Append("<textarea id=\"f-text\" name=\"text\" rows=\"4\" maxlength=\"3000\" required>").Append(E(call.Draft)).Append("</textarea></div>")
             .Append("<div class=\"feld\"><label for=\"f-files\">Fotos oder Pläne (freiwillig)</label>");
         Files(b, " id=\"f-files\" name=\"files\"");
         b.Append(FileList).Append("</div></div><div class=\"fuss\"><button type=\"submit\">Nachricht senden</button></div></form></section><aside class=\"seite\">");
-        Details(b, call, files);
+        Details(b, call);
         ContactCard(b, frame);
         b.Append("</aside></div>");
         return Page($"Anfrage {call.Number}", b.ToString(), frame, nonce, null, true);
     }
 
-    /// <summary>Eckdaten der Anfrage. Notizen und Zusatzangaben bleiben draußen: Das Büro kann sie ergänzt haben.</summary>
-    private static void Details(StringBuilder b, CallRecord call, IReadOnlyList<string> files)
+    private static void Details(StringBuilder b, InquiryStatusView call)
     {
         var site = string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)));
         b.Append("<section class=\"kachel\"><h2>Ihre Anfrage</h2><dl>");
@@ -407,9 +411,9 @@ internal static class InquiryPages
         }
 
         b.Append("</dl></section>");
-        if (files.Count > 0)
+        if (call.Files.Count > 0)
         {
-            b.Append("<section class=\"kachel\"><h2>Ihre Dateien</h2><ul class=\"liste\">").AppendJoin(string.Empty, files.Select(f => $"<li><span class=\"art\" aria-hidden=\"true\">{(f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Foto")}</span><span>{E(f)}</span></li>")).Append("</ul></section>");
+            b.Append("<section class=\"kachel\"><h2>Ihre Dateien</h2><ul class=\"liste\">").AppendJoin(string.Empty, call.Files.Select(f => $"<li><span class=\"art\" aria-hidden=\"true\">{(f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Foto")}</span><span>{E(f)}</span></li>")).Append("</ul></section>");
         }
     }
 
@@ -477,8 +481,3 @@ internal static class InquiryPages
         return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
     }
 }
-
-/// <param name="Values">Eingaben, die nach einem Fehler stehen bleiben.</param>
-/// <param name="Ticket">Signierte Kennung (Vorgang und Zeitpunkt des Aufrufs).</param>
-internal sealed record InquiryFormView(InquiryForm Form, string Ticket, IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, string> Errors, string? Message,
-    bool Preview);

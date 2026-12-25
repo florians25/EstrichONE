@@ -6,6 +6,7 @@ using EstrichOne.Api.Modules.AppUpdates;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Identity.Sessions;
 using EstrichOne.Api.Modules.Organization;
+using EstrichOne.Api.Portal;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
@@ -14,6 +15,13 @@ using Serilog.Formatting.Compact;
 if (CommandLine.TryGetCommand(args, out var command) && command == "healthcheck")
 {
     return await CommandLine.HealthCheckAsync();
+}
+
+if (command == "portal")
+{
+    // Eigener Container für Kunden: ohne Datenbank, Dateien und Schlüssel, nur über die API (deploy/compose.yml, Dienst „portal“).
+    await CustomerPortal.Build([]).RunAsync();
+    return 0;
 }
 
 var builder = WebApplication.CreateBuilder(args);

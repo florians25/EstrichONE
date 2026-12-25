@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using EstrichOne.Api.Infrastructure.Hosting;
 using EstrichOne.Api.Infrastructure.Modules;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
@@ -88,8 +89,9 @@ public sealed partial class NoticesModule : IModule
 
         // Administratoren der Instanz (Recht settings.manage): eigene Hinweise und Wartung; die der Konsole nur lesen.
         var admin = notices.MapGroup("/admin").RequirePermission(Permissions.SettingsManage);
-        admin.MapGet("/", (NoticeStore store, IOptions<NoticeSettings> options, TimeProvider clock) =>
-                TypedResults.Ok(new AdminNoticesResponse(store.Instance, store.Current, !string.IsNullOrWhiteSpace(options.Value.ManagementToken), clock.GetUtcNow())))
+        admin.MapGet("/", (NoticeStore store, IOptions<NoticeSettings> options, IOptions<EstrichOneOptions> server, TimeProvider clock) =>
+                TypedResults.Ok(new AdminNoticesResponse(store.Instance, store.Current, !string.IsNullOrWhiteSpace(options.Value.ManagementToken), clock.GetUtcNow(),
+                    PublicAddress.Portal(server.Value))))
             .WithName("GetAdminNotices").WithSummary("Hinweise und Wartung der Instanz (bearbeitbar) und der Hosting-Konsole (nur lesen)");
         admin.MapPut("/announcements/{id}", SaveAnnouncementAsync).WithName("SaveAdminAnnouncement")
             .WithSummary("Ankündigung anlegen oder ändern; optional per E-Mail an alle aktiven Benutzer (bzw. die Zielgruppe)")
@@ -150,6 +152,35 @@ public sealed partial class NoticesModule : IModule
                 return TypedResults.NoContent();
             })
             .WithName("EndAdminMaintenance").WithSummary("Wartung der Instanz beenden bzw. Planung verwerfen");
+        admin.MapPut("/portal", async Task<Results<Ok<PortalClosure>, ValidationProblem>> (PortalClosure closure, NoticeStore store, IAuditLog audit,
+                ICurrentUser current, EstrichOneDbContext db, CancellationToken ct) =>
+            {
+                var doc = store.Instance with { Portal = closure with { Message = string.IsNullOrWhiteSpace(closure.Message) ? null : closure.Message.Trim() } };
+                var errors = Validate(doc);
+                if (errors.Count > 0)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                await store.ReplaceInstanceAsync(doc, ct);
+                audit.Record("notices.portal_closed", current.UserId, "notice", "portal", new Dictionary<string, string?>
+                {
+                    ["startsAt"] = closure.StartsAt.ToString("O"), ["endsAt"] = closure.EndsAt?.ToString("O"), ["forms"] = closure.Forms.ToString(),
+                    ["inquiries"] = closure.Inquiries.ToString(), ["approvals"] = closure.Approvals.ToString(), ["subcontractors"] = closure.Subcontractors.ToString(),
+                });
+                await db.SaveChangesAsync(ct);
+                return TypedResults.Ok(doc.Portal!);
+            })
+            .WithName("SetPortalClosure").WithSummary("Kundenportal für einen Zeitraum sperren (Beginn ≤ jetzt: sofort); Büro und Apps arbeiten weiter")
+            .ProducesValidationProblem();
+        admin.MapDelete("/portal", async (NoticeStore store, IAuditLog audit, ICurrentUser current, EstrichOneDbContext db, CancellationToken ct) =>
+            {
+                await store.ReplaceInstanceAsync(store.Instance with { Portal = null }, ct);
+                audit.Record("notices.portal_opened", current.UserId, "notice", "portal");
+                await db.SaveChangesAsync(ct);
+                return TypedResults.NoContent();
+            })
+            .WithName("EndPortalClosure").WithSummary("Sperre des Kundenportals aufheben bzw. Planung verwerfen");
     }
 
     private static async Task<Results<Ok<SaveAnnouncementResponse>, ValidationProblem>> SaveAnnouncementAsync(
@@ -235,6 +266,13 @@ public sealed partial class NoticesModule : IModule
         {
             if (window.EndsAt is not null && window.EndsAt <= window.StartsAt) errors["maintenance"] = ["Ende liegt vor dem Beginn."];
             if (window.Message is { Length: > 2000 }) errors["maintenance.message"] = ["Text ist länger als 2000 Zeichen."];
+        }
+
+        if (document.Portal is { } portal)
+        {
+            if (portal.EndsAt is not null && portal.EndsAt <= portal.StartsAt) errors["portal"] = ["Ende liegt vor dem Beginn."];
+            if (portal.Message is { Length: > 2000 }) errors["portal.message"] = ["Text ist länger als 2000 Zeichen."];
+            if (portal is { Forms: false, Inquiries: false, Approvals: false, Subcontractors: false }) errors["portal.scope"] = ["Bitte mindestens einen Bereich auswählen."];
         }
 
         return errors;

@@ -49,7 +49,11 @@ internal sealed partial class InquiryService(
 
     private IDataProtector Links => protection.CreateProtector("EstrichOne.Inquiries.Status.v1");
 
-    public string BaseUrl(HttpRequest request) => PublicAddress.Resolve(options.Value, request);
+    /// <summary>Adresse für Links an Kunden (Formular, Kundenportal).</summary>
+    public string BaseUrl(HttpRequest request) => PublicAddress.ResolvePortal(options.Value, request);
+
+    /// <summary>Adresse für Links an das Büro.</summary>
+    public string OfficeUrl(HttpRequest request) => PublicAddress.Resolve(options.Value, request);
 
     public Task<InquiryForm?> FindFormAsync(string key, CancellationToken cancellationToken) =>
         db.Set<InquiryForm>().AsNoTracking().SingleOrDefaultAsync(f => f.Key == key, cancellationToken);
@@ -83,7 +87,7 @@ internal sealed partial class InquiryService(
         return name.Length > 200 ? name[..200] : name;
     }
 
-    public async Task<InquiryReceipt> SubmitAsync(InquiryForm form, InquirySubmission submission, string baseUrl, CancellationToken cancellationToken)
+    public async Task<InquiryReceipt> SubmitAsync(InquiryForm form, InquirySubmission submission, string baseUrl, string officeUrl, CancellationToken cancellationToken)
     {
         // Zweimal gesendet (Doppelklick, Seite neu geladen): dieselbe Bestätigung zeigen, nichts doppelt anlegen.
         if (await ExistingAsync(submission.Id, cancellationToken) is { } existing)
@@ -133,7 +137,7 @@ internal sealed partial class InquiryService(
         }
 
         await NotifyOfficeAsync(call, form.NotifyEmails, $"Neue Anfrage {call.Number}", "Über das Webformular ist eine neue Anfrage eingegangen.", null,
-            submission.Files, baseUrl, cancellationToken);
+            submission.Files, officeUrl, cancellationToken);
         var queued = form.ConfirmByMail && await ConfirmAsync(form, call, token, baseUrl, cancellationToken);
         return new InquiryReceipt(call.Number!, token, queued);
     }
@@ -377,7 +381,7 @@ internal sealed partial class InquiryService(
     }
 
     /// <summary>Nachricht des Kunden; liefert einen Satz, wenn sie nicht angenommen wird.</summary>
-    public async Task<string?> CustomerMessageAsync(CallRecord call, string text, IReadOnlyList<InquiryUpload> files, string baseUrl, CancellationToken cancellationToken)
+    public async Task<string?> CustomerMessageAsync(CallRecord call, string text, IReadOnlyList<InquiryUpload> files, string officeUrl, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var entries = db.Set<InquiryEntry>().Where(e => e.InquiryId == call.Id && e.Kind == InquiryEntryKind.CustomerMessage);
@@ -405,7 +409,7 @@ internal sealed partial class InquiryService(
         var addresses = call.FormId is { } formId
             ? await db.Set<InquiryForm>().IgnoreQueryFilters().AsNoTracking().Where(f => f.Id == formId).Select(f => f.NotifyEmails).SingleOrDefaultAsync(cancellationToken) ?? []
             : [];
-        await NotifyOfficeAsync(call, addresses, $"Nachricht zur Anfrage {call.Number}", "Der Kunde hat über das Kundenportal geschrieben.", text, files, baseUrl, cancellationToken);
+        await NotifyOfficeAsync(call, addresses, $"Nachricht zur Anfrage {call.Number}", "Der Kunde hat über das Kundenportal geschrieben.", text, files, officeUrl, cancellationToken);
         return null;
     }
 

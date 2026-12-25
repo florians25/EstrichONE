@@ -78,7 +78,7 @@ internal sealed class ConfirmationService(
         return settings;
     }
 
-    private string BaseUrl(string fallback) => (options.Value.PublicUrl?.ToString() ?? fallback).TrimEnd('/');
+    private string BaseUrl(string fallback) => (PublicAddress.Portal(options.Value) ?? options.Value.PublicUrl?.ToString() ?? fallback).TrimEnd('/');
 
     public static string Link(string baseUrl, string token) => $"{baseUrl}/bestaetigen/{token}";
 

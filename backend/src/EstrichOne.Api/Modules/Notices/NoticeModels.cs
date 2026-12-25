@@ -26,10 +26,33 @@ public sealed record MaintenanceWindow(
     bool AdminsMayWork = true,
     bool LockApps = true);
 
+/// <summary>
+/// Sperre nur für Kunden: Webformular, Kundenportal und Freigabelinks (wahlweise auch das Subunternehmerportal) sind im Zeitraum geschlossen, das Büro und
+/// die Apps arbeiten weiter. Ohne Ende gilt sie, bis sie aufgehoben wird.
+/// </summary>
+/// <param name="IsMaintenance">Überschrift „Wartungsarbeiten“, sonst „Vorübergehend geschlossen“.</param>
+/// <param name="Forms">Webformulare.</param>
+/// <param name="Inquiries">Kundenportal zu Anfragen.</param>
+/// <param name="Approvals">Freigabelinks (Abnahme, Dokument bestätigen).</param>
+/// <param name="Subcontractors">Subunternehmerportal.</param>
+public sealed record PortalClosure(string? Message, DateTimeOffset StartsAt, DateTimeOffset? EndsAt, bool IsMaintenance = true, bool Forms = true,
+    bool Inquiries = true, bool Approvals = true, bool Subcontractors = false)
+{
+    public string Title => IsMaintenance ? "Wartungsarbeiten" : "Vorübergehend geschlossen";
+
+    /// <summary>Betrifft die Sperre diese Adresse der API?</summary>
+    public bool Covers(PathString path) =>
+        path.StartsWithSegments("/api/v1/public/inquiries/forms") ? Forms
+        : path.StartsWithSegments("/api/v1/public/inquiries") ? Inquiries
+        : path.StartsWithSegments("/api/v1/public/acceptances") || path.StartsWithSegments("/api/v1/public/confirmations") ? Approvals
+        : path.StartsWithSegments("/api/v1/portal") && Subcontractors;
+}
+
 /// <summary>Vollständiger Stand der Systemhinweise (wird von der Hosting-Konsole als Ganzes gesetzt).</summary>
 public sealed record SystemNoticesDocument(
     IReadOnlyList<SystemAnnouncement> Announcements,
-    MaintenanceWindow? Maintenance);
+    MaintenanceWindow? Maintenance,
+    PortalClosure? Portal = null);
 
 /// <summary>Wartung aus Sicht der Clients: geplant (<c>Active = false</c>) oder laufend.</summary>
 public sealed record MaintenanceState(
@@ -42,7 +65,9 @@ public sealed record MaintenanceState(
     bool LockApps = true);
 
 /// <summary>Verwaltungsansicht für Instanz-Administratoren: eigene Hinweise (bearbeitbar) und die der Konsole (nur lesen).</summary>
-public sealed record AdminNoticesResponse(SystemNoticesDocument Instance, SystemNoticesDocument Console, bool ConsoleManaged, DateTimeOffset ServerTime);
+/// <param name="PortalUrl">Eigene Adresse des Kundenportals; null, wenn es unter der Hauptadresse läuft.</param>
+public sealed record AdminNoticesResponse(SystemNoticesDocument Instance, SystemNoticesDocument Console, bool ConsoleManaged, DateTimeOffset ServerTime,
+    string? PortalUrl = null);
 
 /// <param name="SendEmail">Zusätzlich per E-Mail an alle aktiven Benutzer mit Adresse (bzw. an die Zielgruppe).</param>
 public sealed record SaveAnnouncementRequest(

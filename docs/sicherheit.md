@@ -123,6 +123,15 @@ alle Texte maskiert.
   vom Server zu frei wählbaren Zielen) – bewusst, da Administratorfunktion.
 - Bereits vor diesem Stand hochgeladene, sehr große Bilder werden nicht nachträglich geprüft (nur neue Uploads).
 
+## Kundenportal
+
+Webformular, Kundenportal und Freigabelinks laufen im Container `portal` (API-Image, Befehl `portal`). Er kennt weder
+Datenbank noch Dateien noch Schlüssel, veröffentlicht keine Ports und beantwortet nur `/api/v1/public/*`; alles andere ist
+404. Seiteninhalte holt er als Daten über die API und stellt sie selbst dar. Cookies und `Authorization` gibt er nicht weiter.
+Prüfung von Eingaben, Dateien, Mengen und Links macht immer die API. Mit eigener Domain (`ESTRICHONE_PORTAL_DOMAIN`) lässt
+Caddy dort nur Kundenseiten, ihre Bausteine und die Aufrufe zu, die sie brauchen (`server-info`, `system/notices`,
+`auth/me`, `company/logo`, jeweils ohne Anmeldung lesbar); eine Anmeldung ist unter dieser Adresse nicht möglich.
+
 ## Subunternehmerportal
 
 Portalkonten (Subunternehmer) erreichen nur `/portal/*`, das eigene Konto und die Geräteanmeldung der Apps; jede andere

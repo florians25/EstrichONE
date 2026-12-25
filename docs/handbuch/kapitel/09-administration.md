@@ -1054,6 +1054,40 @@ Während der Wartung sehen Benutzer die Seite „Wartungsarbeiten“. Sie prüft
 Hinweise des Betreibers (bei gehosteten Instanzen aus der Hosting-Konsole) erscheinen hier zusätzlich zum Lesen. Kunden sehen in Webformularen und im Kundenportal eine eigene Seite mit E-Mail und
 Telefon des Betriebs (Kapitel Kunden, „Wartung und Update“).
 
+### Kundenportal sperren {#kundenportal-sperren}
+
+Der Bereich **Kundenportal** auf derselben Seite sperrt nur die Seiten für Kunden. Büro und Apps arbeiten normal weiter.
+
+![Kundenportal sperren](bilder/kundenportal-sperren.png "Bereich Kundenportal mit laufender Sperre")
+
+- **Sperre planen …**: Beginn und Ende wählen. Ohne Ende gilt die Sperre, bis Sie sie aufheben.
+- **Jetzt sperren …** beginnt sofort.
+- **Gesperrte Bereiche**: Webformulare, Kundenportal, Freigabelinks und Subunternehmerportal einzeln wählbar.
+- **Überschrift**: „Wartungsarbeiten“ oder „Vorübergehend geschlossen“, zum Beispiel bei Betriebsurlaub.
+- **Nachricht an die Kunden**: eigener Text. Dazu zeigt die Seite das Ende der Sperre, E-Mail und Telefon des Betriebs.
+- **Sperre aufheben** öffnet alles sofort wieder.
+
+Webformular und Kundenportal kündigen eine geplante Sperre eine Stunde vorher an. Die Vorschau eines Formulars im Büro
+funktioniert auch während der Sperre.
+
+### Eigene Domain für das Kundenportal {#kundenportal-domain}
+
+Webformular, Kundenportal und Freigabelinks können unter einer eigenen Adresse laufen, zum Beispiel
+`firma-kd.estrichone.de`. Dort gibt es keine Anmeldung und keinen Zugang zum Programm.
+
+1. Beim Anbieter der Domain einen DNS-Eintrag auf den Server anlegen.
+2. Bei Betrieb hinter Nginx Proxy Manager: weiteren Proxy Host mit dieser Domain anlegen, gleiches Ziel und gleicher Port
+   wie bei EstrichONE, mit SSL-Zertifikat.
+3. Auf dem Server ausführen:
+
+```bash
+sudo /opt/estrichone/update.sh --kundenportal firma-kd.estrichone.de
+```
+
+Links in E-Mails und der Code für Ihre Website verwenden die neue Adresse danach von selbst. Bereits verschickte Links
+bleiben gültig. Mit `--kundenportal aus` läuft wieder alles unter der Hauptadresse. In der Hosting-Konsole richtet sich
+die Adresse je Mandant von selbst ein („Kürzel-kd“ und Basis-Domain).
+
 ### Störungsseite und Wartungsmodus auf dem Server {#stoerungsseite}
 
 Ist EstrichONE selbst nicht erreichbar (Neustart, Update, Fehler beim Start), sehen Benutzer im Browser die Seite

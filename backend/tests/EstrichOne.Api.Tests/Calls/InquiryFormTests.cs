@@ -11,7 +11,7 @@ using EstrichOne.Api.Tests.Support;
 namespace EstrichOne.Api.Tests.Calls;
 
 /// <summary>Webformulare: Eingang als Anfrage, E-Mail an den Betrieb, Bestätigung nur wenn eingeschaltet, Kundenportal, Schutz, Umwandlung.</summary>
-public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
+public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
@@ -29,7 +29,7 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
             ["EstrichOne:Inquiries:SubmissionsPerTenMinutesPerAddress"] = "100000",
         });
         _admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
-        _guest = _factory.CreateClient(new() { AllowAutoRedirect = false });
+        _guest = await GuestAsync(_factory);
         _smtp = new SmtpSink();
         (await _admin.PutAsJsonAsync("/api/v1/mail/settings", new
         {
@@ -38,8 +38,12 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
         }, Ct)).EnsureSuccessStatusCode();
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Weg des Kunden: hier direkt zur API, in <see cref="InquiryFormPortalTests"/> über das eigenständige Kundenportal.</summary>
+    protected virtual Task<HttpClient> GuestAsync(ApiFactory factory) => Task.FromResult(factory.CreateClient(new() { AllowAutoRedirect = false }));
+
+    public virtual async ValueTask DisposeAsync()
     {
+        GC.SuppressFinalize(this);
         _admin.Dispose();
         _guest.Dispose();
         await _smtp.DisposeAsync();

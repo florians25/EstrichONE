@@ -101,6 +101,8 @@ services:
       <<: *database
       EstrichOne__ServerName: ${ESTRICHONE_SERVER_NAME:-EstrichONE}
       EstrichOne__PublicUrl: ${ESTRICHONE_PUBLIC_URL:-https://${ESTRICHONE_DOMAIN:-localhost}}
+      # Eigene Domain des Kundenportals (leer: Hauptadresse), z. B. firma-kd.estrichone.de
+      EstrichOne__PortalDomain: ${ESTRICHONE_PORTAL_DOMAIN:-}
       EstrichOne__TrustForwardedHeaders: "true"
       # Dieselbe Liste wie für Caddy: Adressen vorgeschalteter Proxys mit öffentlicher IP (private Netze vertraut die API
       # immer). Nur von ihnen übernimmt die API die Client-Adresse aus X-Forwarded-For (Sperre/Rate-Limit je IP).
@@ -198,28 +200,20 @@ services:
       - ${ESTRICHONE_ARCHIVE_DIR:-./archive}:/data
     networks: [frontend]
 
-  # Eigener Weg für Kunden: Webformular, Kundenportal und Freigabelinks (deploy/Caddyfile, Betriebsart „portal“). Ohne Ports nach
-  # außen und ohne Zugang zu Datenbank, Dateien und Schlüsseln; kennt nur die öffentlichen Adressen der API.
+  # Kundenportal: Webformular, Kundenportal und Freigabelinks. Baut die Seiten selbst auf und tauscht die Daten nur über die API aus, wie die
+  # Apps. Ohne Ports nach außen und ohne Zugang zu Datenbank, Dateien und Schlüsseln.
   portal:
-    <<: [*web-image, *hardening]
+    <<: [*api-image, *hardening]
     restart: unless-stopped
-    cap_add: [NET_BIND_SERVICE]
+    command: ["portal"]
     mem_limit: ${ESTRICHONE_MEMORY_PORTAL:-256m}
     environment:
-      ESTRICHONE_MODE: portal
-      ESTRICHONE_HTTP_PORT: 8080
-      # Erreichbar nur im internen Netz, Aufrufe kommen immer von caddy.
-      ESTRICHONE_TRUSTED_PROXIES: private_ranges
+      EstrichOne__Portal__ApiUrl: http://api:8080
+      EstrichOne__Portal__StatusPath: /status
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Nur lesend: Hinweisseite mit den Kontaktdaten des Betriebs, solange die API nicht läuft
       - ${ESTRICHONE_DATA_DIR:-./data}/backup-status:/status:ro
-    tmpfs: [/tmp, /data, /config]
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/portal"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
+    tmpfs: [/tmp]
     depends_on:
       api:
         condition: service_started
@@ -240,6 +234,7 @@ services:
       - "${ESTRICHONE_BIND:-}${ESTRICHONE_HTTPS_PORT:-443}:${ESTRICHONE_HTTPS_PORT:-443}/udp"
     environment:
       ESTRICHONE_DOMAIN: ${ESTRICHONE_DOMAIN:-localhost}
+      ESTRICHONE_PORTAL_DOMAIN: ${ESTRICHONE_PORTAL_DOMAIN:-kundenportal.localhost}
       ESTRICHONE_HTTP_PORT: ${ESTRICHONE_HTTP_PORT:-80}
       ESTRICHONE_HTTPS_PORT: ${ESTRICHONE_HTTPS_PORT:-443}
       # direkt = Caddy macht HTTPS selbst; proxy = nur HTTP hinter einem vorhandenen Reverse Proxy (compose.proxy.yml)

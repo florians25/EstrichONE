@@ -43,6 +43,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/public/confirmations/{token}/"] = "token-module", ["GET /api/v1/public/confirmations/{token}/document"] = "token-module",
         ["POST /api/v1/public/confirmations/{token}/code"] = "token-module", ["POST /api/v1/public/confirmations/{token}/decision"] = "token-module",
         // Webformular und Kundenportal: zufälliger Schlüssel bzw. persönlicher Link, HTML-Seiten (404 ohne gültigen Schlüssel).
+        ["GET /api/v1/public/inquiries/start"] = "public", // Startseite der Kundenportal-Domain: nur Name und Kontakt des Betriebs
         ["GET /api/v1/public/inquiries/forms/{key}"] = "token", ["POST /api/v1/public/inquiries/forms/{key}"] = "token",
         ["GET /api/v1/public/inquiries/status/{token}"] = "token", ["POST /api/v1/public/inquiries/status/{token}"] = "token",
         ["POST /api/v1/tickets/device"] = "token", // Gerät ohne Konto meldet ein Problem (Geräteschlüssel, Rate-Limit)

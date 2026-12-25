@@ -29,6 +29,16 @@ public sealed class ProxyConfigTests
     }
 
     [Fact]
+    public void Build_KundenportalBekommtEigeneDomain()
+    {
+        ProxyConfigBuilder.Build(Options(), [new ProxyRoute("mueller", "mueller.hosting.de", false, "mueller-kd.hosting.de")])
+            .ShouldContain("mueller.hosting.de, mueller-kd.hosting.de {");
+        ProxyConfigBuilder.Build(Options("off"), [new ProxyRoute("mueller", "mueller.hosting.de", false, "mueller-kd.hosting.de")])
+            .ShouldContain("http://mueller.hosting.de, http://mueller-kd.hosting.de {");
+        ProxyConfigBuilder.Build(Options(), [new ProxyRoute("mueller", "mueller.hosting.de", false, "boese {")]).ShouldNotContain("boese");
+    }
+
+    [Fact]
     public void Build_GesperrterMandant_ZeigtWartungsseite()
     {
         var config = ProxyConfigBuilder.Build(Options(), [new ProxyRoute("mueller", "mueller.hosting.de", true)]);

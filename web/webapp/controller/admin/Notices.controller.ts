@@ -11,12 +11,13 @@ import Title from "sap/m/Title";
 import VBox from "sap/m/VBox";
 import Text from "sap/m/Text";
 import { announcementCard, buildCards, maintenanceCard, type NoticeCard as Card } from "../../util/noticeView";
+import { closureScopes, closureState, type PortalClosure } from "../../util/portalClosure";
 import { cardSettings, openNoticeDetails } from "../../util/noticeDialog";
 
 interface Announcement { id: string; title: string; text: string; severity: string; startsAt: string | null; endsAt: string | null; roleIds: string[] | null; notify: boolean }
 interface Maintenance { message: string | null; startsAt: string; endsAt: string | null; adminsMayWork: boolean; lockApps?: boolean }
-interface Doc { announcements: Announcement[]; maintenance: Maintenance | null }
-interface Overview { instance: Doc; console: Doc; consoleManaged: boolean; serverTime: string }
+interface Doc { announcements: Announcement[]; maintenance: Maintenance | null; portal?: PortalClosure | null }
+interface Overview { instance: Doc; console: Doc; consoleManaged: boolean; serverTime: string; portalUrl?: string | null }
 interface Role { id: string; name: string }
 
 const severities: Record<string, { text: string; state: string }> = {
@@ -38,7 +39,7 @@ export default class Notices extends BaseController {
 	private roles: Role[] = [];
 
 	onInit(): void {
-		this.local({ busy: false, announcements: [], console: [], consoleMaintenance: "", maintenance: {}, preview: [] as Card[], maintenancePreview: null });
+		this.local({ busy: false, announcements: [], console: [], consoleMaintenance: "", maintenance: {}, portal: {}, preview: [] as Card[], maintenancePreview: null });
 	}
 
 	onRouteMatched(): void { void this.load(); }
@@ -72,6 +73,8 @@ export default class Notices extends BaseController {
 			state: running ? "Error" : w ? "Warning" : "Success",
 			detail: w ? `${period(w)}${w.message ? `, ${w.message}` : ""}${w.adminsMayWork ? ", Administratoren arbeiten weiter" : ", auch Administratoren gesperrt"}${w.lockApps === false ? ", Apps arbeiten auf dem Gerät weiter" : ", Apps gesperrt"}` : "",
 		});
+		const portal = closureState(data.instance.portal, now);
+		m.setProperty("/portal", { ...portal, address: data.portalUrl ? `Adresse für Kunden: ${data.portalUrl}` : "Läuft unter der Adresse von EstrichONE." });
 		// Vorschau: genau die Karten, die Benutzer jetzt sehen (Hinweise der Konsole und der Instanz, Wartung der Konsole hat Vorrang).
 		const nowDate = new Date(now);
 		const current = (a: Announcement) => (!a.startsAt || new Date(a.startsAt).getTime() <= now) && (!a.endsAt || new Date(a.endsAt).getTime() > now);
@@ -86,6 +89,8 @@ export default class Notices extends BaseController {
 		this.statusLine([
 			running && { text: "Wartungsmodus aktiv: Benutzer sehen die Wartungsseite", level: "error" },
 			!running && !!w && (!w.endsAt || new Date(w.endsAt).getTime() > now) && { text: `Wartung geplant: ${period(w)}`, level: "info" },
+			portal.running && { text: "Kundenportal gesperrt, Büro und Apps arbeiten weiter", level: "warning" },
+			portal.has && !portal.running && { text: `Sperre des Kundenportals geplant ab ${dateTime(data.instance.portal!.startsAt)}`, level: "info" },
 			!!cm && { text: "Wartung durch den Betreiber angekündigt", level: "info" },
 		], active ? `${active} ${active === 1 ? "Ankündigung" : "Ankündigungen"} aktiv` : "keine Wartung, keine aktive Ankündigung");
 	}
@@ -190,6 +195,51 @@ export default class Notices extends BaseController {
 
 	onPlanMaintenance(): void { void this.maintenance(false); }
 	onStartMaintenance(): void { void this.maintenance(true); }
+
+	/** Nur das Kundenportal sperren: geplant (Beginn wählbar) oder sofort. */
+	private async closePortal(now: boolean): Promise<void> {
+		const c = this.data?.instance.portal;
+		const current = this.model().getProperty("/portal/has") ? c : null;
+		const start = toLocal(now ? null : current?.startsAt ?? null);
+		const end = toLocal(current?.endsAt ?? null);
+		const saved = await openForm<PortalClosure>({
+			title: now ? "Kundenportal jetzt sperren" : "Sperre des Kundenportals planen", width: "34rem", danger: now,
+			intro: "Kunden sehen in dieser Zeit einen Hinweis mit Ihren Kontaktdaten. Büro und Apps arbeiten normal weiter. Ohne Ende gilt die Sperre, bis Sie sie aufheben.",
+			initial: { reason: current && !current.isMaintenance ? "closed" : "maintenance", message: current?.message ?? "", startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time,
+				forms: current?.forms ?? true, inquiries: current?.inquiries ?? true, approvals: current?.approvals ?? true, subcontractors: current?.subcontractors ?? false },
+			fields: [
+				{ key: "reason", label: "Überschrift", type: "segmented", options: [{ key: "maintenance", text: "Wartungsarbeiten" }, { key: "closed", text: "Vorübergehend geschlossen" }] },
+				{ key: "message", label: "Nachricht an die Kunden", type: "textarea", rows: 3, maxLength: 2000, placeholder: "z. B. Wegen Betriebsurlaub nehmen wir ab dem 7. Januar wieder Anfragen an." },
+				...(now ? [] : [{ key: "startDate", label: "Beginn (Tag)", type: "date" as const, required: true }, { key: "startTime", label: "Beginn (Uhrzeit)", type: "time" as const, required: true }]),
+				{ key: "endDate", label: "Ende (Tag)", type: "date" }, { key: "endTime", label: "Ende (Uhrzeit)", type: "time" },
+				{ key: "sScope", label: "Gesperrte Bereiche", type: "section" },
+				{ key: "forms", label: closureScopes[0].text, type: "checkbox", placeholder: "Kontakt- und Anfrageformulare auf Ihrer Website" },
+				{ key: "inquiries", label: closureScopes[1].text, type: "checkbox", placeholder: "Seite zum Stand der Anfrage mit Nachrichten" },
+				{ key: "approvals", label: closureScopes[2].text, type: "checkbox", placeholder: "Abnahme freigeben und Dokument bestätigen" },
+				{ key: "subcontractors", label: closureScopes[3].text, type: "checkbox", placeholder: "Baustellen, Dokumente und Nachrichten der Subunternehmer" },
+			],
+			submitText: now ? "Jetzt sperren" : "Speichern",
+			submit: (v) => put<PortalClosure>("system/notices/admin/portal", {
+				message: v.message || null, isMaintenance: v.reason !== "closed", startsAt: now ? new Date().toISOString() : toIso(v.startDate, v.startTime), endsAt: toIso(v.endDate, v.endTime),
+				forms: !!v.forms, inquiries: !!v.inquiries, approvals: !!v.approvals, subcontractors: !!v.subcontractors,
+			}),
+		});
+		if (saved) {
+			this.toast(now ? "Kundenportal ist gesperrt" : "Sperre gespeichert");
+			await this.load();
+		}
+	}
+
+	onPlanPortal(): void { void this.closePortal(false); }
+	onClosePortal(): void { void this.closePortal(true); }
+
+	async onOpenPortal(): Promise<void> {
+		if (!(await this.confirm("Sperre aufheben? Kunden erreichen Formulare, Kundenportal und Freigabelinks danach sofort wieder.", { action: "Aufheben" }))) return;
+		if (await this.run(async () => { await del("system/notices/admin/portal"); return true; })) {
+			this.toast("Kundenportal ist geöffnet");
+			await this.load();
+		}
+	}
 
 	onEndMaintenance(): void {
 		MessageBox.confirm("Wartung beenden bzw. Planung verwerfen? Benutzer können sich danach sofort wieder anmelden.", {

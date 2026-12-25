@@ -88,9 +88,13 @@ jobs:
           curl --fail --cacert caddy-root.crt -s https://localhost/verwaltung/benutzer | grep -q 'id="sap-ui-bootstrap"'
           curl --fail --cacert caddy-root.crt -sI https://localhost/ | grep -qi "content-security-policy: default-src 'self'"
           # Kundenseiten laufen über den Container „portal“; fällt er aus, geht es direkt weiter. Anderes beantwortet er mit 404.
-          portal() { docker compose exec -T portal wget -S -q -O /dev/null "http://127.0.0.1:8080$1" 2>&1 | grep -o 'HTTP/1.1 [0-9]*' | tail -n 1; }
-          test "$(portal /health/portal)" = "HTTP/1.1 200"
+          portal() { docker compose exec -T caddy wget -S -q -O /dev/null "http://portal:8080$1" 2>&1 | grep -o 'HTTP/1.1 [0-9]*' | tail -n 1; }
+          test "$(portal /health/live)" = "HTTP/1.1 200"
           test "$(portal /api/v1/server-info)" = "HTTP/1.1 404"
+          # Eigene Domain des Kundenportals: Startseite für Kunden, keine Anmeldung, keine übrige API.
+          eigene() { curl --cacert caddy-root.crt --connect-to ::localhost: -s "$@"; }
+          eigene https://kundenportal.localhost/ | grep -q "Kundenportal"
+          test "$(eigene -o /dev/null -w '%{http_code}' https://kundenportal.localhost/api/v1/bauakten)" = 404
           kunde() { curl --cacert caddy-root.crt -s -o /dev/null -w '%{http_code}' https://localhost/anfrage/unbekannt; }
           mit="$(kunde)"; docker compose stop portal; ohne="$(kunde)"; docker compose start portal
           test "$mit" = 404 && test "$ohne" = 404

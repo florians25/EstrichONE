@@ -778,6 +778,11 @@ export default class AppController extends BaseController {
 		void notices.recheck();
 	}
 
+	/** Kundenportal gesperrt: Seite neu laden. */
+	onReload(): void {
+		window.location.reload();
+	}
+
 	onOutageRetry(): void {
 		void notices.retryOutage();
 	}

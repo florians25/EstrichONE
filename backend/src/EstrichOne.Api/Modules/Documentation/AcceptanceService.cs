@@ -54,7 +54,7 @@ public sealed class AcceptanceService(
         var days = (await settings.GetAsync(cancellationToken)).Bauakte.AcceptanceLinkDays;
         var expires = clock.GetUtcNow().AddDays(days);
         var token = protocol.IssueCustomerLink(expires, email);
-        var url = $"{(options.Value.PublicUrl?.ToString() ?? baseUrl).TrimEnd('/')}/abnahme/{token}";
+        var url = $"{(PublicAddress.Portal(options.Value) ?? options.Value.PublicUrl?.ToString() ?? baseUrl).TrimEnd('/')}/abnahme/{token}";
         var emailed = false;
         if (!string.IsNullOrWhiteSpace(email))
         {

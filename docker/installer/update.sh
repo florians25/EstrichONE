@@ -13,6 +13,9 @@
 #   sudo /opt/estrichone/update.sh --wartung-an ["TEXT"]   geplante Wartung: alle sehen die Wartungsseite, die API antwortet
 #        503 MAINTENANCE (Apps behalten ihre Eingaben); --wartung-aus beendet sie (data/backup-status/wartung.json).
 #
+#   sudo /opt/estrichone/update.sh --kundenportal firma-kd.estrichone.de|aus   eigene Domain für Webformular, Kundenportal
+#        und Freigabelinks (DNS-Eintrag und bei Nginx Proxy Manager ein weiterer Proxy Host nötig); „aus“ = Hauptadresse
+#
 # Ablauf (mindestens 2,5 Minuten, update-phases.sh): Version ermitteln, Images laden → 1. Ankündigung (60 s, Countdown für
 # alle Benutzer, Apps gleichen ab) → 2. Update (≥ 60 s: Sitzungen enden, Wartungsbildschirm; Sicherung, Installer der
 # Zielversion – Konfiguration und Daten bleiben –, warten, bis alle Dienste gesund sind, Version prüfen) → 3. Abschluss
@@ -31,6 +34,7 @@ ACTION=update
 AUTO_MODE=""
 AUTO_WINDOW=""
 MAINTENANCE_TEXT=""
+PORTAL_DOMAIN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ohne-sicherung|--no-backup) BACKUP=0 ;;
@@ -40,11 +44,13 @@ while [ $# -gt 0 ]; do
     --wartung-an|--maintenance-on)
       ACTION=maintenance_on
       case "${2:-}" in ""|-*) ;; *) MAINTENANCE_TEXT="$2"; shift ;; esac ;;
+    --kundenportal|--customer-portal)
+      ACTION=portal; PORTAL_DOMAIN="${2:-}"; [ $# -gt 1 ] && shift ;;
     --wartung-aus|--maintenance-off) ACTION=maintenance_off ;;
     --automatik|--auto-setup)
       ACTION=setup; AUTO_MODE="${2:-}"; [ $# -gt 1 ] && shift
       case "${2:-}" in [0-9]*-[0-9]*) AUTO_WINDOW="$2"; shift ;; esac ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     v[0-9]*|[0-9]*) TARGET="${1#v}" ;;
     *) echo "Unbekannte Angabe: $1 (Hilfe: $0 --help)" >&2; exit 2 ;;
   esac
@@ -199,6 +205,24 @@ fi
 if [ "$ACTION" = "maintenance_off" ]; then
   rm -f "$MAINTENANCE_FILE"
   echo "Wartungsmodus aus: EstrichONE ist wieder erreichbar."
+  exit 0
+fi
+
+# Eigene Domain des Kundenportals: in die .env schreiben und die betroffenen Dienste neu starten.
+if [ "$ACTION" = "portal" ]; then
+  case "$PORTAL_DOMAIN" in
+    "") fail "Domain angeben, z. B. sudo $SELF --kundenportal firma-kd.estrichone.de (oder: aus)." ;;
+    aus|off) sed -i '/^ESTRICHONE_PORTAL_DOMAIN=/d' "$DIR/.env" ;;
+    *) echo "$PORTAL_DOMAIN" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' || fail "Ungültige Domain: $PORTAL_DOMAIN (ohne https://)"
+       [ "$PORTAL_DOMAIN" != "$(env_value ESTRICHONE_DOMAIN)" ] || fail "Das Kundenportal braucht eine andere Domain als EstrichONE."
+       set_env ESTRICHONE_PORTAL_DOMAIN "$PORTAL_DOMAIN" ;;
+  esac
+  (cd "$DIR" && docker compose -p estrichone up -d) || fail "Dienste konnten nicht neu gestartet werden."
+  case "$PORTAL_DOMAIN" in
+    aus|off) echo "Das Kundenportal läuft wieder unter der Hauptadresse." ;;
+    *) echo "Das Kundenportal läuft unter https://$PORTAL_DOMAIN. Nötig dafür: DNS-Eintrag auf diesen Server."
+       if [ "$(env_value ESTRICHONE_MODE)" = "proxy" ]; then echo "Im Nginx Proxy Manager einen weiteren Proxy Host anlegen: $PORTAL_DOMAIN, dasselbe Ziel und derselbe Port wie bisher, mit SSL-Zertifikat."; fi ;;
+  esac
   exit 0
 fi
 

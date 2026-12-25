@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using EstrichOne.Hosting.Data;
+using EstrichOne.Hosting.Domain;
 using EstrichOne.Hosting.Infrastructure;
 using Microsoft.Extensions.Options;
 
@@ -106,6 +107,8 @@ public sealed partial class InstanceFiles(IOptions<HostingOptions> options, Inst
             builder.AppendLine(CultureInfo.InvariantCulture, $"    cpus: {plan.CpuLimit.ToString("0.##", CultureInfo.InvariantCulture)}");
         }
 
+        builder.AppendLine("  portal:");
+        builder.AppendLine("    labels: *tenant-labels");
         builder.AppendLine("  caddy:");
         builder.AppendLine("    labels: *tenant-labels");
         builder.AppendLine("    # Keine veröffentlichten Ports: Zugriff nur über den gemeinsamen Reverse Proxy.");
@@ -129,8 +132,15 @@ public sealed partial class InstanceFiles(IOptions<HostingOptions> options, Inst
         ["ESTRICHONE_REGISTRY"] = settings.Registry,
         ["ESTRICHONE_DOMAIN"] = tenant.Domain,
         ["ESTRICHONE_PUBLIC_URL"] = PublicUrl(tenant.Domain, settings),
+        ["ESTRICHONE_PORTAL_DOMAIN"] = PortalDomain(tenant.Slug, settings),
         ["ESTRICHONE_SERVER_NAME"] = $"\"{tenant.CompanyName}\"",
     };
+
+    /// <summary>Domain des Kundenportals: <c>&lt;kürzel&gt;-kd.&lt;basis-domain&gt;</c>, z. B. <c>firma-kd.estrichone.de</c>.</summary>
+    public static string PortalDomain(string slug, HostingOptions settings) => $"{slug}{PortalSuffix}{Validation.NormalizeDomain(settings.BaseDomain)}";
+
+    /// <summary>Endung aller Kundenportal-Domains; für Mandanten selbst nicht wählbar.</summary>
+    public const string PortalSuffix = "-kd.";
 
     public static string PublicUrl(string domain, HostingOptions settings) =>
         (string.Equals(settings.Tls, "off", StringComparison.OrdinalIgnoreCase) ? "http://" : "https://") + domain;
@@ -149,6 +159,7 @@ public sealed partial class InstanceFiles(IOptions<HostingOptions> options, Inst
         builder.AppendLine("ESTRICHONE_MODE=proxy");
         builder.AppendLine(CultureInfo.InvariantCulture, $"ESTRICHONE_DOMAIN={values["ESTRICHONE_DOMAIN"]}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"ESTRICHONE_PUBLIC_URL={values["ESTRICHONE_PUBLIC_URL"]}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"ESTRICHONE_PORTAL_DOMAIN={values["ESTRICHONE_PORTAL_DOMAIN"]}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"ESTRICHONE_SERVER_NAME={values["ESTRICHONE_SERVER_NAME"]}");
         builder.AppendLine("ESTRICHONE_DATA_DIR=./data");
         builder.AppendLine(CultureInfo.InvariantCulture, $"ESTRICHONE_HTTP_PORT={InstanceLayout.InstanceHttpPort}");

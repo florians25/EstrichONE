@@ -171,7 +171,7 @@ Danach ist die Einrichtung dauerhaft gesperrt. Es gibt keine Standardpasswörter
 | Dienst | Aufgabe | Von außen erreichbar |
 |---|---|---|
 | `caddy` | Weboberfläche (Image `estrichone/web`), HTTPS, Zertifikate, Weiterleitung an die API | ja (80, 443) |
-| `portal` | Kundenseiten: Webformular, Kundenportal, Freigabelinks; ohne Zugang zu Datenbank, Dateien und Schlüsseln. Fällt er aus, leitet `caddy` direkt an die API | nein |
+| `portal` | Kundenseiten: Webformular, Kundenportal, Freigabelinks. API-Image mit dem Befehl `portal`; stellt die Seiten selbst dar, Daten nur über die API, ohne Zugang zu Datenbank, Dateien und Schlüsseln. Eigene Domain: `ESTRICHONE_PORTAL_DOMAIN` bzw. `update.sh --kundenportal DOMAIN`. Fällt er aus, leitet `caddy` direkt an die API | nein |
 | `api` | EstrichONE-Server; aktualisiert beim Start das Datenbankschema | nein |
 | `postgres` | Datenbank | nein (internes Netz ohne Internetzugang) |
 | `backup` | tägliche verschlüsselte Sicherung (restic), Prüfung, Wiederherstellungstest | nein |

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using EstrichOne.Api.Modules.Notices.Exports;
@@ -15,8 +16,11 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
 {
     public const string FileName = "kundenhinweis.html";
     public const string Policy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *";
+    private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
     private static readonly string[] CustomerPages = ["/api/v1/public/inquiries"];
+
+    private CompanyInfo? _company;
 
     public string Html { get; private set; } = Build(null);
 
@@ -26,7 +30,8 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        Html = Build(await scope.ServiceProvider.GetRequiredService<ICompanyProfiles>().GetProfileAsync(cancellationToken));
+        _company = await scope.ServiceProvider.GetRequiredService<ICompanyProfiles>().GetProfileAsync(cancellationToken);
+        Html = Build(_company);
         if (updates.Path is not { } state || Path.GetDirectoryName(state) is not { Length: > 0 } directory || !Directory.Exists(directory))
         {
             return;
@@ -42,7 +47,35 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
         File.Move(file + ".tmp", file, overwrite: true);
     }
 
-    public Task WriteAsync(HttpContext context)
+    /// <summary>Sperre des Kundenportals: Kundenseiten bekommen die Hinweisseite, Freigabelinks und Subunternehmerportal 503 <c>PORTAL_CLOSED</c>.</summary>
+    public async Task WriteClosedAsync(HttpContext context, PortalClosure closure)
+    {
+        // Firmendaten der letzten Aktualisierung (höchstens zwei Minuten alt); direkt nach dem Start einmal nachladen.
+        if (_company is null)
+        {
+            await RefreshAsync(context.RequestAborted);
+        }
+
+        if (closure.EndsAt is { } end)
+        {
+            context.Response.Headers.RetryAfter = Math.Max(60, (int)(end - DateTimeOffset.UtcNow).TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (IsCustomerPage(context.Request.Path))
+        {
+            await WriteAsync(context, Build(_company, closure));
+            return;
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        await Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: closure.Title,
+            detail: closure.Message ?? "Diese Seite ist vorübergehend nicht verfügbar. Bitte nehmen Sie in dieser Zeit direkt Kontakt mit uns auf.",
+            extensions: new Dictionary<string, object?> { ["code"] = "PORTAL_CLOSED", ["endsAt"] = closure.EndsAt, ["contact"] = _company }).ExecuteAsync(context);
+    }
+
+    public Task WriteAsync(HttpContext context) => WriteAsync(context, Html);
+
+    private static Task WriteAsync(HttpContext context, string html)
     {
         // Die Wartungssperre steht vor den übrigen Middlewares, die Kopfzeilen setzt die Seite daher selbst.
         context.Response.Headers.ContentSecurityPolicy = Policy;
@@ -57,7 +90,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
         }
 
         context.Response.ContentType = "text/html; charset=utf-8";
-        return context.Response.WriteAsync(Html, context.RequestAborted);
+        return context.Response.WriteAsync(html, context.RequestAborted);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -85,7 +118,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
         }
     }
 
-    internal static string Build(CompanyInfo? company)
+    internal static string Build(CompanyInfo? company, PortalClosure? closure = null)
     {
         static string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
         var contact = new StringBuilder();
@@ -103,6 +136,10 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
 
         var way = company?.Email is { Length: > 0 } ? "Bitte senden Sie uns Ihre Anfrage in dieser Zeit direkt per E-Mail."
             : "Bitte nehmen Sie in dieser Zeit direkt Kontakt mit uns auf.";
+        var title = closure?.Title ?? "Wartungsarbeiten";
+        var until = closure?.EndsAt is { } end
+            ? $"<p><strong>Voraussichtlich wieder verfügbar ab {TimeZoneInfo.ConvertTime(end, Berlin).ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)} Uhr.</strong></p>" : string.Empty;
+        var text = closure?.Message is { } message ? $"<p>{E(message).ReplaceLineEndings("<br>")}</p><p>{way}</p>" : $"<p>Diese Seite ist gerade nicht verfügbar. {way}</p>";
         return $$"""
             <!doctype html>
             <html lang="de">
@@ -111,7 +148,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="robots" content="noindex">
             <meta http-equiv="refresh" content="60">
-            <title>Wartungsarbeiten</title>
+            <title>{{title}}</title>
             <style>
             *{box-sizing:border-box}
             body{margin:0;background:#e9f0f9;color:#12233d;font:16px/1.5 "IBM Plex Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
@@ -120,14 +157,15 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
             h1{margin:0 0 12px;font-size:32px;line-height:1.25;font-weight:400}
             p{margin:0 0 12px}a{color:#0f62fe;overflow-wrap:anywhere}.klein{margin:24px 0 0;padding-top:16px;border-top:1px solid #d9e2ee;color:#4a5b73;font-size:14px}
             .knopf{display:inline-block;margin:12px 0 24px;padding:12px 64px 12px 16px;background:#0f62fe;color:#fff;text-decoration:none}
-            @media(max-width:671px){main{margin:8px 0 0;padding:24px 16px}h1{font-size:26px}.knopf{display:block}}
+            @media(max-width:671px){main{margin:8px 0 0;padding:24px 16px}h1{font-size:26px}.knopf{display:block} }
             </style>
             </head>
             <body>
             {{(company?.Name is { Length: > 0 } name ? $"<div class=\"leiste\">{E(name)}</div>" : string.Empty)}}
             <main>
-            <h1>Wartungsarbeiten</h1>
-            <p>Diese Seite ist gerade nicht verfügbar. {{way}}</p>
+            <h1>{{title}}</h1>
+            {{text}}
+            {{until}}
             {{contact}}
             <p class="klein">Haben Sie eben etwas abgeschickt? Dann ist es noch nicht bei uns angekommen. Diese Seite lädt automatisch neu, sobald alles wieder verfügbar ist.</p>
             </main>
@@ -142,16 +180,16 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
 
 internal sealed class MaintenanceOutlook(NoticeStore store, UpdateMaintenanceReader updates, TimeProvider clock) : IMaintenanceOutlook
 {
-    public DateTimeOffset? StartsWithin(TimeSpan period)
+    public UpcomingPause? StartsWithin(TimeSpan period, PathString page)
     {
         var now = clock.GetUtcNow();
         if (updates.Current() is { Blocking: false } update)
         {
-            return update.PhaseEndsAt ?? now;
+            return new UpcomingPause(update.PhaseEndsAt ?? now, "Wartungsarbeiten");
         }
 
-        var next = new[] { store.Current.Maintenance, store.Instance.Maintenance }.Where(w => w is not null && w.StartsAt > now && w.StartsAt - now <= period)
-            .Select(w => w!.StartsAt).DefaultIfEmpty(DateTimeOffset.MaxValue).Min();
-        return next == DateTimeOffset.MaxValue ? null : next;
+        var closure = store.Instance.Portal is { } portal && portal.Covers(page) ? new UpcomingPause(portal.StartsAt, portal.Title) : null;
+        return new[] { store.Current.Maintenance, store.Instance.Maintenance }.OfType<MaintenanceWindow>().Select(w => new UpcomingPause(w.StartsAt, "Wartungsarbeiten"))
+            .Append(closure).OfType<UpcomingPause>().Where(p => p.At > now && p.At - now <= period).MinBy(p => p.At);
     }
 }
