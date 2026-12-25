@@ -3,6 +3,7 @@ using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Contacts.Exports;
+using EstrichOne.Api.Modules.Documentation.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -16,7 +17,7 @@ public sealed record CallResponse(
     string? CallerEmail, string? Company, Guid? CustomerId, string? CustomerName, Guid? BauakteId, string? BauakteLabel, string? Subject,
     string? Notes, bool FollowUp, DateOnly? DueDate, string? NextStep, InquiryStatus InquiryStatus, decimal? AreaSquareMeters, string? ScreedType,
     DateOnly? DesiredStart, string? SiteStreet, string? SitePostalCode, string? SiteCity, Guid? ConvertedBauakteId, string? ConvertedBauakteNumber,
-    Guid HandledByUserId, string? HandledByName, DateTimeOffset CalledAt, DateTimeOffset UpdatedAt, long Version, string? Number = null);
+    Guid HandledByUserId, string? HandledByName, DateTimeOffset CalledAt, DateTimeOffset UpdatedAt, long Version, string? Number = null, Guid? FormId = null, string? FormName = null, bool AwaitingReply = false);
 
 public sealed record SaveCallRequest(
     [property: Required] Guid Id,
@@ -51,9 +52,16 @@ public sealed record SetInquiryStatusRequest(InquiryStatus Status);
 
 /// <param name="Title">Bauvorhaben; leer = aus Betreff, Firma oder Name der Anfrage.</param>
 /// <param name="CreateCustomer">Ohne verknüpften Kunden einen Kunden aus Name/Firma der Anfrage anlegen.</param>
-public sealed record ConvertInquiryRequest([property: MaxLength(200)] string? Title = null, bool CreateCustomer = true);
+/// <param name="CustomerId">Vorhandener Kunde statt des verknüpften bzw. neuen.</param>
+/// <param name="Status">Beginn als Anfrage (noch kein Auftrag) oder geplant (Standard).</param>
+/// <param name="CopyFiles">Dateien der Anfrage in die Bauakte übernehmen.</param>
+public sealed record ConvertInquiryRequest([property: MaxLength(200)] string? Title = null, bool CreateCustomer = true, Guid? CustomerId = null,
+    [property: MaxLength(200)] string? SiteStreet = null, [property: MaxLength(10)] string? SitePostalCode = null, [property: MaxLength(100)] string? SiteCity = null,
+    BauakteStatus Status = BauakteStatus.Planned, bool CopyFiles = true);
 
-public sealed record ConvertInquiryResponse(CallResponse Inquiry, Guid BauakteId, string? BauakteNumber);
+/// <param name="FilesCopied">Übernommene Dateien.</param>
+/// <param name="FilesFailed">Dateien, die zurzeit nicht lesbar waren und in der Anfrage bleiben.</param>
+public sealed record ConvertInquiryResponse(CallResponse Inquiry, Guid BauakteId, string? BauakteNumber, int FilesCopied = 0, int FilesFailed = 0);
 
 /// <summary>Anrufe und Anfragen (Büro). Lesen mit „Kontakte lesen“, Erfassen mit „Kontakte bearbeiten“.</summary>
 internal static class CallEndpoints
@@ -85,7 +93,8 @@ internal static class CallEndpoints
     private static async Task<Ok<List<CallResponse>>> ListAsync(
         EstrichOneDbContext db, TimeProvider clock, CancellationToken cancellationToken,
         [FromQuery] string? kind = null, [FromQuery] string? status = null, [FromQuery] bool due = false, [FromQuery] bool open = false,
-        [FromQuery] Guid? customerId = null, [FromQuery] Guid? bauakteId = null, [FromQuery] string? search = null, [FromQuery] int? limit = null)
+        [FromQuery] Guid? customerId = null, [FromQuery] Guid? bauakteId = null, [FromQuery] string? search = null, [FromQuery] int? limit = null,
+        [FromQuery] Guid? handledBy = null, [FromQuery] Guid? formId = null)
     {
         var query = db.Set<CallRecord>().AsNoTracking();
         if (Enum.TryParse<CallKind>(kind, ignoreCase: true, out var k))
@@ -119,12 +128,24 @@ internal static class CallEndpoints
             query = query.Where(c => c.BauakteId == bauakte || c.ConvertedBauakteId == bauakte);
         }
 
+        if (handledBy is { } user)
+        {
+            query = query.Where(c => c.HandledByUserId == user);
+        }
+
+        if (formId is { } form)
+        {
+            query = query.Where(c => c.FormId == form);
+        }
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = $"%{search.Trim()}%";
             query = query.Where(c => (c.Number != null && EF.Functions.ILike(c.Number, pattern))
                 || (c.CallerName != null && EF.Functions.ILike(c.CallerName, pattern))
                 || (c.Company != null && EF.Functions.ILike(c.Company, pattern))
+                || (c.CallerEmail != null && EF.Functions.ILike(c.CallerEmail, pattern))
+                || (c.SiteCity != null && EF.Functions.ILike(c.SiteCity, pattern))
                 || (c.CallerPhone != null && EF.Functions.ILike(c.CallerPhone, pattern))
                 || (c.Subject != null && EF.Functions.ILike(c.Subject, pattern))
                 || (c.Notes != null && EF.Functions.ILike(c.Notes, pattern)));
@@ -171,6 +192,10 @@ internal static class CallEndpoints
             }
 
             db.Add(call);
+            if (call.Kind == CallKind.Inquiry)
+            {
+                db.Add(InquiryEntry.Create(call.Id, InquiryEntryKind.Received, null, currentUser.UserId, clock.GetUtcNow()));
+            }
         }
         else if (call.Kind != request.Kind)
         {
@@ -191,7 +216,7 @@ internal static class CallEndpoints
     }
 
     private static async Task<Results<Ok<CallResponse>, ProblemHttpResult>> SetStatusAsync(
-        Guid id, SetInquiryStatusRequest request, EstrichOneDbContext db, CancellationToken cancellationToken)
+        Guid id, SetInquiryStatusRequest request, EstrichOneDbContext db, ICurrentUser currentUser, InquiryService inquiries, CancellationToken cancellationToken)
     {
         var call = await db.Set<CallRecord>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (call is null)
@@ -204,6 +229,7 @@ internal static class CallEndpoints
             return Conflict("Zur Bauakte wird eine Anfrage über „In Bauakte umwandeln“.");
         }
 
+        var changed = call.InquiryStatus != request.Status;
         try
         {
             call.SetStatus(request.Status);
@@ -211,6 +237,11 @@ internal static class CallEndpoints
         catch (InvalidOperationException exception)
         {
             return Conflict(exception.Message);
+        }
+
+        if (changed)
+        {
+            inquiries.Record(call.Id, InquiryEntryKind.StatusChanged, null, currentUser.UserId, request.Status);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -232,7 +263,7 @@ internal static class CallEndpoints
 
     private static async Task<Results<Ok<ConvertInquiryResponse>, ProblemHttpResult>> ConvertAsync(
         Guid id, ConvertInquiryRequest request, EstrichOneDbContext db, IBauakteFactory bauakten, ICustomerNumbers numbers, ICustomerSyncDefault syncDefault,
-        CancellationToken cancellationToken)
+        ICurrentUser currentUser, InquiryService inquiries, IGeneratedDocuments documents, CancellationToken cancellationToken)
     {
         var call = await db.Set<CallRecord>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (call is null || call.Kind != CallKind.Inquiry)
@@ -245,13 +276,18 @@ internal static class CallEndpoints
             return Conflict("Die Anfrage ist bereits eine Bauakte.");
         }
 
-        if (await CustomerAssignment.CheckAsync(db, call.CustomerId, null, cancellationToken) is { } refused)
+        if (request.Status is not (BauakteStatus.Planned or BauakteStatus.Inquiry))
+        {
+            return Validation("Eine neue Bauakte beginnt als Anfrage oder geplant.");
+        }
+
+        if (await CustomerAssignment.CheckAsync(db, request.CustomerId ?? call.CustomerId, null, cancellationToken) is { } refused)
         {
             return Validation(refused.Message, refused.Code);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var customerId = call.CustomerId;
+        var customerId = request.CustomerId ?? call.CustomerId;
         if (customerId is null && request.CreateCustomer && (call.Company ?? call.CallerName) is { } customerName)
         {
             var contact = Contact.Create(Guid.CreateVersion7(), call.Company is null ? ContactKind.Person : ContactKind.Company, customerName);
@@ -279,15 +315,16 @@ internal static class CallEndpoints
             call.AreaSquareMeters is { } area ? $"Fläche laut Anfrage: {area.ToString("0.##", German)} m²" : null,
             call.ScreedType is { } screed ? $"Estrich laut Anfrage: {screed}" : null,
             call.DesiredStart is { } start ? $"Wunschtermin: {start.ToString("dd.MM.yyyy", German)}" : null,
-        }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        var created = await bauakten.CreateAsync(Guid.CreateVersion7(), title, call.SiteStreet, call.SitePostalCode, call.SiteCity,
-            string.IsNullOrWhiteSpace(description) ? null : description, customerId, BauakteStatus.Planned, cancellationToken);
+        }.Concat(call.Answers.Select(a => $"{a.Label}: {a.Value}")).Where(s => !string.IsNullOrWhiteSpace(s)));
+        var created = await bauakten.CreateAsync(Guid.CreateVersion7(), title, Blank(request.SiteStreet) ?? call.SiteStreet,
+            Blank(request.SitePostalCode) ?? call.SitePostalCode, Blank(request.SiteCity) ?? call.SiteCity,
+            string.IsNullOrWhiteSpace(description) ? null : description, customerId, request.Status, cancellationToken);
         if (created is not { } bauakte)
         {
             return Validation("Die Bauakte konnte nicht angelegt werden.");
         }
 
-        if (call.CustomerId is null && customerId is not null)
+        if (call.CustomerId != customerId && customerId is not null)
         {
             call.Update(new CallDetails(call.Direction, call.Source, call.Priority, call.CallerName, call.CallerPhone, call.CallerEmail, call.Company,
                 customerId, null, call.Subject, call.Notes, call.FollowUp, call.DueDate, call.NextStep, call.AreaSquareMeters, call.ScreedType,
@@ -295,9 +332,29 @@ internal static class CallEndpoints
         }
 
         call.MarkConverted(bauakte.Id);
+        call.CompleteFollowUp();
+        inquiries.Record(call.Id, InquiryEntryKind.Converted, bauakte.Number, currentUser.UserId);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new ConvertInquiryResponse((await ToResponsesAsync(db, [call], cancellationToken))[0], bauakte.Id, bauakte.Number));
+
+        // Erst nach dem Anlegen: Eine Datei, die gerade nicht lesbar ist, verhindert die Bauakte nicht.
+        var (copied, failed) = (0, 0);
+        if (request.CopyFiles)
+        {
+            foreach (var fileId in await db.Set<InquiryFile>().Where(f => f.InquiryId == call.Id).Select(f => f.FileId).ToListAsync(cancellationToken))
+            {
+                if (await documents.CopyLooseToBauakteAsync(fileId, bauakte.Id, currentUser.UserId, $"Aus Anfrage {call.Number}", cancellationToken))
+                {
+                    copied++;
+                }
+                else
+                {
+                    failed++;
+                }
+            }
+        }
+
+        return TypedResults.Ok(new ConvertInquiryResponse((await ToResponsesAsync(db, [call], cancellationToken))[0], bauakte.Id, bauakte.Number, copied, failed));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(Guid id, EstrichOneDbContext db, TimeProvider clock, CancellationToken cancellationToken)
@@ -313,7 +370,9 @@ internal static class CallEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<List<CallResponse>> ToResponsesAsync(EstrichOneDbContext db, IReadOnlyList<CallRecord> calls, CancellationToken cancellationToken)
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    internal static async Task<List<CallResponse>> ToResponsesAsync(EstrichOneDbContext db, IReadOnlyList<CallRecord> calls, CancellationToken cancellationToken)
     {
         var customerIds = calls.Select(c => c.CustomerId).OfType<Guid>().Distinct().ToList();
         var bauakteIds = calls.SelectMany(c => new[] { c.BauakteId, c.ConvertedBauakteId }).OfType<Guid>().Distinct().ToList();
@@ -323,6 +382,10 @@ internal static class CallEndpoints
             .ToDictionaryAsync(b => b.Id, b => (b.Number, b.Title), cancellationToken);
         var users = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
+        var formIds = calls.Select(c => c.FormId).OfType<Guid>().Distinct().ToList();
+        var forms = formIds.Count == 0 ? [] : await db.Set<InquiryForm>().IgnoreQueryFilters().AsNoTracking().Where(f => formIds.Contains(f.Id))
+            .ToDictionaryAsync(f => f.Id, f => f.Name, cancellationToken);
+
         return calls.Select(c =>
         {
             var linked = c.BauakteId is { } b && bauakten.TryGetValue(b, out var x) ? $"{x.Number ?? "neu"}, {x.Title}" : null;
@@ -331,17 +394,17 @@ internal static class CallEndpoints
                 c.CustomerId, c.CustomerId is { } cid ? customers.GetValueOrDefault(cid) : null, c.BauakteId, linked, c.Subject, c.Notes,
                 c.FollowUp, c.DueDate, c.NextStep, c.InquiryStatus, c.AreaSquareMeters, c.ScreedType, c.DesiredStart, c.SiteStreet, c.SitePostalCode,
                 c.SiteCity, c.ConvertedBauakteId, converted, c.HandledByUserId, users.GetValueOrDefault(c.HandledByUserId), c.CalledAt, c.UpdatedAt,
-                c.Version, c.Number);
+                c.Version, c.Number, c.FormId, c.FormId is { } fid ? forms.GetValueOrDefault(fid) : null, c.AwaitingReply);
         }).ToList();
     }
 
-    private static ProblemHttpResult NotFound() => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Nicht gefunden",
+    internal static ProblemHttpResult NotFound() => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Nicht gefunden",
         extensions: new Dictionary<string, object?> { ["code"] = "CALL_NOT_FOUND" });
 
-    private static ProblemHttpResult Conflict(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Nicht möglich",
+    internal static ProblemHttpResult Conflict(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Nicht möglich",
         detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "INQUIRY_STATE_CONFLICT" });
 
-    private static ProblemHttpResult Validation(string detail, string code = "VALIDATION_FAILED") => TypedResults.Problem(
+    internal static ProblemHttpResult Validation(string detail, string code = "VALIDATION_FAILED") => TypedResults.Problem(
         statusCode: StatusCodes.Status422UnprocessableEntity, title: "Ungültige Angaben", detail: detail,
         extensions: new Dictionary<string, object?> { ["code"] = code });
 }

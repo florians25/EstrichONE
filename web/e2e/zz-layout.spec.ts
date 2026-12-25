@@ -9,7 +9,7 @@ import { adminPassword, dialogFitIssues, layoutIssues, openSection, signIn } fro
 /** Hauptseiten (Pfade); Detailseiten mit ID werden zur Laufzeit ergänzt. */
 const pages = [
   '/start', '/tagesuebersicht', '/bauakten', '/bauakten/karte', '/dokumente', '/dokumente?reiter=freigaben', '/benachrichtigungen', '/chat',
-  '/anrufe', '/anfragen', '/kunden', '/bestellungen', '/material', '/lieferanten',
+  '/anrufe', '/anfragen', '/anfragen/formulare', '/anfragen/formulare/neu', '/kunden', '/bestellungen', '/material', '/lieferanten',
   '/planung/cockpit', '/planung', '/kalender', '/planung/arbeitsplan', '/planung/kolonnen', '/planung/geraete',
   '/personal', '/personal/urlaub', '/verwaltung', '/verwaltung/stammdaten', '/verwaltung/rollen', '/verwaltung/benutzer', '/verwaltung/nachrichten',
   '/it-center/geraete', '/it-center/helpdesk', '/it-center/helpdesk-einstellungen', '/wissen', '/it-center/meldungen', '/meine-meldungen', '/system/sicherung', '/system/backup-ziele', '/system/archiv', '/system/auslagerung', '/system/e-mail',

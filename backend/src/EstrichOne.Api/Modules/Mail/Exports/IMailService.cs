@@ -7,10 +7,11 @@ public sealed record MailAttachment(string FileName, string ContentType, byte[] 
 /// Freie E-Mail. <paramref name="Category"/> und <paramref name="RelatedEntity"/> erscheinen im Versandprotokoll.
 /// <paramref name="SenderAddress"/>: „Senden als“ (nur erlaubte Absender, sonst <see cref="ArgumentException"/>); leer = Standard-Absender.
 /// <paramref name="SenderUserId"/>: auslösender Benutzer (Anzeigename „Benutzer, Firma“, eigene Adresse).
+/// <paramref name="ReplyTo"/>: abweichende Antwortadresse, z. B. der Kunde bei einer Anfrage.
 /// </summary>
 public sealed record MailRequest(
     string To, string Subject, string TextBody, string? Category = null, string? RelatedEntity = null,
-    IReadOnlyList<MailAttachment>? Attachments = null, string? SenderAddress = null, Guid? SenderUserId = null);
+    IReadOnlyList<MailAttachment>? Attachments = null, string? SenderAddress = null, Guid? SenderUserId = null, string? ReplyTo = null);
 
 /// <summary>Auswahl im Feld „Senden als“; <paramref name="Name"/> ist der Anzeigename im Absender (immer der Betrieb).</summary>
 /// <param name="Kind"><c>account</c> (Postfach des Kontos), <c>list</c> (erlaubte Adresse) oder <c>own</c> (eigene Adresse des Benutzers).</param>

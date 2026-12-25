@@ -227,7 +227,7 @@ export default class Today extends BaseController {
 	onToOrders(): void { this.nav("/bestellungen"); }
 	onToCalls(): void { this.nav("/anrufe"); }
 	onToInquiries(): void { this.nav("/anfragen"); }
-	onInquiry(): void { this.nav("/anfragen"); }
+	onInquiry(event: Event): void { this.nav(`/anfragen/${this.obj<CallResponse>(event).id}`); }
 	onToApprovals(): void { this.nav("/dokumente?reiter=freigaben"); }
 	onToHelpdesk(): void { this.nav("/it-center/helpdesk"); }
 	onToBauakten(): void { this.nav("/bauakten"); }

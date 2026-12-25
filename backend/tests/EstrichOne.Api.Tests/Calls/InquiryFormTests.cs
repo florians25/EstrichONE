@@ -1,0 +1,317 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using EstrichOne.Api.Modules.Access;
+using EstrichOne.Api.Modules.Bauakten.Exports;
+using EstrichOne.Api.Modules.Calls;
+using EstrichOne.Api.Tests.Support;
+
+#pragma warning disable CA1861 // Anfragekörper im Test
+
+namespace EstrichOne.Api.Tests.Calls;
+
+/// <summary>Webformulare: Eingang als Anfrage, E-Mail an den Betrieb, Bestätigung nur wenn eingeschaltet, Statusseite, Schutz, Umwandlung.</summary>
+public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+    private ApiFactory _factory = null!;
+    private HttpClient _admin = null!;
+    private HttpClient _guest = null!;
+    private SmtpSink _smtp = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _factory = await ApiFactory.CreateMigratedAsync(postgres, new Dictionary<string, string>
+        {
+            ["EstrichOne:Authentication:RequestsPerMinutePerAddress"] = "100000",
+            ["EstrichOne:Inquiries:ViewsPerMinutePerAddress"] = "100000",
+            ["EstrichOne:Inquiries:SubmissionsPerTenMinutesPerAddress"] = "100000",
+        });
+        _admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
+        _guest = _factory.CreateClient(new() { AllowAutoRedirect = false });
+        _smtp = new SmtpSink();
+        (await _admin.PutAsJsonAsync("/api/v1/mail/settings", new
+        {
+            enabled = true, host = "127.0.0.1", port = _smtp.Port, security = "none", userName = (string?)null, password = (string?)null,
+            clearPassword = false, fromAddress = "buero@firma.example", fromName = "Estrichbau Test", replyTo = (string?)null,
+        }, Ct)).EnsureSuccessStatusCode();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _admin.Dispose();
+        _guest.Dispose();
+        await _smtp.DisposeAsync();
+        await _factory.DisposeAsync();
+    }
+
+    private static object Body(bool active = true, bool statusPage = true, string[]? sites = null, long? version = null) => new
+    {
+        name = "Website", title = "Estrich anfragen", active, statusPage, confirmByMail = true, version, sites = sites ?? ["https://www.firma.example/kontakt"],
+        notifyEmails = new[] { "anfragen@firma.example" },
+        fields = new object[]
+        {
+            new { key = "name", label = "Name", kind = "text", required = true },
+            new { key = "email", label = "E-Mail", kind = "email", required = true },
+            new { key = "phone", label = "Telefon", kind = "phone" },
+            new { key = "message", label = "Nachricht", kind = "textarea" },
+            new { key = "siteCity", label = "Ort", kind = "text" },
+            new { key = "areaSquareMeters", label = "Fläche in m²", kind = "number" },
+            new { key = "stockwerk", label = "Stockwerk", kind = "select", options = new[] { "Keller", "Erdgeschoss" } },
+            new { key = "files", label = "Fotos und Pläne", kind = "files" },
+        },
+    };
+
+    private async Task<InquiryFormResponse> FormAsync(object? body = null, Guid? id = null)
+    {
+        using var response = await _admin.PutAsJsonAsync($"/api/v1/inquiries/forms/{id ?? Guid.CreateVersion7()}", body ?? Body(), Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<InquiryFormResponse>(TestJson.Options, Ct))!;
+    }
+
+    private async Task<string> TicketAsync(string key)
+    {
+        var html = await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms/{key}", UriKind.Relative), Ct);
+        return WebUtility.HtmlDecode(TicketPattern().Match(html).Groups[1].Value);
+    }
+
+    private static Dictionary<string, string> Input(string ticket) => new()
+    {
+        ["_kennung"] = ticket, ["_webseite"] = "", ["_einwilligung"] = "ja", ["name"] = "Petra <b>Lang</b>", ["email"] = "petra.lang@example.org",
+        ["phone"] = "0871 123456", ["message"] = "Zwei Räume\nmit Fußbodenheizung", ["siteCity"] = "Landshut", ["areaSquareMeters"] = "120,5", ["stockwerk"] = "Keller",
+    };
+
+    private async Task<(HttpStatusCode Status, string Html)> PostAsync(string key, Dictionary<string, string> input, params (string Name, byte[] Content)[] files)
+    {
+        using var body = new MultipartFormDataContent();
+        foreach (var (name, value) in input)
+        {
+            body.Add(new StringContent(value), name);
+        }
+
+        foreach (var (name, content) in files)
+        {
+            body.Add(new ByteArrayContent(content), "files", name);
+        }
+
+        using var response = await _guest.PostAsync(new Uri($"/api/v1/public/inquiries/forms/{key}", UriKind.Relative), body, Ct);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private async Task<List<CallResponse>> InquiriesAsync() => (await _admin.GetFromJsonAsync<List<CallResponse>>("/api/v1/calls?kind=inquiry", TestJson.Options, Ct))!;
+
+    private async Task<InquiryDetailResponse> DetailAsync(Guid id) => (await _admin.GetFromJsonAsync<InquiryDetailResponse>($"/api/v1/inquiries/{id}", TestJson.Options, Ct))!;
+
+    private async Task AllowConfirmationAsync() =>
+        (await _admin.PutAsJsonAsync("/api/v1/mail/automatic", new { enabled = true, types = new[] { "inquiries" } }, Ct)).EnsureSuccessStatusCode();
+
+    private async Task<string> MailToAsync(string address, int index = 0)
+    {
+        var until = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < until)
+        {
+            var found = Mails(address);
+            if (found.Count > index)
+            {
+                using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(found[index]));
+                using var message = await MimeKit.MimeMessage.LoadAsync(stream, Ct);
+                return $"{message.Subject}\n{message.ReplyTo}\n{message.TextBody}\n{string.Join('\n', message.Attachments.Select(a => a.ContentDisposition?.FileName))}";
+            }
+
+            await Task.Delay(100, Ct);
+        }
+
+        throw new TimeoutException($"Keine E-Mail an {address}.");
+    }
+
+    private List<string> Mails(string address)
+    {
+        lock (_smtp.Messages)
+        {
+            return _smtp.Messages.Where(m => m.To.Any(t => t.Contains(address, StringComparison.OrdinalIgnoreCase))).Select(m => m.Data).ToList();
+        }
+    }
+
+    [Fact]
+    public async Task Submission_CreatesInquiry_WithAnswersAndFiles_InformsOffice_AndSendsNothingToCustomerByDefault()
+    {
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        var (status, html) = await PostAsync(form.Key, Input(ticket), ("Grundriss.png", Png));
+        var repeated = await PostAsync(form.Key, Input(ticket), ("Grundriss.png", Png));
+
+        status.ShouldBe(HttpStatusCode.OK);
+        var call = (await InquiriesAsync()).ShouldHaveSingleItem();
+        html.ShouldContain(call.Number!);
+        html.ShouldContain("/anfrage/");
+        repeated.Html.ShouldContain(call.Number!);
+        call.CallerName.ShouldBe("Petra <b>Lang</b>");
+        call.AreaSquareMeters.ShouldBe(120.5m);
+        call.Source.ShouldBe(CallSource.Website);
+        call.FormName.ShouldBe("Website");
+        var detail = await DetailAsync(call.Id);
+        detail.Answers.ShouldBe([new InquiryAnswer("Stockwerk", "Keller")]);
+        var file = detail.Files.ShouldHaveSingleItem();
+        file.Name.ShouldBe("Grundriss.png");
+        (await _admin.GetAsync(new Uri($"/api/v1/files/{file.Id}/content", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        (await worker.GetAsync(new Uri($"/api/v1/files/{file.Id}/content", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var mail = await MailToAsync("anfragen@firma.example");
+        mail.ShouldContain(call.Number!);
+        mail.ShouldContain("petra.lang@example.org");
+        mail.ShouldContain("Stockwerk: Keller");
+        mail.ShouldContain("Grundriss.png");
+        Mails("petra.lang@example.org").ShouldBeEmpty();
+        detail.Entries.ShouldContain(e => e.Kind == InquiryEntryKind.Mail && e.Text!.Contains("nicht gesendet", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Confirmation_IsSentWhenAllowed_WithStatusLink_WithoutCustomerText()
+    {
+        await AllowConfirmationAsync();
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        await PostAsync(form.Key, Input(ticket));
+
+        var call = (await InquiriesAsync()).Single();
+        var mail = await MailToAsync("petra.lang@example.org");
+        mail.ShouldContain(call.Number!);
+        mail.ShouldNotContain("Fußbodenheizung");
+        mail.ShouldNotContain("Lang</b>");
+        var token = StatusPattern().Match(mail).Groups[1].Value;
+        (await DetailAsync(call.Id)).StatusUrl!.ShouldEndWith(token);
+        (await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/status/{token}", UriKind.Relative), Ct)).ShouldContain(call.Number!);
+    }
+
+    [Fact]
+    public async Task StatusPage_ShowsMessages_AcceptsAnswer_AndCanBeSwitchedOff()
+    {
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        var (_, html) = await PostAsync(form.Key, Input(ticket));
+        var status = new Uri($"/api/v1/public/inquiries/status/{StatusPattern().Match(html).Groups[1].Value}", UriKind.Relative);
+        var id = (await InquiriesAsync()).Single().Id;
+
+        (await _admin.PostAsJsonAsync($"/api/v1/inquiries/{id}/notes", new { text = "Interne Kalkulation" }, Ct)).EnsureSuccessStatusCode();
+        (await _admin.PostAsJsonAsync($"/api/v1/calls/{id}/status", new { status = "inProgress" }, Ct)).EnsureSuccessStatusCode();
+        (await _admin.PostAsJsonAsync($"/api/v1/inquiries/{id}/messages", new { text = "Passt Ihnen Dienstag?", byMail = true }, Ct)).EnsureSuccessStatusCode();
+        using (var answer = new MultipartFormDataContent { { new StringContent("Ja, <script>gern</script>"), "text" }, { new ByteArrayContent(Png), "files", "Foto.png" } })
+        using (var sent = await _guest.PostAsync(status, answer, Ct))
+        {
+            sent.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            sent.Headers.Location!.ToString().ShouldStartWith("/anfrage/");
+        }
+
+        var page = await _guest.GetStringAsync(status, Ct);
+        var detail = await DetailAsync(id);
+        page.ShouldContain("in Bearbeitung");
+        page.ShouldContain("Passt Ihnen Dienstag?");
+        page.ShouldContain("Ja, &lt;script&gt;gern&lt;/script&gt;");
+        page.ShouldNotContain("Interne Kalkulation");
+        (await MailToAsync("petra.lang@example.org")).ShouldContain("Passt Ihnen Dienstag?");
+        (await MailToAsync("anfragen@firma.example", 1)).ShouldContain("Statusseite");
+        detail.Inquiry.AwaitingReply.ShouldBeTrue();
+        detail.Files.Count.ShouldBe(1);
+
+        (await _admin.PutAsJsonAsync($"/api/v1/inquiries/{id}/status-page", new { enabled = false }, Ct)).EnsureSuccessStatusCode();
+        using var gone = await _guest.GetAsync(status, Ct);
+        gone.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        WebUtility.HtmlDecode(await gone.Content.ReadAsStringAsync(Ct)).ShouldContain("Link nicht gültig");
+    }
+
+    [Fact]
+    public async Task InvalidInput_KeepsValues_AndNothingIsStored()
+    {
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        var tooFast = await PostAsync(form.Key, Input(ticket));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        var bad = Input(ticket);
+        bad["email"] = "petra.lang";
+        bad["stockwerk"] = "Dachboden";
+        bad.Remove("_einwilligung");
+        var wrong = await PostAsync(form.Key, bad);
+        var robot = Input(ticket);
+        robot["_webseite"] = "https://werbung.example";
+        var trapped = await PostAsync(form.Key, robot);
+        var program = await PostAsync(form.Key, Input(ticket), ("Plan.pdf", "MZ kein PDF"u8.ToArray()));
+        var forged = await PostAsync(form.Key, Input("gefälscht"));
+
+        tooFast.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        wrong.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        WebUtility.HtmlDecode(wrong.Html).ShouldContain("gültige E-Mail-Adresse");
+        wrong.Html.ShouldContain("Petra &lt;b&gt;Lang&lt;/b&gt;");
+        wrong.Html.ShouldNotContain("Dachboden");
+        trapped.Status.ShouldBe(HttpStatusCode.OK);
+        program.Html.ShouldContain("nur Fotos");
+        forged.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await InquiriesAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task FormPage_MayBeFramedOnlyByListedSites_AndInactiveFormNeedsPreview()
+    {
+        var form = await FormAsync();
+        using var page = await _guest.GetAsync(new Uri($"/api/v1/public/inquiries/forms/{form.Key}?einbetten=1", UriKind.Relative), Ct);
+        var policy = page.Headers.GetValues("Content-Security-Policy").Single();
+        policy.ShouldEndWith("frame-ancestors 'self' https://www.firma.example");
+        policy.ShouldNotContain("unsafe-inline");
+        page.Headers.Contains("X-Frame-Options").ShouldBeFalse();
+        form.EmbedCode.ShouldContain($"/formular/{form.Key}?einbetten=1");
+
+        var off = await FormAsync(Body(active: false, version: form.Version), form.Id);
+        (await _guest.GetAsync(new Uri($"/api/v1/public/inquiries/forms/{form.Key}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms{off.PreviewUrl["/formular".Length..]}", UriKind.Relative), Ct)).ShouldContain("Vorschau");
+        using var stale = await _admin.PutAsJsonAsync($"/api/v1/inquiries/forms/{form.Id}", Body(version: form.Version), Ct);
+        stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        (await office.PutAsJsonAsync($"/api/v1/inquiries/forms/{Guid.CreateVersion7()}", Body(), Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData("https://*.firma.example")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://a.example; script-src *")]
+    public async Task Sites_ThatWouldBreakThePolicy_AreRejected(string site)
+    {
+        using var response = await _admin.PutAsJsonAsync($"/api/v1/inquiries/forms/{Guid.CreateVersion7()}", Body(sites: [site]), Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task Convert_TakesAnswersAndFiles_IntoBauakteWithChosenStatus()
+    {
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        await PostAsync(form.Key, Input(ticket), ("Grundriss.png", Png));
+        var id = (await InquiriesAsync()).Single().Id;
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        using var response = await _admin.PostAsJsonAsync($"/api/v1/calls/{id}/convert", new { title = "Neubau Lang", siteStreet = "Am Hang 3", status = "inquiry" }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var result = (await response.Content.ReadFromJsonAsync<ConvertInquiryResponse>(TestJson.Options, Ct))!;
+
+        result.FilesCopied.ShouldBe(1);
+        result.FilesFailed.ShouldBe(0);
+        var bauakte = (await _admin.GetFromJsonAsync<EstrichOne.Api.Modules.Bauakten.BauakteDetail>($"/api/v1/bauakten/{result.BauakteId}", TestJson.Options, Ct))!;
+        bauakte.Title.ShouldBe("Neubau Lang");
+        bauakte.Street.ShouldBe("Am Hang 3");
+        bauakte.City.ShouldBe("Landshut");
+        bauakte.Status.ShouldBe(BauakteStatus.Inquiry);
+        bauakte.Description!.ShouldContain("Stockwerk: Keller");
+        (await DetailAsync(id)).Entries[0].Kind.ShouldBe(InquiryEntryKind.Converted);
+    }
+
+    [GeneratedRegex("name=\"_kennung\" value=\"([^\"]+)\"")]
+    private static partial Regex TicketPattern();
+
+    [GeneratedRegex("/anfrage/([A-Za-z0-9_-]{43})")]
+    private static partial Regex StatusPattern();
+}

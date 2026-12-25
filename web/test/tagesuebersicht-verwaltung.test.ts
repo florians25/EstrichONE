@@ -103,7 +103,7 @@ describe('Verwaltung', () => {
     const navPaths = navTargets().map((e) => e.path);
     const areaPaths = adminAreas.map((x) => x.path);
     for (const r of routes.filter((x) => x.nav && !x.pattern.includes(':') && x.name !== 'dispatch')) {
-      expect([...navPaths, ...areaPaths, '/personal/urlaub', '/planung/tageseinteilung', '/planung/ressourcen', '/benachrichtigungen'], r.pattern)
+      expect([...navPaths, ...areaPaths, '/personal/urlaub', '/anfragen/formulare', '/planung/tageseinteilung', '/planung/ressourcen', '/benachrichtigungen'], r.pattern)
         .toContain(r.pattern);
     }
     // Verwaltung unten fest; ihre Seiten markieren „Verwaltung“.

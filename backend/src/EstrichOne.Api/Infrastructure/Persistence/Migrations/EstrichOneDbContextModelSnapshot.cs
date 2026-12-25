@@ -1485,10 +1485,21 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Answers")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("answers")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<decimal?>("AreaSquareMeters")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("area_square_meters");
+
+                    b.Property<bool>("AwaitingReply")
+                        .HasColumnType("boolean")
+                        .HasColumnName("awaiting_reply");
 
                     b.Property<Guid?>("BauakteId")
                         .HasColumnType("uuid")
@@ -1551,6 +1562,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<bool>("FollowUp")
                         .HasColumnType("boolean")
                         .HasColumnName("follow_up");
+
+                    b.Property<Guid?>("FormId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("form_id");
 
                     b.Property<Guid>("HandledByUserId")
                         .HasColumnType("uuid")
@@ -1615,6 +1630,16 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("source");
 
+                    b.Property<string>("StatusTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("status_token_hash");
+
+                    b.Property<string>("StatusTokenProtected")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("status_token_protected");
+
                     b.Property<string>("Subject")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
@@ -1645,6 +1670,9 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_calls_due_date")
                         .HasFilter("follow_up");
 
+                    b.HasIndex("FormId")
+                        .HasDatabaseName("ix_calls_form_id");
+
                     b.HasIndex("HandledByUserId")
                         .HasDatabaseName("ix_calls_handled_by_user_id");
 
@@ -1653,6 +1681,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_calls_number")
                         .HasFilter("number IS NOT NULL");
 
+                    b.HasIndex("StatusTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_calls_status_token_hash")
+                        .HasFilter("status_token_hash IS NOT NULL");
+
                     b.HasIndex("Kind", "CalledAt")
                         .HasDatabaseName("ix_calls_kind_called_at");
 
@@ -1660,6 +1693,198 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_calls_kind_inquiry_status");
 
                     b.ToTable("calls", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.InquiryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("InquiryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inquiry_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inquiry_entries");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_inquiry_entries_user_id");
+
+                    b.HasIndex("InquiryId", "At")
+                        .HasDatabaseName("ix_inquiry_entries_inquiry_id_at");
+
+                    b.ToTable("inquiry_entries", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.InquiryFile", b =>
+                {
+                    b.Property<Guid>("InquiryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inquiry_id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.HasKey("InquiryId", "FileId")
+                        .HasName("pk_inquiry_files");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_inquiry_files_file_id");
+
+                    b.ToTable("inquiry_files", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.InquiryForm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color");
+
+                    b.Property<bool>("ConfirmByMail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("confirm_by_mail");
+
+                    b.Property<string>("ConfirmText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("confirm_text");
+
+                    b.Property<string>("ConsentText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("consent_text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("fields");
+
+                    b.Property<string>("Intro")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("intro");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NotifyEmails")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("notify_emails");
+
+                    b.Property<string>("PrivacyUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("privacy_url");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_user_id");
+
+                    b.Property<bool>("ShowLogo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_logo");
+
+                    b.Property<string>("Sites")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sites");
+
+                    b.Property<bool>("StatusPage")
+                        .HasColumnType("boolean")
+                        .HasColumnName("status_page");
+
+                    b.Property<string>("SubmitText")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("submit_text");
+
+                    b.Property<string>("ThanksText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("thanks_text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inquiry_forms");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_inquiry_forms_key");
+
+                    b.HasIndex("ResponsibleUserId")
+                        .HasDatabaseName("ix_inquiry_forms_responsible_user_id");
+
+                    b.ToTable("inquiry_forms", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Chat.ChatAttachment", b =>
@@ -12578,12 +12803,54 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_calls_contact_customer_id");
 
+                    b.HasOne("EstrichOne.Api.Modules.Calls.InquiryForm", null)
+                        .WithMany()
+                        .HasForeignKey("FormId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_calls_inquiry_form_form_id");
+
                     b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
                         .WithMany()
                         .HasForeignKey("HandledByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_calls_user_handled_by_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.InquiryEntry", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Calls.CallRecord", null)
+                        .WithMany()
+                        .HasForeignKey("InquiryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_inquiry_entries_calls_inquiry_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_inquiry_entries_user_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.InquiryFile", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Calls.CallRecord", null)
+                        .WithMany()
+                        .HasForeignKey("InquiryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_inquiry_files_calls_inquiry_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.InquiryForm", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_inquiry_forms_user_responsible_user_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Chat.ChatAttachment", b =>

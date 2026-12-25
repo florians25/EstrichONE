@@ -668,9 +668,79 @@ export interface CallResponse {
   version: number;
   /** Anfragenummer (nur Anfragen). */
   number?: string | null;
+  /** Webformular, aus dem die Anfrage stammt. */
+  formId?: string | null;
+  formName?: string | null;
+  /** Der Kunde hat geschrieben und noch keine Antwort. */
+  awaitingReply?: boolean;
+}
+
+export type InquiryEntryKind = "received" | "statusChanged" | "note" | "messageToCustomer" | "customerMessage" | "mail" | "assigned" | "converted";
+
+export interface InquiryEntry {
+  id: string;
+  kind: InquiryEntryKind;
+  text: string | null;
+  status: InquiryStatus | null;
+  userName: string | null;
+  at: string;
+}
+
+export interface InquiryDetail {
+  inquiry: CallResponse;
+  answers: { label: string; value: string }[];
+  entries: InquiryEntry[];
+  files: { id: string; name: string; contentType: string; sizeBytes: number }[];
+  /** Link zur Statusseite des Kunden; null, wenn sie aus ist. */
+  statusUrl: string | null;
+  canMail: boolean;
+}
+
+export type InquiryFieldKind = "text" | "textarea" | "email" | "phone" | "number" | "date" | "select" | "checkbox" | "files";
+
+export interface InquiryFormField {
+  key: string;
+  label: string;
+  kind: InquiryFieldKind;
+  required?: boolean;
+  help?: string | null;
+  options?: string[] | null;
+  half?: boolean;
+}
+
+export interface InquiryFormDto {
+  id: string;
+  key: string;
+  name: string;
+  title: string;
+  intro: string | null;
+  submitText: string;
+  thanksText: string | null;
+  consentText: string;
+  privacyUrl: string | null;
+  color: string;
+  showLogo: boolean;
+  active: boolean;
+  fields: InquiryFormField[];
+  sites: string[];
+  notifyEmails: string[];
+  responsibleUserId: string;
+  responsibleName: string | null;
+  confirmByMail: boolean;
+  confirmText: string | null;
+  statusPage: boolean;
+  version: number;
+  updatedAt: string;
+  url: string;
+  previewUrl: string;
+  embedCode: string;
+  inquiries: number;
+  lastInquiryAt: string | null;
 }
 
 export interface ConvertInquiryResponse {
+  filesCopied?: number;
+  filesFailed?: number;
   inquiry: CallResponse;
   bauakteId: string;
   bauakteNumber: string | null;

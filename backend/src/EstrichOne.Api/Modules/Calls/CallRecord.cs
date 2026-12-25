@@ -86,6 +86,22 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
     public string? SiteCity { get; private set; }
     public Guid? ConvertedBauakteId { get; private set; }
 
+    /// <summary>Webformular, aus dem die Anfrage stammt.</summary>
+    public Guid? FormId { get; private set; }
+
+    /// <summary>Zusatzangaben aus eigenen Feldern des Webformulars.</summary>
+    public List<InquiryAnswer> Answers { get; private set; } = [];
+
+    /// <summary>Prüfsumme des Links zur Statusseite; leer = keine Statusseite.</summary>
+    public string? StatusTokenHash { get; private set; }
+
+    /// <summary>Derselbe Link verschlüsselt, damit er in späteren E-Mails gleich bleibt.</summary>
+    public string? StatusTokenProtected { get; private set; }
+
+    /// <summary>Der Kunde hat über die Statusseite geschrieben und noch keine Antwort.</summary>
+    public bool AwaitingReply { get; private set; }
+
+    /// <summary>Wer die Anfrage aufgenommen hat bzw. bearbeitet.</summary>
     public Guid HandledByUserId { get; private set; }
     public DateTimeOffset CalledAt { get; private set; }
 
@@ -169,9 +185,29 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
     {
         CallerName = name;
         CallerPhone = CallerEmail = Company = null;
+        Answers = [];
+        CloseStatusPage();
     }
 
     public void SetNumber(string number) => Number ??= number;
+
+    public void FromForm(Guid formId, IEnumerable<InquiryAnswer> answers)
+    {
+        FormId = formId;
+        Answers = answers.ToList();
+    }
+
+    public void Assign(Guid userId) => HandledByUserId = userId;
+
+    public void OpenStatusPage(string tokenHash, string tokenProtected)
+    {
+        StatusTokenHash = tokenHash;
+        StatusTokenProtected = tokenProtected;
+    }
+
+    public void CloseStatusPage() => StatusTokenHash = StatusTokenProtected = null;
+
+    public void SetAwaitingReply(bool waiting) => AwaitingReply = waiting;
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
@@ -208,6 +244,12 @@ internal sealed class CallRecordConfiguration : IEntityTypeConfiguration<CallRec
         builder.Property(c => c.SitePostalCode).HasMaxLength(10);
         builder.Property(c => c.SiteCity).HasMaxLength(100);
         builder.Property(c => c.AreaSquareMeters).HasPrecision(10, 2);
+        builder.Property(c => c.Answers).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb")
+            .HasConversion(InquiryText.Converter<InquiryAnswer>(), InquiryText.Comparer<InquiryAnswer>());
+        builder.Property(c => c.StatusTokenHash).HasMaxLength(64);
+        builder.HasIndex(c => c.StatusTokenHash).IsUnique().HasFilter("status_token_hash IS NOT NULL");
+        builder.Property(c => c.StatusTokenProtected).HasMaxLength(1000);
+        builder.HasOne<InquiryForm>().WithMany().HasForeignKey(c => c.FormId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<Contact>().WithMany().HasForeignKey(c => c.CustomerId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<Bauakte>().WithMany().HasForeignKey(c => c.BauakteId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<Bauakte>().WithMany().HasForeignKey(c => c.ConvertedBauakteId).OnDelete(DeleteBehavior.SetNull);

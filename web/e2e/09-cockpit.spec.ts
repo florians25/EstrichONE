@@ -110,8 +110,10 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
 test('Zeitachse: freien Bereich anklicken, Baustelle und Person aufnehmen und ablegen, auf einen anderen Wochentag ziehen, alles ohne waagerechten Bildlauf', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const crew = crypto.randomUUID();
-  expect((await apiCall(page, 'PUT', `/api/v1/planning/crews/${crew}`, { name: 'Kolonne Klick', memberUserIds: [], color: '#2F80ED' })).status).toBe(200);
-  for (const title of ['Halle Klicktest', 'Wohnhaus Klicktest']) {
+  // Eigene Namen je Lauf, damit der Test auch auf vorhandenen Daten eindeutig ist.
+  const mark = `Klick${crew.slice(0, 4)}`;
+  expect((await apiCall(page, 'PUT', `/api/v1/planning/crews/${crew}`, { name: `Kolonne ${mark}`, memberUserIds: [], color: '#2F80ED' })).status).toBe(200);
+  for (const title of [`Halle ${mark}`, `Wohnhaus ${mark}`]) {
     expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: crypto.randomUUID(), title, street: 'Werkstraße 7', postalCode: '84028', city: 'Landshut' })).status).toBe(201);
   }
   // Mittwoch der übernächsten Woche: noch leer.
@@ -119,16 +121,16 @@ test('Zeitachse: freien Bereich anklicken, Baustelle und Person aufnehmen und ab
   d.setDate(d.getDate() + 16);
   const day = iso(d);
   await page.goto(`/planung/cockpit?ansicht=day&datum=${day}`);
-  const track = page.locator('.eoCkTrack[aria-label^="Kolonne Klick"]');
+  const track = page.locator(`.eoCkTrack[data-crew="${crew}"]`);
   await expect(track).toBeVisible({ timeout: 30_000 });
   expect(await page.locator('.eoCkScroll').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
 
   // Klick in den freien Bereich: Baustelle aus der Liste, sofort zur Tagesarbeitszeit geplant.
   await track.click({ position: { x: 200, y: 20 } });
   const choose = page.getByRole('dialog', { name: 'Baustelle einplanen' });
-  await choose.getByPlaceholder(/suchen/).fill('Halle Klick');
-  await choose.getByText('Halle Klicktest', { exact: true }).click();
-  const card = track.locator('.eoCkCard', { hasText: 'Halle Klicktest' });
+  await choose.getByPlaceholder(/suchen/).fill(`Halle ${mark}`);
+  await choose.getByText(`Halle ${mark}`, { exact: true }).click();
+  const card = track.locator('.eoCkCard', { hasText: `Halle ${mark}` });
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText('06:30 bis 15:00');
 
@@ -140,7 +142,7 @@ test('Zeitachse: freien Bereich anklicken, Baustelle und Person aufnehmen und ab
   await expect(page.locator('.eoCkPickBar')).toHaveCount(0);
 
   // Escape legt eine aufgenommene Baustelle zurück.
-  const site = page.locator('.eoCkBl:not(.eoDragGhostCard)', { hasText: 'Wohnhaus Klicktest' });
+  const site = page.locator('.eoCkBl:not(.eoDragGhostCard)', { hasText: `Wohnhaus ${mark}` });
   await site.click();
   await expect(site).toHaveClass(/eoCkPicked/);
   await page.keyboard.press('Escape');
@@ -151,7 +153,7 @@ test('Zeitachse: freien Bereich anklicken, Baustelle und Person aufnehmen und ab
   await card.dragTo(tab, { sourcePosition: { x: 200, y: 12 } });
   await expect(card).toHaveCount(0, { timeout: 30_000 });
   await tab.click();
-  await expect(track.locator('.eoCkCard', { hasText: 'Halle Klicktest' })).toContainText('06:30 bis 15:00', { timeout: 30_000 });
+  await expect(track.locator('.eoCkCard', { hasText: `Halle ${mark}` })).toContainText('06:30 bis 15:00', { timeout: 30_000 });
   await page.keyboard.press('Control+z');
   await expect(track.locator('.eoCkCard')).toHaveCount(0, { timeout: 30_000 });
 });

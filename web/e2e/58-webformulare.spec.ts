@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { adminPassword, apiCall, layoutIssues, signIn, toast } from './helpers';
+
+// Webformular anlegen, als Kunde absenden (Datei, Statusseite, Nachricht), Anfrage im Büro bearbeiten und in eine Bauakte umwandeln.
+const shots = process.env['SCREENSHOT_DIR'] ?? 'test-results';
+
+test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  page.setDefaultTimeout(15_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, 'admin', adminPassword);
+  const mark = Date.now().toString(36);
+
+  // Formular aus Vorlage mit eigener Frage
+  await page.goto('/anfragen/formulare');
+  await page.getByRole('button', { name: 'Verwenden' }).first().click();
+  await page.getByRole('textbox', { name: 'Name im Büro' }).fill(`Website ${mark}`);
+  await page.getByRole('button', { name: 'Eigene Frage' }).click();
+  await page.locator('.eoFormField').last().getByRole('textbox').first().fill('Etage');
+  await page.locator('[id$="formNotify-inner"]').fill('buero@example.com');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const use = page.getByRole('dialog', { name: 'Formular verwenden' });
+  await expect(use.getByRole('textbox').first()).toHaveValue(/<iframe[\s\S]*\/formular\/[0-9a-f]{24}/);
+  await page.screenshot({ path: `${shots}/web-formular-einbetten.png` });
+  await use.getByRole('button', { name: 'Schließen' }).click();
+  await expect(use).toHaveCount(0);
+  await expect(page.frameLocator('.eoFormPreviewFrame').getByRole('heading', { name: 'Estrich anfragen' })).toBeVisible();
+  await expect(page.frameLocator('.eoFormPreviewFrame').getByLabel('Etage')).toBeVisible();
+  await page.screenshot({ path: `${shots}/web-formular-bearbeiten.png` });
+  expect(await layoutIssues(page)).toEqual([]);
+  const form = (await apiCall<{ name: string; key: string }[]>(page, 'GET', '/api/v1/inquiries/forms')).json.find((f) => f.name === `Website ${mark}`)!;
+
+  // Kunde: ohne Anmeldung, eigenes Fenster
+  const guest = await browser.newContext({ viewport: { width: 900, height: 1300 } });
+  const site = await guest.newPage();
+  await site.goto(`/formular/${form.key}`);
+  await site.getByLabel('Name').fill(`Petra Beispiel ${mark}`);
+  await site.getByLabel('E-Mail').fill(`${mark}@example.org`);
+  await site.getByLabel('Straße und Hausnummer der Baustelle').fill('Musterweg 4');
+  await site.getByLabel('PLZ').fill('99999');
+  await site.getByLabel('Ort', { exact: false }).first().fill('Musterstadt');
+  await site.getByLabel('Fläche in m²').fill('120');
+  await site.getByLabel('Etage').fill('Erdgeschoss');
+  await site.getByLabel('Nachricht').fill('Neubau, Heizestrich im ganzen Haus.');
+  await site.locator('input[type=file]').setInputFiles({ name: 'Grundriss.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await site.locator('input[name="_einwilligung"]').check();
+  await site.screenshot({ path: `${shots}/web-formular-kunde.png`, fullPage: true });
+  await site.waitForTimeout(2200); // Sperre gegen Programme: zwei Sekunden Mindestzeit
+  await site.getByRole('button', { name: 'Anfrage senden' }).click();
+  await expect(site.locator('body')).toContainText('eingegangen');
+  await site.goto((await site.locator('a[href*="/anfrage/"]').first().getAttribute('href'))!); // öffnet sonst einen neuen Tab
+  await expect(site).toHaveURL(/\/anfrage\//);
+
+  // Büro: Anfrage in der Liste, Seite, Notiz und Antwort
+  await page.goto('/anfragen');
+  await page.getByText(`Petra Beispiel ${mark}`).first().click();
+  await expect(page.getByRole('heading', { name: `Petra Beispiel ${mark}` })).toBeVisible();
+  await expect(page.locator('.eoInquiryMain')).toContainText('Erdgeschoss');
+  await expect(page.getByRole('button', { name: 'Grundriss.png' })).toBeVisible();
+  await page.getByRole('option', { name: 'Interne Notiz' }).click();
+  await page.locator('[id$="inquiryText-inner"]').fill('Preis erst nach Besichtigung.');
+  await page.getByRole('button', { name: 'Notiz speichern' }).click();
+  await expect(toast(page)).toContainText('Notiz gespeichert');
+  await page.getByRole('option', { name: 'Nachricht an Kunden' }).click();
+  await page.locator('[id$="inquiryText-inner"]').fill('Passt Ihnen ein Termin am Montag?');
+  await page.getByRole('button', { name: 'Senden', exact: true }).click();
+  await expect(toast(page)).toContainText('Nachricht gesendet');
+  await page.getByRole('button', { name: 'In Bearbeitung nehmen' }).click();
+  await expect(page.locator('[id$="inquiryLog"]')).toContainText('Status: In Bearbeitung');
+  await page.screenshot({ path: `${shots}/web-anfrage.png` });
+  expect(await layoutIssues(page)).toEqual([]);
+
+  // Kunde sieht Antwort und Stand, aber keine Notiz, und antwortet
+  await site.reload();
+  await expect(site.locator('body')).toContainText('Passt Ihnen ein Termin am Montag?');
+  await expect(site.locator('body')).not.toContainText('Besichtigung');
+  await site.locator('textarea').fill('Ja, ab 9 Uhr.');
+  await site.getByRole('button', { name: /senden/i }).click();
+  await expect(site.locator('body')).toContainText('Ja, ab 9 Uhr.');
+  await site.screenshot({ path: `${shots}/web-anfrage-status.png`, fullPage: true });
+
+  await page.reload();
+  await expect(page.locator('[id$="inquiryLog"]')).toContainText('Ja, ab 9 Uhr.');
+  await expect(page.getByText('Kunde wartet auf Antwort')).toBeVisible();
+
+  // Umwandeln mit geprüften Angaben
+  await page.getByRole('button', { name: 'In Bauakte umwandeln' }).click();
+  const convert = page.getByRole('dialog', { name: 'In Bauakte umwandeln' });
+  await convert.getByRole('textbox', { name: 'Bauvorhaben' }).fill(`Neubau ${mark}`);
+  await expect(convert.getByRole('textbox', { name: 'Straße' })).toHaveValue('Musterweg 4');
+  await page.screenshot({ path: `${shots}/web-anfrage-umwandeln.png` });
+  await convert.getByRole('button', { name: 'Bauakte anlegen' }).click();
+  await expect(page).toHaveURL(/\/bauakten\/[0-9a-f-]{36}/);
+  await expect(page.getByRole('heading', { name: new RegExp(`Neubau ${mark}`) }).first()).toBeVisible();
+  await site.reload();
+  await expect(site.locator('body')).not.toContainText('Neubau'); // interner Titel bleibt intern
+  await guest.close();
+
+  await page.goto('/anfragen/formulare');
+  await expect(page.locator('[id$="formTable"]')).toContainText(`Website ${mark}`);
+  await page.screenshot({ path: `${shots}/web-formulare.png` });
+  expect(await layoutIssues(page)).toEqual([]);
+});

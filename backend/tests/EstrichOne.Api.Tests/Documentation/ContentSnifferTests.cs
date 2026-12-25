@@ -1,5 +1,6 @@
 using System.Text;
 using EstrichOne.Api.Modules.Documentation;
+using EstrichOne.Api.Modules.Documentation.Exports;
 
 namespace EstrichOne.Api.Tests.Documentation;
 

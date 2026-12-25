@@ -1,4 +1,4 @@
-namespace EstrichOne.Api.Modules.Documentation;
+namespace EstrichOne.Api.Modules.Documentation.Exports;
 
 /// <summary>
 /// Bestimmt den Dateityp aus dem Inhalt (Magic Bytes), nicht aus Endung oder Client-Angabe.

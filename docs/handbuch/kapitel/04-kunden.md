@@ -118,17 +118,56 @@ Die Zahl am Telefon-Symbol in der Kopfzeile zeigt, wie viele Wiedervorlagen heut
 
 ## Anfragen
 
-**Auftragsbearbeitung** → **Anfragen** führt Anfragen als Vorgänge: **Offen** → **In Bearbeitung** → **Bauakte
-erstellt** (oder abgebrochen). Jede Anfrage enthält Eingang, Anfragenden, Anliegen, Ort, Fläche, Wunschtermin und den
-Kanal (Telefon, E-Mail, Website, persönlich).
+**Auftragsbearbeitung** → **Anfragen** führt Anfragen als Vorgänge: **Offen**, **In Bearbeitung**, danach **Bauakte
+erstellt** oder **Abgebrochen**. Anfragen kommen aus einem Webformular, aus der Telefon-Schnellerfassung oder werden mit
+**Anfrage erfassen** angelegt.
 
-![Anfragen](bilder/anfragen.png "Offene Anfragen mit Fläche und Kanal")
+![Anfragen](bilder/anfragen.png "Offene Anfragen mit Kanal und Zuständigkeit")
 
-- **Anfrage erfassen** legt eine Anfrage an; aus der Telefon-Schnellerfassung entstehen Anfragen mit **Als Anfrage
-  speichern**.
-- Ein Klick öffnet die Anfrage. Dort setzen Sie den Status und übernehmen die Angaben mit einem Klick in eine **Bauakte**
-  (Status Anfrage oder direkt als Auftrag).
-- **Offen und in Bearbeitung** bzw. **Alle** schaltet die Liste um.
+- **Offen und in Bearbeitung** bzw. **Alle** schaltet die Liste um, **Nur meine** zeigt die eigenen Anfragen.
+- **Wartet auf Antwort** steht an Anfragen, zu denen der Kunde geschrieben hat und noch keine Antwort bekommen hat.
+- Ein Klick öffnet die Anfrage.
+
+### Anfrage bearbeiten {#anfrage-bearbeiten}
+
+Links stehen Kontakt, Bauvorhaben, Zusatzangaben und Dateien, rechts Zuständigkeit, Nachrichten und Verlauf.
+
+![Anfrage](bilder/anfrage.png "Anfrage mit Angaben, Zuständigkeit und Verlauf")
+
+- **Bearbeiten** ändert alle Angaben. Erkennt EstrichONE den Kunden an Telefonnummer oder E-Mail-Adresse, schlägt es ihn
+  vor; **Zuordnen** übernimmt ihn.
+- **Zuständig** gibt die Anfrage weiter. Die Person wird benachrichtigt.
+- **Nachricht an Kunden** erscheint auf der Statusseite und geht auf Wunsch zusätzlich als E-Mail hinaus. **Interne Notiz**
+  sieht nur das Büro.
+- **In Bauakte umwandeln** zeigt die Angaben zur Prüfung: Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
+  Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in der Beschreibung der Bauakte.
+- **Ohne Auftrag abschließen** beendet die Anfrage, sie bleibt unter **Alle** erhalten.
+
+### Webformulare {#webformulare}
+
+**Anfragen** → **Webformulare** erstellt Formulare für die eigene Website oder als Link. Jede Eingabe legt sofort eine
+Anfrage in EstrichONE an. Zum Ändern ist das Recht **Einstellungen ändern** nötig.
+
+![Webformular bearbeiten](bilder/webformular.png "Formular mit Feldern und Vorschau")
+
+1. Wählen Sie eine Vorlage: **Bauvorhaben anfragen**, **Kontaktformular** oder **Rückrufbitte**.
+2. Passen Sie die Felder an: Bezeichnung, Pflicht, Reihenfolge, Hinweis. **Eigene Frage** ergänzt beliebige Angaben, auch
+   als Auswahl, Zahl oder Datum.
+3. Unter **Eingang im Betrieb** legen Sie fest, wer zuständig ist und an welche Adressen zusätzlich eine E-Mail mit allen
+   Angaben und Dateien geht. Eine Antwort auf diese E-Mail geht direkt an den Kunden.
+4. Unter **Website und Datenschutz** tragen Sie die Adresse Ihrer Website ein. Nur dort lässt sich das Formular einbetten.
+5. Nach dem Speichern erhalten Sie den Code für die Website und den direkten Link.
+
+Kunden können bis zu fünf Fotos oder PDF-Dateien mitschicken (je 10 MB, zusammen 25 MB).
+
+### Bestätigung und Statusseite {#statusseite}
+
+- **Statusseite**: Der Kunde sieht über einen persönlichen Link Anfragenummer, Stand und Ihre Nachrichten und kann selbst
+  schreiben. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort nicht. **Ausschalten** in der Anfrage macht den Link
+  ungültig.
+- **Bestätigung per E-Mail**: Der Kunde erhält die Anfragenummer und den Link zur Statusseite. Ab Werk sendet EstrichONE keine
+  automatischen E-Mails an Kunden. Solange die Bestätigung nicht freigegeben ist, zeigt das Formular einen Hinweis mit
+  **Freigeben**; dieselbe Einstellung steht unter **System** → **E-Mail** → **Automatische E-Mails**.
 
 > **Hinweis:** Bauakten im Status **Anfrage** sind etwas anderes als Vorgänge unter **Anfragen**: Eine Anfrage ist der
 > erste Kontakt; sobald Sie eine Bauakte daraus erstellen, ist die Anfrage erledigt und die weitere Arbeit läuft in der

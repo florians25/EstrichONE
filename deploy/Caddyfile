@@ -16,6 +16,7 @@
 #       ESTRICHONE_RATE_LOGIN (Anmeldung, Ersteinrichtung, Koppeln; Standard 30/min),
 #       ESTRICHONE_RATE_SESSION (Sitzung erneuern; 300/min), ESTRICHONE_RATE_API (übrige API; 3000/min),
 #       ESTRICHONE_RATE_CONFIRM (Bestätigungslinks aus E-Mails, /api/v1/public/confirmations/…; 60/min).
+#       ESTRICHONE_RATE_INQUIRY (Webformulare /formular/… und Statusseite /anfrage/…; 60/min).
 #     Die Seite /bestaetigen/… selbst ist Teil der Weboberfläche (gleiche strikte CSP); die API prüft jeden Link.
 #     Die API begrenzt Anmeldungen zusätzlich selbst (je Konto und je Adresse).
 #   - Kein Server-Header, Anmelde-Anfragen höchstens 1 MB, sonst 600 MB (Videos; Hochladen in 4-MB-Teilen).
@@ -75,6 +76,11 @@
 	request_body @sonst {
 		max_size 600MB
 	}
+	# Webformulare für Anfragen: höchstens fünf Dateien, zusammen 25 MB.
+	@anfragen path /formular/* /anfrage/* /api/v1/public/inquiries/*
+	request_body @anfragen {
+		max_size 30MB
+	}
 
 	# Rate-Limits je Client-Adresse (429 mit Retry-After). Ziehende Backup-Ziele (/api/v1/backup/mirror/…) laden viele
 	# Dateien und sind über ihren Spiegel-Token geschützt – sie zählen nicht zur allgemeinen Grenze.
@@ -104,6 +110,14 @@
 			events {$ESTRICHONE_RATE_CONFIRM:60}
 			window 1m
 		}
+		zone anfragen {
+			match {
+				path /formular/* /anfrage/* /api/v1/public/inquiries/*
+			}
+			key {client_ip}
+			events {$ESTRICHONE_RATE_INQUIRY:60}
+			window 1m
+		}
 		zone api {
 			match {
 				path /api/*
@@ -124,6 +138,17 @@
 	}
 
 	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# Webformulare und Statusseite der Anfragen: fertige Seiten der API unter kurzen Adressen. Ihre CSP (auch, welche Websites das
+	# Formular einbetten dürfen) setzt die API; die Regeln der Weboberfläche gelten hier nicht.
+	handle /formular/* {
+		uri path_regexp ^/formular/ /api/v1/public/inquiries/forms/
+		reverse_proxy api:8080
+	}
+	handle /anfrage/* {
+		uri path_regexp ^/anfrage/ /api/v1/public/inquiries/status/
 		reverse_proxy api:8080
 	}
 

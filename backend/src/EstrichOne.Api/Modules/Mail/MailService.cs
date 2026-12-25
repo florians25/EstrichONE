@@ -217,6 +217,11 @@ internal sealed partial class MailService(
                 new StoredAttachment(a.FileName, a.ContentType, Convert.ToBase64String(a.Content)))),
             attachments.Count == 0 ? null : Limit(string.Join(", ", attachments.Select(a => a.FileName)), 1000), clock.GetUtcNow());
         entry.UseSender(sender);
+        if (request.ReplyTo is { } replyTo && MailboxAddress.TryParse(replyTo, out var parsed))
+        {
+            entry.AnswerTo(parsed.Address);
+        }
+
         db.Add(entry);
         await db.SaveChangesAsync(cancellationToken);
         signal.Wake();

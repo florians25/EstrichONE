@@ -28,6 +28,14 @@ describe('Sicherheitsheader', () => {
     expect(csp).not.toMatch(/https?:|\*/);
   });
 
+  it('Webformulare: kurze Adressen zur API, ohne die Einbettungssperre der Weboberfläche', () => {
+    for (const [short, api] of [['formular', 'forms'], ['anfrage', 'status']]) {
+      const block = caddyfile.match(new RegExp(`\\thandle /${short}/\\* \\{([^}]*)\\}`))?.[1] ?? '';
+      expect(block).toContain(`/api/v1/public/inquiries/${api}/`);
+      expect(block).not.toContain('header');
+    }
+  });
+
   it('Permissions-Policy nur für Kamera, Mikrofon, Standort (eigene Seite)', () => {
     const policy = header('Permissions-Policy');
     expect(policy).toContain('camera=(self)');

@@ -113,7 +113,8 @@ public static class AppModules
         new("settings", "core", "Einstellungen", "Firmendaten, Stammdaten, Systemeinstellungen und Hinweise.", [], Core: true),
         new("backup", "core", "Sicherung", "Backup Center, Überwachung und Wiederherstellung.", [], Core: true),
 
-        new(Calls, "office", "Anrufe und Anfragen", "Telefonnotizen und Anfragen erfassen, nachverfolgen und in Bauakten übernehmen.", []),
+        new(Calls, "office", "Anrufe und Anfragen", "Telefonnotizen und Anfragen erfassen, nachverfolgen und in Bauakten übernehmen; Webformulare mit Statusseite für Kunden.", [],
+            NotificationEvents: ["inquiry.received"]),
         new(Mailings, "office", "Kundenmailings",
             "Alle E-Mails an Kunden an einer Stelle: Postausgang mit Versandstand, Rundschreiben an ausgewählte Kunden, Vorlagen und Einwilligungen. Benötigt ein eingerichtetes E-Mail-Konto.",
             []),

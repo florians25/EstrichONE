@@ -19,4 +19,16 @@ public interface IGeneratedDocuments
     /// </summary>
     Task<Guid> StoreAttachmentAsync(Guid bauakteId, Guid uploadedBy, string fileName, string contentType, byte[] content, bool photo, string? caption,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Foto oder Dokument ohne Bauakte ablegen (z. B. Anlage einer Anfrage aus dem Webformular). Liefert null, wenn der Inhalt keine
+    /// erlaubte Art hat (JPEG, PNG, WebP, HEIC, PDF). Gespeichert wird mit dem nächsten SaveChanges.
+    /// </summary>
+    Task<Guid?> StoreLooseAttachmentAsync(Guid uploadedBy, string fileName, byte[] content, CancellationToken cancellationToken);
+
+    /// <summary>Dateien ohne Bauakte löschen (z. B. beim Anonymisieren). Gespeichert wird mit dem nächsten SaveChanges.</summary>
+    Task RemoveLooseAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken);
+
+    /// <summary>Datei ohne Bauakte in eine Bauakte kopieren (Anfrage wird Bauakte). false, wenn es sie nicht mehr gibt.</summary>
+    Task<bool> CopyLooseToBauakteAsync(Guid fileId, Guid bauakteId, Guid uploadedBy, string? caption, CancellationToken cancellationToken);
 }

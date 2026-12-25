@@ -1,0 +1,91 @@
+<mvc:View controllerName="estrichone.controller.office.InquiryForm" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:eo="estrichone.control" xmlns:grid="sap.ui.layout.cssgrid" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" showFooter="{= !!${view>/f} }" busy="{view>/busy}">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs currentLocationText="{= ${view>/isNew} ? 'Neues Formular' : ${view>/f/name} }"><Link text="{i18n>nav.inquiries}" href="/anfragen"/><Link text="{i18n>nav.inquiryForms}" href="/anfragen/formulare"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{= ${view>/isNew} ? 'Neues Formular' : ${view>/f/name} }" level="H1"/></f:heading>
+			<f:actions>
+				<Button text="Einbetten und Link" icon="sap-icon://source-code" press=".onEmbed" visible="{= !${view>/isNew} &amp;&amp; !!${view>/f} }"/>
+				<Button text="Löschen" icon="sap-icon://delete" press=".onDelete" visible="{= !${view>/isNew} &amp;&amp; !!${view>/f} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><grid:CSSGrid class="eoFormEditor" gridTemplateColumns="minmax(0, 1fr)" gridGap="0.75rem" visible="{= !!${view>/f} }"><grid:items>
+			<VBox renderType="Bare" class="eoFormEditorMain">
+				<VBox renderType="Bare" class="eoPanel eoFormFields">
+					<HBox renderType="Bare" alignItems="Center" justifyContent="SpaceBetween" class="eoPanelHead"><Title text="Allgemein" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+						<HBox renderType="Bare" alignItems="Center"><Label text="Eingeschaltet" labelFor="formActive" class="sapUiTinyMarginEnd"/><Switch id="formActive" state="{view>/f/active}" customTextOn=" " customTextOff=" "/></HBox></HBox>
+					<Label text="Name im Büro" labelFor="formName" required="true"/><Input id="formName" value="{view>/f/name}" maxLength="200" placeholder="z. B. Website, Kontaktseite"/>
+					<Label text="Überschrift" labelFor="formTitle" required="true"/><Input id="formTitle" value="{view>/f/title}" maxLength="200"/>
+					<Label text="Einleitung" labelFor="formIntro"/><TextArea id="formIntro" value="{view>/f/intro}" rows="2" growing="true" width="100%" maxLength="4000"/>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel">
+					<Title text="Felder" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<VBox id="fieldList" items="{path: 'view>/f/fields', templateShareable: false}" renderType="Bare">
+						<VBox renderType="Bare" class="eoFormField">
+							<HBox renderType="Bare" alignItems="Center" class="eoFormFieldHead">
+								<Input value="{view>label}" maxLength="200" ariaLabelledBy="fieldLabelText" placeholder="Bezeichnung" class="eoFormFieldName"/>
+								<Text text="{view>kindText}" class="eoMuted eoFormFieldKind" wrapping="false"/>
+								<CheckBox text="Pflicht" selected="{view>required}" enabled="{= !${view>fixed} }"/>
+								<Button icon="sap-icon://slim-arrow-up" type="Transparent" tooltip="Nach oben" press=".onUp"/>
+								<Button icon="sap-icon://slim-arrow-down" type="Transparent" tooltip="Nach unten" press=".onDown"/>
+								<Button icon="{= ${view>open} ? 'sap-icon://navigation-up-arrow' : 'sap-icon://edit' }" type="Transparent" tooltip="{= ${view>open} ? 'Einklappen' : 'Weitere Einstellungen' }" press=".onOpenField"/>
+								<Button icon="sap-icon://delete" type="Transparent" tooltip="Feld entfernen" press=".onRemove" enabled="{= !${view>fixed} }"/>
+							</HBox>
+							<VBox renderType="Bare" class="eoFormFieldMore" visible="{view>open}">
+								<VBox renderType="Bare" visible="{= !${view>standard} }"><Label text="Art"/><Select selectedKey="{path: 'view>kind', mode: 'OneWay'}" items="{path: 'view>/kinds', templateShareable: false}" change=".onKind" width="100%"><core:Item key="{view>key}" text="{view>text}"/></Select></VBox>
+								<VBox renderType="Bare" visible="{= ${view>kind} === 'select' }"><Label text="Auswahlmöglichkeiten (eine je Zeile)"/><TextArea value="{view>optionText}" rows="4" growing="true" width="100%"/></VBox>
+								<VBox renderType="Bare"><Label text="Hinweis unter dem Feld"/><Input value="{view>help}" maxLength="300"/></VBox>
+								<CheckBox text="Halbe Breite (zwei Felder nebeneinander)" selected="{view>half}"/>
+							</VBox>
+						</VBox>
+					</VBox>
+					<core:InvisibleText id="fieldLabelText" text="Bezeichnung des Feldes"/>
+					<HBox renderType="Bare" wrap="Wrap" class="eoPanelActions">
+						<MenuButton id="addField" text="Feld hinzufügen" icon="sap-icon://add" type="Transparent"><menu><Menu items="{path: 'view>/unused', templateShareable: false}" itemSelected=".onAddStandard"><MenuItem text="{view>label}" key="{view>key}"/></Menu></menu></MenuButton>
+						<Button text="Eigene Frage" icon="sap-icon://sys-help" type="Transparent" press=".onAddOwn"/>
+					</HBox>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel eoFormFields">
+					<Title text="Eingang im Betrieb" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Label text="Zuständig für neue Anfragen" labelFor="formUser" required="true"/>
+					<ComboBox id="formUser" selectedKey="{view>/f/responsibleUserId}" items="{path: 'view>/people', templateShareable: false}" width="100%"><core:Item key="{view>id}" text="{view>displayName}"/></ComboBox>
+					<Label text="Zusätzlich per E-Mail an" labelFor="formNotify"/><TextArea id="formNotify" value="{view>/f/notifyText}" rows="2" growing="true" width="100%" placeholder="info@firma.de"/>
+					<Text text="Eine Adresse je Zeile. Die E-Mail enthält alle Angaben und Dateien; eine Antwort darauf geht direkt an den Kunden." class="eoMuted"/>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel eoFormFields">
+					<Title text="Rückmeldung an den Kunden" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Label text="Text nach dem Absenden" labelFor="formThanks"/><TextArea id="formThanks" value="{view>/f/thanksText}" rows="2" growing="true" width="100%" maxLength="4000" placeholder="Ihre Anfrage ist bei uns eingegangen. Wir melden uns in Kürze bei Ihnen."/>
+					<CheckBox text="Statusseite: Der Kunde sieht über einen persönlichen Link den Stand und kann schreiben" selected="{view>/f/statusPage}" wrapping="true"/>
+					<CheckBox id="formConfirm" text="Bestätigung per E-Mail mit Anfragenummer und Link zur Statusseite" selected="{view>/f/confirmByMail}" wrapping="true"/>
+					<MessageStrip type="Warning" showIcon="true" visible="{= ${view>/f/confirmByMail} &amp;&amp; ${view>/mailsOff} === true }" text="Automatische Bestätigungen sind noch nicht freigegeben. Bis dahin wird nichts gesendet."><link><Link text="Freigeben" press=".onAllowMails"/></link></MessageStrip>
+					<VBox renderType="Bare" visible="{view>/f/confirmByMail}"><Label text="Text der Bestätigung" labelFor="formConfirmText"/><TextArea id="formConfirmText" value="{view>/f/confirmText}" rows="3" growing="true" width="100%" maxLength="4000" placeholder="vielen Dank für Ihre Anfrage. Wir haben sie erhalten und melden uns in Kürze bei Ihnen."/></VBox>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel eoFormFields">
+					<Title text="Website und Datenschutz" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Label text="Websites, die das Formular einbetten dürfen" labelFor="formSites"/><TextArea id="formSites" value="{view>/f/sitesText}" rows="2" growing="true" width="100%" placeholder="https://www.firma.de"/>
+					<Text text="Eine Adresse je Zeile, mit und ohne „www“ getrennt angeben. Der direkte Link funktioniert immer." class="eoMuted"/>
+					<Label text="Link zur Datenschutzerklärung" labelFor="formPrivacy"/><Input id="formPrivacy" value="{view>/f/privacyUrl}" maxLength="500" placeholder="https://www.firma.de/datenschutz"/>
+					<Label text="Einwilligung (Pflichtkästchen)" labelFor="formConsent"/><TextArea id="formConsent" value="{view>/f/consentText}" rows="2" growing="true" width="100%" maxLength="2000" placeholder="Ich bin einverstanden, dass meine Angaben zur Bearbeitung der Anfrage gespeichert werden."/>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel eoFormFields">
+					<Title text="Aussehen" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Label text="Farbe"/><eo:ColorDots label="Farbe" selectedKey="{path: 'view>/f/color', mode: 'OneWay'}" change=".onColor"/>
+					<Label text="Eigene Farbe" labelFor="formColor"/><Input id="formColor" value="{view>/f/color}" maxLength="7" width="8rem"/>
+					<Label text="Beschriftung der Schaltfläche" labelFor="formSubmit"/><Input id="formSubmit" value="{view>/f/submitText}" maxLength="60" width="18rem"/>
+					<CheckBox text="Firmenlogo zeigen (direkter Link)" selected="{view>/f/showLogo}"/>
+				</VBox>
+			</VBox>
+			<VBox renderType="Bare" class="eoFormEditorSide">
+				<VBox renderType="Bare" class="eoPanel eoFormPreview">
+					<HBox renderType="Bare" alignItems="Center" justifyContent="SpaceBetween" class="eoPanelHead"><Title text="Vorschau" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+						<Button text="In neuem Tab" icon="sap-icon://action" type="Transparent" press=".onPreviewTab" visible="{= !!${view>/previewUrl} }"/></HBox>
+					<Text text="Die Vorschau zeigt den zuletzt gespeicherten Stand." class="eoMuted" visible="{= !!${view>/previewUrl} }"/>
+					<Text text="Nach dem ersten Speichern sehen Sie hier das fertige Formular." class="eoMuted" visible="{= !${view>/previewUrl} }"/>
+					<core:HTML id="formPreview" sanitizeContent="false" preferDOM="false"/>
+				</VBox>
+			</VBox>
+		</grid:items></grid:CSSGrid></f:content>
+		<f:footer><OverflowToolbar><ToolbarSpacer/>
+			<Button text="Speichern" type="Emphasized" press=".onSave"/><Button text="Schließen" press=".onClose"/>
+		</OverflowToolbar></f:footer>
+	</f:DynamicPage>
+</mvc:View>

@@ -1,11 +1,12 @@
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Contacts.Exports;
+using EstrichOne.Api.Modules.Documentation.Exports;
 using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Calls;
 
 /// <summary>Bezüge eines Kunden zu Gesprächsnotizen und Anfragen.</summary>
-internal sealed class CallCustomerReferences(EstrichOneDbContext db) : ICustomerReferenceSource
+internal sealed class CallCustomerReferences(EstrichOneDbContext db, IGeneratedDocuments documents) : ICustomerReferenceSource
 {
     public async Task<IReadOnlyList<CustomerReference>> FindAsync(Guid contactId, CancellationToken cancellationToken)
     {
@@ -23,7 +24,7 @@ internal sealed class CallCustomerReferences(EstrichOneDbContext db) : ICustomer
             new CustomerReference("calls", count == 1 ? "Anruf oder Anfrage" : "Anrufe und Anfragen", count, $"/kunden/{contactId}?abschnitt=verlauf",
                 items.Select(c => new CustomerReferenceItem(c.Id,
                     $"{(c.Kind == CallKind.Inquiry ? "Anfrage" : "Anruf")} {c.Number ?? c.CalledAt.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)}{(string.IsNullOrWhiteSpace(c.Subject) ? string.Empty : $": {c.Subject}")}",
-                    c.Kind == CallKind.Inquiry ? "/anfragen" : "/anrufe")).ToList()),
+                    c.Kind == CallKind.Inquiry ? $"/anfragen/{c.Id}" : "/anrufe")).ToList()),
         ];
     }
 
@@ -32,6 +33,15 @@ internal sealed class CallCustomerReferences(EstrichOneDbContext db) : ICustomer
         foreach (var call in await db.Set<CallRecord>().IgnoreQueryFilters([QueryFilters.NotDeleted]).Where(c => c.CustomerId == contactId).ToListAsync(cancellationToken))
         {
             call.AnonymizeCaller(replacementName);
+            foreach (var entry in await db.Set<InquiryEntry>().Where(e => e.InquiryId == call.Id && e.Text != null).ToListAsync(cancellationToken))
+            {
+                entry.Anonymize();
+            }
+
+            // Fotos und Pläne des Kunden gehören zu seinen Daten.
+            var files = await db.Set<InquiryFile>().Where(f => f.InquiryId == call.Id).ToListAsync(cancellationToken);
+            await documents.RemoveLooseAsync(files.Select(f => f.FileId).ToList(), cancellationToken);
+            db.RemoveRange(files);
         }
     }
 }

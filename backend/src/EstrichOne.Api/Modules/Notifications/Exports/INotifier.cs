@@ -146,6 +146,7 @@ public static class NotificationEvents
     public const string CalendarResponse = "calendar.response";
     public const string ConfirmationDecided = "confirmation.decided";
     public const string Automation = "automation.rule";
+    public const string InquiryReceived = "inquiry.received";
 
     public static IReadOnlyList<NotificationEventInfo> All { get; } =
     [
@@ -163,6 +164,8 @@ public static class NotificationEvents
         new(ConfirmationDecided, "Bauakten", "Bestätigung per E-Mail beantwortet",
             "Ein Kunde oder Beteiligter hat ein Dokument bestätigt oder abgelehnt, das Sie zur Bestätigung gesendet haben (Modul Bestätigungen per E-Mail)."),
         new(Automation, "Bauakten", "Hinweis aus einer Automatisierung", "Eine im Büro eingerichtete Regel hat einen Hinweis zu einer Bauakte für Sie."),
+        new(InquiryReceived, "Büro", "Neue Anfrage oder Antwort eines Kunden",
+            "Über ein Webformular kam eine Anfrage, für die Sie zuständig sind, oder ein Kunde hat auf der Statusseite geschrieben."),
         new(WorkAssigned, "Aufgaben", "Aufgabe oder Mangel mir zugewiesen", "Ihnen wurde eine Aufgabe oder ein Mangel zugewiesen."),
         new(Deadline, "Aufgaben", "Fristen", "Zugewiesene Aufgaben und Mängel sind heute oder morgen fällig oder überfällig."),
         new(ApprovalRequested, "Freigaben", "Dokument zur Genehmigung", "Ein Dokument wartet auf Ihre Freigabe."),

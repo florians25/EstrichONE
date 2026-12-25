@@ -221,7 +221,7 @@ export function trackDrag(event: PointerEvent, source: HTMLElement, options: Tra
 		// Klick nach dem Ziehen nicht als Klick werten.
 		const swallow = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
 		window.addEventListener("click", swallow, { capture: true, once: true });
-		setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 300);
+		setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 50);
 		return true;
 	};
 	const end = (e: PointerEvent) => {

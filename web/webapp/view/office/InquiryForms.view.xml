@@ -1,0 +1,42 @@
+<mvc:View controllerName="estrichone.controller.office.InquiryForms" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:grid="sap.ui.layout.cssgrid" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs currentLocationText="{i18n>nav.inquiryForms}"><Link text="{i18n>nav.inquiries}" href="/anfragen"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{i18n>nav.inquiryForms}" level="H1"/></f:heading>
+			<f:expandedContent><Text text="Formulare für Ihre Website oder als Link. Jede Eingabe legt eine Anfrage in EstrichONE an."/></f:expandedContent>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare">
+			<MessageStrip type="Information" showIcon="true" visible="{= ${view>/canEdit} &amp;&amp; ${view>/forms}.length > 0 &amp;&amp; ${view>/mailsOff} === true }" class="sapUiSmallMarginBottom"
+				text="Eingangsbestätigungen an Kunden sind noch nicht freigegeben. Bis dahin sendet EstrichONE keine E-Mail an den Kunden."><link><Link text="Freigeben" press=".onAllowMails"/></link></MessageStrip>
+			<Table id="formTable" items="{view>/forms}" busy="{view>/busy}" popinLayout="GridSmall" noDataText="Noch kein Webformular. Beginnen Sie mit einer Vorlage.">
+				<columns>
+					<Column width="6rem"><Text text="Aktiv"/></Column><Column><Text text="Formular"/></Column>
+					<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Anfragen"/></Column>
+					<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Zuständig"/></Column>
+					<Column width="21rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Verwenden"/></Column>
+				</columns>
+				<items><ColumnListItem type="{= ${view>/canEdit} ? 'Navigation' : 'Inactive' }" press=".onOpen">
+					<Switch state="{view>active}" change=".onToggle" enabled="{view>/canEdit}" customTextOn=" " customTextOff=" " tooltip="{= ${view>name} + (${view>active} ? ' ausschalten' : ' einschalten') }"/>
+					<VBox renderType="Bare"><Text text="{view>name}" class="eoStrong"/><Text text="{view>title}" class="eoMuted"/></VBox>
+					<VBox renderType="Bare"><Text text="{view>inquiries}" class="eoTabular"/><Text text="{view>last}" class="eoMuted" visible="{= !!${view>last} }"/></VBox>
+					<Text text="{view>responsibleName}"/>
+					<HBox renderType="Bare" wrap="Wrap">
+						<Button text="Öffnen" icon="sap-icon://action" type="Transparent" press=".onShow"/>
+						<Button text="Link kopieren" icon="sap-icon://copy" type="Transparent" press=".onCopyLink"/>
+						<Button text="Einbetten" icon="sap-icon://source-code" type="Transparent" press=".onEmbed"/>
+					</HBox>
+				</ColumnListItem></items>
+			</Table>
+			<VBox renderType="Bare" visible="{view>/canEdit}">
+				<Title text="Neues Formular" level="H2" titleStyle="H5" class="sapUiMediumMarginTop sapUiTinyMarginBottom"/>
+				<grid:CSSGrid items="{view>/presets}" gridTemplateColumns="repeat(auto-fill, minmax(17rem, 1fr))" gridGap="0.75rem">
+					<VBox renderType="Bare" class="eoPanel eoPreset">
+						<HBox alignItems="Center" renderType="Bare"><core:Icon src="{view>icon}" class="sapUiTinyMarginEnd"/><Title text="{view>name}" level="H3" titleStyle="H5"/></HBox>
+						<Text text="{view>description}" class="eoMuted"/>
+						<Button text="Verwenden" press=".onPreset"/>
+					</VBox>
+				</grid:CSSGrid>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

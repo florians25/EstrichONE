@@ -126,7 +126,7 @@ export default class Customer extends BaseController {
 			...callList.map((x) => ({
 				at: x.calledAt, icon: x.kind === "inquiry" ? "sap-icon://inbox" : "sap-icon://call",
 				title: `${x.kind === "inquiry" ? "Anfrage" : "Anruf"}${x.subject ? `: ${x.subject}` : ""}`,
-				text: [x.callerName, x.notes].filter(Boolean).join(": "), to: x.kind === "inquiry" ? "/anfragen" : "/anrufe",
+				text: [x.callerName, x.notes].filter(Boolean).join(": "), to: x.kind === "inquiry" ? `/anfragen/${x.id}` : "/anrufe",
 			})),
 			...bauakten.map((b) => ({ at: b.updatedAt, icon: "sap-icon://folder-full", title: `Bauakte ${b.number ?? ""} ${b.title}`.replace(/\s+/g, " "),
 				text: "zuletzt geändert", to: `/bauakten/${b.id}` })),

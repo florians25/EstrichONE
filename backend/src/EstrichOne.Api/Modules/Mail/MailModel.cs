@@ -375,6 +375,8 @@ public sealed class MailLogEntry : IAuditedEntity
         ReplyTo = sender.ReplyTo;
     }
 
+    public void AnswerTo(string address) => ReplyTo = address;
+
     /// <summary>Nicht gesendet (kein Konto, automatische Mails aus): ohne Inhalt, ohne Wiederholung.</summary>
     public void Skip(string reason)
     {

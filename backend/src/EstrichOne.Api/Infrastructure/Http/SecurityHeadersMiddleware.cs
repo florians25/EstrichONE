@@ -13,6 +13,12 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     public const string AllowSameOriginFramingKey = "EstrichOne.AllowSameOriginFraming";
 
     /// <summary>
+    /// Vollständige Content-Security-Policy eines Endpunkts, der selbst eine HTML-Seite liefert (Webformular und Statusseite für Kunden).
+    /// Die Policy nennt mit frame-ancestors auch, wo die Seite eingebettet werden darf; X-Frame-Options entfällt dann.
+    /// </summary>
+    public const string PagePolicyKey = "EstrichOne.PagePolicy";
+
+    /// <summary>
     /// Fehlerkennung jeder Antwort (gleich der <c>traceId</c> im Problem-JSON und im Server-Log): Web und Apps bieten sie bei
     /// Serverfehlern zum Kopieren an („Details kopieren“), damit die Administration den Eintrag im Log findet.
     /// </summary>
@@ -27,7 +33,11 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
             headers[RequestIdHeader] = requestId;
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "no-referrer";
-            if (context.Items.ContainsKey(AllowSameOriginFramingKey))
+            if (context.Items.TryGetValue(PagePolicyKey, out var policy) && policy is string page)
+            {
+                headers.ContentSecurityPolicy = page;
+            }
+            else if (context.Items.ContainsKey(AllowSameOriginFramingKey))
             {
                 headers.XFrameOptions = "SAMEORIGIN";
                 headers.ContentSecurityPolicy = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'";

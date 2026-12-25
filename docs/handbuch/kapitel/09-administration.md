@@ -582,6 +582,10 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   („confirmation.link_denied“). Hinter einem eigenen Reverse Proxy muss nichts freigeschaltet werden; die Ratenbegrenzung
   steuert `ESTRICHONE_RATE_CONFIRM` (Vorgabe 60 je Minute und Adresse). Die Bestätigung ist eine einfache elektronische
   Signatur nach eIDAS, keine qualifizierte.
+- **Webformulare für Anfragen** (Teil des Moduls Anrufe und Anfragen): Die Seiten `/formular/…` und `/anfrage/…` sind ohne
+  Anmeldung erreichbar. Eingaben werden geprüft, Programme durch ein verstecktes Feld und eine Mindestzeit abgewiesen, Dateien
+  auf ihren tatsächlichen Inhalt geprüft. Einbetten dürfen nur die im Formular eingetragenen Websites. Die Ratenbegrenzung
+  steuert `ESTRICHONE_RATE_INQUIRY` (Vorgabe 60 je Minute und Adresse).
 - **Immer aktiv** sind Bauakten, Kunden und Kontakte, Benutzer und Rechte, Einstellungen und Sicherung.
 - **Lexware Office** ist nach der Installation ausgeschaltet und wird erst mit hinterlegtem API-Schlüssel eingeschaltet
   (Kapitel „Lexware Office“).
@@ -717,6 +721,7 @@ auch nicht bei eingerichtetem Konto. Je Art lässt sich der Versand einzeln eins
 - **Subunternehmerportal**: Einladung, neue Freigaben, neue Dokumente und Antworten an Nachunternehmer.
 - **Bestätigungen und Erinnerungen**: automatische Erinnerungen an offene Bestätigungen durch den Kunden.
 - **Automatisierungen**: E-Mails an Kunden aus eigenen Regeln.
+- **Anfragen**: Eingangsbestätigung mit Link zur Statusseite nach dem Absenden eines Webformulars.
 
 Ausgeschaltete E-Mails erscheinen im **Versandprotokoll** als **Nicht gesendet** mit Grund. E-Mails, die Sie selbst
 senden (z. B. **Per E-Mail senden** in der Bauakte), brauchen nur ein eingerichtetes Konto. Interne E-Mails

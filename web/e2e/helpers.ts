@@ -282,6 +282,8 @@ export async function layoutIssues(page: Page, scopeSelector = 'body'): Promise<
       const c = clip.getBoundingClientRect();
       if (ellipsized(e, clip)) continue;
       const cs = getComputedStyle(clip);
+      // Nur für Vorleseprogramme (z. B. Seitentitel des Cockpits): absichtlich unsichtbar, nicht abgeschnitten.
+      if (cs.clipPath === 'inset(50%)') continue;
       const scrollsX = cs.overflowX === 'auto' || cs.overflowX === 'scroll';
       const scrollsY = cs.overflowY === 'auto' || cs.overflowY === 'scroll';
       if (!scrollsX && (r.right > c.right + 2 || r.left < c.left - 2) && r.left < c.right && r.right > c.left) issues.add(`Abgeschnitten (waagerecht): ${label(e)} in ${label(clip).slice(0, 60)}`);
