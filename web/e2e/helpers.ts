@@ -461,3 +461,16 @@ export async function openMaterialRequest(page: Page) {
   await expect(dialog.getByRole('combobox', { name: 'Material' }).or(dialog.getByRole('textbox', { name: 'Material' })).first()).toBeFocused();
   return dialog;
 }
+
+/** Eintrag im Menü „Mehr“ des Planungs-Cockpits, auf Wunsch aus einem Untermenü. */
+export async function cockpitMenu(page: Page, item: string | RegExp, sub?: string | RegExp): Promise<void> {
+  const more = page.locator('[id$="--ckMore-internalBtn"]');
+  const entry = page.getByRole('menuitem', { name: item });
+  // Lädt das Cockpit gerade nach, schließt sich das Menü wieder: Öffnen und Auswählen gemeinsam wiederholen.
+  await expect(async () => {
+    if (!(await entry.isVisible())) await more.click({ timeout: 3000 });
+    await expect(entry).toBeVisible({ timeout: 3000 });
+    await entry.click({ timeout: 2000 });
+    if (sub) await page.getByRole('menuitem', { name: sub }).click({ timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
+}

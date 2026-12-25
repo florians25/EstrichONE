@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, fieldLeadRole, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, cockpitMenu, fieldLeadRole, pageTitle, signIn, toast } from './helpers';
 
 // Kolonnen ohne feste Personen: Tagesbesetzung je Einsatz, Einteilen im Cockpit, Übernahme vom Vortag, Heute.
 test.describe.configure({ mode: 'serial' });
@@ -82,17 +82,15 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
   await page.goto(`/planung/cockpit?ansicht=week&datum=${day}`);
   const row = page.locator('.eoCkRow').filter({ has: page.locator('.eoCkLaneName', { hasText: crewName }) });
   await expect(row).toBeVisible({ timeout: 60_000 });
-  await expect(row).toContainText('ohne feste Besetzung');
+  await expect(row.locator('.eoCkLaneName')).toHaveAttribute('title', /Ohne feste Besetzung/);
   const cells = row.locator('.eoCkCell');
   const cell = cells.nth(base.getUTCDay() - 1);
-  await expect(cell.locator('.eoCkStaffEmpty')).toContainText('niemand eingeteilt');
+  await expect(cell.locator('.eoCkStaffEmpty')).toContainText('Noch niemand eingeteilt');
 
   // Personen mit Status des Tages: abwesend, eingeteilt, frei.
-  await page.locator('[id$="ckPoolTab"]').getByText('Personen', { exact: true }).click();
+  await page.locator('[id$="ckPoolTab"]').getByText(/^Personen/).click();
   const person = (name: string) => page.locator('.eoCkPerson:not(.eoDragGhostCard)', { hasText: name });
   await expect(person('Rita Tagwerk')).toHaveClass(/eoCkPerson-free/);
-  await expect(person('Udo Urlauber')).toHaveCount(0);
-  await page.locator('.eoCkPeopleBox').getByText('Alle', { exact: true }).click();
   await expect(person('Udo Urlauber')).toHaveClass(/eoCkPerson-absent/);
   await expect(person('Udo Urlauber')).toContainText('Urlaub');
   await expect(person('Paul Plattner')).toHaveClass(/eoCkPerson-busy/);
@@ -106,11 +104,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
 
   // Besetzung vom Vortag: „Nur leere“ lässt den besetzten Einsatz, „Alle ersetzen“ übernimmt Rita und Paul.
   const copy = async (action: string) => {
-    // Bei schmaler Werkzeugleiste steht die Aktion im Überlauf.
-    const button = page.getByRole('button', { name: 'Besetzung übernehmen' });
-    if (!(await button.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click();
-    await button.click();
-    await page.getByRole('menuitem', { name: /Vom vorherigen Arbeitstag/ }).click();
+    await cockpitMenu(page, 'Besetzung übernehmen', /Vom vorherigen Arbeitstag/);
     await page.locator('.sapMMessageBox').getByRole('button', { name: action }).click();
   };
   await copy('Nur leere');

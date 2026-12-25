@@ -285,30 +285,27 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 	display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 0.625rem 1rem 0.75rem; gap: 0.5rem; background: var(--sapBackgroundColor); }
 
 /* Kopf: Titel, Kennzahlen, Aktionen */
-.eoCkHeader { flex: 0 0 auto; display: flex; align-items: center; gap: 1rem; flex-wrap: nowrap; min-width: 0; }
-.eoCkTitleBlock { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
-.eoCkPageTitle.sapMTitle { font-size: var(--sapFontHeader4Size, 1.25rem); }
-.eoCkPeriodText.sapMText { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); white-space: nowrap; }
-.eoCkKpis { display: flex; align-items: stretch; gap: 0; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
-.eoCkKpi { display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 0 1rem; border-left: 1px solid var(--eo-ck-line-soft); min-width: 0; }
-.eoCkKpi .sapMLabel { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); white-space: nowrap; }
-.eoCkKpiValue.sapMText, .eoCkKpiValue .sapMObjStatusText { font-size: var(--sapFontHeader5Size, 1rem); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.375rem; }
-.eoCkKpiValue.sapMObjStatusNone .sapMObjStatusText { color: var(--sapTextColor); }
-.eoCkConflictBtn[data-conflicts=ja] .sapMBtnIcon, .eoCkConflictBtn[data-conflicts=ja] .sapMBtnContent { color: var(--sapNegativeTextColor); }
-.eoCkConflictBtn[data-conflicts=nein] .sapMBtnIcon { color: var(--sapPositiveElementColor); }
-.eoCkViewBtn .sapMBtnContent { font-variant-numeric: tabular-nums; }
+.eoCkHeader { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.375rem 1rem; min-width: 0; }
+.eoCkPageTitle.sapMTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.eoCkNav { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.eoCkConflictBtn .sapMBtnIcon.sapUiIcon, .eoCkConflictBtn .sapMBtnContent { color: var(--sapNegativeTextColor); }
 .eoCkOpt + .eoCkOpt { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--sapGroup_TitleBorderColor); }
 .eoCkOptHint.sapMText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
-.eoCkKpiLink.sapMLnk { font-size: var(--sapFontLargeSize); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.eoCkKpiLink.eoCkKpiBad.sapMLnk { color: var(--sapNegativeTextColor); }
-.eoCkActions.sapMTB { flex: 1 1 0; min-width: 12rem; height: auto; padding: 0; background: transparent; border: none; }
-.eoCkActions .eoCkSep, .eoCkToolbar .eoCkSep { width: 1px; align-self: stretch; margin: 0.375rem 0.25rem; background: var(--sapToolbar_SeparatorColor, var(--sapGroup_TitleBorderColor)); }
+.eoCkActions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 0.375rem 0.5rem; margin-left: auto; }
+.eoCkActions > * { margin: 0; }
 
-/* Werkzeugleiste: Zeitraum links, Filter Mitte, Darstellung/Ansicht rechts */
-.eoCkToolbar.sapMTB { flex: 0 0 auto; height: auto; min-height: 2.5rem; padding: 0; border: none; background: transparent; box-shadow: none; }
 .eoCkPickerHost { position: absolute; width: 0; height: 0; overflow: hidden; }
 .eoCkPeriodBtn .sapMBtnContent { font-weight: bold; font-size: var(--sapFontLargeSize); font-variant-numeric: tabular-nums; color: var(--sapTextColor); }
-.eoCkPeriodLabel.sapMText { font-weight: bold; font-size: var(--sapFontLargeSize); margin: 0 0.5rem 0 0.25rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Aufgenommene Baustelle oder Person: sagt, was als Nächstes zu tun ist */
+.eoCkPickBar { position: absolute; z-index: 7; left: 1rem; bottom: 1.25rem; gap: 0.75rem; padding: 0.375rem 0.5rem 0.375rem 1rem; box-sizing: border-box;
+	max-width: calc(100% - 2rem); border-radius: var(--sapPopover_BorderCornerRadius); background: var(--sapInformationBackground); animation: eoCkFade 160ms ease-out; border: 1px solid var(--sapInformationBorderColor, var(--sapInformativeElementColor));
+	box-shadow: var(--sapContent_Shadow2); }
+.eoCkPickText.sapMText { font-weight: bold; color: var(--sapTextColor); }
+.eoCkPicked { box-shadow: inset 0 0 0 2px var(--sapSelectedColor, var(--sapBrandColor)) !important; background: var(--sapList_SelectionBackgroundColor) !important; }
+.eoCkPicking .eoCkTrack:not([data-area]), .eoCkPicking .eoCkCell, .eoCkPicking .eoCkCard, .eoCkPicking .eoCkBCard { cursor: copy; }
+.eoCkPicking:not(.eoCkPickingSite) .eoCkTrack:hover:not(:has(.eoCkCard:hover)), .eoCkPicking .eoCkCell:hover:not(:has(.eoCkCard:hover)),
+.eoCkPicking:not(.eoCkPickingSite) .eoCkCard:hover, .eoCkPickingSite .eoCkCell:hover { box-shadow: inset 0 0 0 2px var(--sapContent_FocusColor); }
+.eoCkPickingSite .eoCkAreaRow { opacity: 0.5; }
 
 .eoCkSelBar { display: flex; position: absolute; z-index: 6; left: 50%; bottom: 1.25rem; transform: translateX(-50%); gap: 0.125rem; padding: 0.25rem 0.5rem; align-items: center;
 	background: var(--sapPageFooter_Background, var(--sapGroup_ContentBackground)); border: 1px solid var(--sapGroup_ContentBorderColor);
@@ -321,13 +318,6 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 	background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); }
 .eoCkPeopleBox, .eoCkSitesBox { display: flex; flex-direction: column; gap: 0.5rem; flex: 1 1 auto; min-height: 0; }
 .eoCkPoolHead { display: flex; justify-content: space-between; align-items: center; gap: 0.25rem; min-width: 0; }
-.eoCkPoolHead .sapMTitle { overflow: hidden; text-overflow: ellipsis; }
-.eoCkPoolCount { flex: 0 0 auto; margin-left: 0.375rem; padding: 0 0.4375rem; min-width: 1.25rem; box-sizing: border-box; text-align: center; border-radius: 0.625rem;
-	font-size: var(--sapFontSmallSize); line-height: 1.25rem; font-weight: bold; background: var(--sapNeutralBackgroundColor, var(--sapList_HeaderBackground)); color: var(--sapTextColor); }
-.eoCkPoolTitle { display: flex; align-items: center; min-width: 0; }
-.eoCkPoolTools { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
-.eoCkPoolTools .sapMText { white-space: nowrap; }
-.eoCkPoolFacts.sapMText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); overflow: hidden; text-overflow: ellipsis; }
 .eoCkMain { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; }
 .eoCkPoolRail { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; flex: 0 0 2.5rem; padding: 0.375rem 0; box-sizing: border-box;
 	background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); }
@@ -349,21 +339,9 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 .eoCkLaneText { display: flex; flex-direction: column; gap: 0.1875rem; min-width: 0; flex: 1 1 auto; }
 .eoCkLaneName { font-size: var(--sapFontSize); font-weight: bold; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; hyphens: auto; }
 .eoCkLaneSub { display: block; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eoCkLanePeople { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .eoCkLaneIcon { margin-right: 0.3125rem; color: var(--sapContent_IconColor); font-size: 0.75rem; }
-.eoCkLoadRow { display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; margin-top: 0.375rem; }
-.eoCkLoad, .eoCkCap { position: relative; height: 0.25rem; border-radius: 0.125rem; background: color-mix(in srgb, var(--sapField_BorderColor) 35%, transparent); overflow: hidden; flex: 1 1 auto; }
-.eoCkLoad > span, .eoCkCap > span { position: absolute; inset: 0 auto 0 0; border-radius: 0.125rem; transition: width 240ms cubic-bezier(0.2, 0, 0, 1); }
-.eoCkLoadText { order: -1; flex: 0 0 auto; font-size: var(--sapFontSmallSize); font-variant-numeric: tabular-nums; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eoCkLoadHours { font-weight: normal; color: var(--sapContent_LabelColor); }
-.eoCkLoadRow > .eoCkLoad { flex: 0 0 auto; }
-.eoCkLoad.eoCkLoadOk > span, .eoCkCap.eoCkLoadOk > span { background: color-mix(in srgb, var(--sapContent_LabelColor) 55%, transparent); }
-.eoCkLoad.eoCkLoadHigh > span { background: var(--sapCriticalElementColor); }
-.eoCkCap.eoCkLoadHigh > span { background: color-mix(in srgb, var(--sapContent_LabelColor) 55%, transparent); }
-.eoCkLoad.eoCkLoadOver > span, .eoCkCap.eoCkLoadOver > span { background: var(--sapNegativeElementColor); }
-.eoCkLoadText.eoCkLoadOk, .eoCkCapText.eoCkLoadOk, .eoCkCapText.eoCkLoadHigh { color: var(--sapContent_LabelColor); }
-.eoCkLoadText.eoCkLoadHigh { color: var(--sapCriticalTextColor); }
-.eoCkLoadText.eoCkLoadOver, .eoCkCapText.eoCkLoadOver { color: var(--sapNegativeTextColor); }
+.eoCkCapText.eoCkLoadOk, .eoCkCapText.eoCkLoadHigh { color: var(--sapContent_LabelColor); }
+.eoCkCapText.eoCkLoadOver { color: var(--sapNegativeTextColor); }
 
 /* Tageskopf */
 .eoCkDayHead { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0.125rem; padding: 0.5rem 0.625rem 0.5rem; box-sizing: border-box; min-width: 0; overflow: hidden;
@@ -401,8 +379,6 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 	box-sizing: border-box; border-right: 1px solid var(--eo-ck-line-soft); border-bottom: 1px solid var(--eo-ck-line); transition: background-color 120ms, box-shadow 120ms; }
 .eoCkCell.eoCkToday { background: var(--eo-ck-today); }
 .eoCk-month .eoCkCell { padding: 0.375rem 0.1875rem 1.375rem; gap: 0.1875rem; min-height: 4.25rem; }
-.eoCkCell > .eoCkCap { position: absolute; left: 0; right: 0; top: 0; height: 0.1875rem; border-radius: 0; background: transparent; }
-.eoCkCell > .eoCkCap > span { border-radius: 0 0.125rem 0.125rem 0; }
 .eoCkCapText { flex: 0 0 auto; font-size: 0.6875rem; font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.125rem; }
 .eoCkFacts, .eoCkTFacts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.375rem; align-items: center; min-width: 0; }
 .eoCk-month .eoCkFacts { gap: 0.125rem; justify-content: center; }
@@ -419,7 +395,8 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 .eoCkStaffEmpty { color: var(--sapCriticalTextColor); }
 .eoCkStaffEmpty .eoCkIcon { color: var(--sapCriticalElementColor); }
 /* Personen zum Einteilen (Seitenleiste im Cockpit) */
-.eoCkPeople { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.eoCkPeople { flex: 1 1 auto; overflow-y: auto; min-height: 0; margin: 0 -0.625rem; border-top: 1px solid var(--sapGroup_TitleBorderColor); }
+.eoCkPersonText:empty { display: none; }
 .eoCkPerson { display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: center; padding: 0.4375rem 0.75rem; cursor: default;
 	border-bottom: 1px solid var(--sapList_BorderColor); }
 .eoCkPerson.eoCkMovable { cursor: grab; touch-action: none; }
@@ -523,8 +500,55 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 	background: color-mix(in srgb, var(--sapContent_FocusColor) 12%, transparent); font-size: 0.6875rem; font-weight: bold; color: var(--sapContent_FocusColor); padding: 0.125rem 0.375rem;
 	pointer-events: none; white-space: nowrap; overflow: hidden; }
 
-/* Zeitachse (Tag) */
-.eoCkTimeline { display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(calc(var(--eo-hours) * 4.75rem), 1fr); position: relative; min-width: min-content; }
+/* Wochentage über der Tagesansicht */
+.eoCkDayTabs { position: sticky; left: 0; display: flex; align-items: center; gap: 0.25rem; padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--eo-ck-line); overflow-x: auto; }
+.eoCkDayTab { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: baseline; gap: 0.375rem; padding: 0.375rem 0.75rem; border-radius: var(--sapButton_BorderCornerRadius, 0.375rem);
+	color: var(--sapTextColor); white-space: nowrap; }
+.eoCkDayTab:hover { background: var(--sapButton_Lite_Hover_Background); }
+.eoCkDayTab:focus-visible { outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor); }
+.eoCkDayTabWd { font-weight: bold; }
+.eoCkDayTabDate { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); font-variant-numeric: tabular-nums; }
+.eoCkDayTabToday .eoCkDayTabWd { color: var(--sapSelectedColor, var(--sapBrandColor)); }
+.eoCkDayTabOn, .eoCkDayTabOn:hover { background: var(--sapButton_Selected_Background, var(--sapList_SelectionBackgroundColor)); box-shadow: inset 0 0 0 1px var(--sapButton_Selected_BorderColor, var(--sapSelectedColor)); }
+.eoCkDayTabOn .eoCkDayTabWd, .eoCkDayTabOn .eoCkDayTabDate { color: var(--sapButton_Selected_TextColor, var(--sapTextColor)); }
+.eoCkDayTabState { margin-left: auto; padding: 0 0.5rem; white-space: nowrap; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+.eoCkDayTabOk { color: var(--sapPositiveTextColor); }
+.eoCkDayTabs .eoCkHoliday { margin-left: 0.5rem; white-space: nowrap; }
+
+/* Zeitachse (Tag): passt in die Breite, Bildlauf erst auf schmalen Bildschirmen */
+.eoCkTimeline { display: grid; grid-template-columns: minmax(8.5rem, 12rem) minmax(calc(var(--eo-hours) * 2.5rem), 1fr); position: relative; min-width: min-content; }
+.eoCkDayEmpty { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.75rem; background: var(--sapInformationBackground); border-bottom: 1px solid var(--eo-ck-line); }
+.eoCkDayEmptyText { flex: 1 1 18rem; color: var(--sapTextColor); }
+.eoCkTimeline .eoCkLane { padding: 0.625rem 0.25rem 0.625rem 0.75rem; }
+.eoCkTimeline .eoCkCorner { padding-bottom: 0.5rem; }
+.eoCkTimeline .eoCkLaneName { font-size: var(--sapFontLargeSize); }
+.eoCkBtn.eoCkLaneMore { flex: 0 0 auto; align-self: flex-start; min-height: 1.75rem; width: 1.75rem; padding: 0; justify-content: center; }
+.eoCkLaneNote { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+.eoCkLaneLoad.eoCkLoadOver { color: var(--sapNegativeTextColor); font-weight: bold; }
+.eoCkTrackHint { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: var(--sapContent_LabelColor); font-size: var(--sapFontSize); pointer-events: none; }
+.eoCkTrack:hover .eoCkTrackHint:has(~ .eoCkSlot), body.is-dragging .eoCkTrackHint { display: none; }
+.eoCkSlot { position: absolute; z-index: 0; top: 0.375rem; height: 3rem; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 0.375rem; padding: 0 0.5rem; overflow: hidden; pointer-events: none;
+	border: 2px dashed var(--sapContent_FocusColor); border-radius: 0.5rem; background: color-mix(in srgb, var(--sapContent_FocusColor) 8%, var(--sapGroup_ContentBackground)); color: var(--sapLinkColor); font-weight: bold; }
+.eoCkTrack:has(.eoCkCard) .eoCkSlot { height: 5.125rem; }
+.eoCkSlotText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eoCkTrack:not([data-area]):not([data-crew="-"]) { cursor: pointer; }
+.eoCkMuted { color: var(--sapContent_LabelColor); }
+/* Personen im Einsatz */
+.eoCkTeam { display: flex; flex-wrap: wrap; gap: 0.1875rem 0.25rem; min-width: 0; margin-top: 0.125rem; }
+.eoCkTeam .eoCkChip, .eoCkChipRead { border-color: transparent; background: color-mix(in srgb, var(--sapContent_LabelColor) 12%, transparent); padding-right: 0.375rem; }
+.eoCkTeam .eoCkChipAbsent { border-color: var(--sapCriticalElementColor); color: var(--sapCriticalTextColor); }
+.eoCkGrid .eoCkTeam .eoCkChipX { display: none; }
+.eoCkGrid .eoCkTeam .eoCkChip:hover .eoCkChipX, .eoCkGrid .eoCkTeam .eoCkChip:focus-within .eoCkChipX, .eoCkGrid .eoCkTeam .eoCkChip:focus .eoCkChipX { display: inline-flex; margin-right: -0.3125rem; }
+.eoCkTeamWrap { min-width: 0; }
+.eoCkTrack .eoCkTeam { flex-wrap: nowrap; overflow: hidden; margin: 0; }
+.eoCkTrack .eoCkTeam .eoCkChip { flex: 0 1 auto; height: 1.5rem; border-radius: 0.75rem; padding-right: 0.125rem; }
+.eoCkBtn.eoCkTeamAdd { flex: 0 0 auto; min-height: 1.5rem; height: 1.5rem; padding: 0 0.5rem 0 0.375rem; gap: 0.25rem; border-radius: 0.75rem; border-style: dashed; background: transparent;
+	font-size: var(--sapFontSmallSize); color: var(--sapButton_Lite_TextColor, var(--sapLinkColor)); }
+.eoCkTeamAdd .eoCkIcon { font-size: 0.75rem; }
+.eoCkTeamCount { display: none; font-size: var(--sapFontSmallSize); color: var(--sapTextColor); white-space: nowrap; }
+.eoCkBoardFree.eoCkTimelineFree { grid-column: 1 / -1; position: sticky; left: 0; padding: 0 0.75rem 0.75rem; border-radius: 0; }
+.eoCkTimelineFree .eoCkBoardSection { margin-top: 0; border-top: 0; }
+.eoCkTimelineFree .eoCkChipLg { height: 2rem; padding: 0 0.75rem; }
 .eoCkTRow { display: contents; }
 .eoCkScale { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(var(--eo-hours), 1fr); background: var(--sapList_HeaderBackground);
 	border-bottom: 1px solid var(--eo-ck-line); }
@@ -537,29 +561,29 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 		linear-gradient(90deg, var(--eo-ck-off) 0 var(--eo-work-from, 0%), transparent var(--eo-work-from, 0%) var(--eo-work-to, 100%), var(--eo-ck-off) var(--eo-work-to, 100%)),
 		repeating-linear-gradient(90deg, var(--eo-ck-line-soft) 0 1px, transparent 1px calc(100% / var(--eo-hours))),
 		repeating-linear-gradient(90deg, transparent 0 calc(50% / var(--eo-hours)), color-mix(in srgb, var(--eo-ck-line-soft) 45%, transparent) calc(50% / var(--eo-hours)) calc(50% / var(--eo-hours) + 1px), transparent calc(50% / var(--eo-hours) + 1px) calc(100% / var(--eo-hours))); }
-.eoCkTrack .eoCkCard { position: absolute; z-index: 1; height: 3.875rem; overflow: hidden; justify-content: flex-start; padding: 0.375rem 0.5rem 0.375rem 0.75rem; gap: 0.0625rem; transition: left 200ms cubic-bezier(0.2, 0, 0, 1), width 120ms, box-shadow 140ms; }
-.eoCkTrack .eoCkTitle { -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
-.eoCkTrack .eoCkSub { -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
+.eoCkTrack .eoCkCard { position: absolute; z-index: 1; height: 5.125rem; overflow: hidden; container: eockbar / inline-size; justify-content: space-between; padding: 0.4375rem 0.625rem 0.4375rem 0.875rem; gap: 0.0625rem; border-radius: 0.5rem;
+	background: linear-gradient(90deg, var(--eo-kind) 0 0.3125rem, transparent 0.3125rem), color-mix(in srgb, var(--eo-crew, var(--eo-kind)) 11%, var(--sapTile_Background));
+	transition: left 200ms cubic-bezier(0.2, 0, 0, 1), width 120ms, box-shadow 140ms; }
+.eoCkTrack .eoCkTitle { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: var(--sapFontLargeSize); flex: 0 0 auto; }
+.eoCkTrack .eoCkCardTop .eoCkTime { flex: 0 0 auto; color: var(--sapTextColor); }
+.eoCkTrack .eoCkSub { display: block; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.eoCkTrack .eoCkMarks { margin-left: auto; }
+/* Kurze Einsätze: Titel zweizeilig, Anzahl statt Namen */
+@container eockbar (max-width: 14rem) { .eoCkTrack .eoCkTeam, .eoCkTrack .eoCkSub { display: none; } .eoCkTeamCount { display: block; line-height: 1.25rem; }
+	.eoCkTrack .eoCkTitle { display: -webkit-box; -webkit-line-clamp: 2; white-space: normal; font-size: var(--sapFontSize); line-height: 1.2; } }
+@container eockbar (max-width: 9rem) { .eoCkTrack .eoCkKindIcon { display: none; } .eoCkTrack .eoCkCardTop .eoCkTime { font-size: 0.6875rem; letter-spacing: -0.02em; } }
 .eoCkResizingCard { box-shadow: 0 0 0 2px var(--sapContent_FocusColor) !important; }
 .eoCkHasNow .eoCkTrack::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--eo-now, -10px); width: 2px; background: var(--sapNegativeElementColor); opacity: 0.7; pointer-events: none; z-index: 2; }
 
 /* Vorrat: gut scanbare Liste */
 .eoCkBacklogHost { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0 -0.625rem; }
 .eoCkBacklog { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--sapGroup_TitleBorderColor); }
-.eoCkBlChips { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 0.625rem 0.5rem; }
 .eoCkChip { all: unset; display: inline-flex; align-items: center; gap: 0.3125rem; padding: 0 0.5rem; height: 1.5rem; border-radius: 0.75rem; cursor: pointer; box-sizing: border-box;
 	font-size: var(--sapFontSmallSize); color: var(--sapTextColor); border: 1px solid var(--sapButton_BorderColor); background: var(--sapButton_Background); white-space: nowrap; }
 .eoCkChip:hover { background: var(--sapButton_Hover_Background); }
 .eoCkChip:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
-.eoCkChip[aria-pressed=true] { background: var(--sapButton_Selected_Background, var(--sapList_SelectionBackgroundColor)); color: var(--sapButton_Selected_TextColor, var(--sapTextColor));
-	border-color: var(--sapButton_Selected_BorderColor, var(--sapSelectedColor)); }
-.eoCkChip b { font-variant-numeric: tabular-nums; }
-.eoCkChipDot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--sapNeutralElementColor); }
-.eoCkChip-overdue .eoCkChipDot { background: var(--sapNegativeElementColor); }
-.eoCkChip-soon .eoCkChipDot { background: var(--sapCriticalElementColor); }
-.eoCkChip-later .eoCkChipDot { background: var(--sapInformativeElementColor); }
 .eoCkBlGroup { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; padding: 0.375rem 0.75rem; font-size: var(--sapFontSmallSize); font-weight: bold;
-	color: var(--sapContent_LabelColor); background: var(--sapList_HeaderBackground); border-bottom: 1px solid var(--sapList_BorderColor); text-transform: uppercase; letter-spacing: 0.02em; }
+	color: var(--sapContent_LabelColor); background: var(--sapList_HeaderBackground); border-bottom: 1px solid var(--sapList_BorderColor); }
 .eoCkBl { position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: 0.5rem; row-gap: 0.125rem; padding: 0.5rem 0.75rem 0.5625rem 0.875rem;
 	border-bottom: 1px solid var(--sapList_BorderColor); background: var(--sapList_Background, var(--sapGroup_ContentBackground)); outline: none; transition: background-color 120ms;
 	-webkit-user-select: none; user-select: none; }
@@ -572,22 +596,14 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoCkBl-later::before { background: var(--sapInformativeElementColor); }
 .eoCkBlTitle { grid-column: 1; font-weight: bold; color: var(--sapTextColor); text-decoration: none; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 	overflow-wrap: anywhere; min-width: 0; }
-.eoCkBlTitle:hover { text-decoration: underline; color: var(--sapLinkColor); }
-.eoCkChipZero { display: none; }
 .eoCkBlArea { grid-column: 2; grid-row: 1; align-self: start; font-size: var(--sapFontSmallSize); font-variant-numeric: tabular-nums; color: var(--sapTextColor); font-weight: bold; white-space: nowrap; line-height: 1.6; }
 .eoCkBlMeta { grid-column: 1 / -1; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eoCkBlFoot { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.5rem; min-width: 0; margin-top: 0.125rem; }
-.eoCkDue { display: inline-flex; align-items: center; font-size: 0.6875rem; font-weight: bold; white-space: nowrap; padding: 0 0.375rem; line-height: 1.125rem; border-radius: 0.5625rem; }
-.eoCkDue-overdue { color: var(--sapNegativeTextColor); background: var(--sapErrorBackground); }
-.eoCkDue-soon { color: var(--sapCriticalTextColor); background: var(--sapWarningBackground); }
-.eoCkDue-later { color: var(--sapInformativeTextColor, var(--sapContent_LabelColor)); background: var(--sapInformationBackground); }
-.eoCkDue-none { color: var(--sapContent_LabelColor); background: var(--sapNeutralBackgroundColor, var(--sapList_HeaderBackground)); font-weight: normal; }
-.eoCkBlPlanned { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
-.eoCkBlPlan { all: unset; margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.25rem; height: 1.5rem; padding: 0 0.5rem; border-radius: 0.25rem; cursor: pointer;
-	font-size: var(--sapFontSmallSize); color: var(--sapButton_Lite_TextColor); opacity: 0.75; }
-.eoCkBl:hover .eoCkBlPlan, .eoCkBlPlan:focus-visible { opacity: 1; }
-.eoCkBlPlan:hover { background: var(--sapButton_Lite_Hover_Background); }
-.eoCkBlPlan:focus-visible { outline: 2px solid var(--sapContent_FocusColor); }
+.eoCkBlDue { grid-column: 1 / -1; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+.eoCkBlDue-overdue { color: var(--sapNegativeTextColor); }
+.eoCkBlActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.125rem 0.75rem; margin-top: 0.25rem; }
+.eoCkBlAction { all: unset; cursor: pointer; font-size: var(--sapFontSmallSize); line-height: 1.5rem; color: var(--sapLinkColor); }
+.eoCkBlAction:hover { text-decoration: underline; }
+.eoCkBlAction:focus-visible { outline: 2px solid var(--sapContent_FocusColor); }
 .eoCkBlEmpty { padding: 1.5rem 0.75rem; color: var(--sapContent_LabelColor); text-align: center; }
 
 /* Schnellansicht (Popover) */
@@ -612,7 +628,6 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoCkLegendItem { display: flex; align-items: center; gap: 0.5rem; font-size: var(--sapFontSmallSize); min-width: 0; }
 .eoCkLegendSw { flex: 0 0 auto; width: 0.875rem; height: 0.875rem; border-radius: 0.1875rem; box-sizing: border-box; }
 .eoCkLegendText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); line-height: 1.4; }
-.eoCkLegendBar { flex: 0 0 auto; width: 1.5rem; height: 0.25rem; border-radius: 0.125rem; }
 .eoCkKeys { width: 100%; border-collapse: collapse; font-size: var(--sapFontSize); }
 .eoCkKeys td { padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--sapList_BorderColor); vertical-align: top; }
 .eoCkKeys td:first-child { white-space: nowrap; width: 1%; }
@@ -639,10 +654,10 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 @keyframes eoCkRise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes eoCkMenuIn { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .eoCkCard, .eoCkMenu, .eoCkSelBar, .eoCkTrack .eoCkCard { animation: none; transition: none; } }
-@media (max-width: 100rem) { .eoCkPool { flex-basis: 16.5rem; } .eoCkBody { gap: 0.5rem; } .eoCkKpi { padding: 0 0.75rem; } }
-@media (max-width: 90rem) { .eoCkKpiOptional { display: none; } .eoCkPool { flex-basis: 13.5rem; } .eoCkLayout { --eo-ck-lane: 8rem; } .eoCk-week .eoCkTitle, .eoCk-twoWeeks .eoCkTitle { font-size: 0.8125rem; } .eoCkCell, .eoCk-twoWeeks .eoCkCell { padding-left: 0.25rem; padding-right: 0.25rem; }
+@media (max-width: 100rem) { .eoCkPool { flex-basis: 16.5rem; } .eoCkBody { gap: 0.5rem; } }
+@media (max-width: 90rem) { .eoCkPool { flex-basis: 15.5rem; } .eoCkLayout { --eo-ck-lane: 8rem; } .eoCk-week .eoCkTitle, .eoCk-twoWeeks .eoCkTitle { font-size: 0.8125rem; } .eoCkCell, .eoCk-twoWeeks .eoCkCell { padding-left: 0.25rem; padding-right: 0.25rem; }
 	.eoCkGrid .eoCkCard:not(.eoCkCompact) { padding-left: 0.5625rem; padding-right: 0.375rem; } .eoCkLane { padding-left: 0.625rem; padding-right: 0.625rem; } }
-@media (max-width: 64rem) { .eoCkPool { flex-basis: 14rem; } .eoCkKpis { display: none; } }
+@media (max-width: 64rem) { .eoCkPool { flex-basis: 14rem; } .eoCkDayTabState { display: none; } }
 @media (max-width: 40rem) { .eoCkBody { flex-direction: column; } .eoCkPool { flex: 0 0 14rem; } }
 /* Seitentitel außerhalb einer DynamicPage (z. B. Baustellenkarte) wie die übrigen Seiten. */
 .eoPageHeading.sapMTitle { font-family: var(--sapObjectHeader_Title_FontFamily); font-size: var(--sapObjectHeader_Title_FontSize); font-weight: var(--sapObjectHeader_Title_FontWeight, normal); }
@@ -822,7 +837,7 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoCkAreaEntry.eoCkWarn { border-color: var(--sapCriticalElementColor); }
 .eoCkAreaHead { all: unset; display: flex; align-items: center; gap: 0.375rem; font-size: var(--sapFontSmallSize); cursor: pointer; min-width: 0; }
 .eoCkAreaHead:focus-visible { outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor); }
-.eoCkAreaBar { position: absolute; height: 3.875rem; overflow: hidden; }
+.eoCkAreaBar { position: absolute; height: 3.75rem; overflow: hidden; justify-content: space-between; border-radius: 0.5rem; }
 /* Ziel „Verfügbar“ beim Ziehen einer eingeteilten Person (entplanen) */
 .eoCkPeople.eoCkOver { box-shadow: inset 0 0 0 2px var(--sapNegativeElementColor); background: var(--sapErrorBackground); }
 

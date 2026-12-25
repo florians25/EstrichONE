@@ -36,7 +36,7 @@
 | <kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Auswahl einen Tag früher / später |
 | <kbd>N</kbd> | Auswahl auf den nächsten freien Tag |
 | <kbd>Entf</kbd> | Auswahl entfernen |
-| <kbd>Esc</kbd> | Auswahl aufheben, Ziehen abbrechen |
+| <kbd>Esc</kbd> | Auswahl aufheben, Ziehen abbrechen, angeklickte Baustelle oder Person zurücklegen |
 | <kbd>Strg</kbd> + <kbd>Z</kbd> / <kbd>Strg</kbd> + <kbd>Y</kbd> | Rückgängig / Wiederholen |
 | <kbd>T</kbd> | Zu heute springen |
 | <kbd>W</kbd> | Wochenende ein- / ausblenden |

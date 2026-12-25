@@ -450,14 +450,17 @@ struct TodayNoticeCard: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.title).font(.headline)
-                        if !item.period.isEmpty { Text(item.period).font(.subheadline.weight(.semibold)) }
+                        if !item.period.isEmpty {
+                            // „Uhr“ bleibt auch in schmalen Spalten bei der Zeit.
+                            Text(item.period.replacingOccurrences(of: " Uhr", with: "\u{00A0}Uhr")).font(.subheadline.weight(.semibold))
+                        }
                         let when = item.relative.isEmpty ? item.remaining : item.relative
                         if !when.isEmpty {
                             Text(when.prefix(1).uppercased() + when.dropFirst())
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(item.tone.tint)
                         }
-                        if !item.text.isEmpty { Text(item.text).font(.subheadline).lineLimit(3) }
+                        if !item.text.isEmpty { Text(item.text).font(.subheadline).lineLimit(6) }
                         if !item.lockText.isEmpty { Text(item.lockText).font(.subheadline.weight(.semibold)) }
                     }
                     .foregroundStyle(Theme.textPrimary)

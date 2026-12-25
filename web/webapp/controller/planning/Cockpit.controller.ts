@@ -9,6 +9,7 @@ import Button from "sap/m/Button";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import TextArea from "sap/m/TextArea";
+import SearchField from "sap/m/SearchField";
 import Select from "sap/m/Select";
 import MultiComboBox from "sap/m/MultiComboBox";
 import VBox from "sap/m/VBox";
@@ -47,13 +48,14 @@ import type { CockpitMode, CockpitPayload, CockpitRender, MenuItem, PersonOrigin
 import { openAreaPlan } from "../../util/areaPlanDialog";
 import { openStandardPlan } from "../../util/standardPlanDialog";
 import { pickPeople } from "../../util/personPicker";
+import { pickSite } from "../../util/sitePicker";
 import { pickDays } from "../../util/daysDialog";
 import type { BacklogCard, Urgency } from "../../control/CockpitBacklog";
 import LeafletMap from "../../control/LeafletMap";
 import {
-	cockpitDays, isWeekend, personDay, stepDay, toSaveInternal, visibleDays, hhmm, hours, minutes, ofTime, toSave, toTime, urgencyOf, withPerson, type CockpitBoard,
+	cockpitDays, dayHours, isWeekend, personDay, stepDay, toSaveInternal, visibleDays, hhmm, minutes, ofTime, toSave, toTime, urgencyOf, withPerson, type CockpitBoard,
 	type DayPlan, type InternalEntry, type StandardRule, toSaveRule,
-	type PersonDay, type PlanAssignment, type PlanBatchResult, type PlanOperation, type PlanReleaseInfo, type SaveAssignment,
+	type PersonDay, type PlanAssignment, type PlanBatchResult, type PlanOperation, type PlanReleaseInfo, type SaveAssignment, type Span,
 } from "../../util/cockpitModels";
 
 /** Schritt für Rückgängig/Wiederholen. */
@@ -66,7 +68,7 @@ const dayDiff = (a: string, b: string) => Math.round((parseDay(b).getTime() - pa
 const editable = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], .sapMDialog, .sapMPopover");
 
 /**
- * Disponenten-Cockpit (W6): Vorrat ungeplanter Bauvorhaben links, Planungsraster Kolonnen × Tage bzw. Zeitachse rechts.
+ * Disponenten-Cockpit (W6): Zeitachse des Tages (Standard) bzw. Wochen- und Monatsraster, links Baustellen und Personen.
  * Optimistische Änderungen über /planning/batch (alles oder nichts), Rückgängig/Wiederholen, Tagesbesetzung, Konflikte, Freigabe.
  * @namespace estrichone.controller.planning
  */
@@ -86,21 +88,20 @@ export default class CockpitController extends BaseController {
 
 	onInit(): void {
 		this.local({
-			mode: "week", anchor: isoDay(new Date()), period: "", subtitle: "", filterCount: 0, compact: false, weekend: false, canPlan: false, busy: false, error: "", render: null,
+			mode: "day", anchor: isoDay(new Date()), period: "", filterCount: 0, compact: false, weekend: false, canPlan: false, busy: false, error: "", render: null,
 			filter: { crews: [], region: "", status: "", search: "" }, crewOptions: [], regionOptions: [], statusOptions: [],
-			pool: { mode: "free", search: "", sort: "urgency", urgency: [] }, poolItems: [], poolCounts: {}, poolCount: 0, poolFacts: "", poolOpen: true,
-			poolTab: "sites", peopleFilter: { mode: "free", search: "" }, peopleItems: [], peopleHint: "",
-			kpi: { unplanned: 0, overdue: 0, assignments: 0, loadText: "–", loadState: "None", releaseText: "–", releaseState: "None", conflicts: 0, changed: 0 },
-			undoText: "", redoText: "", selectedCount: 0, dayStyle: "board",
+			pool: { mode: "free", search: "", sort: "urgency", urgency: [] }, poolItems: [], poolCount: 0, poolOpen: true,
+			poolTab: "sites", poolSearch: "", poolFilterCount: 0, peopleItems: [], peopleFree: 0, picked: null, pickedText: "",
+			kpi: { conflicts: 0, changed: 0 },
+			undoText: "", redoText: "", selectedCount: 0, dayStyle: "timeline",
 		});
 		this.model().setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...visiblePhases().map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
 		try {
-			// Vorrat eingeklappt, wenn so gewählt – oder ohne eigene Wahl bei schmalem Fenster (z. B. 1280 px mit 150 %),
-			// damit die Plantafel Mo–Fr ohne waagerechten Bildlauf passt.
+			// Seitenliste eingeklappt, wenn so gewählt, oder ohne eigene Wahl bei schmalem Fenster, damit der Plan ohne Bildlauf passt.
 			const pool = window.localStorage.getItem("eo.cockpit.pool");
-			if (pool === "0" || (pool === null && window.innerWidth < 1000)) this.model().setProperty("/poolOpen", false);
+			if (pool === "0" || (pool === null && window.innerWidth < 1100)) this.model().setProperty("/poolOpen", false);
 			if (window.localStorage.getItem("eo.cockpit.compact") === "1") this.model().setProperty("/compact", true);
-			if (window.localStorage.getItem("eo.cockpit.dayStyle") === "timeline") this.model().setProperty("/dayStyle", "timeline");
+			if (window.localStorage.getItem("eo.cockpit.bigCards") === "1") this.model().setProperty("/dayStyle", "board");
 		} catch { /* Speicher nicht verfügbar */ }
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
 		document.addEventListener("keydown", this.keyHandler);
@@ -120,8 +121,10 @@ export default class CockpitController extends BaseController {
 		const m = this.model();
 		const mode = match.query.get("ansicht") as CockpitMode | null;
 		const date = match.query.get("datum") ?? "";
-		m.setProperty("/mode", mode && modes.includes(mode) ? mode : "week");
-		m.setProperty("/anchor", /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : isoDay(new Date()));
+		m.setProperty("/mode", mode && modes.includes(mode) ? mode : "day");
+		// Ohne Datum: heute, am ausgeblendeten Wochenende der nächste Arbeitstag.
+		const today = isoDay(new Date());
+		m.setProperty("/anchor", /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : isWeekend(today) && !this.readWeekend() ? stepDay(today, 1, false) : today);
 		m.setProperty("/canPlan", session.has("planning.manage"));
 		m.setProperty("/weekend", this.readWeekend());
 		// Kurzmeldungen unten rechts, solange das Cockpit offen ist (verdecken sonst Ansichtsumschalter und Werkzeugleiste).
@@ -169,9 +172,11 @@ export default class CockpitController extends BaseController {
 		if (picker.openBy && dom) picker.openBy(dom);
 	}
 
-	/** Filter (Kolonnen, Region, Status) als Popover – hält die Werkzeugleiste auch auf 13 Zoll übersichtlich. */
-	onFilterOpen(e: Event): void {
+	/** Suchen und Filtern (Text, Kolonnen, Region, Status) unter „Mehr“; ein aktiver Filter bleibt im Kopf sichtbar. */
+	onFilterOpen(): void {
 		const m = this.model();
+		const search = new SearchField({ width: "100%", placeholder: "Baustelle, Ort, Kolonne oder Person", value: String(m.getProperty("/filter/search") ?? ""),
+			liveChange: () => { m.setProperty("/filter/search", search.getValue()); this.render(); } });
 		const crews = new MultiComboBox({ width: "100%", placeholder: "Alle Kolonnen", selectedKeys: m.getProperty("/filter/crews") as string[],
 			items: (m.getProperty("/crewOptions") as { key: string; text: string }[]).map((o) => new Item({ key: o.key, text: o.text })),
 			selectionFinish: () => { m.setProperty("/filter/crews", crews.getSelectedKeys()); this.render(); } });
@@ -182,16 +187,17 @@ export default class CockpitController extends BaseController {
 			items: (m.getProperty("/statusOptions") as { key: string; text: string }[]).map((o) => new Item({ key: o.key, text: o.text })),
 			change: () => { m.setProperty("/filter/status", status.getSelectedKey()); this.render(); } });
 		const popover = new Popover({
-			title: "Filter", placement: "Bottom", contentWidth: "20rem",
+			title: "Suchen und filtern", placement: "Bottom", contentWidth: "20rem",
 			content: [new VBox({ items: [
-				new Label({ text: "Kolonnen", labelFor: crews }), crews,
-				new Label({ text: "Region (PLZ-Bereich, gilt auch für den Vorrat)", labelFor: region, wrapping: true }).addStyleClass("sapUiSmallMarginTop"), region,
+				new Label({ text: "Im Plan suchen", labelFor: search }), search,
+				new Label({ text: "Kolonnen", labelFor: crews }).addStyleClass("sapUiSmallMarginTop"), crews,
+				new Label({ text: "Region (PLZ-Bereich, gilt auch für die Baustellenliste)", labelFor: region, wrapping: true }).addStyleClass("sapUiSmallMarginTop"), region,
 				new Label({ text: "Status der Bauakte", labelFor: status }).addStyleClass("sapUiSmallMarginTop"), status,
 				new Text({ text: "Ausgefilterte Einsätze werden abgeschwächt angezeigt; Kolonnen werden ausgeblendet." }).addStyleClass("eoMuted sapUiSmallMarginTop"),
 			] }).addStyleClass("sapUiSmallMargin")],
 			footer: new OverflowToolbar({ content: [new ToolbarSpacer(),
 				new Button({ text: "Zurücksetzen", press: () => {
-					m.setProperty("/filter", { ...(m.getProperty("/filter") as object), crews: [], region: "", status: "" });
+					m.setProperty("/filter", { ...(m.getProperty("/filter") as object), crews: [], region: "", status: "", search: "" });
 					popover.close();
 					this.render();
 					this.renderPool();
@@ -200,8 +206,17 @@ export default class CockpitController extends BaseController {
 			afterClose: () => popover.destroy(),
 		});
 		this.v().addDependent(popover);
-		popover.openBy(e.getSource() as Button);
+		popover.openBy(this.moreButton());
 	}
+
+	onFilterReset(): void {
+		this.model().setProperty("/filter", { crews: [], region: "", status: "", search: "" });
+		this.render();
+		this.renderPool();
+	}
+
+	/** Anker für Fenster aus dem Menü „Mehr“. */
+	private moreButton(): Button { return this.byId("ckMore") as unknown as Button; }
 
 	private shift(direction: number): void {
 		const mode = this.mode();
@@ -247,6 +262,7 @@ export default class CockpitController extends BaseController {
 		this.render();
 		this.renderPool();
 		this.renderPeople();
+		this.updatePicked();
 	}
 
 	private header(all: string[]): void {
@@ -257,18 +273,9 @@ export default class CockpitController extends BaseController {
 		const last = days[days.length - 1];
 		const year = parseDay(last).getFullYear();
 		const range = `${short(first)} bis ${short(last)}${year !== new Date().getFullYear() ? ` ${year}` : ""}`;
-		this.model().setProperty("/period", mode === "day" ? parseDay(first).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+		this.model().setProperty("/period", mode === "day" ? parseDay(first).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", ...(year !== new Date().getFullYear() ? { year: "numeric" } : {}) })
 			: mode === "month" ? parseDay(first).toLocaleDateString("de-DE", { month: "long", year: "numeric" })
 				: `KW ${isoWeek(first)}${mode === "twoWeeks" ? ` bis ${isoWeek(last)}` : ""}, ${range}`);
-	}
-
-	/** Untertitel im Kopf: Ansicht, Kolonnen, Stand. */
-	private subtitle(): void {
-		const board = this.board;
-		const view = { day: this.model().getProperty("/dayStyle") === "timeline" ? "Zeitachse eines Tages" : "Tagesplan als Tafel", week: "Wochenplan", twoWeeks: "Zwei Wochen", month: "Monatsübersicht" }[this.mode()];
-		const crews = board?.crews.length ?? 0;
-		const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-		this.model().setProperty("/subtitle", `${view}, ${crews} ${crews === 1 ? "Kolonne" : "Kolonnen"}, Stand ${time} Uhr${this.canPlan() ? "" : ", nur Ansicht"}`);
 	}
 
 	private regionOf(a: { bauakteAddress?: string | null; postalCode?: string | null }): string {
@@ -284,20 +291,26 @@ export default class CockpitController extends BaseController {
 		const q = (f.search ?? "").trim().toLowerCase();
 		const crewFilter = new Set(f.crews ?? []);
 		const crews = board.crews.filter((c) => !crewFilter.size || crewFilter.has(c.id));
-		m.setProperty("/filterCount", (crewFilter.size ? 1 : 0) + (f.region ? 1 : 0) + (f.status ? 1 : 0));
+		m.setProperty("/filterCount", (crewFilter.size ? 1 : 0) + (f.region ? 1 : 0) + (f.status ? 1 : 0) + (q ? 1 : 0));
 		const dimmed = board.assignments.filter((a) => (q && ![a.bauakteNumber, a.bauakteTitle, a.bauakteAddress, a.activity, a.crewName, ...a.people.map((p) => p.name)]
 			.some((v) => v?.toLowerCase().includes(q)))
 			|| (f.status && phaseOf({ phase: a.bauaktePhase, status: a.bauakteStatus }) !== f.status) || (f.region && this.regionOf(a) !== f.region)).map((a) => a.id);
 		const mode = this.mode();
 		const days = mode === "day" ? board.days : visibleDays(board.days, board.assignments, this.showWeekend());
 		this.header(board.days.map((d) => d.day));
+		const work = this.workSpan();
+		const spans = [...(mode === "day" ? [...board.assignments, ...(board.internal ?? [])] : [])].filter((a) => a.startTime)
+			.map((a) => ({ start: ofTime(a.startTime!), end: ofTime(a.startTime!) + minutes(a.startTime, a.endTime) }));
+		const monday = mondayOf(this.anchor());
+		const week = visibleDays(Array.from({ length: 7 }, (_, i) => ({ day: addDays(monday, i) })), [{ day: this.anchor() }], this.showWeekend()).map((d) => d.day);
 		const render: CockpitRender = {
 			mode, days, today: isoDay(new Date()), crews,
 			noCrewLane: (!crewFilter.size || crewFilter.has("-")) && (board.assignments.some((a) => !a.crewId) || crews.length === 0 || this.mode() === "day"),
-			assignments: board.assignments, selected: this.selected, dimmed, canPlan: m.getProperty("/canPlan") === true, hours: [6, 19],
+			assignments: board.assignments, selected: this.selected, dimmed, canPlan: m.getProperty("/canPlan") === true, hours: dayHours(spans, work),
+			work, week, picked: (m.getProperty("/picked") as CockpitPayload | null) ?? null,
 			compact: m.getProperty("/compact") === true, weekend: this.showWeekend(),
 			areas: board.areas ?? [], internal: board.internal ?? [],
-			dayStyle: m.getProperty("/dayStyle") === "timeline" ? "timeline" : "board", people: mode === "day" ? this.peopleOn(days[0]?.day ?? this.anchor()) : [],
+			dayStyle: m.getProperty("/dayStyle") === "board" ? "board" : "timeline", people: mode === "day" ? this.peopleOn(days[0]?.day ?? this.anchor()) : [],
 		};
 		m.setProperty("/render", render);
 		this.cockpit()?.draw();
@@ -305,47 +318,99 @@ export default class CockpitController extends BaseController {
 		const regions = new Set([...board.assignments.map((a) => this.regionOf(a)), ...this.backlog.map((b) => this.regionOf(b))].filter(Boolean));
 		m.setProperty("/regionOptions", [{ key: "", text: "Alle Regionen" }, ...[...regions].sort().map((r) => ({ key: r, text: `PLZ ${r}…` }))]);
 		this.kpis();
-		this.subtitle();
 		this.selectionChanged();
 	}
 
+	/** Kennzahlen für den Kopf: nur, was eine Handlung braucht (Konflikte, Änderungen seit der Freigabe). */
 	private kpis(): void {
 		const board = this.board!;
-		const m = this.model();
-		let planned = 0;
-		let capacity = 0;
-		for (const c of board.crews) {
-			for (const cell of c.cells) {
-				capacity += cell.capacityMinutes;
-				planned += board.assignments.filter((a) => a.crewId === c.id && a.day === cell.day).reduce((s, a) => s + minutes(a.startTime, a.endTime), 0);
-			}
-		}
-		const percent = capacity ? Math.round((planned / capacity) * 100) : 0;
-		const today = isoDay(new Date());
-		const free = this.backlog.filter((b) => b.upcomingAssignments === 0);
-		const releasable = board.days.filter((d) => d.isWorkday && d.day >= today);
-		const released = releasable.filter((d) => d.release);
 		const changed = board.days.reduce((s, d) => s + (d.release?.changedCount ?? 0), 0);
 		const conflicts = board.crews.reduce((s, c) => s + c.cells.reduce((x, cell) => x + (cell.assignmentIds.length ? cell.warnings.length : 0), 0), 0)
 			+ board.assignments.filter((a) => !a.crewId).reduce((s, a) => s + a.warnings.length, 0);
-		m.setProperty("/kpi", {
-			unplanned: free.length, overdue: free.filter((b) => urgencyOf(b, today) === "overdue").length, assignments: board.assignments.length,
-			loadText: capacity ? `${percent} %, ${hours(planned)}/${hours(capacity)} h` : "–",
-			loadState: percent > 100 ? "Error" : "None",
-			releaseText: !releasable.length ? "–" : changed ? `${changed} ${changed === 1 ? "Änderung" : "Änderungen"} seit Freigabe`
-				: `${released.length} von ${releasable.length} Tagen freigegeben`,
-			releaseState: changed ? "Warning" : releasable.length && released.length === releasable.length ? "Success" : "None",
-			conflicts, changed,
-		});
+		this.model().setProperty("/kpi", { conflicts, changed });
 	}
 
 	// ---- Vorrat ------------------------------------------------------------------------------------------------------
 
-	onPoolFilter(): void { this.renderPool(); }
+	/** Suche über der Liste (Baustellen bzw. Personen). */
+	onPoolFilter(): void { this.renderPool(); this.renderPeople(); }
 
-	onPoolUrgency(e: Event): void {
-		this.model().setProperty("/pool/urgency", e.getParameter("urgency" as never) as Urgency[]);
-		this.renderPool();
+	/** Auswahl und Sortierung der Baustellenliste. */
+	onPoolOptions(e: Event): void {
+		const m = this.model();
+		const pool = m.getProperty("/pool") as { mode: string; sort: string; urgency: Urgency[] };
+		const mode = new Select({ width: "100%", selectedKey: pool.mode, items: [new Item({ key: "free", text: "Nur noch nicht geplante" }), new Item({ key: "all", text: "Alle offenen" })],
+			change: () => { m.setProperty("/pool/mode", mode.getSelectedKey()); this.renderPool(); } });
+		const due = new Select({ width: "100%", selectedKey: pool.urgency[0] ?? "",
+			items: [["", "Alle"], ["overdue", "Beginn überfällig"], ["soon", "Beginn in den nächsten 7 Tagen"], ["later", "Später"], ["none", "Ohne Termin"]].map(([key, text]) => new Item({ key, text })),
+			change: () => { m.setProperty("/pool/urgency", due.getSelectedKey() ? [due.getSelectedKey()] : []); this.renderPool(); } });
+		const sort = new Select({ width: "100%", selectedKey: pool.sort,
+			items: [["urgency", "Dringlichkeit"], ["date", "Termin"], ["area", "Fläche"], ["city", "Ort"]].map(([key, text]) => new Item({ key, text })),
+			change: () => { m.setProperty("/pool/sort", sort.getSelectedKey()); this.renderPool(); } });
+		const popover = new Popover({
+			title: "Liste anpassen", placement: "Bottom", contentWidth: "18rem",
+			content: [new VBox({ items: [new Label({ text: "Anzeigen", labelFor: mode }), mode, new Label({ text: "Termin", labelFor: due }).addStyleClass("sapUiSmallMarginTop"), due,
+				new Label({ text: "Sortieren nach", labelFor: sort }).addStyleClass("sapUiSmallMarginTop"), sort] }).addStyleClass("sapUiSmallMargin")],
+			afterClose: () => popover.destroy(),
+		});
+		this.v().addDependent(popover);
+		popover.openBy(e.getSource() as Button);
+	}
+
+	// ---- Klicken statt Ziehen: aufnehmen, dann in den Plan klicken ----------------------------------------------------
+
+	private picked(): CockpitPayload | null { return this.model().getProperty("/picked") as CockpitPayload | null; }
+
+	/** Baustelle oder Person aufnehmen (erneuter Klick legt sie zurück); der nächste Klick in den Plan legt sie ab. */
+	private pick(payload: CockpitPayload | null): void {
+		const old = this.picked();
+		this.model().setProperty("/picked", payload && old?.kind === payload.kind && old.id === payload.id ? null : payload);
+		this.quick?.close();
+		this.updatePicked();
+		this.render();
+	}
+
+	private updatePicked(): void {
+		const p = this.picked();
+		const day = this.mode() === "day";
+		this.model().setProperty("/pickedText", !p || p.kind === "assignment" ? "" : p.kind === "bauakte"
+			? `${p.label}: Klicken Sie ${day ? "bei einer Kolonne in die Zeitachse" : "auf Kolonne und Tag"}.`
+			: `${p.label}: Klicken Sie auf den Einsatz${day ? " oder die Kolonne" : " oder auf Kolonne und Tag"}.`);
+	}
+
+	onPickCancel(): void { this.pick(null); }
+
+	onPoolPick(e: Event): void {
+		const b = this.backlog.find((x) => x.bauakteId === String(e.getParameter("id" as never)));
+		if (b && this.canPlan()) this.pick({ kind: "bauakte", id: b.bauakteId, label: b.title });
+	}
+
+	onPersonPick(e: Event): void { this.pickPerson(String(e.getParameter("id" as never))); }
+
+	private pickPerson(id: string): void {
+		const person = this.people.find((p) => p.id === id);
+		if (person && this.canPlan()) this.pick({ kind: "person", id, label: person.displayName });
+	}
+
+	/** Freier Platz im Plan angeklickt: Baustelle aus der Liste wählen, sie wird sofort eingeplant (rückgängig machbar). */
+	private async chooseSite(crewId: string, day: string, start: string | null, end: string | null): Promise<void> {
+		const today = isoDay(new Date());
+		const w = this.workdayTime();
+		const from = start ?? w.start;
+		const to = start ? end : w.end;
+		const result = await pickSite({
+			subtitle: `${this.crewInfo(crewId).crewName ?? ""}, ${longDay(day)}${from ? `, ${hhmm(from)}${to ? ` bis ${hhmm(to)}` : ""} Uhr` : ""}`,
+			sites: this.backlog.map((b) => ({
+				id: b.bauakteId, title: b.title, meta: [b.number, b.customerName, b.city].filter(Boolean).join(", "), planned: b.upcomingAssignments > 0,
+				urgent: urgencyOf(b, today) === "overdue", due: b.upcomingAssignments > 0 ? "schon im Plan" : b.plannedStart ? `Beginn ${short(b.plannedStart)}` : "", start: b.plannedStart ?? "9999",
+			})),
+		});
+		if (!result) return;
+		if (result.details) {
+			const draft = this.draftFor(day, crewId);
+			if (start) { draft.startTime = start; draft.endTime = end; }
+			void openAssignment(draft);
+		} else if (result.id) await this.planBauakte(result.id, crewId, day, start, end);
 	}
 
 	onCompact(): void {
@@ -362,8 +427,8 @@ export default class CockpitController extends BaseController {
 		this.render();
 	}
 
-	/** Darstellung: Wochenende und kompakte Karten (Schalter, sofort wirksam). */
-	onViewOptions(e: Event): void {
+	/** Darstellung: Wochenende, kompakte und große Karten (Schalter, sofort wirksam). */
+	onViewOptions(): void {
 		const m = this.model();
 		const row = (text: string, state: boolean, change: () => void, hint: string) => new VBox({ items: [
 			new HBox({ justifyContent: "SpaceBetween", alignItems: "Center", items: [new Label({ text, wrapping: true }), new Switch({ state, customTextOn: " ", customTextOff: " ", change, tooltip: text })] }),
@@ -376,16 +441,16 @@ export default class CockpitController extends BaseController {
 					"Aus: Woche Mo bis Fr. Samstage und Sonntage mit Einsätzen bleiben trotzdem sichtbar."),
 				row("Kompakte Karten", m.getProperty("/compact") === true, () => { m.setProperty("/compact", !(m.getProperty("/compact") === true)); this.onCompact(); },
 					"Eine Zeile je Einsatz (Woche, 2 Wochen) für bessere Übersicht bei vielen Einsätzen."),
+				row("Große Karten in der Tagesansicht", m.getProperty("/dayStyle") === "board", () => this.setDayStyle(m.getProperty("/dayStyle") === "board" ? "timeline" : "board"),
+					"Baustellen des Tages als große Karten mit Schaltflächen statt als Zeitachse."),
 			] }).addStyleClass("sapUiSmallMargin")],
 			afterClose: () => popover.destroy(),
 		});
 		this.v().addDependent(popover);
-		popover.openBy(e.getSource() as Button);
+		popover.openBy(this.moreButton());
 	}
 
-	onPoolTab(): void { this.renderPeople(); }
-
-	onPeopleFilter(): void { this.renderPeople(); }
+	onPoolTab(): void { this.model().setProperty("/poolSearch", ""); this.onPoolFilter(); }
 
 	/** Tag, für den die Personenliste gilt: in der Tagesansicht der Tag, sonst heute (falls sichtbar) bzw. der erste Tag. */
 	private peopleDay(): string {
@@ -396,14 +461,15 @@ export default class CockpitController extends BaseController {
 
 	private renderPeople(): void {
 		const m = this.model();
-		const f = m.getProperty("/peopleFilter") as { mode: string; search: string };
-		const q = (f.search ?? "").trim().toLowerCase();
+		const q = String(m.getProperty("/poolSearch") ?? "").trim().toLowerCase();
 		const day = this.peopleDay();
 		const rank = { free: 0, busy: 1, absent: 2 };
-		const items = this.peopleOn(day).filter((p) => (f.mode === "all" || p.state === "free") && (!q || p.name.toLowerCase().includes(q)))
+		const all = this.peopleOn(day);
+		const items = all.filter((p) => !q || p.name.toLowerCase().includes(q))
 			.sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name, "de"));
 		m.setProperty("/peopleItems", items);
-		m.setProperty("/peopleHint", `Stand ${longDay(day)}. Auf Kolonne und Tag ziehen, um einzuteilen.`);
+		m.setProperty("/peopleFree", all.filter((p) => p.state === "free").length);
+		m.setProperty("/peopleHint", this.mode() === "day" ? "" : `Stand ${longDay(day)}`);
 	}
 
 	/** Tastatur: Person auswählen und über die Tagesbesetzung einer Kolonne einteilen. */
@@ -434,9 +500,10 @@ export default class CockpitController extends BaseController {
 
 	private renderPool(): void {
 		const m = this.model();
-		const pool = m.getProperty("/pool") as { mode: string; search: string; sort: string; urgency: Urgency[] };
+		const pool = m.getProperty("/pool") as { mode: string; sort: string; urgency: Urgency[] };
 		const wanted = new Set(pool.urgency ?? []);
-		const q = (pool.search ?? "").trim().toLowerCase();
+		const q = String(m.getProperty("/poolSearch") ?? "").trim().toLowerCase();
+		m.setProperty("/poolFilterCount", (pool.mode === "all" ? 1 : 0) + (wanted.size ? 1 : 0) + (pool.sort !== "urgency" ? 1 : 0));
 		const region = String(m.getProperty("/filter/region") ?? "");
 		const today = isoDay(new Date());
 		const rank = { overdue: 0, soon: 1, later: 2, none: 3 };
@@ -444,9 +511,6 @@ export default class CockpitController extends BaseController {
 			.filter((b) => (pool.mode === "all" || b.upcomingAssignments === 0)
 				&& (!region || this.regionOf(b) === region)
 				&& (!q || [b.number, b.title, b.city, b.customerName, b.street, b.postalCode].some((v) => v?.toLowerCase().includes(q))));
-		const counts: Record<Urgency, number> = { overdue: 0, soon: 0, later: 0, none: 0 };
-		for (const b of matching) counts[urgencyOf(b, today)] += 1;
-		m.setProperty("/poolCounts", counts);
 		const items = matching.filter((b) => !wanted.size || wanted.has(urgencyOf(b, today)))
 			.sort((x, y) => pool.sort === "area" ? y.totalAreaSquareMeters - x.totalAreaSquareMeters
 				: pool.sort === "city" ? (x.city ?? "~").localeCompare(y.city ?? "~")
@@ -458,16 +522,14 @@ export default class CockpitController extends BaseController {
 			const start = b.plannedStart ? short(b.plannedStart) : "";
 			return {
 				id: b.bauakteId, title: b.title, number: b.number,
-				meta: [b.number ?? "neu", b.customerName, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+				meta: [b.customerName, b.city].filter(Boolean).join(", "), tip: [b.number ?? "neu", b.title, b.customerName, b.street, [b.postalCode, b.city].filter(Boolean).join(" "), b.screedTypes.join(", ")].filter(Boolean).join("\n"),
 				area: b.totalAreaSquareMeters > 0 ? area(b.totalAreaSquareMeters) : "",
-				due: urgency === "overdue" ? `Beginn überfällig (${start})` : urgency === "soon" ? `Beginn ${start}` : urgency === "later" ? `ab ${start}` : "ohne Termin",
-				urgency, planned: b.upcomingAssignments > 0 ? `${b.upcomingAssignments}× geplant` : b.screedTypes.join(", "),
+				due: urgency === "overdue" ? `überfällig seit ${start}` : urgency === "soon" ? `Beginn ${start}` : urgency === "later" ? `ab ${start}` : "ohne Termin",
+				urgency, planned: b.upcomingAssignments > 0 ? `${b.upcomingAssignments} mal geplant` : "",
 			};
 		}));
 		const free = this.backlog.filter((b) => b.upcomingAssignments === 0);
 		m.setProperty("/poolCount", free.length);
-		const total = free.reduce((s, b) => s + b.totalAreaSquareMeters, 0);
-		m.setProperty("/poolFacts", `${items.length} angezeigt${total > 0 ? `, ${area(total)} ungeplant` : ""}`);
 	}
 
 	onPoolPlan(e: Event): void {
@@ -854,7 +916,8 @@ export default class CockpitController extends BaseController {
 		if (!result) return;
 		this.pushUndo(action);
 		const warnings = result.warnings;
-		showToast(warnings.length ? `${label}. Hinweis: ${warnings.slice(0, 2).join(" ")}${warnings.length > 2 ? " …" : ""}` : `${label}.`, {
+		const sentence = label.replace(/\.$/, "");
+		showToast(warnings.length ? `${sentence}. Hinweis: ${warnings.slice(0, 2).join(" ")}${warnings.length > 2 ? " …" : ""}` : `${sentence}.`, {
 			duration: warnings.length ? 8000 : 6000,
 			action: {
 				text: "Rückgängig", press: () => {
@@ -926,14 +989,16 @@ export default class CockpitController extends BaseController {
 		const day = String(e.getParameter("day" as never));
 		const copy = e.getParameter("copy" as never) === true;
 		const start = String(e.getParameter("start" as never) || "") || null;
+		const end = String(e.getParameter("end" as never) || "") || null;
+		if (this.picked()) this.pick(null);
 		if (payload.kind === "bauakte") {
-			await this.planBauakte(payload.id, crewId, day, start);
+			if (!e.getParameter("areaId" as never)) await this.planBauakte(payload.id, crewId, day, start, end);
 			return;
 		}
 		const areaId = String(e.getParameter("areaId" as never) || "");
 		const onCard = this.find(String(e.getParameter("assignmentId" as never) || ""));
 		if (payload.kind === "person" && onCard && !areaId) {
-			// Tafel: Person auf eine Baustellenkarte gezogen, nur in diesen Einsatz.
+			// Person auf einen Einsatz gezogen oder geklickt: nur in diesen Einsatz.
 			if (payload.from?.assignmentId === onCard.id) return;
 			if (payload.from) await this.unplan(payload.id, payload.from, { then: async () => { await this.staffAssignment(onCard, [payload.id], false); } });
 			else await this.staffAssignment(onCard, [payload.id]);
@@ -988,18 +1053,18 @@ export default class CockpitController extends BaseController {
 	}
 
 	/** Bauvorhaben aus dem Vorrat einplanen: direkt anlegen (Kolonne) bzw. Dialog (ohne Kolonne). */
-	private async planBauakte(bauakteId: string, crewId: string | null, day: string, start: string | null): Promise<void> {
+	private async planBauakte(bauakteId: string, crewId: string | null, day: string, start: string | null, end: string | null = null): Promise<void> {
 		const b = this.backlog.find((x) => x.bauakteId === bauakteId);
 		const label = b ? `${b.number ?? "neu"}, ${b.title}` : "Bauvorhaben";
 		if (!crewId) {
 			const draft = newDraft(day, null, { id: bauakteId, label });
-			if (start) { draft.startTime = start; draft.endTime = null; }
+			if (start) { draft.startTime = start; draft.endTime = end; }
 			void openAssignment(draft);
 			return;
 		}
 		const id = uuidv7();
 		const assignment: SaveAssignment = {
-			bauakteId, day, startTime: start ?? session.workday().start, endTime: start ? null : session.workday().end, activity: "Estrich einbringen", crewId, userIds: [], resourceIds: [], notes: null, kind: "screed",
+			bauakteId, day, startTime: start ?? session.workday().start, endTime: start ? end : session.workday().end, activity: "Estrich einbringen", crewId, userIds: [], resourceIds: [], notes: null, kind: "screed",
 		};
 		const view = {
 			id, bauakteNumber: b?.number ?? null, bauakteTitle: b?.title ?? "…", bauakteAddress: b ? [b.street, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : null,
@@ -1198,9 +1263,7 @@ export default class CockpitController extends BaseController {
 		const kinds = offeredAssignmentKinds((k) => session.moduleOn(k)).map(([, k]) => sw(`background:${k.color}`, k.text)).join("");
 		const html = `<div class="eoCkLegend">
 			<div class="eoCkLegendTitle">Terminarten (Farbleiste der Karte)</div><div class="eoCkLegendGrid">${kinds}</div>
-			<div class="eoCkLegendTitle">Auslastung (Balken je Zelle und Kolonne)</div><div class="eoCkLegendGrid">
-				${sw("background:color-mix(in srgb, var(--sapContent_LabelColor) 55%, transparent)", "verplant (bis 8 h)", "eoCkLegendBar")}${sw("background:var(--sapCriticalElementColor)", "Kolonne ab 85 % im Zeitraum", "eoCkLegendBar")}
-				${sw("background:var(--sapNegativeElementColor)", "überbucht (> 8 h)", "eoCkLegendBar")}${sw("background:color-mix(in srgb, var(--sapField_BorderColor) 35%, transparent)", "frei", "eoCkLegendBar")}</div>
+			<div class="eoCkLegendTitle">Auslastung</div><div class="eoCkLegendText">Stunden erscheinen rot, sobald eine Kolonne an einem Tag mehr verplant ist als die Tagesarbeitszeit.</div>
 			<div class="eoCkLegendTitle">Kennzeichen</div><div class="eoCkLegendGrid">
 				${sw("background:var(--sapInformativeElementColor);border-radius:50%;width:.5rem;height:.5rem", "neu seit Freigabe")}
 				${sw("background:var(--sapCriticalElementColor);border-radius:50%;width:.5rem;height:.5rem", "geändert seit Freigabe")}
@@ -1214,14 +1277,14 @@ export default class CockpitController extends BaseController {
 			<div class="eoCkLegendTitle">Freigabe (Tageskopf)</div><div class="eoCkLegendGrid">
 				<div class="eoCkLegendItem"><span class="eoCkRelease">✓ freigegeben</span></div><div class="eoCkLegendItem"><span class="eoCkRelease eoCkReleaseChanged">✎ n geändert</span></div>
 				<div class="eoCkLegendItem"><span class="eoCkRelease eoCkReleaseDraft">Entwurf</span></div></div>
-			<div class="eoCkLegendTitle">Wochenende</div><div class="eoCkLegendText">Standardmäßig Mo bis Fr (umschalten unter „Darstellung“ oder mit Taste W). Samstage und Sonntage mit Einsätzen werden trotzdem angezeigt und als „Wochenende“ markiert.</div></div>`;
+			<div class="eoCkLegendTitle">Wochenende</div><div class="eoCkLegendText">Standardmäßig Mo bis Fr (umschalten unter „Mehr“, „Darstellung“ oder mit Taste W). Samstage und Sonntage mit Einsätzen werden trotzdem angezeigt und als „Wochenende“ markiert.</div></div>`;
 		const popover = new Popover({
 			title: "Legende", placement: "Bottom", contentWidth: "22rem", content: [new HTML({ content: html, sanitizeContent: false })],
 			afterClose: () => { popover.destroy(); if (this.legend === popover) this.legend = null; },
 		});
 		this.legend = popover;
 		this.v().addDependent(popover);
-		popover.openBy((e?.getSource() as Button | undefined) ?? (this.byId("ckFilterBtn") as Button));
+		popover.openBy((e?.getSource() as Button | undefined) ?? this.moreButton());
 	}
 
 	/** Legende aus „Weitere Aktionen“: an der Werkzeugleiste öffnen. */
@@ -1229,20 +1292,24 @@ export default class CockpitController extends BaseController {
 
 	onKeys(): void {
 		const rows: [string, string][] = [
-			["#Ohne Maus-Kniffe", ""],
-			["Tagesansicht „Tafel“", "Große Karten je Baustelle mit Schaltflächen: „Person hinzufügen“, „Weitere Tage“, „Bearbeiten“, „Entfernen“"],
+			["#Planen mit Klicks", ""],
+			["Freien Bereich anklicken", "Baustelle aus der Liste wählen, sie steht sofort im Plan"],
+			["Baustelle anklicken (links)", "Dann im Plan auf Kolonne und Uhrzeit klicken"],
+			["Person anklicken", "Dann auf den Einsatz klicken; auf die Kolonne: alle ihre Einsätze an dem Tag"],
+			["„+ Person“ im Einsatz", "Person aus der Liste wählen; x am Namen nimmt sie wieder heraus"],
+			["Wochentage oben", "Tag wechseln; Einsatz daraufziehen verschiebt ihn auf diesen Tag"],
 			["„Einsatz planen“", "Neuer Einsatz; im Dialog „Auch an diesen Tagen“ für mehrere Tage der Woche"],
-			["„Besetzung übernehmen“", "Besetzung oder ganze Einsätze vom Vortag übernehmen"],
+			["„Mehr“, „Besetzung übernehmen“", "Besetzung oder ganze Einsätze vom Vortag übernehmen"],
 			["Schnellansicht", "Klick auf einen Einsatz; dort „Weitere“ mit allen Aktionen des Kontextmenüs"],
 			["#Maus", ""],
 			["Klick", "Schnellansicht mit Details und Aktionen"],
 			["Doppelklick", "Einsatz bearbeiten; in einer leeren Zelle: neuen Einsatz planen"],
 			["Ziehen", "Einsatz verschieben (Tag, Kolonne; in der Zeitachse auch Uhrzeit)"],
 			["<kbd>Strg</kbd> + Ziehen", "Einsatz kopieren"],
-			["Kante ziehen", "Woche: auf weitere Tage ausdehnen, Zeitachse: Dauer ändern"],
+			["Kante ziehen", "Zeitachse: Dauer ändern, Woche: auf weitere Tage ausdehnen"],
 			["<kbd>Strg</kbd> + Klick", "Mehrfachauswahl (gemeinsam ziehen, verschieben, löschen)"],
 			["Rechtsklick", "Schnellaktionen für Einsatz bzw. Zelle (Tagesbesetzung, Kolonne tauschen …)"],
-			["Vorrat ziehen", "Bauvorhaben auf Kolonne und Tag einplanen"],
+			["Baustelle oder Person ziehen", "Gleichwertig zum Anklicken"],
 			["#Tastatur", ""],
 			["<kbd>Enter</kbd>", "Einsatz bearbeiten"],
 			["<kbd>Leertaste</kbd>", "Einsatz zur Auswahl hinzufügen/entfernen"],
@@ -1250,7 +1317,7 @@ export default class CockpitController extends BaseController {
 			["<kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd>", "Auswahl einen Tag früher / später"],
 			["<kbd>N</kbd>", "Auswahl auf den nächsten freien Tag"],
 			["<kbd>Entf</kbd>", "Auswahl entfernen"],
-			["<kbd>Esc</kbd>", "Auswahl aufheben, Ziehen abbrechen"],
+			["<kbd>Esc</kbd>", "Aufgenommenes zurücklegen, Auswahl aufheben, Ziehen abbrechen"],
 			["<kbd>Strg</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd>", "Rückgängig / Wiederholen"],
 			["<kbd>T</kbd>", "Zu heute springen"],
 			["<kbd>W</kbd>", "Wochenende ein-/ausblenden"],
@@ -1273,7 +1340,9 @@ export default class CockpitController extends BaseController {
 
 	onAdd(e: Event): void {
 		const crewId = String(e.getParameter("crewId" as never) || "") || null;
-		void openAssignment(this.draftFor(String(e.getParameter("day" as never)), crewId));
+		const day = String(e.getParameter("day" as never));
+		if (crewId && this.canPlan()) void this.chooseSite(crewId, day, null, null);
+		else void openAssignment(this.draftFor(day, crewId));
 	}
 
 	/** Neuer Einsatz in einer Zelle: Tagesbesetzung der Kolonne an dem Tag (auch Vorbesetzung ohne Einsatz) vorschlagen. */
@@ -1416,16 +1485,16 @@ export default class CockpitController extends BaseController {
 		this.cellMenu(crewId, day, x, y);
 	}
 
-	/** Aktionen für Kolonne und Tag (Rechtsklick auf die Zelle bzw. „Weitere Aktionen“ auf der Tafel). */
+	/** Aktionen für Kolonne und Tag (Rechtsklick auf die Zelle bzw. „Weitere Aktionen“ der Kolonne). */
 	private cellMenu(crewId: string | null, day: string, x: number, y: number): void {
 		const can = this.canPlan();
 		const otherCrews = (this.board?.crews ?? []).filter((c) => c.id !== crewId);
 		const crew = this.board?.crews.find((c) => c.id === crewId);
-		const timeline = this.mode() === "day" && this.model().getProperty("/dayStyle") === "timeline";
+		const timeline = this.mode() === "day" && this.model().getProperty("/dayStyle") !== "board";
 		const items: MenuItem[] = [
 			{ text: "Einsatz planen …", icon: "sap-icon://add", disabled: !can, action: () => void openAssignment(this.draftFor(day, crewId)) },
 			this.mode() === "day"
-				? { text: timeline ? "Als Tafel zeigen" : "Als Zeitachse zeigen", icon: timeline ? "sap-icon://grid" : "sap-icon://gantt-bars", action: () => this.setDayStyle(timeline ? "board" : "timeline") }
+				? { text: timeline ? "Als große Karten zeigen" : "Als Zeitachse zeigen", icon: timeline ? "sap-icon://grid" : "sap-icon://gantt-bars", action: () => this.setDayStyle(timeline ? "board" : "timeline") }
 				: { text: "Zeitachse dieses Tages", icon: "sap-icon://gantt-bars", action: () => { this.setDayStyle("timeline"); this.go({ ansicht: "day", datum: day }); } },
 			{ text: "Karte und Fahrtreihenfolge", icon: "sap-icon://map-2", action: () => void this.openMap(day) },
 		];
@@ -1456,12 +1525,17 @@ export default class CockpitController extends BaseController {
 			copies.map((c) => ({ op: "delete", id: c.op.id }) as PlanOperation), copies.map((c) => c.view));
 	}
 
-	// ---- Einfache Planung per Schaltfläche (Tafel, Schnellansicht, Kopf) ------------------------------------------------
+	// ---- Einfache Planung per Schaltfläche (Zeitachse, große Karten, Schnellansicht, Kopf) ------------------------------------------------
 
 	/** Tagesarbeitszeit der Firma (Verwaltung › Firma › Planung), z. B. 06:30 bis 15:00 Uhr. */
 	private workdayTime(): { start: string | null; end: string | null } {
 		const w = session.workday();
 		return { start: w.start, end: w.end };
+	}
+
+	private workSpan(): Span {
+		const w = session.workday();
+		return { start: w.start ? ofTime(w.start) : 390, end: w.end ? ofTime(w.end) : 900 };
 	}
 
 	private setDayStyle(style: "board" | "timeline"): void {
@@ -1470,7 +1544,7 @@ export default class CockpitController extends BaseController {
 	}
 
 	onDayStyle(): void {
-		try { window.localStorage.setItem("eo.cockpit.dayStyle", String(this.model().getProperty("/dayStyle"))); } catch { /* Speicher nicht verfügbar */ }
+		try { window.localStorage.setItem("eo.cockpit.bigCards", this.model().getProperty("/dayStyle") === "board" ? "1" : "0"); } catch { /* Speicher nicht verfügbar */ }
 		this.render();
 	}
 
@@ -1488,7 +1562,7 @@ export default class CockpitController extends BaseController {
 		await openStandardPlan({ areas: this.board?.areas ?? [], people: this.people.map((p) => ({ id: p.id, name: p.displayName })), areaId });
 	}
 
-	/** Schaltflächen der Tafel (Control `action`). */
+	/** Schaltflächen im Plan (Control `action`). */
 	onAction(e: Event): void {
 		const action = String(e.getParameter("action" as never));
 		const id = String(e.getParameter("id" as never) || "");
@@ -1499,6 +1573,9 @@ export default class CockpitController extends BaseController {
 		if (action === "standard") { void this.openStandard(areaId || undefined); return; }
 		if (!this.canPlan()) return;
 		switch (action) {
+			case "slot": if (crewId) void this.chooseSite(crewId, day, String(e.getParameter("start" as never) || "") || null, String(e.getParameter("end" as never) || "") || null); break;
+			case "pick": this.pickPerson(id); break;
+			case "copyPrevious": void this.copyPreviousDay(); break;
 			case "plan": void openAssignment(this.draftFor(day, crewId)); break;
 			case "crewMenu": this.cellMenu(crewId, day, Number(e.getParameter("x" as never)), Number(e.getParameter("y" as never))); break;
 			case "personAdd": if (a) void this.addPeople(a); break;
@@ -1679,6 +1756,7 @@ export default class CockpitController extends BaseController {
 			if (e.key === "PageUp") { e.preventDefault(); this.onPrev(); return; }
 			if (e.key === "PageDown") { e.preventDefault(); this.onNext(); return; }
 		}
+		if (e.key === "Escape" && this.picked()) { e.preventDefault(); this.pick(null); return; }
 		if (!this.selected.length) return;
 		if (e.key === "Delete") { e.preventDefault(); void this.onDeleteSelected(); }
 		else if (e.key === "Escape") { this.onClearSelection(); }

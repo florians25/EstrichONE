@@ -79,12 +79,11 @@ test('Interne Bereiche: VERW einplanen per Ziehen, im Wochenplan sichtbar, Entpl
   const areaCell = areaRow.locator('.eoCkCell').nth(base.getUTCDay() - 1);
 
   // Person aus der Liste auf VERW ziehen: ganztägig an diesem Tag.
-  await page.locator('[id$="ckPoolTab"]').getByText('Personen', { exact: true }).click();
+  await page.locator('[id$="ckPoolTab"]').getByText(/^Personen/).click();
   const person = (name: string) => page.locator('.eoCkPerson:not(.eoDragGhostCard)', { hasText: name });
   await expect(person('Vera Verwaltung')).toHaveClass(/eoCkPerson-free/);
   await person('Vera Verwaltung').dragTo(areaCell, { targetPosition: { x: 30, y: 30 } });
   await expect(areaCell.locator('.eoCkAreaEntry')).toContainText('V. Verwaltung', { timeout: 30_000 });
-  await page.locator('.eoCkPeopleBox').getByText('Alle', { exact: true }).click();
   await expect(person('Vera Verwaltung')).toHaveClass(/eoCkPerson-busy/);
   await expect(person('Vera Verwaltung')).toContainText('VERW');
   await shot(page, 'planung-web-verw');
@@ -117,8 +116,8 @@ test('Interne Bereiche: VERW einplanen per Ziehen, im Wochenplan sichtbar, Entpl
   // Unter Testautomatik lassen Meldungen Klicks durch (eoToastsPassive): die Schaltfläche direkt auslösen.
   await undo.dispatchEvent('click');
   await expect(crewCell.locator('.eoCkChip', { hasText: 'E. Entplan' })).toBeVisible({ timeout: 30_000 });
-  plan = await range();
-  expect(plan.assignments.find((a) => a.id === jobs[0])!.people.map((p) => p.id).sort()).toEqual([emil, otto].sort());
+  // Die Anzeige springt sofort um, gespeichert ist kurz danach.
+  await expect.poll(async () => (await range()).assignments.find((a) => a.id === jobs[0])!.people.map((p) => p.id).sort()).toEqual([emil, otto].sort());
 
   // Entplanen per Entf-Taste aus dem Bereich: der Eintrag verschwindet, Vera ist wieder frei.
   const veraChip = areaCell.locator('.eoCkChip', { hasText: 'V. Verwaltung' });

@@ -42,7 +42,7 @@ Welche Fassung zeigt die Liste? Wo liegt der Ausdruck danach?
 
 ## Übung 5: Planungs-Cockpit
 
-1. Ansicht **Woche**. Ein Bauvorhaben aus dem **Vorrat** auf Kolonne und Mittwoch ziehen.
+1. Ansicht **Woche**. Ein Bauvorhaben aus der Liste **Baustellen** auf Kolonne und Mittwoch ziehen.
 2. Mit <kbd>Strg</kbd> + Ziehen auf Donnerstag kopieren, dann mit <kbd>Strg</kbd> + <kbd>Z</kbd> zurücknehmen.
 3. **Konflikte** öffnen. Notieren Sie einen Konflikt und wie Sie ihn lösen:
 

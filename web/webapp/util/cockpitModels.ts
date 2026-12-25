@@ -140,6 +140,32 @@ export const hhmm = (t: string | null | undefined): string => (t ? t.slice(0, 5)
 export const toTime = (min: number): string => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}:00`;
 export const ofTime = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
+/** Zeitraum in Minuten seit Mitternacht. */
+export interface Span { start: number; end: number }
+
+/**
+ * Freier Platz einer Kolonne an der Stelle `at` (Klick in die Zeitachse): die Lücke zwischen den vorhandenen Einsätzen innerhalb der
+ * Tagesarbeitszeit, bei leerem Tag der ganze Arbeitstag. Außerhalb der Arbeitszeit bzw. ohne brauchbare Lücke zwei Stunden ab dort.
+ */
+export function freeSlot(jobs: Span[], at: number, work: Span, limit: number): Span {
+	const gapStart = Math.max(work.start, ...jobs.filter((j) => j.end <= at).map((j) => j.end));
+	const gapEnd = Math.min(work.end, ...jobs.filter((j) => j.start > at).map((j) => j.start));
+	const inside = jobs.some((j) => j.start <= at && at < j.end);
+	if (!inside && at >= work.start - 60 && at < gapEnd && gapEnd - gapStart >= 60) return { start: gapStart, end: gapEnd };
+	const start = Math.floor(at / 30) * 30;
+	return { start, end: Math.max(start + 30, Math.min(start + 120, limit, ...jobs.filter((j) => j.start >= start + 30).map((j) => j.start))) };
+}
+
+/**
+ * Sichtbare Stunden der Zeitachse: Arbeitstag mit zwei Stunden Luft am Ende, erweitert um frühere und spätere Einsätze, damit der Tag
+ * ohne waagerechten Bildlauf auf den Bildschirm passt.
+ */
+export function dayHours(jobs: Span[], work: Span): [number, number] {
+	const from = Math.min(work.start, ...jobs.map((j) => j.start));
+	const to = Math.max(work.end + 120, ...jobs.map((j) => j.end + 60));
+	return [Math.max(0, Math.floor(from / 60)), Math.min(24, Math.ceil(to / 60))];
+}
+
 const dayDiff = (a: string, b: string) => Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000);
 
 /** Sichtbare Tage je Ansicht: Tag, Woche (Mo–So), 2 Wochen, Monat (1.–letzter). */

@@ -2,200 +2,105 @@
 	xmlns:eo="estrichone.control" height="100%">
 	<Page id="page" showHeader="false" enableScrolling="false" class="eoCkPage">
 		<VBox height="100%" renderType="Bare" class="eoCkLayout">
-			<!-- Kopf: Titel und Zeitraum, Kennzahlen, Aktionen -->
-			<HBox class="eoCkHeader" renderType="Bare">
-				<VBox class="eoCkTitleBlock" renderType="Bare">
-					<Title text="{i18n>nav.cockpit}" level="H1" class="eoCkPageTitle" wrapping="false"/>
-					<Text text="{view>/subtitle}" class="eoCkPeriodText eoTabular" wrapping="false"/>
-				</VBox>
-				<HBox class="eoCkKpis" renderType="Bare">
-					<VBox class="eoCkKpi" renderType="Bare" tooltip="Bauvorhaben ohne kommenden Einsatz (Vorrat)">
-						<Label text="Ungeplant"/>
-						<HBox alignItems="Baseline" renderType="Bare" class="eoCkKpiRow">
-							<Text text="{view>/kpi/unplanned}" class="eoCkKpiValue"/>
-							<ObjectStatus text="{= ${view>/kpi/overdue} > 0 ? ${view>/kpi/overdue} + ' überfällig' : '' }" state="Error" class="sapUiTinyMarginBegin" visible="{= ${view>/kpi/overdue} > 0 }"/>
-						</HBox>
-					</VBox>
-					<VBox class="eoCkKpi" renderType="Bare" tooltip="Einsätze im angezeigten Zeitraum">
-						<Label text="Einsätze"/>
-						<Text text="{view>/kpi/assignments}" class="eoCkKpiValue"/>
-					</VBox>
-					<VBox class="eoCkKpi" renderType="Bare" tooltip="Verplante Stunden aller Kolonnen gegenüber ihrer Kapazität (8 h je verfügbarem Arbeitstag)">
-						<Label text="Auslastung"/>
-						<ObjectStatus text="{view>/kpi/loadText}" state="{view>/kpi/loadState}" class="eoCkKpiValue"/>
-					</VBox>
-					<VBox class="eoCkKpi eoCkKpiOptional" renderType="Bare" tooltip="Freigabestand der Arbeitstage ab heute">
-						<Label text="Freigabe"/>
-						<ObjectStatus text="{view>/kpi/releaseText}" state="{view>/kpi/releaseState}" class="eoCkKpiValue"/>
-					</VBox>
+			<!-- Eine Kopfzeile: Zeitraum, Ansicht, die zwei Hauptaktionen; alles Weitere unter „Mehr“ -->
+			<core:InvisibleText id="ckPick" text="Datum wählen"/>
+			<DatePicker id="ckPicker" value="{view>/anchor}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" hideInput="true" change=".onPick" ariaLabelledBy="ckPick" showFooter="false" class="eoCkPickerHost"/>
+			<HBox class="eoCkHeader" renderType="Bare" alignItems="Center">
+				<Title text="{i18n>nav.cockpit}" level="H1" class="eoCkPageTitle" wrapping="false"/>
+				<HBox class="eoCkNav" renderType="Bare" alignItems="Center">
+					<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{= ${view>/mode} === 'day' ? 'Vorheriger Tag (Bild ↑)' : 'Zurück (Bild ↑)' }" press=".onPrev"/>
+					<Button text="Heute" press=".onToday" tooltip="Zu heute springen (T)"/>
+					<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{= ${view>/mode} === 'day' ? 'Nächster Tag (Bild ↓)' : 'Weiter (Bild ↓)' }" press=".onNext"/>
+					<Button id="ckPeriod" text="{view>/period}" type="Transparent" press=".onPickOpen" tooltip="Datum wählen" class="eoCkPeriodBtn"/>
 				</HBox>
-				<OverflowToolbar class="eoCkActions" style="Clear" ariaLabelledBy="ckActions">
-					<core:InvisibleText id="ckActions" text="Aktionen"/>
-					<ToolbarSpacer/>
-					<Button icon="sap-icon://undo" type="Transparent" tooltip="{= 'Rückgängig' + (${view>/undoText} ? ': ' + ${view>/undoText} : '') + ' (Strg+Z)' }" enabled="{= !!${view>/undoText} }" press=".onUndo" visible="{view>/canPlan}">
-						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-					</Button>
-					<Button icon="sap-icon://redo" type="Transparent" tooltip="{= 'Wiederholen' + (${view>/redoText} ? ': ' + ${view>/redoText} : '') + ' (Strg+Y)' }" enabled="{= !!${view>/redoText} }" press=".onRedo" visible="{view>/canPlan}">
-						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-					</Button>
-					<ToolbarSeparator visible="{view>/canPlan}"/>
-					<Button text="{= ${view>/kpi/conflicts} + (${view>/kpi/conflicts} === 1 ? ' Konflikt' : ' Konflikte') }" icon="sap-icon://alert" type="Transparent" class="eoCkConflictBtn" press=".onConflicts" tooltip="Alle Konflikte im Zeitraum mit Erklärung">
-						<customData><core:CustomData key="conflicts" value="{= ${view>/kpi/conflicts} > 0 ? 'ja' : 'nein' }" writeToDom="true"/></customData>
-						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
-					</Button>
-					<MenuButton text="Besetzung übernehmen" icon="sap-icon://copy" type="Transparent" visible="{view>/canPlan}" tooltip="Tagesbesetzung vom Vortag oder aus der Vorwoche übernehmen">
+				<HBox class="eoCkActions" renderType="Bare" alignItems="Center">
+					<Text text="Nur Ansicht" visible="{= !${view>/canPlan} }" class="eoMuted"/>
+					<Button text="{= 'Filter aufheben (' + ${view>/filterCount} + ')' }" icon="sap-icon://clear-filter" type="Attention" press=".onFilterReset" visible="{= ${view>/filterCount} > 0 }" tooltip="Suche und Filter zurücksetzen"/>
+					<Button text="{= ${view>/kpi/conflicts} + (${view>/kpi/conflicts} === 1 ? ' Konflikt' : ' Konflikte') }" icon="sap-icon://alert" type="Transparent" class="eoCkConflictBtn" press=".onConflicts" visible="{= ${view>/kpi/conflicts} > 0 }" tooltip="Alle Konflikte im Zeitraum mit Erklärung"/>
+					<Button icon="sap-icon://undo" type="Transparent" tooltip="{= 'Rückgängig' + (${view>/undoText} ? ': ' + ${view>/undoText} : '') + ' (Strg+Z)' }" press=".onUndo" visible="{= ${view>/canPlan} &amp;&amp; (!!${view>/undoText} || !!${view>/redoText}) }" enabled="{= !!${view>/undoText} }"/>
+					<Button icon="sap-icon://redo" type="Transparent" tooltip="{= 'Wiederholen' + (${view>/redoText} ? ': ' + ${view>/redoText} : '') + ' (Strg+Y)' }" press=".onRedo" visible="{= ${view>/canPlan} &amp;&amp; (!!${view>/undoText} || !!${view>/redoText}) }" enabled="{= !!${view>/redoText} }"/>
+					<SegmentedButton selectedKey="{view>/mode}" selectionChange=".onMode">
+						<items>
+							<SegmentedButtonItem key="day" text="Tag"/>
+							<SegmentedButtonItem key="week" text="Woche"/>
+							<SegmentedButtonItem key="twoWeeks" text="2 Wochen"/>
+							<SegmentedButtonItem key="month" text="Monat"/>
+						</items>
+					</SegmentedButton>
+					<MenuButton id="ckMore" text="Mehr" type="Default" tooltip="Besetzung übernehmen, drucken, suchen und filtern, Darstellung, Karte, Hilfe">
 						<menu>
 							<Menu>
-								<MenuItem text="Vom vorherigen Arbeitstag auf den gewählten Tag" icon="sap-icon://past" press=".onCopyStaffing">
-									<customData><core:CustomData key="scope" value="day"/></customData>
+								<MenuItem text="Besetzung übernehmen" icon="sap-icon://copy" visible="{view>/canPlan}">
+									<items>
+										<MenuItem text="Vortag übernehmen: Baustellen samt Personen" press=".onCopyPreviousDay"/>
+										<MenuItem text="Vom vorherigen Arbeitstag auf den gewählten Tag" press=".onCopyStaffing">
+											<customData><core:CustomData key="scope" value="day"/></customData>
+										</MenuItem>
+										<MenuItem text="Aus der Vorwoche auf diese Woche" press=".onCopyStaffing">
+											<customData><core:CustomData key="scope" value="week"/></customData>
+										</MenuItem>
+									</items>
 								</MenuItem>
-								<MenuItem text="Aus der Vorwoche auf diese Woche" icon="sap-icon://calendar" press=".onCopyStaffing">
-									<customData><core:CustomData key="scope" value="week"/></customData>
+								<MenuItem text="Drucken" icon="sap-icon://print">
+									<items>
+										<MenuItem text="Tageseinteilung (PDF)" press=".onPdfDay" tooltip="Ein Tag als Formular: Bauvorhaben, Adresse, Zeit, Personen und was gemacht wird"/>
+										<MenuItem text="Plantafel Woche (PDF)" press=".onPdfWeek" tooltip="Kolonnen als Zeilen, Tage als Spalten, A4 quer"/>
+										<MenuItem text="Plantafel Woche A3 (PDF)" press=".onPdfWeekA3" tooltip="Wie die Plantafel Woche, im Format A3 quer zum Aushang"/>
+										<MenuItem text="Plantafel Mitarbeiter (PDF)" press=".onPdfPeople" tooltip="Mitarbeiter als Zeilen mit Urlaub und Abwesenheiten"/>
+										<MenuItem text="Wochenplan Tag (PDF)" press=".onPdfTimelineDay" tooltip="Zeitstrahl eines Tages: Mitarbeitende als Zeilen, Einsätze als Balken, A4 hoch"/>
+										<MenuItem text="Wochenplan Woche (PDF)" press=".onPdfTimelineWeek" tooltip="Zeitstrahl je Tag eine Seite mit Wochenübersicht, A4 hoch"/>
+										<MenuItem text="Wochenplan Woche A3 (PDF)" press=".onPdfTimelineWeekA3" tooltip="Wie der Wochenplan Woche, im Format A3 quer zum Aushang"/>
+									</items>
 								</MenuItem>
-								<MenuItem text="Vortag übernehmen: Baustellen samt Personen" icon="sap-icon://duplicate" press=".onCopyPreviousDay" tooltip="Alle Einsätze des vorherigen Arbeitstages mit Personen auf den gewählten Tag kopieren"/>
-							</Menu>
-						</menu>
-						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
-					</MenuButton>
-					<MenuButton text="Drucken" icon="sap-icon://print" type="Transparent" tooltip="Plantafel, Tageseinteilung und Wochenplan als PDF">
-						<menu>
-							<Menu>
-								<MenuItem text="Plantafel Woche (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfWeek" tooltip="Kolonnen als Zeilen, Tage als Spalten, A4 quer"/>
-								<MenuItem text="Plantafel Woche A3 (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfWeekA3" tooltip="Wie die Plantafel Woche, im Format A3 quer zum Aushang"/>
-								<MenuItem text="Plantafel Mitarbeiter (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfPeople" tooltip="Mitarbeiter als Zeilen mit Urlaub und Abwesenheiten"/>
-								<MenuItem text="Tageseinteilung (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfDay" tooltip="Ein Tag als Formular: Bauvorhaben, Adresse, Zeit, Personen und was gemacht wird"/>
-								<MenuItem text="Wochenplan Tag (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineDay" tooltip="Zeitstrahl eines Tages: Mitarbeitende als Zeilen, Einsätze als Balken von 06 bis 20 Uhr, A4 hoch"/>
-								<MenuItem text="Wochenplan Woche (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineWeek" tooltip="Zeitstrahl je Tag eine Seite mit Wochenübersicht, A4 hoch"/>
-								<MenuItem text="Wochenplan Woche A3 (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineWeekA3" tooltip="Wie der Wochenplan Woche, im Format A3 quer zum Aushang"/>
-							</Menu>
-						</menu>
-						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
-					</MenuButton>
-					<MenuButton id="ckMore" text="Weitere Aktionen" icon="sap-icon://overflow" type="Transparent" tooltip="Interne Bereiche, Standard-Arbeitsplan, Karte, Legende, Bedienung">
-						<menu>
-							<Menu>
-								<MenuItem text="Intern einplanen (z. B. Büro)" icon="sap-icon://building" press=".onPlanInternal" visible="{view>/canPlan}" tooltip="Personen auf einen internen Bereich wie VERW (Bürozeit) einplanen"/>
-								<MenuItem text="Standard-Arbeitsplan" icon="sap-icon://repeat" press=".onStandardPlan" tooltip="Wiederkehrende Einplanungen, z. B. montags und mittwochs 09:00 bis 15:00 Uhr in der Verwaltung"/>
-								<MenuItem text="Karte und Fahrtreihenfolge" icon="sap-icon://map-2" press=".onMap" tooltip="Einsätze des Tages auf der Karte, Fahrtreihenfolge je Kolonne"/>
+								<MenuItem text="Karte und Fahrtreihenfolge" icon="sap-icon://map-2" press=".onMap"/>
+								<MenuItem text="Intern einplanen (z. B. Büro)" icon="sap-icon://building" press=".onPlanInternal" visible="{view>/canPlan}"/>
+								<MenuItem text="Standard-Arbeitsplan" icon="sap-icon://date-time" press=".onStandardPlan"/>
+								<MenuItem text="Suchen und filtern" icon="sap-icon://filter" press=".onFilterOpen" startsSection="true"/>
+								<MenuItem text="Darstellung" icon="sap-icon://action-settings" press=".onViewOptions"/>
 								<MenuItem text="Legende" icon="sap-icon://palette" press=".onLegendMenu" startsSection="true"/>
-								<MenuItem text="Bedienung" icon="sap-icon://keyboard-and-mouse" press=".onKeys"/>
+								<MenuItem text="Bedienung" icon="sap-icon://sys-help" press=".onKeys"/>
 								<MenuItem text="Neu laden" icon="sap-icon://refresh" press=".onRefresh"/>
 							</Menu>
 						</menu>
-						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
 					</MenuButton>
-					<Button text="{= ${view>/kpi/changed} > 0 ? 'Änderungen freigeben (' + ${view>/kpi/changed} + ')' : 'Plan freigeben' }" icon="sap-icon://paper-plane" type="Emphasized" press=".onRelease" visible="{view>/canPlan}" tooltip="Plan für Mitarbeiter freigeben (Einsätze in der App, Benachrichtigung der Betroffenen)">
-						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-					</Button>
-				</OverflowToolbar>
+					<Button text="Einsatz planen" icon="sap-icon://add" press=".onPlanNew" visible="{view>/canPlan}" class="eoCkPlanBtn" tooltip="Neuen Einsatz mit allen Angaben anlegen (Baustelle, Kolonne, Personen, auch an mehreren Tagen)"/>
+					<Button text="{= ${view>/kpi/changed} > 0 ? 'Änderungen freigeben (' + ${view>/kpi/changed} + ')' : 'Plan freigeben' }" type="Emphasized" press=".onRelease" visible="{view>/canPlan}" tooltip="Plan für Mitarbeiter freigeben (Einsätze in der App, Benachrichtigung der Betroffenen)"/>
+				</HBox>
 			</HBox>
-			<!-- Werkzeugleiste: Zeitraum, Suche und Filter, Darstellung, Ansicht -->
-			<DatePicker id="ckPicker" value="{view>/anchor}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" hideInput="true" change=".onPick" ariaLabelledBy="ckPick" showFooter="false" class="eoCkPickerHost"/>
-			<core:InvisibleText id="ckPick" text="Datum wählen"/>
-			<core:InvisibleText id="ckToolbar" text="Zeitraum, Filter und Ansicht"/>
-			<OverflowToolbar class="eoCkToolbar" style="Clear" ariaLabelledBy="ckToolbar">
-				<Button text="Heute" press=".onToday" tooltip="Zu heute springen (T)">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-				</Button>
-				<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{= ${view>/mode} === 'day' ? 'Vorheriger Tag (Bild ↑)' : 'Zurück (Bild ↑)' }" press=".onPrev">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-				</Button>
-				<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{= ${view>/mode} === 'day' ? 'Nächster Tag (Bild ↓)' : 'Weiter (Bild ↓)' }" press=".onNext">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-				</Button>
-				<Button id="ckPeriod" text="{view>/period}" icon="sap-icon://calendar" iconFirst="false" type="Transparent" press=".onPickOpen" tooltip="Datum wählen" class="eoCkPeriodBtn">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-				</Button>
-				<Button text="Einsatz planen" icon="sap-icon://add" press=".onPlanNew" visible="{view>/canPlan}" class="eoCkPlanBtn"
-					tooltip="Neuen Einsatz für den gewählten Tag anlegen (Baustelle, Kolonne, Personen, auch an mehreren Tagen)">
-					<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
-				</Button>
-				<ToolbarSpacer/>
-				<SearchField value="{view>/filter/search}" liveChange=".onFilter" placeholder="Im Plan suchen" width="10rem" tooltip="Bauvorhaben, Ort, Tätigkeit, Kolonne oder Mitarbeiter (blendet andere ab)">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow" minWidth="9rem" shrinkable="true"/></layoutData>
-				</SearchField>
-				<Button id="ckFilterBtn" text="{= ${view>/filterCount} > 0 ? 'Filter (' + ${view>/filterCount} + ')' : 'Filter' }" icon="sap-icon://filter" type="{= ${view>/filterCount} > 0 ? 'Attention' : 'Default' }" press=".onFilterOpen" tooltip="Kolonnen, Region, Status">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-				</Button>
-				<Button id="ckViewBtn" icon="sap-icon://action-settings" type="Transparent" press=".onViewOptions" text="{= 'Darstellung: ' + (${view>/weekend} ? 'Mo bis So' : 'Mo bis Fr') }"
-					tooltip="Darstellung: Wochenende anzeigen (W), kompakte Karten" class="eoCkViewBtn" visible="{= ${view>/mode} !== 'day' }">
-					<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
-				</Button>
-				<SegmentedButton id="ckDayStyle" selectedKey="{view>/dayStyle}" selectionChange=".onDayStyle" visible="{= ${view>/mode} === 'day' }" tooltip="Tagesansicht als Tafel (große Karten) oder als Zeitachse">
-					<items>
-						<SegmentedButtonItem key="board" text="Tafel" icon="sap-icon://grid"/>
-						<SegmentedButtonItem key="timeline" text="Zeitachse" icon="sap-icon://gantt-bars"/>
-					</items>
-					<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
-				</SegmentedButton>
-				<ToolbarSeparator/>
-				<SegmentedButton selectedKey="{view>/mode}" selectionChange=".onMode">
-					<items>
-						<SegmentedButtonItem key="day" text="Tag" tooltip="Ein Tag als Tafel oder Zeitachse"/>
-						<SegmentedButtonItem key="week" text="Woche"/>
-						<SegmentedButtonItem key="twoWeeks" text="2 Wochen"/>
-						<SegmentedButtonItem key="month" text="Monat"/>
-					</items>
-					<!-- Schmale Fenster (iPad): wandert als Auswahl ins Überlaufmenü statt abgeschnitten zu werden. -->
-					<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
-				</SegmentedButton>
-			</OverflowToolbar>
 			<MessageStrip text="{view>/error}" type="Error" showIcon="true" visible="{= !!${view>/error} }"/>
 			<HBox class="eoCkBody" renderType="Bare">
 				<VBox class="eoCkPool" renderType="Bare" visible="{view>/poolOpen}">
-					<HBox class="eoCkPoolHead" renderType="Bare">
-						<HBox class="eoCkPoolTitle" renderType="Bare" alignItems="Center">
-							<Title text="{= ${view>/poolTab} === 'people' ? 'Personen' : 'Vorrat' }" level="H2" wrapping="false"
-								tooltip="{= ${view>/poolTab} === 'people' ? 'Personen je Tag einteilen' : 'Ungeplante Bauvorhaben' }"/>
-							<Text text="{view>/poolCount}" class="eoCkPoolCount" tooltip="Bauvorhaben ohne kommenden Einsatz" visible="{= ${view>/poolTab} !== 'people' }"/>
-						</HBox>
-						<Button icon="sap-icon://close-command-field" type="Transparent" tooltip="Seitenleiste ausblenden" press=".onTogglePool"/>
-					</HBox>
-					<SegmentedButton id="ckPoolTab" selectedKey="{view>/poolTab}" selectionChange=".onPoolTab" width="100%" class="eoSegFill">
-						<items>
-							<SegmentedButtonItem key="sites" text="Bauvorhaben"/>
-							<SegmentedButtonItem key="people" text="Personen" tooltip="Personen per Ziehen auf Kolonne und Tag einteilen"/>
-						</items>
-					</SegmentedButton>
-					<!-- Personen: Status am gewählten Tag, Ziehen teilt ein -->
-					<VBox renderType="Bare" visible="{= ${view>/poolTab} === 'people' }" class="eoCkPeopleBox" height="100%">
-						<SegmentedButton selectedKey="{view>/peopleFilter/mode}" selectionChange=".onPeopleFilter" width="100%" class="eoSegFill">
+					<HBox class="eoCkPoolHead" renderType="Bare" alignItems="Center">
+						<SegmentedButton id="ckPoolTab" selectedKey="{view>/poolTab}" selectionChange=".onPoolTab" width="100%" class="eoSegFill">
 							<items>
-								<SegmentedButtonItem key="free" text="Frei"/>
-								<SegmentedButtonItem key="all" text="Alle"/>
+								<SegmentedButtonItem key="sites" text="{= 'Baustellen (' + ${view>/poolCount} + ')' }" tooltip="Baustellen, die noch nicht geplant sind"/>
+								<SegmentedButtonItem key="people" text="{= 'Personen (' + ${view>/peopleFree} + ')' }" tooltip="Personen, die an diesem Tag noch frei sind"/>
 							</items>
 						</SegmentedButton>
-						<SearchField value="{view>/peopleFilter/search}" liveChange=".onPeopleFilter" placeholder="Name" width="100%"/>
-						<Text text="{view>/peopleHint}" class="eoCkPeopleHint"/>
-						<eo:CockpitPeople id="ckPeople" items="{view>/peopleItems}" canPlan="{view>/canPlan}" choose=".onPersonChoose"/>
-					</VBox>
-					<VBox renderType="Bare" visible="{= ${view>/poolTab} !== 'people' }" class="eoCkSitesBox" height="100%">
-					<SegmentedButton selectedKey="{view>/pool/mode}" selectionChange=".onPoolFilter" width="100%" class="eoSegFill">
-						<items>
-							<SegmentedButtonItem key="free" text="Ungeplant"/>
-							<SegmentedButtonItem key="all" text="Alle offenen"/>
-						</items>
-					</SegmentedButton>
-					<SearchField value="{view>/pool/search}" liveChange=".onPoolFilter" placeholder="Name, Nummer, Ort, Kunde" width="100%"/>
-					<HBox class="eoCkPoolTools" renderType="Bare">
-						<Text text="{view>/poolFacts}" class="eoCkPoolFacts" wrapping="false"/>
-						<Select selectedKey="{view>/pool/sort}" change=".onPoolFilter" width="8.75rem" ariaLabelledBy="ckSort" tooltip="Sortierung">
-							<core:Item key="urgency" text="Dringlichkeit"/>
-							<core:Item key="date" text="Termin"/>
-							<core:Item key="area" text="Fläche"/>
-							<core:Item key="city" text="Ort"/>
-						</Select>
-						<core:InvisibleText id="ckSort" text="Sortierung"/>
 					</HBox>
-					<eo:CockpitBacklog items="{view>/poolItems}" counts="{view>/poolCounts}" urgency="{view>/pool/urgency}" grouped="{= ${view>/pool/sort} === 'urgency' }"
-						canPlan="{view>/canPlan}" plan=".onPoolPlan" open=".onPoolOpen" urgencyChange=".onPoolUrgency"/>
+					<HBox class="eoCkPoolHead" renderType="Bare" alignItems="Center">
+						<SearchField value="{view>/poolSearch}" liveChange=".onPoolFilter" placeholder="{= ${view>/poolTab} === 'people' ? 'Name' : 'Name, Ort, Kunde' }" width="100%"/>
+						<Button icon="sap-icon://filter" type="{= ${view>/poolFilterCount} > 0 ? 'Attention' : 'Transparent' }" tooltip="Liste anpassen: alle offenen, Termin, Sortierung" press=".onPoolOptions" visible="{= ${view>/poolTab} !== 'people' }"/>
+						<Button icon="sap-icon://close-command-field" type="Transparent" tooltip="Liste ausblenden" press=".onTogglePool"/>
+					</HBox>
+					<VBox renderType="Bare" visible="{= ${view>/poolTab} === 'people' }" class="eoCkPeopleBox">
+						<Text text="{view>/peopleHint}" class="eoCkPeopleHint" visible="{= !!${view>/peopleHint} }"/>
+						<eo:CockpitPeople id="ckPeople" items="{view>/peopleItems}" canPlan="{view>/canPlan}" picked="{view>/picked/id}" pick=".onPersonPick" choose=".onPersonChoose"/>
+					</VBox>
+					<VBox renderType="Bare" visible="{= ${view>/poolTab} !== 'people' }" class="eoCkSitesBox">
+						<eo:CockpitBacklog items="{view>/poolItems}" grouped="{= ${view>/pool/sort} === 'urgency' }" picked="{view>/picked/id}"
+							canPlan="{view>/canPlan}" pick=".onPoolPick" plan=".onPoolPlan" open=".onPoolOpen"/>
 					</VBox>
 				</VBox>
 				<VBox class="eoCkPoolRail" renderType="Bare" visible="{= !${view>/poolOpen} }" alignItems="Center">
-					<Button icon="sap-icon://open-command-field" type="Transparent" tooltip="Vorrat einblenden" press=".onTogglePool" class="eoCkPoolOpen"/>
-					<Text text="{= 'Vorrat, ' + ${view>/poolCount} }" class="eoCkPoolRailText" wrapping="false"/>
+					<Button icon="sap-icon://open-command-field" type="Transparent" tooltip="Baustellen und Personen einblenden" press=".onTogglePool" class="eoCkPoolOpen"/>
+					<Text text="{= 'Baustellen und Personen (' + ${view>/poolCount} + ')' }" class="eoCkPoolRailText" wrapping="false"/>
 				</VBox>
 				<VBox class="eoCkMain" renderType="Bare" busy="{view>/busy}" busyIndicatorDelay="400">
+					<HBox class="eoCkPickBar" renderType="Bare" alignItems="Center" visible="{= !!${view>/pickedText} }">
+						<Text text="{view>/pickedText}" class="eoCkPickText"/>
+						<Button text="Abbrechen" type="Transparent" press=".onPickCancel" tooltip="Zurücklegen (Esc)"/>
+					</HBox>
 					<eo:Cockpit id="cockpit" data="{view>/render}" drop=".onDrop" open=".onOpen" select=".onSelect" menu=".onMenu" extend=".onExtend"
 						retime=".onRetime" dayPress=".onDayPress" add=".onAdd" cellInfo=".onCellInfo" unplan=".onUnplan" areaAdd=".onAreaAdd" areaOpen=".onAreaOpen" action=".onAction"/>
 					<HBox class="eoCkSelBar" alignItems="Center" visible="{= ${view>/selectedCount} > 1 }" renderType="Bare">

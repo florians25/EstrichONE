@@ -4,15 +4,18 @@
 
 # Web: Cockpit, Disposition und Freigabe
 
-![Planungs-Cockpit](../../handbuch/bilder/cockpit.png "Planung → Planungs-Cockpit, Wochenansicht"){mittel}
+![Planungs-Cockpit](../../handbuch/bilder/cockpit.png "Planung → Planungs-Cockpit, Zeitachse des Tages"){mittel}
 
 ## Einplanen
 
-1. **Planung** → **Planungs-Cockpit** öffnen. Ansicht wählen: **Tag**, **Woche**, **2 Wochen** oder **Monat**.
-2. Links im **Vorrat** stehen ungeplante Bauvorhaben. Karte auf **Kolonne und Tag ziehen**, oder **Einplanen** klicken.
-3. Einsatz ändern: **Doppelklick** (bearbeiten), **ziehen** (verschieben), <kbd>Strg</kbd> + ziehen (kopieren),
+1. **Planung** → **Planungs-Cockpit** öffnen. Es zeigt den Tag als **Zeitachse**; weitere Ansichten: **Woche**, **2
+   Wochen**, **Monat**.
+2. Bei der Kolonne in den **freien Bereich klicken** und die Baustelle wählen. Oder links die Baustelle anklicken und
+   danach in die Zeitachse.
+3. **+ Person** im Balken teilt Personen ein, **x** am Namen nimmt sie heraus.
+4. Einsatz ändern: **Doppelklick** (bearbeiten), **ziehen** (verschieben), <kbd>Strg</kbd> + ziehen (kopieren),
    **Rechtsklick** (Tagesbesetzung, Kolonne tauschen, Reihenfolge …).
-4. Versehen? <kbd>Strg</kbd> + <kbd>Z</kbd> nimmt zurück, <kbd>Strg</kbd> + <kbd>Y</kbd> stellt wieder her.
+5. Versehen? <kbd>Strg</kbd> + <kbd>Z</kbd> nimmt zurück, <kbd>Strg</kbd> + <kbd>Y</kbd> stellt wieder her.
 
 ## Konflikte lösen
 
@@ -36,4 +39,4 @@ Konflikte sind **Hinweise**, EstrichONE verhindert die Planung nicht.
 <kbd>?</kbd> Hilfe, <kbd>T</kbd> heute, <kbd>W</kbd> Wochenende, <kbd>Bild ↑</kbd>/<kbd>Bild ↓</kbd> Zeitraum,
 <kbd>Alt</kbd> + <kbd>←</kbd>/<kbd>→</kbd> Auswahl ±1 Tag, <kbd>N</kbd> nächster freier Tag, <kbd>Entf</kbd> entfernen
 
-**Drucken** gibt den Plan als PDF aus (Aushang im Lager); **Karte** zeigt die Baustellen des Zeitraums.
+**Mehr** → **Drucken** gibt den Plan als PDF aus (Aushang im Lager); **Mehr** → **Karte und Fahrtreihenfolge** zeigt die Baustellen des Zeitraums.

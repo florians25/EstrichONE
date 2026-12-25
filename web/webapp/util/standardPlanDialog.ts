@@ -101,7 +101,7 @@ export async function openStandardPlan(options: StandardPlanOptions): Promise<vo
 		for (const r of rules.filter((x) => (!options.userId || x.userId === options.userId)
 			&& (!q || `${x.userName} ${x.areaCode} ${x.areaName}`.toLowerCase().includes(q)))) {
 			const item = new StandardListItem({
-				title: r.userName, description: `${r.summary}${r.notes ? `, ${r.notes}` : ""}`, info: validity(r), icon: "sap-icon://repeat",
+				title: r.userName, description: `${r.summary}${r.notes ? `, ${r.notes}` : ""}`, info: validity(r), icon: "sap-icon://date-time",
 				type: canEdit ? "Navigation" : "Inactive", wrapping: true,
 				press: async () => { if (await editStandardRule(options, r)) await reload(); },
 			});

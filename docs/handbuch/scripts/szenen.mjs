@@ -35,7 +35,12 @@ async function section(h, name) {
 }
 
 async function cockpitWeek(h) {
-  await h.go("/planung/cockpit");
+  await h.go("/planung/cockpit?ansicht=week");
+  await h.wait(1200);
+}
+
+async function cockpitDay(h) {
+  await h.go("/planung/cockpit?ansicht=day");
   await h.wait(1200);
 }
 
@@ -281,14 +286,30 @@ export default {
   },
   async cockpit(h) {
     const p = h.page;
-    await cockpitWeek(h);
+    await cockpitDay(h);
     await h.mark([
-      { target: visible(p.locator(".eoCkBacklog, [id$='--backlog']")), n: 1, pos: "right", frame: false },
-      { target: visible(p.getByRole("button", { name: /Konflikte/ })), n: 2, pos: "bottom" },
-      { target: visible(p.getByRole("button", { name: /freigeben/ })), n: 3, pos: "bottom" },
-      { target: visible(p.getByRole("button", { name: "Woche", exact: true })), n: 4, pos: "bottom", frame: false },
+      { target: visible(p.locator(".eoCkBacklog")), n: 1, pos: "right", frame: false },
+      { target: visible(p.locator(".eoCkDayTabs")), n: 2, pos: "right", frame: false },
+      { target: visible(p.locator(".eoCkTimeline .eoCkCard")), n: 3, pos: "right", frame: false },
+      { target: visible(p.locator(".eoCkTimelineFree")), n: 4, pos: "right", frame: false },
+      { target: visible(p.getByRole("button", { name: /freigeben/ })), n: 5, pos: "bottom" },
     ]).catch(() => undefined);
     await h.shot("cockpit");
+  },
+  async cockpitWahl(h) {
+    const p = h.page;
+    await cockpitDay(h);
+    await p.locator(".eoCkDayTab").last().click();
+    await h.wait(900);
+    const track = await visible(p.locator(".eoCkTrack:not(:has(.eoCkCard))")).boundingBox();
+    await p.mouse.click(track.x + 260, track.y + 24);
+    await h.wait(1000);
+    await h.shot("cockpit-tag");
+    await h.closeDialogs();
+  },
+  async cockpitWoche(h) {
+    await cockpitWeek(h);
+    await h.shot("cockpit-woche");
   },
   async cockpitFreigabe(h) {
     await cockpitWeek(h);

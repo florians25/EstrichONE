@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, nav, signIn, toast } from './helpers';
+import { adminPassword, apiCall, cockpitMenu, nav, signIn, toast } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -14,6 +14,8 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await signIn(page, 'admin', adminPassword);
   await nav(page, 'Planungs-Cockpit').click();
   await expect(page.locator('.eoCkPageTitle')).toHaveText('Planungs-Cockpit');
+  // Das Cockpit öffnet mit der Zeitachse des Tages.
+  await expect(page.locator('.eoCkTimeline')).toBeVisible();
   await page.goto(`/planung/cockpit?ansicht=week&datum=${monday()}`);
   const row = page.locator('.eoCkRow').filter({ has: page.locator('.eoCkLaneName', { hasText: 'Kolonne Admin' }) });
   const card = row.locator('.eoCkCard').first();
@@ -30,7 +32,7 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await expect(toast(page)).toContainText('Kolonne Admin');
   await expect(target.locator('.eoCkCard', { hasText: title }).first()).toBeVisible();
   await expect(source.locator('.eoCkCard')).toHaveCount(before - 1);
-  await page.locator('.eoCkTitleBlock').click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Control+z');
   await expect(source.locator('.eoCkCard')).toHaveCount(before);
 
@@ -63,33 +65,24 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await expect(toast(page)).toContainText('Plan freigegeben');
 
   // Legende und Bedienungshilfe (Taste ?).
-  // Legende unter „Weitere Aktionen“ (bei schmaler Leiste im Überlauf).
-  const more = page.locator('[id$="--ckMore-internalBtn"]');
-  await expect(async () => {
-    if (!(await more.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click();
-    await more.click({ timeout: 3000 });
-    await expect(page.getByRole('menuitem', { name: 'Legende' })).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 30_000 });
-  await page.getByRole('menuitem', { name: 'Legende' }).dispatchEvent('click');
+  // Legende unter „Mehr“.
+  await cockpitMenu(page, 'Legende');
   await expect(page.locator('.eoCkLegend')).toContainText('Terminarten');
   await page.keyboard.press('Escape');
-  await page.locator('.eoCkTitleBlock').click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('?');
   const help = page.getByRole('dialog', { name: 'Bedienung des Cockpits' });
   await expect(help).toContainText('Strg');
   await help.getByRole('button', { name: 'Schließen' }).click();
 
-  // Wochenende: standardmäßig Mo–Fr, Umschalter unter „Darstellung“ blendet Sa/So ein (Taste W ebenso).
+  // Wochenende: standardmäßig Mo–Fr, Umschalter unter „Mehr“, „Darstellung“ blendet Sa/So ein (Taste W ebenso).
   const heads = page.locator('.eoCkHead .eoCkDayHead');
-  const viewBtn = page.locator('.eoCkToolbar').getByRole('button', { name: /Mo bis Fr/ });
-  await expect(viewBtn).toBeVisible();
   expect(await heads.count()).toBeLessThan(7);
   await expect(heads.first()).toContainText('Mo');
-  await viewBtn.click();
+  await cockpitMenu(page, 'Darstellung');
   const weekend = page.locator('.eoCkOpt', { hasText: 'Wochenende anzeigen' }).locator('.sapMSwt');
   await weekend.click();
   await expect(heads).toHaveCount(7);
-  await expect(page.locator('.eoCkToolbar').getByRole('button', { name: /Mo bis So/ })).toBeVisible();
 
   // Kompakte Karten bleiben bedienbar.
   const compact = page.locator('.eoCkOpt', { hasText: 'Kompakte Karten' }).locator('.sapMSwt');
@@ -98,15 +91,67 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await compact.click();
   await expect(page.locator('.eoCkCard.eoCkCompact')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.locator('.eoCkTitleBlock').click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('w');
-  await expect(page.locator('.eoCkToolbar').getByRole('button', { name: /Mo bis Fr/ })).toBeVisible();
-  expect(await heads.count()).toBeLessThan(7);
+  await expect(async () => expect(await heads.count()).toBeLessThan(7)).toPass({ timeout: 10_000 });
 
-  // Tagesansicht: ab Werk als Tafel, umschaltbar auf die Zeitachse.
+  // Tagesansicht: Zeitachse, umschaltbar auf große Karten.
   await page.getByRole('option', { name: 'Tag', exact: true }).click();
   await expect(page).toHaveURL(/ansicht=day/);
-  await expect(page.locator('.eoCkBoard')).toBeVisible();
-  await page.getByRole('option', { name: 'Zeitachse', exact: true }).click();
   await expect(page.locator('.eoCkTimeline')).toBeVisible();
+  await cockpitMenu(page, 'Darstellung');
+  const big = page.locator('.eoCkOpt', { hasText: 'Große Karten' }).locator('.sapMSwt');
+  await big.click();
+  await expect(page.locator('.eoCkBoard')).toBeVisible();
+  await big.click();
+  await expect(page.locator('.eoCkTimeline')).toBeVisible();
+});
+
+test('Zeitachse: freien Bereich anklicken, Baustelle und Person aufnehmen und ablegen, auf einen anderen Wochentag ziehen, alles ohne waagerechten Bildlauf', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const crew = crypto.randomUUID();
+  expect((await apiCall(page, 'PUT', `/api/v1/planning/crews/${crew}`, { name: 'Kolonne Klick', memberUserIds: [], color: '#2F80ED' })).status).toBe(200);
+  for (const title of ['Halle Klicktest', 'Wohnhaus Klicktest']) {
+    expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: crypto.randomUUID(), title, street: 'Werkstraße 7', postalCode: '84028', city: 'Landshut' })).status).toBe(201);
+  }
+  // Mittwoch der übernächsten Woche: noch leer.
+  const d = new Date(`${monday()}T12:00:00`);
+  d.setDate(d.getDate() + 16);
+  const day = iso(d);
+  await page.goto(`/planung/cockpit?ansicht=day&datum=${day}`);
+  const track = page.locator('.eoCkTrack[aria-label^="Kolonne Klick"]');
+  await expect(track).toBeVisible({ timeout: 30_000 });
+  expect(await page.locator('.eoCkScroll').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+
+  // Klick in den freien Bereich: Baustelle aus der Liste, sofort zur Tagesarbeitszeit geplant.
+  await track.click({ position: { x: 200, y: 20 } });
+  const choose = page.getByRole('dialog', { name: 'Baustelle einplanen' });
+  await choose.getByPlaceholder(/suchen/).fill('Halle Klick');
+  await choose.getByText('Halle Klicktest', { exact: true }).click();
+  const card = track.locator('.eoCkCard', { hasText: 'Halle Klicktest' });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toContainText('06:30 bis 15:00');
+
+  // Person anklicken, dann den Einsatz: nur dort eingeteilt.
+  await page.locator('.eoCkTimelineFree .eoCkChipFree').first().click();
+  await expect(page.locator('.eoCkPickBar')).toBeVisible();
+  await card.click({ position: { x: 150, y: 12 } });
+  await expect(card.locator('.eoCkTeam .eoCkChip')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('.eoCkPickBar')).toHaveCount(0);
+
+  // Escape legt eine aufgenommene Baustelle zurück.
+  const site = page.locator('.eoCkBl:not(.eoDragGhostCard)', { hasText: 'Wohnhaus Klicktest' });
+  await site.click();
+  await expect(site).toHaveClass(/eoCkPicked/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.eoCkBl.eoCkPicked')).toHaveCount(0);
+
+  // Einsatz auf den Donnerstag ziehen und zurückholen.
+  const tab = page.locator('.eoCkDayTab').nth(3);
+  await card.dragTo(tab, { sourcePosition: { x: 200, y: 12 } });
+  await expect(card).toHaveCount(0, { timeout: 30_000 });
+  await tab.click();
+  await expect(track.locator('.eoCkCard', { hasText: 'Halle Klicktest' })).toContainText('06:30 bis 15:00', { timeout: 30_000 });
+  await page.keyboard.press('Control+z');
+  await expect(track.locator('.eoCkCard')).toHaveCount(0, { timeout: 30_000 });
 });

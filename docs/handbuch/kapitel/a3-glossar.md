@@ -22,7 +22,7 @@
 <dt>GoBD</dt><dd>Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern und Unterlagen in elektronischer Form.</dd>
 <dt>Kolonne</dt><dd>Planungszeile, z. B. ein Fahrzeug- oder Geräteteam; optional mit verantwortlicher Person und Stammbesetzung als Vorschlag. Personen sind nicht fest zugeordnet.</dd>
 <dt>Notfallblatt</dt><dd>PDF mit Wiederherstellungsschlüssel und Anleitung für die Neuinstallation nach einem Totalausfall.</dd>
-<dt>Planungs-Cockpit</dt><dd>Plantafel der Disposition mit Vorrat, Konflikten und Freigabe des Plans (früher „Disponenten-Cockpit“).</dd>
+<dt>Planungs-Cockpit</dt><dd>Zeitachse und Plantafel der Disposition mit Konflikten und Freigabe des Plans (früher „Disponenten-Cockpit“).</dd>
 <dt>Poolgerät</dt><dd>Gerät, das mehrere Personen nacheinander nutzen (z. B. das iPad einer Kolonne); entsperrt mit Pool-PIN.</dd>
 <dt>Rolle</dt><dd>Bündel von Rechten, das Benutzern zugewiesen wird (z. B. Büro und Bauleitung).</dd>
 <dt>Sicherheitsupdate</dt><dd>Update, das eine Sicherheitslücke schließt; wird rot angezeigt und sollte zeitnah eingespielt werden.</dd>

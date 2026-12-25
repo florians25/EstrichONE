@@ -290,7 +290,7 @@ Die Teilnehmenden können
 | 0:30 | Neue Bauakte mit Dublettenprüfung, Kontakte, Team | Übung U2 | Kurzanleitung 08 |
 | 0:45 | Dokumente: Hochladen, Fassungen, Freigaben; Ausdrucke unter **Aktionen** | Übung U3 | Handbuch Web 3.6 |
 | 1:00 | Pause | – | – |
-| 1:10 | Planungs-Cockpit: Vorrat, Ziehen, Konflikte, Freigabe; Tastatur | Übung U4 | Kurzanleitung 09, Spickzettel |
+| 1:10 | Planungs-Cockpit: Zeitachse, Ziehen, Konflikte, Freigabe; Tastatur | Übung U4 | Kurzanleitung 09, Spickzettel |
 | 1:35 | Urlaub beantragen/genehmigen, Urlaubsplan | Übung U5 | Kurzanleitung 11 |
 | 1:45 | Material bestellen (falls Modul aktiv), Tagesübersicht | Übung U6 | Kurzanleitung 12 |
 | 1:55 | Wissenstest, Fragen | Test | Wissenstest Büro |
@@ -331,7 +331,7 @@ Die Teilnehmenden können
 **Übung U4, Cockpit**
 
 1. **Planung** → **Planungs-Cockpit** → Ansicht **Woche**.
-2. Ein Bauvorhaben aus dem **Vorrat** auf eine Kolonne und Mittwoch ziehen.
+2. Ein Bauvorhaben aus der Liste **Baustellen** auf eine Kolonne und Mittwoch ziehen.
 3. Den Einsatz mit <kbd>Strg</kbd> + Ziehen auf Donnerstag kopieren, dann <kbd>Strg</kbd> + <kbd>Z</kbd>.
 4. **Konflikte** öffnen und einen Konflikt durch Verschieben lösen (z. B. abwesende Person).
 5. **Plan freigeben** → Zeitraum **morgen** → Hinweis → **Freigeben** (im Echtsystem nur die Übungskolonne).

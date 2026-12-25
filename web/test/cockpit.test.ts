@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cockpitDays, hours, isWeekend, stepDay, visibleDays, minutes, personDay, toSave, toTime, urgencyOf, withPerson, type PlanAssignment } from '../webapp/util/cockpitModels';
+import { cockpitDays, dayHours, freeSlot, hours, isWeekend, stepDay, visibleDays, minutes, personDay, toSave, toTime, urgencyOf, withPerson, type PlanAssignment } from '../webapp/util/cockpitModels';
 
 describe('Disponenten-Cockpit', () => {
   it('Tage je Ansicht', () => {
@@ -73,5 +73,23 @@ describe('Disponenten-Cockpit', () => {
     expect(stepDay('2026-10-30', 1, false)).toBe('2026-11-02');
     expect(stepDay('2026-11-02', -1, false)).toBe('2026-10-30');
     expect(stepDay('2026-10-30', 1, true)).toBe('2026-10-31');
+  });
+
+  it('Zeitachse: Klick füllt die freie Lücke der Kolonne', () => {
+    const work = { start: 390, end: 900 };
+    expect(freeSlot([], 600, work, 1020)).toEqual({ start: 390, end: 900 });
+    expect(freeSlot([], 360, work, 1020)).toEqual({ start: 390, end: 900 });
+    expect(freeSlot([{ start: 480, end: 600 }], 700, work, 1020)).toEqual({ start: 600, end: 900 });
+    expect(freeSlot([{ start: 480, end: 600 }], 420, work, 1020)).toEqual({ start: 390, end: 480 });
+    // Nach Feierabend und über einem vorhandenen Einsatz: zwei Stunden ab der Stelle.
+    expect(freeSlot([], 915, work, 1020)).toEqual({ start: 900, end: 1020 });
+    expect(freeSlot([{ start: 390, end: 900 }], 610, work, 1020)).toEqual({ start: 600, end: 720 });
+  });
+
+  it('Zeitachse: Stunden passen zum Arbeitstag und zu früheren und späteren Einsätzen', () => {
+    const work = { start: 390, end: 900 };
+    expect(dayHours([], work)).toEqual([6, 17]);
+    expect(dayHours([{ start: 300, end: 1080 }], work)).toEqual([5, 19]);
+    expect(dayHours([{ start: 1200, end: 1435 }], work)).toEqual([6, 24]);
   });
 });

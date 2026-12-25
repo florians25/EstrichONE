@@ -7,10 +7,10 @@ import IconPool from "sap/ui/core/IconPool";
 import { assignmentKinds } from "../util/labels";
 import { parseDay } from "../util/days";
 import {
-	hhmm, hours, isWeekend, minutes, ofTime, toTime, type CockpitCell, type CockpitCrew, type CockpitDay, type InternalEntry, type PersonDay, type PlanArea,
+	freeSlot, hhmm, hours, isWeekend, minutes, ofTime, toTime, type Span, type CockpitCell, type CockpitCrew, type CockpitDay, type InternalEntry, type PersonDay, type PlanArea,
 	type PlanAssignment,
 } from "../util/cockpitModels";
-import { shortPeople, shortPersonName } from "../util/personName";
+import { shortPersonName } from "../util/personName";
 
 export type CockpitMode = "week" | "twoWeeks" | "month" | "day";
 
@@ -36,10 +36,16 @@ export interface CockpitRender {
 	areas?: PlanArea[];
 	/** Einplanungen auf interne Bereiche. */
 	internal?: InternalEntry[];
-	/** Tagesansicht: einfache Tafel (Baustellen mit Personen) oder Zeitachse. */
+	/** Tagesansicht: Zeitachse (Standard) oder große Karten. */
 	dayStyle?: "board" | "timeline";
-	/** Tafel: Personen des Tages mit Status (nicht eingeteilt, abwesend). */
+	/** Personen des Tages mit Status (nicht eingeteilt, abwesend). */
 	people?: PersonDay[];
+	/** Tagesarbeitszeit der Firma in Minuten seit Mitternacht. */
+	work: Span;
+	/** Tagesansicht: Tage der Woche zum Umschalten (und als Ablageziel für Einsätze). */
+	week?: string[];
+	/** Aufgenommene Baustelle oder Person: der nächste Klick in den Plan legt sie dort ab. */
+	picked?: CockpitPayload | null;
 }
 
 export interface MenuItem { text: string; icon?: string; action?: () => void; danger?: boolean; disabled?: boolean; children?: MenuItem[] }
@@ -55,8 +61,12 @@ export interface PersonOrigin { crewId: string | null; day: string; entryId?: st
 
 const NO_CREW = "-";
 const SNAP = 15;
-/** Kernarbeitszeit (Zeitachse: außerhalb dezent schattiert). */
-const WORK: [number, number] = [7, 17];
+/** Zeitachse: Höhe eines Balkens samt Abstand zum nächsten (rem). */
+const LANE = 5.5;
+/** Dasselbe für die flacheren Balken der internen Bereiche. */
+const AREA_LANE = 4.125;
+/** Ablageziele: Personen auch auf einen einzelnen Einsatz, Einsätze auch auf einen anderen Tag der Woche. */
+const targetsOf = (payload: CockpitPayload) => (payload.kind === "person" ? "[data-drop], [data-staff]" : payload.kind === "assignment" ? "[data-drop], [data-daytab]" : "[data-drop]:not([data-area])");
 const safeColor = (c: string | null | undefined) => (c && /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : "");
 const weekday = (d: string) => parseDay(d).toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "");
 const monthShort = (d: string) => parseDay(d).toLocaleDateString("de-DE", { month: "short" }).replace(".", "");
@@ -94,17 +104,17 @@ const controlOf = (node: HTMLElement): Cockpit | undefined => {
 export function startCockpitDrag(event: PointerEvent, source: HTMLElement, payload: CockpitPayload, count = 1): void {
 	let last: Cockpit | undefined;
 	trackDrag(event, source, {
-		target: "[data-drop]", overClass: "eoCkOver", draggingClass: "eoCkDragging",
+		target: targetsOf(payload), overClass: "eoCkOver", draggingClass: "eoCkDragging",
 		onStart: (ghost) => {
 			ghost.classList.add("eoCkGhost");
 			// Schmale Karten (2 Wochen, Monat) im Geist lesbar breit zeigen.
 			ghost.style.width = `${Math.max(parseFloat(ghost.style.width) || 0, 232)}px`;
 			ghost.classList.remove("eoCkCompact", "eoCkSelected", "eoCkDim");
-			for (const g of ghost.querySelectorAll(".eoCkGrip, .eoCkBlPlan")) g.remove();
+			for (const g of ghost.querySelectorAll(".eoCkGrip, .eoCkBlActions, .eoCkTeam")) g.remove();
 			if (count > 1) ghost.append(el("span", "eoCkGhostCount", String(count)));
 			ghost.append(el("div", "eoCkGhostHint", payload.kind === "person"
-				? payload.from ? "Auf Verfügbar ziehen, um zu entplanen, oder auf Kolonne bzw. Bereich und Tag" : "Auf Kolonne bzw. Bereich und Tag ziehen, um einzuteilen"
-				: "Auf Kolonne und Tag ziehen"));
+				? payload.from ? "Auf einen Einsatz ziehen oder zu den freien Personen, um zu entplanen" : "Auf einen Einsatz oder eine Kolonne ziehen"
+				: "In den Plan ziehen"));
 			document.body.classList.add("eoCkDragActive");
 		},
 		onOver: (target, e, ghost) => {
@@ -146,7 +156,7 @@ export default class Cockpit extends Control {
 	static readonly metadata: MetadataOptions = {
 		properties: { data: { type: "object" } },
 		events: {
-			drop: { parameters: { payload: { type: "object" }, crewId: { type: "string" }, day: { type: "string" }, copy: { type: "boolean" }, start: { type: "string" },
+			drop: { parameters: { payload: { type: "object" }, crewId: { type: "string" }, day: { type: "string" }, copy: { type: "boolean" }, start: { type: "string" }, end: { type: "string" },
 				areaId: { type: "string" }, assignmentId: { type: "string" } } },
 			/** Person aus Kolonne, Einsatz oder internem Bereich an einem Tag herausnehmen (x am Namen, Entf, Kontextmenü, Ziehen auf „Verfügbar“). */
 			unplan: { parameters: { userId: { type: "string" }, origin: { type: "object" } } },
@@ -164,10 +174,10 @@ export default class Cockpit extends Control {
 			cellInfo: { parameters: { crewId: { type: "string" }, day: { type: "string" } } },
 			/**
 			 * Schaltflächen der Tafel und der Karten (statt nur Ziehen, Rechtsklick oder Tastatur): personAdd, edit, copyDays, remove, roster,
-			 * crewMenu, areaPerson, plan.
+			 * crewMenu, areaPerson, plan, slot (freier Platz der Zeitachse), copyPrevious, pick und pickCancel.
 			 */
 			action: { parameters: { action: { type: "string" }, id: { type: "string" }, crewId: { type: "string" }, day: { type: "string" },
-				areaId: { type: "string" }, x: { type: "int" }, y: { type: "int" } } },
+				areaId: { type: "string" }, x: { type: "int" }, y: { type: "int" }, start: { type: "string" }, end: { type: "string" } } },
 		},
 	};
 
@@ -198,6 +208,7 @@ export default class Cockpit extends Control {
 		if (!host) return;
 		if (!this.scroll || !host.contains(this.scroll)) {
 			this.scroll = el("div", "eoCkScroll");
+			this.listen(this.scroll);
 			host.replaceChildren(this.scroll);
 		}
 		this.draw();
@@ -209,7 +220,10 @@ export default class Cockpit extends Control {
 		if (!this.scroll || !data) return;
 		const { scrollLeft, scrollTop } = this.scroll;
 		const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
-		this.scroll.replaceChildren(data.mode === "day" ? (data.dayStyle === "timeline" ? this.timeline(data) : this.board(data)) : this.grid(data));
+		this.scroll.classList.toggle("eoCkPicking", !!data.picked);
+		this.scroll.classList.toggle("eoCkPickingSite", data.picked?.kind === "bauakte");
+		if (data.mode === "day") this.scroll.replaceChildren(this.dayTabs(data), data.dayStyle === "board" ? this.board(data) : this.timeline(data));
+		else this.scroll.replaceChildren(this.grid(data));
 		const key = `${data.mode}|${data.days[0]?.day}`;
 		if (key !== this.scrolledFor) {
 			// Neuer Zeitraum: an den Anfang bzw. zu heute (Monat, 2 Wochen) bzw. zur aktuellen Uhrzeit (Tag) scrollen.
@@ -221,12 +235,12 @@ export default class Cockpit extends Control {
 				const today = box.querySelector<HTMLElement>(".eoCkDayHead.eoCkToday");
 				const lane = box.querySelector<HTMLElement>(".eoCkCorner");
 				if (today && lane && today.offsetLeft + today.offsetWidth > box.clientWidth) box.scrollLeft = Math.max(0, today.offsetLeft - lane.offsetWidth - 8);
-				// Zeitachse: ab Arbeitsbeginn bzw. eine Stunde vor jetzt.
+				// Zeitachse auf schmalen Bildschirmen: ab Arbeitsbeginn bzw. eine Stunde vor jetzt.
 				const scale = box.querySelector<HTMLElement>(".eoCkScale");
 				if (data.mode === "day" && scale && box.scrollWidth > box.clientWidth) {
 					const hoursEls = scale.querySelectorAll<HTMLElement>(".eoCkHour");
 					const now = new Date().getHours() - 1;
-					const target = data.days[0]?.day === data.today && now > WORK[0] ? now : WORK[0];
+					const target = data.days[0]?.day === data.today && now > data.work.start / 60 ? now : Math.floor(data.work.start / 60);
 					const h = hoursEls[Math.max(0, target - data.hours[0])];
 					if (h) box.scrollLeft = Math.max(0, h.offsetLeft - 8);
 				}
@@ -350,12 +364,8 @@ export default class Cockpit extends Control {
 		name.title = crew?.name ?? "Einsätze einzelner Mitarbeiter";
 		text.append(name);
 		if (crew) {
-			// Stammbesetzung ist nur ein Vorschlag; eingeteilt wird je Tag (siehe Zellen).
-			const stamm = shortPeople(crew.members);
-			const sub = el("small", "eoCkLaneSub eoCkLanePeople");
-			sub.append(document.createTextNode(stamm ? `Stamm: ${stamm}` : "ohne feste Besetzung"));
-			sub.title = stamm ? `Stammbesetzung (Vorschlag beim Einplanen): ${crew.members.map((m) => m.name).join(", ")}` : "Personen werden je Tag eingeteilt.";
-			text.append(sub);
+			// Stammbesetzung ist nur ein Vorschlag; eingeteilt wird je Tag (Namen in den Einsätzen).
+			name.title = `${crew.name}\n${crew.members.length ? `Stammbesetzung (Vorschlag beim Einplanen): ${crew.members.map((m) => m.name).join(", ")}` : "Ohne feste Besetzung, Personen werden je Tag eingeteilt."}`;
 			if (crew.vehicles.length && data.mode !== "month") {
 				const v = el("small", "eoCkLaneSub");
 				v.append(icon("sap-icon://shipping-status", "eoCkIcon eoCkLaneIcon"), document.createTextNode(crew.vehicles.map((x) => x.name).join(", ")));
@@ -365,21 +375,9 @@ export default class Cockpit extends Control {
 			const planned = crew.cells.reduce((s, c) => s + this.planned(data, crew.id, c.day), 0);
 			const capacity = crew.cells.reduce((s, c) => s + c.capacityMinutes, 0);
 			const percent = capacity ? Math.round((planned / capacity) * 100) : planned ? 100 : 0;
-			const load = el("div", "eoCkLoadRow");
-			const bar = el("div", `eoCkLoad ${this.loadState(percent)}`);
-			bar.setAttribute("role", "meter");
-			bar.setAttribute("aria-valuemin", "0");
-			bar.setAttribute("aria-valuemax", "100");
-			bar.setAttribute("aria-valuenow", String(Math.min(100, percent)));
-			bar.setAttribute("aria-label", `Auslastung ${percent} %`);
-			const fill = el("span");
-			fill.style.width = `${Math.min(100, percent)}%`;
-			bar.append(fill);
-			const pct = el("span", `eoCkLoadText ${this.loadState(percent)}`, `${percent} %`);
-			pct.append(el("span", "eoCkLoadHours", `, ${hours(planned)}/${hours(capacity)} h`));
-			load.append(bar, pct);
+			const load = el("small", `eoCkLaneSub eoCkLaneLoad ${this.loadState(percent)}`, `${hours(planned)} von ${hours(capacity)} h`);
 			load.title = `Auslastung im Zeitraum: ${percent} % (${hours(planned)} von ${hours(capacity)} h verplant)`;
-			text.append(load);
+			if (data.mode !== "month") text.append(load);
 		} else {
 			text.append(el("small", "eoCkLaneSub", "Einzelne Mitarbeiter"));
 		}
@@ -442,49 +440,30 @@ export default class Cockpit extends Control {
 				? `${hours(planned)} von ${hours(info.capacityMinutes)} h verplant (${percent} %), ${info.availableMembers} von ${info.members.length} Mitarbeitern verfügbar`
 				: nobody ? `Niemand aus der Tagesbesetzung verfügbar, ${hours(planned)} h verplant` : info.members.length === 0 ? `Noch niemand eingeteilt, ${hours(planned)} h verplant`
 					: `Kein Arbeitstag, ${hours(planned)} h verplant`;
-			// Auslastung als schmaler Balken oben in der Zelle (nur wenn etwas geplant ist).
-			if (planned > 0) {
-				const meter = el("div", `eoCkCap ${this.loadState(percent)}`);
-				const fill = el("span");
-				fill.style.width = `${Math.min(100, percent)}%`;
-				meter.append(fill);
-				meter.title = tip;
-				meter.setAttribute("role", "meter");
-				meter.setAttribute("aria-label", tip);
-				cell.append(meter);
-			}
+			cell.title = tip;
 			const facts = el("div", "eoCkFacts");
-			// Tagesbesetzung der Kolonne an dem Tag (Personen ihrer Einsätze bzw. Vorbesetzung).
-			if (info.members.length || jobs.length) {
+			if (month && (info.members.length || jobs.length)) {
 				const staff = el("span", `eoCkStaff${info.members.length ? "" : " eoCkStaffEmpty"}`);
-				staff.append(icon("sap-icon://group"));
-				if (month) staff.append(el("span", "eoCkAbsentText", String(info.members.length)));
-				else if (!info.members.length) staff.append(el("span", "eoCkAbsentText", "niemand eingeteilt"));
-				else if (data.canPlan) {
-					// Eingeteilte Personen als Namen mit x: ein Klick (oder Entf) nimmt die Person an diesem Tag wieder heraus.
-					staff.classList.add("eoCkStaffChips");
-					for (const m of info.members) staff.append(this.personChip(m, { crewId, day: d.day }));
-				} else staff.append(el("span", "eoCkAbsentText", shortPeople(info.members)));
+				staff.append(icon("sap-icon://group"), el("span", "eoCkAbsentText", String(info.members.length)));
 				staff.title = info.members.length ? `Eingeteilt: ${info.members.map((m) => m.name).join(", ")}` : "Noch niemand eingeteilt";
-				staff.setAttribute("aria-label", staff.title);
 				facts.append(staff);
-			}
-			if (!month && planned > 0) {
-				const cap = el("span", `eoCkCapText ${this.loadState(percent)}`, info.capacityMinutes ? `${hours(planned)}/${hours(info.capacityMinutes)} h` : `${hours(planned)} h`);
+			} else if (!jobs.length && info.members.length) facts.append(this.reserved(data, info.members, { crewId, day: d.day }));
+			// Stunden nur, wenn der Tag voller ist als die Tagesarbeitszeit.
+			if (!month && planned > Math.max(info.capacityMinutes, data.work.end - data.work.start)) {
+				const cap = el("span", "eoCkCapText eoCkLoadOver", `${hours(planned)} h geplant`);
 				cap.title = tip;
 				facts.append(cap);
 			}
-			if (info.rosterChanged) {
+			if (info.rosterNote) {
 				const r = el("span", "eoCkRoster");
-				r.append(icon("sap-icon://switch-classes"));
-				r.title = `Tagesbesetzung: ${info.members.map((m) => m.name).join(", ") || "niemand"}${info.vehicles.length ? `, ${info.vehicles.map((v) => v.name).join(", ")}` : ""}${info.rosterNote ? `, ${info.rosterNote}` : ""}`;
+				r.append(icon("sap-icon://notes"));
+				r.title = `Notiz zur Tagesbesetzung: ${info.rosterNote}`;
 				r.setAttribute("aria-label", r.title);
 				facts.append(r);
 			}
-			if (absent.length && (d.isWorkday || jobs.length)) {
-				const chip = el("span", `eoCkAbsent${month ? " eoCkAbsentMini" : ""}`);
+			if (absent.length && month) {
+				const chip = el("span", "eoCkAbsent eoCkAbsentMini");
 				chip.append(icon("sap-icon://employee-rejections"));
-				if (!month) chip.append(el("span", "eoCkAbsentText", absent.map((m) => `${shortPersonName(m.name)}: ${m.absenceNote}`).join(", ")));
 				chip.title = absent.map((m) => `${m.name}: ${m.absenceNote}`).join("\n");
 				chip.setAttribute("aria-label", `Abwesend: ${chip.title}`);
 				facts.append(chip);
@@ -500,9 +479,9 @@ export default class Cockpit extends Control {
 			const add = el("button", `eoCkAdd${month ? " eoCkAddMini" : ""}`);
 			add.type = "button";
 			add.append(icon("sap-icon://add"));
-			if (!month) add.append(el("span", "eoCkAddText", "Einsatz"));
-			add.setAttribute("aria-label", `Einsatz planen: ${label}`);
-			add.title = "Einsatz planen (oder Doppelklick in die Zelle)";
+			if (!month) add.append(el("span", "eoCkAddText", "Baustelle"));
+			add.setAttribute("aria-label", `Baustelle einplanen: ${label}`);
+			add.title = "Baustelle einplanen (oder Doppelklick in die Zelle)";
 			add.addEventListener("click", () => this.fireEvent("add", { crewId: crewId ?? "", day: d.day }));
 			cell.append(add);
 		}
@@ -575,8 +554,18 @@ export default class Cockpit extends Control {
 			t.title = time;
 			top.append(t);
 			if (marks.childElementCount) top.append(marks);
-			card.append(top, el("span", "eoCkTitle", a.bauakteTitle));
-			card.append(el("span", "eoCkSub", [a.activity, city].filter(Boolean).join(", ")));
+			const sub = el("span", "eoCkSub", [a.activity, city].filter(Boolean).join(", "));
+			if (timeline) {
+				top.append(sub);
+				if (marks.childElementCount) top.append(marks);
+				card.append(el("span", "eoCkTitle", a.bauakteTitle), top);
+			} else card.append(top, el("span", "eoCkTitle", a.bauakteTitle), sub);
+			card.append(this.team(data, a, !!timeline));
+			// Personen lassen sich auf den einzelnen Einsatz ziehen (statt auf alle der Kolonne).
+			card.dataset.staff = a.id;
+			card.dataset.day = a.day;
+			card.dataset.crew = a.crewId ?? NO_CREW;
+			card.dataset.dropLabel = a.bauakteTitle;
 		}
 		if (data.canPlan) {
 			card.classList.add("eoCkMovable");
@@ -588,7 +577,7 @@ export default class Cockpit extends Control {
 				card.append(grip);
 			}
 			card.addEventListener("pointerdown", (e) => {
-				if ((e.target as HTMLElement).closest(".eoCkGrip")) return;
+				if ((e.target as HTMLElement).closest(".eoCkGrip") || this.dataValue()?.picked) return;
 				const rect = card.getBoundingClientRect();
 				const current = this.dataValue();
 				const count = current?.selected.includes(a.id) ? current.selected.length : 1;
@@ -600,6 +589,7 @@ export default class Cockpit extends Control {
 		});
 		card.addEventListener("dblclick", (e) => { e.stopPropagation(); this.fireEvent("open", { id: a.id }); });
 		card.addEventListener("keydown", (e) => {
+			if (e.target !== card) return;
 			if (e.key === "Enter") { e.preventDefault(); this.fireEvent("open", { id: a.id }); }
 			if (e.key === " ") { e.preventDefault(); this.fireEvent("select", { id: a.id, toggle: true }); }
 			if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -614,6 +604,35 @@ export default class Cockpit extends Control {
 			this.fireEvent("menu", { assignmentId: a.id, crewId: a.crewId ?? "", day: a.day, x: e.clientX, y: e.clientY });
 		});
 		return card;
+	}
+
+	/** Personen eines Einsatzes als Namen in der Karte (x zum Entplanen beim Zeigen), in der Zeitachse mit „Person“ zum Hinzufügen. */
+	private team(data: CockpitRender, a: PlanAssignment, timeline: boolean): HTMLElement {
+		const box = el("div", "eoCkTeam eoCkStaff eoCkStaffChips");
+		if (!a.people.length) box.append(el("span", "eoCkStaffEmpty", "Noch niemand eingeteilt"));
+		for (const p of a.people) {
+			const absent = (a.conflicts ?? []).find((c) => c.userId === p.id && c.kind === "absence")?.text ?? null;
+			if (data.canPlan) box.append(this.personChip({ ...p, absenceNote: absent }, { crewId: a.crewId ?? null, day: a.day, assignmentId: a.id }));
+			else box.append(el("span", "eoCkChip eoCkChipRead", shortPersonName(p.name)));
+		}
+		if (!timeline) return box;
+		if (data.canPlan) {
+			box.append(this.button("Person", "sap-icon://add", () => this.act("personAdd", { id: a.id, day: a.day }), "eoCkTeamAdd", `Person hinzufügen: ${a.bauakteTitle}`));
+		}
+		// Kurze Einsätze: Anzahl statt Namen (Namen in der Schnellansicht).
+		const wrap = el("div", "eoCkTeamWrap");
+		const count = el("span", `eoCkTeamCount${a.people.length ? "" : " eoCkStaffEmpty"}`, a.people.length ? `${a.people.length} ${a.people.length === 1 ? "Person" : "Personen"}` : "niemand");
+		count.title = a.people.map((p) => p.name).join(", ");
+		wrap.append(box, count);
+		return wrap;
+	}
+
+	/** Vorgemerkte Personen einer Kolonne ohne Einsatz an dem Tag. */
+	private reserved(data: CockpitRender, members: { id: string; name: string; absenceNote: string | null }[], origin: PersonOrigin): HTMLElement {
+		const staff = el("span", "eoCkStaff eoCkStaffChips");
+		staff.title = "Für diesen Tag vorgemerkt";
+		for (const m of members) staff.append(data.canPlan ? this.personChip(m, origin) : el("span", "eoCkChip eoCkChipRead", shortPersonName(m.name)));
+		return staff;
 	}
 
 	/** Kante ziehen: Einsatz auf Folgetage derselben Kolonne ausdehnen (Vorschau über die Zellen). */
@@ -648,6 +667,73 @@ export default class Cockpit extends Control {
 
 	// ---- Zeitachse (Tag) -------------------------------------------------------------------------------------------
 
+	/** Tage der Woche über der Tagesansicht: Klick wechselt den Tag, ein daraufgezogener Einsatz wandert (mit Strg als Kopie) dorthin. */
+	private dayTabs(data: CockpitRender): HTMLElement {
+		const bar = el("div", "eoCkDayTabs");
+		bar.setAttribute("role", "group");
+		bar.setAttribute("aria-label", "Tag der Woche wählen");
+		const current = data.days[0]?.day;
+		for (const d of data.week ?? []) {
+			const tab = el("button", `eoCkDayTab${d === current ? " eoCkDayTabOn" : ""}${d === data.today ? " eoCkDayTabToday" : ""}`);
+			tab.type = "button";
+			tab.append(el("span", "eoCkDayTabWd", weekday(d)), el("span", "eoCkDayTabDate", parseDay(d).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })));
+			if (d === current) tab.setAttribute("aria-current", "date");
+			else if (data.canPlan) {
+				tab.dataset.daytab = d;
+				tab.dataset.dropLabel = longDay(d);
+			}
+			tab.title = `${longDay(d)}${d === data.today ? " (heute)" : ""}${d === current ? "" : "\nEinsatz hierher ziehen: auf diesen Tag verschieben, mit Strg kopieren"}`;
+			tab.addEventListener("click", () => { if (d !== current) this.fireEvent("dayPress", { day: d }); });
+			bar.append(tab);
+		}
+		const day = data.days[0];
+		if (day?.holiday) bar.append(el("span", "eoCkHoliday", `Feiertag: ${day.holiday}`));
+		if (day && data.assignments.length) {
+			const changed = day.release?.changedCount ?? 0;
+			bar.append(el("span", `eoCkDayTabState${day.release && !changed ? " eoCkDayTabOk" : ""}`, !day.release ? "Noch nicht freigegeben"
+				: changed ? `Freigegeben, ${changed} ${changed === 1 ? "Änderung" : "Änderungen"} seitdem` : "Freigegeben"));
+		}
+		return bar;
+	}
+
+	/** Kolonnenkopf der Zeitachse: Name, Fahrzeug, Hinweise nur bei Bedarf, Menü mit allen Aktionen der Kolonne. */
+	private timelineHead(crew: CockpitCrew | null, data: CockpitRender, day: CockpitDay, jobs: PlanAssignment[]): HTMLElement {
+		const lane = el("div", "eoCkLane");
+		lane.setAttribute("role", "rowheader");
+		const sw = el("span", "eoCkSwatch");
+		if (crew && safeColor(crew.color)) sw.style.background = safeColor(crew.color);
+		const text = el("div", "eoCkLaneText");
+		const name = el("strong", "eoCkLaneName", crew?.name ?? "Ohne Kolonne");
+		text.append(name);
+		const info = crew?.cells[0];
+		if (crew && info) {
+			const planned = jobs.reduce((s, a) => s + minutes(a.startTime, a.endTime), 0);
+			name.title = `${crew.name}: ${hours(planned)} von ${hours(info.capacityMinutes)} h verplant${crew.members.length ? `\nStammbesetzung: ${crew.members.map((m) => m.name).join(", ")}` : ""}`;
+			const vehicles = info.vehicles.length ? info.vehicles : crew.vehicles;
+			if (vehicles.length) {
+				const v = el("small", "eoCkLaneSub", vehicles.map((x) => x.name).join(", "));
+				v.title = v.textContent ?? "";
+				text.append(v);
+			}
+			const facts = el("div", "eoCkTFacts");
+			if (planned > Math.max(info.capacityMinutes, data.work.end - data.work.start)) facts.append(el("span", "eoCkCapText eoCkLoadOver", `${hours(planned)} h geplant`));
+			if (info.warnings.length && jobs.length) facts.append(this.conflictButton(info.warnings, crew.id, day.day));
+			if (!jobs.length && info.members.length) facts.append(this.reserved(data, info.members, { crewId: crew.id, day: day.day }));
+			if (info.rosterNote) facts.append(el("span", "eoCkLaneNote", info.rosterNote));
+			if (facts.childElementCount) text.append(facts);
+		} else name.title = "Einsätze einzelner Mitarbeiter";
+		lane.append(sw, text);
+		if (crew && data.canPlan) {
+			const more = this.button("", "sap-icon://overflow", (e) => {
+				const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+				this.act("crewMenu", { crewId: crew.id, day: day.day, x: Math.round(r.left), y: Math.round(r.bottom + 4) });
+			}, "eoCkBtnGhost eoCkLaneMore", "Tagesbesetzung, Kolonne tauschen, Tag auf die Woche kopieren, Karte");
+			more.setAttribute("aria-label", `Weitere Aktionen: ${crew.name}`);
+			lane.append(more);
+		}
+		return lane;
+	}
+
 	private timeline(data: CockpitRender): HTMLElement {
 		const [from, to] = data.hours;
 		const span = (to - from) * 60;
@@ -656,24 +742,28 @@ export default class Cockpit extends Control {
 		wrap.setAttribute("role", "grid");
 		wrap.setAttribute("aria-label", `Zeitachse ${longDay(day.day)}`);
 		wrap.style.setProperty("--eo-hours", String(to - from));
-		// Außerhalb der Kernarbeitszeit dezent schattiert.
-		wrap.style.setProperty("--eo-work-from", `${((WORK[0] - from) / (to - from)) * 100}%`);
-		wrap.style.setProperty("--eo-work-to", `${((WORK[1] - from) / (to - from)) * 100}%`);
+		// Außerhalb der Tagesarbeitszeit dezent schattiert.
+		wrap.style.setProperty("--eo-work-from", `${Math.max(0, ((data.work.start - from * 60) / span) * 100)}%`);
+		wrap.style.setProperty("--eo-work-to", `${Math.min(100, ((data.work.end - from * 60) / span) * 100)}%`);
+		if (data.canPlan && !data.assignments.length) {
+			const empty = el("div", "eoCkDayEmpty");
+			empty.append(el("span", "eoCkDayEmptyText", "An diesem Tag ist noch nichts geplant. Klicken Sie bei einer Kolonne in die Zeitachse oder übernehmen Sie den Vortag."),
+				this.button("Vortag übernehmen", "sap-icon://duplicate", () => this.act("copyPrevious", { day: day.day })));
+			wrap.append(empty);
+		}
 		const head = el("div", "eoCkTRow eoCkHead");
 		const corner = el("div", "eoCkLane eoCkCorner");
-		corner.append(el("span", "eoCkCornerTitle", longDay(day.day)), el("span", "eoCkCornerSub", day.holiday ? `Feiertag: ${day.holiday}` : day.release
-			? (day.release.changedCount ? `Freigegeben, ${day.release.changedCount} geändert` : "Freigegeben") : "Entwurf, nicht freigegeben"));
+		corner.append(el("span", "eoCkCornerSub", "Kolonne"));
 		head.append(corner);
 		const scale = el("div", "eoCkScale");
-		for (let h = from; h < to; h++) scale.append(el("span", `eoCkHour${h < WORK[0] || h >= WORK[1] ? " eoCkHourOff" : ""}`, `${String(h).padStart(2, "0")}:00`));
+		for (let h = from; h < to; h++) scale.append(el("span", `eoCkHour${(h + 1) * 60 <= data.work.start || h * 60 >= data.work.end ? " eoCkHourOff" : ""}`, `${String(h).padStart(2, "0")}:00`));
 		head.append(scale);
 		wrap.append(head);
-		let nowPercent = -1;
 		if (day.day === data.today) {
 			const now = new Date();
 			const m = now.getHours() * 60 + now.getMinutes();
 			if (m > from * 60 && m < to * 60) {
-				nowPercent = ((m - from * 60) / span) * 100;
+				const nowPercent = ((m - from * 60) / span) * 100;
 				wrap.style.setProperty("--eo-now", `${nowPercent}%`);
 				wrap.classList.add("eoCkHasNow");
 				const tag = el("span", "eoCkNowTag", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
@@ -684,42 +774,25 @@ export default class Cockpit extends Control {
 		const lanes: (CockpitCrew | null)[] = [...data.crews, ...(data.noCrewLane ? [null] : [])];
 		for (const crew of lanes) {
 			const row = el("div", "eoCkTRow");
-			row.append(this.crewHead(crew, data));
+			const jobs = this.inCell(data, crew?.id ?? null, day.day);
+			row.append(this.timelineHead(crew, data, day, jobs));
 			const track = el("div", "eoCkTrack");
 			track.dataset.drop = "1";
 			track.dataset.crew = crew?.id ?? NO_CREW;
 			track.dataset.day = day.day;
 			track.dataset.dropLabel = crew?.name ?? "Ohne Kolonne";
 			track.setAttribute("aria-label", `${crew?.name ?? "Ohne Kolonne"}, Zeitachse`);
-			const info = crew?.cells[0];
-			const jobs = this.inCell(data, crew?.id ?? null, day.day);
-			const absent = info?.members.filter((m) => m.absenceNote) ?? [];
-			if (info?.members.length || absent.length || (info?.warnings.length && jobs.length) || info?.rosterChanged) {
-				// Hinweise des Tages im (stehenden) Kolonnenkopf, damit sie beim waagrechten Scrollen sichtbar bleiben.
-				const facts = el("div", "eoCkTFacts");
-				if (info?.members.length) {
-					const staff = el("span", "eoCkStaff");
-					staff.append(icon("sap-icon://group"));
-					if (data.canPlan) {
-						staff.classList.add("eoCkStaffChips");
-						for (const m of info.members) staff.append(this.personChip(m, { crewId: crew?.id ?? null, day: day.day }));
-					} else staff.append(el("span", "eoCkAbsentText", shortPeople(info.members)));
-					staff.title = "Eingeteilt an diesem Tag";
-					facts.append(staff);
-				}
-				for (const m of absent) {
-					const chip = el("span", "eoCkAbsent");
-					chip.append(icon("sap-icon://employee-rejections"), el("span", "eoCkAbsentText", `${shortPersonName(m.name)}: ${m.absenceNote}`));
-					facts.append(chip);
-				}
-				if (info?.rosterChanged) {
-					const r = el("span", "eoCkRoster");
-					r.append(icon("sap-icon://switch-classes"), el("span", "eoCkAbsentText", "Tagesbesetzung"));
-					r.title = `Tagesbesetzung: ${info.members.map((m) => m.name).join(", ") || "niemand"}${info.rosterNote ? `, ${info.rosterNote}` : ""}`;
-					facts.append(r);
-				}
-				if (info?.warnings.length && jobs.length) facts.append(this.conflictButton(info.warnings, crew?.id ?? "", day.day));
-				row.querySelector(".eoCkLaneText")?.append(facts);
+			if (crew && data.canPlan) {
+				// Tastatur: gleichwertig zum Klick in den freien Bereich.
+				track.tabIndex = 0;
+				track.addEventListener("keydown", (e) => {
+					if (e.target !== track || (e.key !== "Enter" && e.key !== " ")) return;
+					e.preventDefault();
+					const last = Math.max(data.work.start, ...this.spans(data, crew.id, day.day).map((j) => j.end));
+					const slot = freeSlot(this.spans(data, crew.id, day.day), last, data.work, to * 60);
+					this.act("slot", { crewId: crew.id, day: day.day, start: toTime(slot.start), end: toTime(slot.end) });
+				});
+				if (!jobs.length) track.append(el("span", "eoCkTrackHint", "Frei. Hier klicken und Baustelle wählen."));
 			}
 			// Ganztägige Einsätze ohne Uhrzeit: über die ganze Breite, zeitliche in Spuren ohne Überlappung.
 			const lanesEnd: number[] = [];
@@ -731,20 +804,24 @@ export default class Cockpit extends Control {
 				const left = Math.max(0, ((start - from * 60) / span) * 100);
 				const width = Math.max(4, Math.min(100 - left, ((end - start) / span) * 100));
 				const card = this.card(data, a, { left, width });
-				card.style.top = `${0.5 + lane * 4.375}rem`;
+				card.style.top = `${0.375 + lane * LANE}rem`;
+				if (crew && safeColor(crew.color)) card.style.setProperty("--eo-crew", safeColor(crew.color));
 				track.append(card);
 			}
-			track.style.minHeight = `${Math.max(1, lanesEnd.length) * 4.375 + 0.625}rem`;
+			track.style.minHeight = lanesEnd.length ? `${lanesEnd.length * LANE + 0.375}rem` : crew ? "3.75rem" : "2.75rem";
 			track.addEventListener("contextmenu", (e) => {
 				if ((e.target as HTMLElement).closest(".eoCkCard")) return;
 				e.preventDefault();
 				this.fireEvent("menu", { assignmentId: "", crewId: crew?.id ?? "", day: day.day, x: e.clientX, y: e.clientY });
 			});
-			track.addEventListener("dblclick", (e) => {
-				if (!(e.target as HTMLElement).closest(".eoCkCard, button") && data.canPlan) this.fireEvent("add", { crewId: crew?.id ?? "", day: day.day });
-			});
 			row.append(track);
 			wrap.append(row);
+		}
+		// Freie Personen gleich unter den Kolonnen, damit der Weg in den Einsatz kurz ist.
+		const free = this.freePeople(data, day);
+		if (free) {
+			free.classList.add("eoCkTimelineFree");
+			wrap.append(free);
 		}
 		if ((data.areas ?? []).length) {
 			const section = el("div", "eoCkSectionRow");
@@ -753,6 +830,82 @@ export default class Cockpit extends Control {
 		}
 		for (const area of data.areas ?? []) wrap.append(this.areaTimelineRow(data, area, day, from, to));
 		return wrap;
+	}
+
+	// ---- Klicken statt Ziehen: freier Platz, Aufnehmen und Ablegen -----------------------------------------------------
+
+	/** Zeiträume der Einsätze einer Kolonne an einem Tag. */
+	private spans(data: CockpitRender, crewId: string | null, day: string): Span[] {
+		return this.inCell(data, crewId, day).map((a) => {
+			const start = a.startTime ? ofTime(a.startTime) : data.work.start;
+			return { start, end: start + minutes(a.startTime, a.endTime) };
+		});
+	}
+
+	/** Freier Platz an der Zeigerposition (füllt die Lücke der Kolonne). */
+	private slotAt(track: HTMLElement, x: number): Span {
+		const data = this.dataValue()!;
+		const crew = track.dataset.crew ?? NO_CREW;
+		return freeSlot(this.spans(data, crew === NO_CREW ? null : crew, track.dataset.day ?? ""), this.timeAt(track, x), data.work, data.hours[1] * 60);
+	}
+
+	/** Baustelle: beim Klicken die ganze Lücke, beim Ziehen ab der Zeigerposition (rastet am Anfang der Lücke ein). */
+	private siteSlot(track: HTMLElement, x: number): Span {
+		const slot = this.slotAt(track, x);
+		if (this.dataValue()?.picked) return slot;
+		const at = this.timeAt(track, x);
+		if (at - slot.start <= 45) return slot;
+		return { start: at, end: slot.end - at >= 60 ? slot.end : Math.min(this.dataValue()!.hours[1] * 60, at + 120) };
+	}
+
+	private clearSlot(): void { for (const m of this.scroll?.querySelectorAll(".eoCkSlot") ?? []) m.remove(); }
+
+	/** Zeigen: freien Platz als Feld hervorheben. Klicken: Baustelle wählen bzw. Aufgenommenes ablegen. */
+	private listen(host: HTMLElement): void {
+		const freeTrack = (e: Event): HTMLElement | null => {
+			const target = e.target as HTMLElement;
+			if (target.closest(".eoCkCard, .eoCkAreaEntry, button")) return null;
+			return target.closest<HTMLElement>(".eoCkTrack:not([data-area])");
+		};
+		host.addEventListener("pointermove", (e) => {
+			const data = this.dataValue();
+			if (!data?.canPlan || e.pointerType === "touch" || document.body.classList.contains("is-dragging")) return;
+			const track = data.picked?.kind === "person" ? null : freeTrack(e);
+			if (!track || track.dataset.crew === NO_CREW) { this.clearSlot(); return; }
+			const slot = this.slotAt(track, e.clientX);
+			const [from, to] = data.hours;
+			const span = (to - from) * 60;
+			let mark = track.querySelector<HTMLElement>(":scope > .eoCkSlot");
+			if (!mark) {
+				this.clearSlot();
+				mark = el("div", "eoCkSlot");
+				track.append(mark);
+			}
+			mark.style.left = `${((slot.start - from * 60) / span) * 100}%`;
+			mark.style.width = `${((slot.end - slot.start) / span) * 100}%`;
+			const time = `${hhmm(toTime(slot.start))} bis ${hhmm(toTime(slot.end))}`;
+			mark.replaceChildren(icon("sap-icon://add"), el("span", "eoCkSlotText", data.picked ? `${time} einplanen` : `Baustelle einplanen, ${time}`));
+			mark.title = mark.textContent ?? "";
+		});
+		host.addEventListener("pointerleave", () => this.clearSlot());
+		host.addEventListener("click", (e) => {
+			const data = this.dataValue();
+			if (!data?.canPlan) return;
+			if (data.picked) {
+				if ((e.target as HTMLElement).closest(".eoCkDayTabs, .eoCkBoardFree")) return;
+				const target = (e.target as HTMLElement).closest<HTMLElement>(targetsOf(data.picked));
+				if (!target || target.dataset.unplan) return;
+				if (data.mode === "day" && data.picked.kind === "bauakte" && !freeTrack(e) && !target.classList.contains("eoCkBoardGroup")) return;
+				e.preventDefault();
+				e.stopPropagation();
+				this.handleDrop(data.picked, target, e as PointerEvent);
+				return;
+			}
+			const track = freeTrack(e);
+			if (!track || track.dataset.crew === NO_CREW) return;
+			const slot = this.slotAt(track, e.clientX);
+			this.act("slot", { crewId: track.dataset.crew, day: track.dataset.day, start: toTime(slot.start), end: toTime(slot.end) });
+		}, true);
 	}
 
 	/** Zeitpunkt (auf 15 min gerundet) an einer x-Position der Zeitachse. */
@@ -810,10 +963,11 @@ export default class Cockpit extends Control {
 		if (!data) return "";
 		const [from, to] = data.hours;
 		const span = (to - from) * 60;
-		const start = this.dropStart(payload, target, event.clientX);
+		let start = this.dropStart(payload, target, event.clientX);
 		const a = payload.kind === "assignment" ? data.assignments.find((x) => x.id === payload.id) : undefined;
-		const length = a ? minutes(a.startTime, a.endTime) : 480;
-		const end = Math.min(to * 60, start + length);
+		let end = Math.min(to * 60, start + (a ? minutes(a.startTime, a.endTime) : 0));
+		if (!a) ({ start, end } = this.siteSlot(target, event.clientX));
+		this.clearSlot();
 		let mark = target.querySelector<HTMLElement>(":scope > .eoCkDropMark");
 		if (!mark) {
 			this.clearPreview();
@@ -836,9 +990,18 @@ export default class Cockpit extends Control {
 			return;
 		}
 		const crew = target.dataset.crew ?? NO_CREW;
-		const start = payload.kind !== "person" && !target.dataset.area && target.classList.contains("eoCkTrack") ? toTime(this.dropStart(payload, target, event.clientX)) : "";
-		this.fireEvent("drop", { payload, crewId: crew === NO_CREW ? "" : crew, day: target.dataset.day ?? "", copy: event.ctrlKey || event.metaKey || event.altKey, start,
-			areaId: target.dataset.area ?? "", assignmentId: target.dataset.assignment ?? "" });
+		const copy = event.ctrlKey || event.metaKey || event.altKey;
+		if (target.dataset.daytab) {
+			// Auf einen anderen Tag der Woche gezogen: Kolonne und Uhrzeit bleiben.
+			const a = payload.kind === "assignment" ? this.dataValue()?.assignments.find((x) => x.id === payload.id) : undefined;
+			if (a) this.fireEvent("drop", { payload, crewId: a.crewId ?? "", day: target.dataset.daytab, copy, start: "", end: "", areaId: "", assignmentId: "" });
+			return;
+		}
+		const track = !target.dataset.area && target.classList.contains("eoCkTrack");
+		const slot = track && payload.kind === "bauakte" ? this.siteSlot(target, event.clientX) : null;
+		const start = slot ? toTime(slot.start) : track && payload.kind === "assignment" ? toTime(this.dropStart(payload, target, event.clientX)) : "";
+		this.fireEvent("drop", { payload, crewId: crew === NO_CREW ? "" : crew, day: target.dataset.day ?? "", copy, start, end: slot ? toTime(slot.end) : "",
+			areaId: target.dataset.area ?? "", assignmentId: target.dataset.assignment ?? target.dataset.staff ?? "" });
 	}
 
 	// ---- Tafel (Tagesansicht, einfach) -------------------------------------------------------------------------------
@@ -855,12 +1018,13 @@ export default class Cockpit extends Control {
 		return b;
 	}
 
-	private act(action: string, values: { id?: string; crewId?: string | null; day?: string; areaId?: string; x?: number; y?: number }): void {
-		this.fireEvent("action", { action, id: values.id ?? "", crewId: values.crewId ?? "", day: values.day ?? "", areaId: values.areaId ?? "", x: values.x ?? 0, y: values.y ?? 0 });
+	private act(action: string, values: { id?: string; crewId?: string | null; day?: string; areaId?: string; x?: number; y?: number; start?: string; end?: string }): void {
+		this.fireEvent("action", { action, id: values.id ?? "", crewId: values.crewId ?? "", day: values.day ?? "", areaId: values.areaId ?? "", x: values.x ?? 0, y: values.y ?? 0,
+			start: values.start ?? "", end: values.end ?? "" });
 	}
 
 	/**
-	 * Tagesansicht als einfache Tafel: je Kolonne ihre Baustellen als große Karten mit Uhrzeit, Adresse und Personen; darunter die internen
+	 * Tagesansicht mit großen Karten: je Kolonne ihre Baustellen als große Karten mit Uhrzeit, Adresse und Personen; darunter die internen
 	 * Bereiche und die noch nicht eingeteilten Personen. Alles ist per Schaltfläche erreichbar („Person hinzufügen“, „Weitere Tage“ …);
 	 * Ziehen von Personen und Bauvorhaben funktioniert zusätzlich.
 	 */
@@ -877,29 +1041,41 @@ export default class Cockpit extends Control {
 			wrap.append(head);
 			for (const area of data.areas ?? []) wrap.append(this.boardArea(data, area, day));
 		}
-		const free = (data.people ?? []).filter((p) => p.state !== "busy");
-		if (free.length) {
+		const free = this.freePeople(data, day);
+		if (free) wrap.append(free);
+		return wrap;
+	}
+
+	/** Noch freie und abwesende Personen des Tages: aufnehmen (Klick) oder auf einen Einsatz ziehen; Ablageziel zum Entplanen. */
+	private freePeople(data: CockpitRender, day: CockpitDay): HTMLElement | null {
+		const free = (data.people ?? []).filter((p) => p.state !== "busy").sort((a, b) => Number(a.state === "absent") - Number(b.state === "absent"));
+		if (free.length || data.canPlan) {
 			const box = el("section", "eoCkBoardFree");
 			box.dataset.drop = "1";
 			box.dataset.unplan = "1";
 			box.dataset.day = day.day;
-			const title = el("div", "eoCkBoardSection", `Nicht eingeteilt (${free.filter((p) => p.state === "free").length} frei)`);
+			const title = el("div", "eoCkBoardSection", `Noch frei (${free.filter((p) => p.state === "free").length})`);
 			const chips = el("div", "eoCkBoardChips");
 			for (const p of free) {
 				const chip = el("span", `eoCkChip eoCkChipLg${p.state === "absent" ? " eoCkChipAbsent" : " eoCkChipFree"}`);
 				chip.append(el("span", "eoCkChipName", p.name));
 				if (p.state === "absent") chip.append(el("span", "eoCkChipNote", p.text));
-				chip.title = p.state === "absent" ? `${p.name}: ${p.text}` : `${p.name}: frei. Auf eine Baustelle ziehen oder dort „Person hinzufügen“ wählen.`;
+				chip.title = p.state === "absent" ? `${p.name}: ${p.text}` : `${p.name}: frei. Anklicken und dann den Einsatz wählen, oder auf den Einsatz ziehen.`;
+				chip.classList.toggle("eoCkPicked", data.picked?.kind === "person" && data.picked.id === p.id);
 				if (data.canPlan && p.state === "free") {
 					chip.tabIndex = 0;
+					chip.setAttribute("role", "button");
 					chip.addEventListener("pointerdown", (e) => startCockpitDrag(e, chip, { kind: "person", id: p.id, label: p.name }));
+					chip.addEventListener("click", () => this.act("pick", { id: p.id }));
+					chip.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.act("pick", { id: p.id }); } });
 				}
 				chips.append(chip);
 			}
+			if (!free.length) chips.append(el("span", "eoCkMuted", "Alle Personen sind eingeteilt."));
 			box.append(title, chips);
-			wrap.append(box);
+			return box;
 		}
-		return wrap;
+		return null;
 	}
 
 	private boardGroup(data: CockpitRender, crew: CockpitCrew | null, day: CockpitDay): HTMLElement {
@@ -1023,7 +1199,7 @@ export default class Cockpit extends Control {
 		const tools = el("div", "eoCkBoardTools");
 		if (data.canPlan) {
 			tools.append(this.button("Person hinzufügen", "sap-icon://add-employee", () => this.act("areaPerson", { areaId: area.id, day: day.day }), "eoCkBtnGhost"));
-			tools.append(this.button("Standard-Arbeitsplan", "sap-icon://repeat", () => this.act("standard", { areaId: area.id, day: day.day }), "eoCkBtnGhost",
+			tools.append(this.button("Standard-Arbeitsplan", "sap-icon://date-time", () => this.act("standard", { areaId: area.id, day: day.day }), "eoCkBtnGhost",
 				"Wiederkehrende Einplanungen auf diesen Bereich pflegen"));
 		}
 		head.append(tools);
@@ -1093,7 +1269,7 @@ export default class Cockpit extends Control {
 		const name = el("strong", "eoCkLaneName");
 		name.append(el("span", "eoCkAreaCode", area.code), document.createTextNode(` ${area.name}`));
 		name.title = `${area.code} ${area.name}: interner Bereich ohne Baustelle`;
-		text.append(name, el("small", "eoCkLaneSub", "Interner Bereich"));
+		text.append(name);
 		lane.append(sw, text);
 		return lane;
 	}
@@ -1199,13 +1375,14 @@ export default class Cockpit extends Control {
 			box.classList.add("eoCkAreaBar");
 			box.style.left = `${left}%`;
 			box.style.width = `${Math.max(4, Math.min(100 - left, ((end - start) / span) * 100))}%`;
-			box.style.top = `${0.5 + lane * 4.375}rem`;
+			box.style.top = `${0.375 + lane * AREA_LANE}rem`;
 			track.append(box);
 		}
-		track.style.minHeight = `${Math.max(1, lanesEnd.length) * 4.375 + 0.625}rem`;
+		track.style.minHeight = lanesEnd.length ? `${lanesEnd.length * AREA_LANE + 0.375}rem` : "2.75rem";
 		if (data.canPlan) {
-			track.addEventListener("dblclick", (e) => {
-				if (!(e.target as HTMLElement).closest("button, .eoCkChip")) this.fireEvent("areaAdd", { areaId: area.id, day: day.day });
+			if (!lanesEnd.length) track.append(el("span", "eoCkTrackHint", "Hier klicken und Personen wählen."));
+			track.addEventListener("click", (e) => {
+				if (!(e.target as HTMLElement).closest(".eoCkAreaEntry, button, .eoCkChip")) this.act("areaPerson", { areaId: area.id, day: day.day });
 			});
 		}
 		row.append(track);

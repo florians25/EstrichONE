@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, choose, signIn, toast } from './helpers';
+import { expect, test } from '@playwright/test';
+import { adminPassword, apiCall, choose, cockpitMenu, signIn, toast } from './helpers';
 
-// Standard-Arbeitszeit, Standard-Arbeitsplan und einfaches Planen in der Tagesansicht („Tafel“) ohne Ziehen.
+// Standard-Arbeitszeit, Standard-Arbeitsplan und einfaches Planen in der Tagesansicht (große Karten) ohne Ziehen.
 test.describe.configure({ mode: 'serial' });
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -12,22 +12,6 @@ function monday(): string {
   return iso(d);
 }
 const plus = (day: string, n: number) => iso(new Date(new Date(`${day}T12:00:00Z`).getTime() + n * 86_400_000));
-
-/** „Weitere Aktionen“ im Kopf des Cockpits (bei schmaler Leiste im Überlauf). */
-async function moreActions(page: Page, item: string) {
-  const more = page.locator('[id$="--ckMore-internalBtn"]');
-  const entry = page.getByRole('menuitem', { name: item });
-  // Lädt das Cockpit gerade nach, schließt sich das Menü wieder: Öffnen und Auswählen gemeinsam wiederholen.
-  await expect(async () => {
-    if (!(await entry.isVisible())) {
-      if (!(await more.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click({ timeout: 3000 });
-      await more.click({ timeout: 3000 });
-    }
-    await expect(entry).toBeVisible({ timeout: 3000 });
-    // Das Menü wird im Überlaufbereich laufend neu positioniert; das Klickereignis direkt am Eintrag auslösen.
-    await entry.dispatchEvent('click', undefined, { timeout: 2000 });
-  }).toPass({ timeout: 30_000 });
-}
 
 interface Internal { id: string; day: string; areaCode: string; standardRuleId?: string | null; people: { id: string }[] }
 interface Range { assignments: { id: string; day: string; bauakteId: string; people: { id: string }[] }[]; internal?: Internal[] }
@@ -52,10 +36,10 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   const areas = await apiCall<{ id: string; code: string }[]>(page, 'GET', '/api/v1/planning/areas?all=true');
   const verw = areas.json.find((a) => a.code === 'VERW')!;
 
-  // Regel im Cockpit anlegen: Weitere Aktionen › Standard-Arbeitsplan › Regel hinzufügen (Vorgabe Mo und Mi, Tagesarbeitszeit).
+  // Regel im Cockpit anlegen: Mehr › Standard-Arbeitsplan › Regel hinzufügen (Vorgabe Mo und Mi, Tagesarbeitszeit).
   await page.goto(`/planung/cockpit?ansicht=week&datum=${monday()}`);
   await expect(page.locator('.eoCkPageTitle')).toHaveText('Planungs-Cockpit');
-  await moreActions(page, 'Standard-Arbeitsplan');
+  await cockpitMenu(page, 'Standard-Arbeitsplan');
   const list = page.getByRole('dialog', { name: 'Standard-Arbeitsplan' });
   await list.getByRole('button', { name: 'Regel hinzufügen' }).click();
   const form = page.getByRole('dialog', { name: 'Regel hinzufügen' });
@@ -80,7 +64,8 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   expect(entries.every((e) => e.areaCode === 'VERW' && e.standardRuleId === rules.json[0].id)).toBe(true);
   const day = entries[0].day;
 
-  // Tagesansicht als Tafel: Bereich mit Kennzeichnung „Standard“, Entplanen fragt „Nur dieser Tag“ oder „Regel beenden“.
+  // Tagesansicht mit großen Karten: Bereich mit Kennzeichnung „Standard“, Entplanen fragt „Nur dieser Tag“ oder „Regel beenden“.
+  await page.evaluate(() => window.localStorage.setItem('eo.cockpit.bigCards', '1'));
   await page.goto(`/planung/cockpit?ansicht=day&datum=${day}`);
   const area = page.locator('.eoCkBoardArea').filter({ has: page.locator('.eoCkAreaCode', { hasText: 'VERW' }) });
   await expect(area.locator('.eoCkChip', { hasText: 'S. Standard' })).toBeVisible({ timeout: 30_000 });
@@ -141,14 +126,8 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   expect(copies.length).toBeGreaterThan(1);
   expect(copies.every((a) => a.people.some((p) => p.id === svenja))).toBe(true);
 
-  // Tafel und Zeitachse bleiben beide erreichbar.
-  await page.getByRole('option', { name: 'Zeitachse', exact: true }).click();
-  await expect(page.locator('.eoCkTimeline')).toBeVisible();
-  await page.getByRole('option', { name: 'Tafel', exact: true }).click();
-  await expect(page.locator('.eoCkBoard')).toBeVisible();
-
   // „Einsatz planen“ im Kopf: neuer Einsatz zur Tagesarbeitszeit, mehrere Tage wählbar.
-  await page.locator('.eoCkToolbar').getByRole('button', { name: 'Einsatz planen', exact: true }).click();
+  await page.locator('.eoCkActions').getByRole('button', { name: 'Einsatz planen', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Einsatz planen' });
   await expect(dialog.getByLabel('Beginn', { exact: true })).toHaveValue('06:30');
   await expect(dialog).toContainText('Auch an diesen Tagen');
