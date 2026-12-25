@@ -35,8 +35,16 @@ test('E-Mail: Konto speichern (Passwort verschlüsselt), Testmail nennt die Ursa
   await page.getByLabel('Betreff').fill('Bitte freigeben: {{dokument}}');
   await page.getByRole('button', { name: 'Vorlage speichern' }).click();
   await expect(toast(page)).toContainText('Vorlage gespeichert');
-  await page.getByRole('tab', { name: 'Versandprotokoll' }).click();
-  await expect(page.getByText('chef@e2e.de')).toBeVisible();
+
+  // Versandprotokoll: Der Fehlversuch steht mit Grund darin.
+  await page.getByRole('button', { name: 'Versandprotokoll' }).click();
+  await expect(pageTitle(page)).toHaveText('Versandprotokoll');
+  const failed = page.locator('[id$="mailLogTable"] tbody tr').filter({ hasText: 'chef@e2e.de' }).first();
+  await expect(failed).toContainText('Fehlgeschlagen');
+  await failed.click();
+  const details = page.locator('.sapMDialog').filter({ hasText: 'E-Mail im Versandprotokoll' });
+  await expect(details).toContainText('nicht erreichbar');
+  await details.getByRole('button', { name: 'Schließen' }).click();
 });
 
 test('Archiv: falscher Code wird abgelehnt, mit richtigem Code gekoppelt, Regeln speichern', async ({ page }) => {
