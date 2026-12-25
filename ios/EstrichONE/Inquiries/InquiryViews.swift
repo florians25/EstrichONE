@@ -343,8 +343,8 @@ struct InquiryDetailView: View {
         let value = String(trimmed.prefix(4000))
         let asNote = writesNote
         do throws(APIError) {
-            detail = asNote ? try await client.addInquiryNote(inquiryId, text: value)
-                : try await client.answerInquiry(inquiryId, text: value, byMail: current.canMail)
+            detail = try await asNote ? client.addInquiryNote(inquiryId, text: value)
+                : client.answerInquiry(inquiryId, text: value, byMail: current.canMail)
             text = ""
             toast = .success(asNote ? "Notiz gespeichert" : "Antwort gesendet")
         } catch {

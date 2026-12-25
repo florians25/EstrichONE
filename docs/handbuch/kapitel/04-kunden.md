@@ -175,13 +175,15 @@ Der Schutz ist immer aktiv, einzurichten ist nichts:
   den Dateinamen. PDF-Dateien mit Programmcode oder eingebetteten Dateien lehnt das Formular ab, soweit das erkennbar ist. Ein
   Virenscanner auf den Arbeitsplätzen bleibt sinnvoll.
 - **Werbung**: Internetadressen sind nur in Nachrichten und eigenen Textfeldern erlaubt, in einer Nachricht höchstens drei.
-- **Menge**: Je E-Mail-Adresse nimmt EstrichONE höchstens fünf Anfragen am Tag an. Dieselbe Nachricht legt keine zweite
+- **Menge**: Von derselben E-Mail-Adresse nimmt EstrichONE höchstens fünf Anfragen am Tag an. Dieselbe Nachricht legt keine zweite
   Anfrage an. Dazu kommen Grenzen je Formular und je Internetanschluss.
 - **Automatische Einträge** von Programmen erkennt das Formular und verwirft sie.
 
 Wird etwas abgelehnt, steht der Grund im Formular, die übrigen Eingaben bleiben erhalten.
 
 ### Wartung und Update {#formular-wartung}
+
+![Formular bei Wartung](bilder/formular-wartung.png "Oben die Ankündigung im Formular, unten die Seite während der Wartung")
 
 Steht innerhalb einer Stunde eine Wartung oder ein Update bevor, zeigen Formular und Kundenportal einen Hinweis mit
 Uhrzeit. Währenddessen sehen Kunden statt des Formulars die Seite „Wartungsarbeiten“ mit der Bitte, die Anfrage direkt
