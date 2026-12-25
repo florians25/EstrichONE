@@ -29,7 +29,7 @@ export const mailStates: Record<CustomerMailState, { text: string; state: string
 
 /** Herkunft einer E-Mail im Postausgang. */
 export const mailCategories: Record<string, string> = {
-	"customer.message": "Nachricht", "customer.document": "Dokument", "customer.confirmation": "Bestätigung", "customer.portal": "Subunternehmerportal",
+	"customer.message": "Nachricht", "customer.document": "Dokument", "customer.confirmation": "Bestätigung", "customer.portal": "Subunternehmerportal", "customer.customerportal": "Kundenportal",
 	"customer.mailing": "Rundschreiben", "customer.automation": "Automatisierung",
 };
 

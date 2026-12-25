@@ -108,6 +108,7 @@ const PERMISSION_PREFIXES: { modules: string[]; prefixes: string[] }[] = [
 	{ modules: ["chat"], prefixes: ["chat."] },
 	{ modules: ["tasks", "defects"], prefixes: ["work."] },
 	{ modules: ["subcontractors"], prefixes: ["subcontractors."] },
+	{ modules: ["customerPortal"], prefixes: ["customerportal."] },
 	{ modules: ["confirmations"], prefixes: ["confirmations."] },
 	{ modules: ["measurements"], prefixes: ["measurements."] },
 	{ modules: ["plans"], prefixes: ["plans."] },

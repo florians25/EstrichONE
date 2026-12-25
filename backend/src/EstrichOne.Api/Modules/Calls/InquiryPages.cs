@@ -2,13 +2,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using EstrichOne.Api.Modules.Mail.Exports;
-using EstrichOne.Api.Modules.Notices.Exports;
-using EstrichOne.Api.Modules.Organization.Exports;
+using EstrichOne.Api.Portal;
 
 namespace EstrichOne.Api.Modules.Calls;
-
-/// <summary>Kopf der Kundenseiten.</summary>
-internal sealed record InquiryPageFrame(string Company, bool HasLogo, string Color, bool Embedded, CompanyInfo? Contact, UpcomingPause? Pause = null);
 
 /// <summary>
 /// Kundenseiten (Webformular, Danke, Kundenportal) als schlankes HTML vom Server: laden schnell, funktionieren ohne Skript und in jeder Website.
@@ -29,17 +25,17 @@ internal static class InquiryPages
         $"default-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; form-action 'self'; base-uri 'none'; "
         + $"frame-ancestors {(framing is null ? "'none'" : string.Join(' ', framing.Prepend("'self'")))}";
 
-    private static string E(string? text) => CustomerMailHtml.Encode(text);
+    internal static string E(string? text) => CustomerMailHtml.Encode(text);
 
-    private static string Paragraphs(string text) =>
+    internal static string Paragraphs(string text) =>
         string.Concat(text.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
             .Select(p => $"<p>{string.Join("<br>", p.Trim('\n').Split('\n').Select(E))}</p>"));
 
-    private static string When(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, Berlin).ToString("dd.MM.yyyy, HH:mm", German) + " Uhr";
+    internal static string When(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, Berlin).ToString("dd.MM.yyyy, HH:mm", German) + " Uhr";
 
     // Formular
 
-    public static string Form(InquiryFormView view, InquiryPageFrame frame, string nonce)
+    public static string Form(InquiryFormView view, PortalFrame frame, string nonce)
     {
         var form = view.Form;
         var b = new StringBuilder();
@@ -238,14 +234,14 @@ internal static class InquiryPages
     }
 
     /// <summary>Dateiauswahl: ohne Skript das Feld des Browsers, mit Skript eine Fläche zum Antippen oder Hineinziehen.</summary>
-    private static void Files(StringBuilder b, string attributes) =>
+    internal static void Files(StringBuilder b, string attributes) =>
         b.Append("<div class=\"ablage\"><div class=\"ablagetext\" aria-hidden=\"true\"><strong>Dateien auswählen</strong><span class=\"ziehen\"> oder hierher ziehen</span></div>")
             .Append("<input type=\"file\" multiple accept=\"image/jpeg,image/png,image/webp,image/heic,application/pdf\"").Append(attributes).Append("></div>");
 
-    private const string FileList = "<ul class=\"dateien\" aria-live=\"polite\"></ul>";
+    internal const string FileList = "<ul class=\"dateien\" aria-live=\"polite\"></ul>";
 
     /// <summary>Warnung kurz vor Wartung oder Update: Danach nimmt die Seite nichts an.</summary>
-    private static void MaintenanceHint(StringBuilder b, InquiryPageFrame frame)
+    internal static void MaintenanceHint(StringBuilder b, PortalFrame frame)
     {
         if (frame.Pause is not { } pause)
         {
@@ -266,7 +262,7 @@ internal static class InquiryPages
         b.Append("</div>");
     }
 
-    private static void ContactLine(StringBuilder b, InquiryPageFrame frame, string lead)
+    internal static void ContactLine(StringBuilder b, PortalFrame frame, string lead)
     {
         if (frame.Contact is not { } c || (c.Phone ?? c.Email) is null)
         {
@@ -295,7 +291,7 @@ internal static class InquiryPages
         }
     }
 
-    public static string Thanks(InquiryThanksView view, InquiryPageFrame frame, string nonce)
+    public static string Thanks(InquiryThanksView view, PortalFrame frame, string nonce)
     {
         var form = view.Form;
         var b = new StringBuilder("<div class=\"fertig\" id=\"meldung\" tabindex=\"-1\"><div class=\"haken\" aria-hidden=\"true\"></div><h1>Vielen Dank</h1>");
@@ -320,7 +316,7 @@ internal static class InquiryPages
     }
 
     /// <summary>Einfache Meldung (Formular nicht verfügbar, Link ungültig).</summary>
-    public static string Notice(string title, string text, InquiryPageFrame frame, string nonce)
+    public static string Notice(string title, string text, PortalFrame frame, string nonce)
     {
         var b = new StringBuilder($"<h1>{E(title)}</h1>{Paragraphs(text)}");
         ContactLine(b, frame, "Sie erreichen uns");
@@ -346,7 +342,7 @@ internal static class InquiryPages
         _ => "Eingegangen",
     };
 
-    public static string Status(InquiryStatusView call, InquiryPageFrame frame, string nonce)
+    public static string Status(InquiryStatusView call, PortalFrame frame, string nonce)
     {
         var (step, headline, text) = StatusText(call.Status);
         var b = new StringBuilder("<div class=\"kopf\"><div class=\"kopfzeile\"><div>");
@@ -417,7 +413,7 @@ internal static class InquiryPages
         }
     }
 
-    private static void ContactCard(StringBuilder b, InquiryPageFrame frame)
+    internal static void ContactCard(StringBuilder b, PortalFrame frame)
     {
         b.Append("<section class=\"kachel\"><h2>Ihr Kontakt</h2><dl><div><dt>Betrieb</dt><dd>").Append(E(frame.Company));
         if (frame.Contact is { } c)
@@ -449,17 +445,18 @@ internal static class InquiryPages
     private static string PhoneLink(string phone) =>
         $"<a href=\"tel:{E(new string(phone.Where(ch => char.IsAsciiDigit(ch) || ch == '+').ToArray()))}\">{E(phone)}</a>";
 
-    private static string Logo(InquiryPageFrame frame) => $"<img class=\"logo\" src=\"/api/v1/company/logo\" alt=\"{E(frame.Company)}\">";
+    internal static string Logo(PortalFrame frame) => $"<img class=\"logo\" src=\"/api/v1/company/logo\" alt=\"{E(frame.Company)}\">";
 
     // Rahmen
 
-    private static string Page(string title, string body, InquiryPageFrame frame, string nonce, string? key, bool portal = false)
+    /// <param name="nav">Navigation des angemeldeten Kunden (HTML); null ohne Anmeldung.</param>
+    internal static string Page(string title, string body, PortalFrame frame, string nonce, string? key, bool portal = false, string? nav = null, bool personalLink = true)
     {
         var ink = Luminance(frame.Color) > 0.45 ? "#1a1a1a" : "#ffffff";
         var head = frame.Embedded ? string.Empty
-            : $"<header class=\"leiste\"><strong>{E(frame.Company)}</strong>{(portal ? "<span>Kundenportal</span>" : string.Empty)}</header>";
+            : $"<header class=\"leiste\"><strong>{E(frame.Company)}</strong>{(portal ? "<span>Kundenportal</span>" : string.Empty)}{nav}</header>";
         var logo = !portal && !frame.Embedded && frame.HasLogo ? Logo(frame) : string.Empty;
-        var foot = frame.Embedded ? string.Empty : "<footer class=\"ende klein\">" + (portal ? "Dieser Link ist persönlich. Bitte geben Sie ihn nicht weiter. " : string.Empty) + "Bereitgestellt mit EstrichONE.</footer>";
+        var foot = frame.Embedded ? string.Empty : "<footer class=\"ende klein\">" + (portal && personalLink ? "Dieser Link ist persönlich. Bitte geben Sie ihn nicht weiter. " : string.Empty) + "Bereitgestellt mit EstrichONE.</footer>";
         var script = InquiryPageAssets.Script.Replace("__FORMULAR__", key is null ? "null" : $"'{key}'", StringComparison.Ordinal);
         return $"""
             <!doctype html>

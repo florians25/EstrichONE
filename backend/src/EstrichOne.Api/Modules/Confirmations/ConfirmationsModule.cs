@@ -13,6 +13,7 @@ public sealed class ConfirmationsModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<ConfirmationService>();
+        services.AddScoped<CustomerAccess.Exports.ICustomerPortalSource, ConfirmationPortalSource>();
 
         // Grenze je Adresse für die Seite hinter dem Link (zusätzlich zur Grenze im Reverse Proxy): Ein Link hat 256 Bit,
         // Raten ist aussichtslos; die Grenze bremst trotzdem jede automatisierte Suche und schützt den Mailversand (Code).

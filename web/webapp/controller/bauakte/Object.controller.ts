@@ -67,7 +67,7 @@ import { tabVariables } from "../../util/akteTabs";
 const sections: Record<string, string> = {
 	uebersicht: "secOverview", dokumente: "secDocuments", fotos: "secPhotos", dokumentation: "secDocumentation", bautagebuch: "secDiary", raeume: "secRooms",
 	aufgaben: "secWork", material: "secMaterial", einsaetze: "secAssignments", kontakte: "secContacts", notizen: "secNotes",
-	aufmass: "secMeasurements", plaene: "secPlans", rechnungen: "secInvoices", subunternehmer: "secSubcontractors",
+	aufmass: "secMeasurements", plaene: "secPlans", rechnungen: "secInvoices", kundenportal: "secCustomerPortal", subunternehmer: "secSubcontractors",
 };
 
 /** Reiter „Lexware Office“ (Adresse ?abschnitt=rechnungen, auch ?abschnitt=lexware). */

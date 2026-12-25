@@ -32,7 +32,7 @@ public sealed record MaintenanceWindow(
 /// </summary>
 /// <param name="IsMaintenance">Überschrift „Wartungsarbeiten“, sonst „Vorübergehend geschlossen“.</param>
 /// <param name="Forms">Webformulare.</param>
-/// <param name="Inquiries">Kundenportal zu Anfragen.</param>
+/// <param name="Inquiries">Kundenportal (Anfragen und Bereich mit Anmeldung).</param>
 /// <param name="Approvals">Freigabelinks (Abnahme, Dokument bestätigen).</param>
 /// <param name="Subcontractors">Subunternehmerportal.</param>
 public sealed record PortalClosure(string? Message, DateTimeOffset StartsAt, DateTimeOffset? EndsAt, bool IsMaintenance = true, bool Forms = true,
@@ -43,7 +43,7 @@ public sealed record PortalClosure(string? Message, DateTimeOffset StartsAt, Dat
     /// <summary>Betrifft die Sperre diese Adresse der API?</summary>
     public bool Covers(PathString path) =>
         path.StartsWithSegments("/api/v1/public/inquiries/forms") ? Forms
-        : path.StartsWithSegments("/api/v1/public/inquiries") ? Inquiries
+        : path.StartsWithSegments("/api/v1/public/inquiries") || path.StartsWithSegments("/api/v1/public/customer") ? Inquiries
         : path.StartsWithSegments("/api/v1/public/acceptances") || path.StartsWithSegments("/api/v1/public/confirmations") ? Approvals
         : path.StartsWithSegments("/api/v1/portal") && Subcontractors;
 }

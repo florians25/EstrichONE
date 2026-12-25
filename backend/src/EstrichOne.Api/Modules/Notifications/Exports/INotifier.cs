@@ -147,6 +147,7 @@ public static class NotificationEvents
     public const string ConfirmationDecided = "confirmation.decided";
     public const string Automation = "automation.rule";
     public const string InquiryReceived = "inquiry.received";
+    public const string CustomerPortalMessage = "customerportal.message";
 
     public static IReadOnlyList<NotificationEventInfo> All { get; } =
     [
@@ -166,6 +167,8 @@ public static class NotificationEvents
         new(Automation, "Bauakten", "Hinweis aus einer Automatisierung", "Eine im Büro eingerichtete Regel hat einen Hinweis zu einer Bauakte für Sie."),
         new(InquiryReceived, "Büro", "Neue Anfrage oder Antwort eines Kunden",
             "Über ein Webformular kam eine Anfrage, für die Sie zuständig sind, oder ein Kunde hat im Kundenportal geschrieben."),
+        new(CustomerPortalMessage, "Bauakten", "Nachricht aus dem Kundenportal",
+            "Ein Kunde hat in Ihrer Bauakte geschrieben oder Dateien gesendet (Modul Kundenportal mit Anmeldung)."),
         new(WorkAssigned, "Aufgaben", "Aufgabe oder Mangel mir zugewiesen", "Ihnen wurde eine Aufgabe oder ein Mangel zugewiesen."),
         new(Deadline, "Aufgaben", "Fristen", "Zugewiesene Aufgaben und Mängel sind heute oder morgen fällig oder überfällig."),
         new(ApprovalRequested, "Freigaben", "Dokument zur Genehmigung", "Ein Dokument wartet auf Ihre Freigabe."),

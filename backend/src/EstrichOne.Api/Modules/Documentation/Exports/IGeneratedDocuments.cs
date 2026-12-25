@@ -15,10 +15,10 @@ public interface IGeneratedDocuments
 
     /// <summary>
     /// Foto oder Dokument aus einem anderen Modul (z. B. Chat-Anhang „in Bauakte übernehmen“) als Datei der Bauakte ablegen.
-    /// Fotos erhalten Vorschauvarianten. Speichert sofort; liefert die Datei-ID.
+    /// Fotos erhalten Vorschauvarianten. Speichert sofort; liefert die Datei-ID. Mit <c>folder</c> liegen Dokumente als „Sonstiges“ in diesem Ordner.
     /// </summary>
     Task<Guid> StoreAttachmentAsync(Guid bauakteId, Guid uploadedBy, string fileName, string contentType, byte[] content, bool photo, string? caption,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, string? folder = null);
 
     /// <summary>
     /// Foto oder Dokument ohne Bauakte ablegen (z. B. Anlage einer Anfrage aus dem Webformular). Liefert null, wenn der Inhalt keine

@@ -127,10 +127,19 @@ alle Texte maskiert.
 
 Webformular, Kundenportal und Freigabelinks laufen im Container `portal` (API-Image, Befehl `portal`). Er kennt weder
 Datenbank noch Dateien noch Schlüssel, veröffentlicht keine Ports und beantwortet nur `/api/v1/public/*`; alles andere ist
-404. Seiteninhalte holt er als Daten über die API und stellt sie selbst dar. Cookies und `Authorization` gibt er nicht weiter.
+404. Seiteninhalte holt er als Daten über die API und stellt sie selbst dar. `Authorization` und Cookies gibt er nicht weiter,
+ausgenommen das Cookie des Kundenbereichs (`eo_kunde`) an dessen eigene Seiten.
 Prüfung von Eingaben, Dateien, Mengen und Links macht immer die API. Mit eigener Domain (`ESTRICHONE_PORTAL_DOMAIN`) lässt
 Caddy dort nur Kundenseiten, ihre Bausteine und die Aufrufe zu, die sie brauchen (`server-info`, `system/notices`,
-`auth/me`, `company/logo`, jeweils ohne Anmeldung lesbar); eine Anmeldung ist unter dieser Adresse nicht möglich.
+`auth/me`, `company/logo`, jeweils ohne Anmeldung lesbar); eine Anmeldung im Programm ist unter dieser Adresse nicht möglich.
+
+Kundenbereich mit Anmeldung (`/kunde`, Modul „Kundenportal mit Anmeldung“, ab Werk aus): eigene Konten ohne jede Verbindung zu
+den Benutzern des Programms. Passwörter wie im Büro (Argon2id, mindestens zwölf Zeichen), Sperre für 15 Minuten nach fünf
+Fehlversuchen, Mengenbegrenzung in API und Caddy, gleiche Antwort für unbekannte Adresse und falsches Passwort. Sitzung und Links
+mit 256 Bit Zufall, gespeichert nur als SHA-256; Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, nur für `/kunde`. Eingaben von
+fremden Seiten werden abgelehnt (`Sec-Fetch-Site`). Jede Abfrage geht vom Kunden des Zugangs aus und verlangt eine Freigabe der
+Bauakte für genau diesen Kunden; Fremdes ergibt dieselbe Antwort wie Unbekanntes. Tests: `CustomerPortalAccessTests`. Einzelheiten:
+[kundenportal.md](kundenportal.md).
 
 ## Subunternehmerportal
 

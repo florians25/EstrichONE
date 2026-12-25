@@ -2,10 +2,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using EstrichOne.Api.Infrastructure.Http;
 using EstrichOne.Api.Modules.Documentation.Exports;
-using EstrichOne.Api.Modules.Notices.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
+using EstrichOne.Api.Portal;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Http.Features;
 
 namespace EstrichOne.Api.Modules.Calls;
 
@@ -18,7 +17,6 @@ internal static class PublicInquiryEndpoints
 {
     public const string ViewPolicy = "inquiry-view";
     public const string SendPolicy = "inquiry-send";
-    private const long MaxBody = (InquiryPages.MaxTotalMegabytes + 1) * 1024L * 1024L;
     private static readonly TimeSpan MinFillTime = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaxFillTime = TimeSpan.FromHours(24);
     private static readonly Dictionary<string, string> Empty = [];
@@ -68,14 +66,8 @@ internal static class PublicInquiryEndpoints
         }
     }
 
-    private static async Task<InquiryPageFrame> FrameAsync(HttpContext http, string? color, CancellationToken cancellationToken)
-    {
-        var companies = http.RequestServices.GetRequiredService<ICompanyProfiles>();
-        return new InquiryPageFrame(await companies.GetDisplayNameAsync(cancellationToken),
-            await http.RequestServices.GetRequiredService<IPdfBranding>().HasLogoAsync(cancellationToken), color ?? InquiryForm.DefaultColor, http.Request.Query["einbetten"] == "1",
-            await companies.GetProfileAsync(cancellationToken),
-            http.RequestServices.GetRequiredService<IMaintenanceOutlook>().StartsWithin(TimeSpan.FromHours(1), http.Request.Path));
-    }
+    private static Task<PortalFrame> FrameAsync(HttpContext http, string? color, CancellationToken cancellationToken) =>
+        PortalFrames.ReadAsync(http, color ?? InquiryForm.DefaultColor, cancellationToken);
 
     /// <summary>Als Daten für den Container „portal“, sonst als fertige Seite.</summary>
     private static IResult Send(HttpContext http, InquiryPage page, int status = StatusCodes.Status200OK)
@@ -135,7 +127,7 @@ internal static class PublicInquiryEndpoints
         IResult Thanks(string? number, bool mailQueued = false, string? statusUrl = null) =>
             Send(http, new InquiryPage(frame, form.Sites, Thanks: new InquiryThanksView(text, number, mailQueued, statusUrl)));
 
-        var (posted, files, problem) = await ReadAsync(http, cancellationToken);
+        var (posted, files, problem) = await PortalUploads.ReadAsync(http, cancellationToken);
         if (posted is null)
         {
             return Again(problem, status: StatusCodes.Status413PayloadTooLarge);
@@ -227,8 +219,9 @@ internal static class PublicInquiryEndpoints
         return Thanks(receipt.Number, receipt.MailQueued, receipt.StatusToken is { } token ? InquiryService.StatusUrl(baseUrl, token) : null);
     }
 
-    /// <summary>Startseite der Kundenportal-Domain: Die persönlichen Seiten öffnen sich nur über den Link aus der E-Mail.</summary>
+    /// <summary>Startseite der Kundenportal-Domain: mit eingeschaltetem Kundenbereich die Anmeldung, sonst der Hinweis auf den persönlichen Link.</summary>
     private static async Task<IResult> StartAsync(HttpContext http, CancellationToken cancellationToken) =>
+        (await http.RequestServices.GetRequiredService<ISystemSettings>().GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.CustomerPortal) ? Results.LocalRedirect("~/kunde") :
         Send(http, new InquiryPage(await FrameAsync(http, null, cancellationToken), null, Notice: new InquiryNoticeView("Kundenportal",
             "Hier sehen Sie den Stand Ihrer Anfrage und geben Dokumente frei.\n\nBitte öffnen Sie dazu den persönlichen Link aus unserer E-Mail. Sie finden die E-Mail nicht mehr? "
             + "Melden Sie sich bei uns, wir senden Ihnen den Link gern erneut.")));
@@ -265,7 +258,7 @@ internal static class PublicInquiryEndpoints
             return await InvalidLinkAsync(http, cancellationToken);
         }
 
-        var (posted, files, problem) = await ReadAsync(http, cancellationToken);
+        var (posted, files, problem) = await PortalUploads.ReadAsync(http, cancellationToken);
         var text = InquiryService.Clean(posted?["text"], true);
         var error = problem ?? (text.Length == 0 ? "Bitte eine Nachricht eingeben." : text.Length > 3000 ? "Die Nachricht ist zu lang (höchstens 3000 Zeichen)." : null)
             ?? await service.CustomerMessageAsync(call, text, files, service.OfficeUrl(http.Request), cancellationToken);
@@ -276,76 +269,5 @@ internal static class PublicInquiryEndpoints
 
         // Nach dem Senden neu laden lassen, ohne die Nachricht zu wiederholen (relativ, damit jede Serveradresse stimmt).
         return Results.LocalRedirect($"~/anfrage/{token}?gesendet=1#meldung");
-    }
-
-    private static async Task<(IFormCollection? Form, IReadOnlyList<InquiryUpload> Files, string? Problem)> ReadAsync(HttpContext http, CancellationToken cancellationToken)
-    {
-        var tooLarge = $"Die Dateien sind zusammen zu groß (höchstens {InquiryPages.MaxTotalMegabytes} MB).";
-        if (!http.Request.HasFormContentType)
-        {
-            return (null, [], "Die Eingaben konnten nicht gelesen werden. Bitte noch einmal absenden.");
-        }
-
-        if (http.Request.ContentLength > MaxBody)
-        {
-            return (null, [], tooLarge);
-        }
-
-        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-        {
-            limit.MaxRequestBodySize = MaxBody;
-        }
-
-        IFormCollection form;
-        try
-        {
-            form = await http.Request.ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = MaxBody, ValueLengthLimit = 64 * 1024, ValueCountLimit = 100 }, cancellationToken);
-        }
-        catch (Exception exception) when (exception is InvalidDataException or BadHttpRequestException)
-        {
-            return (null, [], tooLarge);
-        }
-
-        var chosen = form.Files.Where(f => f.Length > 0).ToList();
-        if (chosen.Count > InquiryPages.MaxFiles)
-        {
-            return (form, [], $"Bitte höchstens {InquiryPages.MaxFiles} Dateien auswählen.");
-        }
-
-        var files = new List<InquiryUpload>();
-        foreach (var file in chosen)
-        {
-            if (file.Length > InquiryPages.MaxFileMegabytes * 1024L * 1024L)
-            {
-                return (form, [], $"Jede Datei darf höchstens {InquiryPages.MaxFileMegabytes} MB groß sein.");
-            }
-
-            using var memory = new MemoryStream((int)file.Length);
-            await file.CopyToAsync(memory, cancellationToken);
-            var content = memory.ToArray();
-            var extension = InquirySpam.Extension(content);
-            if (extension is null)
-            {
-                return (form, [], "Bitte nur Fotos (JPEG, PNG, WebP, HEIC) oder PDF-Dateien auswählen.");
-            }
-
-            if (extension == ".pdf" && InquirySpam.HasActiveContent(content))
-            {
-                return (form, [], "Diese PDF-Datei enthält Programmcode oder eingebettete Dateien und wird aus Sicherheitsgründen nicht angenommen. Bitte als einfache PDF oder als Foto senden.");
-            }
-
-            files.Add(new InquiryUpload(SafeName(file.FileName, extension), content));
-        }
-
-        return (form, files, null);
-    }
-
-    /// <summary>Dateiname ohne Pfad; die Endung richtet sich nach dem geprüften Inhalt, nie nach der Angabe des Absenders.</summary>
-    internal static string SafeName(string name, string extension)
-    {
-        var last = InquiryService.Clean(name.Replace('\\', '/').Split('/')[^1], false);
-        var stem = Path.GetExtension(last) is { Length: > 1 and <= 6 } ending ? last[..^ending.Length] : last;
-        stem = string.Concat(stem.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c, StringComparison.Ordinal))).Trim(' ', '.');
-        return (stem.Length == 0 ? "Datei" : stem.Length > 140 ? stem[..140] : stem) + extension;
     }
 }

@@ -114,6 +114,7 @@ public static class Permissions
     public const string ChatUse = "chat.use";
     public const string ChatAdmin = "chat.admin";
     public const string SubcontractorsManage = "subcontractors.manage";
+    public const string CustomerPortalManage = "customerportal.manage";
 
     /// <summary>Bestätigungen per E-Mail anfordern, widerrufen und erneut senden (Modul „Bestätigungen per E-Mail“).</summary>
     public const string ConfirmationsRequest = "confirmations.request";
@@ -226,6 +227,7 @@ public static class Permissions
         new(ChatUse, "Chat", "Chat nutzen: Einzel- und Gruppenunterhaltungen mit Kollegen und Büro (wenn das Modul aktiv ist)", "Chat nutzen"),
         new(ChatAdmin, "Chat", "Chat verwalten: Gruppen anlegen, Einstellungen, Export und Löschung für Betroffenenrechte", "Chat verwalten"),
         new(SubcontractorsManage, "Subunternehmerportal", "Subunternehmer, ihre Zugänge und die Freigaben je Bauakte verwalten, Rückmeldungen lesen und beantworten (wenn das Modul aktiv ist)", "Subunternehmer verwalten"),
+        new(CustomerPortalManage, "Kundenportal", "Zugänge für Kunden anlegen, einladen und sperren, Bauakten für Kunden freigeben und ihre Nachrichten beantworten (wenn das Modul „Kundenportal mit Anmeldung“ aktiv ist)", "Kundenportal verwalten"),
         new(ConfirmationsRequest, "Bauakten", "Dokumente der Bauakte per E-Mail zur Bestätigung an Kunden und Beteiligte senden, Anfragen widerrufen und erneut senden (wenn das Modul „Bestätigungen per E-Mail“ aktiv ist)", "Bestätigungen anfordern"),
         new(MeasurementsRead, "Dokumentation", "Aufmaße der Bauakte ansehen, als PDF und Excel ausgeben (wenn das Modul „Digitales Aufmaß“ aktiv ist)", "Aufmaß sehen"),
         new(MeasurementsEdit, "Dokumentation", "Aufmaße anlegen, ändern, abschließen, wieder öffnen und Flächen in die Räume übernehmen", "Aufmaß bearbeiten"),

@@ -46,6 +46,14 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/public/inquiries/start"] = "public", // Startseite der Kundenportal-Domain: nur Name und Kontakt des Betriebs
         ["GET /api/v1/public/inquiries/forms/{key}"] = "token", ["POST /api/v1/public/inquiries/forms/{key}"] = "token",
         ["GET /api/v1/public/inquiries/status/{token}"] = "token", ["POST /api/v1/public/inquiries/status/{token}"] = "token",
+        // Kundenportal mit Anmeldung: eigene Sitzung (Cookie nur für /kunde); ohne sie nur Anmeldeseite oder Weiterleitung dorthin, ohne Modul nur ein Hinweis.
+        ["GET /api/v1/public/customer/"] = "public", ["GET /api/v1/public/customer/anmelden"] = "public", ["POST /api/v1/public/customer/anmelden"] = "public",
+        ["GET /api/v1/public/customer/vergessen"] = "public", ["POST /api/v1/public/customer/vergessen"] = "public", ["POST /api/v1/public/customer/abmelden"] = "public",
+        ["GET /api/v1/public/customer/{**rest}"] = "public", // nur „Seite nicht gefunden“
+        ["GET /api/v1/public/customer/passwort"] = "token", ["POST /api/v1/public/customer/passwort"] = "token",
+        ["GET /api/v1/public/customer/konto"] = "public", ["POST /api/v1/public/customer/konto"] = "public",
+        ["GET /api/v1/public/customer/baustelle/{id:guid}"] = "public", ["POST /api/v1/public/customer/baustelle/{id:guid}"] = "public",
+        ["GET /api/v1/public/customer/baustelle/{id:guid}/termine.ics"] = "public", ["GET /api/v1/public/customer/datei/{id:guid}/{fileId:guid}"] = "public",
         ["POST /api/v1/tickets/device"] = "token", // Gerät ohne Konto meldet ein Problem (Geräteschlüssel, Rate-Limit)
         // Subunternehmerportal: Passwort vergessen (Antwort immer 202) und Link aus der E-Mail.
         ["POST /api/v1/portal/password-reset/request"] = "public", ["POST /api/v1/portal/password-reset/confirm"] = "token",

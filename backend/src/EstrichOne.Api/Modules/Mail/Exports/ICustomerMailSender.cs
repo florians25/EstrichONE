@@ -145,6 +145,9 @@ public static class CustomerMailCategories
 
     /// <summary>Bestätigung, Nachricht oder Statuswechsel zu einer Anfrage.</summary>
     public const string Inquiry = "customer.inquiry";
+
+    /// <summary>Kundenportal: Einladung, neues Passwort, Hinweis auf Neues (immer von Hand oder vom Kunden ausgelöst).</summary>
+    public const string CustomerPortal = "customer.customerportal";
 }
 
 /// <summary>Arten automatischer E-Mails mit eigenem Schalter unter System › E-Mail › Automatische E-Mails.</summary>

@@ -7,7 +7,7 @@ export const akteTabGroups: string[][] = [
 	["uebersicht", "kontakte", "dokumente", "notizen"],
 	["einsaetze", "aufgaben", "fotos", "dokumentation", "bautagebuch"],
 	["raeume", "aufmass", "plaene", "material"],
-	["rechnungen", "subunternehmer"],
+	["rechnungen", "kundenportal", "subunternehmer"],
 ];
 
 /** Reiter, vor denen eine Trennlinie steht: der erste sichtbare jeder Gruppe, außer ganz vorn. */

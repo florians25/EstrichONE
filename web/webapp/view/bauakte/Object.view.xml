@@ -301,6 +301,12 @@
 					<mvc:XMLView id="secInvoices" viewName="estrichone.view.bauakte.sections.Invoices" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="kundenportal" title="{i18n>akte.sec.customerPortal}" titleUppercase="false"
+				visible="{= ${session>/permissions/customerportal.manage} === true &amp;&amp; ${session>/modules/customerPortal} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secCustomerPortal" viewName="estrichone.view.bauakte.sections.CustomerPortal" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="subunternehmer" title="{i18n>akte.sec.subcontractors}" titleUppercase="false"
 				visible="{= ${session>/permissions/subcontractors.manage} === true &amp;&amp; ${session>/modules/subcontractors} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>

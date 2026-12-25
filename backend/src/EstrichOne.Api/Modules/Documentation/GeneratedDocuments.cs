@@ -26,13 +26,13 @@ internal sealed class GeneratedDocuments(FileService files, IAuditLog audit, Tim
     }
 
     public async Task<Guid> StoreAttachmentAsync(Guid bauakteId, Guid uploadedBy, string fileName, string contentType, byte[] content, bool photo,
-        string? caption, CancellationToken cancellationToken)
+        string? caption, CancellationToken cancellationToken, string? folder = null)
     {
         var name = string.Join("-", fileName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
-        var file = await files.StoreGeneratedAsync(bauakteId, uploadedBy, name.Length == 0 ? "chat-anhang" : name, contentType, content,
-            photo ? null : "chat", null, caption, clock.GetUtcNow(), cancellationToken, photo ? FileKind.Photo : FileKind.Document);
+        var file = await files.StoreGeneratedAsync(bauakteId, uploadedBy, name.Length == 0 ? "Anhang" : name, contentType, content,
+            photo ? null : folder is null ? "chat" : "other", photo ? null : folder, caption, clock.GetUtcNow(), cancellationToken, photo ? FileKind.Photo : FileKind.Document);
         audit.Record("bauakte.file_added", uploadedBy, "bauakte", bauakteId.ToString(),
-            new Dictionary<string, string?> { ["kind"] = file.Kind.ToString(), ["source"] = "chat" });
+            new Dictionary<string, string?> { ["kind"] = file.Kind.ToString(), ["source"] = folder is null ? "chat" : "customer_portal" });
         await db.SaveChangesAsync(cancellationToken);
         if (file.Variants == VariantState.Pending)
         {

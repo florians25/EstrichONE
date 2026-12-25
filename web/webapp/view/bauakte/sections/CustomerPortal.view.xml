@@ -1,0 +1,45 @@
+<mvc:View controllerName="estrichone.controller.bauakte.sections.CustomerPortal" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare">
+		<OverflowToolbar style="Clear">
+			<Title text="Freigabe im Kundenportal" level="H3"/>
+			<ObjectStatus id="portalShareState" text="{= ${kp>/share/shared} ? 'Freigegeben' : 'Nicht freigegeben' }" state="{= ${kp>/share/shared} ? 'Success' : 'None' }" inverted="true"
+				visible="{= !!${kp>/share} }"/>
+			<ToolbarSpacer/>
+			<Button text="Adresse kopieren" icon="sap-icon://copy" type="Transparent" press=".onCopy" visible="{= ${kp>/share/shared} === true }" tooltip="Adresse der Baustelle im Kundenportal kopieren"/>
+			<Button text="Freigabe beenden" type="Transparent" press=".onEnd" visible="{= ${kp>/share/shared} === true &amp;&amp; ${akte>/writable} !== false }"/>
+			<Button id="portalShareEdit" text="{= ${kp>/share/shared} ? 'Freigabe bearbeiten' : 'Für den Kunden freigeben' }" type="Emphasized" press=".onEdit"
+				visible="{= !!${kp>/share/customerId} &amp;&amp; ${akte>/writable} !== false }"/>
+		</OverflowToolbar>
+		<MessageStrip text="{kp>/hint}" type="Information" showIcon="true" visible="{= !!${kp>/hint} }" class="sapUiSmallMarginBottom">
+			<link><Link text="Zugang beim Kunden einrichten" href="{kp>/customerUrl}" visible="{= !!${kp>/customerUrl} }"/></link>
+		</MessageStrip>
+		<Text text="Nach der Freigabe sieht der Kunde den Stand der Baustelle und dazu nur die Termine, Dokumente und Fotos, die Sie auswählen."
+			class="eoMuted" visible="{= ${kp>/share/shared} !== true }"/>
+		<FlexBox wrap="Wrap" class="eoStaffHeaderFacts sapUiSmallMarginBottom" renderType="Bare" visible="{= ${kp>/share/shared} === true }">
+			<VBox><Label text="Kunde"/><Link text="{kp>/share/customerName}" href="{kp>/customerUrl}"/></VBox>
+			<VBox><Label text="Termine"/><Text text="{kp>/appointmentsText}" renderWhitespace="true"/></VBox>
+			<VBox><Label text="Freigegebene Dateien"/><Text text="{kp>/filesText}" renderWhitespace="true"/></VBox>
+			<VBox><Label text="Hinweise für den Kunden"/><Text text="{= ${kp>/share/info} || 'Keine' }" class="eoPre"/></VBox>
+		</FlexBox>
+		<VBox renderType="Bare" visible="{= ${kp>/share/shared} === true || ${kp>/messages}.length > 0 }">
+			<Title text="Nachrichten" level="H3" class="sapUiSmallMarginTop"/>
+			<List id="portalMessages" items="{kp>/messages}" noDataText="Noch keine Nachrichten." showSeparators="Inner">
+				<CustomListItem highlight="{= ${kp>fromOffice} ? 'None' : 'Information' }">
+					<VBox renderType="Bare" class="sapUiTinyMargin">
+						<Text text="{kp>head}" class="eoMuted"/>
+						<Text text="{kp>text}" class="eoPre"/>
+						<Text text="{kp>filesText}" class="eoMuted" visible="{= !!${kp>filesText} }"/>
+					</VBox>
+				</CustomListItem>
+			</List>
+			<VBox renderType="Bare" class="sapUiSmallMarginTop" visible="{= ${kp>/share/shared} === true &amp;&amp; ${akte>/writable} !== false }">
+				<Label text="Antwort an den Kunden" labelFor="portalReply"/>
+				<TextArea id="portalReply" value="{kp>/reply}" rows="3" width="100%" maxLength="3000" growing="true"/>
+				<HBox alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap" renderType="Bare">
+					<CheckBox text="Kunden per E-Mail auf die Antwort hinweisen" selected="{kp>/notify}" enabled="{= ${kp>/share/activeAccounts} > 0 }"/>
+					<Button text="Antwort senden" type="Emphasized" press=".onReply"/>
+				</HBox>
+			</VBox>
+		</VBox>
+	</VBox>
+</mvc:View>

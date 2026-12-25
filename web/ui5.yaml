@@ -38,6 +38,12 @@ server:
       mountPath: /api
       configuration:
         baseUri: "http://localhost:5080/api"
+    # Kundenportal mit Anmeldung unter seiner kurzen Adresse, wie Caddy im Betrieb.
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      mountPath: /kunde
+      configuration:
+        baseUri: "http://localhost:5080/api/v1/public/customer"
 ---
 # Entwicklung: unbekannte Pfade (Deep-Links wie /bauakten/…) liefern index.html, wie Caddy im Betrieb.
 specVersion: "4.0"

@@ -131,23 +131,24 @@ internal static class AcceptanceEndpoints
         }
     }
 
-    private static Task<AcceptanceProtocol?> ByTokenAsync(string token, EstrichOneDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static Task<AcceptanceProtocol?> ByTokenAsync(string token, AcceptancePortalLinks links, EstrichOneDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        if (token.Length is < 20 or > 100)
+        // Aus der E-Mail oder, kurzlebig und signiert, aus dem Kundenportal.
+        var hash = links.Read(token) ?? (token.Length is < 20 or > 100 ? null : AcceptanceProtocol.HashToken(token));
+        if (hash is null)
         {
             return Task.FromResult<AcceptanceProtocol?>(null);
         }
 
-        var hash = AcceptanceProtocol.HashToken(token);
         var now = clock.GetUtcNow();
         return db.Set<AcceptanceProtocol>().SingleOrDefaultAsync(a => a.CustomerTokenHash == hash && a.CustomerLinkExpiresAt > now, cancellationToken);
     }
 
     private static async Task<Results<Ok<PublicAcceptanceView>, ProblemHttpResult>> PublicViewAsync(
-        string token, EstrichOneDbContext db, IBauakteReportSource bauakten, IWorkReportSource work, ICompanyProfiles companies, IPdfBranding branding, TimeProvider clock,
+        string token, AcceptancePortalLinks links, EstrichOneDbContext db, IBauakteReportSource bauakten, IWorkReportSource work, ICompanyProfiles companies, IPdfBranding branding, TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var p = await ByTokenAsync(token, db, clock, cancellationToken);
+        var p = await ByTokenAsync(token, links, db, clock, cancellationToken);
         if (p is null)
         {
             return LinkInvalid();
@@ -169,9 +170,9 @@ internal static class AcceptanceEndpoints
     }
 
     private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> PublicPhotoAsync(
-        string token, Guid fileId, EstrichOneDbContext db, LocalFileStorage storage, TimeProvider clock, CancellationToken cancellationToken)
+        string token, Guid fileId, AcceptancePortalLinks links, EstrichOneDbContext db, LocalFileStorage storage, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var p = await ByTokenAsync(token, db, clock, cancellationToken);
+        var p = await ByTokenAsync(token, links, db, clock, cancellationToken);
         if (p is null || !p.PhotoFileIds.Contains(fileId))
         {
             return LinkInvalid();
@@ -190,17 +191,17 @@ internal static class AcceptanceEndpoints
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> PublicSignatureAsync(
-        string token, EstrichOneDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+        string token, AcceptancePortalLinks links, EstrichOneDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var p = await ByTokenAsync(token, db, clock, cancellationToken);
+        var p = await ByTokenAsync(token, links, db, clock, cancellationToken);
         return p?.ContractorSignature is { } png ? TypedResults.File(png, "image/png") : LinkInvalid();
     }
 
     private static async Task<Results<Ok<PublicAcceptanceView>, ProblemHttpResult>> PublicDecisionAsync(
-        string token, PublicAcceptanceDecision request, EstrichOneDbContext db, AcceptanceService service, IBauakteReportSource bauakten,
+        string token, AcceptancePortalLinks links, PublicAcceptanceDecision request, EstrichOneDbContext db, AcceptanceService service, IBauakteReportSource bauakten,
         IWorkReportSource work, ICompanyProfiles companies, IPdfBranding branding, TimeProvider clock, HttpContext http, CancellationToken cancellationToken)
     {
-        var p = await ByTokenAsync(token, db, clock, cancellationToken);
+        var p = await ByTokenAsync(token, links, db, clock, cancellationToken);
         if (p is null)
         {
             return LinkInvalid();
@@ -223,7 +224,7 @@ internal static class AcceptanceEndpoints
 
         try
         {
-            var view = (await PublicViewAsync(token, db, bauakten, work, companies, branding, clock, cancellationToken)).Result as Ok<PublicAcceptanceView>;
+            var view = (await PublicViewAsync(token, links, db, bauakten, work, companies, branding, clock, cancellationToken)).Result as Ok<PublicAcceptanceView>;
             await service.DecideAsync(p, request.Approve, request.Name, request.Comment, http.Connection.RemoteIpAddress?.ToString(), signature, cancellationToken);
             return TypedResults.Ok(view!.Value! with { State = p.State, Decision = p.CustomerDecision, DecidedAt = p.CustomerDecidedAt, DecidedByName = p.CustomerDecisionName });
         }

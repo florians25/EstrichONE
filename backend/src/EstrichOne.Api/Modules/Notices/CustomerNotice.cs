@@ -18,7 +18,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
     public const string Policy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *";
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
-    private static readonly string[] CustomerPages = ["/api/v1/public/inquiries"];
+    private static readonly string[] CustomerPages = ["/api/v1/public/inquiries", "/api/v1/public/customer"];
 
     private CompanyInfo? _company;
 

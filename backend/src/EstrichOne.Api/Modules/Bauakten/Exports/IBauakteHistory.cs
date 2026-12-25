@@ -8,6 +8,9 @@ public interface IBauakteHistory
 {
     /// <summary>Wird mit dem nächsten <c>SaveChanges</c> gespeichert (gleiche Transaktion).</summary>
     void Record(Guid bauakteId, string action, IReadOnlyDictionary<string, string?>? details = null);
+
+    /// <summary>Wie <see cref="Record"/>, aber ohne Benutzer, z. B. für Eingaben des Kunden im Kundenportal.</summary>
+    void RecordExternal(Guid bauakteId, string action, IReadOnlyDictionary<string, string?>? details = null);
 }
 
 public static class BauakteHistoryActions
@@ -55,4 +58,12 @@ public static class BauakteHistoryActions
 
     /// <summary>Subunternehmerportal: Nachricht des Subunternehmers (ohne Inhalt).</summary>
     public const string SubcontractorMessage = "subcontractor_message";
+
+    /// <summary>Kundenportal: Bauakte für den Kunden freigegeben (Details: files, appointments).</summary>
+    public const string CustomerPortalShared = "customer_portal_shared";
+    public const string CustomerPortalChanged = "customer_portal_changed";
+    public const string CustomerPortalUnshared = "customer_portal_unshared";
+
+    /// <summary>Kundenportal: Nachricht des Kunden (Details: customer, files; ohne Inhalt).</summary>
+    public const string CustomerPortalMessage = "customer_portal_message";
 }

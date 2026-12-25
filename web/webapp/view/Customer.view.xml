@@ -272,6 +272,45 @@
 					</VBox>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="secPortal" title="Kundenportal" titleUppercase="false" visible="{= ${session>/permissions/customerportal.manage} === true &amp;&amp; ${session>/modules/customerPortal} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<VBox renderType="Bare">
+						<Table id="customerAccounts" items="{portal>/accounts}" contextualWidth="Auto" popinLayout="GridSmall" noDataText="Noch kein Zugang. Der Kunde kann sich nicht anmelden.">
+							<headerToolbar>
+								<OverflowToolbar style="Clear">
+									<Title text="Zugänge" level="H3"/><ToolbarSpacer/>
+									<Link text="Kundenportal öffnen" href="{portal>/url}" target="_blank" visible="{= !!${portal>/url} }"/>
+									<Button id="addCustomerAccount" text="Zugang anlegen" icon="sap-icon://add" type="Emphasized" press=".onAddAccount" visible="{= !${view>/c/anonymizedAt} }"/>
+								</OverflowToolbar>
+							</headerToolbar>
+							<columns>
+								<Column><Text text="Name"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="E-Mail"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Stand"/></Column>
+								<Column width="11rem" hAlign="End"><Text text=""/></Column>
+							</columns>
+							<items>
+								<ColumnListItem vAlign="Middle">
+									<Text text="{portal>name}"/>
+									<Text text="{portal>email}" wrapping="true"/>
+									<VBox renderType="Bare"><ObjectStatus text="{portal>stateText}" state="{portal>stateState}"/><Text text="{portal>detail}" class="eoMuted"/></VBox>
+									<HBox justifyContent="End" renderType="Bare">
+										<Button icon="sap-icon://paper-plane" type="Transparent" press=".onInviteAccount" enabled="{portal>isActive}"
+											tooltip="{= ${portal>hasPassword} ? 'Link für ein neues Passwort' : 'Erneut einladen' }"/>
+										<Button icon="{= ${portal>isActive} ? 'sap-icon://locked' : 'sap-icon://unlocked' }" type="Transparent" press=".onToggleAccount"
+											tooltip="{= ${portal>isActive} ? 'Zugang sperren' : 'Zugang entsperren' }"/>
+										<Button icon="sap-icon://delete" type="Transparent" tooltip="Zugang löschen" press=".onDeleteAccount"/>
+									</HBox>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<List items="{portal>/sites}" headerText="Freigegebene Baustellen" class="sapUiSmallMarginTop"
+							noDataText="Noch keine Baustelle freigegeben. Die Freigabe erteilen Sie in der Bauakte unter „Kundenportal“.">
+							<StandardListItem title="{portal>label}" description="{portal>summary}" icon="sap-icon://folder-full" type="Navigation" press=".onPortalSite"/>
+						</List>
+					</VBox>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="secHistory" title="Notizen und Verlauf">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<VBox renderType="Bare">

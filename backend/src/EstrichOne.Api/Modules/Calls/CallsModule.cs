@@ -11,6 +11,7 @@ public sealed class CallsModule : IModule
     {
         services.AddScoped<Contacts.Exports.ICustomerReferenceSource, CallCustomerReferences>();
         services.AddScoped<InquiryService>();
+        services.AddScoped<CustomerAccess.Exports.ICustomerPortalSource, InquiryPortalSource>();
         services.AddScoped<IFileReadGrant, InquiryFileGrant>();
 
         // Webformular und Kundenportal sind ohne Anmeldung erreichbar: Aufrufe und Eingaben je Adresse begrenzen.

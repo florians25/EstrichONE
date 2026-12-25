@@ -126,7 +126,7 @@
 	}
 	@portalStart {
 		host {$ESTRICHONE_PORTAL_DOMAIN:kundenportal.localhost}
-		not path /api/* /health/* /formular/* /anfrage/* /abnahme/* /bestaetigen/* /ui-*/* /fonts/* /*.js /*.css /*.svg /*.png /*.ico /*.webmanifest /stoerung.html /*-status.json
+		not path /api/* /health/* /formular/* /anfrage/* /kunde /kunde/* /abnahme/* /bestaetigen/* /ui-*/* /fonts/* /*.js /*.css /*.svg /*.png /*.ico /*.webmanifest /stoerung.html /*-status.json
 	}
 	rewrite @portalApi /__portal/api
 	rewrite @portalStart /__portal/start
@@ -148,7 +148,7 @@
 		max_size 600MB
 	}
 	# Webformulare für Anfragen: höchstens fünf Dateien, zusammen 25 MB.
-	@anfragen path /formular/* /anfrage/* /api/v1/public/inquiries/*
+	@anfragen path /formular/* /anfrage/* /kunde/* /api/v1/public/inquiries/* /api/v1/public/customer/*
 	request_body @anfragen {
 		max_size 30MB
 	}
@@ -179,6 +179,15 @@
 			}
 			key {client_ip}
 			events {$ESTRICHONE_RATE_CONFIRM:60}
+			window 1m
+		}
+		zone kundenanmeldung {
+			match {
+				method POST
+				path /kunde/anmelden /kunde/vergessen /kunde/passwort /kunde/konto /api/v1/public/customer/*
+			}
+			key {client_ip}
+			events {$ESTRICHONE_RATE_LOGIN:30}
 			window 1m
 		}
 		zone anfragen {
@@ -246,6 +255,12 @@
 		uri path_regexp ^/anfrage/ /api/v1/public/inquiries/status/
 		import kundenweg
 	}
+	# Kundenportal mit Anmeldung. Grenzen gegen das Erraten von Passwörtern setzt die API je Adresse und je Zugang.
+	@kunde path /kunde /kunde/*
+	handle @kunde {
+		uri path_regexp ^/kunde /api/v1/public/customer
+		import kundenweg
+	}
 
 	# Geplante Wartung (docs/installation.md, „Wartungsmodus“): Liegt data/backup-status/wartung.json vor (sudo update.sh --wartung-an),
 	# bekommen API-Aufrufe 503 MAINTENANCE (Apps behalten ihre Outbox) und Seiten die Störungsseite im Wartungsmodus. Erreichbar
@@ -262,7 +277,7 @@
 			root /status
 			try_files /wartung.json
 		}
-		path /formular/* /anfrage/* /abnahme/* /bestaetigen/*
+		path /formular/* /anfrage/* /kunde /kunde/* /abnahme/* /bestaetigen/*
 	}
 	@wartungSeite {
 		file {
@@ -312,7 +327,7 @@
 				root /status
 				try_files /kundenhinweis.html
 			}
-			path /formular/* /anfrage/* /__portal/start /api/v1/public/inquiries/*
+			path /formular/* /anfrage/* /kunde /kunde/* /__portal/start /api/v1/public/inquiries/* /api/v1/public/customer /api/v1/public/customer/*
 		}
 		handle @kunden {
 			import kundenhinweis

@@ -22,6 +22,8 @@ public sealed class DocumentationModule : IModule
         services.AddHostedService(sp => sp.GetRequiredService<StorageOptimizationJob>());
         services.AddScoped<Exports.IStoredFiles, StoredFiles>();
         services.AddScoped<Exports.IPortalFiles, PortalFiles>();
+        services.AddSingleton<AcceptancePortalLinks>();
+        services.AddScoped<CustomerAccess.Exports.ICustomerPortalSource, AcceptancePortalSource>();
         services.AddScoped<Exports.IDocumentContents, DocumentContents>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<Exports.IArchivableDocuments, ArchivableDocuments>();

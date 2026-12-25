@@ -319,8 +319,8 @@ describe('Lexware Office: Reiter der Bauakte statt eigenem Fenster', () => {
     const { readFileSync } = await import('node:fs');
     const view = readFileSync(`${process.cwd()}/webapp/view/bauakte/Object.view.xml`, 'utf8');
     const sections = [...view.matchAll(/<uxap:ObjectPageSection id="([^"]+)"/g)].map((m) => m[1]);
-    expect(sections.slice(-2)).toEqual(['rechnungen', 'subunternehmer']);
-    const tab = view.slice(view.indexOf('<uxap:ObjectPageSection id="rechnungen"'), view.indexOf('<uxap:ObjectPageSection id="subunternehmer"'));
+    expect(sections.slice(-3)).toEqual(['rechnungen', 'kundenportal', 'subunternehmer']);
+    const tab = view.slice(view.indexOf('<uxap:ObjectPageSection id="rechnungen"'), view.indexOf('<uxap:ObjectPageSection id="kundenportal"'));
     expect(tab).toContain('${session>/modules/lexware} === true');
     expect(tab).toContain('${session>/permissions/invoices.read} === true');
     expect(tab).toContain('estrichone.view.bauakte.sections.Invoices');

@@ -15,6 +15,9 @@ internal sealed class BauakteHistory(IAuditLog audit, ICurrentUser currentUser) 
 
     public void Record(Guid bauakteId, string action, IReadOnlyDictionary<string, string?>? details = null) =>
         audit.Record($"bauakte.{action}", currentUser.UserId, EntityType, bauakteId.ToString(), details);
+
+    public void RecordExternal(Guid bauakteId, string action, IReadOnlyDictionary<string, string?>? details = null) =>
+        audit.Record($"bauakte.{action}", null, EntityType, bauakteId.ToString(), details);
 }
 
 /// <param name="Text">Fertiger Satz für die Anzeige – auf allen Plattformen gleich (02: serverseitig berechnet).</param>
@@ -197,6 +200,12 @@ internal static class BauakteHistoryEndpoints
                 ? $"{actor} (Subunternehmer {Detail("subcontractor")}) hat ein Foto im Portal hochgeladen."
                 : $"{actor} (Subunternehmer {Detail("subcontractor")}) hat das Dokument „{Detail("file")}“ im Portal hochgeladen.",
             "bauakte.subcontractor_message" => $"{actor} (Subunternehmer {Detail("subcontractor")}) hat im Portal eine Nachricht geschrieben.",
+            "bauakte.customer_portal_shared" => $"{actor} hat die Bauakte im Kundenportal freigegeben ({PortalContent(Detail("files"), Detail("appointments"))}).",
+            "bauakte.customer_portal_changed" => $"{actor} hat die Freigabe im Kundenportal geändert ({PortalContent(Detail("files"), Detail("appointments"))}).",
+            "bauakte.customer_portal_unshared" => $"{actor} hat die Freigabe im Kundenportal beendet.",
+            "bauakte.customer_portal_message" => Detail("files") is null or "0"
+                ? $"{Detail("customer")} hat im Kundenportal eine Nachricht geschrieben."
+                : $"{Detail("customer")} hat im Kundenportal eine Nachricht mit Dateien geschrieben ({Detail("files")}).",
             "bauakte.members_changed" => $"{actor} hat die zugewiesenen Mitarbeiter geändert.",
             "bauakte.member_joined" => $"{actor} hat sich als Beteiligter eingetragen.",
             "bauakte.member_left" => $"{actor} hat sich als Beteiligter ausgetragen.",
@@ -274,6 +283,9 @@ internal static class BauakteHistoryEndpoints
         "Subcontractor" => "Nachunternehmer",
         _ => "Beteiligter",
     };
+
+    private static string PortalContent(string? files, string? appointments) =>
+        $"{(files == "1" ? "1 Datei" : $"{files ?? "0"} Dateien")}, {(appointments == "1" ? "1 Termin" : $"{appointments ?? "0"} Termine")}";
 
     private static string SharePeriod(string from, string until) => (from.Length > 0, until.Length > 0) switch
     {

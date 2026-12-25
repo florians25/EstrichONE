@@ -211,6 +211,28 @@ veröffentlichen.
   **Bearbeitung** oder unter **System** → **E-Mail** → **Automatische E-Mails** („Stand der Anfrage“). Beim Umwandeln und
   Abschließen können Sie die E-Mail im Einzelfall ausschalten. Notizen und Zuständigkeit lösen keine E-Mail aus.
 
+### Kundenportal mit Anmeldung {#kundenportal-anmeldung}
+
+Auf Wunsch erhalten Kunden einen eigenen Zugang. Unter `/kunde` sehen sie ihre freigegebenen Baustellen mit Stand, Terminen, Unterlagen
+und Fotos, schreiben Ihnen Nachrichten und finden offene Freigaben und ihre Anfragen. Das Modul **Kundenportal mit Anmeldung** ist ab
+Werk aus und lässt sich unter **System** → **Module** einschalten. Nötig ist das Recht **Kundenportal verwalten**.
+
+![Kundenportal, Übersicht](bilder/kundenportal-uebersicht.png "So sieht der Kunde seine Baustellen")
+
+1. **Zugang anlegen:** Öffnen Sie den Kunden, Abschnitt **Kundenportal**, und wählen Sie **Zugang anlegen**. Mit Haken bei **Einladung per
+   E-Mail senden** erhält der Kunde einen Link, ohne Haken geben Sie den angezeigten Link selbst weiter. Er gilt sieben Tage. Das Passwort
+   wählt der Kunde.
+2. **Bauakte freigeben:** Öffnen Sie die Bauakte, Reiter **Kundenportal**, und wählen Sie **Für den Kunden freigeben**. Tragen Sie
+   Hinweise und Termine ein und wählen Sie Dokumente und Fotos aus. Die Einsatzplanung erscheint nicht von selbst.
+3. **Nachrichten beantworten:** Schreibt der Kunde, erhält die zuständige Person der Bauakte eine Benachrichtigung. Dateien des Kunden liegen in
+   der Bauakte, Dokumente im Ordner **Kundenportal**.
+
+![Freigabe in der Bauakte](bilder/kundenportal-bauakte.png "Reiter Kundenportal mit Freigabe und Nachrichten")
+
+Preise, Angebote, Rechnungen, interne Notizen und die Planung sieht der Kunde nie. Eine E-Mail an den Kunden geht nur hinaus, wenn Sie den
+Haken **Kunden jetzt per E-Mail auf Neues hinweisen** setzen. **Freigabe beenden** nimmt dem Kunden die Baustelle sofort, **Zugang
+sperren** beim Kunden meldet ihn ab. Hat ein Kunde sein Passwort vergessen, hilft er sich auf der Anmeldeseite selbst.
+
 > **Hinweis:** Bauakten im Status **Anfrage** sind etwas anderes als Vorgänge unter **Anfragen**: Eine Anfrage ist der
 > erste Kontakt; sobald Sie eine Bauakte daraus erstellen, ist die Anfrage erledigt und die weitere Arbeit läuft in der
 > Bauakte.

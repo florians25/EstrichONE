@@ -17,6 +17,7 @@ public sealed class IdentityModule : IModule
     {
         services.AddOptions<AuthenticationSettings>().Bind(configuration.GetSection(AuthenticationSettings.SectionName));
         services.AddSingleton<PasswordHasher>();
+        services.AddSingleton<IPasswordHashing, PasswordHashing>();
         services.AddScoped<SessionService>();
         services.AddScoped<LoginService>();
         services.AddScoped<TwoFactorService>();

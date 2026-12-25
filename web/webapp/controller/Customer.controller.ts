@@ -2,6 +2,8 @@ import { startVoucher } from "../util/salesStart";
 import BaseController from "./BaseController";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import MessageBox from "sap/m/MessageBox";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { del, get, post, put } from "../util/api";
@@ -23,6 +25,8 @@ import { openCustomerRemoval, reactivateCustomer } from "../util/customerRemoval
 import { customerState } from "../util/customerRemoval";
 import { session } from "../util/session";
 import { openCustomerMail } from "../util/customerMail";
+import { accountState, siteSummary, type CustomerAccount, type CustomerPortalOverview } from "../util/customerPortal";
+import { createCustomerAccount, inviteCustomerAccount } from "../util/customerPortalDialogs";
 import {
 	changeSyncState, creationStateText, deviationValue, euro, lexwareVisible, linkText, pdfAvailable, PDF_DRAFT_HINT, problemText, syncStateText, voucherNumber, voucherPdfPath, voucherStatus,
 	voucherSummary, voucherTitle, voucherTypeText, type CustomerLexware, type CustomerVouchers, type DeviationSource, type LexwareDeviationField, type LexwareVoucherItem,
@@ -36,7 +40,7 @@ interface Person { id: string; name: string; function: string | null; phone: str
 type AkteRow = BauakteListItem & { place: string };
 
 const sections: Record<string, string> = { uebersicht: "secOverview", bauakten: "secBauakten", dokumente: "secDocuments", kontakte: "secContacts", verlauf: "secHistory",
-	lexware: "secLexware" };
+	lexware: "secLexware", kundenportal: "secPortal" };
 const channels: Record<string, string> = { phone: "Telefon", mobile: "Mobil", email: "E-Mail", letter: "Brief" };
 const addressText = (a: ContactAddress | null | undefined) =>
 	a ? [a.name, a.street, [a.postalCode, a.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "–" : "wie Anschrift";
@@ -59,6 +63,7 @@ export default class Customer extends BaseController {
 	private files: FileResponse[] = [];
 
 	onInit(): void {
+		this.v().setModel(new JSONModel({ url: "", accounts: [], sites: [] }), "portal");
 		this.local({ c: null, busy: false, stateText: "", stateHint: "", headline: "", address: "", salutation: "", channel: "", billing: "", delivery: "",
 			primaryPhone: "", primaryEmail: "", routeUrl: null, mainPerson: "", kpis: [],
 			bauakten: [], shownBauakten: [], bauakteFilter: "", bauakteSearch: "", bauakteEmpty: "", counts: { all: 0, active: 0, inquiry: 0, old: 0 },
@@ -92,6 +97,7 @@ export default class Customer extends BaseController {
 		document.title = `${c.name} (EstrichONE)`;
 		this.showContact(c);
 		void this.loadLexware();
+		void this.loadPortal();
 
 		const readAkten = this.has("bauakten.read");
 		const [akten, docs, persons, calls, figures] = await Promise.allSettled([
@@ -134,6 +140,57 @@ export default class Customer extends BaseController {
 		m.setProperty("/history", history);
 		this.showKpis(value(figures, null), latest(history[0]?.at));
 		m.setProperty("/busy", false);
+	}
+
+	/** Zugänge zum Kundenportal und freigegebene Baustellen (Modul Kundenportal mit Anmeldung). */
+	private async loadPortal(): Promise<void> {
+		const id = this.id;
+		const m = this.v().getModel("portal") as JSONModel;
+		m.setData({ url: "", accounts: [], sites: [] });
+		if (!this.has("customerportal.manage") || !session.moduleOn("customerPortal")) return;
+		const portal = await this.run(() => get<CustomerPortalOverview>(`customer-portal/customers/${id}`));
+		if (!portal || this.id !== id) return;
+		m.setData({
+			url: portal.url,
+			accounts: portal.accounts.map((a) => { const s = accountState(a); return { ...a, stateText: s.text, stateState: s.state, detail: s.detail }; }),
+			sites: portal.sites.map((s) => ({ ...s, label: [s.number, s.title].filter(Boolean).join(" "), summary: siteSummary(s.files, s.appointments, s.unread) })),
+		});
+	}
+
+	private account(e: Event): CustomerAccount {
+		return (e.getSource() as Control).getBindingContext("portal")!.getObject() as CustomerAccount;
+	}
+
+	async onAddAccount(): Promise<void> {
+		const c = this.model().getProperty("/c") as ContactResponse;
+		if (await createCustomerAccount(this.id, { name: c.name, email: String(this.model().getProperty("/primaryEmail") ?? "") })) await this.loadPortal();
+	}
+
+	async onInviteAccount(e: Event): Promise<void> {
+		if (await inviteCustomerAccount(this.account(e))) await this.loadPortal();
+	}
+
+	async onToggleAccount(e: Event): Promise<void> {
+		const a = this.account(e);
+		if (await this.run(() => post(`customer-portal/accounts/${a.id}/active`, { active: !a.isActive }))) {
+			this.toast(a.isActive ? "Zugang gesperrt, der Kunde ist abgemeldet" : "Zugang entsperrt");
+		}
+		await this.loadPortal();
+	}
+
+	onDeleteAccount(e: Event): void {
+		const a = this.account(e);
+		MessageBox.confirm(`Zugang von „${a.name}“ löschen? Der Kunde kann sich danach nicht mehr anmelden. Freigaben und Nachrichten bleiben erhalten.`, {
+			title: "Zugang löschen", actions: ["Löschen", MessageBox.Action.CANCEL], emphasizedAction: "Löschen",
+			onClose: (action: unknown) => {
+				if (action === "Löschen") void this.run(() => del(`customer-portal/accounts/${a.id}`)).then(() => this.loadPortal());
+			},
+		});
+	}
+
+	onPortalSite(e: Event): void {
+		const site = (e.getSource() as Control).getBindingContext("portal")!.getObject() as { bauakteId: string };
+		this.nav(`/bauakten/${site.bauakteId}?abschnitt=kundenportal`);
 	}
 
 	private async loadConsent(id: string): Promise<void> {

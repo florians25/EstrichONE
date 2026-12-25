@@ -7,16 +7,15 @@ using EstrichOne.Api.Modules.Documentation.Exports;
 using EstrichOne.Api.Modules.Mail.Exports;
 using EstrichOne.Api.Modules.Notifications.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
+using EstrichOne.Api.Portal;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace EstrichOne.Api.Modules.Calls;
 
-internal sealed record InquiryUpload(string FileName, byte[] Content);
-
 /// <param name="Values">Geprüfte Eingaben je Feldschlüssel (leere fehlen).</param>
-internal sealed record InquirySubmission(Guid Id, IReadOnlyDictionary<string, string> Values, IReadOnlyList<InquiryUpload> Files);
+internal sealed record InquirySubmission(Guid Id, IReadOnlyDictionary<string, string> Values, IReadOnlyList<PortalUpload> Files);
 
 /// <param name="StatusToken">Link zum Kundenportal; null ohne Kundenportal.</param>
 internal sealed record InquiryReceipt(string Number, string? StatusToken, bool MailQueued);
@@ -148,7 +147,7 @@ internal sealed partial class InquiryService(
         return call is null ? null : new InquiryReceipt(call.Number ?? string.Empty, TokenOf(call), false);
     }
 
-    private async Task StoreFilesAsync(Guid inquiryId, Guid ownerId, IReadOnlyList<InquiryUpload> files, CancellationToken cancellationToken)
+    private async Task StoreFilesAsync(Guid inquiryId, Guid ownerId, IReadOnlyList<PortalUpload> files, CancellationToken cancellationToken)
     {
         foreach (var file in files)
         {
@@ -247,7 +246,7 @@ internal sealed partial class InquiryService(
     }
 
     /// <summary>E-Mail an die Adressen des Betriebs und Benachrichtigung an den Zuständigen; ein Fehler verhindert die Anfrage nie.</summary>
-    private async Task NotifyOfficeAsync(CallRecord call, IReadOnlyList<string> addresses, string subject, string intro, string? message, IReadOnlyList<InquiryUpload> files,
+    private async Task NotifyOfficeAsync(CallRecord call, IReadOnlyList<string> addresses, string subject, string intro, string? message, IReadOnlyList<PortalUpload> files,
         string baseUrl, CancellationToken cancellationToken)
     {
         await notifier.NotifyAsync([call.HandledByUserId], new NotificationRequest(NotificationCategory.Work, subject,
@@ -381,7 +380,7 @@ internal sealed partial class InquiryService(
     }
 
     /// <summary>Nachricht des Kunden; liefert einen Satz, wenn sie nicht angenommen wird.</summary>
-    public async Task<string?> CustomerMessageAsync(CallRecord call, string text, IReadOnlyList<InquiryUpload> files, string officeUrl, CancellationToken cancellationToken)
+    public async Task<string?> CustomerMessageAsync(CallRecord call, string text, IReadOnlyList<PortalUpload> files, string officeUrl, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var entries = db.Set<InquiryEntry>().Where(e => e.InquiryId == call.Id && e.Kind == InquiryEntryKind.CustomerMessage);

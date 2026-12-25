@@ -1257,6 +1257,7 @@ li[data-dot] { display: flex; align-items: center; }
 .eoAktePage [role="tab"][id$="--plaene-anchor"] { --eoCount: var(--eoCount-plaene, none); --eoLine: var(--eoLine-plaene, 0); }
 .eoAktePage [role="tab"][id$="--material-anchor"] { --eoCount: var(--eoCount-material, none); --eoLine: var(--eoLine-material, 0); }
 .eoAktePage [role="tab"][id$="--rechnungen-anchor"] { --eoCount: var(--eoCount-rechnungen, none); --eoLine: var(--eoLine-rechnungen, 0); }
+.eoAktePage [role="tab"][id$="--kundenportal-anchor"] { --eoCount: var(--eoCount-kundenportal, none); --eoLine: var(--eoLine-kundenportal, 0); }
 .eoAktePage [role="tab"][id$="--subunternehmer-anchor"] { --eoCount: var(--eoCount-subunternehmer, none); --eoLine: var(--eoLine-subunternehmer, 0); }
 .eoAktePage .sapUxAPObjectPageNavigation .sapMITH, .eoAktePage .sapUxAPObjectPageNavigation .sapMITBHead { height: 1.875rem !important; }
 /* Oben Luft für den Einklapp-Knopf des Kopfes */

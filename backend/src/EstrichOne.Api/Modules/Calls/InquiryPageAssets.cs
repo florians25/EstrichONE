@@ -126,10 +126,31 @@ internal static class InquiryPageAssets
         .nachricht{padding:14px 16px;margin:0 64px 8px 0;background:#f0f5fb;border-left:3px solid #7f93ad}
         .nachricht p{margin:4px 0 0}
         .eigene{margin:0 0 8px 64px;background:#e5effd;border-color:var(--haupt)}
+        .leiste nav{display:flex;align-items:stretch;gap:4px;margin:-8px -16px -8px auto}
+        .leiste nav a,.leiste nav button{display:flex;align-items:center;min-height:48px;padding:8px 16px;background:none;color:#fff;font-size:14px;text-decoration:none}
+        .leiste nav a:hover,.leiste nav button:hover{background:#1f3a66;filter:none}
+        .leiste nav [aria-current]{box-shadow:inset 0 -3px #78a9ff}
+        .leiste nav form{display:flex;margin:0}
+        @media(max-width:640px){.leiste:has(nav){flex-wrap:wrap}.leiste nav{flex:1 0 100%;margin:8px -16px -8px;border-top:1px solid #33496c}}
+        .baustellen{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:16px}
+        .baustelle{display:flex;flex-direction:column;background:#fff;padding:24px;color:inherit;text-decoration:none;border-bottom:3px solid transparent}
+        .baustelle:hover{background:#f7faff;border-color:var(--haupt)}
+        .baustelle:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}
+        .baustelle h3{font-size:18px;font-weight:600;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
+        .baustelle p{margin:0 0 4px}
+        .baustelle .unten{margin-top:auto;padding-top:16px;font-size:14px}
+        .baustelle .stand{align-self:flex-start}
+        .offen{border-left:3px solid var(--haupt)}
+        .zeile{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;width:100%}
+        .bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+        .bilder a{display:block;aspect-ratio:4/3;background:#e2ebf6}
+        .bilder img{display:block;width:100%;height:100%;object-fit:cover}
+        .bilder a:focus-visible{outline:2px solid #0f62fe;outline-offset:2px}
+        .kachel form.schlicht{border:0;margin:0;padding:0}
         .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #d9e2ee}
         @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
         @media(max-width:1023px){.raster{grid-template-columns:minmax(0,1fr);gap:0}.seite{position:static}}
-        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel{padding:20px 16px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
+        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel,.baustelle{padding:20px 16px}.kachel{margin-bottom:8px}.baustellen{gap:8px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
         """;
 
     /// <summary>
@@ -146,7 +167,7 @@ internal static class InquiryPageAssets
         addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
         var meldung=document.getElementById('meldung');
         if(meldung){meldung.focus();meldung.scrollIntoView({block:'center'})}
-        var f=document.querySelector('form');if(!f)return;
+        var f=document.querySelector('main form');if(!f)return;
         var vorschau=f.hasAttribute('data-vorschau'),senden=f.querySelector('button[type=submit]');
         function alle(sel,in_){return Array.prototype.slice.call((in_||f).querySelectorAll(sel))}
         function neu(tag,klasse,text){var e=document.createElement(tag);if(klasse)e.className=klasse;if(text)e.textContent=text;return e}

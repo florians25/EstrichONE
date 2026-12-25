@@ -42,7 +42,7 @@ public static class RoleTemplates
             P.PlanningRead, P.PlanningManage, P.CalendarRead, P.CalendarEdit, P.CalendarAdmin, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
             P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.LexwareOpen,
             P.InvoicesAssign, P.LexwareContacts, P.LexwareArticles, P.QuotationsRead, P.QuotationsPrepare, P.OrderConfirmationsRead, P.OrderConfirmationsEdit,
-            P.SalesInvoicesRead, P.SalesInvoicesEdit, P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage,
+            P.SalesInvoicesRead, P.SalesInvoicesEdit, P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage, P.CustomerPortalManage,
             P.ConfirmationsRequest, P.MailingsManage, P.MeasurementsRead, P.MeasurementsEdit, P.PlansEdit, P.ChatUse, P.ChatAdmin, P.DevicesRead, P.DevicesSelfEnroll, P.NotificationsSend,
         ]),
         new("kolonnenfuehrer", "Kolonnenführer",

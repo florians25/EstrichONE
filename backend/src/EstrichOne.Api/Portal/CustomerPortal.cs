@@ -10,11 +10,14 @@ namespace EstrichOne.Api.Portal;
 /// <summary>
 /// Kundenportal als eigener Container (Befehl <c>portal</c>): Webformular und Kundenportal baut er selbst auf und tauscht die Daten nur über die API aus,
 /// so wie die Apps. Freigabelinks (Abnahme, Dokument bestätigen) reicht er weiter. Er kennt weder Datenbank noch Dateien noch Schlüssel;
-/// Sitzungen und Anmeldedaten gibt er nicht weiter. Alles außer <c>/api/v1/public</c> beantwortet er mit 404.
+/// Sitzungen des Büros gibt er nie weiter, nur das eigene Cookie des Kundenportals und nur an dessen Seiten. Alles außer <c>/api/v1/public</c> beantwortet er mit 404.
 /// Einstellungen: <c>EstrichOne:Portal:ApiUrl</c>, <c>EstrichOne:Portal:StatusPath</c> (Hinweisseite, solange die API nicht läuft).
 /// </summary>
 public static class CustomerPortal
 {
+    /// <summary>Sitzung eines Kunden; gilt nur unter /kunde und hat mit der Anmeldung im Büro nichts zu tun.</summary>
+    public const string SessionCookie = "eo_kunde";
+    private const string CustomerPath = "/api/v1/public/customer";
     private const long MaxBody = 30L * 1024 * 1024;
     private const int ConnectAttempts = 5;
     private static readonly HashSet<string> NotForwarded = new(StringComparer.OrdinalIgnoreCase)
@@ -51,10 +54,11 @@ public static class CustomerPortal
 
     private static async Task ForwardAsync(HttpContext http, HttpClient client, string status)
     {
-        var page = http.Request.Path.StartsWithSegments("/api/v1/public/inquiries");
+        var customer = http.Request.Path.StartsWithSegments(CustomerPath);
+        var page = customer || http.Request.Path.StartsWithSegments("/api/v1/public/inquiries");
         try
         {
-            using var response = await SendAsync(http, client, page);
+            using var response = await SendAsync(http, client, !page ? null : customer ? CustomerPage.MediaType : InquiryPage.MediaType);
             http.Response.StatusCode = (int)response.StatusCode;
             foreach (var (name, values) in response.Headers.Concat(response.Content.Headers))
             {
@@ -64,10 +68,20 @@ public static class CustomerPortal
                 }
             }
 
-            if (response.Content.Headers.ContentType?.MediaType == InquiryPage.MediaType)
+            if (customer && response.Headers.TryGetValues("Set-Cookie", out var cookies))
             {
-                await RenderAsync(http, response);
-                return;
+                http.Response.Headers.SetCookie = cookies.Where(c => c.StartsWith(SessionCookie + "=", StringComparison.Ordinal)).ToArray();
+            }
+
+            switch (response.Content.Headers.ContentType?.MediaType)
+            {
+                case InquiryPage.MediaType:
+                    var inquiry = await ReadAsync<InquiryPage>(http, response);
+                    await RenderAsync(http, inquiry.Framing, inquiry.Render);
+                    return;
+                case CustomerPage.MediaType:
+                    await RenderAsync(http, null, (await ReadAsync<CustomerPage>(http, response)).Render);
+                    return;
             }
 
             await response.Content.CopyToAsync(http.Response.Body, http.RequestAborted);
@@ -84,7 +98,7 @@ public static class CustomerPortal
     }
 
     /// <summary>Kommt keine Verbindung zustande (Neustart der API), einige Male wiederholen; gesendet wurde dann noch nichts.</summary>
-    private static async Task<HttpResponseMessage> SendAsync(HttpContext http, HttpClient client, bool page)
+    private static async Task<HttpResponseMessage> SendAsync(HttpContext http, HttpClient client, string? pageType)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -102,10 +116,15 @@ public static class CustomerPortal
                 }
             }
 
+            if (pageType == CustomerPage.MediaType && http.Request.Cookies[SessionCookie] is { Length: 64 } session && session.All(char.IsAsciiHexDigitLower))
+            {
+                request.Headers.TryAddWithoutValidation("Cookie", $"{SessionCookie}={session}");
+            }
+
             request.Headers.Host = http.Request.Host.Value;
             request.Headers.Accept.Clear();
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(page ? InquiryPage.MediaType : "application/json"));
-            if (!page && http.Request.Headers.Accept.Count > 0)
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(pageType ?? "application/json"));
+            if (pageType is null && http.Request.Headers.Accept.Count > 0)
             {
                 request.Headers.Remove("Accept");
                 request.Headers.TryAddWithoutValidation("Accept", http.Request.Headers.Accept.ToArray());
@@ -122,16 +141,17 @@ public static class CustomerPortal
         }
     }
 
-    private static async Task RenderAsync(HttpContext http, HttpResponseMessage response)
+    private static async Task<T> ReadAsync<T>(HttpContext http, HttpResponseMessage response) =>
+        await response.Content.ReadFromJsonAsync<T>(InquiryPage.Json, http.RequestAborted) ?? throw new HttpRequestException("Leere Antwort der API.");
+
+    private static async Task RenderAsync(HttpContext http, IReadOnlyList<string>? framing, Func<string, string> render)
     {
-        var page = await response.Content.ReadFromJsonAsync<InquiryPage>(InquiryPage.Json, http.RequestAborted)
-            ?? throw new HttpRequestException("Leere Antwort der API.");
         var nonce = InquiryPages.Nonce();
         http.Response.Headers.ContentLength = null;
         http.Response.Headers.Remove("X-Frame-Options");
-        http.Response.Headers.ContentSecurityPolicy = InquiryPages.Policy(nonce, page.Framing);
+        http.Response.Headers.ContentSecurityPolicy = InquiryPages.Policy(nonce, framing);
         http.Response.ContentType = "text/html; charset=utf-8";
-        await http.Response.WriteAsync(page.Render(nonce), http.RequestAborted);
+        await http.Response.WriteAsync(render(nonce), http.RequestAborted);
     }
 
     private static async Task NoticeAsync(HttpContext http, string status)

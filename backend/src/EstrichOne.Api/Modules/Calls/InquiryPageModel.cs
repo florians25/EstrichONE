@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using EstrichOne.Api.Portal;
 
 namespace EstrichOne.Api.Modules.Calls;
 
@@ -34,7 +35,7 @@ internal sealed record InquiryStatusView(string Number, DateTimeOffset ReceivedA
 /// Apps ihre Ansichten; ohne ihn liefert die API dieselbe Seite fertig aus. Genau eine der vier Ansichten ist gesetzt.
 /// </summary>
 /// <param name="Framing">Websites, die einbetten dürfen; null = gar nicht einbettbar.</param>
-internal sealed record InquiryPage(InquiryPageFrame Frame, IReadOnlyList<string>? Framing, InquiryFormView? Form = null, InquiryThanksView? Thanks = null,
+internal sealed record InquiryPage(PortalFrame Frame, IReadOnlyList<string>? Framing, InquiryFormView? Form = null, InquiryThanksView? Thanks = null,
     InquiryNoticeView? Notice = null, InquiryStatusView? Inquiry = null)
 {
     public const string MediaType = "application/vnd.estrichone.kundenseite+json";

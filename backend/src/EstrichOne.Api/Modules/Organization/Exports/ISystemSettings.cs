@@ -731,6 +731,9 @@ public sealed record ModuleSettings
     /// <summary>Subunternehmerportal: Zugänge für Subunternehmer mit Freigabe je Bauakte (Web und Apps). Zunächst aus.</summary>
     public bool Subcontractors { get; init; }
 
+    /// <summary>Kundenportal mit Anmeldung: Zugänge für Kunden mit Freigabe je Bauakte. Zunächst aus.</summary>
+    public bool CustomerPortal { get; init; }
+
     /// <summary>Stundenzettel (setzt Personal voraus). Zunächst aus.</summary>
     public bool Timesheets { get; init; }
 
@@ -792,6 +795,7 @@ public sealed record ModuleSettings
         AppModules.PurchasesUpload => Purchases && PurchasesUpload,
         AppModules.LexwareStatus => LexwareStatus,
         AppModules.Subcontractors => Subcontractors,
+        AppModules.CustomerPortal => CustomerPortal,
         AppModules.Timesheets => Timesheets,
         AppModules.Confirmations => Confirmations,
         AppModules.Measurements => Measurements,
@@ -837,6 +841,7 @@ public sealed record ModuleSettings
         AppModules.PurchasesUpload => this with { PurchasesUpload = on },
         AppModules.LexwareStatus => this with { LexwareStatus = on },
         AppModules.Subcontractors => this with { Subcontractors = on },
+        AppModules.CustomerPortal => this with { CustomerPortal = on },
         AppModules.Timesheets => this with { Timesheets = on },
         AppModules.Confirmations => this with { Confirmations = on },
         AppModules.Measurements => this with { Measurements = on },
