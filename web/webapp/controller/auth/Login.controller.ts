@@ -58,7 +58,7 @@ export default class Login extends BaseController {
 		void session.loadServer();
 		const last = lastLogin();
 		if (last && !this.model().getProperty("/login")) this.model().setProperty("/login", last);
-		setTimeout(() => this.v().byId(this.model().getProperty("/login") ? "loginPassword" : "loginUser")?.focus(), 200);
+		this.focusOnOpen(this.model().getProperty("/login") ? "loginPassword" : "loginUser");
 	}
 
 	onLogoError(event: Event): void {

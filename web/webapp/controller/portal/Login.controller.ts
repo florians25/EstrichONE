@@ -33,7 +33,7 @@ export default class Login extends BaseController {
 		m.setData({ ...m.getData(), mode: this.token ? "reset" : "login", password: "", code: "", needCode: false, newPassword: "", repeat: "",
 			error: "", info: match.query.get("grund") === "abgelaufen" ? "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an." : "", busy: false });
 		void session.loadServer();
-		setTimeout(() => this.v().byId(this.token ? "portalResetNew" : "portalLoginUser")?.focus(), 200);
+		this.focusOnOpen(this.token ? "portalResetNew" : "portalLoginUser");
 	}
 
 	onCompanyLogoError(): void {

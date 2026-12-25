@@ -3,6 +3,7 @@ import type View from "sap/ui/core/mvc/View";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import type Control from "sap/ui/core/Control";
 import MessageBox from "sap/m/MessageBox";
 import { showToast, type ToastOptions } from "../util/toast";
 import { showProblem } from "../util/errorDialog";
@@ -24,6 +25,15 @@ export default class BaseController extends Controller {
 
 	protected v(): View {
 		return this.getView() as View;
+	}
+
+	/** Cursor beim Öffnen einer Seite in das erste Feld setzen. Wer schon in einem anderen Feld schreibt, behält den Cursor. */
+	protected focusOnOpen(id: string): void {
+		setTimeout(() => {
+			const active = document.activeElement;
+			if (active instanceof HTMLInputElement && this.v().getDomRef()?.contains(active)) return;
+			(this.v().byId(id) as Control | undefined)?.focus();
+		}, 200);
 	}
 
 	protected bundle(): ResourceBundle {

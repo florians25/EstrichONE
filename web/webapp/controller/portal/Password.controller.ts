@@ -13,7 +13,7 @@ export default class Password extends PortalBase {
 		this.model().setData({ current: "", next: "", repeat: "", error: "", busy: false });
 		// Vor dem Pflichtwechsel gibt der Server das Profil nicht heraus: dann nur Name des Betriebs aus server-info.
 		if (!session.data.mustChangePassword) await this.loadProfile().catch(() => undefined);
-		setTimeout(() => this.v().byId("portalPwCurrent")?.focus(), 200);
+		this.focusOnOpen("portalPwCurrent");
 	}
 
 	async onSubmit(): Promise<void> {

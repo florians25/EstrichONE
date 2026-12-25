@@ -219,7 +219,12 @@ export default class Cockpit extends Control {
 		const data = this.dataValue();
 		if (!this.scroll || !data) return;
 		const { scrollLeft, scrollTop } = this.scroll;
-		const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
+		const active = document.activeElement as HTMLElement | null;
+		const focused = active?.dataset?.id;
+		// Eingeteilte Person: Eine Person steht an mehreren Tagen, daher zählt die Stelle unter ihren Einträgen.
+		const person = active?.classList.contains("eoCkChip") && this.scroll.contains(active) ? active.dataset.person : undefined;
+		const chips = () => [...this.scroll!.querySelectorAll<HTMLElement>(`.eoCkChip[data-person="${CSS.escape(person ?? "")}"]`)];
+		const before = person ? chips() : [];
 		this.scroll.classList.toggle("eoCkPicking", !!data.picked);
 		this.scroll.classList.toggle("eoCkPickingSite", data.picked?.kind === "bauakte");
 		if (data.mode === "day") this.scroll.replaceChildren(this.dayTabs(data), data.dayStyle === "board" ? this.board(data) : this.timeline(data));
@@ -250,6 +255,8 @@ export default class Cockpit extends Control {
 			this.scroll.scrollTop = scrollTop;
 		}
 		if (focused) this.scroll.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+		// Nur bei unveränderter Anzahl: Nach dem Entplanen darf der Cursor nicht auf einem anderen Tag landen (erneutes Entf).
+		if (person && active && chips().length === before.length) chips()[before.indexOf(active)]?.focus({ preventScroll: true });
 	}
 
 	/** Auswahl ohne Neuzeichnen markieren. */
