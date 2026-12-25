@@ -103,17 +103,24 @@ enum FilePreview {
                 throw .downloadFailed(error)
             }
         }
-        guard let content else { throw .notAvailable }
+        guard let content, let url = temporaryCopy(of: content, id: file.id, name: file.displayName, pathExtension: file.shareExtension) else {
+            throw .notAvailable
+        }
+        return url
+    }
+
+    /// Geschützte Kopie bereits geladener Daten (auch für Dateien außerhalb der Bauakte); `nil`, wenn das Schreiben scheitert.
+    static func temporaryCopy(of content: Data, id: UUID, name: String, pathExtension: String) -> URL? {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "Vorschau", directoryHint: .isDirectory)
-            .appending(path: file.id.uuidString, directoryHint: .isDirectory)
-        let name = String(file.displayName.map { "/:\\".contains($0) ? "_" : $0 }.prefix(80))
-        let url = folder.appending(path: "\(name).\(file.shareExtension)")
+            .appending(path: id.uuidString, directoryHint: .isDirectory)
+        let safe = String(name.map { "/:\\".contains($0) ? "_" : $0 }.prefix(80))
+        let url = folder.appending(path: "\(safe).\(pathExtension)")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try content.write(to: url, options: [.atomic, .completeFileProtection])
         } catch {
-            throw .notAvailable
+            return nil
         }
         return url
     }

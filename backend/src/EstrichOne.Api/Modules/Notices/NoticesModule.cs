@@ -28,6 +28,9 @@ public sealed partial class NoticesModule : IModule
         services.AddSingleton<UpdateMaintenanceReader>();
         services.AddSingleton<UpdateSessionTerminator>();
         services.AddHostedService(provider => provider.GetRequiredService<UpdateSessionTerminator>());
+        services.AddSingleton<CustomerNotice>();
+        services.AddHostedService(provider => provider.GetRequiredService<CustomerNotice>());
+        services.AddSingleton<Exports.IMaintenanceOutlook, MaintenanceOutlook>();
         services.AddTransient<IStartupFilter, MaintenanceStartupFilter>();
     }
 

@@ -37,6 +37,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private lazy var planning = DemoPlanning()
     /// Meldungen im Demomodus (Helpdesk).
     private lazy var helpdesk = DemoHelpdesk(userId: currentUserId)
+    /// Anfragen im Demomodus.
+    private lazy var inquiries = DemoInquiries()
     /// Postfach im Demomodus (Benachrichtigungen).
     private lazy var notifications = DemoNotifications()
     /// Chat im Demomodus.
@@ -178,6 +180,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         }
         // Subunternehmerportal (Screenshots): alle Dateien als Beispiel-PDF.
         if path.hasPrefix("/api/v1/portal/sites/"), path.hasSuffix("/content") { return demo.pdf }
+        // Anhang der Beispielanfrage.
+        if path == "/api/v1/files/0193a1b2-de00-7000-8000-00000000e2f1/content" { return demo.pdf }
         let parts = path.split(separator: "/")
         guard parts.count >= 5, parts[2] == "files", parts.last == "content" else { return nil }
         let id = String(parts[3]).lowercased()
@@ -416,6 +420,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
             return json(200, body)
+        case let path where demo != nil && (path == "/api/v1/calls" || path.hasPrefix("/api/v1/calls/") || path.hasPrefix("/api/v1/inquiries/")):
+            return inquiries.handle(String(path.dropFirst("/api/v1/".count)), body: body, userName: "Max Huber").map { json(200, $0) }
+                ?? problem(404, "NOT_FOUND", "Nicht gefunden")
         case "/api/v1/tickets" where demo != nil:
             return json(200, helpdesk.list(all: true))
         case "/api/v1/helpdesk/options" where demo != nil:

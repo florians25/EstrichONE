@@ -41,6 +41,7 @@ internal sealed partial class InquiryService(
     public static readonly TimeSpan StatusPageLifetime = TimeSpan.FromDays(180);
 
     private const int MaxSubmissionsPerFormAndHour = 120;
+    private const int MaxSubmissionsPerAddressAndDay = 5;
     private const int MaxConfirmationsPerAddressAndDay = 3;
     private const int MaxCustomerMessagesPerDay = 20;
     public const int MaxFilesPerInquiry = 20;
@@ -58,6 +59,22 @@ internal sealed partial class InquiryService(
     {
         var since = clock.GetUtcNow().AddHours(-1);
         return await db.Set<CallRecord>().IgnoreQueryFilters().CountAsync(c => c.FormId == formId && c.CalledAt > since, cancellationToken) >= MaxSubmissionsPerFormAndHour;
+    }
+
+    /// <summary>Gleiche Nachricht derselben Adresse binnen eines Tages (Nummer der vorhandenen Anfrage) oder zu viele Anfragen einer Adresse.</summary>
+    public async Task<(string? Number, bool TooMany)> RepetitionAsync(Guid submissionId, IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        if (Value(values, InquiryFieldKeys.Email) is not { } address)
+        {
+            return (null, false);
+        }
+
+        var since = clock.GetUtcNow().AddDays(-1);
+        var recent = await db.Set<CallRecord>().IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.FormId != null && c.CallerEmail == address && c.CalledAt > since && c.Id != submissionId)
+            .Select(c => new { c.Number, c.Notes, c.DeletedAt }).ToListAsync(cancellationToken);
+        var message = Value(values, InquiryFieldKeys.Message);
+        return (message is null ? null : recent.FirstOrDefault(c => c.DeletedAt is null && c.Notes == message)?.Number, recent.Count >= MaxSubmissionsPerAddressAndDay);
     }
 
     private static string? FullName(IReadOnlyDictionary<string, string> values)

@@ -108,6 +108,25 @@ ohne Verbindung, fragt die App nach; mit **Ohne Prüfung anlegen** legen Sie den
 dann nach der Synchronisation: Gibt es keinen ähnlichen Kontakt,
 legt er den Kunden in Lexware Office an, sonst steht der Kunde im Büro unter den möglichen Dubletten.
 
+## Anfragen ansehen und beantworten
+
+Unter **Mehr** → **Anfragen** stehen die Anfragen aus Webformular, Telefon und E-Mail. Der Eintrag erscheint mit dem Recht
+**Kunden sehen**, sofern **Anrufe und Anfragen** eingeschaltet ist. Anfragen sind nur mit Verbindung zum Server verfügbar.
+
+- **Wartet auf Antwort** steht an Anfragen, zu denen der Kunde zuletzt geschrieben hat. Sie stehen oben.
+- **Offen** und **Alle** schaltet die Liste um. Gesucht wird in Name, Betreff, Ort und Nummer.
+- In der Anfrage sehen Sie Kontakt, Baustelle, Angaben, Dateien und Verlauf. Ein Tipp auf Telefon, E-Mail oder Anschrift
+  ruft an, schreibt eine E-Mail oder öffnet die Route.
+
+Mit dem Recht **Kunden bearbeiten** können Sie außerdem:
+
+- **Antwort an den Kunden** senden. Unter der Auswahl steht, ob der Kunde sie per E-Mail, im Kundenportal oder auf beiden
+  Wegen bekommt.
+- Eine **Interne Notiz** speichern. Der Kunde sieht sie nicht.
+- Den **Status** ändern (iPhone/iPad: Menü oben rechts, Android: **⋮**). Bekommt der Kunde dazu eine E-Mail, fragt die App vorher.
+
+Eine Benachrichtigung zu einer Anfrage öffnet sie direkt. Eine Bauakte aus der Anfrage erstellen Sie im Web.
+
 ## Kunden archivieren oder löschen
 
 Mit dem Recht **Kunden bearbeiten** bzw. **Kunden löschen** steht im Aktionsmenü der Kundenkarte (iPhone/iPad: **…**,

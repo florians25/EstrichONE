@@ -1051,7 +1051,8 @@ der Startseite und als Pushnachricht an die Administratoren.
 ![Wartung planen](bilder/wartung-planen.png "Dialog Wartung planen")
 
 Während der Wartung sehen Benutzer die Seite „Wartungsarbeiten“. Sie prüft alle 30 Sekunden, ob es weitergeht.
-Hinweise des Betreibers (bei gehosteten Instanzen aus der Hosting-Konsole) erscheinen hier zusätzlich zum Lesen.
+Hinweise des Betreibers (bei gehosteten Instanzen aus der Hosting-Konsole) erscheinen hier zusätzlich zum Lesen. Kunden sehen in Webformularen und im Kundenportal eine eigene Seite mit E-Mail und
+Telefon des Betriebs (Kapitel Kunden, „Wartung und Update“).
 
 ### Störungsseite und Wartungsmodus auf dem Server {#stoerungsseite}
 

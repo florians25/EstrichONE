@@ -856,6 +856,12 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun helpdeskBewertung() = main("helpdesk-bewertung", Tab.More, listOf(Route.Helpdesk, Route.Ticket("0193a1b2-de00-7000-8000-00000000c004")))
 
     @Test
+    fun anfragen() = main("anfragen", Tab.More, listOf(Route.Inquiries))
+
+    @Test
+    fun anfrageDetail() = main("anfrage-detail", Tab.More, listOf(Route.Inquiries, Route.Inquiry(de.estrichone.core.DemoInquiries.WAITING)))
+
+    @Test
     fun problemMelden() = main("problem-melden", Tab.More, listOf(Route.Helpdesk, Route.ReportProblem))
 
     /** Demonutzer als Bauarbeiter (Rolle „Baustelle“): ohne Bearbeiten, Status und Kunden, mit Chat. */

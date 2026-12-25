@@ -167,6 +167,30 @@ erscheint als Schaltflächen zum Antippen, längere als Liste.
 Fehlende oder falsche Angaben zeigt das Formular direkt am Feld. Kunden können bis zu fünf Fotos oder PDF-Dateien
 mitschicken (je 10 MB, zusammen 25 MB); große Fotos verkleinert das Formular vor dem Senden.
 
+### Schutz vor Werbung und unerwünschten Dateien {#formular-schutz}
+
+Der Schutz ist immer aktiv, einzurichten ist nichts:
+
+- **Dateien**: Angenommen werden nur PDF-Dateien und Bilder (JPEG, PNG, WebP, HEIC). EstrichONE prüft den Inhalt, nicht nur
+  den Dateinamen. PDF-Dateien mit Programmcode oder eingebetteten Dateien lehnt das Formular ab, soweit das erkennbar ist. Ein
+  Virenscanner auf den Arbeitsplätzen bleibt sinnvoll.
+- **Werbung**: Internetadressen sind nur in Nachrichten und eigenen Textfeldern erlaubt, in einer Nachricht höchstens drei.
+- **Menge**: Je E-Mail-Adresse nimmt EstrichONE höchstens fünf Anfragen am Tag an. Dieselbe Nachricht legt keine zweite
+  Anfrage an. Dazu kommen Grenzen je Formular und je Internetanschluss.
+- **Automatische Einträge** von Programmen erkennt das Formular und verwirft sie.
+
+Wird etwas abgelehnt, steht der Grund im Formular, die übrigen Eingaben bleiben erhalten.
+
+### Wartung und Update {#formular-wartung}
+
+Steht innerhalb einer Stunde eine Wartung oder ein Update bevor, zeigen Formular und Kundenportal einen Hinweis mit
+Uhrzeit. Währenddessen sehen Kunden statt des Formulars die Seite „Wartungsarbeiten“ mit der Bitte, die Anfrage direkt
+per E-Mail zu senden, dazu **E-Mail** und **Telefon** des Betriebs. Das gilt auch für das Formular auf Ihrer Website. Die
+Seite lädt von selbst neu, sobald alles wieder verfügbar ist.
+
+E-Mail und Telefon stammen aus **Verwaltung** → **Systemeinstellungen** → **Firma**. Prüfen Sie dort die Adresse, bevor Sie ein Formular
+veröffentlichen.
+
 ### Bestätigung und Kundenportal {#statusseite}
 
 ![E-Mails zur Anfrage](bilder/anfrage-mails.png "Links die Bestätigung an den Kunden, rechts die E-Mail an den Betrieb")

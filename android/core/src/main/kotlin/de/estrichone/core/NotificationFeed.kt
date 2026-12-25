@@ -132,6 +132,7 @@ object NotificationFeed {
     fun openTitle(route: NotificationRoute): String = when (route) {
         is NotificationRoute.Bauakte -> "Bauakte öffnen"
         is NotificationRoute.Ticket -> "Meldung öffnen"
+        is NotificationRoute.Inquiry -> "Anfrage öffnen"
         is NotificationRoute.Planning -> "Planung öffnen"
         NotificationRoute.Tasks -> "Aufgaben öffnen"
         is NotificationRoute.Chat -> "Chat öffnen"

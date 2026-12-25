@@ -293,6 +293,67 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task Advertising_AndUnwantedFiles_AreRefusedWithReason()
+    {
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        async Task<string> RefusedAsync(string? field = null, string value = "", params (string, byte[])[] files)
+        {
+            var input = Input(ticket);
+            if (field is not null)
+            {
+                input[field] = value;
+            }
+
+            var (status, html) = await PostAsync(form.Key, input, files);
+            status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+            return WebUtility.HtmlDecode(html);
+        }
+
+        (await RefusedAsync("name", "Gewinn unter www.werbung.example")).ShouldContain("Bitte ohne Internetadresse ausfüllen.");
+        (await RefusedAsync("message", "http://a.example http://b.example http://c.example http://d.example")).ShouldContain("höchstens 3 Internetadressen");
+        (await RefusedAsync("message", "[url=http://a.example]Angebot[/url]")).ShouldContain("ohne Formatierungscode");
+        (await RefusedAsync(files: ("Plan.pdf", "%PDF-1.7 1 0 obj <</OpenAction <</S /JavaScript /JS (app.alert(1))>>>>"u8.ToArray()))).ShouldContain("Programmcode");
+        (await RefusedAsync(files: ("Plan.zip", [0x50, 0x4B, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).ShouldContain("nur Fotos");
+        (await InquiriesAsync()).ShouldBeEmpty();
+
+        // Die Endung folgt dem Inhalt, nicht der Angabe des Absenders.
+        var (accepted, _) = await PostAsync(form.Key, Input(ticket), ("C:\\Bilder\\Foto.pdf.exe", Png));
+        accepted.ShouldBe(HttpStatusCode.OK);
+        (await DetailAsync((await InquiriesAsync()).Single().Id)).Files.Single().Name.ShouldBe("Foto.pdf.png");
+    }
+
+    [Fact]
+    public async Task SameMessage_IsStoredOnce_AndSubmissionsPerAddressAreLimited()
+    {
+        var form = await FormAsync();
+        async Task<(HttpStatusCode Status, string Html)> SendAsync(string message)
+        {
+            var input = Input(await TicketAsync(form.Key));
+            input["message"] = message;
+            _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+            return await PostAsync(form.Key, input);
+        }
+
+        await SendAsync("Anfrage 0");
+        var number = (await InquiriesAsync()).Single().Number!;
+        var again = await SendAsync("Anfrage 0");
+        again.Status.ShouldBe(HttpStatusCode.OK);
+        again.Html.ShouldContain(number);
+        again.Html.ShouldNotContain("/anfrage/"); // Link zum Kundenportal nur beim ersten Absenden
+        for (var i = 1; i < 5; i++)
+        {
+            (await SendAsync($"Anfrage {i}")).Status.ShouldBe(HttpStatusCode.OK);
+        }
+
+        (await SendAsync("Anfrage 5")).Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        (await InquiriesAsync()).Count.ShouldBe(5);
+        _factory.Clock.Advance(TimeSpan.FromHours(25));
+        (await SendAsync("Anfrage 5")).Status.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task FirstAndLastName_AreStoredTogether_AndSiteBelongsToContactStep()
     {
         var form = await FormAsync(new

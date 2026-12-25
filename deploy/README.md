@@ -343,7 +343,8 @@ Die Seite unterscheidet:
 **Wartungsmodus (geplant, z. B. Umzug des Servers, Arbeiten an der Datenbank):** Solange die Datei
 `data/backup-status/wartung.json` existiert, liefert Caddy für alle Seiten die Wartungsseite (503) und beantwortet
 API-Aufrufe mit `503 MAINTENANCE`; die Apps zeigen ihren Wartungsbildschirm und behalten alle Eingaben, bis die Wartung
-endet. `/health/…` bleibt für die Überwachung erreichbar. Die Datei wird bei jeder Anfrage geprüft, ein Neustart ist nicht nötig.
+endet. Kunden auf `/formular/…` und `/anfrage/…` bekommen statt der Wartungsseite `data/backup-status/kundenhinweis.html` mit
+den Kontaktdaten des Betriebs (schreibt die API, auch bei nicht erreichbarer API). `/health/…` bleibt für die Überwachung erreichbar. Die Datei wird bei jeder Anfrage geprüft, ein Neustart ist nicht nötig.
 
 ```bash
 sudo /opt/estrichone/update.sh --wartung-an "Umzug auf neue Hardware, bis etwa 14 Uhr"   # Docker-Installer

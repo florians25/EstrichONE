@@ -60,6 +60,8 @@ sealed interface NotificationRoute {
     /** [section]: Bereich in der Bauakte, der gleich geöffnet wird (Aufgaben und Mängel, Dokumente zur Freigabe). */
     data class Bauakte(val id: String, val section: BauakteSection? = null) : NotificationRoute
     data class Ticket(val id: String) : NotificationRoute
+    /** Anfrage eines Kunden (Modul Anrufe und Anfragen). */
+    data class Inquiry(val id: String) : NotificationRoute
     data class Planning(val day: String?) : NotificationRoute
     data object Tasks : NotificationRoute
     data class Chat(val conversationId: String?) : NotificationRoute
@@ -99,6 +101,7 @@ sealed interface NotificationRoute {
             return when (type) {
                 "bauakte" -> id?.let { Bauakte(it) }
                 "ticket" -> id?.let { Ticket(it) }
+                "inquiry" -> id?.let { Inquiry(it) }
                 "assignment", "plan", "planday", "planning" -> Planning(null)
                 "workitem", "task" -> Tasks
                 "chatconversation", "chat", "chatmessage" -> Chat(id)
@@ -130,6 +133,7 @@ sealed interface NotificationRoute {
                         else -> null
                     })
                 }
+                "anfragen", "inquiries" -> id?.let { Inquiry(it) }
                 "helpdesk", "tickets", "ticket", "meldungen" -> id?.let { Ticket(it) }
                 "planung", "planning", "plan", "disposition" -> Planning(day ?: parts.drop(1).lastOrNull()?.takeIf { it.length == 10 })
                 "aufgaben", "tasks", "work-items", "maengel" -> Tasks

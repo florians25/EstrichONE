@@ -5,7 +5,7 @@ import SwiftUI
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, staffing, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets
+        case sync, tasks, dispatch, staffing, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets, inquiries
         var id: String { rawValue }
     }
 
@@ -81,6 +81,13 @@ struct MoreView: View {
                             }
                             .accessibilityIdentifier("teamsCrewChatRow")
                         }
+                    }
+                }
+
+                if Inquiry.isVisible(modules: modules, permissions: granted) {
+                    Section("Büro") {
+                        Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
+                            .accessibilityIdentifier("inquiriesRow")
                     }
                 }
 
@@ -186,6 +193,7 @@ struct MoreView: View {
                 case .security: LockSettingsView()
                 case .device: DeviceAndAppView()
                 case .fuel: FuelReceiptsView()
+                case .inquiries: InquiryListView()
                 case .timesheets: TimesheetListView()
                 }
             }
@@ -275,6 +283,7 @@ struct MoreView: View {
         case let scene? where scene.hasPrefix("besetzung"): route = .staffing
         case "tankbelege", "tankbeleg-neu": route = .fuel
         case "aufgaben": route = .tasks
+        case "anfragen", "anfrage-detail": route = .inquiries
         case let scene? where scene.hasPrefix("stundenzettel"): route = .timesheets
         case "woche": route = .week
         case let scene? where scene.hasPrefix("kalender"): route = .calendar

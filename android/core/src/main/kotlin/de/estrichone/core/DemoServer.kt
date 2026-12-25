@@ -28,6 +28,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val chat = DemoChat()
     private val notifications = DemoInbox()
     private val tickets = DemoTickets()
+    private val inquiries = DemoInquiries()
     private val absences = DemoAbsences()
     private val fuel = DemoFuel()
     private val requests = DemoRequests()
@@ -203,6 +204,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             parts.size == 2 && parts[0] == "notifications" && method == "DELETE" -> { notifications.delete(parts[1]); 204 to null }
             path.startsWith("notifications/devices") -> 204 to null
             path.startsWith("chat/") -> chat.handle(method, path.removePrefix("chat/"), query, body, raw, content)
+            parts.firstOrNull() == "calls" || parts.firstOrNull() == "inquiries" -> inquiries.handle(method, parts, query, body)
             path.startsWith("hr/") -> absences.handle(method, path, query, body)
             path == "material-orders/catalog" -> 200 to requests.catalog()
             path == "material-requests" -> 200 to requests.list(query["bauakteId"])

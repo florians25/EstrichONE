@@ -54,6 +54,22 @@
 	}
 }
 
+# Hinweisseite für Kunden (Webformular, Kundenportal): schreibt die API mit den Kontaktdaten des Betriebs nach /status. Sie enthält
+# weder Eingaben noch Skript und darf deshalb auch im Rahmen fremder Websites erscheinen. Nach dem Absenden kommt ein POST an.
+(kundenhinweis) {
+	root * /status
+	method GET
+	rewrite * /kundenhinweis.html
+	header {
+		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *"
+		Cache-Control no-store
+		X-Content-Type-Options "nosniff"
+		X-Robots-Tag noindex
+		Retry-After 60
+		-Server
+	}
+}
+
 (app) {
 	# Echtzeit von Chat und Kalender (Server-Sent Events) nie komprimieren, sonst puffert die Kompression den Strom.
 	# Das Android-Paket (APK) ist bereits komprimiert und wird fortsetzbar (Range) geladen.
@@ -162,6 +178,13 @@
 		}
 		path /api/*
 	}
+	@wartungKunde {
+		file {
+			root /status
+			try_files /wartung.json
+		}
+		path /formular/* /anfrage/*
+	}
 	@wartungSeite {
 		file {
 			root /status
@@ -170,12 +193,32 @@
 		not path /api/* /health/* /wartung-status.json /update-status.json /migration-status.json
 	}
 	rewrite @wartungApi /__wartung/api
+	rewrite @wartungKunde /__wartung/kunde
 	rewrite @wartungSeite /__wartung/seite
 	handle /__wartung/api {
 		header Content-Type "application/problem+json; charset=utf-8"
 		header Retry-After 120
 		header Cache-Control no-store
 		respond `{"type":"about:blank","title":"Wartungsarbeiten","status":503,"detail":"EstrichONE wird gerade gewartet. Bitte später erneut versuchen.","code":"MAINTENANCE","reason":"planned"}` 503
+	}
+	handle /__wartung/kunde {
+		@hinweis file {
+			root /status
+			try_files /kundenhinweis.html
+		}
+		handle @hinweis {
+			import kundenhinweis
+			file_server {
+				status 503
+			}
+		}
+		handle {
+			method GET
+			import stoerungsseite
+			file_server {
+				status 503
+			}
+		}
 	}
 	handle /__wartung/seite {
 		import stoerungsseite
@@ -202,6 +245,18 @@
 			header Retry-After 30
 			header Cache-Control no-store
 			respond `{"type":"about:blank","title":"Server nicht erreichbar","status":{err.status_code},"detail":"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.","code":"SERVER_UNAVAILABLE"}` {err.status_code}
+		}
+		# Kunden auf Webformular oder Kundenportal: Hinweis mit den Kontaktdaten des Betriebs, sobald die API ihn einmal abgelegt hat.
+		@kunden {
+			file {
+				root /status
+				try_files /kundenhinweis.html
+			}
+			path /formular/* /anfrage/*
+		}
+		handle @kunden {
+			import kundenhinweis
+			file_server
 		}
 		handle {
 			import stoerungsseite

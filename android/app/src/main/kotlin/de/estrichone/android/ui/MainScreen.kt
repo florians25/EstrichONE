@@ -103,6 +103,9 @@ sealed interface Route {
      */
     data class Calendar(val scene: String? = null, val eventId: String? = null, val day: String? = null) : Route
     data object Helpdesk : Route
+    /** Anfragen der Kunden (Modul Anrufe und Anfragen, Recht „Kunden sehen“). */
+    data object Inquiries : Route
+    data class Inquiry(val id: String) : Route
     data object ReportProblem : Route
     /** IT: Meldung im Namen eines Melders aufnehmen (Anruf, E-Mail, vor Ort). */
     data object RecordTicket : Route
@@ -197,6 +200,7 @@ class Nav(initialTab: Tab) {
             }
             is NotificationRoute.Absences -> { tab = Tab.More; stacks[tab] = listOfNotNull(Route.Absences, if (route.approvals) Route.AbsenceApprovals else null) }
             is NotificationRoute.Ticket -> { tab = Tab.More; stacks[tab] = listOf(Route.Helpdesk, Route.Ticket(route.id)) }
+            is NotificationRoute.Inquiry -> { tab = Tab.More; stacks[tab] = listOf(Route.Inquiries, Route.Inquiry(route.id)) }
             is NotificationRoute.Planning -> { tab = Tab.More; stacks[tab] = listOf(Route.Dispatch(route.day)) }
             NotificationRoute.Tasks -> { tab = Tab.More; stacks[tab] = listOf(Route.Tasks) }
             is NotificationRoute.Chat -> openChat(route.conversationId)
@@ -403,6 +407,8 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         is Route.Staffing -> StaffingScreen(route.day, route.scene)
         is Route.Calendar -> CalendarScreen(route.scene, route.eventId, route.day)
         Route.Helpdesk -> HelpdeskScreen()
+        Route.Inquiries -> InquiriesScreen()
+        is Route.Inquiry -> InquiryScreen(route.id)
         Route.ReportProblem -> ReportProblemScreen()
         Route.RecordTicket -> RecordTicketScreen()
         is Route.Article -> ArticleScreen(route.id)

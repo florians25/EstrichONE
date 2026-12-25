@@ -7,7 +7,7 @@ using EstrichOne.Api.Modules.Organization.Exports;
 namespace EstrichOne.Api.Modules.Calls;
 
 /// <summary>Kopf der Kundenseiten.</summary>
-internal sealed record InquiryPageFrame(string Company, bool HasLogo, string Color, bool Embedded, CompanyInfo? Contact);
+internal sealed record InquiryPageFrame(string Company, bool HasLogo, string Color, bool Embedded, CompanyInfo? Contact, DateTimeOffset? MaintenanceAt = null);
 
 /// <summary>
 /// Kundenseiten (Webformular, Danke, Kundenportal) als schlankes HTML vom Server: laden schnell, funktionieren ohne Skript und in jeder Website.
@@ -53,6 +53,7 @@ internal static class InquiryPages
             b.Append("<p class=\"hint\">Vorschau. Eingaben werden nicht gesendet.</p>");
         }
 
+        MaintenanceHint(b, frame);
         if (view.Message is { } message || view.Errors.Count > 0)
         {
             b.Append("<div class=\"alert\" role=\"alert\" tabindex=\"-1\" id=\"meldung\">")
@@ -242,6 +243,28 @@ internal static class InquiryPages
 
     private const string FileList = "<ul class=\"dateien\" aria-live=\"polite\"></ul>";
 
+    /// <summary>Warnung kurz vor Wartung oder Update: Danach nimmt die Seite nichts an.</summary>
+    private static void MaintenanceHint(StringBuilder b, InquiryPageFrame frame)
+    {
+        if (frame.MaintenanceAt is not { } at)
+        {
+            return;
+        }
+
+        b.Append("<div class=\"hint warnung\" role=\"status\"><strong>Wartungsarbeiten ab ").Append(TimeZoneInfo.ConvertTime(at, Berlin).ToString("HH:mm", German))
+            .Append(" Uhr.</strong> Danach ist diese Seite vorübergehend nicht verfügbar. ");
+        if (frame.Contact?.Email is { } email)
+        {
+            b.Append("Sie erreichen uns dann direkt per E-Mail an <a href=\"mailto:").Append(E(email)).Append("?subject=Anfrage\">").Append(E(email)).Append("</a>.");
+        }
+        else
+        {
+            b.Append("Bitte senden Sie Ihre Eingaben vorher ab.");
+        }
+
+        b.Append("</div>");
+    }
+
     private static void ContactLine(StringBuilder b, InquiryPageFrame frame, string lead)
     {
         if (frame.Contact is not { } c || (c.Phone ?? c.Email) is null)
@@ -323,6 +346,7 @@ internal static class InquiryPages
         var b = new StringBuilder("<div class=\"kopf\">");
         b.Append("<p class=\"klein\">Anfrage ").Append(E(call.Number)).Append(" vom ").Append(TimeZoneInfo.ConvertTime(call.CalledAt, Berlin).ToString("dd.MM.yyyy", German)).Append("</p>");
         b.Append("<h1>").Append(headline).Append("</h1>").Append(Paragraphs(text));
+        MaintenanceHint(b, frame);
         b.Append("<ol class=\"schritte\">");
         var names = new[] { "Eingegangen", "In Bearbeitung", call.InquiryStatus == InquiryStatus.Converted ? "Übernommen" : "Abgeschlossen" };
         for (var i = 0; i < names.Length; i++)

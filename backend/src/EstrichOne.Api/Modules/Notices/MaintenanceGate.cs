@@ -30,7 +30,7 @@ public sealed class MaintenanceGate(RequestDelegate next)
     public const string UpdateHeader = "X-EstrichONE-Update";
 
     public async Task InvokeAsync(HttpContext context, NoticeStore store, IBackupMonitoring backup, UpdateMaintenanceReader updates,
-        UpdateSessionTerminator terminator)
+        UpdateSessionTerminator terminator, CustomerNotice customers)
     {
         var path = context.Request.Path;
         if (path.StartsWithSegments("/api/v1") && updates.Current() is { } update)
@@ -47,7 +47,7 @@ public sealed class MaintenanceGate(RequestDelegate next)
                 : HttpMethods.IsPost(context.Request.Method) && LoginPaths.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase));
             if (blocked)
             {
-                await UpdateProblemAsync(context, update);
+                await (CustomerNotice.IsCustomerPage(path) ? customers.WriteAsync(context) : UpdateProblemAsync(context, update));
                 return;
             }
         }
@@ -66,6 +66,12 @@ public sealed class MaintenanceGate(RequestDelegate next)
                 return;
             }
 
+            if (CustomerNotice.IsCustomerPage(path))
+            {
+                await customers.WriteAsync(context);
+                return;
+            }
+
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             context.Response.Headers.RetryAfter = "60";
             await Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Wiederherstellung läuft",
@@ -81,6 +87,13 @@ public sealed class MaintenanceGate(RequestDelegate next)
         if (store.ActiveMaintenance() is not { } window)
         {
             await next(context);
+            return;
+        }
+
+        // Kunden sehen statt JSON eine Seite mit den Kontaktdaten des Betriebs.
+        if (CustomerNotice.IsCustomerPage(path))
+        {
+            await customers.WriteAsync(context);
             return;
         }
 

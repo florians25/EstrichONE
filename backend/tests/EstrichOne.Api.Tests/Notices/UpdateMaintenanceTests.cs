@@ -5,9 +5,12 @@ using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Notices;
 using EstrichOne.Api.Tests.Support;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+
+#pragma warning disable CA1861 // Anfragekörper im Test
 
 namespace EstrichOne.Api.Tests.Notices;
 
@@ -42,6 +45,48 @@ public sealed class UpdateMaintenanceTests(PostgresFixture postgres) : IAsyncLif
     }
 
     private Task<HttpResponseMessage> LoginAsync(string login) => _factory.CreateClient().LoginAsync(login);
+
+    [Fact]
+    public async Task Kunden_SehenVorherEineWarnung_UndImUpdateDieKontaktdatenDesBetriebs()
+    {
+        using var admin = await _factory.CreateClientAsAsync("leitung", StandardRoles.AdministratorId);
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Modules.Organization.Exports.ICompanyProfiles>().CreateAsync("Estrich", Ct);
+            await scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Infrastructure.Persistence.EstrichOneDbContext>().SaveChangesAsync(Ct);
+        }
+
+        (await admin.PutAsJsonAsync("/api/v1/company", new { name = "Estrich & Söhne", phone = "0871 12345", email = "anfragen@firma.example" }, Ct)).EnsureSuccessStatusCode();
+        using var saved = await admin.PutAsJsonAsync($"/api/v1/inquiries/forms/{Guid.CreateVersion7()}", new
+        {
+            name = "Website", title = "Anfrage", notifyEmails = new[] { "anfragen@firma.example" },
+            fields = new object[] { new { key = "name", label = "Name", kind = "text" }, new { key = "email", label = "E-Mail", kind = "email", required = true } },
+        }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        var key = (await saved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("key").GetString();
+        var page = new Uri($"/api/v1/public/inquiries/forms/{key}", UriKind.Relative);
+        using var guest = _factory.CreateClient();
+        (await guest.GetStringAsync(page, Ct)).ShouldNotContain("Wartungsarbeiten");
+
+        Write(UpdatePhases.Announce);
+        var announced = await guest.GetStringAsync(page, Ct);
+        announced.ShouldContain("Wartungsarbeiten ab");
+        announced.ShouldContain("mailto:anfragen@firma.example");
+
+        Write(UpdatePhases.Update);
+        await _factory.Services.GetRequiredService<CustomerNotice>().RefreshAsync(Ct);
+        using var during = await guest.GetAsync(page, Ct);
+        during.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        during.Content.Headers.ContentType!.MediaType.ShouldBe("text/html");
+        during.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("frame-ancestors *");
+        during.Headers.Contains("X-Frame-Options").ShouldBeFalse();
+        var html = await during.Content.ReadAsStringAsync(Ct);
+        html.ShouldContain("Estrich &amp; S");
+        html.ShouldContain("mailto:anfragen@firma.example");
+        html.ShouldContain("tel:087112345");
+        // Dieselbe Seite liegt für Caddy bereit, solange die API selbst nicht läuft.
+        (await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(_file)!, CustomerNotice.FileName), Ct)).ShouldBe(html);
+    }
 
     [Fact]
     public async Task Ankuendigung_ZeigtCountdown_ArbeitGehtWeiter_NeueAnmeldungGesperrt()

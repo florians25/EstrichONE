@@ -300,6 +300,7 @@ final class ScreenshotDirector {
         // Helpdesk der IT: Ticket bzw. Anleitung öffnen sich nach dem Laden der Liste (Anleitung zusätzlich nach den Stammdaten).
         if scene == "meldung-it" || scene == "meldung-aufnehmen" { return 3400 }
         if scene == "meldung-anleitung" { return 4600 }
+        if scene == "anfrage-detail" { return 3800 }
         return sheets.contains { scene.hasPrefix($0) } ? 2800 : 2000
     }
 

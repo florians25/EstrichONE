@@ -72,6 +72,7 @@ internal static class InquiryPageAssets
         .dateiname{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;padding:8px 0}
         #meldung:focus{outline:none}
         .hint,.alert,.ok{padding:14px 16px;margin:16px 0;border-left:3px solid #0043ce;background:#e5effd}
+        .warnung{border-color:#b28600;background:#fcf4d6}
         .alert{border-color:#da1e28;background:#fff1f1}
         .ok{border-color:#198038;background:#defbe6}
         .fuss{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px}

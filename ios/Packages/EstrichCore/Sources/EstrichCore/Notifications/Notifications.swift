@@ -103,6 +103,8 @@ public struct NotificationInbox: Decodable, Equatable, Sendable {
 public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
     case bauakte(UUID)
     case ticket(UUID)
+    /// Anfrage eines Kunden (Modul Anrufe und Anfragen).
+    case inquiry(UUID)
     /// Planung („Wer fährt wohin“) für einen Tag (`JJJJ-MM-TT`), `nil` = heute.
     case planning(day: String?)
     case tasks
@@ -161,6 +163,7 @@ public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
         switch (objectType?.lowercased(), objectId) {
         case let ("bauakte"?, id?): self = .bauakte(id)
         case let ("ticket"?, id?): self = .ticket(id)
+        case let ("inquiry"?, id?): self = .inquiry(id)
         case ("assignment"?, _), ("plan"?, _), ("planday"?, _), ("planning"?, _): self = .planning(day: nil)
         case ("workitem"?, _), ("task"?, _): self = .tasks
         case ("absencerequest"?, _), ("absence"?, _): self = .absences(request: nil, approvals: false)
@@ -190,6 +193,7 @@ public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
         case "bauakte", "bauakten": return id.map { .bauakte($0) }
         // Subunternehmerportal: /portal/baustellen/{id} öffnet die Baustelle im Portal (gleiche ID wie die Bauakte).
         case "portal": return parts.count > 2 && parts[1] == "baustellen" ? UUID(uuidString: parts[2]).map { .bauakte($0) } : nil
+        case "anfragen", "inquiries": return id.map { .inquiry($0) }
         case "helpdesk", "tickets", "ticket", "meldungen": return id.map { .ticket($0) }
         case "planung", "planning", "plan", "disposition": return .planning(day: day ?? parts.dropFirst().last.flatMap { $0.count == 10 ? $0 : nil })
         case "aufgaben", "tasks", "work-items", "maengel": return .tasks

@@ -168,6 +168,15 @@ fun MoreScreen() {
                     RowItem("Benachrichtigungen", icon = Icons.Outlined.Inbox, showChevron = true, onClick = { nav.push(Route.Inbox) }, trailing = { CountBadge(unread) })
                 }
             }
+            if (de.estrichone.core.Inquiry.visible(modules, permissions)) {
+                item { GroupLabel("Büro") }
+                item {
+                    SectionCard {
+                        RowItem("Anfragen", icon = Icons.Outlined.MarkEmailRead, subtitle = "Kundenanfragen ansehen und beantworten", showChevron = true,
+                            onClick = { nav.push(Route.Inquiries) })
+                    }
+                }
+            }
             // Planung: Planer (Recht zur Planung) öffnen hier die Disposition, alle anderen „Wer fährt wohin“; dazu Meine Woche.
             val calendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
             if (modules.isOn(AppModules.PLANNING) || calendar) {

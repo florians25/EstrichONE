@@ -568,6 +568,7 @@ struct NotificationDetailView: View {
         switch route {
         case .bauakte: "Bauakte öffnen"
         case .ticket: "Meldung öffnen"
+        case .inquiry: "Anfrage öffnen"
         case .planning: "Planung öffnen"
         case .tasks: "Aufgaben öffnen"
         case .workItem(_, bauakteId: .some(_)): "Aufgabe öffnen"
@@ -591,6 +592,7 @@ struct NotificationTargetView: View {
         switch route {
         case let .bauakte(id): BauakteDetailView(bauakteId: id)
         case let .ticket(id): TicketDetailView(ticketId: id)
+        case let .inquiry(id): InquiryDetailView(inquiryId: id)
         case let .planning(day): DispatchView(initialDay: Self.date(day))
         case .tasks: MyTasksView()
         case let .workItem(_, bauakteId?): BauakteDetailView(bauakteId: bauakteId, initialArea: .work)

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using EstrichOne.Api.Infrastructure.Http;
 using EstrichOne.Api.Modules.Documentation.Exports;
+using EstrichOne.Api.Modules.Notices.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
@@ -10,7 +11,8 @@ namespace EstrichOne.Api.Modules.Calls;
 
 /// <summary>
 /// Seiten für Kunden ohne Anmeldung: Webformular (/formular/{key}) und Kundenportal (/anfrage/{token}); der Reverse Proxy leitet beide Adressen
-/// hierher. Schutz: Grenze je Adresse, unsichtbares Feld, signierte Kennung mit Mindestzeit, Grenze je Formular, Dateien nur nach Inhalt geprüft.
+/// hierher. Schutz: Grenze je Adresse, unsichtbares Feld, signierte Kennung mit Mindestzeit, Grenze je Formular,
+/// Prüfung auf Werbung, Dateien nur als PDF oder Bild und nach Inhalt geprüft.
 /// </summary>
 internal static class PublicInquiryEndpoints
 {
@@ -70,7 +72,8 @@ internal static class PublicInquiryEndpoints
         var companies = http.RequestServices.GetRequiredService<ICompanyProfiles>();
         return new InquiryPageFrame(await companies.GetDisplayNameAsync(cancellationToken),
             await http.RequestServices.GetRequiredService<IPdfBranding>().HasLogoAsync(cancellationToken), color ?? InquiryForm.DefaultColor, http.Request.Query["einbetten"] == "1",
-            await companies.GetProfileAsync(cancellationToken));
+            await companies.GetProfileAsync(cancellationToken),
+            http.RequestServices.GetRequiredService<IMaintenanceOutlook>().StartsWithin(TimeSpan.FromHours(1)));
     }
 
     private static IResult Html(HttpContext http, Func<string, string> render, IReadOnlyList<string>? framing, int status = StatusCodes.Status200OK)
@@ -150,6 +153,7 @@ internal static class PublicInquiryEndpoints
             if (value is not null)
             {
                 values[field.Key] = value;
+                error ??= InquirySpam.Check(field, value);
             }
 
             if (error is not null)
@@ -197,6 +201,15 @@ internal static class PublicInquiryEndpoints
         if (await service.IsFloodedAsync(form.Id, cancellationToken))
         {
             return Again("Gerade gehen sehr viele Anfragen ein. Bitte versuchen Sie es später erneut oder rufen Sie uns an.", id, StatusCodes.Status429TooManyRequests);
+        }
+
+        switch (await service.RepetitionAsync(id, values, cancellationToken))
+        {
+            case { Number: { } number }:
+                // Dieselbe Anfrage liegt schon vor: bestätigen, aber weder doppelt anlegen noch den Link zum Kundenportal zeigen.
+                return Html(http, nonce => InquiryPages.Thanks(form, new InquiryReceipt(number, null, false), null, frame, nonce), form.Sites);
+            case { TooMany: true }:
+                return Again("Von Ihnen liegen heute bereits mehrere Anfragen vor. Bitte rufen Sie uns an, wenn Sie etwas ergänzen möchten.", id, StatusCodes.Status429TooManyRequests);
         }
 
         var baseUrl = service.BaseUrl(http.Request);
@@ -291,20 +304,29 @@ internal static class PublicInquiryEndpoints
             using var memory = new MemoryStream((int)file.Length);
             await file.CopyToAsync(memory, cancellationToken);
             var content = memory.ToArray();
-            if (ContentSniffer.Detect(content) is not ("image/jpeg" or "image/png" or "image/webp" or "image/heic" or "application/pdf"))
+            var extension = InquirySpam.Extension(content);
+            if (extension is null)
             {
                 return (form, [], "Bitte nur Fotos (JPEG, PNG, WebP, HEIC) oder PDF-Dateien auswählen.");
             }
 
-            files.Add(new InquiryUpload(SafeName(file.FileName), content));
+            if (extension == ".pdf" && InquirySpam.HasActiveContent(content))
+            {
+                return (form, [], "Diese PDF-Datei enthält Programmcode oder eingebettete Dateien und wird aus Sicherheitsgründen nicht angenommen. Bitte als einfache PDF oder als Foto senden.");
+            }
+
+            files.Add(new InquiryUpload(SafeName(file.FileName, extension), content));
         }
 
         return (form, files, null);
     }
 
-    private static string SafeName(string name)
+    /// <summary>Dateiname ohne Pfad; die Endung richtet sich nach dem geprüften Inhalt, nie nach der Angabe des Absenders.</summary>
+    internal static string SafeName(string name, string extension)
     {
         var last = InquiryService.Clean(name.Replace('\\', '/').Split('/')[^1], false);
-        return last.Length == 0 ? "Datei" : last.Length > 150 ? last[^150..] : last;
+        var stem = Path.GetExtension(last) is { Length: > 1 and <= 6 } ending ? last[..^ending.Length] : last;
+        stem = string.Concat(stem.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c, StringComparison.Ordinal))).Trim(' ', '.');
+        return (stem.Length == 0 ? "Datei" : stem.Length > 140 ? stem[..140] : stem) + extension;
     }
 }
