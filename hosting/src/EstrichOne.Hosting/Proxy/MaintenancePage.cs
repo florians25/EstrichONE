@@ -13,22 +13,22 @@ public static class MaintenancePage
         <meta http-equiv="refresh" content="20">
         <title>EstrichONE vorübergehend nicht erreichbar</title>
         <style>
-          :root { color-scheme: light dark; --bg: #f5f6f7; --card: #ffffff; --text: #1d2d3e; --muted: #556b82; --accent: #0b2d5b; }
-          @media (prefers-color-scheme: dark) { :root { --bg: #12171c; --card: #1d232a; --text: #eaecee; --muted: #a9b4be; --accent: #8ec5ff; } }
+          :root { color-scheme: light dark; --bg: #e9f0f9; --card: #fff; --text: #12233d; --muted: #4a5b73; --line: #d9e2ee; }
+          @media (prefers-color-scheme: dark) { :root { --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; } }
           * { box-sizing: border-box; }
-          body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
-                 font-family: "72", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; padding: 24px; }
-          main { max-width: 520px; width: 100%; background: var(--card); border-radius: 16px; padding: 40px 36px;
-                 box-shadow: 0 10px 40px rgba(0,0,0,.08); text-align: center; }
-          img { width: 72px; height: 72px; }
-          h1 { font-size: 1.5rem; margin: 20px 0 8px; color: var(--accent); }
-          p { line-height: 1.55; color: var(--muted); margin: 8px 0; }
-          small { display: block; margin-top: 24px; color: var(--muted); }
+          body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.5 "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+          .bar { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px max(16px, calc((100% - 640px) / 2)); background: #0c1f3d; color: #fff; font-size: .875rem; font-weight: 600; }
+          img { width: 32px; height: 32px; }
+          main { max-width: 640px; margin: 64px auto 16px; background: var(--card); border-top: 3px solid #0f62fe; padding: 32px; }
+          h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 12px; font-weight: 400; }
+          p { margin: 0 0 12px; }
+          small { display: block; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); font-size: .875rem; color: var(--muted); }
+          @media (max-width: 671px) { main { margin: 8px 0 0; padding: 24px 16px; } h1 { font-size: 1.625rem; } }
         </style>
         </head>
         <body>
+        <div class="bar">{{(logoDataUri is null ? string.Empty : $"<img src=\"{logoDataUri}\" alt=\"\">")}}EstrichONE</div>
         <main>
-          {{(logoDataUri is null ? string.Empty : $"<img src=\"{logoDataUri}\" alt=\"EstrichONE\">")}}
           <h1>Vorübergehend nicht erreichbar</h1>
           <p>Diese EstrichONE-Instanz ist im Moment nicht verfügbar, wegen eines Updates, wegen Wartungsarbeiten oder auf Veranlassung des Betreibers.</p>
           <p>Ihre Daten sind sicher gespeichert. Bitte versuchen Sie es später erneut oder wenden Sie sich an Ihren Ansprechpartner.</p>

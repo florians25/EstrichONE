@@ -21,75 +21,69 @@
   Keine technischen Einzelheiten und kein Firmenname (die Seite kennt ihn nicht).
 -->
 <style>
+/* Gestaltung wie Kundenportal und Freigabeseiten (Carbon Design System, Blautöne aus css/carbon.css). */
 :root {
-  --bg: #f7f7f7; --card: #ffffff; --text: #32363a; --muted: #6a6d70; --line: #e5e5e5; --brand: #0a6ed1; --brand-text: #ffffff;
-  --brand-soft: #eaf3fc; --warn: #e9730c; --warn-soft: #fef7f1; --bad: #bb0000; --bad-soft: #ffebeb; --mark: #061536; --mark-dot: #0062cc;
-  --shadow: 0 0 0.125rem rgba(0,0,0,.1), 0 0.5rem 1.5rem rgba(0,0,0,.08);
+  --bg: #e9f0f9; --card: #ffffff; --text: #12233d; --muted: #4a5b73; --line: #d9e2ee; --brand: #0f62fe; --link: #0f62fe; --soft: #d0e2ff;
+  --warn: #b28600; --warn-soft: #fcf4d6; --bad: #da1e28; --bad-soft: #fff1f1;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1c2228; --card: #29313a; --text: #fafafa; --muted: #c6c8ca; --line: #3a4552; --brand: #91c8f6; --brand-text: #1c2228;
-    --brand-soft: #23303d; --warn: #ffab40; --warn-soft: #3a3024; --bad: #ff8888; --bad-soft: #3d2626; --mark: #ffffff; --mark-dot: #91c8f6;
-    --shadow: 0 0 0.125rem rgba(0,0,0,.4), 0 0.5rem 1.5rem rgba(0,0,0,.35);
+    --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; --brand: #0f62fe; --link: #78a9ff; --soft: #1d3a6b;
+    --warn: #f1c21b; --warn-soft: #3a3118; --bad: #ff8389; --bad-soft: #3a1a22;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #1c2228; --card: #29313a; --text: #fafafa; --muted: #c6c8ca; --line: #3a4552; --brand: #91c8f6; --brand-text: #1c2228;
-  --brand-soft: #23303d; --warn: #ffab40; --warn-soft: #3a3024; --bad: #ff8888; --bad-soft: #3d2626; --mark: #ffffff; --mark-dot: #91c8f6;
-  --shadow: 0 0 0.125rem rgba(0,0,0,.4), 0 0.5rem 1.5rem rgba(0,0,0,.35);
+    --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; --brand: #0f62fe; --link: #78a9ff; --soft: #1d3a6b;
+    --warn: #f1c21b; --warn-soft: #3a3118; --bad: #ff8389; --bad-soft: #3a1a22;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  background: var(--bg); color: var(--text);
-  font: 400 1rem/1.5 "72", "72full", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
-  -webkit-font-smoothing: antialiased;
+  background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+  font: 400 1rem/1.5 "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 }
-main { width: 100%; max-width: 34rem; }
-.brand { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-bottom: 1.25rem; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
-.brand svg { width: 2.25rem; height: 2.25rem; }
-.brand span b { color: var(--mark-dot); font-weight: 700; }
-.card { background: var(--card); border-radius: .75rem; box-shadow: var(--shadow); padding: 2rem 1.75rem 1.5rem; text-align: center; }
-.icon { width: 4rem; height: 4rem; margin: 0 auto 1rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
-.icon svg { width: 2rem; height: 2rem; }
+.bar { display: flex; align-items: center; min-height: 3rem; padding: max(.5rem, env(safe-area-inset-top)) max(1rem, calc((100% - 40rem) / 2)) .5rem; background: #0c1f3d; color: #fff; font-size: .875rem; }
+.bar b { font-weight: 600; padding-right: .75rem; }
+.bar span { padding-left: .75rem; border-left: 1px solid #5b7397; }
+main { width: 100%; max-width: 40rem; margin: 0 auto; padding: clamp(1rem, 8vh, 5rem) 0 1rem; }
+.card { background: var(--card); border-top: 3px solid var(--brand); padding: 2rem; }
+.card[data-mode="maintenance"] { border-top-color: var(--warn); }
+.icon { width: 3rem; height: 3rem; margin: 0 0 1.25rem; display: grid; place-items: center; background: var(--soft); color: var(--link); }
+.icon svg { width: 1.5rem; height: 1.5rem; }
 .icon[data-tone="warn"] { background: var(--warn-soft); color: var(--warn); }
 .icon[data-tone="bad"] { background: var(--bad-soft); color: var(--bad); }
-h1 { font-size: 1.375rem; line-height: 1.3; margin: 0 0 .5rem; font-weight: 700; }
+h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 .75rem; font-weight: 400; }
 p { margin: 0 0 .75rem; }
 .text { color: var(--text); }
-.hint { color: var(--muted); font-size: .9375rem; }
-.phase { display: inline-block; margin: 0 0 .75rem; padding: .125rem .625rem; border-radius: 1rem; background: var(--brand-soft); color: var(--brand); font-size: .875rem; font-weight: 600; }
+.hint { color: var(--muted); font-size: .875rem; }
+.phase { display: inline-block; margin: 0 0 .75rem; padding: .125rem .625rem; border-radius: 1rem; background: var(--soft); font-size: .875rem; }
 .phase:empty { display: none; }
-.steps { list-style: none; padding: 0; margin: 1rem 0 0; text-align: left; border-top: 1px solid var(--line); }
-.steps li { padding: .625rem 0 .625rem 1.75rem; border-bottom: 1px solid var(--line); position: relative; font-size: .9375rem; }
-.steps li::before { content: ""; position: absolute; left: .25rem; top: 1rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--brand); }
-.status { margin: 1.25rem 0 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.steps { list-style: none; padding: 0; margin: 1rem 0 0; border-top: 1px solid var(--line); }
+.steps li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.status { margin: 1.5rem 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
 button {
-  font: inherit; font-weight: 600; font-size: .9375rem; color: var(--brand-text); background: var(--brand); border: 0; border-radius: .5rem;
-  padding: .625rem 1.25rem; min-height: 2.75rem; min-width: 12rem; cursor: pointer;
+  font: inherit; color: #fff; background: var(--brand); border: 0; border-radius: 0; padding: 0 4rem 0 1rem; min-height: 3rem; text-align: left; cursor: pointer;
 }
-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+button:hover { background: #0050e6; }
+button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 button[disabled] { opacity: .65; cursor: default; }
-.small { color: var(--muted); font-size: .8125rem; }
+.small { color: var(--muted); font-size: .875rem; }
 .spinner { display: inline-block; width: .75rem; height: .75rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: .375rem; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
-footer { margin-top: 1rem; text-align: center; }
-@media (max-width: 30rem) {
-  .card { padding: 1.5rem 1.125rem 1.25rem; border-radius: .625rem; }
-  h1 { font-size: 1.25rem; }
+footer { padding: 1rem 0; }
+@media (max-width: 42rem) {
+  main { padding: .5rem 0 0; }
+  .card { padding: 1.5rem 1rem; }
+  h1 { font-size: 1.625rem; }
   button { width: 100%; }
+  footer { padding: 1rem; }
 }
 </style>
 </head>
 <body>
+<div class="bar"><b>EstrichONE</b><span>Status</span></div>
 <main>
-  <div class="brand" aria-hidden="true">
-    <svg viewBox="0 0 100 100"><path d="M34.76 25.68Q37 24 39.8 24L75.5 24Q79 24 79 27.5L79 32.5Q79 36 75.5 36L51.5 36Q50 36 50 37.5L50 62.5Q50 64 51.5 64L75.5 64Q79 64 79 67.5L79 72.5Q79 76 75.5 76L40.5 76Q37 76 37 72.5L37 40.5Q37 39 35.8 39.9L29.88 44.34Q28.2 45.6 26.94 43.92L22.26 37.68Q21 36 22.68 34.74Z" fill="var(--mark)"/><path d="M62 44H73A6 6 0 0 1 79 50A6 6 0 0 1 73 56H62A6 6 0 0 1 56 50A6 6 0 0 1 62 44Z" fill="var(--mark-dot)"/></svg>
-    <span>Estrich<b>ONE</b></span>
-  </div>
   <section class="card" id="card" data-mode="outage" aria-live="polite">
     <div class="icon" id="icon" data-tone="info" aria-hidden="true"></div>
     <div class="phase" id="phase"></div>

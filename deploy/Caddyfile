@@ -7,6 +7,8 @@
 #   proxy  – hinter einem vorhandenen Reverse Proxy (z. B. Nginx Proxy Manager): nur HTTP auf
 #            ESTRICHONE_HTTP_PORT, ohne Weiterleitung und ohne Zertifikat; HTTPS macht der Proxy.
 #            X-Forwarded-For/-Proto werden nur von Adressen aus ESTRICHONE_TRUSTED_PROXIES übernommen.
+#   portal – eigener Container „portal“ (compose.yml) nur für Aufrufe von Kunden: Webformular, Kundenportal, Freigabelinks. Ohne
+#            Ports nach außen, ohne Zugang zu Datenbank, Dateien und Schlüsseln; alles andere beantwortet er mit 404.
 
 #
 # Härtung für den öffentlichen Betrieb (docs/sicherheit.md, Abschnitt Betrieb):
@@ -68,6 +70,23 @@
 		Retry-After 60
 		-Server
 	}
+}
+
+# Weg der Kundenseiten: Container „portal“, ist er nicht da, direkt zur API. Wiederholt wird nur bei fehlgeschlagenem Verbindungsaufbau.
+(kundenweg) {
+	reverse_proxy portal:8080 api:8080 {
+		lb_policy first
+		lb_try_duration 5s
+		lb_try_interval 100ms
+		fail_duration 10s
+	}
+}
+
+(serverfehler) {
+	header Content-Type "application/problem+json; charset=utf-8"
+	header Retry-After 30
+	header Cache-Control no-store
+	respond `{"type":"about:blank","title":"Server nicht erreichbar","status":{err.status_code},"detail":"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.","code":"SERVER_UNAVAILABLE"}` {err.status_code}
 }
 
 (app) {
@@ -153,6 +172,11 @@
 		}
 	}
 
+	# Freigabelinks (Abnahme, Dokument bestätigen) und Webformulare: über den Container „portal“.
+	handle /api/v1/public/* {
+		import kundenweg
+	}
+
 	handle /api/* {
 		reverse_proxy api:8080
 	}
@@ -161,11 +185,11 @@
 	# Formular einbetten dürfen) setzt die API; die Regeln der Weboberfläche gelten hier nicht.
 	handle /formular/* {
 		uri path_regexp ^/formular/ /api/v1/public/inquiries/forms/
-		reverse_proxy api:8080
+		import kundenweg
 	}
 	handle /anfrage/* {
 		uri path_regexp ^/anfrage/ /api/v1/public/inquiries/status/
-		reverse_proxy api:8080
+		import kundenweg
 	}
 
 	# Geplante Wartung (docs/installation.md, „Wartungsmodus“): Liegt data/backup-status/wartung.json vor (sudo update.sh --wartung-an),
@@ -183,7 +207,7 @@
 			root /status
 			try_files /wartung.json
 		}
-		path /formular/* /anfrage/*
+		path /formular/* /anfrage/* /abnahme/* /bestaetigen/*
 	}
 	@wartungSeite {
 		file {
@@ -241,10 +265,7 @@
 		header -Server
 		@api path /api/* /health/*
 		handle @api {
-			header Content-Type "application/problem+json; charset=utf-8"
-			header Retry-After 30
-			header Cache-Control no-store
-			respond `{"type":"about:blank","title":"Server nicht erreichbar","status":{err.status_code},"detail":"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.","code":"SERVER_UNAVAILABLE"}` {err.status_code}
+			import serverfehler
 		}
 		# Kunden auf Webformular oder Kundenportal: Hinweis mit den Kontaktdaten des Betriebs, sobald die API ihn einmal abgelegt hat.
 		@kunden {
@@ -339,6 +360,41 @@
 (proxy) {
 	http://:{$ESTRICHONE_HTTP_PORT:80} {
 		import app
+	}
+}
+
+# Container „portal“: nur die öffentlichen Aufrufe der Kunden. Grenzen je Adresse und Größe hat Caddy davor schon geprüft; die
+# Client-Adresse reicht er unverändert weiter, damit Sperren und Protokolle der API stimmen.
+(portal) {
+	http://:{$ESTRICHONE_HTTP_PORT:80} {
+		handle /health/portal {
+			respond "ok" 200
+		}
+		handle /api/v1/public/* {
+			reverse_proxy api:8080 {
+				header_up X-Forwarded-For {header.X-Forwarded-For}
+			}
+		}
+		handle {
+			respond 404
+		}
+		# API nicht erreichbar: Seiten mit den Kontaktdaten des Betriebs, Aufrufe der Freigabeseiten mit Problem-JSON.
+		handle_errors 502 503 504 {
+			@seite {
+				file {
+					root /status
+					try_files /kundenhinweis.html
+				}
+				path /api/v1/public/inquiries/*
+			}
+			handle @seite {
+				import kundenhinweis
+				file_server
+			}
+			handle {
+				import serverfehler
+			}
+		}
 	}
 }
 

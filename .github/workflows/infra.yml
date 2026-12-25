@@ -301,13 +301,13 @@ jobs:
       - name: Gehärteter Stack nach dem Update (Rechte, Grenzen, nur Caddy mit Ports)
         run: |
           cd /opt/estrichone
-          for svc in postgres api backup caddy; do
+          for svc in postgres api backup caddy portal; do
             id="$(sudo docker compose -p estrichone ps -q "$svc")"
             sudo docker inspect "$id" --format "$svc ro={{.HostConfig.ReadonlyRootfs}} capdrop={{.HostConfig.CapDrop}} pids={{.HostConfig.PidsLimit}} mem={{.HostConfig.Memory}} sec={{.HostConfig.SecurityOpt}}" | tee -a hardening.log
           done
           ! grep -q "ro=false" hardening.log
-          grep -c "no-new-privileges:true" hardening.log | grep -qx 4
-          for svc in postgres api backup; do
+          grep -c "no-new-privileges:true" hardening.log | grep -qx 5
+          for svc in postgres api backup portal; do
             test -z "$(sudo docker port "$(sudo docker compose -p estrichone ps -q "$svc")")" || { echo "$svc veröffentlicht Ports"; exit 1; }
           done
           # Rate-Limit der Anmelde-/Kopplungspfade (Caddy, 30/min je Adresse) liefert Problem-JSON mit Retry-After.

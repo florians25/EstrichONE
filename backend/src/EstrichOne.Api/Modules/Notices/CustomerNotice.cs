@@ -114,18 +114,20 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
             <title>Wartungsarbeiten</title>
             <style>
             *{box-sizing:border-box}
-            body{margin:0;padding:24px 20px;background:#fff;color:#12233d;font:16px/1.5 "IBM Plex Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
-            main{max-width:640px;margin:0 auto;padding:24px;background:#e5effd;border-left:3px solid #0f62fe}
-            h1{margin:4px 0 12px;font-size:26px;line-height:1.25;font-weight:400}
-            p{margin:0 0 12px}a{color:#0043ce}.klein{color:#4a5b73;font-size:14px}
-            .knopf{display:inline-block;margin:4px 0 16px;padding:14px 48px 14px 16px;background:#0f62fe;color:#fff;text-decoration:none}
+            body{margin:0;background:#e9f0f9;color:#12233d;font:16px/1.5 "IBM Plex Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+            .leiste{min-height:48px;padding:14px max(16px,calc((100% - 640px) / 2));background:#0c1f3d;color:#fff;font-size:14px;line-height:20px;font-weight:600}
+            main{max-width:640px;margin:48px auto;padding:32px;background:#fff;border-top:3px solid #0f62fe}
+            h1{margin:0 0 12px;font-size:32px;line-height:1.25;font-weight:400}
+            p{margin:0 0 12px}a{color:#0f62fe;overflow-wrap:anywhere}.klein{margin:24px 0 0;padding-top:16px;border-top:1px solid #d9e2ee;color:#4a5b73;font-size:14px}
+            .knopf{display:inline-block;margin:12px 0 24px;padding:12px 64px 12px 16px;background:#0f62fe;color:#fff;text-decoration:none}
+            @media(max-width:671px){main{margin:8px 0 0;padding:24px 16px}h1{font-size:26px}.knopf{display:block}}
             </style>
             </head>
             <body>
+            {{(company?.Name is { Length: > 0 } name ? $"<div class=\"leiste\">{E(name)}</div>" : string.Empty)}}
             <main>
-            <p class="klein">{{E(company?.Name)}}</p>
             <h1>Wartungsarbeiten</h1>
-            <p>Formular und Kundenportal sind gerade nicht verfügbar. {{way}}</p>
+            <p>Diese Seite ist gerade nicht verfügbar. {{way}}</p>
             {{contact}}
             <p class="klein">Haben Sie eben etwas abgeschickt? Dann ist es noch nicht bei uns angekommen. Diese Seite lädt automatisch neu, sobald alles wieder verfügbar ist.</p>
             </main>

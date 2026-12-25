@@ -111,44 +111,37 @@
 			</tnt:mainContents>
 		</tnt:ToolPage>
 	</App>
-	<FlexBox id="maintenanceOverlay" visible="{= ${notices>/page} &amp;&amp; !${notices>/upd/page} }" direction="Column" alignItems="Center" justifyContent="Center" class="eoMaintenance"
-		renderType="Bare">
-		<Image src="{view>/loginLogo}" alt="EstrichONE" height="3rem" class="sapUiMediumMarginBottom"/>
-		<IllustratedMessage illustrationType="sapIllus-SimpleConnection" title="Wartungsarbeiten" description="{notices>/pageText}"
-			enableDefaultTitleAndDescription="false">
-			<additionalContent>
-				<VBox alignItems="Center">
-					<Text text="{notices>/pageEnd}" class="sapUiSmallMarginBottom" visible="{= !!${notices>/pageEnd} }"/>
-					<HBox>
-						<Button text="Erneut prüfen" icon="sap-icon://refresh" press=".onMaintenanceRecheck" busy="{notices>/checking}" class="sapUiTinyMarginEnd"/>
-						<Button text="Als Administrator anmelden" icon="sap-icon://key-user-settings" type="Transparent" press=".onMaintenanceAdmin"
-							visible="{notices>/canBypass}"/>
-					</HBox>
-					<Text text="Die Seite prüft automatisch alle 30 Sekunden und arbeitet danach weiter." class="eoMuted sapUiSmallMarginTop"/>
-				</VBox>
-			</additionalContent>
-		</IllustratedMessage>
-	</FlexBox>
+	<!-- Wartung, Update und Störung: gleiche Gestaltung wie stoerung.html und die Seiten für Kunden (css/carbon.css, eoMaintenance). -->
+	<VBox id="maintenanceOverlay" visible="{= ${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoMaintWarn" renderType="Bare">
+		<HBox renderType="Bare" class="eoMaintBar"><Text text="EstrichONE"/><Text text="Status"/></HBox>
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Title text="Wartungsarbeiten" level="H1" wrapping="true"/>
+			<Text text="{notices>/pageText}"/>
+			<Text text="{notices>/pageEnd}" visible="{= !!${notices>/pageEnd} }" class="eoMaintFact"/>
+			<FlexBox renderType="Bare" class="eoMaintActions">
+				<Button text="Erneut prüfen" type="Emphasized" press=".onMaintenanceRecheck" busy="{notices>/checking}"/>
+				<Button text="Als Administrator anmelden" press=".onMaintenanceAdmin" visible="{notices>/canBypass}"/>
+			</FlexBox>
+			<Text text="Die Seite prüft automatisch alle 30 Sekunden und arbeitet danach weiter." class="eoMaintHint"/>
+		</VBox>
+	</VBox>
 	<!-- Update-Ablauf: Wartungsbildschirm mit Phase, Zielversion, Countdown und Fortschritt (fragment/UpdateScreen) -->
-	<FlexBox id="updateOverlay" visible="{notices>/upd/page}" direction="Column" alignItems="Center" justifyContent="Center"
-		class="eoMaintenance" renderType="Bare">
-		<Image src="{view>/loginLogo}" alt="EstrichONE" height="3rem" class="sapUiMediumMarginBottom"/>
+	<VBox id="updateOverlay" visible="{notices>/upd/page}" class="eoMaintenance" renderType="Bare">
+		<HBox renderType="Bare" class="eoMaintBar"><Text text="EstrichONE"/><Text text="Status"/></HBox>
 		<core:Fragment fragmentName="estrichone.fragment.UpdateScreen" type="XML"/>
-	</FlexBox>
-	<FlexBox id="outageOverlay" visible="{= ${notices>/outage} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" direction="Column" alignItems="Center" justifyContent="Center"
-		class="eoMaintenance eoOutage" renderType="Bare">
-		<Image src="{view>/loginLogo}" alt="EstrichONE" height="3rem" class="sapUiMediumMarginBottom"/>
-		<IllustratedMessage illustrationType="sapIllus-UnableToLoad" title="{notices>/outageTitle}" description="{notices>/outageText}"
-			enableDefaultTitleAndDescription="false">
-			<additionalContent>
-				<VBox alignItems="Center">
-					<Text text="{notices>/outageSince}" class="sapUiSmallMarginBottom"/>
-					<Button text="Jetzt erneut versuchen" icon="sap-icon://refresh" type="Emphasized" press=".onOutageRetry" busy="{notices>/checking}"/>
-					<Text text="{notices>/outageNext}" class="eoMuted sapUiSmallMarginTop"/>
-				</VBox>
-			</additionalContent>
-		</IllustratedMessage>
-	</FlexBox>
+	</VBox>
+	<VBox id="outageOverlay" visible="{= ${notices>/outage} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoOutage" renderType="Bare">
+		<HBox renderType="Bare" class="eoMaintBar"><Text text="EstrichONE"/><Text text="Status"/></HBox>
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Title text="{notices>/outageTitle}" level="H1" wrapping="true"/>
+			<Text text="{notices>/outageText}"/>
+			<Text text="{notices>/outageSince}" class="eoMaintFact"/>
+			<FlexBox renderType="Bare" class="eoMaintActions">
+				<Button text="Jetzt erneut versuchen" type="Emphasized" press=".onOutageRetry" busy="{notices>/checking}"/>
+			</FlexBox>
+			<Text text="{notices>/outageNext}" class="eoMaintHint"/>
+		</VBox>
+	</VBox>
 	<core:InvisibleText id="profileLabel" text="{i18n>shell.profileMenu} {session>/user/displayName}"/>
 	<core:InvisibleText id="globalSearchLabel" text="{i18n>shell.searchLabel}"/>
 	<core:InvisibleText id="newBauakteShortcut" text="{i18n>shell.newBauakteShortcut}"/>

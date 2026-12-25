@@ -6,14 +6,14 @@
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("/fonts/plex-sans-400.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("/fonts/plex-sans-600.woff2") format("woff2"); }
 
-body.eoCarbon {
+body.eoCarbon, body .eoMaintenance {
 	--cb-page: #e9f0f9; --cb-layer: #fff; --cb-field: #f0f5fb; --cb-hover: #e2ebf6; --cb-selected: #e5effd; --cb-line: #d9e2ee; --cb-strong: #7f93ad;
 	--cb-text: #12233d; --cb-muted: #4a5b73; --cb-blue: #0f62fe; --cb-blue-hover: #0050e6; --cb-link: #0f62fe; --cb-bar: #0c1f3d;
 	--cb-error: #da1e28; --cb-error-bg: #fff1f1; --cb-ok: #198038; --cb-ok-bg: #defbe6; --cb-warn: #b28600; --cb-warn-bg: #fcf4d6;
 	--cb-inverse: #12233d; --cb-inverse-text: #fff;
 	color: var(--cb-text);
 }
-body.eoCarbon.eoCarbonDark {
+body.eoCarbon.eoCarbonDark, body.eoCarbonDark .eoMaintenance {
 	--cb-page: #0d1726; --cb-layer: #16243a; --cb-field: #22334d; --cb-hover: #2b3f5e; --cb-selected: #1d3a6b; --cb-line: #33486a; --cb-strong: #8ba0bb;
 	--cb-text: #eef3fa; --cb-muted: #b9c6d8; --cb-link: #78a9ff; --cb-error: #ff8389; --cb-error-bg: #3a1a22; --cb-ok: #42be65; --cb-ok-bg: #14342a;
 	--cb-warn: #f1c21b; --cb-warn-bg: #3a3118; --cb-inverse: #eef3fa; --cb-inverse-text: #12233d;
@@ -319,3 +319,32 @@ body.eoCarbon .eoPortalMsgInput { align-items: stretch; }
 body.eoCarbon .eoPortalMsgInput > .sapMBtn { height: auto; }
 body.eoCarbon .eoPortalMsgInput > .sapMBtn > .sapMBtnInner { height: 100%; }
 body.eoCarbon .eoPortalMsgInput .sapMInputBase { margin: 0; }
+
+/* Wartung, Update und Störung im Programm: Leiste oben, eine Kachel, gleiche Gestaltung wie stoerung.html */
+.eoMaintenance { background: var(--cb-page); padding: 0; }
+.eoMaintenance *:not(.sapUiIcon) { font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important; }
+.eoMaintBar { display: flex; align-items: center; min-height: 3rem; box-sizing: border-box; padding: 0 max(1rem, calc((100% - 40rem) / 2)); background: var(--cb-bar); }
+.eoMaintBar .sapMText { color: #fff; font-size: 0.875rem; }
+.eoMaintBar .sapMText:first-child { font-weight: 600; padding-right: 0.75rem; }
+.eoMaintBar .sapMText:last-child { padding-left: 0.75rem; border-left: 1px solid #5b7397; }
+.eoMaintTile { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; box-sizing: border-box; max-width: 40rem; margin: clamp(1rem, 8vh, 5rem) auto 1rem; padding: 2rem; background: var(--cb-layer); border-top: 3px solid var(--cb-blue); }
+.eoMaintWarn .eoMaintTile { border-top-color: var(--cb-warn); }
+.eoMaintTile :is(.sapMText, .sapMTitle) { color: var(--cb-text); text-shadow: none; }
+.eoMaintTile .sapMText { font-size: 1rem; line-height: 1.5; }
+.eoMaintTile h1.sapMTitle { font-size: 2rem; line-height: 1.25; font-weight: 400; }
+.eoMaintTile h2.sapMTitle { font-size: 2rem; line-height: 1.25; font-weight: 400; font-variant-numeric: tabular-nums; }
+.eoMaintTile :is(.eoMaintHint.sapMText, .sapMLabel) { color: var(--cb-muted); font-size: 0.875rem; }
+.eoMaintTile .eoMaintFact { align-self: stretch; padding: 0.75rem 0; border-top: 1px solid var(--cb-line); border-bottom: 1px solid var(--cb-line); }
+.eoMaintFacts { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.5rem 2rem; align-self: stretch; padding-top: 0.75rem; border-top: 1px solid var(--cb-line); }
+.eoMaintActions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.eoMaintActions .sapMBtn, .eoMaintActions .sapMBtnInner { height: 3rem; }
+.eoMaintActions .sapMBtnInner { display: inline-flex; align-items: center; min-width: 12rem; box-sizing: border-box; padding: 0 1rem !important; border-radius: 0; font-size: 1rem; background: var(--cb-layer); border: 1px solid var(--cb-link); color: var(--cb-link); box-shadow: none; text-shadow: none; }
+.eoMaintActions .sapMBtnInner.sapMBtnEmphasized { background: var(--cb-blue); border-color: var(--cb-blue); color: #fff; }
+.eoMaintActions .sapMBtnInner .sapMBtnContent { color: inherit; font-weight: 400; }
+.eoMaintTile :is(.sapMPI, .sapMPIBar, .sapMPIBarRemaining) { border-radius: 0; }
+@media (max-width: 42rem) {
+	.eoMaintTile { margin: 0.5rem 0 0; max-width: none; padding: 1.5rem 1rem; }
+	.eoMaintTile h1.sapMTitle { font-size: 1.625rem; }
+	.eoMaintActions { align-self: stretch; flex-direction: column; }
+	.eoMaintActions .sapMBtnInner { width: 100%; }
+}

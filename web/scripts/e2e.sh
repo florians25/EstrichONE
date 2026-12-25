@@ -102,7 +102,8 @@ export E2E_OFFLOAD_CODE E2E_OFFLOAD_ADDRESS="127.0.0.1:18445"
 cd "$ROOT/web"
 if [[ -n "${WEB_IMAGE:-}" ]]; then
   # Gleiches Caddyfile wie im Betrieb, nur mit lokaler API-Adresse.
-  sed "s/api:8080/localhost:$API_PORT/g" "$ROOT/deploy/Caddyfile" >"$WORK/Caddyfile"
+  # Ohne den Container „portal“: Kundenseiten gehen hier direkt zur API.
+  sed "s/portal:8080 api:8080/api:8080/; s/api:8080/localhost:$API_PORT/g" "$ROOT/deploy/Caddyfile" >"$WORK/Caddyfile"
   docker rm -f estrichone-web-e2e estrichone-proxy-e2e >/dev/null 2>&1 || true
   if [[ "${E2E_PROXY:-}" == "npm" ]]; then
     # Wie der Docker-Installer mit -e ESTRICHONE_MODE=proxy -e ESTRICHONE_HTTP_PORT=… (compose.proxy.yml: private Netze vertraut).

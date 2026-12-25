@@ -1,20 +1,20 @@
-<!-- Update-Ablauf: Wartungsbildschirm (util/updateView.ts) – nur Standard-Controls (Horizon), gleich in der App
-     (App.view, Modell „notices“). Ohne laufende App zeigt die eigenständige Störungsseite stoerung.html den Stand. -->
+<!-- Update-Ablauf: Wartungsbildschirm (util/updateView.ts), gleich in der App (App.view, Modell „notices“).
+     Ohne laufende App zeigt die eigenständige Störungsseite stoerung.html den Stand. -->
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
-	<IllustratedMessage id="updateMessage" illustrationType="{= ${notices>/upd/failed} ? 'sapIllus-UnableToUpload' : 'sapIllus-UploadToCloud' }"
-		title="{notices>/upd/title}" description="{notices>/upd/text}" enableDefaultTitleAndDescription="false">
-		<additionalContent>
-			<VBox alignItems="Center" width="100%">
-				<ObjectStatus id="updatePhase" text="{notices>/upd/phaseText}" icon="sap-icon://upload-to-cloud" inverted="true"
-					state="{= ${notices>/upd/failed} ? 'Error' : 'Information' }" class="sapUiTinyMarginBottom"/>
-				<Text id="updateVersion" text="Zielversion {notices>/upd/version}" visible="{= !!${notices>/upd/version} }"/>
-				<Label id="updateCountdownLabel" text="{notices>/upd/countdownLabel}" class="sapUiSmallMarginTop"/>
-				<Title id="updateCountdown" text="{notices>/upd/countdown}" level="H2" titleStyle="H1" visible="{= !!${notices>/upd/countdown} }"/>
-				<ProgressIndicator id="updateProgress" percentValue="{notices>/upd/percent}" displayValue="{notices>/upd/phaseText}" showValue="false"
-					state="{= ${notices>/upd/failed} ? 'Error' : 'None' }" width="20rem" class="sapUiSmallMarginTop"/>
-				<Text text="{= ${notices>/updateOffline} ? 'Der Server wird gerade getauscht. Die Seite wartet automatisch.' : 'Die Seite prüft alle 5 Sekunden und lädt nach der Freigabe automatisch neu.' }"
-					textAlign="Center" maxLines="3" width="22rem" class="sapUiSmallMarginTop"/>
+	<VBox renderType="Bare" class="eoMaintTile">
+		<ObjectStatus id="updatePhase" text="{notices>/upd/phaseText}" inverted="true" state="{= ${notices>/upd/failed} ? 'Error' : 'Information' }"/>
+		<Title id="updateMessage" text="{notices>/upd/title}" level="H1" wrapping="true"/>
+		<Text text="{notices>/upd/text}"/>
+		<HBox renderType="Bare" class="eoMaintFacts">
+			<VBox renderType="Bare" visible="{= !!${notices>/upd/version} }"><Text id="updateVersion" text="Zielversion {notices>/upd/version}"/></VBox>
+			<VBox renderType="Bare" visible="{= !!${notices>/upd/countdown} }">
+				<Label id="updateCountdownLabel" text="{notices>/upd/countdownLabel}"/>
+				<Title id="updateCountdown" text="{notices>/upd/countdown}" level="H2"/>
 			</VBox>
-		</additionalContent>
-	</IllustratedMessage>
+		</HBox>
+		<ProgressIndicator id="updateProgress" percentValue="{notices>/upd/percent}" displayValue="{notices>/upd/phaseText}" showValue="false"
+			state="{= ${notices>/upd/failed} ? 'Error' : 'None' }" width="100%"/>
+		<Text text="{= ${notices>/updateOffline} ? 'Der Server wird gerade getauscht. Die Seite wartet automatisch.' : 'Die Seite prüft alle 5 Sekunden und lädt nach der Freigabe automatisch neu.' }"
+			class="eoMaintHint"/>
+	</VBox>
 </core:FragmentDefinition>

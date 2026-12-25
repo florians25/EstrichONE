@@ -14,6 +14,11 @@ services:
   archive:
     image: ${ESTRICHONE_REGISTRY:-ghcr.io/florians25}/estrichone-archive:${ESTRICHONE_VERSION:?ESTRICHONE_VERSION fehlt}
     build: !reset null
+  portal:
+    image: ${ESTRICHONE_REGISTRY:-ghcr.io/florians25}/estrichone-web:${ESTRICHONE_VERSION:?ESTRICHONE_VERSION fehlt}
+    build: !reset null
+    volumes: !override
+      - ${ESTRICHONE_DATA_DIR:-./data}/backup-status:/status:ro
   caddy:
     image: ${ESTRICHONE_REGISTRY:-ghcr.io/florians25}/estrichone-web:${ESTRICHONE_VERSION:?ESTRICHONE_VERSION fehlt}
     build: !reset null
