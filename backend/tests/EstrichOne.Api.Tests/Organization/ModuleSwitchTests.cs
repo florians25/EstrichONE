@@ -33,7 +33,7 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
         // Lexware Office braucht einen API-Schlüssel und ist deshalb mit seinen Zusatzmodulen zunächst aus.
         string[] lexware = [AppModules.Lexware, AppModules.LexwareArticles, AppModules.Quotations, AppModules.LexwareStatus, AppModules.Sales,
             AppModules.SalesOrderConfirmations, AppModules.SalesInvoices, AppModules.SalesCreditNotes, AppModules.SalesFinalize, AppModules.SalesPayments, AppModules.Purchases,
-            AppModules.PurchasesUpload, AppModules.Subcontractors, AppModules.Timesheets, AppModules.Confirmations]; // Subunternehmerportal, Stundenzettel und Bestätigungen per E-Mail ebenfalls ab Werk aus
+            AppModules.PurchasesUpload, AppModules.Subcontractors, AppModules.Timesheets, AppModules.Confirmations, AppModules.CustomerPortal]; // Subunternehmer- und Kundenportal, Stundenzettel und Bestätigungen per E-Mail ebenfalls ab Werk aus
         modules.Modules.Where(m => !m.Core && !lexware.Contains(m.Key)).ShouldAllBe(m => m.Enabled);
         modules.Modules.Where(m => lexware.Contains(m.Key)).ShouldAllBe(m => !m.Enabled);
         modules.Modules.Single(m => m.Key == AppModules.Quotations).Requires.ShouldBe([AppModules.Sales]);
