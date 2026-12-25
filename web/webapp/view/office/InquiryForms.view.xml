@@ -13,7 +13,7 @@
 					<Column width="6rem"><Text text="Aktiv"/></Column><Column><Text text="Formular"/></Column>
 					<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Anfragen"/></Column>
 					<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Zuständig"/></Column>
-					<Column width="21rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Verwenden"/></Column>
+					<Column width="21rem" minScreenWidth="80rem" demandPopin="true"><Text text="Verwenden"/></Column>
 				</columns>
 				<items><ColumnListItem type="{= ${view>/canEdit} ? 'Navigation' : 'Inactive' }" press=".onOpen">
 					<Switch state="{view>active}" change=".onToggle" enabled="{view>/canEdit}" customTextOn=" " customTextOff=" " tooltip="{= ${view>name} + (${view>active} ? ' ausschalten' : ' einschalten') }"/>

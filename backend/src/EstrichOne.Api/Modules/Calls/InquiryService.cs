@@ -410,7 +410,7 @@ internal sealed partial class InquiryService(
 
     private static string OneLine(string text) => new(text.Where(c => !char.IsControl(c)).ToArray());
 
-    private static string ContentType(byte[] content) => Documentation.ContentSniffer.Detect(content) ?? "application/octet-stream";
+    private static string ContentType(byte[] content) => Documentation.Exports.ContentSniffer.Detect(content) ?? "application/octet-stream";
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "E-Mail zur Anfrage an den Betrieb nicht eingereiht: {Reason}")]
     private static partial void LogOfficeMailFailed(ILogger logger, string reason);
