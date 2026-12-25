@@ -61,13 +61,13 @@
 								<Panel headerText="{= 'Neu seit Ihrem letzten Besuch (' + ${view>/news}.length + ')' }" backgroundDesign="Solid"
 									visible="{= ${view>/news}.length > 0 }" class="eoPortalCardPanel sapUiSmallMarginBottom">
 									<List items="{view>/news}" showSeparators="Inner" backgroundDesign="Transparent">
-										<StandardListItem title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
+										<StandardListItem wrapping="true" title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
 											info="Neu" infoState="Information"/>
 									</List>
 								</Panel>
 								<Panel headerText="Nächste Termine" backgroundDesign="Solid" visible="{= ${view>/upcoming}.length > 0 }" class="eoPortalCardPanel sapUiSmallMarginBottom">
 									<List items="{view>/upcoming}" showSeparators="Inner" backgroundDesign="Transparent">
-										<StandardListItem title="{view>title}" description="{view>when}" icon="sap-icon://appointment-2"/>
+										<StandardListItem wrapping="true" title="{view>title}" description="{view>when}" icon="sap-icon://appointment-2"/>
 									</List>
 								</Panel>
 								<Panel headerText="Lage" backgroundDesign="Solid" class="eoPortalCardPanel">
@@ -101,7 +101,7 @@
 								</OverflowToolbar>
 								<List id="portalDocList" items="{path: 'view>/docs', sorter: {path: 'group', group: true}}" showSeparators="Inner"
 									visible="{= ${view>/docs}.length > 0 }" class="eoPortalDocList">
-									<StandardListItem title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
+									<StandardListItem wrapping="true" title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
 										info="{= ${view>isNew} ? 'Neu' : ${view>own} ? 'Hochgeladen' : '' }" infoState="{= ${view>isNew} ? 'Information' : 'None' }"
 										highlight="{= ${view>isNew} ? 'Information' : 'None' }"/>
 								</List>
@@ -141,7 +141,7 @@
 								</OverflowToolbar>
 								<List items="{path: 'view>/agenda', sorter: {path: 'dayKey', group: true}, groupHeaderFactory: '.agendaHeader'}" showSeparators="Inner"
 									visible="{= ${view>/agenda}.length > 0 }">
-									<StandardListItem title="{view>title}" description="{view>timeText}" icon="sap-icon://appointment-2"
+									<StandardListItem wrapping="true" title="{view>title}" description="{view>timeText}" icon="sap-icon://appointment-2"
 										info="{= ${view>past} ? 'Vergangen' : '' }" highlight="{= ${view>past} ? 'None' : 'Information' }"/>
 								</List>
 								<IllustratedMessage visible="{= ${view>/agenda}.length === 0 }" illustrationType="sapIllus-NoActivities" illustrationSize="Spot"

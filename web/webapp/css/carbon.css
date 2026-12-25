@@ -1,0 +1,243 @@
+/*
+ * Seiten für Kunden und Subunternehmer (Freigabe, Bestätigung, Subunternehmerportal) nach den Regeln des offenen Carbon Design System:
+ * IBM Plex Sans, eckige Flächen, gefüllte Felder, Reiter mit Linie. Gleiche Blautöne wie Webformular und Kundenportal der Anfragen
+ * (backend InquiryPageAssets). Gilt nur mit body.eoCarbon (App.controller), damit auch Dialoge erfasst sind; das Programm bleibt unberührt.
+ */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("/fonts/plex-sans-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("/fonts/plex-sans-600.woff2") format("woff2"); }
+
+body.eoCarbon {
+	--cb-page: #e9f0f9; --cb-layer: #fff; --cb-field: #f0f5fb; --cb-hover: #e2ebf6; --cb-selected: #e5effd; --cb-line: #d9e2ee; --cb-strong: #7f93ad;
+	--cb-text: #12233d; --cb-muted: #4a5b73; --cb-blue: #0f62fe; --cb-blue-hover: #0050e6; --cb-link: #0f62fe; --cb-bar: #0c1f3d;
+	--cb-error: #da1e28; --cb-error-bg: #fff1f1; --cb-ok: #198038; --cb-ok-bg: #defbe6; --cb-warn: #b28600; --cb-warn-bg: #fcf4d6;
+	--cb-inverse: #12233d; --cb-inverse-text: #fff;
+	color: var(--cb-text);
+}
+body.eoCarbon.eoCarbonDark {
+	--cb-page: #0d1726; --cb-layer: #16243a; --cb-field: #22334d; --cb-hover: #2b3f5e; --cb-selected: #1d3a6b; --cb-line: #33486a; --cb-strong: #8ba0bb;
+	--cb-text: #eef3fa; --cb-muted: #b9c6d8; --cb-link: #78a9ff; --cb-error: #ff8389; --cb-error-bg: #3a1a22; --cb-ok: #42be65; --cb-ok-bg: #14342a;
+	--cb-warn: #f1c21b; --cb-warn-bg: #3a3118; --cb-inverse: #eef3fa; --cb-inverse-text: #12233d;
+}
+/* Schrift überall, nur Symbole behalten ihre Symbolschrift. */
+body.eoCarbon *:not(.sapUiIcon) { font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important; }
+body.eoCarbon :is(.sapMText, .sapMTitle, .sapMSLITitle, .sapMSLITitleOnly, .sapMCbLabel) { color: var(--cb-text); text-shadow: none; }
+body.eoCarbon :is(.sapMLabel, .sapMSLIDescription, .eoMuted, .eoHelpText, .eoPortalHelloText) { color: var(--cb-muted); font-weight: 400; }
+body.eoCarbon .sapMLabel { font-size: 0.875rem; }
+body.eoCarbon :is(.sapMText, .sapMSLITitle, .sapMSLITitleOnly) { font-size: 1rem; line-height: 1.5; }
+body.eoCarbon :is(.eoMuted, .eoHelpText, .sapMSLIDescription).sapMText, body.eoCarbon .sapMSLIDescription { font-size: 0.875rem; line-height: 1.4; }
+body.eoCarbon .sapMTitle { font-weight: 400; }
+body.eoCarbon .sapMTitle.sapMTitleStyleH1, body.eoCarbon h1.sapMTitle, body.eoCarbon .eoPortalHelloTitle.sapMTitle { font-size: 2rem; line-height: 1.25; }
+body.eoCarbon :is(.sapMTitleStyleH2, .sapMTitleStyleH3, .sapMTitleStyleH4).sapMTitle { font-size: 1.25rem; line-height: 1.4; }
+body.eoCarbon .sapMLnk { color: var(--cb-link); text-decoration: underline; text-shadow: none; }
+
+/* Seitengrund und Kopfleiste */
+body.eoCarbon :is(.eoPortal .sapMPageEnableScrolling, .eoPortal > section, .eoPortal, .eoPublic, .eoAuthPage, .eoAuthPage section, .eoPortalLogin) { background: var(--cb-page); }
+body.eoCarbon .sapFShellBar { background: var(--cb-bar); box-shadow: none; border: 0; }
+body.eoCarbon .sapFShellBar :is(.sapMText, .sapMTitle, .sapMSLITitle, .sapFShellBarSecondTitle) { color: #fff; font-size: 0.875rem; }
+body.eoCarbon .sapFShellBar .sapMTitle { font-weight: 600; }
+body.eoCarbon .sapFShellBar .sapFShellBarSecondTitle, body.eoCarbon .sapFShellBar .sapFShellBarSecondTitle * { font-weight: 400; }
+body.eoCarbon .sapFShellBar :is(.sapMBtnInner, .sapUiIcon) { color: #fff; }
+body.eoCarbon .sapFShellBar .sapMBtnInner { background: transparent; border-color: transparent; }
+body.eoCarbon .sapFShellBar .sapMBtn:hover .sapMBtnInner { background: #1f3a63; }
+body.eoCarbon .sapFShellBar .sapFAvatar { border-radius: 50%; background: var(--cb-blue); border: 0; color: #fff; }
+body.eoCarbon .eoPortal img.sapFShellBarHomeIcon { border-radius: 0; }
+body.eoCarbon .eoCbBar { min-height: 3rem; padding: 0.5rem 1rem; gap: 0.75rem; background: var(--cb-bar); box-sizing: border-box; }
+body.eoCarbon .eoCbBar .sapMText { color: #fff; font-size: 0.875rem; line-height: 1.3; }
+body.eoCarbon .eoCbBar .eoCbBarName { font-weight: 600; }
+body.eoCarbon .eoCbBar .eoCbBarArea { padding-left: 0.75rem; border-left: 1px solid #5b7397; white-space: nowrap; }
+
+/* Schaltflächen: eckig, Text links, Symbol rechts */
+body.eoCarbon .sapMBtn { height: auto; min-height: 0; padding: 0; }
+body.eoCarbon .sapMBtnInner { display: inline-flex; align-items: center; justify-content: center; height: 2.5rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 0; box-shadow: none; text-shadow: none; line-height: 1.3; box-sizing: border-box; font-size: 0.875rem; font-weight: 400; }
+body.eoCarbon .sapMBtnInner:not(.sapMBtnTransparent, .sapMBtnEmphasized, .sapMBtnAccept, .sapMBtnReject) { background: var(--cb-layer); border: 1px solid var(--cb-link); color: var(--cb-link); }
+body.eoCarbon .sapMBtnInner.sapMBtnTransparent { background: transparent; border: 1px solid transparent; color: var(--cb-link); }
+body.eoCarbon .sapMBtnInner:is(.sapMBtnEmphasized, .sapMBtnAccept) { background: var(--cb-blue); border: 1px solid var(--cb-blue); color: #fff; }
+body.eoCarbon .sapMBtnInner.sapMBtnReject { background: var(--cb-layer); border: 1px solid var(--cb-error); color: var(--cb-error); }
+body.eoCarbon .sapMBtnInner :is(.sapMBtnContent, .sapMBtnIcon) { color: inherit; font-weight: 400; }
+body.eoCarbon .sapMBtn:not(.sapMBtnDisabled):hover > .sapMBtnInner:not(.sapMBtnTransparent, .sapMBtnEmphasized, .sapMBtnAccept, .sapMBtnReject) { background: var(--cb-selected); }
+body.eoCarbon .sapMBtn:not(.sapMBtnDisabled):hover > .sapMBtnInner.sapMBtnTransparent { background: var(--cb-hover); }
+body.eoCarbon .sapMBtn:not(.sapMBtnDisabled):hover > .sapMBtnInner:is(.sapMBtnEmphasized, .sapMBtnAccept) { background: var(--cb-blue-hover); border-color: var(--cb-blue-hover); }
+body.eoCarbon .sapMBtn:not(.sapMBtnDisabled):hover > .sapMBtnInner.sapMBtnReject { background: var(--cb-error-bg); }
+body.eoCarbon .sapMBtn:focus-visible > .sapMBtnInner { outline: 2px solid var(--cb-blue); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--cb-layer); }
+body.eoCarbon .sapMBtn:focus > .sapMBtnInner::after { display: none; }
+body.eoCarbon .sapMToggleBtnPressed.sapMBtnInner.sapMBtnInner { background: var(--cb-inverse); border-color: var(--cb-inverse); color: var(--cb-inverse-text); }
+/* Hauptschaltfläche einer Seite */
+body.eoCarbon :is(.eoLoginSubmit, .eoCbMain) > .sapMBtnInner { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; height: 3rem; font-size: 1rem; text-align: left; }
+body.eoCarbon .eoCbMain { min-width: 14rem; }
+body.eoCarbon :is(.eoLoginSubmit, .eoCbMain) .sapMBtnContent { flex: 1; text-align: left; }
+
+/* Felder: gefüllt, Linie unten */
+body.eoCarbon :is(.sapMInputBase, .sapMTextArea) { height: auto; padding: 0; }
+body.eoCarbon .sapMInputBaseContentWrapper { min-height: 3rem; background: var(--cb-field); border: 0; border-bottom: 1px solid var(--cb-strong); border-radius: 0; box-shadow: none; }
+body.eoCarbon .sapMInputBaseContentWrapper:hover { background: var(--cb-hover); }
+body.eoCarbon .sapMInputBaseContentWrapper::before, body.eoCarbon .sapMInputBaseContentWrapper::after { display: none; }
+body.eoCarbon .sapMInputBaseContentWrapper:focus-within { outline: 2px solid var(--cb-blue); outline-offset: -2px; }
+body.eoCarbon .sapMInputBaseContentWrapperError { outline: 2px solid var(--cb-error); outline-offset: -2px; }
+body.eoCarbon .sapMInputBaseInner { color: var(--cb-text); font-size: 1rem; padding: 0 1rem; background: transparent; }
+body.eoCarbon .sapMInputBaseInner::placeholder { color: var(--cb-muted); opacity: 1; font-style: normal; }
+body.eoCarbon .sapMInputBaseContentWrapper > input.sapMInputBaseInner { height: 3rem; }
+body.eoCarbon .sapMTextArea .sapMInputBaseInner { padding: 0.75rem 1rem; }
+body.eoCarbon .sapMInputBaseContentWrapper .sapUiIcon { color: var(--cb-text); height: 100%; }
+body.eoCarbon .sapMSF { height: 2.5rem; padding: 0; }
+body.eoCarbon .sapMSF form.sapMSFF { height: 2.5rem; background: var(--cb-layer); border: 0; border-bottom: 1px solid var(--cb-strong); border-radius: 0; box-shadow: none; }
+body.eoCarbon .sapMSF form.sapMSFF::before, body.eoCarbon .sapMSF form.sapMSFF::after { display: none; }
+body.eoCarbon .sapMSF .sapMSFB { height: 100%; display: flex; align-items: center; justify-content: center; }
+body.eoCarbon .sapMSF .sapMSFB::before, body.eoCarbon .sapMSF .sapMSFB::after { position: static; line-height: 1; margin: 0; color: var(--cb-text); }
+body.eoCarbon .sapMSF.sapMSFFocus form.sapMSFF { outline: 2px solid var(--cb-blue); outline-offset: -2px; }
+body.eoCarbon .sapMSF input.sapMSFI { color: var(--cb-text); font-size: 0.875rem; }
+body.eoCarbon .sapMSF input.sapMSFI::placeholder { color: var(--cb-muted); font-style: normal; opacity: 1; }
+body.eoCarbon .sapMCb { padding-left: 2rem; }
+body.eoCarbon .sapMCb .sapMCbBg { border-radius: 0; border: 1px solid var(--cb-strong); background: var(--cb-layer); box-shadow: none; }
+body.eoCarbon .sapMCb .sapMCbMarkChecked { background: var(--cb-blue); border-color: var(--cb-blue); }
+body.eoCarbon .sapMCb .sapMCbMarkChecked::before { color: #fff; }
+body.eoCarbon .sapMCb.sapMCbLabelReset .sapMCbLabel, body.eoCarbon .sapMCb .sapMCbLabel { font-size: 1rem; }
+
+/* Umschalter */
+body.eoCarbon .sapMSegB { border-radius: 0; background: transparent; border: 0; box-shadow: none; height: auto; }
+body.eoCarbon .sapMSegB > .sapMSegBBtn { height: 2.5rem; border-radius: 0; margin: 0; background: var(--cb-layer); border: 1px solid var(--cb-inverse); border-left-width: 0; color: var(--cb-text); box-shadow: none; text-shadow: none; font-size: 0.875rem; }
+body.eoCarbon .sapMSegB > .sapMSegBBtn:first-child { border-left-width: 1px; }
+body.eoCarbon .sapMSegB > .sapMSegBBtn:hover { background: var(--cb-hover); }
+body.eoCarbon .sapMSegB > .sapMSegBBtnSel.sapMSegBBtn { background: var(--cb-inverse); color: var(--cb-inverse-text); }
+body.eoCarbon .sapMSegB > .sapMSegBBtn .sapUiIcon { color: inherit; }
+body.eoCarbon .sapMSegB > .sapMSegBBtn > .sapMSegBBtnInnerWrapper { height: 100%; }
+body.eoCarbon .sapMSegB > .sapMSegBBtn .sapMSegBBtnInner.sapMSegBBtnInner { display: inline-flex; align-items: center; height: 100%; min-height: 0; padding: 0 1rem; background: transparent; border: 0; border-radius: 0; color: inherit; outline: none; box-shadow: none; }
+body.eoCarbon .sapMSegB > .sapMSegBBtn:focus-visible { outline: 2px solid var(--cb-blue); outline-offset: 1px; z-index: 1; }
+
+/* Kacheln, Karten, Listen */
+body.eoCarbon :is(.sapMPanel, .eoPortalCardPanel.sapMPanel, .sapFCard, .eoPublicTile) { background: var(--cb-layer); border: 0; border-radius: 0; box-shadow: none; }
+body.eoCarbon .sapMPanel { padding: 0; }
+body.eoCarbon :is(.sapMPanelHdr, .sapMPanelWrappingDiv) { background: transparent; border: 0; box-shadow: none; }
+body.eoCarbon .sapMPanel .sapMPanelHeadingDiv { height: auto; min-height: 0; }
+body.eoCarbon .sapMPanel .sapMPanelHdr { font-size: 1.25rem; font-weight: 400; color: var(--cb-text); padding: 1.25rem 1.5rem 0.25rem; height: auto; line-height: 1.4; text-shadow: none; white-space: normal; border: 0; }
+body.eoCarbon .sapMPanelContent { background: transparent; border: 0; padding: 0.75rem 1.5rem 1.5rem; }
+body.eoCarbon .eoPublicTile { padding: 1.5rem; }
+body.eoCarbon .sapFCard::before, body.eoCarbon .sapFCard::after { display: none; }
+body.eoCarbon .sapFCardHeader { background: transparent; padding: 0; border: 0; border-radius: 0; }
+body.eoCarbon .sapFCardHeader .sapFCardHeaderMainPart { padding: 1.25rem 1.5rem 1rem; border-radius: 0; }
+body.eoCarbon .sapFCard > .sapFCardContent { border-radius: 0; }
+body.eoCarbon .sapFCardHeader:hover { background: var(--cb-hover); }
+body.eoCarbon .sapFCardHeader .sapFCardTitle, body.eoCarbon .sapFCardHeader .sapFCardTitle * { font-size: 1.25rem; font-weight: 400; color: var(--cb-text); line-height: 1.4; }
+body.eoCarbon .sapFCardHeader :is(.sapFCardSubtitle, .sapFCardStatus) { color: var(--cb-muted); font-size: 0.875rem; }
+body.eoCarbon .sapFCardHeaderImage { display: none; }
+body.eoCarbon .eoPortalCardBody { padding: 0; gap: 0; }
+body.eoCarbon .eoPortalCardBody .eoPortalFact { padding: 0.75rem 1.5rem; border-top: 1px solid var(--cb-line); }
+body.eoCarbon .eoPortalFactIcon { color: var(--cb-muted); }
+body.eoCarbon .eoPortalCardBody .eoPortalBadges { padding: 0.25rem 1.5rem 1rem; }
+body.eoCarbon .eoPortalCardActions, body.eoCarbon .eoPortalCardActions > .sapMBtn { width: 100%; }
+body.eoCarbon .eoPortalCardActions .sapMBtnInner { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 3rem; padding: 0 1.5rem; font-size: 1rem; }
+body.eoCarbon .eoPortalMap { border-radius: 0; }
+body.eoCarbon :is(.sapMList, .sapMListUl, .sapMTable, .sapMListTbl) { background: transparent; border: 0; box-shadow: none; border-radius: 0; }
+body.eoCarbon .eoPortalDocList, body.eoCarbon #sap-ui-static .sapMDialog .sapMList { background: var(--cb-layer); }
+body.eoCarbon .sapMLIB { background: var(--cb-layer); border-radius: 0; border-bottom: 1px solid var(--cb-line); box-shadow: none; }
+body.eoCarbon .sapMPanel .sapMLIB { padding-left: 0; padding-right: 0; }
+body.eoCarbon .sapMPanel .sapMPanelContent > .sapMList { padding: 0; margin: 0; }
+body.eoCarbon .sapMPanel .sapMLIB:last-child { border-bottom-color: transparent; }
+body.eoCarbon .sapMLIB.sapMLIBActionable:hover { background: var(--cb-hover); }
+body.eoCarbon .sapMLIB:focus-visible { outline: 2px solid var(--cb-blue); outline-offset: -2px; }
+body.eoCarbon .sapMSLI { min-height: 4rem; }
+body.eoCarbon .sapMSLIImgIcon { color: var(--cb-muted); }
+body.eoCarbon .sapMGHLI { min-height: 3rem; background: var(--cb-field); }
+body.eoCarbon .sapMGHLITitle { color: var(--cb-text); font-size: 0.875rem; font-weight: 600; }
+body.eoCarbon .sapMSLIInfo { font-size: 0.875rem; }
+body.eoCarbon .sapMListTblHeader, body.eoCarbon .sapMListTblHeader th { background: var(--cb-field); border: 0; }
+body.eoCarbon .sapMListTblHeader .sapMText { font-weight: 600; font-size: 0.875rem; }
+body.eoCarbon .sapMObjStatus { font-size: 0.875rem; }
+body.eoCarbon .sapMObjStatusInverted .sapMObjStatusWrapper { border-radius: 1rem; border: 0; padding: 0.125rem 0.625rem; box-shadow: none; }
+body.eoCarbon .sapMObjStatusInverted .sapMObjStatusText { font-weight: 400; }
+body.eoCarbon .sapMObjStatusInverted.sapMObjStatusSuccess .sapMObjStatusWrapper { background: var(--cb-ok-bg); }
+body.eoCarbon .sapMObjStatusInverted.sapMObjStatusWarning .sapMObjStatusWrapper { background: var(--cb-warn-bg); }
+body.eoCarbon .sapMObjStatusInverted.sapMObjStatusError .sapMObjStatusWrapper { background: var(--cb-error-bg); }
+body.eoCarbon .sapMObjStatusInverted.sapMObjStatusInformation .sapMObjStatusWrapper { background: var(--cb-selected); }
+body.eoCarbon .sapMObjStatusInverted :is(.sapMObjStatusText, .sapMObjStatusIcon, .sapUiIcon) { color: var(--cb-text); text-shadow: none; }
+
+/* Meldungen: Linie links */
+body.eoCarbon .sapMMsgStrip { border: 0; border-left: 3px solid var(--cb-link); border-radius: 0; background: var(--cb-selected); box-shadow: none; padding: 0.875rem 1rem; }
+body.eoCarbon .sapMMsgStripError { border-color: var(--cb-error); background: var(--cb-error-bg); }
+body.eoCarbon .sapMMsgStripWarning { border-color: var(--cb-warn); background: var(--cb-warn-bg); }
+body.eoCarbon .sapMMsgStripSuccess { border-color: var(--cb-ok); background: var(--cb-ok-bg); }
+body.eoCarbon .sapMMsgStrip .sapMText { font-size: 0.875rem; }
+body.eoCarbon .sapMMsgStrip .sapMMsgStripIcon { position: static; width: auto; height: auto; margin-right: 0.75rem; }
+body.eoCarbon .sapMMsgStrip { display: flex; align-items: flex-start; }
+body.eoCarbon .sapMMsgStrip .sapMMsgStripMessage { padding: 0; margin: 0; }
+/* Leere Listen: ruhiger Text statt Zeichnung */
+body.eoCarbon .sapMIllustratedMessageMainContent :is(svg, .sapMIllustration) { display: none; }
+body.eoCarbon .sapMIllustratedMessage { background: var(--cb-layer); padding: 1.5rem; box-sizing: border-box; height: auto; text-align: left; align-items: flex-start; }
+body.eoCarbon .sapMIllustratedMessage .sapMTitle { font-size: 1.25rem; }
+body.eoCarbon .sapMIllustratedMessageMainContent > * { text-align: left; align-self: flex-start; }
+
+/* Baustellenseite: Kopf und Reiter */
+body.eoCarbon :is(.eoPortalObject, .eoPortalObject .sapUxAPObjectPageWrapper, .eoPortalObject .sapUxAPObjectPageContainer) { background: var(--cb-page); }
+body.eoCarbon .eoPortalObject :is(.sapUxAPObjectPageHeaderTitle, .sapUxAPObjectPageHeaderDetails, .sapUxAPObjectPageHeaderContent, .sapFDynamicPageTitle, .sapUxAPObjectPageNavigation, .sapUxAPAnchorBar, .sapMITH) { background: var(--cb-layer); box-shadow: none; border-radius: 0; }
+body.eoCarbon .eoPortalObject .sapUxAPObjectPageNavigation { border-bottom: 1px solid var(--cb-line); }
+body.eoCarbon .eoPortalObject :is(.sapUxAPAnchorBarButton, .sapMITBFilter, .sapMITBText) { color: var(--cb-muted); font-size: 0.875rem; text-shadow: none; }
+body.eoCarbon .eoPortalObject .sapMITBSelected .sapMITBText { color: var(--cb-text); font-weight: 600; }
+body.eoCarbon .eoPortalObject .sapMITBSelected .sapMITBContentArrow { border-bottom: 2px solid var(--cb-blue); border-radius: 0; }
+body.eoCarbon .eoPortalObject .sapUxAPObjectPageSectionContainer .sapUxAPObjectPageSubSection { background: transparent; box-shadow: none; border-radius: 0; }
+/* Der Kopf klappt per Klick auf den Titel oder beim Rollen ein; der Pfeil läge sonst über den Kontakten. */
+body.eoCarbon .eoPortalObject .sapFDynamicPageToggleHeaderIndicator { display: none; }
+body.eoCarbon .eoPortalObject .sapUxAPObjectPageSection:focus, body.eoCarbon .eoPortalObject .sapUxAPObjectPageSubSection:focus { outline: none; }
+body.eoCarbon .eoPortalObject :is(.sapUxAPObjectPageSection, .sapUxAPObjectPageSubSection):focus-visible { outline: 2px solid var(--cb-blue); outline-offset: -2px; }
+body.eoCarbon .eoPortalObject .eoPortalToolbar.sapMTB { height: auto; min-height: 2.75rem; padding: 0; overflow: visible; }
+body.eoCarbon .eoPortalPhotoTile { border-radius: 0; }
+body.eoCarbon .eoPortalPhotos { gap: 2px; }
+body.eoCarbon .eoPortalBubble, body.eoCarbon .eoPortalBubble[data-side] { border: 0; border-left: 3px solid var(--cb-strong); border-radius: 0; background: var(--cb-layer); padding: 0.875rem 1rem; }
+body.eoCarbon .eoPortalBubble[data-side="own"] { border-left-color: var(--cb-blue); background: var(--cb-selected); }
+body.eoCarbon .eoPortalMsgSender.sapMText { font-size: 0.875rem; font-weight: 600; color: var(--cb-text); }
+body.eoCarbon .eoPortalMsgMeta.sapMText { font-size: 0.875rem; color: var(--cb-muted); align-self: flex-start; }
+body.eoCarbon .eoPortalMsgInput .sapMInputBaseContentWrapper { background: var(--cb-layer); }
+
+/* Dialoge */
+body.eoCarbon .sapMDialog { border-radius: 0; box-shadow: 0 2px 12px rgb(0 0 0 / 30%); background: var(--cb-layer); }
+body.eoCarbon .sapMDialog :is(.sapMDialogSection, .sapMDialogScrollCont, .sapMIBar) { background: var(--cb-layer); border-radius: 0; box-shadow: none; }
+body.eoCarbon .sapMDialog.eoGalleryDialog .sapMDialogSection, body.eoCarbon .sapMDialog.eoGalleryDialog .sapMDialogScrollCont { background: var(--cb-bar); }
+body.eoCarbon .eoGalleryCaption { background: var(--cb-bar); }
+body.eoCarbon .eoGalleryCaption .sapMText { color: #fff; }
+body.eoCarbon .eoPortalDropZone { border: 1px dashed var(--cb-strong); border-radius: 0; background: var(--cb-layer); }
+body.eoCarbon .eoPortalDropZone.eoPortalDropActive { border-color: var(--cb-blue); background: var(--cb-selected); }
+body.eoCarbon .eoPortalDropTitle.sapMText { font-weight: 400; }
+body.eoCarbon :is(.sapMMenu, .sapMPopover, .sapMPopoverCont, .sapUiMnu) { border-radius: 0; }
+
+/* Anmeldung */
+body.eoCarbon .eoLoginShell { max-width: 60rem; border-radius: 0; box-shadow: none; background: var(--cb-layer); }
+body.eoCarbon .eoLoginBrand { background: var(--cb-bar); padding: 2rem; }
+body.eoCarbon .eoLoginBrand :is(.sapMText, .sapMTitle, .sapMLabel) { color: #fff; }
+body.eoCarbon .eoLoginBrandLabel.sapMText { text-transform: none; letter-spacing: 0; opacity: 1; font-size: 0.875rem; }
+body.eoCarbon .eoLoginBrandName.sapMTitle { font-size: 2rem; }
+body.eoCarbon img.eoPortalBrandLogo { border-radius: 0; }
+body.eoCarbon .eoLoginTitle.sapMTitle { font-size: 2rem; line-height: 1.25; }
+body.eoCarbon .eoLogin .eoLoginCard { background: var(--cb-layer); padding: 2rem; }
+
+/* Freigabe und Bestätigung */
+body.eoCarbon .eoPublicHead { background: var(--cb-layer); border-bottom: 1px solid var(--cb-line); padding: 2rem 1rem; box-sizing: border-box; }
+body.eoCarbon .eoPublicHead > *, body.eoCarbon .eoPublicCard { max-width: 48rem; margin-left: auto; margin-right: auto; width: 100%; box-sizing: border-box; }
+body.eoCarbon .eoPublicHead .eoPublicLogo { width: auto; margin: 0 0 1.5rem; }
+body.eoCarbon .eoPublicHeadIn { gap: 0.25rem; }
+body.eoCarbon .eoPublicCard { margin-top: 0; margin-bottom: 0; padding: 1rem 0 2rem; background: transparent; border-radius: 0; box-shadow: none; }
+body.eoCarbon .eoPublicStack { gap: 1rem; display: flex; flex-direction: column; }
+body.eoCarbon .eoPublicLead.sapMText { font-size: 1rem; font-weight: 600; margin: 0; }
+body.eoCarbon :is(.eoConfirmDoc, .eoPublicDecision) { border: 0; border-radius: 0; background: var(--cb-layer); padding: 1.5rem; }
+body.eoCarbon .eoConfirmPreview { border-radius: 0; border-color: var(--cb-line); }
+body.eoCarbon .eoPublicFacts { gap: 0; }
+body.eoCarbon .eoPublicFacts > .sapMFlexItem, body.eoCarbon .eoPublicFacts > .sapMVBox { padding: 0.625rem 0; border-top: 1px solid var(--cb-line); }
+body.eoCarbon .eoPublicFoot.sapMText { font-size: 0.875rem; padding: 0.5rem 1.5rem 0; }
+body.eoCarbon .eoSignatureBox, body.eoCarbon .eoSignature { border-radius: 0; }
+
+@media (max-width: 600px) {
+	body.eoCarbon h1.sapMTitle, body.eoCarbon .eoPortalHelloTitle.sapMTitle { font-size: 1.625rem; }
+	body.eoCarbon .eoPublicHead { padding: 1.5rem 1rem; }
+	body.eoCarbon .eoPublicCard { padding: 0.5rem 0 1.5rem; }
+	body.eoCarbon .eoPublicStack { gap: 0.5rem; }
+	body.eoCarbon :is(.eoPublicTile, .eoConfirmDoc, .eoPublicDecision) { padding: 1.25rem 1rem; }
+	body.eoCarbon .sapMPanel .sapMPanelHdr { padding: 1.25rem 1rem 0.25rem; }
+	body.eoCarbon .sapMPanelContent { padding: 0.75rem 1rem 1.25rem; }
+	body.eoCarbon .eoCbMain { width: 100%; }
+	body.eoCarbon .eoLogin .eoLoginCard { padding: 1.5rem 1rem; }
+}
+/* Genauer als die Regeln des Themes für Schaltflächen mit Symbol, Avatar, Kopfbereich und Gruppenzeilen */
+body.eoCarbon .sapMBtn > .sapMBtnInner.sapMBtnInner:is(.sapMBtnText, .sapMBtnIconFirst, .sapMBtnIconLast) { padding: 0 1rem; }
+body.eoCarbon .eoPortalCardActions .sapMBtn > .sapMBtnInner.sapMBtnInner.sapMBtnText { padding: 0 1.5rem; }
+body.eoCarbon .sapFShellBar :is(.sapFAvatar, .sapFAvatarInitialsHolder) { color: #fff; text-shadow: none; }
+body.eoCarbon .eoPortalObject .sapFDynamicPageHeader.sapFDynamicPageHeader { background: var(--cb-layer); box-shadow: none; }
+body.eoCarbon .sapMLIB.sapMGHLI.sapMGHLI { background: var(--cb-field); }
+body.eoCarbon .sapMInputBase.sapMTextArea textarea.sapMInputBaseInner { padding: 0.75rem 1rem; }
+body.eoCarbon .sapMDialog .sapMDialogTitleGroup .sapMTitle.sapMTitle, body.eoCarbon .sapMDialog header .sapMTitle.sapMTitle { font-size: 1.25rem; line-height: 1.4; }

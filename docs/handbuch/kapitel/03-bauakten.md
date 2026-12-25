@@ -661,6 +661,8 @@ Ist der Auftraggeber nicht vor Ort, setzen Sie das Häkchen **Auftraggeber nicht
 Kunden**. Der Kunde erhält einen Link (auf Wunsch per E-Mail) und bestätigt die Abnahme auf einer eigenen Seite, ohne
 Konto in EstrichONE. Wie lange der Link gilt, stellt die Administration ein.
 
+![Freigabe durch den Kunden](bilder/freigabe-abnahme.png "Freigabeseite des Kunden am Rechner, am Handy ebenso nutzbar")
+
 Das unterschriebene Protokoll legt EstrichONE als PDF unter der Dokumentart **Abnahmen** ab. Ist die Automatik
 eingeschaltet, wechselt die Bauakte danach auf **Abgeschlossen**.
 

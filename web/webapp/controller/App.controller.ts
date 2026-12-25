@@ -39,7 +39,7 @@ import { chatStatus } from "../util/chat";
 import { chatPresentation, teamsHome } from "../util/teams";
 import { pickTeamsChat } from "../util/teamsChat";
 import { session } from "../util/session";
-import { logos } from "../util/theme";
+import { info as themeInfo, logos } from "../util/theme";
 import { openSettings } from "../util/settings";
 import { openQuickCall } from "../util/quickCall";
 import { openBauakteWizard } from "../util/bauakteWizard";
@@ -96,6 +96,7 @@ export default class AppController extends BaseController {
 		Theming.attachApplied(() => {
 			this.model().setProperty("/logo", logos(Theming.getTheme()).shell);
 			this.model().setProperty("/loginLogo", logos(Theming.getTheme()).horizontal);
+			document.body.classList.toggle("eoCarbonDark", themeInfo(Theming.getTheme()).dark === true);
 		});
 		startInputHints();
 		this.offerRecent();
@@ -567,6 +568,8 @@ export default class AppController extends BaseController {
 				window.history.replaceState(window.history.state, "", window.location.pathname + (query.size ? `?${query.toString()}` : ""));
 			}
 		}
+		// Seiten für Kunden und Subunternehmer im Carbon-Design (css/carbon.css), das Programm bleibt im Horizon-Design.
+		document.body.classList.toggle("eoCarbon", route.name.startsWith("portal") || route.view.startsWith("public."));
 		const root = this.el<App>("root");
 		const containerId = route.public ? "authNav" : route.bare ? "bareNav" : "content";
 		const container = this.el<NavContainer>(containerId);

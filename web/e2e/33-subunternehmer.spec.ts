@@ -124,6 +124,8 @@ test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle,
   await page.goto('/portal');
   await expect(page).toHaveURL(/\/portal\/anmelden/);
   await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible();
+  // Eigene Gestaltung der Seiten für Kunden und Subunternehmer (css/carbon.css).
+  await expect(page.locator('body')).toHaveClass(/eoCarbon/);
   await page.locator('[id$="portalLoginUser"] input').fill(portalLogin);
   await page.locator('[id$="portalLoginPassword"] input').fill('falsch-falsch-falsch');
   await page.getByRole('button', { name: 'Anmelden' }).click();
