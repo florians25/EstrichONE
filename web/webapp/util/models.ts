@@ -694,6 +694,8 @@ export interface InquiryDetail {
   /** Link zum Kundenportal; null, wenn es aus ist. */
   statusUrl: string | null;
   canMail: boolean;
+  /** E-Mail an den Anfragenden bei neuem Stand. */
+  updateMails: "none" | "notReleased" | "on";
 }
 
 export type InquiryFieldKind = "text" | "textarea" | "email" | "phone" | "number" | "date" | "select" | "checkbox" | "files";

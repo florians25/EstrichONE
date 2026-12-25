@@ -162,12 +162,16 @@ public static class AutomaticMailTypes
     /// <summary>Eingangsbestätigung an Kunden, die ein Webformular abgeschickt haben.</summary>
     public const string Inquiries = "inquiries";
 
+    /// <summary>Nachricht an den Anfragenden, wenn sich der Stand seiner Anfrage ändert.</summary>
+    public const string InquiryUpdates = "inquiryUpdates";
+
     public static IReadOnlyList<(string Key, string Name, string Description)> All { get; } =
     [
         (Portal, "Subunternehmerportal", "Einladung mit Zugangsdaten, neue Baustellen, neue Unterlagen und Antworten des Büros"),
         (Confirmations, "Bestätigungen und Erinnerungen", "Automatische Erinnerungen an offene Bestätigungen durch den Kunden"),
         (Automations, "Automatisierungen", "E-Mails an Kunden aus eigenen Regeln, z. B. Terminerinnerung vor Ausführungsbeginn"),
         (Inquiries, "Anfragen", "Eingangsbestätigung mit Link zum Kundenportal nach dem Absenden eines Webformulars"),
+        (InquiryUpdates, "Stand der Anfrage", "Nachricht an den Anfragenden, wenn seine Anfrage in Bearbeitung, übernommen oder abgeschlossen ist"),
     ];
 }
 

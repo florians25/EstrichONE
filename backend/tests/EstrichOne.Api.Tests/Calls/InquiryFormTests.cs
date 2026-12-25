@@ -191,6 +191,39 @@ public sealed partial class InquiryFormTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task StatusChange_NotifiesCustomer_OnlyWhenReleased_AndOnlyOncePerStatus()
+    {
+        var form = await FormAsync();
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        await PostAsync(form.Key, Input(ticket));
+        var id = (await InquiriesAsync()).Single().Id;
+        async Task SetAsync(string status, bool notify = true) =>
+            (await _admin.PostAsJsonAsync($"/api/v1/calls/{id}/status", new { status, notifyCustomer = notify }, Ct)).EnsureSuccessStatusCode();
+        async Task<List<string>> LogAsync() => (await DetailAsync(id)).Entries.Where(e => e.Kind == InquiryEntryKind.Mail && e.Text!.StartsWith("Kunde", StringComparison.Ordinal)).Select(e => e.Text!).ToList();
+
+        // Ab Werk und auch mit freigegebener Eingangsbestätigung: kein Versand.
+        await AllowConfirmationAsync();
+        (await DetailAsync(id)).UpdateMails.ShouldBe(InquiryUpdateMails.NotReleased);
+        await SetAsync("inProgress");
+        (await LogAsync()).ShouldBeEmpty();
+        await SetAsync("open");
+
+        (await _admin.PutAsJsonAsync("/api/v1/mail/automatic", new { enabled = true, types = new[] { "inquiryUpdates" } }, Ct)).EnsureSuccessStatusCode();
+        (await DetailAsync(id)).UpdateMails.ShouldBe(InquiryUpdateMails.On);
+        await SetAsync("inProgress");
+        await SetAsync("open");
+        await SetAsync("inProgress");
+        await SetAsync("cancelled", notify: false);
+
+        (await LogAsync()).ShouldBe(["Kunde benachrichtigt: Ihre Anfrage ist in Bearbeitung"]);
+        var mail = await MailToAsync("petra.lang@example.org");
+        mail.ShouldContain("Ihre Anfrage ist in Bearbeitung");
+        mail.ShouldContain("/anfrage/");
+        mail.ShouldNotContain("Lang</b>");
+    }
+
+    [Fact]
     public async Task StatusPage_ShowsMessages_AcceptsAnswer_AndCanBeSwitchedOff()
     {
         var form = await FormAsync();

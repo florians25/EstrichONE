@@ -39,6 +39,7 @@ describe('Webformulare', () => {
 
   it('Freigabe der Bestätigung schaltet keine weiteren automatischen E-Mails ein', () => {
     expect(typesAfterAllowing({ automaticEnabled: false, automaticTypes: ['acceptance'] })).toEqual(['inquiries']);
+    expect(typesAfterAllowing({ automaticEnabled: true, automaticTypes: ['inquiries'] }, 'inquiryUpdates')).toEqual(['inquiries', 'inquiryUpdates']);
     expect(typesAfterAllowing({ automaticEnabled: true, automaticTypes: ['acceptance'] })).toEqual(['acceptance', 'inquiries']);
   });
 });

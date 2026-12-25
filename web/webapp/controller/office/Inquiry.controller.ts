@@ -5,6 +5,8 @@ import type ComboBox from "sap/m/ComboBox";
 import { del, get, post, put } from "../../util/api";
 import { callForm, callTime, caller } from "../../util/callForm";
 import { convertInquiry } from "../../util/inquiryConvert";
+import { openForm } from "../../util/forms";
+import { allowInquiryMails } from "../../util/inquiryMails";
 import { entryView } from "../../util/inquiryForms";
 import { candidateLine, duplicateQueries, mergeCandidates, type DuplicateCandidate } from "../../util/customerMatch";
 import { fileIcon } from "../../util/documents";
@@ -64,6 +66,9 @@ export default class Inquiry extends BaseController {
 		m.setProperty("/byMail", detail.canMail);
 		m.setProperty("/mailHint", detail.canMail ? "" : !c.callerEmail ? "Der Kunde hat keine E-Mail-Adresse angegeben. Die Nachricht erscheint nur im Kundenportal."
 			: "Es ist kein E-Mail-Konto eingerichtet. Die Nachricht erscheint nur im Kundenportal.");
+		m.setProperty("/updateHint", detail.updateMails === "on" ? "Bei einem neuen Stand erhält der Kunde automatisch eine E-Mail."
+			: detail.updateMails === "notReleased" ? "Bei einem neuen Stand erhält der Kunde noch keine E-Mail." : "");
+		m.setProperty("/canAllow", detail.updateMails === "notReleased" && this.has("settings.manage"));
 		m.setProperty("/canWrite", write);
 		m.setProperty("/canEdit", write && open);
 		m.setProperty("/canConvert", write && this.has("bauakten.create") && open && c.inquiryStatus !== "cancelled");
@@ -95,13 +100,26 @@ export default class Inquiry extends BaseController {
 		if (await callForm("inquiry", this.detail().inquiry)) { this.toast("Anfrage gespeichert"); await this.reload(); }
 	}
 
-	private async setStatus(status: InquiryStatus, text: string): Promise<void> {
-		if (await this.run(() => post(`calls/${this.id}/status`, { status }), text)) await this.reload();
+	private async setStatus(status: InquiryStatus, text: string, notifyCustomer = true): Promise<void> {
+		if (await this.run(() => post(`calls/${this.id}/status`, { status, notifyCustomer }), text)) await this.reload();
+	}
+
+	async onAllowUpdates(): Promise<void> {
+		const done = await this.run(() => allowInquiryMails((t, o) => this.confirm(t, o), "inquiryUpdates"));
+		if (done) { this.toast("Benachrichtigung freigegeben"); await this.reload(); }
 	}
 
 	onStart(): void { void this.setStatus("inProgress", "Anfrage in Bearbeitung"); }
 	onReopen(): void { void this.setStatus("open", "Anfrage wieder geöffnet"); }
 	async onCancel(): Promise<void> {
+		if (this.detail().updateMails === "on") {
+			await openForm<boolean>({
+				title: "Ohne Auftrag abschließen", submitText: "Abschließen", initial: { notify: true },
+				fields: [{ key: "info", type: "info", help: "Die Anfrage bleibt unter „Alle“ erhalten." }, { key: "notify", label: "Kunden per E-Mail benachrichtigen", type: "switch" }],
+				submit: async (v) => { await this.setStatus("cancelled", "Anfrage abgeschlossen", v.notify !== false); return true; },
+			});
+			return;
+		}
 		if (await this.confirm("Anfrage ohne Auftrag abschließen? Sie bleibt unter „Alle“ erhalten.", { action: "Abschließen" })) await this.setStatus("cancelled", "Anfrage abgeschlossen");
 	}
 

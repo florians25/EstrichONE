@@ -50871,6 +50871,10 @@
           "copyFiles": {
             "type": "boolean",
             "default": true
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -58592,7 +58596,8 @@
           "entries",
           "files",
           "statusUrl",
-          "canMail"
+          "canMail",
+          "updateMails"
         ],
         "type": "object",
         "properties": {
@@ -58625,6 +58630,9 @@
           },
           "canMail": {
             "type": "boolean"
+          },
+          "updateMails": {
+            "$ref": "#/components/schemas/InquiryUpdateMails"
           }
         }
       },
@@ -58970,6 +58978,13 @@
             "type": "boolean"
           }
         }
+      },
+      "InquiryUpdateMails": {
+        "enum": [
+          "none",
+          "notReleased",
+          "on"
+        ]
       },
       "InspectionDto": {
         "required": [
@@ -76929,6 +76944,10 @@
         "properties": {
           "status": {
             "$ref": "#/components/schemas/InquiryStatus"
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "default": true
           }
         }
       },

@@ -21,6 +21,14 @@ internal sealed record InquirySubmission(Guid Id, IReadOnlyDictionary<string, st
 /// <param name="StatusToken">Link zum Kundenportal; null ohne Kundenportal.</param>
 internal sealed record InquiryReceipt(string Number, string? StatusToken, bool MailQueued);
 
+/// <summary>E-Mail an den Anfragenden bei neuem Stand: geht hinaus, noch nicht freigegeben oder hier nicht möglich.</summary>
+public enum InquiryUpdateMails
+{
+    None,
+    NotReleased,
+    On,
+}
+
 /// <summary>
 /// Anfragen aus Webformularen: anlegen, Betrieb und Kunde benachrichtigen, Kundenportal, Nachrichten. E-Mails an Kunden laufen über
 /// <see cref="ICustomerMailSender"/>; die Eingangsbestätigung ist eine automatische E-Mail und damit ab Werk aus.
@@ -150,12 +158,12 @@ internal sealed partial class InquiryService(
         var company = await companies.GetDisplayNameAsync(cancellationToken);
         var text = form.ConfirmText ?? "vielen Dank für Ihre Anfrage. Wir haben sie erhalten und melden uns in Kürze bei Ihnen.";
         var result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", $"Guten Tag,\n\n{text}\n\nIhre Anfragenummer: {call.Number}", token, baseUrl,
-            CustomerMailTrigger.Automatic, form.ResponsibleUserId, cancellationToken);
+            AutomaticMailTypes.Inquiries, form.ResponsibleUserId, cancellationToken);
         await LogMailAsync(call.Id, result.IsQueued ? "Eingangsbestätigung an den Kunden gesendet." : $"Eingangsbestätigung nicht gesendet: {result.Message}", null, cancellationToken);
         return result.IsQueued;
     }
 
-    private Task<CustomerMailResult> SendAsync(CallRecord call, string subject, string text, string? token, string baseUrl, CustomerMailTrigger trigger, Guid? senderUserId,
+    private Task<CustomerMailResult> SendAsync(CallRecord call, string subject, string text, string? token, string baseUrl, string? automaticType, Guid? senderUserId,
         CancellationToken cancellationToken)
     {
         var body = new StringBuilder(text);
@@ -168,8 +176,47 @@ internal sealed partial class InquiryService(
         }
 
         return customerMail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(call.CallerEmail!)], subject, body.ToString(), html.ToString(),
-            ContactId: call.CustomerId, Category: CustomerMailCategories.Inquiry, Trigger: trigger,
-            AutomaticType: trigger == CustomerMailTrigger.Automatic ? AutomaticMailTypes.Inquiries : null, SenderUserId: senderUserId), cancellationToken);
+            ContactId: call.CustomerId, Category: CustomerMailCategories.Inquiry, 
+            Trigger: automaticType is null ? CustomerMailTrigger.Manual : CustomerMailTrigger.Automatic, AutomaticType: automaticType, SenderUserId: senderUserId), cancellationToken);
+    }
+
+    /// <summary>
+    /// Bekommt der Anfragende bei einem neuen Stand eine E-Mail? Nur mit Adresse und nur, wenn die Anfrage aus einem Webformular kommt
+    /// oder das Kundenportal eingeschaltet ist; am Telefon erfasste Anfragen lösen nichts aus.
+    /// </summary>
+    public async Task<InquiryUpdateMails> UpdateMailsAsync(CallRecord call, CancellationToken cancellationToken)
+    {
+        if (call.CallerEmail is null || (call.FormId is null && call.StatusTokenHash is null))
+        {
+            return InquiryUpdateMails.None;
+        }
+
+        var mails = await customerMail.GetAvailabilityAsync(cancellationToken);
+        return !mails.Configured ? InquiryUpdateMails.None
+            : mails.AutomaticEnabled && mails.AutomaticTypes.Contains(AutomaticMailTypes.InquiryUpdates) ? InquiryUpdateMails.On : InquiryUpdateMails.NotReleased;
+    }
+
+    /// <summary>E-Mail an den Anfragenden nach einem Wechsel des Stands; derselbe Stand höchstens einmal am Tag (Fehlklick, hin und zurück).</summary>
+    public async Task NotifyCustomerAsync(CallRecord call, Guid userId, string baseUrl, CancellationToken cancellationToken)
+    {
+        if (call.InquiryStatus == InquiryStatus.Open || await UpdateMailsAsync(call, cancellationToken) != InquiryUpdateMails.On)
+        {
+            return;
+        }
+
+        var (_, headline, info) = InquiryPages.StatusText(call.InquiryStatus);
+        var log = $"Kunde benachrichtigt: {headline}";
+        var since = clock.GetUtcNow().AddDays(-1);
+        if (await db.Set<InquiryEntry>().AnyAsync(e => e.InquiryId == call.Id && e.Kind == InquiryEntryKind.Mail && e.Text == log && e.At > since, cancellationToken))
+        {
+            return;
+        }
+
+        var company = await companies.GetDisplayNameAsync(cancellationToken);
+        var number = call.Number is null ? string.Empty : $"\n\nIhre Anfragenummer: {call.Number}";
+        var result = await SendAsync(call, OneLine($"Ihre Anfrage {call.Number} bei {company}: {InquiryPages.StatusName(call.InquiryStatus)}"),
+            $"Guten Tag,\n\n{headline}. {info}{number}", TokenOf(call), baseUrl, AutomaticMailTypes.InquiryUpdates, userId, cancellationToken);
+        await LogMailAsync(call.Id, result.IsQueued ? log : $"Kunde nicht benachrichtigt: {result.Message}", null, cancellationToken);
     }
 
     private async Task LogMailAsync(Guid inquiryId, string text, Guid? userId, CancellationToken cancellationToken)
@@ -355,7 +402,7 @@ internal sealed partial class InquiryService(
         if (byMail)
         {
             var company = await companies.GetDisplayNameAsync(cancellationToken);
-            result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", $"Guten Tag,\n\n{text.Trim()}", token, baseUrl, CustomerMailTrigger.Manual, userId,
+            result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", $"Guten Tag,\n\n{text.Trim()}", token, baseUrl, null, userId,
                 cancellationToken);
             if (!result.IsQueued)
             {

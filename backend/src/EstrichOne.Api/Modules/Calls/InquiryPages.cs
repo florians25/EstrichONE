@@ -300,15 +300,26 @@ internal static class InquiryPages
 
     // Kundenportal
 
+    /// <summary>Stand für den Kunden, gleich im Kundenportal und in der E-Mail: Schritt, Überschrift, Erklärung.</summary>
+    public static (int Step, string Headline, string Text) StatusText(InquiryStatus status) => status switch
+    {
+        InquiryStatus.InProgress => (1, "Ihre Anfrage ist in Bearbeitung", "Wir prüfen Ihre Angaben und melden uns bei Ihnen."),
+        InquiryStatus.Converted => (2, "Ihre Anfrage ist übernommen", "Wir haben einen Vorgang für Ihr Bauvorhaben angelegt und stimmen die nächsten Schritte mit Ihnen ab."),
+        InquiryStatus.Cancelled => (2, "Ihre Anfrage ist abgeschlossen", "Wenn Sie noch Fragen haben, schreiben Sie uns gern."),
+        _ => (0, "Ihre Anfrage ist eingegangen", "Wir sehen sie uns an und melden uns bei Ihnen."),
+    };
+
+    public static string StatusName(InquiryStatus status) => status switch
+    {
+        InquiryStatus.InProgress => "In Bearbeitung",
+        InquiryStatus.Converted => "Übernommen",
+        InquiryStatus.Cancelled => "Abgeschlossen",
+        _ => "Eingegangen",
+    };
+
     public static string Status(CallRecord call, IReadOnlyList<InquiryEntry> entries, IReadOnlyList<string> files, string? error, string? draft, bool sent, InquiryPageFrame frame, string nonce)
     {
-        var (step, headline, text) = call.InquiryStatus switch
-        {
-            InquiryStatus.InProgress => (1, "Ihre Anfrage ist in Bearbeitung", "Wir prüfen Ihre Angaben und melden uns bei Ihnen."),
-            InquiryStatus.Converted => (2, "Ihre Anfrage ist übernommen", "Wir haben einen Vorgang für Ihr Bauvorhaben angelegt und stimmen die nächsten Schritte mit Ihnen ab."),
-            InquiryStatus.Cancelled => (2, "Ihre Anfrage ist abgeschlossen", "Wenn Sie noch Fragen haben, schreiben Sie uns gern."),
-            _ => (0, "Ihre Anfrage ist eingegangen", "Wir sehen sie uns an und melden uns bei Ihnen."),
-        };
+        var (step, headline, text) = StatusText(call.InquiryStatus);
         var b = new StringBuilder("<div class=\"kopf\">");
         b.Append("<p class=\"klein\">Anfrage ").Append(E(call.Number)).Append(" vom ").Append(TimeZoneInfo.ConvertTime(call.CalledAt, Berlin).ToString("dd.MM.yyyy", German)).Append("</p>");
         b.Append("<h1>").Append(headline).Append("</h1>").Append(Paragraphs(text));

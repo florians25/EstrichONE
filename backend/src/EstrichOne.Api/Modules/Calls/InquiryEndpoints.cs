@@ -19,8 +19,9 @@ public sealed record InquiryFileResponse(Guid Id, string Name, string ContentTyp
 
 /// <param name="StatusUrl">Link zum Kundenportal; null, wenn es nicht eingeschaltet ist.</param>
 /// <param name="CanMail">E-Mail-Konto eingerichtet und Adresse vorhanden.</param>
+/// <param name="UpdateMails">Bekommt der Anfragende bei einem neuen Stand eine E-Mail?</param>
 public sealed record InquiryDetailResponse(CallResponse Inquiry, IReadOnlyList<InquiryAnswer> Answers, IReadOnlyList<InquiryEntryResponse> Entries,
-    IReadOnlyList<InquiryFileResponse> Files, string? StatusUrl, bool CanMail);
+    IReadOnlyList<InquiryFileResponse> Files, string? StatusUrl, bool CanMail, InquiryUpdateMails UpdateMails);
 
 public sealed record InquiryNoteRequest([property: Required, MaxLength(InquiryEntry.MaxText)] string Text);
 
@@ -104,7 +105,8 @@ internal static class InquiryEndpoints
         return new InquiryDetailResponse((await CallEndpoints.ToResponsesAsync(db, [call], cancellationToken))[0], call.Answers,
             entries.Select(e => new InquiryEntryResponse(e.Id, e.Kind, e.Text, e.Status, e.UserId is { } u ? users.GetValueOrDefault(u) : null, e.At)).ToList(),
             files.Values.OrderBy(f => f.Id).Select(f => new InquiryFileResponse(f.Id, f.OriginalName, f.ContentType, f.SizeBytes)).ToList(),
-            token is null ? null : InquiryService.StatusUrl(service.BaseUrl(request), token), call.CallerEmail is not null && await mail.IsConfiguredAsync(cancellationToken));
+            token is null ? null : InquiryService.StatusUrl(service.BaseUrl(request), token), call.CallerEmail is not null && await mail.IsConfiguredAsync(cancellationToken),
+            await service.UpdateMailsAsync(call, cancellationToken));
     }
 
     private static async Task<Results<Ok<InquiryDetailResponse>, ProblemHttpResult>> GetAsync(Guid id, EstrichOneDbContext db, InquiryService service, IStoredFiles files,

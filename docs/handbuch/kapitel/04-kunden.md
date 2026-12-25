@@ -179,6 +179,11 @@ mitschicken (je 10 MB, zusammen 25 MB); große Fotos verkleinert das Formular vo
 - **Bestätigung per E-Mail**: Der Kunde erhält die Anfragenummer und den Link zum Kundenportal. Ab Werk sendet EstrichONE keine
   automatischen E-Mails an Kunden. Solange die Bestätigung nicht freigegeben ist, zeigt das Formular einen Hinweis mit
   **Freigeben**; dieselbe Einstellung steht unter **System** → **E-Mail** → **Automatische E-Mails**.
+- **Nachricht bei neuem Stand**: Der Kunde erhält eine E-Mail mit Link zum Kundenportal, sobald seine Anfrage in
+  Bearbeitung, in eine Bauakte übernommen oder abgeschlossen ist. Das gilt für Anfragen aus Webformularen und für Anfragen
+  mit eingeschaltetem Kundenportal, jeweils mit E-Mail-Adresse. Freigeben lässt es sich in der Anfrage unter
+  **Bearbeitung** oder unter **System** → **E-Mail** → **Automatische E-Mails** („Stand der Anfrage“). Beim Umwandeln und
+  Abschließen können Sie die E-Mail im Einzelfall ausschalten. Notizen und Zuständigkeit lösen keine E-Mail aus.
 
 > **Hinweis:** Bauakten im Status **Anfrage** sind etwas anderes als Vorgänge unter **Anfragen**: Eine Anfrage ist der
 > erste Kontakt; sobald Sie eine Bauakte daraus erstellen, ist die Anfrage erledigt und die weitere Arbeit läuft in der

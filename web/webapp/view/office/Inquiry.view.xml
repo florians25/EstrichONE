@@ -63,6 +63,8 @@
 					<Label text="Kundenportal" class="sapUiSmallMarginTop"/>
 					<Text text="Der Kunde sieht dort den Stand und kann Ihnen schreiben." visible="{= !!${view>/statusUrl} }" class="eoMuted"/>
 					<Text text="Nicht eingeschaltet." visible="{= !${view>/statusUrl} }" class="eoMuted"/>
+					<Text text="{view>/updateHint}" visible="{= !!${view>/updateHint} }" class="eoMuted"/>
+					<Link text="Benachrichtigung freigeben" press=".onAllowUpdates" visible="{= ${view>/canAllow} === true }"/>
 					<HBox renderType="Bare" wrap="Wrap" class="eoPanelActions">
 						<Button text="Öffnen" icon="sap-icon://action" type="Transparent" press=".onStatusOpen" visible="{= !!${view>/statusUrl} }"/>
 						<Button text="Link kopieren" icon="sap-icon://copy" type="Transparent" press=".onStatusCopy" visible="{= !!${view>/statusUrl} }"/>

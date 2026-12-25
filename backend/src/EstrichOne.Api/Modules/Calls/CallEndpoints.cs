@@ -48,16 +48,18 @@ public sealed record SaveCallRequest(
         Subject, Notes, FollowUp, DueDate, NextStep, AreaSquareMeters, ScreedType, DesiredStart, SiteStreet, SitePostalCode, SiteCity, CalledAt);
 }
 
-public sealed record SetInquiryStatusRequest(InquiryStatus Status);
+/// <param name="NotifyCustomer">Anfragenden per E-Mail informieren, sofern freigegeben (System, E-Mail, Automatische E-Mails).</param>
+public sealed record SetInquiryStatusRequest(InquiryStatus Status, bool NotifyCustomer = true);
 
 /// <param name="Title">Bauvorhaben; leer = aus Betreff, Firma oder Name der Anfrage.</param>
 /// <param name="CreateCustomer">Ohne verknüpften Kunden einen Kunden aus Name/Firma der Anfrage anlegen.</param>
 /// <param name="CustomerId">Vorhandener Kunde statt des verknüpften bzw. neuen.</param>
 /// <param name="Status">Beginn als Anfrage (noch kein Auftrag) oder geplant (Standard).</param>
 /// <param name="CopyFiles">Dateien der Anfrage in die Bauakte übernehmen.</param>
+/// <param name="NotifyCustomer">Anfragenden per E-Mail informieren, sofern freigegeben.</param>
 public sealed record ConvertInquiryRequest([property: MaxLength(200)] string? Title = null, bool CreateCustomer = true, Guid? CustomerId = null,
     [property: MaxLength(200)] string? SiteStreet = null, [property: MaxLength(10)] string? SitePostalCode = null, [property: MaxLength(100)] string? SiteCity = null,
-    BauakteStatus Status = BauakteStatus.Planned, bool CopyFiles = true);
+    BauakteStatus Status = BauakteStatus.Planned, bool CopyFiles = true, bool NotifyCustomer = true);
 
 /// <param name="FilesCopied">Übernommene Dateien.</param>
 /// <param name="FilesFailed">Dateien, die zurzeit nicht lesbar waren und in der Anfrage bleiben.</param>
@@ -216,7 +218,7 @@ internal static class CallEndpoints
     }
 
     private static async Task<Results<Ok<CallResponse>, ProblemHttpResult>> SetStatusAsync(
-        Guid id, SetInquiryStatusRequest request, EstrichOneDbContext db, ICurrentUser currentUser, InquiryService inquiries, CancellationToken cancellationToken)
+        Guid id, SetInquiryStatusRequest request, EstrichOneDbContext db, ICurrentUser currentUser, InquiryService inquiries, HttpRequest http, CancellationToken cancellationToken)
     {
         var call = await db.Set<CallRecord>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (call is null)
@@ -245,6 +247,11 @@ internal static class CallEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (changed && request.NotifyCustomer)
+        {
+            await inquiries.NotifyCustomerAsync(call, currentUser.UserId, inquiries.BaseUrl(http), cancellationToken);
+        }
+
         return TypedResults.Ok((await ToResponsesAsync(db, [call], cancellationToken))[0]);
     }
 
@@ -263,7 +270,7 @@ internal static class CallEndpoints
 
     private static async Task<Results<Ok<ConvertInquiryResponse>, ProblemHttpResult>> ConvertAsync(
         Guid id, ConvertInquiryRequest request, EstrichOneDbContext db, IBauakteFactory bauakten, ICustomerNumbers numbers, ICustomerSyncDefault syncDefault,
-        ICurrentUser currentUser, InquiryService inquiries, IGeneratedDocuments documents, CancellationToken cancellationToken)
+        ICurrentUser currentUser, InquiryService inquiries, IGeneratedDocuments documents, HttpRequest http, CancellationToken cancellationToken)
     {
         var call = await db.Set<CallRecord>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (call is null || call.Kind != CallKind.Inquiry)
@@ -352,6 +359,11 @@ internal static class CallEndpoints
                     failed++;
                 }
             }
+        }
+
+        if (request.NotifyCustomer)
+        {
+            await inquiries.NotifyCustomerAsync(call, currentUser.UserId, inquiries.BaseUrl(http), cancellationToken);
         }
 
         return TypedResults.Ok(new ConvertInquiryResponse((await ToResponsesAsync(db, [call], cancellationToken))[0], bauakte.Id, bauakte.Number, copied, failed));
