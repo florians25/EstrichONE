@@ -69,6 +69,13 @@ describe('Textblöcke der Bauakte', () => {
     expect(freeTextBlocks(null, b as never)).toHaveLength(2);
   });
 
+  it('fester Hinweis zur Herkunft steht nur bei den Bemerkungen und nicht im bearbeitbaren Text', () => {
+    const note = 'Diese Bauakte wurde aus der Anfrage A-2026-0012 vom 20.12.2026 übernommen.';
+    const blocks = freeTextBlocks(null, { siteNotes: '', description: 'Text', originNote: note } as never);
+    expect(blocks.map((x) => x.fixed)).toEqual(['', note.replace(/-/g, '\u2011')]);
+    expect(blocks[1].text).toBe('Text');
+  });
+
   it('Spaltenansicht ohne mehrzeilige Felder', () => {
     const groups = viewGroups(schema, b as never, { skipTextareas: true });
     expect(groups).toEqual([{ label: 'Baustelle', rows: [{ label: 'Geschosse', value: 'EG' }] }]);

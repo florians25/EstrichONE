@@ -174,7 +174,9 @@ struct BauakteOnSiteView: View {
     private var mixingPhotos: [FileItem] {
         bauakte.project.mixingSitePhotoIds.compactMap { id in content.photos.first { $0.id == id && $0.isPhoto } }
     }
-    private var remarks: String? { FreeText.clean(bauakte.description) }
+    private var remarks: String? {
+        FreeText.clean([bauakte.originNote, FreeText.clean(bauakte.description)].compactMap { $0 }.joined(separator: "\n"))
+    }
     private var dispositionNotes: [String] {
         var seen = Set<String>()
         return content.todayAssignments.compactMap { FreeText.clean($0.notes) }.filter { seen.insert($0).inserted }

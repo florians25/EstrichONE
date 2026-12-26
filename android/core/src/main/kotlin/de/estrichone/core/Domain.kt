@@ -65,6 +65,8 @@ data class Bauakte(val entity: LocalEntity) {
     /** Stand der automatischen Standortermittlung aus der Baustellenadresse („pending“, „failed“, „notFound“, „disabled“). */
     val geocodeState: String = d.str("geocodeState") ?: "none"
     val description: String? = d.str("description")
+    /** Fester Hinweis zur Herkunft (aus Anfrage übernommen), über den Bemerkungen, nicht änderbar; ältere Server ohne Feld. */
+    val originNote: String? = d.str("originNote")?.trim()?.takeIf { it.isNotEmpty() }
     val customerId: String? = d.str("customerId")?.lowercase()
     /** Zuständige Person im Betrieb. */
     val responsibleUserId: String? = d.str("responsibleUserId")?.lowercase()

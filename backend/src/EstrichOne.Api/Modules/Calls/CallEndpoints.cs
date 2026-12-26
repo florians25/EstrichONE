@@ -341,8 +341,15 @@ internal static class CallEndpoints
             call.ScreedType is { } screed ? $"Estrich laut Anfrage: {screed}" : null,
             call.DesiredStart is { } start ? $"Wunschtermin: {start.ToString("dd.MM.yyyy", German)}" : null,
         }.Concat(call.Answers.Select(a => $"{a.Label}: {a.Value}")).Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (description.Length > MaxDescription)
+        {
+            var hint = $"{Environment.NewLine}Gekürzt, vollständiger Text in der Anfrage.";
+            description = description[..(MaxDescription - hint.Length)].TrimEnd() + hint;
+        }
+
         var created = await bauakten.CreateAsync(Guid.CreateVersion7(), title, street, postalCode, city,
-            string.IsNullOrWhiteSpace(description) ? null : description, customerId, request.Status, cancellationToken);
+            string.IsNullOrWhiteSpace(description) ? null : description, customerId, request.Status,
+            OriginOf(call), cancellationToken);
         if (created is not { } bauakte)
         {
             return Validation("Die Bauakte konnte nicht angelegt werden.");
@@ -397,6 +404,17 @@ internal static class CallEndpoints
         call.Delete(clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
+    }
+
+    /// <summary>Höchstlänge der Bemerkungen einer Bauakte; eine Anfrage darf länger sein.</summary>
+    private const int MaxDescription = 4000;
+
+    /// <summary>Fester Hinweis in der Bauakte; gleicher Wortlaut wie in der Migration BauakteHerkunft.</summary>
+    private static string OriginOf(CallRecord call)
+    {
+        var day = TimeZoneInfo.ConvertTime(call.CalledAt, Berlin).ToString("dd.MM.yyyy", German);
+        return call.Number is { } number ? $"Diese Bauakte wurde aus der Anfrage {number} vom {day} übernommen."
+            : $"Diese Bauakte wurde aus einer Anfrage vom {day} übernommen.";
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

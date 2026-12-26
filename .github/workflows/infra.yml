@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      VERSION: 1.1.1-ci
+      VERSION: 1.1.2-ci
     steps:
       - uses: actions/checkout@v5
       - name: Shellcheck
@@ -226,7 +226,7 @@ jobs:
     timeout-minutes: 40
     env:
       # Gleiche Versionslinie (x.y) wie die letzte Veröffentlichung und neuer: Nur darin aktualisiert die Automatik.
-      VERSION: 1.1.1-ci
+      VERSION: 1.1.2-ci
     steps:
       - uses: actions/checkout@v5
       - name: Images dieser Version lokal bauen (Namen wie in der Registry)

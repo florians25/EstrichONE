@@ -34,6 +34,7 @@ internal sealed class BauakteConfiguration : IEntityTypeConfiguration<Bauakte>
         builder.Property(bauakte => bauakte.SiteContactPhone).HasMaxLength(50);
         builder.Property(bauakte => bauakte.SiteContactEmail).HasMaxLength(320);
         builder.Property(bauakte => bauakte.SiteNotes).HasMaxLength(Bauakte.MaxSiteNotesLength);
+        builder.Property(bauakte => bauakte.OriginNote).HasMaxLength(Bauakte.MaxOriginNoteLength);
         builder.Property(bauakte => bauakte.CancellationReason).HasMaxLength(500);
         builder.Property(bauakte => bauakte.ReviewReason).HasMaxLength(Bauakte.MaxReviewReasonLength);
         builder.Property(bauakte => bauakte.ReviewStamp).HasMaxLength(1000);

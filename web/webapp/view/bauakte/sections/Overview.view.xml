@@ -39,9 +39,11 @@
 					<Button icon="sap-icon://edit" type="Transparent" tooltip="{akte>label} bearbeiten" press=".onEditFreeText"
 						visible="{= ${akte>/canEdit} === true }"/>
 				</HBox>
+				<ObjectStatus text="{akte>fixed}" icon="sap-icon://locked" state="Information" visible="{= !!${akte>fixed} }" class="eoFreeTextFixed"
+					tooltip="Fester Hinweis, nicht änderbar"/>
 				<!-- Eigenes, bereits escaptes HTML (nur a und br, util/freeText.ts); FormattedText würde tel: und mailto: entfernen -->
 				<core:HTML content="{akte>html}" visible="{= !!${akte>text} }" sanitizeContent="false" preferDOM="false"/>
-				<Text text="{akte>emptyText}" visible="{= !${akte>text} }" class="eoMuted"/>
+				<Text text="{akte>emptyText}" visible="{= !${akte>text} &amp;&amp; !${akte>fixed} }" class="eoMuted"/>
 				<Link text="{= ${akte>expanded} ? 'Weniger anzeigen' : 'Mehr anzeigen' }" press=".onToggleFreeText" visible="{= ${akte>long} === true }"
 					class="eoFreeTextMore"/>
 			</VBox>

@@ -161,6 +161,7 @@ fun SectionEditor(bauakteId: String, section: BauakteSection, onChanged: (Boolea
                             DictationField(text, { text = it.take(FreeText.SITE_NOTES_MAX) }, FreeText.SITE_NOTES_LABEL, minLines = 4)
                             Secondary(FreeText.SITE_NOTES_HELP)
                         } else {
+                            bauakte.originNote?.let { OriginNoteRow(it) }
                             DictationField(text, { text = it.take(FreeText.REMARKS_MAX) }, FreeText.REMARKS_LABEL, minLines = 4)
                         }
                     }

@@ -24,7 +24,8 @@ public sealed record NewBauakte(
     Guid Id, string Title, string? Street = null, string? PostalCode = null, string? City = null, double? Latitude = null,
     double? Longitude = null, string? Description = null, Guid? CustomerId = null, string? TemplateKey = null,
     BauakteStatus InitialStatus = BauakteStatus.Planned, BauakteProject? Project = null, DateOnly? PlannedStart = null,
-    DateOnly? PlannedEnd = null, string? SiteNotes = null, BauaktePhase? InitialPhase = null);
+    DateOnly? PlannedEnd = null, string? SiteNotes = null, BauaktePhase? InitialPhase = null,
+    string? OriginNote = null);
 
 /// <summary>Anlage einer Bauakte – gemeinsam für REST-API und Synchronisation.</summary>
 public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser currentUser, BauakteNumberGenerator numbers, IBauakteHistory history,
@@ -61,6 +62,7 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
         var bauakte = Bauakte.Create(request.Id, request.Title, currentUser.UserId);
         bauakte.ChangeAddress(request.Street, request.PostalCode, request.City, request.Latitude, request.Longitude);
         bauakte.Describe(request.Description);
+        bauakte.SetOrigin(request.OriginNote);
         bauakte.AssignCustomer(request.CustomerId);
         bauakte.ApplyTemplate(request.TemplateKey);
         bauakte.ChangeSiteNotes(request.SiteNotes);

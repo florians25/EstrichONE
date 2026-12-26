@@ -197,6 +197,14 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
     public const int MaxSiteNotesLength = 3000;
 
     /// <summary>
+    /// Fester Hinweis zur Herkunft, z. B. „aus der Anfrage … übernommen“. Steht über den Bemerkungen, wird nur beim Anlegen gesetzt und
+    /// lässt sich weder ändern noch entfernen.
+    /// </summary>
+    public string? OriginNote { get; private set; }
+
+    public const int MaxOriginNoteLength = 300;
+
+    /// <summary>
     /// Hinweise und Zugang: ein Freitext für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, in allen
     /// Ansichten hervorgehoben. Enthält seit der Zusammenführung auch das frühere Feld „Zugang / Besonderheiten“
     /// (<c>project.siteAccess</c>).
@@ -529,6 +537,9 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public void Describe(string? description) => Description = description;
+
+    /// <summary>Hinweis zur Herkunft einmalig setzen; ein vorhandener bleibt.</summary>
+    public void SetOrigin(string? note) => OriginNote ??= Blank(note);
 
     public void ChangeProject(BauakteProject project)
     {

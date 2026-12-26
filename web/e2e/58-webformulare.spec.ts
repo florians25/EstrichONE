@@ -124,6 +124,16 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await convert.getByRole('button', { name: 'Bauakte anlegen' }).click();
   await expect(page).toHaveURL(/\/bauakten\/[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { name: new RegExp(`Neubau ${mark}`) }).first()).toBeVisible();
+  // Fester Hinweis bei den Bemerkungen: bleibt stehen, auch wenn der Text geleert wird.
+  const origin = page.locator('.eoFreeText', { hasText: /aus der Anfrage \S+ vom \d\d\.\d\d\.\d{4} übernommen/ });
+  await expect(origin).toBeVisible();
+  await origin.getByRole('button', { name: 'Bemerkungen bearbeiten' }).click();
+  const remarks = page.getByRole('dialog', { name: 'Bemerkungen bearbeiten' });
+  await remarks.getByRole('textbox').fill('');
+  await remarks.getByRole('button', { name: 'Speichern' }).click();
+  await expect(remarks).toBeHidden();
+  await expect(origin).toBeVisible();
+  await expect(origin).not.toContainText('Neubau, Heizestrich im ganzen Haus.');
   await site.reload();
   await expect(site.locator('body')).toContainText('Neubau, Heizestrich im ganzen Haus.'); // eigene Angaben des Kunden
   await expect(site.locator('body')).not.toContainText(`Neubau ${mark}`); // interner Titel bleibt intern

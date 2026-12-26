@@ -140,6 +140,7 @@ struct BasicsSectionEditView: View {
                                minLines: 4, identifier: "siteNotesField")
                 DictationRow(text: $text, identifier: "dictateSiteNotes")
             } else {
+                if let origin = bauakte.originNote { OriginNoteRow(text: origin) }
                 FreeTextEditor(title: "Bemerkungen", prompt: "Absprachen, Besonderheiten, Hinweise für Büro und Kolonne", text: $text,
                                minLines: 4, identifier: "remarksField")
                 DictationRow(text: $text, identifier: "dictateRemarks")

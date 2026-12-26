@@ -42,7 +42,7 @@ export function convertInquiry(detail: InquiryDetail, match: { id: string; line:
 			{ key: "status", label: "Stand", type: "segmented", options: [{ key: "planned", text: "Beauftragt" }, { key: "inquiry", text: "Noch kein Auftrag" }] },
 			...(detail.files.length ? [{ key: "copyFiles", label: detail.files.length === 1 ? "Datei übernehmen" : `${detail.files.length} Dateien übernehmen`, type: "switch" as const }] : []),
 			...(detail.updateMails === "on" ? [{ key: "notify", label: "Kunden per E-Mail benachrichtigen", type: "switch" as const }] : []),
-			{ key: "info", type: "info", help: "Nachricht, Fläche, Estrich, Wunschtermin und Zusatzangaben stehen danach in der Beschreibung der Bauakte." },
+			{ key: "info", type: "info", help: "Nachricht, Fläche, Estrich, Wunschtermin und Zusatzangaben stehen danach in den Bemerkungen der Bauakte. Der Hinweis auf die Anfrage bleibt dort dauerhaft stehen." },
 		],
 		submit: (v) => {
 			const text = (k: string) => (v[k] ? String(v[k]).trim() : null);

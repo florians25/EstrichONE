@@ -218,6 +218,7 @@ object DemoData {
                 "mixingSitePhotoIds" to listOf("0193a1b2-de00-7000-8000-00000000a005"), "semiTrailerAccess" to false, "semiTrailerNote" to "Wendehammer zu eng, Anlieferung mit Dreiachser",
                 "waterOnSiteLocation" to "Außenhahn an der Garage", "powerOnSiteLocation" to "Baustromverteiler an der Einfahrt", "residualSand" to "bigPack"),
             -2, 3, mapOf("latitude" to 48.5372, "longitude" to 12.1521, "description" to "Heizestrich CT-C25-F4, 65 mm, EG und OG",
+                "originNote" to "Diese Bauakte wurde aus der Anfrage A-2026-0012 vom 02.12.2026 übernommen.",
                 "siteNotes" to "Zufahrt über die Hofeinfahrt, Schlüssel bei Familie Huber (Tel. 0871 4433221).\nHund im Garten, Tor bitte immer schließen.\n\nPumpe am Straßenrand, Schlauch über die Terrasse.",
                 "siteContactName" to "Herr Schneider", "siteContactPhone" to "0171 2345678", "updatedAt" to time(-1800)))
         bauakte(HALLE, "2026-042", "Halle Gewerbering", "planned", "Gewerbering 3", "84030", "Ergolding", HUBER_BAU,

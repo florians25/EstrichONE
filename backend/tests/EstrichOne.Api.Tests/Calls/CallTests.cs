@@ -96,4 +96,38 @@ public sealed class CallTests(PostgresFixture postgres) : IAsyncLifetime
         reopen.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await office.GetFromJsonAsync<List<CallResponse>>("/api/v1/calls?kind=inquiry&open=true", TestJson.Options, Ct))!.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task ConvertedInquiry_LeavesPermanentOriginNote_AndLongTextFits()
+    {
+        using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        var id = Guid.CreateVersion7();
+        await SaveAsync(office, new
+        {
+            id, kind = "inquiry", source = "email", callerName = "Petra Lang", subject = "Garage", notes = new string('x', 6000),
+            calledAt = "2026-12-20T23:30:00Z",
+        }, id);
+        using var convert = await office.PostAsJsonAsync($"/api/v1/calls/{id}/convert", new { }, Ct);
+        convert.StatusCode.ShouldBe(HttpStatusCode.OK, await convert.Content.ReadAsStringAsync(Ct));
+        var result = (await convert.Content.ReadFromJsonAsync<ConvertInquiryResponse>(TestJson.Options, Ct))!;
+        var url = $"/api/v1/bauakten/{result.BauakteId}";
+        var created = (await office.GetFromJsonAsync<BauakteDetail>(url, TestJson.Options, Ct))!;
+        var note = $"Diese Bauakte wurde aus der Anfrage {result.Inquiry.Number} vom 21.12.2026 übernommen.";
+
+        // Bemerkungen leeren und den Hinweis ausdrücklich überschreiben: Er bleibt trotzdem stehen.
+        using var update = new HttpRequestMessage(HttpMethod.Put, url)
+        {
+            Content = JsonContent.Create(new { title = created.Title, status = "planned", description = (string?)null, originNote = "" }),
+        };
+        update.Headers.TryAddWithoutValidation("If-Match", $"\"{created.Version}\"");
+        using var updated = await office.SendAsync(update, Ct);
+        updated.StatusCode.ShouldBe(HttpStatusCode.OK, await updated.Content.ReadAsStringAsync(Ct));
+        var after = (await office.GetFromJsonAsync<BauakteDetail>(url, TestJson.Options, Ct))!;
+
+        created.OriginNote.ShouldBe(note);
+        created.Description!.Length.ShouldBeLessThanOrEqualTo(4000);
+        created.Description.ShouldEndWith("Gekürzt, vollständiger Text in der Anfrage.");
+        after.Description.ShouldBeNull();
+        after.OriginNote.ShouldBe(note);
+    }
 }

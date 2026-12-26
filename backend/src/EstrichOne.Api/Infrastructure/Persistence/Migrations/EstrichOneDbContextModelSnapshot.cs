@@ -1046,6 +1046,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("number");
 
+                    b.Property<string>("OriginNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("origin_note");
+
                     b.Property<string>("Phase")
                         .IsRequired()
                         .HasMaxLength(30)

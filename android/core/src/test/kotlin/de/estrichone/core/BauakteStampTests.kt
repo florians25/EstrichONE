@@ -32,6 +32,15 @@ class BauakteStampTests {
     }
 
     @Test
+    @DisplayName("Fester Hinweis zur Herkunft aus einer Anfrage; ältere Server ohne Feld")
+    fun originNote() {
+        val note = "Diese Bauakte wurde aus der Anfrage A-2026-0012 vom 02.12.2026 übernommen."
+        assertEquals(note, bauakte("originNote" to note).originNote)
+        assertNull(bauakte("originNote" to " ").originNote)
+        assertNull(bauakte().originNote)
+    }
+
+    @Test
     @DisplayName("Ohne bekannten Anlegenden ohne „von“; unverändert seit der Anlage ohne zweite Zeile")
     fun unknownCreator() {
         val b = bauakte("createdAt" to "2026-12-18T08:41:00Z", "updatedAt" to "2026-12-18T08:41:00Z")

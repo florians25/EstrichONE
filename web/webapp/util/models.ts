@@ -107,6 +107,8 @@ export interface BauakteDetail extends BauakteListItem {
   /** Wer zuletzt geändert hat (nur Änderungen durch Benutzer; Zeitpunkt ist `updatedAt`). */
   updatedByUserId?: string | null;
   updatedByName?: string | null;
+  /** Fester Hinweis zur Herkunft (aus Anfrage übernommen), nicht änderbar. */
+  originNote?: string | null;
   plannedStart: string | null;
   plannedEnd: string | null;
   siteContactName: string | null;

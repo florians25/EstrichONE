@@ -24,6 +24,8 @@ export interface FreeTextBlock {
 	maxLength: number;
 	/** Text, wenn nichts erfasst ist (Bemerkungen: „Keine Bemerkungen“). */
 	emptyText: string;
+	/** Fester Hinweis über dem Text, nicht bearbeitbar (Herkunft der Bauakte); sonst leer. */
+	fixed: string;
 }
 
 /**
@@ -115,17 +117,20 @@ export function isLong(text: string | null | undefined): boolean {
  * Felder aus dem Formular-Schema. Hinweise und Bemerkungen erscheinen immer (leer = „Nicht erfasst“ bzw. „Keine
  * Bemerkungen“), Schema-Felder nur mit Inhalt, damit die Übersicht ruhig bleibt.
  */
-export function freeTextBlocks(schema: FormSchema | null, b: { siteNotes?: string | null; description?: string | null } & Parameters<typeof readValue>[0]): FreeTextBlock[] {
+export function freeTextBlocks(schema: FormSchema | null, b: { siteNotes?: string | null; description?: string | null; originNote?: string | null } & Parameters<typeof readValue>[0]): FreeTextBlock[] {
 	const block = (key: string, label: string, text: string | null | undefined, source: FreeTextBlock["source"], path: string, maxLength: number,
 		important = false, emptyText = "Nicht erfasst"): FreeTextBlock => {
 		const value = (text ?? "").trim();
 		return { key, label, text: value, html: `<div class="eoFreeTextBody">${freeTextHtml(value)}</div>`, long: isLong(value), expanded: false, important, source, path,
-			maxLength, emptyText };
+			maxLength, emptyText, fixed: "" };
 	};
 	const out = [
 		block("siteNotes", SITE_NOTES_LABEL, b?.siteNotes, "bauakte", "siteNotes", SITE_NOTES_MAX, true),
 		block("description", REMARKS_LABEL, b?.description, "bauakte", "description", REMARKS_MAX, false, REMARKS_EMPTY),
 	];
+	// Fester Hinweis zur Herkunft (aus Anfrage übernommen): steht über den Bemerkungen und ist nicht bearbeitbar.
+	// Geschützte Bindestriche, damit die Anfragenummer nicht umbricht.
+	out[1].fixed = (b?.originNote?.trim() ?? "").replace(/-(?=\d)/g, "\u2011");
 	for (const g of schema?.groups ?? []) {
 		for (const f of g.fields) {
 			if (f.type !== "textarea") continue;

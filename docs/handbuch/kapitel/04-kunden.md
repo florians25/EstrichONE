@@ -143,7 +143,8 @@ Kontakt, Zuständigkeit und Verlauf. Fehlen Angaben, nennt ein Hinweis sie; **Er
 - Antwortet der Kunde, erhält Ihr Betrieb eine kurze E-Mail mit der Nachricht.
 - **In Bauakte umwandeln** fragt zuerst ab, was in der Anfrage fehlt, zum Beispiel Telefon, Fläche oder Wunschtermin. Unbekanntes lassen
   Sie leer. Darunter prüfen Sie Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
-  Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in der Beschreibung der Bauakte.
+  Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in den Bemerkungen der Bauakte.
+  Darüber steht dauerhaft der Hinweis, aus welcher Anfrage die Bauakte übernommen wurde. Er lässt sich nicht ändern oder entfernen.
 - **Weitere** → **Ohne Auftrag abschließen** beendet die Anfrage, sie bleibt unter **Alle** erhalten.
 - **Weitere** → **Als Spam melden** sperrt den Absender und löscht diese und seine weiteren Anfragen endgültig, mit Nachrichten, Dateien und E-Mails im
   Versandprotokoll. Weitere Anfragen mit zugeordnetem Kunden bleiben erhalten, umgewandelte lassen sich nicht melden. Bereits

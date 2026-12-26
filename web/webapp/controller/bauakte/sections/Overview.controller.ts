@@ -291,7 +291,7 @@ export default class Overview extends SectionBase {
 		if (block.source === "schema" && !schema) return;
 		const saved = await openForm<BauakteDetail>({
 			title: `${block.label} bearbeiten`, width: "56rem", initial: { value: block.text },
-			fields: [{ key: "value", type: "textarea", rows: 16, maxLength: block.maxLength, placeholder: block.key === "siteNotes" ? SITE_NOTES_PLACEHOLDER : undefined }],
+			fields: [{ key: "value", type: "textarea", rows: 16, help: block.fixed ? `Bleibt immer stehen: ${block.fixed}` : undefined, maxLength: block.maxLength, placeholder: block.key === "siteNotes" ? SITE_NOTES_PLACEHOLDER : undefined }],
 			submit: (v) => {
 				const current = this.bauakte();
 				const value = typeof v.value === "string" && v.value.trim() ? v.value.trim() : null;

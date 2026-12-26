@@ -40,7 +40,7 @@ public sealed record BauakteDetail(
     bool? IsAssigned = null, bool? CanEdit = null, DateTimeOffset? ReviewRequestedAt = null, string? ReviewReason = null,
     BauaktePhase Phase = BauaktePhase.Ordered, BauakteLocationSource LocationSource = BauakteLocationSource.None,
     BauakteGeocodeState GeocodeState = BauakteGeocodeState.None, string? CreatedByName = null, Guid? UpdatedByUserId = null,
-    string? UpdatedByName = null);
+    string? UpdatedByName = null, string? OriginNote = null);
 
 /// <summary>„Erstbegehung nicht erforderlich“ setzen (<see cref="Waived"/> = true, Begründung optional) oder aufheben.</summary>
 public sealed record InitialInspectionWaiverRequest(bool Waived, [property: MaxLength(Bauakte.MaxWaiverReasonLength)] string? Reason = null);
@@ -707,7 +707,7 @@ internal static class BauakteEndpoints
         b.PlannedStart, b.PlannedEnd, b.SiteContactName, b.SiteContactPhone, b.SiteContactEmail, b.SiteNotes, b.CancellationReason, b.Project,
         b.InitialInspectionWaived, b.InitialInspectionWaivedReason, b.InitialInspectionWaivedByUserId, b.InitialInspectionWaivedByName,
         b.InitialInspectionWaivedAt, null, null, b.ReviewRequestedAt, b.ReviewReason, b.Phase, b.LocationSource, b.GeocodeState,
-        b.CreatedByName, b.UpdatedByUserId, b.UpdatedByName);
+        b.CreatedByName, b.UpdatedByUserId, b.UpdatedByName, b.OriginNote);
 
     /// <summary>Nicht sichtbare und nicht vorhandene Bauakten sind von außen nicht unterscheidbar.</summary>
     private static ProblemHttpResult NotFound() =>

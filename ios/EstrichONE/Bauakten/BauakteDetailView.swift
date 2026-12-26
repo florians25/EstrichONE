@@ -986,11 +986,16 @@ struct BauakteDetailView: View {
     /// (hinzufügen über „Weitere Aktionen“).
     @ViewBuilder
     private func remarks(_ content: BauakteContent) -> some View {
-        if let text = FreeText.clean(content.bauakte.description) {
+        let text = FreeText.clean(content.bauakte.description)
+        if text != nil || content.bauakte.originNote != nil {
             Section {
+                // Fester Hinweis (aus Anfrage übernommen): immer sichtbar, nicht änderbar.
+                if let origin = content.bauakte.originNote { OriginNoteRow(text: origin) }
                 // Die Überschrift steht schon über dem Abschnitt, in der Karte nur der Text.
-                FreeTextBlock(title: "Bemerkungen", text: text, symbol: "text.bubble", tint: Theme.textSecondary, showsTitle: false)
-                    .id("description")
+                if let text {
+                    FreeTextBlock(title: "Bemerkungen", text: text, symbol: "text.bubble", tint: Theme.textSecondary, showsTitle: false)
+                        .id("description")
+                }
             } header: {
                 sectionTitleLayout {
                     Text("Bemerkungen")

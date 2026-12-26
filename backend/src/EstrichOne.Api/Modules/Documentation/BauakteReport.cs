@@ -655,6 +655,7 @@ internal sealed class BauakteReportBuilder(
         }
 
         remarks.Add(new("Hinweise und Zugang", info.SiteNotes));
+        remarks.Add(new("Herkunft", info.OriginNote));
         remarks.Add(new("Beschreibung", info.Description));
 
         // Abschnitte in fester Reihenfolge; Kennwerte und eigene Felder in Gruppen und Reihenfolge des Formulars.

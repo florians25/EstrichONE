@@ -46377,6 +46377,12 @@
               "null",
               "string"
             ]
+          },
+          "originNote": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

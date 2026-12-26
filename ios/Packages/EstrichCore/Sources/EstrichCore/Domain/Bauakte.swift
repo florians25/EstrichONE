@@ -132,6 +132,8 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     /// Stand der automatischen Standortermittlung aus der Baustellenadresse (Server).
     public let geocodeState: GeocodeState
     public let description: String?
+    /// Fester Hinweis zur Herkunft (aus Anfrage übernommen), über den Bemerkungen, nicht änderbar; ältere Server ohne Feld.
+    public let originNote: String?
     public let customerId: UUID?
     /// Zuständige Person im Betrieb.
     public let responsibleUserId: UUID?
@@ -183,6 +185,7 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
         locationSource = data["locationSource"]?.string.flatMap(SiteLocationSource.init(rawValue:))
         geocodeState = data["geocodeState"]?.string.flatMap(GeocodeState.init(rawValue:)) ?? GeocodeState.none
         description = data["description"]?.string
+        originNote = FreeText.clean(data["originNote"]?.string)
         responsibleUserId = data["responsibleUserId"]?.string.flatMap(UUID.init(uuidString:))
         customerId = data["customerId"]?.string.flatMap(UUID.init(uuidString:))
         templateKey = data["templateKey"]?.string

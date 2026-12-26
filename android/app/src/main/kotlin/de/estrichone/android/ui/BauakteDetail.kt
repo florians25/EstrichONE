@@ -2,6 +2,7 @@ package de.estrichone.android.ui
 
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EventAvailable
@@ -670,17 +671,31 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
 /** Reihenfolge im Block „Hinweise“: Hinweise und Zugang zuerst, danach weitere Freitexte des Büros. */
 private fun textRank(block: de.estrichone.core.FreeText.Block): Int = if (block.important) 0 else 1
 
+/** Fester Hinweis zur Herkunft der Bauakte; mit Schloss, weil er sich nicht ändern lässt. */
+@Composable
+internal fun OriginNoteRow(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().testTag("originNote"), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Lock, "Fester Hinweis, nicht änderbar", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /** Bemerkungen (description der Bauakte) direkt unter den Baustellenbedingungen; ohne Text entfällt der Abschnitt (Menü „Bemerkungen hinzufügen“). */
 @Composable
 private fun Remarks(b: Bauakte, viewOnly: Boolean) {
-    val text = b.description?.trim()?.takeIf { it.isNotEmpty() } ?: return
+    val text = b.description?.trim()?.takeIf { it.isNotEmpty() }
+    if (text == null && b.originNote == null) return
     // Nur die Bemerkungen bearbeiten (Blatt), nicht die gesamten Basisdaten.
     var editing by remember(b.id) { mutableStateOf(false) }
     if (editing) SectionEditSheet(b.id, BauakteSection.Remarks) { editing = false }
     val edit = if (viewOnly) null else ({ editing = true })
     SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else "Bearbeiten", onAction = { edit?.invoke() })
+    // Fester Hinweis (aus Anfrage übernommen): immer sichtbar, nicht änderbar.
+    b.originNote?.let { SectionCard { OriginNoteRow(it, Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) } }
+    if (text != null && b.originNote != null) Spacer(Modifier.height(Space.s))
     // Die Überschrift steht schon über der Karte, in der Karte nur der Text („Bearbeiten“ steht an der Überschrift).
-    FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = null, showsLabel = false)
+    if (text != null) FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = null, showsLabel = false)
 }
 
 /**

@@ -304,3 +304,24 @@ enum FreeTextLinks {
         return result
     }
 }
+
+/// Fester Hinweis zur Herkunft der Bauakte (aus Anfrage übernommen); mit Schloss, weil er sich nicht ändern lässt.
+struct OriginNoteRow: View {
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(text)
+                .font(Typo.subhead)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "lock.fill").foregroundStyle(Theme.accent)
+        }
+        .labelStyle(TightLabelStyle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Fester Hinweis, nicht änderbar")
+        .accessibilityIdentifier("originNote")
+    }
+}

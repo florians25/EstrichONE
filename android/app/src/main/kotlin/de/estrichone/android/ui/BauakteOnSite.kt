@@ -358,7 +358,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
     val lists = remember(b.id) { session.service.valueLists() }
     val siteNotes = remember(b.siteNotesAndAccess) { OnSiteBoard.siteNotePoints(b.siteNotesAndAccess) }
     val conditions = OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.lines(b.project, lists), b.siteNotesAndAccess)
-    val remarks = b.description?.trim()?.ifBlank { null }
+    val remarks = listOfNotNull(b.originNote, b.description?.trim()?.ifBlank { null }).joinToString("\n").ifBlank { null }
     val blocks = OnSiteBoard.infoBlocks(
         hasSiteContact = b.siteContactName != null || b.siteContactPhone != null || customerName != null,
         hasHints = pinned.isNotEmpty() || dispo.isNotEmpty(),

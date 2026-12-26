@@ -259,6 +259,7 @@ struct DemoContent: Sendable {
                               "residualSand": "bigPack"],
                     start: -2, end: 3,
                     extra: ["latitude": 48.5372, "longitude": 12.1521, "description": "Heizestrich CT-C25-F4, 65 mm, EG und OG",
+                            "originNote": "Diese Bauakte wurde aus der Anfrage A-2026-0012 vom 02.12.2026 übernommen.",
                             "siteContactName": "Herr Schneider", "siteContactPhone": "0171 2345678", "updatedAt": time(-1800),
                             "siteNotes": "Zufahrt über die Hofeinfahrt, Schlüssel bei Familie Huber (Tel. 0871 4433221).\nHund im Garten, Tor bitte immer schließen.\n\nPumpe am Straßenrand, Schlauch über die Terrasse."]),
             bauakte(Self.halle, number: "2026-042", title: "Halle Gewerbering", status: "planned", street: "Gewerbering 3",
