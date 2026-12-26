@@ -122,6 +122,9 @@ internal sealed partial class Notifier(
         }
     }
 
+    public Task RemoveAsync(string objectType, IReadOnlyCollection<Guid> objectIds, CancellationToken cancellationToken) =>
+        db.Set<Notification>().Where(n => n.ObjectType == objectType && n.ObjectId != null && objectIds.Contains(n.ObjectId.Value)).ExecuteDeleteAsync(cancellationToken);
+
     public async Task MarkReadAsync(Guid userId, string objectType, Guid objectId, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();

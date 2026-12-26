@@ -101,8 +101,8 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
     /// <summary>Der Kunde hat über das Kundenportal geschrieben und noch keine Antwort.</summary>
     public bool AwaitingReply { get; private set; }
 
-    /// <summary>Wer die Anfrage aufgenommen hat bzw. bearbeitet.</summary>
-    public Guid HandledByUserId { get; private set; }
+    /// <summary>Wer die Anfrage aufgenommen hat bzw. bearbeitet; null: Zentrale, keine feste Person.</summary>
+    public Guid? HandledByUserId { get; private set; }
     public DateTimeOffset CalledAt { get; private set; }
 
     public long Version { get; set; }
@@ -114,7 +114,7 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
     {
     }
 
-    public static CallRecord Create(Guid id, CallKind kind, Guid handledByUserId, DateTimeOffset calledAt) =>
+    public static CallRecord Create(Guid id, CallKind kind, Guid? handledByUserId, DateTimeOffset calledAt) =>
         new() { Id = id, Kind = kind, HandledByUserId = handledByUserId, CalledAt = calledAt };
 
     public void Update(CallDetails d)
@@ -197,7 +197,7 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
         Answers = answers.ToList();
     }
 
-    public void Assign(Guid userId) => HandledByUserId = userId;
+    public void Assign(Guid? userId) => HandledByUserId = userId;
 
     public void OpenStatusPage(string tokenHash, string tokenProtected)
     {

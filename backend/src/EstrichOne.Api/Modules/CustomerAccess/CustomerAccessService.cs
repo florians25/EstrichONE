@@ -182,7 +182,7 @@ internal sealed class CustomerAccessService(
     }
 
     private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string button, string url, Guid? userId,
-        CancellationToken cancellationToken) => SendAsync(account, subject, $"{text}\n\n{button}:\n{url}", CustomerMailHtml.FromText(text) + CustomerMailHtml.LinkLine(button, url),
+        CancellationToken cancellationToken) => SendAsync(account, subject, $"{text}\n\n{button}:\n{url}", CustomerMailHtml.FromText(text) + CustomerMailHtml.Button(button, url),
             new CustomerMailLayout("Der Link gilt nur für Sie. Bitte leiten Sie diese E-Mail nicht weiter."), null, userId, cancellationToken);
 
     private Task<CustomerMailResult> SendAsync(CustomerAccount account, string subject, string text, string html, CustomerMailLayout layout, Guid? bauakteId, Guid? userId,
@@ -211,9 +211,20 @@ internal sealed class CustomerAccessService(
         var unread = await db.Set<CustomerMessage>().AsNoTracking().Where(m => ids.Contains(m.BauakteId) && m.ContactId == account.ContactId && m.FromOffice && m.ReadAt == null)
             .GroupBy(m => m.BauakteId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
         var items = await ItemsAsync(account, ids, cancellationToken);
+
+        // Titelbild: das neueste freigegebene Foto. Nur für die ersten Karten, damit die Übersicht auch bei vielen Baustellen schnell bleibt.
+        var covers = new Dictionary<Guid, Guid>();
+        foreach (var share in shares.Where(s => s.FileIds.Count > 0).OrderByDescending(s => bauakten[s.BauakteId].CreatedAt).Take(8))
+        {
+            if ((await files.ListAsync(share.BauakteId, cancellationToken)).Where(f => f.Kind == "photo" && f.HasPreview && IsShared(share, f)).MaxBy(f => f.CapturedAt ?? f.CreatedAt) is { } photo)
+            {
+                covers[share.BauakteId] = photo.Id;
+            }
+        }
+
         return new CustomerOverviewView(account.Name, items.Where(i => i.NeedsAnswer).Select(View).ToList(),
             shares.Select(s => (Share: s, Bauakte: bauakten[s.BauakteId])).OrderBy(x => BauaktePhases.IsClosed(x.Bauakte.Phase)).ThenByDescending(x => x.Bauakte.CreatedAt)
-                .Select(x => Card(x.Bauakte, x.Share, unread.GetValueOrDefault(x.Bauakte.Id))).ToList(),
+                .Select(x => Card(x.Bauakte, x.Share, unread.GetValueOrDefault(x.Bauakte.Id)) with { Cover = covers.TryGetValue(x.Bauakte.Id, out var cover) ? cover : null }).ToList(),
             items.Where(i => !i.NeedsAnswer).OrderByDescending(i => i.At).Select(View).ToList(),
             await NewsAsync(account.ContactId, ids, bauakten.ToDictionary(b => b.Key, b => b.Value.Title), 6, cancellationToken));
     }
@@ -264,7 +275,7 @@ internal sealed class CustomerAccessService(
     {
         var next = share.Appointments.FirstOrDefault(a => !IsPast(a));
         var (status, step) = Status(b.Phase);
-        return new CustomerSiteCard(b.Id, b.Number, b.Title, Address(b), status, step == 4, next is null ? null : When(next), unread);
+        return new CustomerSiteCard(b.Id, b.Number, b.Title, Address(b), status, step == 4, next is null ? null : When(next), unread, step);
     }
 
     public async Task<CustomerSiteView> SiteAsync(CustomerAccount account, CustomerShare share, Bauakte bauakte, string? error, string? draft, bool sent, CancellationToken cancellationToken)
@@ -274,7 +285,7 @@ internal sealed class CustomerAccessService(
         var messages = await db.Set<CustomerMessage>().Where(m => m.BauakteId == bauakte.Id && m.ContactId == account.ContactId).OrderBy(m => m.CreatedAt).ToListAsync(cancellationToken);
         var byId = all.ToDictionary(f => f.Id);
         var view = new CustomerSiteView(Card(bauakte, share, 0), Status(bauakte.Phase).Step, share.Info,
-            share.Appointments.Select(a => new CustomerAppointmentView(When(a), a.Title, a.Note, IsPast(a))).ToList(),
+            share.Appointments.Select(a => new CustomerAppointmentView(When(a), a.Title, a.Note, IsPast(a), a.Date)).ToList(),
             visible.Where(f => f.Kind == "document").Select(File).ToList(), visible.Where(f => f.Kind == "photo").Select(File).ToList(),
             (await ItemsAsync(account, [bauakte.Id], cancellationToken)).Where(i => i.NeedsAnswer && i.BauakteId == bauakte.Id).Select(View).ToList(), share.AllowMessages,
             messages.Select(m => new CustomerMessageView(!m.FromOffice, m.AuthorName, m.Text, m.CreatedAt,

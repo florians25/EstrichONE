@@ -1,0 +1,19 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Nachrichten mit dem Kunden; Zeilen aus util/customerChat im Modell "chat" -->
+	<VBox renderType="Bare" class="eoKChat">
+		<Text text="Noch keine Nachrichten." class="eoMuted eoKChatEmpty" visible="{= !(${chat>/rows}.length > 0) }"/>
+		<VBox id="customerChat" renderType="Bare" class="eoKChatList" items="{path: 'chat>/rows', templateShareable: false}" visible="{= ${chat>/rows}.length > 0 }">
+			<VBox renderType="Bare" class="eoKChatRow"><customData><core:CustomData key="side" value="{chat>side}" writeToDom="true"/></customData>
+				<Text text="{chat>day}" class="eoKChatDay" visible="{= !!${chat>day} }"/>
+				<HBox renderType="Bare" class="eoKChatName" visible="{= !!${chat>author} }"><Text text="{chat>author}"/></HBox>
+				<VBox renderType="Bare" class="eoKChatBubble">
+					<Text text="{chat>text}" renderWhitespace="true" visible="{= !!${chat>text} }"/>
+					<VBox renderType="Bare" items="{path: 'chat>files', templateShareable: false}" class="eoKChatFiles" visible="{= ${chat>files}.length > 0 }">
+						<Link text="{chat>name}" href="{chat>url}" target="_blank" wrapping="true"/>
+					</VBox>
+					<HBox renderType="Bare" class="eoKChatMeta"><Text text="{chat>meta}"/><ObjectStatus text="Neu" state="Information" inverted="true" visible="{chat>isNew}"/></HBox>
+				</VBox>
+			</VBox>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

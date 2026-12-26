@@ -16,7 +16,8 @@ internal sealed record CustomerPasswordView(string? Link, string Email, bool Fir
 
 internal sealed record CustomerNoticeView(string Title, string Text, bool ToLogin);
 
-internal sealed record CustomerSiteCard(Guid Id, string? Number, string Title, string? Address, string Status, bool Done, string? Next, int Unread);
+internal sealed record CustomerSiteCard(Guid Id, string? Number, string Title, string? Address, string Status, bool Done, string? Next, int Unread,
+    int? Step = null, Guid? Cover = null);
 
 internal sealed record CustomerItemView(string Title, string? Detail, DateTimeOffset At, string State, string? Url, string? Hint);
 
@@ -30,7 +31,7 @@ internal sealed record CustomerFileView(Guid Id, string Name, bool Photo, bool P
 
 internal sealed record CustomerMessageView(bool Own, string Author, string Text, DateTimeOffset At, IReadOnlyList<CustomerFileView> Files);
 
-internal sealed record CustomerAppointmentView(string When, string Title, string? Note, bool Past);
+internal sealed record CustomerAppointmentView(string When, string Title, string? Note, bool Past, DateOnly Date = default);
 
 /// <param name="Step">Position in <see cref="CustomerPage.Steps"/>; null bei pausierten und beendeten Baustellen.</param>
 internal sealed record CustomerSiteView(CustomerSiteCard Card, int? Step, string? Info, IReadOnlyList<CustomerAppointmentView> Appointments,
@@ -69,7 +70,18 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             _ => NoticePage(b),
         };
         var signedIn = Overview is not null || Site is not null || Account is not null;
-        return InquiryPages.Page(title, b.ToString(), Frame, nonce, null, signedIn, signedIn ? Nav() : null, personalLink: false);
+        var door = Login is not null || Forgot is not null || Password is not null;
+        var body = door ? Door(b.ToString()) : b.ToString();
+        return InquiryPages.Page(title, body, Frame, nonce, null, signedIn || door, signedIn ? Nav() : null, personalLink: false);
+    }
+
+    /// <summary>Anmeldung mit kurzer Vorstellung des Portals daneben; auf dem Handy steht das Formular zuerst.</summary>
+    private string Door(string form)
+    {
+        static string Point(string icon, string title, string text) => $"<li>{InquiryPages.Icon(icon)}<div><strong>{title}</strong><br>{text}</div></li>";
+        return $"<div class=\"tor\"><div class=\"torform\">{(Frame.HasLogo ? InquiryPages.Logo(Frame) : string.Empty)}{form}</div><div class=\"torbild\"><h2>Ihre Baustelle auf einen Blick</h2><ul>"
+            + Point("termin", "Termine", "Wann wir kommen und was als Nächstes ansteht") + Point("datei", "Unterlagen und Fotos", "Jederzeit ansehen und herunterladen")
+            + Point("chat", "Nachrichten", "Fragen direkt an uns senden, auch mit Fotos") + "</ul></div></div>";
     }
 
     private string Nav()
@@ -230,7 +242,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             return;
         }
 
-        b.Append("<section class=\"kachel\"><h2>Neuigkeiten</h2><ol class=\"neues\">");
+        b.Append("<section class=\"kachel\" id=\"neuigkeiten\"><h2>").Append(InquiryPages.Icon("neu")).Append("Neuigkeiten</h2><ol class=\"neues\">");
         // Was zusammen gespeichert wurde, steht unter einem Zeitpunkt.
         var groups = news.GroupBy(n => (n.SiteId, When: InquiryPages.When(n.At))).ToList();
         foreach (var (i, group) in groups.Index())
@@ -262,7 +274,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
     private string OverviewPage(StringBuilder b, CustomerOverviewView v)
     {
-        Head(b, null, "Übersicht", $"Guten Tag, {v.Name}. Hier finden Sie alles zu Ihren Aufträgen bei uns.");
+        Head(b, "Übersicht", $"Guten Tag, {v.Name}", "Hier finden Sie alles zu Ihren Aufträgen bei uns.");
         b.Append("</div><div class=\"raster\"><div>");
         Items(b, "Wartet auf Ihre Antwort", v.Open, true);
         if (v.Sites.Count > 0)
@@ -270,7 +282,9 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             b.Append("<div class=\"baustellen\">");
             foreach (var s in v.Sites)
             {
-                b.Append("<a class=\"baustelle\" href=\"/kunde/baustelle/").Append(s.Id).Append("\"><span class=\"stand").Append(s.Done ? " gut" : string.Empty).Append("\">").Append(E(s.Status))
+                b.Append("<a class=\"baustelle\" href=\"/kunde/baustelle/").Append(s.Id).Append("\">");
+                b.Append(s.Cover is { } cover ? $"<img class=\"titelbild\" loading=\"lazy\" src=\"/kunde/datei/{s.Id}/{cover}?variante=display\" alt=\"\">"
+                    : $"<div class=\"titelbild\">{InquiryPages.Icon("haus")}</div>").Append("<div class=\"inhalt\"><span class=\"stand").Append(s.Done ? " gut" : string.Empty).Append("\">").Append(E(s.Status))
                     .Append("</span><h3>").Append(E(s.Title)).Append("</h3>");
                 foreach (var line in new[] { s.Address, s.Number is null ? null : $"Auftrag {s.Number}" })
                 {
@@ -280,13 +294,19 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
                     }
                 }
 
+                if (s.Step is { } step)
+                {
+                    b.Append("<div class=\"balken\" role=\"img\" aria-label=\"Schritt ").Append(step + 1).Append(" von ").Append(Steps.Length).Append("\">")
+                        .Insert(b.Length, string.Concat(Steps.Select((_, i) => i <= step ? "<i class=\"an\"></i>" : "<i></i>"))).Append("</div>");
+                }
+
                 b.Append("<div class=\"unten\">").Append(s.Next is null ? "Kein Termin eingetragen" : $"Nächster Termin: {E(s.Next)}");
                 if (s.Unread > 0)
                 {
-                    b.Append("<br><strong>").Append(s.Unread == 1 ? "1 neue Nachricht" : $"{s.Unread} neue Nachrichten").Append("</strong>");
+                    b.Append("<br><strong class=\"ungelesen\">").Append(s.Unread == 1 ? "1 neue Nachricht" : $"{s.Unread} neue Nachrichten").Append("</strong>");
                 }
 
-                b.Append("</div></a>");
+                b.Append("</div></div></a>");
             }
 
             b.Append("</div>");
@@ -308,68 +328,87 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
         $"/kunde/datei/{v.Card.Id}/{f.Id}{(variant is null ? string.Empty : $"?variante={variant}")}";
 
     private static string FileItem(CustomerSiteView v, CustomerFileView f) =>
-        $"<li><span class=\"art\" aria-hidden=\"true\">{(f.Photo ? "Foto" : f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Datei")}</span><div><a href=\"{FileUrl(v, f)}\" target=\"_blank\" rel=\"noopener\">{E(f.Name)}</a><div class=\"klein\">{Day(f.At)}</div></div></li>";
+        $"<li class=\"datei\"><span class=\"art\" aria-hidden=\"true\">{(f.Photo ? "Foto" : f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Datei")}</span><div><a href=\"{FileUrl(v, f)}\" target=\"_blank\" rel=\"noopener\">{E(f.Name)}</a><div class=\"klein\">{Day(f.At)}</div></div>{InquiryPages.Icon("laden")}</li>";
 
     private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+
+    /// <summary>Kalenderblatt; ohne Datum (Portal und Server verschieden alt) leer.</summary>
+    private static string Sheet(DateOnly date) => date == default ? string.Empty
+        : $"<span class=\"blatt\" aria-hidden=\"true\"><small>{date.ToString("MMM", German).TrimEnd('.')}</small>{date.Day}</span>";
+
+    /// <summary>Das Wichtigste zuerst: nächster Termin, Unterlagen, Fotos, Nachrichten; jede Fläche springt zum Abschnitt.</summary>
+    private static void Facts(StringBuilder b, CustomerSiteView v)
+    {
+        void Tile(string? target, string icon, string label, string value, string? detail) =>
+            b.Append(target is null ? "<div>" : $"<a href=\"#{target}\">").Append(icon).Append("<span><span class=\"klein\">").Append(label).Append("</span><strong>").Append(E(value)).Append("</strong>")
+                .Append(detail is null ? string.Empty : $"<span class=\"klein\">{E(detail)}</span>").Append("</span>").Append(target is null ? "</div>" : "</a>");
+
+        var next = v.Appointments.FirstOrDefault(a => !a.Past);
+        b.Append("<nav class=\"fakten\" aria-label=\"Auf dieser Seite\">");
+        Tile("termine", next is null ? InquiryPages.Icon("termin") : Sheet(next.Date), "Nächster Termin", next?.Title ?? "Noch offen", next?.When);
+        Tile("unterlagen", InquiryPages.Icon("datei"), "Unterlagen", Count(v.Documents.Count, "Dokument", "Dokumente"), v.Documents.Count > 0 ? $"zuletzt {Day(v.Documents.Max(d => d.At))}" : null);
+        Tile(v.Photos.Count > 0 ? "fotos" : null, InquiryPages.Icon("foto"), "Fotos", Count(v.Photos.Count, "Foto", "Fotos"), v.Photos.Count > 0 ? $"zuletzt {Day(v.Photos.Max(d => d.At))}" : null);
+        if (v.AllowMessages || v.Messages.Count > 0)
+        {
+            Tile("nachrichten", InquiryPages.Icon("chat"), "Nachrichten", v.Messages.Count == 0 ? "Schreiben Sie uns" : Count(v.Messages.Count, "Nachricht", "Nachrichten"),
+                v.Messages.Count > 0 ? $"zuletzt {Day(v.Messages[^1].At)}" : null);
+        }
+
+        b.Append("</nav>");
+    }
 
     private string SitePage(StringBuilder b, CustomerSiteView v)
     {
         Head(b, v.Card.Number is null ? null : $"Auftrag {v.Card.Number}", v.Card.Title, v.Card.Address, v.Card.Status, v.Card.Done);
         if (v.Step is { } step)
         {
-            b.Append("<ol class=\"schritte\">");
-            for (var i = 0; i < Steps.Length; i++)
-            {
-                b.Append("<li class=\"").Append(i <= step ? "an" : "aus").Append('"').Append(i == step ? " aria-current=\"step\"" : string.Empty).Append("><span></span>").Append(Steps[i]).Append("</li>");
-            }
-
-            b.Append("</ol>");
+            InquiryPages.StepBar(b, Steps, step);
         }
 
-        b.Append("<dl class=\"fakten\"><div><dt>Nächster Termin</dt><dd>").Append(v.Appointments.FirstOrDefault(a => !a.Past) is { } next ? $"{E(next.Title)}<br><span class=\"klein\">{E(next.When)}</span>" : "Noch nicht eingetragen")
-            .Append("</dd></div><div><dt>Unterlagen und Fotos</dt><dd>").Append(Count(v.Documents.Count, "Dokument", "Dokumente")).Append(", ").Append(Count(v.Photos.Count, "Foto", "Fotos"))
-            .Append("</dd></div><div><dt>Zuletzt aktualisiert</dt><dd>").Append(v.News.Count > 0 ? Day(v.News[0].At) : "Noch keine Neuigkeiten").Append("</dd></div></dl>");
-        b.Append("</div><div class=\"raster\"><div>");
+        b.Append("</div>");
+        Facts(b, v);
+        b.Append("<div class=\"raster\"><div>");
         Items(b, "Wartet auf Ihre Antwort", v.Open, true);
         News(b, v.News);
         if (v.Info is { } info)
         {
-            b.Append("<section class=\"kachel\"><h2>Hinweise für Sie</h2>").Append(InquiryPages.Paragraphs(info)).Append("</section>");
+            b.Append("<section class=\"kachel offen\"><h2>Hinweise für Sie</h2>").Append(InquiryPages.Paragraphs(info)).Append("</section>");
         }
 
-        b.Append("<div class=\"paar\"><section class=\"kachel\"><h2>Termine</h2>");
+        b.Append("<div class=\"paar\"><section class=\"kachel\" id=\"termine\"><h2>").Append(InquiryPages.Icon("termin")).Append("Termine</h2>");
         if (v.Appointments.Count == 0)
         {
             b.Append("<p class=\"klein\">Noch kein Termin eingetragen.</p>");
         }
         else
         {
-            b.Append("<dl>");
+            b.Append("<ul class=\"liste termine\">");
             foreach (var a in v.Appointments)
             {
-                b.Append("<div><dt>").Append(E(a.When)).Append(a.Past ? " (vorbei)" : string.Empty).Append("</dt><dd>").Append(E(a.Title));
+                b.Append("<li").Append(a.Past ? " class=\"vorbei\"" : string.Empty).Append('>').Append(Sheet(a.Date)).Append("<div><strong>").Append(E(a.Title)).Append("</strong><div class=\"klein\">")
+                    .Append(E(a.When)).Append(a.Past ? " (vorbei)" : string.Empty).Append("</div>");
                 if (a.Note is { } note)
                 {
-                    b.Append("<p class=\"klein\">").Append(E(note)).Append("</p>");
+                    b.Append("<div class=\"klein\">").Append(E(note)).Append("</div>");
                 }
 
-                b.Append("</dd></div>");
+                b.Append("</div></li>");
             }
 
-            b.Append("</dl>");
+            b.Append("</ul>");
             if (v.Appointments.Any(a => !a.Past))
             {
                 b.Append("<p class=\"klein\"><a href=\"/kunde/baustelle/").Append(v.Card.Id).Append("/termine.ics\">In den Kalender übernehmen</a></p>");
             }
         }
 
-        b.Append("</section><section class=\"kachel\"><h2>Unterlagen</h2>");
+        b.Append("</section><section class=\"kachel\" id=\"unterlagen\"><h2>").Append(InquiryPages.Icon("datei")).Append("Unterlagen</h2>");
         b.Append(v.Documents.Count == 0 ? "<p class=\"klein\">Noch keine Unterlagen.</p>"
             : $"<ul class=\"liste\">{string.Concat(v.Documents.Select(f => FileItem(v, f)))}</ul>").Append("</section></div>");
 
         if (v.Photos.Count > 0)
         {
-            b.Append("<section class=\"kachel\"><h2>Fotos</h2><div class=\"bilder\">");
+            b.Append("<section class=\"kachel\" id=\"fotos\"><h2>").Append(InquiryPages.Icon("foto")).Append("Fotos</h2><div class=\"bilder\" data-galerie>");
             foreach (var f in v.Photos)
             {
                 b.Append("<a href=\"").Append(FileUrl(v, f, f.Preview ? "display" : null)).Append("\" target=\"_blank\" rel=\"noopener\"><img loading=\"lazy\" src=\"")
@@ -392,7 +431,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
     private void Messages(StringBuilder b, CustomerSiteView v)
     {
-        b.Append("<section class=\"kachel\" id=\"nachrichten\"><h2>Nachrichten</h2>");
+        b.Append("<section class=\"kachel\" id=\"nachrichten\"><h2>").Append(InquiryPages.Icon("chat")).Append("Nachrichten</h2>");
         if (v.Messages.Count == 0)
         {
             b.Append("<p class=\"klein\">Noch keine Nachrichten. Fragen oder Hinweise können Sie uns hier direkt schreiben.</p>");
@@ -429,11 +468,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
         Alert(b, v.Error);
         if (v.AllowMessages)
         {
-            b.Append("<form method=\"post\" action=\"/kunde/baustelle/").Append(v.Card.Id).Append("\" enctype=\"multipart/form-data\" novalidate><div class=\"felder\"><div class=\"feld\"><label for=\"f-text\">Nachricht an uns</label>")
-                .Append("<textarea id=\"f-text\" name=\"text\" rows=\"3\" maxlength=\"3000\" required>").Append(E(v.Draft)).Append("</textarea></div>")
-                .Append("<div class=\"feld\"><label for=\"f-files\">Fotos oder PDF (freiwillig)</label>");
-            InquiryPages.Files(b, " id=\"f-files\" name=\"files\"");
-            b.Append(InquiryPages.FileList).Append("</div></div><div class=\"fuss\"><button type=\"submit\">Nachricht senden</button></div></form>");
+            InquiryPages.MessageForm(b, $"/kunde/baustelle/{v.Card.Id}", v.Draft, "Fotos oder PDF (freiwillig)");
         }
 
         b.Append("</section>");

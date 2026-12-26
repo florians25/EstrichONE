@@ -123,7 +123,7 @@ internal static class CustomerNews
 
         text.Append("\n\n").Append(button).Append(":\n").Append(target).Append(answer is null ? string.Empty : $"\n\n{answer}");
         var html = CustomerMailHtml.FromText(intro) + CustomerMailHtml.Facts(facts) + (rows.Count == 0 ? string.Empty : CustomerMailHtml.Rows(rows))
-            + CustomerMailHtml.LinkLine(button, target) + (answer is null ? string.Empty : CustomerMailHtml.FromText(answer));
+            + CustomerMailHtml.Button(button, target) + (answer is null ? string.Empty : CustomerMailHtml.FromText(answer));
         var layout = new CustomerMailLayout("Sie erhalten diese E-Mail, weil Sie einen Zugang zu unserem Kundenportal haben.", ("Benachrichtigungen abbestellen", accountUrl));
         return (text.ToString(), html, layout);
     }

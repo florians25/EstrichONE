@@ -661,7 +661,8 @@ export interface CallResponse {
   siteCity: string | null;
   convertedBauakteId: string | null;
   convertedBauakteNumber: string | null;
-  handledByUserId: string;
+  /** Fehlt, wenn keine feste Person zuständig ist (Zentrale). */
+  handledByUserId?: string | null;
   handledByName: string | null;
   calledAt: string;
   updatedAt: string;
@@ -728,7 +729,8 @@ export interface InquiryFormDto {
   fields: InquiryFormField[];
   sites: string[];
   notifyEmails: string[];
-  responsibleUserId: string;
+  /** null: Zentrale, nur die Adressen in notifyEmails werden informiert. */
+  responsibleUserId: string | null;
   responsibleName: string | null;
   confirmByMail: boolean;
   confirmText: string | null;

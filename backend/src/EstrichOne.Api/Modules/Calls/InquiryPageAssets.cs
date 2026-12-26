@@ -25,6 +25,7 @@ internal static class InquiryPageAssets
         p{margin:0 0 12px;overflow-wrap:anywhere}
         a{color:#0f62fe}
         fieldset{border:0;margin:0;padding:0;min-width:0}
+        form:not([data-schritte]) fieldset+fieldset{margin-top:32px}
         legend{font-size:20px;padding:0;margin:32px 0 0;outline:none}
         .js [data-schritte] legend{margin:0}
         .felder{display:grid;grid-template-columns:repeat(6,1fr);gap:24px 16px;margin-top:20px}
@@ -37,6 +38,10 @@ internal static class InquiryPageAssets
         .wahl{display:flex;gap:12px;align-items:flex-start;color:#12233d;margin:0}
         .wahl input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--haupt)}
         input:not([type=checkbox]):not([type=radio]),select,textarea{display:block;width:100%;min-height:48px;padding:11px 16px;font:inherit;color:inherit;background:#f0f5fb;border:0;border-bottom:1px solid #7f93ad;border-radius:0}
+        input[type=date]{position:relative;-webkit-appearance:none;appearance:none;max-width:100%;text-align:left;cursor:pointer}
+        ::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+        @supports selector(::-webkit-calendar-picker-indicator){input[type=date]:not([type=checkbox]):not([type=radio]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f405a' stroke-width='1.6'%3E%3Cpath d='M4 6h16v14H4zM4 10h16M8 3v5M16 3v5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:22px}}
+        ::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
         ::placeholder{color:#66788f;opacity:1}
         textarea{resize:vertical}
         input:hover,select:hover,textarea:hover{background:#e2ebf6}
@@ -94,24 +99,38 @@ internal static class InquiryPageAssets
         .kontakt{margin:32px 0 0;padding-top:16px;border-top:1px solid #d9e2ee}
         .frei main.portal{max-width:none;margin:0;padding:0;background:none}
         .portal,.leiste{--rand:max(16px,calc((100% - 1184px) / 2))}
-        .kopf{background:#fff;border-bottom:1px solid #d9e2ee;padding:32px var(--rand)}
+        .zeichen{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+        .kopf{background:#0c1f3d linear-gradient(115deg,#0c1f3d 0%,#123668 62%,#1b55a4 100%);color:#fff;padding:40px var(--rand) 72px}
+        .kopf .klein{color:#c6d8f0}
+        .kopf a{color:#a6c8ff}
+        .kopf .hint a{color:#0f62fe}
+        .kopf .hint{color:#12233d}
+        .kopf .logo{padding:12px 16px;background:#fff;max-height:80px}
+        .portal h2{display:flex;align-items:center;gap:12px}
+        .portal h2 .zeichen{color:#0f62fe}
         .leiste{padding-left:var(--rand);padding-right:var(--rand)}
         .kopfzeile{display:flex;justify-content:space-between;align-items:flex-start;gap:32px}
         .kopfzeile .logo{margin:0;max-width:224px}
         .kopfzeile p:last-child{margin:0}
         .stand{display:inline-block;margin:0 0 12px;padding:2px 10px;border-radius:12px;background:#d0e2ff;font-size:14px}
         .stand.gut{background:#defbe6}
+        .stand,.stand.gut{color:#12233d}
         .ende{max-width:720px;margin:0 auto 32px;padding:0 16px}
         .portal+.ende{max-width:1216px;margin:0 auto;padding:8px 16px 32px}
-        .kopf h1{font-size:32px;margin-top:4px}
-        .schritte{list-style:none;display:flex;margin-top:32px;margin-bottom:0;padding:0}
-        .schritte li{flex:1;padding:10px 12px 0 0;border-top:2px solid #c3d0e0;font-size:14px;color:#4a5b73;display:flex;gap:8px}
-        .schritte span{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid #7f93ad;border-radius:50%;position:relative}
-        .schritte .an{border-color:var(--haupt);color:#12233d}
-        .schritte .an span{background:var(--haupt);border-color:var(--haupt)}
-        .schritte .an span:after{content:"";position:absolute;left:4.5px;top:2px;width:5px;height:8px;border:solid var(--schrift);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+        .kopf h1{font-size:36px;font-weight:300;margin-top:4px}
+        .schritte{list-style:none;display:flex;margin:36px 0 0;padding:0}
+        .schritte li{flex:1;position:relative;padding:36px 12px 0 0;font-size:14px;color:#c6d8f0}
+        .schritte li:before{content:"";position:absolute;left:0;right:0;top:11px;height:3px;background:#4c6a94}
+        .schritte li:last-child:before{right:auto;width:24px}
+        .schritte .an:not(.jetzt):before{background:#78a9ff}
+        .schritte span{position:absolute;left:0;top:0;width:24px;height:24px;border:2px solid #7f9cc4;border-radius:50%;background:#123668}
+        .schritte .an{color:#fff}
+        .schritte .an span{background:#78a9ff;border-color:#78a9ff}
+        .schritte .an:not(.jetzt) span:after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #0c1f3d;border-width:0 2px 2px 0;transform:rotate(45deg)}
+        .schritte .jetzt span{background:#fff;border:7px solid #78a9ff;box-shadow:0 0 0 4px rgba(120,169,255,.35)}
         .schritte [aria-current]{font-weight:600}
         .raster{display:grid;grid-template-columns:minmax(0,1fr) 384px;gap:16px;padding:16px var(--rand);align-items:start}
+        .kopf+.raster{margin-top:-56px}
         .seite{position:sticky;top:16px}
         .kachel{background:#fff;padding:24px;margin-bottom:16px}
         .liste li{display:flex;gap:12px;align-items:center}
@@ -131,8 +150,49 @@ internal static class InquiryPageAssets
         .leiste nav a:hover,.leiste nav button:hover{background:#1f3a66;filter:none}
         .leiste nav [aria-current]{box-shadow:inset 0 -3px #78a9ff}
         .leiste nav form{display:flex;margin:0}
-        .fakten{display:flex;flex-wrap:wrap;gap:16px 48px;margin-top:24px;padding-top:20px;border-top:1px solid #d9e2ee}
-        .fakten div{padding:0;border:0}
+        .fakten{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px;margin:-40px var(--rand) 0;background:#d9e2ee;box-shadow:0 4px 16px rgba(12,31,61,.14)}
+        .fakten>*{display:flex;gap:14px;padding:20px;background:#fff;color:#12233d;text-decoration:none;min-width:0}
+        .fakten a:hover{background:#f0f5fb}
+        .fakten a:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}
+        .fakten .zeichen{width:32px;height:32px;color:#0f62fe}
+        .fakten span{display:block;min-width:0;overflow-wrap:anywhere}
+        .fakten strong{display:block;font-weight:600}
+        .blatt,.fakten .blatt{flex:none;display:flex;flex-direction:column;align-items:center;width:48px;height:52px;border:1px solid #c3d0e0;background:#fff;font-size:20px;font-weight:600;line-height:30px;color:#12233d}
+        .blatt small{width:100%;background:#0f62fe;color:#fff;font-size:12px;line-height:18px;text-align:center}
+        .vorbei{color:#4a5b73}
+        .vorbei .blatt{color:#66788f}
+        .vorbei .blatt small{background:#66788f}
+        .liste.termine li{align-items:flex-start}
+        .datei{position:relative}
+        .datei div{flex:1;min-width:0}
+        .datei a:after{content:"";position:absolute;inset:0}
+        .datei a:focus-visible{outline:0}
+        .datei:focus-within{outline:2px solid #0f62fe}
+        .datei .zeichen{width:20px;height:20px;color:#0f62fe}
+        .datei:hover{background:#f0f5fb}
+        [id]{scroll-margin-top:16px}
+        .kontaktkarte p{margin-bottom:8px}
+        .weg-zeile{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid #d9e2ee;overflow-wrap:anywhere}
+        .weg-zeile .zeichen{width:20px;height:20px;color:#4a5b73}
+        .tor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 48px);background:#fff}
+        .torform{padding:64px 64px 48px max(16px,calc((100vw - 1184px) / 2))}
+        .torbild{padding:64px 48px;color:#fff;background:#0c1f3d linear-gradient(150deg,#0c1f3d 0%,#123668 60%,#1b55a4 100%)}
+        .torbild h2{font-size:32px;font-weight:300;line-height:1.25;margin-bottom:32px}
+        .torbild ul{list-style:none;margin:0;padding:0;max-width:440px}
+        .torbild li{display:flex;gap:16px;padding:16px 0;border-top:1px solid #3a5a8a;color:#dbe8fa}
+        .torbild li strong{color:#fff}
+        .torbild li .zeichen{color:#a6c8ff;width:28px;height:28px}
+        .lichtbild{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a1629;color:#fff}
+        .lichtbild img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:calc(100% - 128px);object-fit:contain}
+        .lichtbild p{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center;font-size:14px}
+        .lichtbild button{position:absolute;z-index:1;width:56px;height:56px;padding:0;background:rgba(10,22,41,.6);color:#fff}
+        .lichtbild button:before{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(45deg)}
+        .lichtbild .vorher{left:0;top:calc(50% - 28px)}
+        .lichtbild .nachher{right:0;top:calc(50% - 28px)}
+        .lichtbild .nachher:before{transform:rotate(225deg)}
+        .lichtbild .schliessen{right:0;top:0}
+        .lichtbild .schliessen:before,.lichtbild .schliessen:after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:2px;border:0;background:#fff;transform:rotate(45deg)}
+        .lichtbild .schliessen:after{transform:rotate(-45deg)}
         .paar{display:grid;grid-template-columns:1fr 1fr;gap:16px}
         .gespraech{position:static}
         .gespraech .nachricht{margin-right:24px}
@@ -147,26 +207,36 @@ internal static class InquiryPageAssets
         .neues li:before{content:"";position:absolute;left:-6px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--haupt)}
         @media(max-width:640px){.leiste:has(nav){flex-wrap:wrap}.leiste nav{flex:1 0 100%;margin:8px -16px -8px;border-top:1px solid #33496c}}
         .baustellen{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:16px}
-        .baustelle{display:flex;flex-direction:column;background:#fff;padding:24px;color:inherit;text-decoration:none;border-bottom:3px solid transparent}
+        .baustelle{display:flex;flex-direction:column;background:#fff;color:inherit;text-decoration:none;border-bottom:3px solid transparent}
         .baustelle:hover{background:#f7faff;border-color:var(--haupt)}
         .baustelle:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}
         .baustelle h3{font-size:18px;font-weight:600;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
         .baustelle p{margin:0 0 4px}
         .baustelle .unten{margin-top:auto;padding-top:16px;font-size:14px}
         .baustelle .stand{align-self:flex-start}
+        .inhalt{flex:1;display:flex;flex-direction:column;padding:20px 24px 24px}
+        .titelbild{display:flex;align-items:center;justify-content:center;width:100%;height:160px;object-fit:cover;color:#a6c8ff;background:#123668 linear-gradient(135deg,#0c1f3d,#1b55a4)}
+        .titelbild .zeichen{width:48px;height:48px;stroke-width:1.2}
+        .balken{display:flex;gap:3px;margin-top:12px}
+        .balken i{flex:1;height:4px;background:#d9e2ee}
+        .balken .an{background:#0f62fe}
+        .ungelesen{display:inline-block;margin-top:6px;color:#0043ce}
         .offen{border-left:3px solid var(--haupt)}
         .zeile{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;width:100%}
-        .bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+        .bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+        .bilder a:hover img{filter:brightness(1.06)}
         .bilder a{display:block;aspect-ratio:4/3;background:#e2ebf6}
         .bilder img{display:block;width:100%;height:100%;object-fit:cover}
         .bilder a:focus-visible{outline:2px solid #0f62fe;outline-offset:2px}
         .kachel form.schlicht{border:0;margin:0;padding:0}
         .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #d9e2ee}
+        @media(max-width:900px){.tor{grid-template-columns:minmax(0,1fr);min-height:0}.torform{padding:32px 16px}.torbild{padding:32px 16px}.torbild h2{font-size:24px;margin-bottom:16px}
+            .fakten{grid-auto-flow:row;grid-template-columns:1fr 1fr}.fakten>:only-child{grid-column:1/-1}}
         @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
         @media(max-width:1023px){.raster{grid-template-columns:minmax(0,1fr);gap:0}.seite{position:static}
             .raster:has(.gespraech){display:flex;flex-direction:column;align-items:stretch}.gespraech{display:contents}#nachrichten{order:-1}}
         @media(max-width:640px){.paar{grid-template-columns:minmax(0,1fr);gap:0}}
-        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel,.baustelle{padding:20px 16px}.kachel{margin-bottom:8px}.baustellen{gap:8px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{flex-direction:column;gap:4px}}
+        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px 56px}.fakten{grid-template-columns:1fr 1fr;margin:-40px 16px 0}.fakten>*{padding:14px 12px;gap:10px}.fakten>:first-child{grid-column:1/-1}.fakten>:nth-child(4){grid-column:1/-1}.fakten .zeichen{width:24px;height:24px}.kopf+.raster{margin-top:-40px;padding-left:16px;padding-right:16px}.bilder{grid-template-columns:1fr 1fr}.inhalt{padding:16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel{padding:20px 16px}.kachel{margin-bottom:8px}.baustellen{gap:8px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{padding:32px 4px 0 0;font-size:12px;line-height:1.3;overflow-wrap:anywhere;hyphens:auto}}
         """;
 
     /// <summary>
@@ -181,12 +251,31 @@ internal static class InquiryPageAssets
         function hoehe(){if(K&&parent!==window)parent.postMessage({estrichoneFormular:K,hoehe:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')}
         hoehe();addEventListener('load',hoehe);if(window.ResizeObserver)new ResizeObserver(hoehe).observe(document.body);
         addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
+        if(K&&parent!==window){var tippt=false,warte;
+        function eingabe(an){if(an!==tippt){tippt=an;parent.postMessage({estrichoneFormular:K,eingabe:an,hoehe:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')}}
+        addEventListener('focusin',function(e){if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!/^(checkbox|radio|file)$/.test(e.target.type)){clearTimeout(warte);eingabe(true)}});
+        addEventListener('focusout',function(){clearTimeout(warte);warte=setTimeout(function(){eingabe(false)},250)})}
+        galerie();
         var meldung=document.getElementById('meldung');
         if(meldung){meldung.focus();meldung.scrollIntoView({block:'center'})}
         var f=document.querySelector('main form');if(!f)return;
         var vorschau=f.hasAttribute('data-vorschau'),senden=f.querySelector('button[type=submit]');
         function alle(sel,in_){return Array.prototype.slice.call((in_||f).querySelectorAll(sel))}
         function neu(tag,klasse,text){var e=document.createElement(tag);if(klasse)e.className=klasse;if(text)e.textContent=text;return e}
+
+        // Fotos groß ansehen und blättern; ohne Skript öffnet der Link das Foto
+        function galerie(){
+        var links=Array.prototype.slice.call(document.querySelectorAll('[data-galerie] a')),d=document.createElement('dialog');if(!links.length||!d.showModal)return;
+        function k(name,text,tun){var x=document.createElement('button');x.type='button';x.className=name;x.setAttribute('aria-label',text);x.onclick=tun;d.appendChild(x);return x}
+        var bild=document.createElement('img'),zahl=document.createElement('p'),n=0;d.className='lichtbild';d.setAttribute('aria-label','Fotos');d.appendChild(bild);d.appendChild(zahl);
+        function zeige(i){n=(i+links.length)%links.length;bild.src=links[n].href;bild.alt=links[n].firstElementChild.alt;zahl.textContent=bild.alt+', '+(n+1)+' von '+links.length}
+        k('schliessen','Schließen',function(){d.close()});
+        if(links.length>1){k('vorher','Vorheriges Foto',function(){zeige(n-1)});k('nachher','Nächstes Foto',function(){zeige(n+1)});
+        d.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')zeige(n-1);if(e.key==='ArrowRight')zeige(n+1)});
+        var x0=null;d.addEventListener('touchstart',function(e){x0=e.touches.length===1?e.touches[0].clientX:null},{passive:true});
+        d.addEventListener('touchend',function(e){if(x0===null)return;var w=e.changedTouches[0].clientX-x0;if(Math.abs(w)>50)zeige(n+(w<0?1:-1))})}
+        d.addEventListener('click',function(e){if(e.target===d)d.close()});document.body.appendChild(d);
+        links.forEach(function(a,i){a.addEventListener('click',function(e){if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();zeige(i);d.showModal()})})}
 
         // Meldung direkt am Feld
         function ziel(box){return box.querySelector('[role=radiogroup]')||box.querySelector('input,select,textarea')}
@@ -202,6 +291,8 @@ internal static class InquiryPageAssets
         if(c.type==='radio')return c.required&&!box.querySelector('input:checked')?'Bitte auswählen.':'';
         if(c.type==='checkbox')return c.required&&!c.checked?(c.name==='_einwilligung'?'Bitte bestätigen, damit wir Ihre Anfrage bearbeiten dürfen.':'Bitte bestätigen.'):'';
         if(c.type==='date'&&c.validity.badInput)return 'Bitte ein gültiges Datum angeben.';
+        var oder=c.getAttribute('data-oder');if(oder&&!v&&!document.getElementById(oder).value)return 'Bitte eine Nachricht eingeben oder einen Wunschtermin wählen.';
+        if(c.type==='date'&&v&&c.min&&v<c.min)return 'Bitte ein Datum ab heute wählen.';
         if(!v)return c.required?(c.tagName==='SELECT'?'Bitte auswählen.':'Bitte ausfüllen.'):'';
         if(c.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v))return 'Bitte eine gültige E-Mail-Adresse angeben.';
         if(c.type==='tel'&&v.replace(/\D/g,'').length<5)return 'Bitte eine vollständige Telefonnummer angeben.';

@@ -69,7 +69,7 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await guest.getByLabel('Neues Passwort', { exact: true }).fill(password);
   await guest.getByLabel('Neues Passwort wiederholen').fill(password);
   await guest.getByRole('button', { name: 'Passwort speichern' }).click();
-  await expect(guest.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Guten Tag, Markus Huber' })).toBeVisible();
   await shot(guest, 'kundenportal-uebersicht');
   await guest.getByRole('link', { name: /Neubau Kundenportal/ }).click();
   await expect(guest.getByText('Bitte halten Sie die Fenster drei Tage geschlossen.')).toBeVisible();
@@ -83,12 +83,12 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
 
   // Büro antwortet, der Kunde sieht die Antwort.
   await page.reload();
-  await expect(page.locator('[id$="--portalMessages"]')).toContainText('Können wir am Montag noch einmal ins Haus?');
-  await expect(page.locator('[id$="--portalMessages"]')).toContainText('Grundriss.pdf');
+  await expect(page.locator('[id$="--customerChat"]')).toContainText('Können wir am Montag noch einmal ins Haus?');
+  await expect(page.locator('[id$="--customerChat"]')).toContainText('Grundriss.pdf');
   await page.getByLabel('Antwort an den Kunden').fill('Ja, bis 10 Uhr gerne.');
   await shot(page, 'kundenportal-bauakte');
-  await page.getByRole('button', { name: 'Antwort senden' }).click();
-  await expect(page.locator('[id$="--portalMessages"]')).toContainText('Ja, bis 10 Uhr gerne.');
+  await page.getByRole('button', { name: 'Senden', exact: true }).click();
+  await expect(page.locator('[id$="--customerChat"]')).toContainText('Ja, bis 10 Uhr gerne.');
   await guest.goto('/kunde');
   await expect(guest.getByText('1 neue Nachricht')).toBeVisible();
 
@@ -109,7 +109,7 @@ test('Kundenportal mit Anmeldung: vom Zugang bis zur Antwort', async ({ page, br
   await guest.getByLabel('E-Mail-Adresse').fill(email);
   await guest.getByLabel('Passwort', { exact: true }).fill(password);
   await guest.getByRole('button', { name: 'Anmelden' }).click();
-  await expect(guest.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Guten Tag, Markus Huber' })).toBeVisible();
 
   // Freigabe beenden: Die Baustelle ist sofort weg.
   await page.getByRole('button', { name: 'Freigabe beenden' }).click();

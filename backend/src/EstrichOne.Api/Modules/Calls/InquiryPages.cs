@@ -350,14 +350,8 @@ internal static class InquiryPages
         b.Append("<p class=\"klein\">Anfrage ").Append(E(call.Number)).Append(" vom ").Append(TimeZoneInfo.ConvertTime(call.ReceivedAt, Berlin).ToString("dd.MM.yyyy", German)).Append("</p>");
         b.Append("<h1>").Append(headline).Append("</h1>").Append(Paragraphs(text)).Append("</div>").Append(frame.HasLogo ? Logo(frame) : string.Empty).Append("</div>");
         MaintenanceHint(b, frame);
-        b.Append("<ol class=\"schritte\">");
-        var names = new[] { "Eingegangen", "In Bearbeitung", call.Status == InquiryStatus.Converted ? "Übernommen" : "Abgeschlossen" };
-        for (var i = 0; i < names.Length; i++)
-        {
-            b.Append("<li class=\"").Append(i <= step ? "an" : "aus").Append('"').Append(i == step ? " aria-current=\"step\"" : string.Empty).Append("><span></span>").Append(names[i]).Append("</li>");
-        }
-
-        b.Append("</ol></div><div class=\"raster\"><section class=\"kachel\"><h2>Nachrichten</h2>");
+        StepBar(b, ["Eingegangen", "In Bearbeitung", call.Status == InquiryStatus.Converted ? "Übernommen" : "Abgeschlossen"], step);
+        b.Append("</div><div class=\"raster\"><section class=\"kachel\"><h2>").Append(Icon("chat")).Append("Nachrichten</h2>");
         if (call.Messages.Count == 0)
         {
             b.Append("<p class=\"klein\">Noch keine Nachrichten. Fragen oder Ergänzungen können Sie uns hier direkt schreiben.</p>");
@@ -379,11 +373,8 @@ internal static class InquiryPages
             b.Append("<div class=\"alert\" role=\"alert\" id=\"meldung\" tabindex=\"-1\">").Append(E(error)).Append("</div>");
         }
 
-        b.Append("<form method=\"post\" enctype=\"multipart/form-data\" novalidate><div class=\"felder\"><div class=\"feld\"><label for=\"f-text\">Nachricht an uns</label>")
-            .Append("<textarea id=\"f-text\" name=\"text\" rows=\"4\" maxlength=\"3000\" required>").Append(E(call.Draft)).Append("</textarea></div>")
-            .Append("<div class=\"feld\"><label for=\"f-files\">Fotos oder Pläne (freiwillig)</label>");
-        Files(b, " id=\"f-files\" name=\"files\"");
-        b.Append(FileList).Append("</div></div><div class=\"fuss\"><button type=\"submit\">Nachricht senden</button></div></form></section><aside class=\"seite\">");
+        MessageForm(b, null, call.Draft, "Fotos oder Pläne (freiwillig)");
+        b.Append("</section><aside class=\"seite\">");
         Details(b, call);
         ContactCard(b, frame);
         b.Append("</aside></div>");
@@ -393,7 +384,7 @@ internal static class InquiryPages
     private static void Details(StringBuilder b, InquiryStatusView call)
     {
         var site = string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        b.Append("<section class=\"kachel\"><h2>Ihre Anfrage</h2><dl>");
+        b.Append("<section class=\"kachel\"><h2>").Append(Icon("haus")).Append("Ihre Anfrage</h2><dl>");
         foreach (var (label, value) in new (string, string?)[]
         {
             ("Anliegen", call.Subject), ("Baustelle", site), ("Fläche", call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null),
@@ -409,13 +400,13 @@ internal static class InquiryPages
         b.Append("</dl></section>");
         if (call.Files.Count > 0)
         {
-            b.Append("<section class=\"kachel\"><h2>Ihre Dateien</h2><ul class=\"liste\">").AppendJoin(string.Empty, call.Files.Select(f => $"<li><span class=\"art\" aria-hidden=\"true\">{(f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Foto")}</span><span>{E(f)}</span></li>")).Append("</ul></section>");
+            b.Append("<section class=\"kachel\"><h2>").Append(Icon("datei")).Append("Ihre Dateien</h2><ul class=\"liste\">").AppendJoin(string.Empty, call.Files.Select(f => $"<li><span class=\"art\" aria-hidden=\"true\">{(f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "Foto")}</span><span>{E(f)}</span></li>")).Append("</ul></section>");
         }
     }
 
     internal static void ContactCard(StringBuilder b, PortalFrame frame)
     {
-        b.Append("<section class=\"kachel\"><h2>Ihr Kontakt</h2><dl><div><dt>Betrieb</dt><dd>").Append(E(frame.Company));
+        b.Append("<section class=\"kachel kontaktkarte\"><h2>").Append(Icon("telefon")).Append("Ihr Kontakt</h2><p><strong>").Append(E(frame.Company)).Append("</strong>");
         if (frame.Contact is { } c)
         {
             foreach (var line in new[] { c.Street, $"{c.PostalCode} {c.City}".Trim() }.Where(l => !string.IsNullOrWhiteSpace(l)))
@@ -423,29 +414,97 @@ internal static class InquiryPages
                 b.Append("<br>").Append(E(line));
             }
 
-            b.Append("</dd></div>");
+            b.Append("</p>");
             if (c.Phone is { } phone)
             {
-                b.Append("<div><dt>Telefon</dt><dd>").Append(PhoneLink(phone)).Append("</dd></div>");
+                b.Append("<div class=\"weg-zeile\">").Append(Icon("telefon")).Append(PhoneLink(phone)).Append("</div>");
             }
 
             if (c.Email is { } email)
             {
-                b.Append("<div><dt>E-Mail</dt><dd><a href=\"mailto:").Append(E(email)).Append("\">").Append(E(email)).Append("</a></dd></div>");
+                b.Append("<div class=\"weg-zeile\">").Append(Icon("mail")).Append("<a href=\"mailto:").Append(E(email)).Append("\">").Append(E(email)).Append("</a></div>");
             }
         }
         else
         {
-            b.Append("</dd></div>");
+            b.Append("</p>");
         }
 
-        b.Append("</dl></section>");
+        b.Append("</section>");
     }
 
     private static string PhoneLink(string phone) =>
         $"<a href=\"tel:{E(new string(phone.Where(ch => char.IsAsciiDigit(ch) || ch == '+').ToArray()))}\">{E(phone)}</a>";
 
     internal static string Logo(PortalFrame frame) => $"<img class=\"logo\" src=\"/api/v1/company/logo\" alt=\"{E(frame.Company)}\">";
+
+    // Bausteine des Kundenportals
+
+    /// <summary>Eigene schlichte Zeichen (24er Raster, Linien); rein schmückend, der Text daneben sagt dasselbe.</summary>
+    internal static string Icon(string name) => $"<svg class=\"zeichen\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"{name switch
+    {
+        "termin" => "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
+        "datei" => "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+        "foto" => "M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 5M15.5 9.5h.01",
+        "chat" => "M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5",
+        "neu" => "M12 4v5l3 2M4 12a8 8 0 1 0 3-6.2M4 4v4h4",
+        "telefon" => "M6 3h3l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z",
+        "mail" => "M3 6h18v12H3zM3 7l9 6 9-6",
+        "ort" => "M12 21s7-6.5 7-11.5a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
+        "laden" => "M12 4v11M7 11l5 5 5-5M5 20h14",
+        "haus" => "M4 11l8-7 8 7v9H4zM10 20v-6h4v6",
+        _ => "M5 12h13M13 6l6 6-6 6",
+    }}\"/></svg>";
+
+    internal static void StepBar(StringBuilder b, IReadOnlyList<string> names, int step)
+    {
+        b.Append("<ol class=\"schritte\">");
+        for (var i = 0; i < names.Count; i++)
+        {
+            b.Append("<li class=\"").Append(i < step || (i == step && step == names.Count - 1) ? "an" : i == step ? "an jetzt" : "aus").Append('"')
+                .Append(i == step ? " aria-current=\"step\"" : string.Empty).Append("><span></span>").Append(names[i]).Append("</li>");
+        }
+
+        b.Append("</ol>");
+    }
+
+    /// <summary>Nachricht mit freiwilligem Wunschtermin und Dateien, gleich auf beiden Seiten des Kundenportals.</summary>
+    internal static void MessageForm(StringBuilder b, string? action, string? draft, string fileLabel)
+    {
+        b.Append("<form method=\"post\"").Append(action is null ? string.Empty : $" action=\"{action}\"")
+            .Append(" enctype=\"multipart/form-data\" novalidate><div class=\"felder\"><div class=\"feld\"><label for=\"f-text\">Nachricht an uns</label>")
+            .Append("<textarea id=\"f-text\" name=\"text\" rows=\"3\" maxlength=\"3000\" data-oder=\"f-wunschtermin\">").Append(E(draft)).Append("</textarea></div>")
+            .Append("<div class=\"feld\"><label for=\"f-wunschtermin\">Wunschtermin (freiwillig)</label><input id=\"f-wunschtermin\" type=\"date\" name=\"wunschtermin\" data-ab-heute></div>")
+            .Append("<div class=\"feld\"><label for=\"f-files\">").Append(fileLabel).Append("</label>");
+        Files(b, " id=\"f-files\" name=\"files\"");
+        b.Append(FileList).Append("</div></div><div class=\"fuss\"><button type=\"submit\">Nachricht senden</button></div></form>");
+    }
+
+    /// <summary>Text und Wunschtermin aus <see cref="MessageForm"/> als eine Nachricht.</summary>
+    internal static (string Text, string? Problem) ReadMessage(string text, string? wish, DateOnly today, int maxLength)
+    {
+        if (!string.IsNullOrWhiteSpace(wish))
+        {
+            if (!DateOnly.TryParseExact(wish.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                return (text, "Bitte den Wunschtermin als gültiges Datum angeben.");
+            }
+
+            if (day < today)
+            {
+                return (text, "Der Wunschtermin liegt in der Vergangenheit.");
+            }
+
+            var line = $"Wunschtermin: {day.ToString("dddd, dd.MM.yyyy", German)}";
+            var full = text.Length == 0 ? line : $"{line}\n\n{text}";
+            return full.Length > maxLength ? (text, $"Die Nachricht ist zu lang (höchstens {maxLength} Zeichen).") : (full, null);
+        }
+
+        return (text, text.Length == 0 ? "Bitte eine Nachricht eingeben oder einen Wunschtermin wählen."
+            : text.Length > maxLength ? $"Die Nachricht ist zu lang (höchstens {maxLength} Zeichen)." : null);
+    }
+
+    internal static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Berlin).DateTime);
 
     // Rahmen
 
@@ -457,12 +516,13 @@ internal static class InquiryPages
             : $"<header class=\"leiste\"><strong>{E(frame.Company)}</strong>{(portal ? "<span>Kundenportal</span>" : string.Empty)}{nav}</header>";
         var logo = !portal && !frame.Embedded && frame.HasLogo ? Logo(frame) : string.Empty;
         var foot = frame.Embedded ? string.Empty : "<footer class=\"ende klein\">" + (portal && personalLink ? "Dieser Link ist persönlich. Bitte geben Sie ihn nicht weiter. " : string.Empty) + "Bereitgestellt mit EstrichONE.</footer>";
+        // email_off: Cloudflare ersetzt Adressen sonst durch „[email protected]“ und bräuchte ein eigenes Skript, das die Seite nicht zulässt.
         var script = InquiryPageAssets.Script.Replace("__FORMULAR__", key is null ? "null" : $"'{key}'", StringComparison.Ordinal);
         return $"""
             <!doctype html>
             <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
             <title>{E(title)}</title><style nonce="{nonce}">:root{"{"}--haupt:{frame.Color};--schrift:{ink}{"}"}{InquiryPageAssets.Css}</style></head>
-            <body class="{(frame.Embedded ? "eingebettet" : "frei")}">{head}<main{(portal ? " class=\"portal\"" : string.Empty)}>{logo}{body}</main>{foot}<script nonce="{nonce}">{script}</script></body></html>
+            <body class="{(frame.Embedded ? "eingebettet" : "frei")}"><!--email_off-->{head}<main{(portal ? " class=\"portal\"" : string.Empty)}>{logo}{body}</main>{foot}<!--/email_off--><script nonce="{nonce}">{script}</script></body></html>
             """;
     }
 

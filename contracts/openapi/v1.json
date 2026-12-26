@@ -20654,6 +20654,169 @@
         ]
       }
     },
+    "/api/v1/inquiries/open-count": {
+      "get": {
+        "tags": [
+          "Anfragen und Webformulare"
+        ],
+        "summary": "Neue Anfragen und Anfragen, deren Kunde auf Antwort wartet (Zahl im Menü)",
+        "operationId": "CountOpenInquiries",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenInquiryCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inquiries/{id}/spam": {
+      "post": {
+        "tags": [
+          "Anfragen und Webformulare"
+        ],
+        "summary": "Absender sperren, seine Anfragen mit allen Daten endgültig löschen",
+        "operationId": "ReportInquirySpam",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquirySpamResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inquiries/blocked": {
+      "get": {
+        "tags": [
+          "Anfragen und Webformulare"
+        ],
+        "summary": "Gesperrte Absender (gekürzt)",
+        "operationId": "ListBlockedInquirySenders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BlockedInquirySenderResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inquiries/blocked/{id}": {
+      "delete": {
+        "tags": [
+          "Anfragen und Webformulare"
+        ],
+        "operationId": "UnblockInquirySender",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/suppliers": {
       "get": {
         "tags": [
@@ -44407,7 +44570,10 @@
         "type": "object",
         "properties": {
           "userId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           }
         }
@@ -47134,6 +47300,27 @@
           }
         }
       },
+      "BlockedInquirySenderResponse": {
+        "required": [
+          "id",
+          "hint",
+          "blockedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "blockedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "BroadcastDetail": {
         "required": [
           "broadcast",
@@ -48993,7 +49180,10 @@
             ]
           },
           "handledByUserId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "handledByName": {
@@ -51780,6 +51970,54 @@
           "notifyCustomer": {
             "type": "boolean",
             "default": true
+          },
+          "callerName": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "maxLength": 50,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "maxLength": 254,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "areaSquareMeters": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "screedType": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "desiredStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "siteAddressForCustomer": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -60250,7 +60488,10 @@
             }
           },
           "responsibleUserId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "responsibleName": {
@@ -60329,6 +60570,25 @@
           "text": {
             "maxLength": 4000,
             "type": "string"
+          }
+        }
+      },
+      "InquirySpamResult": {
+        "required": [
+          "deleted",
+          "blocked"
+        ],
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blocked": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -67988,6 +68248,18 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "OpenInquiryCount": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

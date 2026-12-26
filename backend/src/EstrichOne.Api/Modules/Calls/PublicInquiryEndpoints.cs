@@ -21,6 +21,9 @@ internal static class PublicInquiryEndpoints
     private static readonly TimeSpan MaxFillTime = TimeSpan.FromHours(24);
     private static readonly Dictionary<string, string> Empty = [];
 
+    /// <summary>Reine Hinweise ohne Formular dürfen überall erscheinen, sonst zeigt der Browser seine eigene Sperrmeldung.</summary>
+    private static readonly string[] Anywhere = ["*"];
+
     public static void Map(IEndpointRouteBuilder api)
     {
         var open = api.MapGroup("/public/inquiries").AllowAnonymous().ExcludeFromDescription().AddEndpointFilter(async (context, next) =>
@@ -85,11 +88,24 @@ internal static class PublicInquiryEndpoints
     private static async Task<bool> ModuleOffAsync(HttpContext http, CancellationToken cancellationToken) =>
         !(await http.RequestServices.GetRequiredService<ISystemSettings>().GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Calls);
 
-    private static async Task<IResult> UnavailableAsync(HttpContext http, IReadOnlyList<string>? framing, CancellationToken cancellationToken)
+    private static async Task<IResult> UnavailableAsync(HttpContext http, CancellationToken cancellationToken)
     {
         var frame = await FrameAsync(http, null, cancellationToken);
-        return Send(http, new InquiryPage(frame, framing ?? [], Notice: new InquiryNoticeView("Formular nicht verfügbar",
+        return Send(http, new InquiryPage(frame, Anywhere, Notice: new InquiryNoticeView("Formular nicht verfügbar",
             "Dieses Formular ist zurzeit nicht erreichbar. Bitte nehmen Sie direkt Kontakt mit uns auf.")), StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>Herkunft der Website, die das Formular einbettet, obwohl sie nicht freigegeben ist; null, wenn alles stimmt oder nicht erkennbar.</summary>
+    private static string? ForeignSite(HttpContext http, InquiryForm form)
+    {
+        if (http.Request.Query["einbetten"] != "1" || !Uri.TryCreate(http.Request.Headers.Referer, UriKind.Absolute, out var from) || from.Scheme is not ("https" or "http")
+            || string.Equals(from.Host, http.Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var origin = from.GetLeftPart(UriPartial.Authority);
+        return form.Allows(origin) ? null : origin;
     }
 
     private static async Task<IResult> FormAsync(string key, HttpContext http, InquiryService service, IDataProtectionProvider protection, TimeProvider clock,
@@ -99,12 +115,19 @@ internal static class PublicInquiryEndpoints
         var preview = form is not null && IsPreview(http, form.Key, protection, clock);
         if (form is null || await ModuleOffAsync(http, cancellationToken) || (!form.Active && !preview))
         {
-            return await UnavailableAsync(http, form?.Sites, cancellationToken);
+            return await UnavailableAsync(http, cancellationToken);
+        }
+
+        if (!preview && ForeignSite(http, form) is { } site)
+        {
+            return Send(http, new InquiryPage(await FrameAsync(http, form.Color, cancellationToken), Anywhere, Notice: new InquiryNoticeView("Formular noch nicht freigegeben",
+                $"Diese Website darf das Formular noch nicht zeigen: {site}\n\nFür den Betreiber: Tragen Sie die Adresse in EstrichONE unter Anfragen, Webformulare im Formular bei „Website und Datenschutz“ ein.")),
+                StatusCodes.Status403Forbidden);
         }
 
         var view = new InquiryFormView(InquiryFormText.Of(form), preview ? string.Empty : NewTicket(protection, form, clock.GetUtcNow()), Empty, Empty, null, preview);
         var frame = await FrameAsync(http, form.Color, cancellationToken);
-        return Send(http, new InquiryPage(frame, form.Sites, Form: view));
+        return Send(http, new InquiryPage(frame, form.Framing(), Form: view));
     }
 
     private static async Task<IResult> SubmitAsync(string key, HttpContext http, InquiryService service, IDataProtectionProvider protection, TimeProvider clock,
@@ -113,7 +136,7 @@ internal static class PublicInquiryEndpoints
         var form = await service.FindFormAsync(key, cancellationToken);
         if (form is null || !form.Active || await ModuleOffAsync(http, cancellationToken))
         {
-            return await UnavailableAsync(http, form?.Sites, cancellationToken);
+            return await UnavailableAsync(http, cancellationToken);
         }
 
         var frame = await FrameAsync(http, form.Color, cancellationToken);
@@ -123,9 +146,9 @@ internal static class PublicInquiryEndpoints
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
 
         IResult Again(string? message, Guid? id = null, int status = StatusCodes.Status422UnprocessableEntity) => Send(http, new InquiryPage(
-            frame, form.Sites, Form: new InquiryFormView(text, NewTicket(protection, form, now.Subtract(MinFillTime), id), values, errors, message, false)), status);
+            frame, form.Framing(), Form: new InquiryFormView(text, NewTicket(protection, form, now.Subtract(MinFillTime), id), values, errors, message, false)), status);
         IResult Thanks(string? number, bool mailQueued = false, string? statusUrl = null) =>
-            Send(http, new InquiryPage(frame, form.Sites, Thanks: new InquiryThanksView(text, number, mailQueued, statusUrl)));
+            Send(http, new InquiryPage(frame, form.Framing(), Thanks: new InquiryThanksView(text, number, mailQueued, statusUrl)));
 
         var (posted, files, problem) = await PortalUploads.ReadAsync(http, cancellationToken);
         if (posted is null)
@@ -200,6 +223,13 @@ internal static class PublicInquiryEndpoints
             return Again("Das Formular war zu lange oder zu kurz geöffnet. Bitte senden Sie es noch einmal ab.");
         }
 
+        // Gesperrte Absender: freundlich danken, nichts speichern und nichts verraten.
+        if (await http.RequestServices.GetRequiredService<InquiryBlocking>().IsBlockedAsync(values.GetValueOrDefault(InquiryFieldKeys.Email),
+            values.GetValueOrDefault(InquiryFieldKeys.Phone), cancellationToken))
+        {
+            return Thanks(null);
+        }
+
         if (await service.IsFloodedAsync(form.Id, cancellationToken))
         {
             return Again("Gerade gehen sehr viele Anfragen ein. Bitte versuchen Sie es später erneut oder rufen Sie uns an.", id, StatusCodes.Status429TooManyRequests);
@@ -259,8 +289,8 @@ internal static class PublicInquiryEndpoints
         }
 
         var (posted, files, problem) = await PortalUploads.ReadAsync(http, cancellationToken);
-        var text = InquiryService.Clean(posted?["text"], true);
-        var error = problem ?? (text.Length == 0 ? "Bitte eine Nachricht eingeben." : text.Length > 3000 ? "Die Nachricht ist zu lang (höchstens 3000 Zeichen)." : null)
+        var (text, invalid) = PortalFrames.Message(http, posted, 3000);
+        var error = problem ?? invalid
             ?? await service.CustomerMessageAsync(call, text, files, service.OfficeUrl(http.Request), cancellationToken);
         if (error is not null)
         {

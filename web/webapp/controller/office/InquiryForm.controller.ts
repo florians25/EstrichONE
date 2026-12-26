@@ -9,7 +9,7 @@ import type MenuItem from "sap/m/MenuItem";
 import { del, get, put } from "../../util/api";
 import { showEmbedCode } from "../../util/embedDialog";
 import { uuidv7 } from "../../util/ids";
-import { checkForm, fieldKinds, formPresets, lines, move, newKey, presetFields, toField, toRow, unusedStandard, type FieldRow, type PresetKey } from "../../util/inquiryForms";
+import { CENTRAL, checkForm, fieldKinds, formPresets, lines, move, newKey, presetFields, toField, toRow, unusedStandard, withCentral, type FieldRow, type PresetKey } from "../../util/inquiryForms";
 import { allowInquiryMails, inquiryMailsAllowed } from "../../util/inquiryMails";
 import { snapshotOf } from "../../util/snapshot";
 import { session } from "../../util/session";
@@ -35,7 +35,7 @@ export default class InquiryForm extends BaseController {
 		try {
 			const [people, allowed, form, company] = await Promise.all([session.people(), inquiryMailsAllowed(), isNew ? null : get<InquiryFormDto>(`inquiries/forms/${match.params.id}`),
 				isNew ? get<{ email?: string | null; website?: string | null }>("company").catch(() => null) : null]);
-			m.setProperty("/people", people);
+			m.setProperty("/people", withCentral(people));
 			m.setProperty("/mailsOff", allowed === false);
 			m.setProperty("/isNew", isNew);
 			this.saved = form;
@@ -57,13 +57,13 @@ export default class InquiryForm extends BaseController {
 		return {
 			id: uuidv7(), key: "", name: preset.name, title: preset.title, intro: preset.intro, submitText: "Anfrage senden", thanksText: null, consentText: "", privacyUrl: null, color: "#0f62fe",
 			showLogo: true, steps: true, active: true, fields: fields.map(toField), sites: site ? [site.includes("://") ? site : `https://${site}`] : [], notifyEmails: company?.email ? [company.email] : [],
-			responsibleUserId: session.data.user?.id ?? "", responsibleName: null, confirmByMail: withMail, confirmText: null, statusPage: withMail, version: 0, updatedAt: "", url: "", previewUrl: "",
+			responsibleUserId: company?.email ? null : session.data.user?.id ?? null, responsibleName: null, confirmByMail: withMail, confirmText: null, statusPage: withMail, version: 0, updatedAt: "", url: "", previewUrl: "",
 			embedCode: "", inquiries: 0, lastInquiryAt: null,
 		};
 	}
 
 	private show(form: InquiryFormDto): void {
-		const draft: Draft = { ...form, fields: form.fields.map((f) => toRow(f)), sitesText: form.sites.join("\n"), notifyText: form.notifyEmails.join("\n") };
+		const draft: Draft = { ...form, responsibleUserId: form.responsibleUserId ?? CENTRAL, fields: form.fields.map((f) => toRow(f)), sitesText: form.sites.join("\n"), notifyText: form.notifyEmails.join("\n") };
 		this.model().setProperty("/f", draft);
 		this.refreshUnused();
 		this.snapshot = snapshotOf(this.body());
@@ -125,7 +125,7 @@ export default class InquiryForm extends BaseController {
 		return {
 			name: d.name.trim(), title: d.title.trim(), intro: text(d.intro), submitText: text(d.submitText), thanksText: text(d.thanksText), consentText: text(d.consentText), privacyUrl: text(d.privacyUrl),
 			color: d.color.trim(), showLogo: d.showLogo, steps: d.steps, active: d.active, fields: d.fields.map(toField), sites: lines(d.sitesText), notifyEmails: lines(d.notifyText),
-			responsibleUserId: d.responsibleUserId || null, confirmByMail: d.confirmByMail, confirmText: text(d.confirmText), statusPage: d.statusPage,
+			responsibleUserId: d.responsibleUserId === CENTRAL ? null : d.responsibleUserId, confirmByMail: d.confirmByMail, confirmText: text(d.confirmText), statusPage: d.statusPage,
 		};
 	}
 

@@ -15,44 +15,41 @@
 		</MessageStrip>
 		<Text text="Nach der Freigabe sieht der Kunde den Stand der Baustelle und dazu nur die Termine, Dokumente und Fotos, die Sie auswählen."
 			class="eoMuted" visible="{= ${kp>/share/shared} !== true }"/>
-		<FlexBox wrap="Wrap" class="eoStaffHeaderFacts sapUiSmallMarginBottom" renderType="Bare" visible="{= ${kp>/share/shared} === true }">
-			<VBox><Label text="Kunde"/><Link text="{kp>/share/customerName}" href="{kp>/customerUrl}"/></VBox>
-			<VBox><Label text="Termine"/><Text text="{kp>/appointmentsText}" renderWhitespace="true"/></VBox>
-			<VBox><Label text="Freigegebene Dateien"/><Text text="{kp>/filesText}" renderWhitespace="true"/></VBox>
-			<VBox><Label text="E-Mail bei Neuem"/><Text text="{= ${kp>/share/mailUpdates} ? 'Automatisch' : 'Ausgeschaltet' }"/></VBox>
-			<VBox><Label text="Hinweise für den Kunden"/><Text text="{= ${kp>/share/info} || 'Keine' }" class="eoPre"/></VBox>
-		</FlexBox>
-		<VBox renderType="Bare" visible="{= ${kp>/share/shared} === true || ${kp>/messages}.length > 0 }">
-			<Title text="Nachrichten" level="H3" class="sapUiSmallMarginTop"/>
-			<List id="portalMessages" items="{kp>/messages}" noDataText="Noch keine Nachrichten." showSeparators="Inner">
-				<CustomListItem highlight="{= ${kp>fromOffice} ? 'None' : 'Information' }">
-					<VBox renderType="Bare" class="sapUiTinyMargin">
-						<Text text="{kp>head}" class="eoMuted"/>
-						<Text text="{kp>text}" class="eoPre"/>
-						<Text text="{kp>filesText}" class="eoMuted" visible="{= !!${kp>filesText} }"/>
-					</VBox>
-				</CustomListItem>
-			</List>
-			<VBox renderType="Bare" class="sapUiSmallMarginTop" visible="{= ${kp>/share/shared} === true &amp;&amp; ${akte>/writable} !== false }">
-				<Label text="Antwort an den Kunden" labelFor="portalReply"/>
-				<TextArea id="portalReply" value="{kp>/reply}" rows="3" width="100%" maxLength="3000" growing="true"/>
-				<HBox alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap" renderType="Bare">
-					<CheckBox text="Antwort auch per E-Mail senden" selected="{kp>/notify}" enabled="{= ${kp>/share/activeAccounts} > 0 }"/>
-					<Button text="Antwort senden" type="Emphasized" press=".onReply"/>
-				</HBox>
+		<VBox renderType="Bare" class="eoKpCols" visible="{= ${kp>/share/shared} === true || ${chat>/rows}.length > 0 }">
+			<VBox renderType="Bare" class="eoPanel">
+				<Title text="Nachrichten" level="H4" titleStyle="H5" class="eoPanelTitle"/>
+				<core:Fragment fragmentName="estrichone.fragment.CustomerChat" type="XML"/>
+				<VBox renderType="Bare" visible="{= ${kp>/share/shared} === true &amp;&amp; ${akte>/writable} !== false }">
+					<HBox renderType="Bare" class="eoKChatInput">
+						<TextArea id="portalReply" value="{kp>/reply}" valueLiveUpdate="true" rows="2" width="100%" maxLength="3000" growing="true" growingMaxLines="10" placeholder="Antwort an den Kunden" ariaLabelledBy="portalReplyLabel"/>
+						<Button text="Senden" icon="sap-icon://paper-plane" type="Emphasized" press=".onReply" enabled="{= (${kp>/reply} || '').trim().length > 0 }"/>
+					</HBox>
+					<core:InvisibleText id="portalReplyLabel" text="Antwort an den Kunden"/>
+					<CheckBox text="Auch per E-Mail senden" selected="{kp>/notify}" enabled="{= ${kp>/share/activeAccounts} > 0 }"/>
+				</VBox>
 			</VBox>
-		</VBox>
-		<VBox renderType="Bare" visible="{= ${kp>/share/shared} === true &amp;&amp; ${kp>/news}.length > 0 }">
-			<Title text="Neuigkeiten für den Kunden" level="H3" class="sapUiSmallMarginTop"/>
-			<List id="portalNews" items="{kp>/news}" showSeparators="Inner" growing="true" growingThreshold="4">
-				<CustomListItem>
-					<VBox renderType="Bare" class="sapUiTinyMargin">
-						<Text text="{kp>title}" class="eoStrong"/>
-						<Text text="{kp>detail}" class="eoPre" visible="{= !!${kp>detail} }"/>
-						<Text text="{kp>line}" class="eoMuted"/>
-					</VBox>
-				</CustomListItem>
-			</List>
+			<VBox renderType="Bare" class="eoPanel" visible="{= ${kp>/share/shared} === true }">
+				<Title text="Was der Kunde sieht" level="H4" titleStyle="H5" class="eoPanelTitle"/>
+				<VBox renderType="Bare" class="eoFactGrid">
+					<VBox renderType="Bare"><Label text="Kunde"/><Link text="{kp>/share/customerName}" href="{kp>/customerUrl}"/></VBox>
+					<VBox renderType="Bare"><Label text="E-Mail bei Neuem"/><Text text="{= ${kp>/share/mailUpdates} ? 'Automatisch' : 'Ausgeschaltet' }"/></VBox>
+					<VBox renderType="Bare"><Label text="Termine"/><Text text="{kp>/appointmentsText}" renderWhitespace="true"/></VBox>
+					<VBox renderType="Bare"><Label text="Freigegebene Dateien"/><Text text="{kp>/filesText}" renderWhitespace="true"/></VBox>
+				</VBox>
+				<VBox renderType="Bare" class="sapUiSmallMarginTop"><Label text="Hinweise für den Kunden"/><Text text="{= ${kp>/share/info} || 'Keine' }" class="eoPre"/></VBox>
+				<VBox renderType="Bare" visible="{= ${kp>/news}.length > 0 }">
+					<Title text="Neuigkeiten für den Kunden" level="H4" titleStyle="H5" class="sapUiSmallMarginTop"/>
+					<List id="portalNews" items="{kp>/news}" showSeparators="Inner" growing="true" growingThreshold="4">
+						<CustomListItem>
+							<VBox renderType="Bare" class="sapUiTinyMarginTopBottom">
+								<Text text="{kp>title}" class="eoStrong"/>
+								<Text text="{kp>detail}" class="eoPre" visible="{= !!${kp>detail} }"/>
+								<Text text="{kp>line}" class="eoMuted"/>
+							</VBox>
+						</CustomListItem>
+					</List>
+				</VBox>
+			</VBox>
 		</VBox>
 	</VBox>
 </mvc:View>

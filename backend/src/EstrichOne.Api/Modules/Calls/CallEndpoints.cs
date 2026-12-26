@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
@@ -17,7 +18,7 @@ public sealed record CallResponse(
     string? CallerEmail, string? Company, Guid? CustomerId, string? CustomerName, Guid? BauakteId, string? BauakteLabel, string? Subject,
     string? Notes, bool FollowUp, DateOnly? DueDate, string? NextStep, InquiryStatus InquiryStatus, decimal? AreaSquareMeters, string? ScreedType,
     DateOnly? DesiredStart, string? SiteStreet, string? SitePostalCode, string? SiteCity, Guid? ConvertedBauakteId, string? ConvertedBauakteNumber,
-    Guid HandledByUserId, string? HandledByName, DateTimeOffset CalledAt, DateTimeOffset UpdatedAt, long Version, string? Number = null, Guid? FormId = null, string? FormName = null, bool AwaitingReply = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? HandledByUserId, string? HandledByName, DateTimeOffset CalledAt, DateTimeOffset UpdatedAt, long Version, string? Number = null, Guid? FormId = null, string? FormName = null, bool AwaitingReply = false);
 
 public sealed record SaveCallRequest(
     [property: Required] Guid Id,
@@ -57,9 +58,13 @@ public sealed record SetInquiryStatusRequest(InquiryStatus Status, bool NotifyCu
 /// <param name="Status">Beginn als Anfrage (noch kein Auftrag) oder geplant (Standard).</param>
 /// <param name="CopyFiles">Dateien der Anfrage in die Bauakte übernehmen.</param>
 /// <param name="NotifyCustomer">Anfragenden per E-Mail informieren, sofern freigegeben.</param>
+/// <param name="CallerName">Beim Umwandeln ergänzt, wenn die Angabe in der Anfrage fehlt; ebenso Telefon, E-Mail, Fläche, Estrich und Wunschtermin.</param>
+/// <param name="SiteAddressForCustomer">Die Baustelle ist zugleich die Anschrift eines neu angelegten Kunden.</param>
 public sealed record ConvertInquiryRequest([property: MaxLength(200)] string? Title = null, bool CreateCustomer = true, Guid? CustomerId = null,
     [property: MaxLength(200)] string? SiteStreet = null, [property: MaxLength(10)] string? SitePostalCode = null, [property: MaxLength(100)] string? SiteCity = null,
-    BauakteStatus Status = BauakteStatus.Planned, bool CopyFiles = true, bool NotifyCustomer = true);
+    BauakteStatus Status = BauakteStatus.Planned, bool CopyFiles = true, bool NotifyCustomer = true, [property: MaxLength(200)] string? CallerName = null,
+    [property: MaxLength(50)] string? Phone = null, [property: MaxLength(254)] string? Email = null, [property: Range(0, 1000000)] decimal? AreaSquareMeters = null,
+    [property: MaxLength(100)] string? ScreedType = null, DateOnly? DesiredStart = null, bool SiteAddressForCustomer = false);
 
 /// <param name="FilesCopied">Übernommene Dateien.</param>
 /// <param name="FilesFailed">Dateien, die zurzeit nicht lesbar waren und in der Anfrage bleiben.</param>
@@ -293,12 +298,25 @@ internal static class CallEndpoints
             return Validation(refused.Message, refused.Code);
         }
 
+        if (Blank(request.Email) is { } added && !InquiryText.IsEmail(added))
+        {
+            return Validation("Bitte eine gültige E-Mail-Adresse angeben.");
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Ergänzte Angaben gehören auch in die Anfrage; was der Kunde selbst angegeben hat, bleibt unverändert.
+        call.Update(new CallDetails(call.Direction, call.Source, call.Priority, call.CallerName ?? Blank(request.CallerName), call.CallerPhone ?? Blank(request.Phone),
+            call.CallerEmail ?? Blank(request.Email), call.Company, call.CustomerId, null, call.Subject, call.Notes, call.FollowUp, call.DueDate, call.NextStep,
+            call.AreaSquareMeters ?? request.AreaSquareMeters, call.ScreedType ?? Blank(request.ScreedType), call.DesiredStart ?? request.DesiredStart,
+            call.SiteStreet ?? Blank(request.SiteStreet), call.SitePostalCode ?? Blank(request.SitePostalCode), call.SiteCity ?? Blank(request.SiteCity), null));
+        var (street, postalCode, city) = (Blank(request.SiteStreet) ?? call.SiteStreet, Blank(request.SitePostalCode) ?? call.SitePostalCode, Blank(request.SiteCity) ?? call.SiteCity);
         var customerId = request.CustomerId ?? call.CustomerId;
         if (customerId is null && request.CreateCustomer && (call.Company ?? call.CallerName) is { } customerName)
         {
             var contact = Contact.Create(Guid.CreateVersion7(), call.Company is null ? ContactKind.Person : ContactKind.Company, customerName);
-            contact.Update(contact.Kind, customerName, null, null, null, null, call.CallerPhone, call.CallerEmail,
+            contact.Update(contact.Kind, customerName, null, request.SiteAddressForCustomer ? street : null, request.SiteAddressForCustomer ? postalCode : null,
+                request.SiteAddressForCustomer ? city : null, call.CallerPhone, call.CallerEmail,
                 call.Company is not null && call.CallerName is not null ? $"Ansprechpartner: {call.CallerName}" : null);
             contact.SetLexwareSync(await syncDefault.NewCustomersAsync(cancellationToken));
             try
@@ -323,8 +341,7 @@ internal static class CallEndpoints
             call.ScreedType is { } screed ? $"Estrich laut Anfrage: {screed}" : null,
             call.DesiredStart is { } start ? $"Wunschtermin: {start.ToString("dd.MM.yyyy", German)}" : null,
         }.Concat(call.Answers.Select(a => $"{a.Label}: {a.Value}")).Where(s => !string.IsNullOrWhiteSpace(s)));
-        var created = await bauakten.CreateAsync(Guid.CreateVersion7(), title, Blank(request.SiteStreet) ?? call.SiteStreet,
-            Blank(request.SitePostalCode) ?? call.SitePostalCode, Blank(request.SiteCity) ?? call.SiteCity,
+        var created = await bauakten.CreateAsync(Guid.CreateVersion7(), title, street, postalCode, city,
             string.IsNullOrWhiteSpace(description) ? null : description, customerId, request.Status, cancellationToken);
         if (created is not { } bauakte)
         {
@@ -384,11 +401,14 @@ internal static class CallEndpoints
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    /// <summary>Anzeige, wenn keine feste Person zuständig ist.</summary>
+    internal const string Central = "Zentrale";
+
     internal static async Task<List<CallResponse>> ToResponsesAsync(EstrichOneDbContext db, IReadOnlyList<CallRecord> calls, CancellationToken cancellationToken)
     {
         var customerIds = calls.Select(c => c.CustomerId).OfType<Guid>().Distinct().ToList();
         var bauakteIds = calls.SelectMany(c => new[] { c.BauakteId, c.ConvertedBauakteId }).OfType<Guid>().Distinct().ToList();
-        var userIds = calls.Select(c => c.HandledByUserId).Distinct().ToList();
+        var userIds = calls.Select(c => c.HandledByUserId).OfType<Guid>().Distinct().ToList();
         var customers = await db.Set<Contact>().AsNoTracking().Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
         var bauakten = await db.Set<Bauakte>().AsNoTracking().Where(b => bauakteIds.Contains(b.Id))
             .ToDictionaryAsync(b => b.Id, b => (b.Number, b.Title), cancellationToken);
@@ -405,7 +425,7 @@ internal static class CallEndpoints
             return new CallResponse(c.Id, c.Kind, c.Direction, c.Source, c.Priority, c.CallerName, c.CallerPhone, c.CallerEmail, c.Company,
                 c.CustomerId, c.CustomerId is { } cid ? customers.GetValueOrDefault(cid) : null, c.BauakteId, linked, c.Subject, c.Notes,
                 c.FollowUp, c.DueDate, c.NextStep, c.InquiryStatus, c.AreaSquareMeters, c.ScreedType, c.DesiredStart, c.SiteStreet, c.SitePostalCode,
-                c.SiteCity, c.ConvertedBauakteId, converted, c.HandledByUserId, users.GetValueOrDefault(c.HandledByUserId), c.CalledAt, c.UpdatedAt,
+                c.SiteCity, c.ConvertedBauakteId, converted, c.HandledByUserId, c.HandledByUserId is { } by ? users.GetValueOrDefault(by) : Central, c.CalledAt, c.UpdatedAt,
                 c.Version, c.Number, c.FormId, c.FormId is { } fid ? forms.GetValueOrDefault(fid) : null, c.AwaitingReply);
         }).ToList();
     }

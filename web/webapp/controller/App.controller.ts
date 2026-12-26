@@ -6,6 +6,7 @@ import type NavContainer from "sap/m/NavContainer";
 import type Page from "sap/m/Page";
 import type ToolPage from "sap/tnt/ToolPage";
 import type NavigationList from "sap/tnt/NavigationList";
+import EventBus from "sap/ui/core/EventBus";
 import NavigationListItem from "sap/tnt/NavigationListItem";
 import BusyIndicator from "sap/ui/core/BusyIndicator";
 import NavigationListGroup from "sap/tnt/NavigationListGroup";
@@ -80,9 +81,12 @@ export default class AppController extends BaseController {
 	private readonly views = new Map<string, Promise<View>>();
 	private sequence = 0;
 	private noticeTimer: ReturnType<typeof setInterval> | undefined;
+	private openInquiries = 0;
 	private chatTimer: ReturnType<typeof setInterval> | undefined;
 
 	onInit(): void {
+		this.el<NavigationList>("navigationList").addEventDelegate({ onAfterRendering: () => this.markInquiries() });
+		EventBus.getInstance().subscribe("estrichone", "callsChanged", () => void this.loadInquiries());
 		this.local({
 			logo: logos(Theming.getTheme()).shell,
 			loginLogo: logos(Theming.getTheme()).horizontal,
@@ -603,10 +607,30 @@ export default class AppController extends BaseController {
 		void refreshWebPush();
 		void this.loadNotices();
 		void this.loadChat();
+		void this.loadInquiries();
 		// Nach der Anmeldung bzw. nach einem Server-Update einmal „Was gibt's Neues“.
 		void checkWhatsNew(session.userId ?? undefined);
 		this.noticeTimer = setInterval(() => void this.loadNotices(), 120_000);
-		this.chatTimer = setInterval(() => void this.loadChat(), 30_000);
+		this.chatTimer = setInterval(() => { void this.loadChat(); void this.loadInquiries(); }, 30_000);
+	}
+
+	/** Zahl offener Anfragen am Menüeintrag „Anfragen“: neue und solche, deren Kunde auf Antwort wartet. */
+	private async loadInquiries(): Promise<void> {
+		const show = !!session.data.user && session.has("contacts.read") && session.pathEnabled("/anfragen");
+		this.openInquiries = show ? (await get<{ count: number }>("inquiries/open-count").catch(() => ({ count: this.openInquiries }))).count : 0;
+		this.markInquiries();
+	}
+
+	private markInquiries(): void {
+		const list = this.el<NavigationList>("navigationList");
+		const item = (list.getItems() as unknown as NavigationListItem[]).flatMap((i) => [i, ...(i.getItems() as NavigationListItem[])]).find((i) => i.getKey?.() === "inquiries");
+		const dom = item?.getDomRef() as HTMLElement | null | undefined;
+		if (!item || !dom) return;
+		const target = (dom.querySelector("a") ?? dom) as HTMLElement;
+		const n = this.openInquiries;
+		if (n) target.dataset.eoCount = n > 99 ? "99+" : String(n);
+		else delete target.dataset.eoCount;
+		target.setAttribute("aria-label", n ? `${item.getText()}, ${n} offen` : item.getText());
 	}
 
 	/** Ungelesene Chatnachrichten (Badge an der Sprechblase in der Kopfzeile). */

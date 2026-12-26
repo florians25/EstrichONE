@@ -229,9 +229,8 @@ internal static class PublicCustomerEndpoints
         }
 
         var (posted, uploads, problem) = await PortalUploads.ReadAsync(http, cancellationToken);
-        var text = PortalFrames.Clean(posted?["text"]);
-        var error = problem ?? (text.Length == 0 ? "Bitte eine Nachricht eingeben."
-                : text.Length > CustomerMessage.MaxTextLength ? $"Die Nachricht ist zu lang (höchstens {CustomerMessage.MaxTextLength} Zeichen)." : null)
+        var (text, invalid) = PortalFrames.Message(http, posted, CustomerMessage.MaxTextLength);
+        var error = problem ?? invalid
             ?? await service.ReceiveAsync(account, share, bauakte, text, uploads, cancellationToken);
         if (error is not null)
         {

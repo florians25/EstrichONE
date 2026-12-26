@@ -1,5 +1,7 @@
 import BaseController from "../BaseController";
 import type Event from "sap/ui/base/Event";
+import EventBus from "sap/ui/core/EventBus";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import type Control from "sap/ui/core/Control";
 import type ComboBox from "sap/m/ComboBox";
 import { del, get, post, put } from "../../util/api";
@@ -7,20 +9,25 @@ import { callForm, callTime, caller } from "../../util/callForm";
 import { convertInquiry } from "../../util/inquiryConvert";
 import { openForm } from "../../util/forms";
 import { allowInquiryMails } from "../../util/inquiryMails";
-import { entryView } from "../../util/inquiryForms";
-import { candidateLine, duplicateQueries, mergeCandidates, type DuplicateCandidate } from "../../util/customerMatch";
+import { chatRows } from "../../util/customerChat";
+import { showCustomerChat } from "../../util/customerChatView";
+import { CENTRAL, entryView, missingDetails, missingNames, withCentral } from "../../util/inquiryForms";
+import { candidateLine, duplicateQueries, mergeCandidates, routeUrl, type DuplicateCandidate } from "../../util/customerMatch";
 import { fileIcon } from "../../util/documents";
-import { date } from "../../util/format";
+import { area, date } from "../../util/format";
 import { openAttachment } from "../../util/mediaViewer";
 import { session } from "../../util/session";
 import type { RouteMatch } from "../../util/router";
-import type { CallResponse, InquiryDetail, InquiryStatus } from "../../util/models";
+import type { CallResponse, InquiryDetail, InquiryEntry, InquiryStatus } from "../../util/models";
+
+const isMessage = (e: InquiryEntry) => e.kind === "messageToCustomer" || e.kind === "customerMessage";
 
 /** Eine Anfrage: Angaben, Zuständigkeit, Nachrichten, Verlauf, Umwandlung in eine Bauakte. @namespace estrichone.controller.office */
 export default class Inquiry extends BaseController {
 	private id = "";
 
 	onInit(): void {
+		this.getView()!.setModel(new JSONModel({ rows: [] }), "chat");
 		this.local({ c: null, answers: [], entries: [], files: [], people: [], text: "", compose: "message", byMail: true, statusUrl: null, busy: false });
 	}
 
@@ -35,7 +42,7 @@ export default class Inquiry extends BaseController {
 		m.setProperty("/busy", true);
 		try {
 			const [detail, people] = await Promise.all([get<InquiryDetail>(`inquiries/${this.id}`), session.people()]);
-			m.setProperty("/people", people);
+			m.setProperty("/people", withCentral(people));
 			this.show(detail, true);
 		} catch (error) {
 			this.showError(error);
@@ -57,10 +64,15 @@ export default class Inquiry extends BaseController {
 		m.setProperty("/who", caller(c));
 		m.setProperty("/intro", `Eingang ${callTime(c.calledAt)}${c.formName ? `, Webformular „${c.formName}“` : ""}`);
 		m.setProperty("/site", [c.siteStreet, [c.sitePostalCode, c.siteCity].filter(Boolean).join(" ")].filter(Boolean).join(", "));
+		m.setProperty("/route", c.siteStreet && c.siteCity ? routeUrl({ street: c.siteStreet, postalCode: c.sitePostalCode, city: c.siteCity }) : null);
+		m.setProperty("/areaText", c.areaSquareMeters ? area(c.areaSquareMeters) : "");
+		m.setProperty("/wish", c.desiredStart ? date(c.desiredStart) : "");
+		m.setProperty("/missingText", missingNames(missingDetails(c)));
 		m.setProperty("/followText", [c.dueDate ? `am ${date(c.dueDate)}` : "ohne Datum", c.nextStep].filter(Boolean).join(": "));
 		m.setProperty("/answers", detail.answers);
-		m.setProperty("/files", detail.files.map((f) => ({ ...f, icon: fileIcon(f.contentType, f.name) })));
-		m.setProperty("/entries", detail.entries.map((e) => ({ ...entryView(e), meta: [callTime(e.at), e.userName].filter(Boolean).join(", ") })));
+		m.setProperty("/files", detail.files.map((f) => ({ ...f, icon: fileIcon(f.contentType, f.name), image: /^image\/(jpeg|png|webp)$/.test(f.contentType) ? `/api/v1/files/${f.id}/content?variant=thumb` : null })));
+		m.setProperty("/entries", detail.entries.filter((e) => !isMessage(e)).map((e) => ({ ...entryView(e), meta: [callTime(e.at), e.userName].filter(Boolean).join(", ") })));
+		showCustomerChat(this.getView()!, chatRows(detail.entries.filter(isMessage).map((e) => ({ fromOffice: e.kind === "messageToCustomer", author: (e.kind === "messageToCustomer" ? e.userName : caller(c)) ?? "", text: e.text ?? "", at: e.at }))));
 		m.setProperty("/statusUrl", detail.statusUrl);
 		m.setProperty("/canMail", detail.canMail);
 		m.setProperty("/byMail", detail.canMail);
@@ -101,7 +113,7 @@ export default class Inquiry extends BaseController {
 	}
 
 	private async setStatus(status: InquiryStatus, text: string, notifyCustomer = true): Promise<void> {
-		if (await this.run(() => post(`calls/${this.id}/status`, { status, notifyCustomer }), text)) await this.reload();
+		if (await this.run(() => post(`calls/${this.id}/status`, { status, notifyCustomer }), text)) { this.changed(); await this.reload(); }
 	}
 
 	async onAllowUpdates(): Promise<void> {
@@ -125,12 +137,30 @@ export default class Inquiry extends BaseController {
 
 	async onDelete(): Promise<void> {
 		if (!(await this.confirm("Anfrage mit Verlauf löschen? Der Link zum Kundenportal gilt dann nicht mehr.", { action: "Löschen", danger: true }))) return;
-		await this.run(async () => { await del(`calls/${this.id}`); this.toast("Anfrage gelöscht"); this.nav("/anfragen", true); });
+		await this.run(async () => { await del(`calls/${this.id}`); this.changed(); this.toast("Anfrage gelöscht"); this.nav("/anfragen", true); });
 	}
+
+	/** Absender sperren und alles zu seinen Anfragen endgültig löschen. */
+	async onSpam(): Promise<void> {
+		const c = this.detail().inquiry;
+		const sender = c.callerEmail ?? c.callerPhone;
+		const text = `${sender ? `${sender} wird gesperrt. Weitere Anfragen dieses Absenders über Ihre Webformulare nimmt EstrichONE nicht mehr an.\n\n` : ""}`
+			+ "Diese Anfrage und weitere Anfragen des Absenders werden mit Nachrichten, Dateien und E-Mails endgültig gelöscht. Das lässt sich nicht rückgängig machen.";
+		if (!(await this.confirm(text, { title: "Als Spam melden", action: "Sperren und löschen", danger: true }))) return;
+		const result = await this.run(() => post<{ deleted: number; blocked: string | null }>(`inquiries/${this.id}/spam`, {}));
+		if (!result) return;
+		this.changed();
+		this.toast(`${result.deleted === 1 ? "Anfrage" : `${result.deleted} Anfragen`} gelöscht${result.blocked ? ", Absender gesperrt" : ""}`);
+		this.nav("/anfragen", true);
+	}
+
+	/** Zahl im Seitenmenü und Liste auffrischen. */
+	private changed(): void { EventBus.getInstance().publish("estrichone", "callsChanged"); }
 
 	async onConvert(): Promise<void> {
 		const result = await convertInquiry(this.detail(), this.model().getProperty("/match") as { id: string; line: string } | null);
 		if (!result) return;
+		this.changed();
 		this.toast(`Bauakte ${result.bauakteNumber ?? ""} angelegt`);
 		if (result.filesFailed) this.toast(`${result.filesFailed} Dateien konnten nicht übernommen werden. Sie bleiben in der Anfrage.`, { type: "warning" });
 		this.nav(`/bauakten/${result.bauakteId}`);
@@ -141,8 +171,8 @@ export default class Inquiry extends BaseController {
 	async onAssign(event: Event): Promise<void> {
 		const box = event.getSource() as unknown as ComboBox;
 		const userId = box.getSelectedKey();
-		if (!userId) { box.setSelectedKey(this.detail().inquiry.handledByUserId); return; }
-		const detail = await this.run(() => put<InquiryDetail>(`inquiries/${this.id}/responsible`, { userId }), "Zuständigkeit geändert");
+		if (!userId) { box.setSelectedKey(this.detail().inquiry.handledByUserId ?? CENTRAL); return; }
+		const detail = await this.run(() => put<InquiryDetail>(`inquiries/${this.id}/responsible`, { userId: userId === CENTRAL ? null : userId }), "Zuständigkeit geändert");
 		if (detail) this.show(detail);
 	}
 
@@ -152,11 +182,28 @@ export default class Inquiry extends BaseController {
 		const note = m.getProperty("/compose") === "note";
 		const detail = await this.run(() => note ? post<InquiryDetail>(`inquiries/${this.id}/notes`, { text })
 			: post<InquiryDetail>(`inquiries/${this.id}/messages`, { text, byMail: !!m.getProperty("/byMail") }), note ? "Notiz gespeichert" : "Nachricht gesendet");
-		if (detail) { m.setProperty("/text", ""); this.show(detail); }
+		if (detail) { m.setProperty("/text", ""); this.changed(); this.show(detail); }
 	}
 
 	onFile(event: Event): void {
 		openAttachment(this.detail().files, ((event.getSource() as Control).getBindingContext("view")?.getObject() as { id: string }).id);
+	}
+
+	onCall(): void { window.location.href = `tel:${this.detail().inquiry.callerPhone!.replace(/[^\d+]/g, "")}`; }
+	onMail(): void { window.location.href = `mailto:${this.detail().inquiry.callerEmail}`; }
+
+	onMore(event: Event): void {
+		const key = (event.getParameter("item" as never) as unknown as { getKey(): string }).getKey();
+		if (key === "cancel") void this.onCancel();
+		else if (key === "spam") void this.onSpam();
+		else if (key === "delete") void this.onDelete();
+	}
+
+	/** Ohne Vorschaubild (Dateien aus Webformularen) das Original zeigen; fehlt auch das, bleibt der Name. */
+	onThumbMissing(event: Event): void {
+		const context = (event.getSource() as Control).getBindingContext("view")!;
+		const image = context.getProperty("image") as string | null;
+		this.model().setProperty(`${context.getPath()}/image`, image?.includes("?variant=thumb") ? image.replace("?variant=thumb", "") : null);
 	}
 
 	onStatusOpen(): void { window.open(this.detail().statusUrl!, "_blank", "noopener"); }

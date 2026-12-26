@@ -3,8 +3,7 @@ using System.Text;
 namespace EstrichOne.Api.Modules.Mail.Exports;
 
 /// <summary>
-/// Abschluss für Mitteilungen des Betriebs: Gruß mit Signatur und Fußnote. Bewusst ohne Kopf, Rahmen und Farbflächen,
-/// damit die Mail aussieht wie von Hand geschrieben.
+/// Abschluss für Mitteilungen des Betriebs: Gruß mit Signatur und Fußnote, begrenzte Zeilenlänge. Bewusst ohne Kopf, Rahmen und Farbflächen.
 /// </summary>
 /// <param name="Footnote">Kleingedrucktes unter der Signatur (Text).</param>
 /// <param name="FootLink">Link hinter der Fußnote.</param>
@@ -32,11 +31,11 @@ public sealed record CustomerMailLayout(string? Footnote = null, (string Text, s
     /// <summary>HTML-Teil mit demselben Inhalt.</summary>
     public string Html(string body, string? signature, string company)
     {
-        var html = new StringBuilder(body).Append("<p style=\"margin:0 0 12px 0\">").Append(Closing).Append("</p>")
+        var html = new StringBuilder("<div style=\"max-width:600px;line-height:1.5\">").Append(body).Append("<p style=\"margin:0 0 12px 0\">").Append(Closing).Append("</p>")
             .Append(signature ?? CustomerMailHtml.FromText(company));
         if (Footnote is not null || FootLink is not null)
         {
-            html.Append("<p style=\"margin:20px 0 0 0;font-size:12px;color:#6a6d70\">").Append(CustomerMailHtml.Encode(Footnote));
+            html.Append("<p style=\"margin:20px 0 0 0;padding-top:10px;border-top:1px solid #e0e0e0;font-size:12px;color:#6a6d70\">").Append(CustomerMailHtml.Encode(Footnote));
             if (FootLink is { } link)
             {
                 html.Append(Footnote is null ? string.Empty : "<br>").Append(CustomerMailHtml.Link(link.Text, link.Url));
@@ -45,6 +44,6 @@ public sealed record CustomerMailLayout(string? Footnote = null, (string Text, s
             html.Append("</p>");
         }
 
-        return html.ToString();
+        return html.Append("</div>").ToString();
     }
 }

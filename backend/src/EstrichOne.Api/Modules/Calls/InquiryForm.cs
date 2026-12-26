@@ -118,8 +118,11 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
     /// <summary>E-Mail-Adressen des Betriebs, die jede Anfrage erhalten.</summary>
     public List<string> NotifyEmails { get; private set; } = [];
 
-    /// <summary>Zuständig für neue Anfragen aus diesem Formular.</summary>
-    public Guid ResponsibleUserId { get; private set; }
+    /// <summary>Zuständig für neue Anfragen aus diesem Formular; null: Zentrale, nur <see cref="NotifyEmails"/> werden informiert.</summary>
+    public Guid? ResponsibleUserId { get; private set; }
+
+    /// <summary>Wer das Formular zuletzt gespeichert hat; gilt als Eigentümer der Dateien, solange niemand zuständig ist.</summary>
+    public Guid EditedByUserId { get; private set; }
 
     /// <summary>Bestätigung an den Kunden (zusätzlich gilt der Schalter für automatische E-Mails).</summary>
     public bool ConfirmByMail { get; private set; }
@@ -174,7 +177,13 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
             throw new ArgumentException($"Ungültige E-Mail-Adresse: {wrong}");
         }
 
+        if (d.ResponsibleUserId is null && NotifyEmails.Count == 0)
+        {
+            throw new ArgumentException("Bitte eine E-Mail-Adresse für neue Anfragen angeben oder eine zuständige Person wählen.");
+        }
+
         ResponsibleUserId = d.ResponsibleUserId;
+        EditedByUserId = d.EditedByUserId;
         ShowLogo = d.ShowLogo;
         Steps = d.Steps;
         Active = d.Active;
@@ -239,6 +248,17 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
     }
 
     /// <summary>Nur Schema und Host (mit Port) einer Website; ohne Schema gilt https.</summary>
+    /// <summary>Darf diese Herkunft das Formular einbetten? „www.firma.de“ und „firma.de“ gelten immer zusammen.</summary>
+    public bool Allows(string origin) => Framing().Any(site => string.Equals(site, origin, StringComparison.OrdinalIgnoreCase)
+        || (site.StartsWith("http://", StringComparison.Ordinal) && string.Equals($"https{site[4..]}", origin, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Websites für die Freigabe im Browser, jeweils mit und ohne „www“.</summary>
+    public IReadOnlyList<string> Framing() => Sites.SelectMany(site =>
+    {
+        var (scheme, host) = (site[..(site.IndexOf("://", StringComparison.Ordinal) + 3)], site[(site.IndexOf("://", StringComparison.Ordinal) + 3)..]);
+        return new[] { site, scheme + (host.StartsWith("www.", StringComparison.Ordinal) ? host[4..] : $"www.{host}") };
+    }).Distinct(StringComparer.Ordinal).ToList();
+
     private static string Origin(string site)
     {
         var text = site.Contains("://", StringComparison.Ordinal) ? site : $"https://{site}";
@@ -266,8 +286,8 @@ public sealed partial class InquiryForm : IVersionedEntity, ISoftDeletable
 
 public sealed record InquiryFormDetails(
     string Name, string Title, string? Intro, string? SubmitText, string? ThanksText, string? ConsentText, string? PrivacyUrl, string? Color, bool ShowLogo,
-    bool Active, IReadOnlyList<InquiryFormField> Fields, IReadOnlyList<string> Sites, IReadOnlyList<string> NotifyEmails, Guid ResponsibleUserId,
-    bool ConfirmByMail, string? ConfirmText, bool StatusPage, bool Steps);
+    bool Active, IReadOnlyList<InquiryFormField> Fields, IReadOnlyList<string> Sites, IReadOnlyList<string> NotifyEmails, Guid? ResponsibleUserId,
+    bool ConfirmByMail, string? ConfirmText, bool StatusPage, bool Steps, Guid EditedByUserId);
 
 public enum InquiryEntryKind
 {
@@ -384,6 +404,7 @@ internal sealed class InquiryFormConfiguration : IEntityTypeConfiguration<Inquir
         builder.Property(f => f.Sites).HasColumnType("jsonb").HasConversion(InquiryText.Converter<string>(), InquiryText.Comparer<string>());
         builder.Property(f => f.NotifyEmails).HasColumnType("jsonb").HasConversion(InquiryText.Converter<string>(), InquiryText.Comparer<string>());
         builder.HasOne<User>().WithMany().HasForeignKey(f => f.ResponsibleUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(f => f.EditedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

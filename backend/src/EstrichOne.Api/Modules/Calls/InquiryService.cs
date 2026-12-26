@@ -116,7 +116,7 @@ internal sealed partial class InquiryService(
             call.SetNumber(await numbers.NextAsync(NumberRangeKeys.Inquiry, cancellationToken));
             db.Add(call);
             db.Add(InquiryEntry.Create(call.Id, InquiryEntryKind.Received, $"Webformular „{form.Name}“", null, now));
-            await StoreFilesAsync(call.Id, form.ResponsibleUserId, submission.Files, cancellationToken);
+            await StoreFilesAsync(call.Id, form.ResponsibleUserId ?? form.EditedByUserId, submission.Files, cancellationToken);
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
@@ -136,7 +136,7 @@ internal sealed partial class InquiryService(
         }
 
         await NotifyOfficeAsync(call, form.NotifyEmails, $"Neue Anfrage {call.Number}", "Über das Webformular ist eine neue Anfrage eingegangen.", null,
-            submission.Files, officeUrl, cancellationToken);
+            submission.Files, officeUrl, cancellationToken, form);
         var queued = form.ConfirmByMail && await ConfirmAsync(form, call, token, baseUrl, cancellationToken);
         return new InquiryReceipt(call.Number!, token, queued);
     }
@@ -157,6 +157,12 @@ internal sealed partial class InquiryService(
             }
         }
     }
+
+    /// <summary>Dateien brauchen einen Benutzer: der Zuständige, sonst wer das Formular pflegt, sonst wer die Anfrage zuletzt bearbeitet hat.</summary>
+    private async Task<Guid> FileOwnerAsync(CallRecord call, CancellationToken cancellationToken) =>
+        call.HandledByUserId
+        ?? await db.Set<InquiryForm>().IgnoreQueryFilters().Where(f => f.Id == call.FormId).Select(f => (Guid?)f.EditedByUserId).SingleOrDefaultAsync(cancellationToken)
+        ?? await db.Set<InquiryEntry>().Where(e => e.InquiryId == call.Id && e.UserId != null).OrderByDescending(e => e.At).Select(e => e.UserId!.Value).FirstAsync(cancellationToken);
 
     /// <summary>Eingangsbestätigung. Enthält bewusst keine Eingaben: Über das Formular soll niemand fremde Texte verschicken können.</summary>
     private async Task<bool> ConfirmAsync(InquiryForm form, CallRecord call, string? token, string baseUrl, CancellationToken cancellationToken)
@@ -184,19 +190,19 @@ internal sealed partial class InquiryService(
     }
 
     private Task<CustomerMailResult> SendAsync(CallRecord call, string subject, string text, string? token, string baseUrl, string? automaticType, Guid? senderUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? message = null)
     {
         var facts = new (string Label, string? Value)[]
         {
             ("Anfrage", call.Number), ("Betreff", call.Subject), ("Eingegangen", InquiryPages.When(call.CalledAt)), ("Stand", InquiryPages.StatusName(call.InquiryStatus)),
         };
-        var body = new StringBuilder(text).Append("\n\n").AppendJoin('\n', facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => $"{f.Label}: {f.Value}"));
-        var html = new StringBuilder(CustomerMailHtml.FromText(text)).Append(CustomerMailHtml.Facts(facts));
+        var body = new StringBuilder(text).Append(message is null ? string.Empty : $"\n\n{message}").Append("\n\n").AppendJoin('\n', facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => $"{f.Label}: {f.Value}"));
+        var html = new StringBuilder(CustomerMailHtml.FromText(text)).Append(message is null ? string.Empty : CustomerMailHtml.Rows([("Nachricht", null, message)])).Append(CustomerMailHtml.Facts(facts));
         if (token is not null)
         {
             var link = StatusUrl(baseUrl, token);
             body.Append("\n\nIm Kundenportal sehen Sie den aktuellen Stand und können uns schreiben:\n").Append(link);
-            html.Append(CustomerMailHtml.FromText("Im Kundenportal sehen Sie den aktuellen Stand und können uns schreiben:")).Append(CustomerMailHtml.LinkLine("Zum Kundenportal", link));
+            html.Append(CustomerMailHtml.FromText("Im Kundenportal sehen Sie den aktuellen Stand und können uns schreiben:")).Append(CustomerMailHtml.Button("Zum Kundenportal", link));
         }
 
         return customerMail.SendAsync(new CustomerMailMessage([new CustomerMailRecipient(call.CallerEmail!)], subject, body.ToString(), html.ToString(),
@@ -249,22 +255,36 @@ internal sealed partial class InquiryService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>E-Mail an die Adressen des Betriebs und Benachrichtigung an den Zuständigen; ein Fehler verhindert die Anfrage nie.</summary>
-    private async Task NotifyOfficeAsync(CallRecord call, IReadOnlyList<string> addresses, string subject, string intro, string? message, IReadOnlyList<PortalUpload> files,
-        string baseUrl, CancellationToken cancellationToken)
+    /// <summary>E-Mail an die Adressen des Betriebs und Benachrichtigung an den Zuständigen, falls es einen gibt; ein Fehler verhindert die Anfrage nie.</summary>
+    private async Task NotifyOfficeAsync(CallRecord call, List<string> addresses, string subject, string intro, string? message, IReadOnlyList<PortalUpload> files,
+        string baseUrl, CancellationToken cancellationToken, InquiryForm? form = null)
     {
-        await notifier.NotifyAsync([call.HandledByUserId], new NotificationRequest(NotificationCategory.Work, subject,
+        // Ohne Person und ohne Adresse (Formular gelöscht, Anfrage von Hand erfasst) bleibt die Adresse des Betriebs, damit nichts liegen bleibt.
+        if (call.HandledByUserId is null && addresses.Count == 0)
+        {
+            addresses = (await companies.GetProfileAsync(cancellationToken))?.Email is { } central && InquiryText.IsEmail(central) ? [central] : [];
+        }
+
+        await notifier.NotifyAsync(call.HandledByUserId is { } handler ? [handler] : [], new NotificationRequest(NotificationCategory.Work, subject,
             message is null ? "Eingang über das Webformular" : "Nachricht über das Kundenportal", $"/anfragen/{call.Id}", "inquiry", call.Id,
             Event: NotificationEvents.InquiryReceived), cancellationToken);
 
+        // Was das Formular abfragt und der Kunde offen gelassen hat, steht als „keine Angabe“ da: So weiß das Büro, wonach es fragen muss.
+        string? Asked(string key, string? value) => value ?? (form?.Fields.Any(f => f.Key == key) == true ? Missing : null);
+        var place = string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)));
         var details = new List<(string Label, string? Value)>
         {
-            ("Name", call.CallerName), ("Firma", call.Company), ("Telefon", call.CallerPhone), ("E-Mail", call.CallerEmail), ("Betreff", call.Subject),
-            ("Baustelle", string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)))),
-            ("Fläche", call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null), ("Estrich", call.ScreedType),
-            ("Wunschtermin", call.DesiredStart?.ToString("dd.MM.yyyy", German)),
+            ("Anfrage", call.Number), ("Eingegangen", InquiryPages.When(call.CalledAt)), ("Formular", form?.Name), ("Name", call.CallerName), ("Firma", Asked(InquiryFieldKeys.Company, call.Company)),
+            ("Telefon", Asked(InquiryFieldKeys.Phone, call.CallerPhone)), ("E-Mail", Asked(InquiryFieldKeys.Email, call.CallerEmail)), ("Betreff", call.Subject),
+            ("Baustelle", Asked(InquiryFieldKeys.SiteStreet, place.Length > 0 ? place : null)),
+            ("Fläche", Asked(InquiryFieldKeys.Area, call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null)),
+            ("Estrich", Asked(InquiryFieldKeys.ScreedType, call.ScreedType)),
+            ("Wunschtermin", Asked(InquiryFieldKeys.DesiredStart, call.DesiredStart?.ToString("dddd, dd.MM.yyyy", German))),
         };
         details.AddRange(call.Answers.Select(a => (a.Label, (string?)a.Value)));
+        details.AddRange((form?.Fields ?? []).Where(f => !InquiryFieldKeys.Standard.ContainsKey(f.Key) && call.Answers.All(a => a.Label != f.Label))
+            .Select(f => (f.Label, (string?)(f.Kind == InquiryFieldKind.Checkbox ? "Nein" : Missing))));
+        details.Add(("Dateien", files.Count > 0 ? string.Join(", ", files.Select(f => f.FileName)) : message is null ? Asked(InquiryFieldKeys.Files, null) : null));
         var lines = details.Select(d => Line(d.Label, d.Value)).ToList();
         var note = message ?? call.Notes;
         if (note is not null)
@@ -297,12 +317,14 @@ internal sealed partial class InquiryService(
         }
     }
 
+    private const string Missing = "keine Angabe";
+
     private static string TooLarge(int count) => $"{count} Dateien sind für die E-Mail zu groß und liegen in EstrichONE.";
 
     /// <summary>Angaben zeilenweise, damit das Büro die Anfrage in der Mail auf einen Blick erfasst. Alle Eingaben sind maskiert.</summary>
     private static string OfficeHtml(string intro, IReadOnlyList<(string Label, string? Value)> details, string? note, string? hint, string link) =>
-        "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#32363a\">" + CustomerMailHtml.FromText(intro) + CustomerMailHtml.Facts(details) + (note is null ? string.Empty : CustomerMailHtml.Rows([("Nachricht", null, note)]))
-            + (hint is null ? string.Empty : CustomerMailHtml.FromText(hint)) + CustomerMailHtml.LinkLine("In EstrichONE öffnen", link) + "</div>";
+        "<div style=\"max-width:600px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#32363a\">" + CustomerMailHtml.FromText(intro) + CustomerMailHtml.Facts(details) + (note is null ? string.Empty : CustomerMailHtml.Rows([("Nachricht", null, note)]))
+            + (hint is null ? string.Empty : CustomerMailHtml.FromText(hint)) + CustomerMailHtml.Button("In EstrichONE öffnen", link) + "</div>";
 
     // Kundenportal
 
@@ -387,7 +409,11 @@ internal sealed partial class InquiryService(
 
         db.Add(InquiryEntry.Create(call.Id, InquiryEntryKind.CustomerMessage, text, null, now));
         call.SetAwaitingReply(true);
-        await StoreFilesAsync(call.Id, call.HandledByUserId, files, cancellationToken);
+        if (files.Count > 0)
+        {
+            await StoreFilesAsync(call.Id, await FileOwnerAsync(call, cancellationToken), files, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         var addresses = call.FormId is { } formId
             ? await db.Set<InquiryForm>().IgnoreQueryFilters().AsNoTracking().Where(f => f.Id == formId).Select(f => f.NotifyEmails).SingleOrDefaultAsync(cancellationToken) ?? []
@@ -405,9 +431,8 @@ internal sealed partial class InquiryService(
         CustomerMailResult? result = null;
         if (byMail)
         {
-            var company = await companies.GetDisplayNameAsync(cancellationToken);
-            result = await SendAsync(call, $"Ihre Anfrage {call.Number} bei {company}", $"Guten Tag,\n\n{text.Trim()}", token, baseUrl, null, userId,
-                cancellationToken);
+            result = await SendAsync(call, $"Neue Nachricht zu Ihrer Anfrage {call.Number}", $"Guten Tag,\n\nes gibt eine neue Nachricht zu Ihrer Anfrage {call.Number}:", token, baseUrl, null, userId,
+                cancellationToken, text.Trim());
             if (!result.IsQueued)
             {
                 return result;

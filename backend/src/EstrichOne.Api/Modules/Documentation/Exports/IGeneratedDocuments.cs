@@ -29,6 +29,9 @@ public interface IGeneratedDocuments
     /// <summary>Dateien ohne Bauakte löschen (z. B. beim Anonymisieren). Gespeichert wird mit dem nächsten SaveChanges.</summary>
     Task RemoveLooseAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken);
 
+    /// <summary>Dateien ohne Bauakte endgültig entfernen: Eintrag, Original, Vorschaubilder und ausgelagerte Kopie. Wirkt sofort.</summary>
+    Task EraseLooseAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken);
+
     /// <summary>Datei ohne Bauakte in eine Bauakte kopieren (Anfrage wird Bauakte). false, wenn es sie nicht mehr gibt.</summary>
     Task<bool> CopyLooseToBauakteAsync(Guid fileId, Guid bauakteId, Guid uploadedBy, string? caption, CancellationToken cancellationToken);
 }

@@ -15,50 +15,69 @@
 				<Button text="Bearbeiten" icon="sap-icon://edit" press=".onEdit" visible="{view>/canEdit}"/>
 				<Button text="In Bearbeitung nehmen" icon="sap-icon://process" press=".onStart" visible="{= ${view>/canEdit} &amp;&amp; ${view>/c/inquiryStatus} === 'open' }"/>
 				<Button text="Wieder öffnen" icon="sap-icon://undo" press=".onReopen" visible="{= ${view>/canEdit} &amp;&amp; ${view>/c/inquiryStatus} === 'cancelled' }"/>
-				<Button text="Ohne Auftrag abschließen" icon="sap-icon://cancel" press=".onCancel" visible="{= ${view>/canEdit} &amp;&amp; (${view>/c/inquiryStatus} === 'open' || ${view>/c/inquiryStatus} === 'inProgress') }"/>
-				<Button text="Löschen" icon="sap-icon://delete" press=".onDelete" visible="{view>/canEdit}"/>
+				<MenuButton id="inquiryMore" text="Weitere" buttonMode="Regular" visible="{view>/canEdit}"><menu><Menu itemSelected=".onMore">
+					<MenuItem key="cancel" text="Ohne Auftrag abschließen" icon="sap-icon://cancel" visible="{= ${view>/c/inquiryStatus} === 'open' || ${view>/c/inquiryStatus} === 'inProgress' }"/>
+					<MenuItem key="spam" text="Als Spam melden" icon="sap-icon://decline"/>
+					<MenuItem key="delete" text="Löschen" icon="sap-icon://delete"/>
+				</Menu></menu></MenuButton>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:content><grid:CSSGrid class="eoInquiry" gridTemplateColumns="minmax(0, 1fr)" gridGap="0.75rem" visible="{= !!${view>/c} }"><grid:items>
 			<VBox renderType="Bare" class="eoInquiryMain">
-				<VBox renderType="Bare" class="eoPanel">
-					<Title text="Kontakt" level="H2" titleStyle="H5" class="eoPanelTitle"/>
-					<VBox renderType="Bare" class="eoFactGrid">
-						<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://person-placeholder" class="eoFactIcon"/><Label text="Name"/><Text text="{= ${view>/c/callerName} || 'nicht angegeben' }"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/company} }"><core:Icon src="sap-icon://company-view" class="eoFactIcon"/><Label text="Firma"/><Text text="{view>/c/company}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/callerPhone} }"><core:Icon src="sap-icon://call" class="eoFactIcon"/><Label text="Telefon"/><Link text="{view>/c/callerPhone}" href="tel:{view>/c/callerPhone}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/callerEmail} }"><core:Icon src="sap-icon://email" class="eoFactIcon"/><Label text="E-Mail"/><Link text="{view>/c/callerEmail}" href="mailto:{view>/c/callerEmail}" wrapping="true" class="eoWrapAny"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://customer" class="eoFactIcon"/><Label text="Kundenstamm"/>
-							<VBox renderType="Bare"><Link text="{view>/c/customerName}" href="/kunden/{view>/c/customerId}" visible="{= !!${view>/c/customerId} }"/><Text text="noch nicht zugeordnet" visible="{= !${view>/c/customerId} }"/></VBox></FlexBox>
-					</VBox>
-					<MessageStrip type="Information" showIcon="true" visible="{= !!${view>/match} }" text="{= 'Möglicher vorhandener Kunde: ' + ${view>/match/line} }" class="sapUiSmallMarginTop"><link><Link text="Zuordnen" press=".onMatch"/></link></MessageStrip>
+				<VBox renderType="Bare" class="eoPanel eoInquiryTop">
+					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://addresses" class="eoFactIcon"/><Label text="Baustelle"/><VBox renderType="Bare"><Text text="{= ${view>/site} || 'nicht angegeben' }"/><Link text="Route öffnen" href="{view>/route}" target="_blank" visible="{= !!${view>/route} }"/></VBox></FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://building" class="eoFactIcon"/><Label text="Estrich"/><Text text="{= ${view>/c/screedType} || 'nicht angegeben' }"/></FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://measure" class="eoFactIcon"/><Label text="Fläche"/><Text text="{= ${view>/c/areaSquareMeters} ? ${view>/areaText} : 'nicht angegeben' }"/></FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://appointment-2" class="eoFactIcon"/><Label text="Wunschtermin"/><Text text="{= ${view>/wish} || 'nicht angegeben' }"/></FlexBox>
 				</VBox>
-				<VBox renderType="Bare" class="eoPanel">
-					<Title text="Bauvorhaben" level="H2" titleStyle="H5" class="eoPanelTitle"/>
-					<VBox renderType="Bare" class="eoFactGrid">
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/subject} }"><core:Icon src="sap-icon://message-information" class="eoFactIcon"/><Label text="Anliegen"/><Text text="{view>/c/subject}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/site} }"><core:Icon src="sap-icon://addresses" class="eoFactIcon"/><Label text="Baustelle"/><Text text="{view>/site}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/areaSquareMeters} }"><core:Icon src="sap-icon://measure" class="eoFactIcon"/><Label text="Fläche"/><Text text="{path: 'view>/c/areaSquareMeters', formatter: 'fmt.area'}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/screedType} }"><core:Icon src="sap-icon://building" class="eoFactIcon"/><Label text="Estrich"/><Text text="{view>/c/screedType}"/></FlexBox>
-						<FlexBox class="eoFactRow" renderType="Bare" visible="{= !!${view>/c/desiredStart} }"><core:Icon src="sap-icon://appointment-2" class="eoFactIcon"/><Label text="Wunschtermin"/><Text text="{path: 'view>/c/desiredStart', formatter: 'fmt.date'}"/></FlexBox>
-					</VBox>
+				<MessageStrip type="Information" showIcon="true" visible="{= !!${view>/missingText} &amp;&amp; ${view>/canEdit} }" text="{= 'Es fehlt noch: ' + ${view>/missingText} }"><link><Link text="Ergänzen" press=".onEdit"/></link></MessageStrip>
+				<VBox renderType="Bare" class="eoPanel" visible="{= !!${view>/c/notes} || !!${view>/c/subject} || ${view>/answers}.length > 0 }">
+					<Title text="{= ${view>/c/subject} || 'Anliegen' }" level="H2" titleStyle="H5" class="eoPanelTitle" wrapping="true"/>
+					<Text text="{view>/c/notes}" renderWhitespace="true" visible="{= !!${view>/c/notes} }" class="eoInquiryQuote"/>
 					<VBox items="{path: 'view>/answers', templateShareable: false}" renderType="Bare" class="eoFactGrid eoInquiryAnswers" visible="{= ${view>/answers}.length > 0 }">
 						<FlexBox class="eoFactRow" renderType="Bare"><Label text="{view>label}" wrapping="true"/><Text text="{view>value}" renderWhitespace="true"/></FlexBox>
 					</VBox>
-					<VBox renderType="Bare" class="eoInquiryNotes" visible="{= !!${view>/c/notes} }"><Label text="Nachricht"/><Text text="{view>/c/notes}" renderWhitespace="true"/></VBox>
 				</VBox>
 				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/files}.length > 0 }">
-					<Title text="Fotos und Pläne" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Title text="Fotos und Pläne ({= ${view>/files}.length })" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<FlexBox items="{path: 'view>/files', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoInquiryFiles">
-						<Button text="{view>name}" icon="{view>icon}" press=".onFile" tooltip="{view>name}"/>
+						<VBox renderType="Bare" class="eoInquiryFile">
+							<Image src="{view>image}" alt="{view>name}" decorative="false" press=".onFile" error=".onThumbMissing" visible="{= !!${view>image} }" class="eoInquiryThumb"/>
+							<Button text="{view>name}" icon="{view>icon}" press=".onFile" tooltip="{view>name}" type="Transparent"/>
+						</VBox>
 					</FlexBox>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/canWrite} || ${chat>/rows}.length > 0 }">
+					<Title text="Nachrichten" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<core:Fragment fragmentName="estrichone.fragment.CustomerChat" type="XML"/>
+					<SegmentedButton selectedKey="{view>/compose}" class="sapUiSmallMarginTop sapUiTinyMarginBottom" visible="{view>/canWrite}"><items><SegmentedButtonItem key="message" text="Nachricht an Kunden"/><SegmentedButtonItem key="note" text="Interne Notiz"/></items></SegmentedButton>
+					<TextArea id="inquiryText" value="{view>/text}" valueLiveUpdate="true" rows="3" growing="true" growingMaxLines="14" width="100%" visible="{view>/canWrite}" maxLength="3500" showExceededText="false" ariaLabelledBy="inquiryTextLabel"
+						placeholder="{= ${view>/compose} === 'note' ? 'Nur im Büro sichtbar' : 'Text an den Kunden, ohne Anrede und Gruß' }"/>
+					<core:InvisibleText id="inquiryTextLabel" text="Text"/>
+					<CheckBox text="Als E-Mail senden" selected="{view>/byMail}" enabled="{= ${view>/canMail} &amp;&amp; !!${view>/statusUrl} }" visible="{= ${view>/canWrite} &amp;&amp; ${view>/compose} === 'message' }"/>
+					<Text text="{view>/mailHint}" class="eoMuted" visible="{= ${view>/canWrite} &amp;&amp; ${view>/compose} === 'message' &amp;&amp; !!${view>/mailHint} }"/>
+					<Button text="{= ${view>/compose} === 'note' ? 'Notiz speichern' : 'Senden' }" icon="{= ${view>/compose} === 'note' ? 'sap-icon://save' : 'sap-icon://paper-plane' }" type="Emphasized" press=".onSend" class="eoAlignStart" visible="{view>/canWrite}"
+						enabled="{= ${view>/text}.trim().length > 0 &amp;&amp; (${view>/compose} === 'note' || ${view>/canMail} || !!${view>/statusUrl}) }"/>
 				</VBox>
 			</VBox>
 			<VBox renderType="Bare" class="eoInquirySide">
 				<VBox renderType="Bare" class="eoPanel">
+					<Title text="Kontakt" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Text text="{= ${view>/c/callerName} || ${view>/c/company} || 'Name nicht angegeben' }" class="eoStrong"/>
+					<Text text="{view>/c/company}" visible="{= !!${view>/c/company} &amp;&amp; !!${view>/c/callerName} }"/>
+					<VBox renderType="Bare" class="eoInquiryContact">
+						<Button text="{view>/c/callerPhone}" icon="sap-icon://call" press=".onCall" tooltip="Anrufen" visible="{= !!${view>/c/callerPhone} }"/>
+						<Button text="{view>/c/callerEmail}" icon="sap-icon://email" press=".onMail" tooltip="E-Mail schreiben" visible="{= !!${view>/c/callerEmail} }"/>
+					</VBox>
+					<Label text="Kundenstamm" class="sapUiSmallMarginTop"/>
+					<Link text="{view>/c/customerName}" href="/kunden/{view>/c/customerId}" visible="{= !!${view>/c/customerId} }"/>
+					<Text text="noch nicht zugeordnet" class="eoMuted" visible="{= !${view>/c/customerId} }"/>
+					<MessageStrip type="Information" showIcon="true" visible="{= !!${view>/match} }" text="{= 'Möglicher vorhandener Kunde: ' + ${view>/match/line} }" class="sapUiSmallMarginTop"><link><Link text="Zuordnen" press=".onMatch"/></link></MessageStrip>
+				</VBox>
+				<VBox renderType="Bare" class="eoPanel">
 					<Title text="Bearbeitung" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<Label text="Zuständig" labelFor="inquiryUser"/>
-					<ComboBox id="inquiryUser" selectedKey="{path: 'view>/c/handledByUserId', mode: 'OneWay'}" items="{path: 'view>/people', templateShareable: false}" change=".onAssign" width="100%" enabled="{view>/canWrite}"><core:Item key="{view>id}" text="{view>displayName}"/></ComboBox>
+					<ComboBox id="inquiryUser" selectedKey="{= ${view>/c/handledByUserId} || 'zentrale' }" items="{path: 'view>/people', templateShareable: false}" change=".onAssign" width="100%" enabled="{view>/canWrite}"><core:Item key="{view>id}" text="{view>displayName}"/></ComboBox>
 					<VBox renderType="Bare" visible="{= ${view>/c/followUp} === true }" class="sapUiSmallMarginTop"><Label text="Wiedervorlage"/><Text text="{view>/followText}"/></VBox>
 					<Label text="Kundenportal" class="sapUiSmallMarginTop"/>
 					<Text text="Der Kunde sieht dort den Stand und kann Ihnen schreiben." visible="{= !!${view>/statusUrl} }" class="eoMuted"/>
@@ -71,16 +90,6 @@
 						<Button text="Ausschalten" type="Transparent" press=".onStatusOff" visible="{= !!${view>/statusUrl} &amp;&amp; ${view>/canWrite} }"/>
 						<Button text="Einschalten" type="Transparent" press=".onStatusOn" visible="{= !${view>/statusUrl} &amp;&amp; ${view>/canWrite} }"/>
 					</HBox>
-				</VBox>
-				<VBox renderType="Bare" class="eoPanel" visible="{view>/canWrite}">
-					<SegmentedButton selectedKey="{view>/compose}" class="sapUiTinyMarginBottom"><items><SegmentedButtonItem key="message" text="Nachricht an Kunden"/><SegmentedButtonItem key="note" text="Interne Notiz"/></items></SegmentedButton>
-					<TextArea id="inquiryText" value="{view>/text}" valueLiveUpdate="true" rows="4" growing="true" growingMaxLines="14" width="100%" maxLength="3500" showExceededText="false" ariaLabelledBy="inquiryTextLabel"
-						placeholder="{= ${view>/compose} === 'note' ? 'Nur im Büro sichtbar' : 'Text an den Kunden, ohne Anrede und Gruß' }"/>
-					<core:InvisibleText id="inquiryTextLabel" text="Text"/>
-					<CheckBox text="Als E-Mail senden" selected="{view>/byMail}" enabled="{= ${view>/canMail} &amp;&amp; !!${view>/statusUrl} }" visible="{= ${view>/compose} === 'message' }"/>
-					<Text text="{view>/mailHint}" class="eoMuted" visible="{= ${view>/compose} === 'message' &amp;&amp; !!${view>/mailHint} }"/>
-					<Button text="{= ${view>/compose} === 'note' ? 'Notiz speichern' : 'Senden' }" icon="{= ${view>/compose} === 'note' ? 'sap-icon://save' : 'sap-icon://paper-plane' }" type="Emphasized" press=".onSend" class="eoAlignStart"
-						enabled="{= ${view>/text}.trim().length > 0 &amp;&amp; (${view>/compose} === 'note' || ${view>/canMail} || !!${view>/statusUrl}) }"/>
 				</VBox>
 				<VBox renderType="Bare" class="eoPanel">
 					<Title text="Verlauf" level="H2" titleStyle="H5" class="eoPanelTitle"/>

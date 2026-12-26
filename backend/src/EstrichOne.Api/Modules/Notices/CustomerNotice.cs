@@ -160,7 +160,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
             @media(max-width:671px){main{margin:8px 0 0;padding:24px 16px}h1{font-size:26px}.knopf{display:block} }
             </style>
             </head>
-            <body>
+            <body><!--email_off-->
             {{(company?.Name is { Length: > 0 } name ? $"<div class=\"leiste\">{E(name)}</div>" : string.Empty)}}
             <main>
             <h1>{{title}}</h1>
@@ -168,7 +168,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
             {{until}}
             {{contact}}
             <p class="klein">Haben Sie eben etwas abgeschickt? Dann ist es noch nicht bei uns angekommen. Diese Seite lädt automatisch neu, sobald alles wieder verfügbar ist.</p>
-            </main>
+            </main><!--/email_off-->
             </body>
             </html>
             """;

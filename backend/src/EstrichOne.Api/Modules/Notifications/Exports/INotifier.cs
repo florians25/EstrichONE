@@ -73,6 +73,9 @@ public interface INotifier
     /// </summary>
     Task NotifyAsync(IEnumerable<Guid> userIds, NotificationRequest notification, CancellationToken cancellationToken);
 
+    /// <summary>Einträge aller Benutzer zu Objekten entfernen, die es nicht mehr gibt. Wirkt sofort.</summary>
+    Task RemoveAsync(string objectType, IReadOnlyCollection<Guid> objectIds, CancellationToken cancellationToken);
+
     /// <summary>Einträge eines Benutzers zu einem Objekt als gelesen markieren (z. B. Chat gelesen → Hinweis gelesen).</summary>
     Task MarkReadAsync(Guid userId, string objectType, Guid objectId, CancellationToken cancellationToken);
 }

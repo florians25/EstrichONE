@@ -87,7 +87,7 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await page.getByText(`Petra Beispiel ${mark}`).first().click();
   await expect(page.getByRole('heading', { name: `Petra Beispiel ${mark}` })).toBeVisible();
   await expect(page.locator('.eoInquiryMain')).toContainText('Erdgeschoss');
-  await expect(page.getByRole('button', { name: 'Grundriss.png' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Grundriss.png' }).last()).toBeVisible();
   await page.getByRole('option', { name: 'Interne Notiz' }).click();
   await page.locator('[id$="inquiryText-inner"]').fill('Preis erst nach Besichtigung.');
   await page.getByRole('button', { name: 'Notiz speichern' }).click();
@@ -111,7 +111,7 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await site.screenshot({ path: `${shots}/web-anfrage-status.png`, fullPage: true });
 
   await page.reload();
-  await expect(page.locator('[id$="inquiryLog"]')).toContainText('Ja, ab 9 Uhr.');
+  await expect(page.locator('[id$="--customerChat"]')).toContainText('Ja, ab 9 Uhr.');
   await expect(page.getByText('Kunde wartet auf Antwort')).toBeVisible();
 
   // Umwandeln mit geprüften Angaben
@@ -131,4 +131,29 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await expect(page.locator('[id$="formTable"]')).toContainText(`Website ${mark}`);
   await page.screenshot({ path: `${shots}/web-formulare.png` });
   expect(await layoutIssues(page)).toEqual([]);
+
+  // Spam: Zahl im Menü, Absender sperren, Anfrage löschen, Sperre aufheben
+  const spam = await browser.newContext();
+  const bot = await spam.newPage();
+  await bot.goto(`/formular/${form.key}`);
+  const ticket = await bot.locator('input[name="_kennung"]').inputValue();
+  await bot.waitForTimeout(2200); // Mindestzeit des Formulars
+  const sent = await bot.request.post(`/formular/${form.key}`, { multipart: { _kennung: ticket, _einwilligung: 'ja', _webseite: '', projectType: 'Neubau', screedType: 'Zementestrich', areaSquareMeters: '1',
+    name: 'Werbung', firstName: 'Max', email: `spam-${mark}@example.org`, phone: '0871 999999', siteStreet: 'Weg 1', sitePostalCode: '99999', siteCity: 'Musterstadt', message: 'Angebot' } });
+  expect(sent.ok()).toBe(true);
+  await spam.close();
+  await page.goto('/anfragen');
+  await expect(page.locator('[data-eo-count]')).toBeVisible();
+  await page.getByText('Max Werbung').first().click();
+  await page.getByRole('button', { name: 'Weitere' }).click();
+  await page.getByRole('menuitem', { name: 'Als Spam melden' }).click();
+  await page.getByRole('button', { name: 'Sperren und löschen' }).click();
+  await expect(toast(page)).toContainText('Absender gesperrt');
+  await expect(page).toHaveURL(/\/anfragen$/);
+  await expect(page.getByText('Max Werbung').filter({ visible: true })).toHaveCount(0);
+  await page.goto('/anfragen/formulare');
+  const blocked = page.locator('[id$="blockedTable"] tbody tr').filter({ hasText: 'sp***@example.org' });
+  await blocked.first().getByRole('button', { name: 'Sperre aufheben' }).click();
+  await page.getByRole('button', { name: 'Aufheben', exact: true }).click();
+  await expect(toast(page)).toContainText('Sperre aufgehoben');
 });

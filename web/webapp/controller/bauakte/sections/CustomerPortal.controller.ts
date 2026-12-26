@@ -3,7 +3,8 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import MessageBox from "sap/m/MessageBox";
 import { del, get, post } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
-import { dateTime } from "../../../util/format";
+import { chatRows } from "../../../util/customerChat";
+import { showCustomerChat } from "../../../util/customerChatView";
 import { appointmentText } from "../../../util/subcontractors";
 import { newsLine, shareHint, type CustomerShare, type CustomerShareResult } from "../../../util/customerPortal";
 import { editCustomerShare } from "../../../util/customerPortalDialogs";
@@ -15,7 +16,8 @@ export default class CustomerPortal extends SectionBase {
 	private customerId: string | null = null;
 
 	protected init(): void {
-		this.v().setModel(new JSONModel({ share: null, messages: [], news: [], hint: "", reply: "", notify: true }), "kp");
+		this.v().setModel(new JSONModel({ rows: [] }), "chat");
+		this.v().setModel(new JSONModel({ share: null, news: [], hint: "", reply: "", notify: true }), "kp");
 	}
 
 	private kp(): JSONModel {
@@ -23,7 +25,10 @@ export default class CustomerPortal extends SectionBase {
 	}
 
 	async show(bauakteId: string): Promise<void> {
-		if (bauakteId !== this.bauakteId) this.kp().setData({ share: null, messages: [], news: [], hint: "", reply: "", notify: true });
+		if (bauakteId !== this.bauakteId) {
+			this.kp().setData({ share: null, news: [], hint: "", reply: "", notify: true });
+			showCustomerChat(this.v(), []);
+		}
 		await super.show(bauakteId);
 	}
 
@@ -51,8 +56,8 @@ export default class CustomerPortal extends SectionBase {
 		m.setProperty("/filesText", [...shared.slice(0, 6).map((f) => f.name), shared.length > 6 ? `und ${shared.length - 6} weitere` : ""].filter(Boolean).join("\n") || "Keine");
 		m.setProperty("/notify", share.mailUpdates);
 		m.setProperty("/news", share.news.map((n) => ({ ...n, line: newsLine(n) })));
-		m.setProperty("/messages", share.messages.map((x) => ({ ...x, head: `${x.authorName}${x.fromOffice ? " (Büro)" : ""}, ${dateTime(x.createdAt)} Uhr`,
-			filesText: x.fileIds.length ? `Dateien: ${x.fileIds.map((id) => names.get(id) ?? "gelöschte Datei").join(", ")}` : "" })));
+		showCustomerChat(this.v(), chatRows(share.messages.map((x) => ({ fromOffice: x.fromOffice, author: x.authorName, text: x.text, at: x.createdAt, readAt: x.readAt,
+			files: x.fileIds.map((id) => ({ id, name: names.get(id) ?? "Gelöschte Datei" })) }))));
 	}
 
 	private saved(result: CustomerShareResult, text: string): void {

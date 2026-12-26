@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EstrichOne.Api.Modules.Documentation;
 
 internal sealed class GeneratedDocuments(FileService files, IAuditLog audit, TimeProvider clock, EstrichOneDbContext db, System.Threading.Channels.Channel<Guid> variants,
-    OriginalFiles originals)
+    OriginalFiles originals, LocalFileStorage storage, OffloadService offload)
     : IGeneratedDocuments
 {
     public async Task<Guid> StoreAsync(Guid bauakteId, Guid uploadedBy, string fileName, byte[] pdf, string category, string? folder, string? caption,
@@ -65,6 +65,39 @@ internal sealed class GeneratedDocuments(FileService files, IAuditLog audit, Tim
         foreach (var file in await db.Set<FileRecord>().Where(f => fileIds.Contains(f.Id) && f.BauakteId == null).ToListAsync(cancellationToken))
         {
             file.Delete(now);
+        }
+    }
+
+    public async Task EraseLooseAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken)
+    {
+        var records = await db.Set<FileRecord>().IgnoreQueryFilters().AsNoTracking().Where(f => fileIds.Contains(f.Id) && f.BauakteId == null)
+            .Select(f => new { f.Id, f.StorageKey }).ToListAsync(cancellationToken);
+        var ids = records.Select(f => f.Id).ToList();
+        await db.Set<FileRecord>().IgnoreQueryFilters().Where(f => f.PreviousVersionId != null && ids.Contains(f.PreviousVersionId.Value))
+            .ExecuteUpdateAsync(set => set.SetProperty(f => f.PreviousVersionId, (Guid?)null), cancellationToken);
+        await db.Set<FileRecord>().IgnoreQueryFilters().Where(f => ids.Contains(f.Id)).ExecuteDeleteAsync(cancellationToken);
+        foreach (var record in records)
+        {
+            foreach (var size in VariantWorker.Sizes)
+            {
+                Discard(storage.VariantPath(record.Id, size.Name));
+            }
+
+            // Dubletten teilen sich die Ablage: das Original bleibt, solange eine andere Datei es benutzt.
+            if (record.StorageKey is { } key && !await db.Set<FileRecord>().IgnoreQueryFilters().AnyAsync(f => f.StorageKey == key, cancellationToken))
+            {
+                Discard(storage.PathOf(key));
+                await offload.DiscardAsync(key, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>Fehlt schon der Ordner, würde File.Delete einen Fehler melden.</summary>
+    private static void Discard(string path)
+    {
+        if (File.Exists(path))
+        {
+            File.Delete(path);
         }
     }
 

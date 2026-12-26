@@ -1479,6 +1479,45 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("screed_types", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.BlockedInquirySender", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("BlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blocked_at");
+
+                    b.Property<Guid?>("BlockedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocked_by_user_id");
+
+                    b.Property<string>("Hint")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("hint");
+
+                    b.Property<string>("SenderHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sender_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_blocked_inquiry_senders");
+
+                    b.HasIndex("BlockedByUserId")
+                        .HasDatabaseName("ix_blocked_inquiry_senders_blocked_by_user_id");
+
+                    b.HasIndex("SenderHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_blocked_inquiry_senders_sender_hash");
+
+                    b.ToTable("blocked_inquiry_senders", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Calls.CallRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1567,7 +1606,7 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("form_id");
 
-                    b.Property<Guid>("HandledByUserId")
+                    b.Property<Guid?>("HandledByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("handled_by_user_id");
 
@@ -1799,6 +1838,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<Guid>("EditedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by_user_id");
+
                     b.Property<string>("Fields")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -1831,7 +1874,7 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("privacy_url");
 
-                    b.Property<Guid>("ResponsibleUserId")
+                    b.Property<Guid?>("ResponsibleUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("responsible_user_id");
 
@@ -1880,6 +1923,9 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_inquiry_forms");
+
+                    b.HasIndex("EditedByUserId")
+                        .HasDatabaseName("ix_inquiry_forms_edited_by_user_id");
 
                     b.HasIndex("Key")
                         .IsUnique()
@@ -13106,6 +13152,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_rooms_bauakte_sections_section_id");
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Calls.BlockedInquirySender", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_blocked_inquiry_senders_user_blocked_by_user_id");
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Calls.CallRecord", b =>
                 {
                     b.HasOne("EstrichOne.Api.Modules.Bauakten.Exports.Bauakte", null)
@@ -13136,7 +13191,6 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("HandledByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_calls_user_handled_by_user_id");
                 });
 
@@ -13170,9 +13224,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
                         .WithMany()
-                        .HasForeignKey("ResponsibleUserId")
+                        .HasForeignKey("EditedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
+                        .HasConstraintName("fk_inquiry_forms_user_edited_by_user_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_inquiry_forms_user_responsible_user_id");
                 });
 

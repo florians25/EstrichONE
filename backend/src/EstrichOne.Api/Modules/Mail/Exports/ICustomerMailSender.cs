@@ -183,6 +183,9 @@ public static class AutomaticMailTypes
 /// <summary>Bausteine für den HTML-Teil von Kundenmails (inline gestaltet, wie es Mailprogramme verlangen).</summary>
 public static class CustomerMailHtml
 {
+    /// <summary>Tabellen erben die Schrift in manchen Mailprogrammen nicht, sie nennen sie deshalb selbst.</summary>
+    private const string Font = "font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5";
+
     /// <summary>Maskiert Text für HTML (Benutzereingaben, Namen, Betreffzeilen).</summary>
     public static string Encode(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
 
@@ -205,7 +208,7 @@ public static class CustomerMailHtml
         return builder.ToString();
     }
 
-    /// <summary>Absätze mit fetter Überschrift („Bezeichnung: Wert“) und Einzelheiten darunter. Leere Absätze entfallen, alles wird maskiert.</summary>
+    /// <summary>Blöcke mit blauer Linie links: fette Überschrift („Bezeichnung: Wert“), darunter Einzelheiten. Leere entfallen, alles wird maskiert.</summary>
     public static string Rows(IEnumerable<(string Label, string? Value, string? Detail)> rows)
     {
         static string Lines(string text) => string.Join("<br>", text.ReplaceLineEndings("\n").Split('\n').Select(Encode)).Replace(" Uhr", "&nbsp;Uhr", StringComparison.Ordinal);
@@ -214,24 +217,37 @@ public static class CustomerMailHtml
         {
             // Mehrere Werte (Dateinamen) stehen untereinander statt in der Überschrift.
             var list = value?.Contains('\n', StringComparison.Ordinal) == true;
-            html.Append("<p style=\"margin:0 0 12px 0\"><strong>").Append(Lines(string.IsNullOrWhiteSpace(value) || list ? label : $"{label}: {value}")).Append("</strong>");
+            html.Append("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:0 0 14px 0\"><tr><td style=\"").Append(Font).Append(";color:#32363a;border-left:3px solid #0f62fe;padding:2px 0 2px 12px\"><strong>").Append(Lines(string.IsNullOrWhiteSpace(value) || list ? label : $"{label}: {value}")).Append("</strong>");
             foreach (var part in new[] { list ? value : null, detail }.Where(p => !string.IsNullOrWhiteSpace(p)))
             {
                 html.Append("<br>").Append(Lines(part!));
             }
 
-            html.Append("</p>");
+            html.Append("</td></tr></table>");
         }
 
         return html.ToString();
     }
 
-    /// <summary>Kurze Angaben als Zeilen „Bezeichnung: Wert“; leere entfallen, alles wird maskiert.</summary>
-    public static string Facts(IEnumerable<(string Label, string? Value)> facts) =>
-        FromText(string.Join('\n', facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => $"{f.Label}: {f.Value!.ReplaceLineEndings(", ")}")));
+    /// <summary>Kurze Angaben als Tabelle, Bezeichnung links und Wert rechts, mit feinen Linien; leere entfallen, alles wird maskiert.</summary>
+    public static string Facts(IEnumerable<(string Label, string? Value)> facts)
+    {
+        var rows = facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+        if (rows.Count == 0)
+        {
+            return string.Empty;
+        }
 
-    /// <summary>Link als eigener Absatz.</summary>
-    public static string LinkLine(string text, string url) => $"<p style=\"margin:0 0 12px 0\">{Link(text, url)}</p>";
+        const string cell = Font + ";padding:7px 12px 7px 0;border-bottom:1px solid #e0e0e0;vertical-align:top";
+        var html = new StringBuilder("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:4px 0 18px 0;border-top:1px solid #e0e0e0\">");
+        foreach (var (label, value) in rows)
+        {
+            html.Append("<tr><td width=\"130\" style=\"").Append(cell).Append(";color:#6a6d70\">").Append(Encode(label)).Append("</td><td style=\"").Append(cell).Append(";color:#32363a\">")
+                .Append(Encode(value!.ReplaceLineEndings(", "))).Append("</td></tr>");
+        }
+
+        return html.Append("</table>").ToString();
+    }
 
     /// <summary>Link im Fließtext.</summary>
     public static string Link(string text, string url) => $"<a href=\"{Encode(Address(url))}\" style=\"color:#0f62fe\">{Encode(text)}</a>";
@@ -244,8 +260,8 @@ public static class CustomerMailHtml
     public static string Button(string text, string url, bool secondary = false)
     {
         var (fill, color) = secondary ? ("#ffffff", "#0f62fe") : ("#0f62fe", "#ffffff");
-        return $"<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:20px 0\"><tr><td bgcolor=\"{fill}\" style=\"background:{fill};border:1px solid #0f62fe\">"
-            + $"<a href=\"{Encode(Address(url))}\" style=\"display:inline-block;padding:12px 24px;color:{color};text-decoration:none;font-weight:bold;font-size:15px;"
+        return $"<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:18px 0\"><tr><td bgcolor=\"{fill}\" style=\"background:{fill};border:1px solid #0f62fe\">"
+            + $"<a href=\"{Encode(Address(url))}\" style=\"display:inline-block;padding:10px 20px;color:{color};text-decoration:none;font-weight:bold;font-size:14px;"
             + $"font-family:Arial,Helvetica,sans-serif\">{Encode(text)}</a></td></tr></table>";
     }
 }

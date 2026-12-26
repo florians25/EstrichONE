@@ -130,18 +130,25 @@ erstellt** oder **Abgebrochen**. Anfragen kommen aus einem Webformular, aus der 
 
 ### Anfrage bearbeiten {#anfrage-bearbeiten}
 
-Links stehen Kontakt, Bauvorhaben, Zusatzangaben und Dateien, rechts Zuständigkeit, Nachrichten und Verlauf.
+Oben stehen Baustelle, Estrich, Fläche und Wunschtermin, darunter Anliegen, Dateien und Nachrichten. Rechts finden Sie
+Kontakt, Zuständigkeit und Verlauf. Fehlen Angaben, nennt ein Hinweis sie; **Ergänzen** öffnet die Eingabe.
 
 ![Anfrage](bilder/anfrage.png "Anfrage mit Angaben, Zuständigkeit und Verlauf")
 
 - **Bearbeiten** ändert alle Angaben. Erkennt EstrichONE den Kunden an Telefonnummer oder E-Mail-Adresse, schlägt es ihn
   vor; **Zuordnen** übernimmt ihn.
-- **Zuständig** gibt die Anfrage weiter. Die Person wird benachrichtigt.
+- **Zuständig** teilt die Anfrage einer Person zu oder gibt sie an die Zentrale zurück.
 - **Nachricht an Kunden** erscheint im Kundenportal und geht auf Wunsch zusätzlich als E-Mail hinaus. **Interne Notiz**
   sieht nur das Büro.
-- **In Bauakte umwandeln** zeigt die Angaben zur Prüfung: Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
+- **In Bauakte umwandeln** fragt zuerst ab, was in der Anfrage fehlt, zum Beispiel Telefon, Fläche oder Wunschtermin. Unbekanntes lassen
+  Sie leer. Darunter prüfen Sie Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
   Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in der Beschreibung der Bauakte.
-- **Ohne Auftrag abschließen** beendet die Anfrage, sie bleibt unter **Alle** erhalten.
+- **Weitere** → **Ohne Auftrag abschließen** beendet die Anfrage, sie bleibt unter **Alle** erhalten.
+- **Weitere** → **Als Spam melden** sperrt den Absender und löscht diese und seine weiteren Anfragen endgültig, mit Nachrichten, Dateien und E-Mails im
+  Versandprotokoll. Weitere Anfragen mit zugeordnetem Kunden bleiben erhalten, umgewandelte lassen sich nicht melden. Bereits
+  zugestellte E-Mails in Ihrem Postfach und ältere Datensicherungen erreicht EstrichONE nicht.
+
+Im Seitenmenü steht bei **Anfragen**, wie viele neu sind oder auf Ihre Antwort warten.
 
 ### Webformulare {#webformulare}
 
@@ -153,10 +160,13 @@ Anfrage in EstrichONE an. Zum Ändern ist das Recht **Einstellungen ändern** n�
 1. Wählen Sie eine Vorlage: **Bauvorhaben anfragen**, **Kontaktformular** oder **Rückrufbitte**.
 2. Passen Sie die Felder an: Bezeichnung, Pflicht, Reihenfolge, Beispieltext und Hinweis. **Eigene Frage** ergänzt beliebige Angaben, auch
    als Auswahl, Zahl oder Datum.
-3. Unter **Eingang im Betrieb** legen Sie fest, wer zuständig ist und an welche Adressen zusätzlich eine E-Mail mit allen
-   Angaben und Dateien geht. Eine Antwort auf diese E-Mail geht direkt an den Kunden.
-4. Unter **Website und Datenschutz** tragen Sie die Adresse Ihrer Website ein. Nur dort lässt sich das Formular einbetten.
-5. Nach dem Speichern erhalten Sie den Code für die Website und den direkten Link.
+3. Unter **Eingang im Betrieb** wählen Sie **Zentrale (keine feste Person)** oder eine zuständige Person und tragen die
+   Adressen ein, die jede Anfrage mit allen Angaben und Dateien per E-Mail erhalten, etwa Ihre Info-Adresse. Eine Antwort auf diese E-Mail geht direkt an den Kunden.
+4. Unter **Website und Datenschutz** tragen Sie die Adresse Ihrer Website ein. Nur dort lässt sich das Formular einbetten,
+   „www“ gilt automatisch mit. Auf anderen Seiten steht ein Hinweis mit der Adresse, die noch fehlt.
+5. Nach dem Speichern erhalten Sie den Code für die Website und den direkten Link. Der Code passt die Höhe an und blendet feste
+   Leisten Ihrer Website am unteren Rand aus, solange der Kunde am Handy tippt. Stammt Ihr Code aus einer Version vor 1.0.100,
+   kopieren Sie ihn einmal neu.
 
 ![Formular auf der Website](bilder/webformular-website.png "Eingebettetes Formular auf einer Beispiel-Website")
 
@@ -178,6 +188,8 @@ Der Schutz ist immer aktiv, einzurichten ist nichts:
 - **Menge**: Von derselben E-Mail-Adresse nimmt EstrichONE höchstens fünf Anfragen am Tag an. Dieselbe Nachricht legt keine zweite
   Anfrage an. Dazu kommen Grenzen je Formular und je Internetanschluss.
 - **Automatische Einträge** von Programmen erkennt das Formular und verwirft sie.
+- **Gesperrte Absender**: Neue Eingaben verwirft EstrichONE ohne Hinweis an den Absender. Die Liste steht unter **Webformulare**,
+  dort lässt sich eine Sperre wieder aufheben.
 
 Wird etwas abgelehnt, steht der Grund im Formular, die übrigen Eingaben bleiben erhalten.
 
@@ -200,7 +212,7 @@ veröffentlichen.
 ![Kundenportal](bilder/kundenportal.png "Kundenportal mit Stand, Nachrichten und Eckdaten")
 
 - **Kundenportal**: Der Kunde sieht über einen persönlichen Link Anfragenummer, Stand, Eckdaten, die Namen seiner Dateien
-  und Ihre Nachrichten und kann selbst schreiben. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort nicht. **Ausschalten** in der Anfrage macht den Link
+  und Ihre Nachrichten und kann selbst schreiben, auf Wunsch mit einem Wunschtermin aus dem Kalender. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort nicht. **Ausschalten** in der Anfrage macht den Link
   ungültig.
 - **Bestätigung per E-Mail**: Der Kunde erhält die Anfragenummer und den Link zum Kundenportal. Ab Werk sendet EstrichONE keine
   automatischen E-Mails an Kunden. Solange die Bestätigung nicht freigegeben ist, zeigt das Formular einen Hinweis mit
@@ -224,7 +236,7 @@ Werk aus und lässt sich unter **System** → **Module** einschalten. Nötig ist
    wählt der Kunde.
 2. **Bauakte freigeben:** Öffnen Sie die Bauakte, Reiter **Kundenportal**, und wählen Sie **Für den Kunden freigeben**. Tragen Sie
    Hinweise und Termine ein und wählen Sie Dokumente und Fotos aus. Die Einsatzplanung erscheint nicht von selbst.
-3. **Nachrichten beantworten:** Schreibt der Kunde, erhält die zuständige Person der Bauakte eine Benachrichtigung. Dateien des Kunden liegen in
+3. **Nachrichten beantworten:** Der Verlauf steht als Chat im Reiter, Kunde links, Büro rechts, das Eingabefeld direkt darunter. Schreibt der Kunde, erhält die zuständige Person der Bauakte eine Benachrichtigung. Dateien des Kunden liegen in
    der Bauakte, Dokumente im Ordner **Kundenportal**.
 
 4. **Kunden informieren:** Speichern Sie eine Freigabe oder antworten Sie, erhält der Kunde automatisch eine E-Mail. Darin steht, was neu

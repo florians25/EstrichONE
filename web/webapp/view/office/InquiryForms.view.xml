@@ -37,6 +37,17 @@
 					</VBox>
 				</grid:CSSGrid>
 			</VBox>
+			<VBox renderType="Bare" visible="{= ${view>/blocked}.length > 0 }">
+				<Title text="Gesperrte Absender" level="H2" titleStyle="H5" class="sapUiMediumMarginTop sapUiTinyMarginBottom"/>
+				<Text text="Als Spam gemeldet. Aus Datenschutzgründen speichert EstrichONE nur eine gekürzte Anzeige." class="eoMuted sapUiTinyMarginBottom"/>
+				<Table id="blockedTable" items="{view>/blocked}" growing="true" growingThreshold="20">
+					<columns><Column><Text text="Absender"/></Column><Column width="14rem"><Text text="Gesperrt am"/></Column><Column width="12rem" hAlign="End"/></columns>
+					<items><ColumnListItem>
+						<Text text="{view>hint}"/><Text text="{view>at}"/>
+						<Button text="Sperre aufheben" type="Transparent" press=".onUnblock" visible="{view>/canWrite}"/>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
 		</VBox></f:content>
 	</f:DynamicPage>
 </mvc:View>

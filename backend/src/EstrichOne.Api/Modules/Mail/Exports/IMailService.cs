@@ -40,6 +40,12 @@ public interface IMailService
     Task<Guid?> QueueTemplateAsync(string templateKey, string recipient, IReadOnlyDictionary<string, string?> values,
         string? relatedEntity = null, IReadOnlyList<MailAttachment>? attachments = null, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Einträge samt Inhalt und Anhängen aus dem Versandprotokoll entfernen, auch noch nicht gesendete: alles zum Objekt
+    /// (<see cref="MailRequest.RelatedEntity"/>) und, mit <paramref name="recipient"/>, die E-Mails dieser Art an diese Adresse. Wirkt sofort.
+    /// </summary>
+    Task EraseAsync(IReadOnlyCollection<string> relatedEntities, string? recipient, string category, CancellationToken cancellationToken);
+
     /// <summary>Betreff und Text einer Vorlage mit ersetzten Platzhaltern (z. B. zur Vorbelegung eines Mailformulars).</summary>
     Task<(string Subject, string Body)> RenderAsync(string templateKey, IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken);
 

@@ -28,7 +28,7 @@ public sealed record InquiryNoteRequest([property: Required, MaxLength(InquiryEn
 /// <param name="ByMail">Zusätzlich als E-Mail senden; sonst nur im Kundenportal.</param>
 public sealed record InquiryMessageRequest([property: Required, MaxLength(InquiryEntry.MaxText)] string Text, bool ByMail = true);
 
-public sealed record AssignInquiryRequest(Guid UserId);
+public sealed record AssignInquiryRequest(Guid? UserId);
 
 public sealed record InquiryStatusPageRequest(bool Enabled);
 
@@ -37,7 +37,7 @@ public sealed record InquiryStatusPageRequest(bool Enabled);
 /// <param name="EmbedCode">Fertiger Code für die Website.</param>
 public sealed record InquiryFormResponse(Guid Id, string Key, string Name, string Title, string? Intro, string SubmitText, string? ThanksText, string ConsentText,
     string? PrivacyUrl, string Color, bool ShowLogo, bool Active, IReadOnlyList<InquiryFormField> Fields, IReadOnlyList<string> Sites, IReadOnlyList<string> NotifyEmails,
-    Guid ResponsibleUserId, string? ResponsibleName, bool ConfirmByMail, string? ConfirmText, bool StatusPage, bool Steps, long Version, DateTimeOffset UpdatedAt, string Url,
+    Guid? ResponsibleUserId, string? ResponsibleName, bool ConfirmByMail, string? ConfirmText, bool StatusPage, bool Steps, long Version, DateTimeOffset UpdatedAt, string Url,
     string PreviewUrl, string EmbedCode, int Inquiries, DateTimeOffset? LastInquiryAt);
 
 /// <param name="Version">Gelesener Stand beim Ändern; weicht er ab, antwortet der Server mit 409.</param>
@@ -61,6 +61,14 @@ public sealed record SaveInquiryFormRequest(
     bool StatusPage = true,
     bool Steps = true,
     long? Version = null);
+
+public sealed record OpenInquiryCount(int Count);
+
+/// <param name="Deleted">Endgültig gelöschte Anfragen des Absenders.</param>
+/// <param name="Blocked">Gekürzte Anzeige des gesperrten Absenders; null ohne E-Mail und Telefon.</param>
+public sealed record InquirySpamResult(int Deleted, string? Blocked);
+
+public sealed record BlockedInquirySenderResponse(Guid Id, string Hint, DateTimeOffset BlockedAt);
 
 /// <summary>Anfragen bearbeiten (Verlauf, Nachrichten, Zuständigkeit, Kundenportal) und Webformulare verwalten.</summary>
 internal static class InquiryEndpoints
@@ -88,7 +96,41 @@ internal static class InquiryEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.ContactsEdit);
         group.MapPut("/{id:guid}/status-page", StatusPageAsync).WithName("SetInquiryStatusPage").WithSummary("Kundenportal ein- oder ausschalten (aus: Link gilt nicht mehr)")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.ContactsEdit);
+        group.MapGet("/open-count", OpenCountAsync).WithName("CountOpenInquiries").WithSummary("Neue Anfragen und Anfragen, deren Kunde auf Antwort wartet (Zahl im Menü)")
+            .RequirePermission(Permissions.ContactsRead);
+        group.MapPost("/{id:guid}/spam", SpamAsync).WithName("ReportInquirySpam").WithSummary("Absender sperren, seine Anfragen mit allen Daten endgültig löschen")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.ContactsEdit);
+        group.MapGet("/blocked", BlockedAsync).WithName("ListBlockedInquirySenders").WithSummary("Gesperrte Absender (gekürzt)").RequirePermission(Permissions.ContactsRead);
+        group.MapDelete("/blocked/{id:guid}", UnblockAsync).WithName("UnblockInquirySender").ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.ContactsEdit);
     }
+
+    private static async Task<Ok<OpenInquiryCount>> OpenCountAsync(EstrichOneDbContext db, CancellationToken cancellationToken) =>
+        TypedResults.Ok(new OpenInquiryCount(await db.Set<CallRecord>().CountAsync(c => c.Kind == CallKind.Inquiry
+            && (c.InquiryStatus == InquiryStatus.Open || (c.InquiryStatus == InquiryStatus.InProgress && c.AwaitingReply)), cancellationToken)));
+
+    private static async Task<Results<Ok<InquirySpamResult>, ProblemHttpResult>> SpamAsync(Guid id, EstrichOneDbContext db, InquiryBlocking blocking, ICurrentUser user,
+        CancellationToken cancellationToken)
+    {
+        if (await FindAsync(db, id, cancellationToken) is not { } call)
+        {
+            return CallEndpoints.NotFound();
+        }
+
+        if (call.ConvertedBauakteId is not null)
+        {
+            return CallEndpoints.Validation("Aus dieser Anfrage ist eine Bauakte entstanden. Sie lässt sich nicht als Spam melden.");
+        }
+
+        var (deleted, hint) = await blocking.ReportAsync(call, user.UserId, cancellationToken);
+        return TypedResults.Ok(new InquirySpamResult(deleted, hint));
+    }
+
+    private static async Task<Ok<List<BlockedInquirySenderResponse>>> BlockedAsync(EstrichOneDbContext db, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await db.Set<BlockedInquirySender>().AsNoTracking().OrderByDescending(b => b.BlockedAt).Take(500)
+            .Select(b => new BlockedInquirySenderResponse(b.Id, b.Hint, b.BlockedAt)).ToListAsync(cancellationToken));
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> UnblockAsync(Guid id, EstrichOneDbContext db, CancellationToken cancellationToken) =>
+        await db.Set<BlockedInquirySender>().Where(b => b.Id == id).ExecuteDeleteAsync(cancellationToken) == 0 ? CallEndpoints.NotFound() : TypedResults.NoContent();
 
     private static Task<CallRecord?> FindAsync(EstrichOneDbContext db, Guid id, CancellationToken cancellationToken) =>
         db.Set<CallRecord>().SingleOrDefaultAsync(c => c.Id == id && c.Kind == CallKind.Inquiry, cancellationToken);
@@ -170,7 +212,8 @@ internal static class InquiryEndpoints
             return CallEndpoints.NotFound();
         }
 
-        var name = await db.Set<User>().AsNoTracking().Where(u => u.Id == request.UserId).Select(u => u.DisplayName).SingleOrDefaultAsync(cancellationToken);
+        var name = request.UserId is null ? CallEndpoints.Central
+            : await db.Set<User>().AsNoTracking().Where(u => u.Id == request.UserId).Select(u => u.DisplayName).SingleOrDefaultAsync(cancellationToken);
         if (name is null)
         {
             return CallEndpoints.Validation("Diesen Benutzer gibt es nicht.");
@@ -213,7 +256,7 @@ internal static class InquiryEndpoints
         IDataProtectionProvider protection, TimeProvider clock, HttpRequest request, CancellationToken cancellationToken)
     {
         var ids = forms.Select(f => f.Id).ToList();
-        var userIds = forms.Select(f => f.ResponsibleUserId).Distinct().ToList();
+        var userIds = forms.Select(f => f.ResponsibleUserId).OfType<Guid>().Distinct().ToList();
         var users = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
         var counts = await db.Set<CallRecord>().AsNoTracking().Where(c => c.FormId != null && ids.Contains(c.FormId.Value)).GroupBy(c => c.FormId!.Value)
             .Select(g => new { g.Key, Count = g.Count(), Last = g.Max(c => c.CalledAt) }).ToDictionaryAsync(g => g.Key, cancellationToken);
@@ -223,7 +266,7 @@ internal static class InquiryEndpoints
             var url = $"{baseUrl}/formular/{f.Key}";
             var count = counts.GetValueOrDefault(f.Id);
             return new InquiryFormResponse(f.Id, f.Key, f.Name, f.Title, f.Intro, f.SubmitText, f.ThanksText, f.ConsentText, f.PrivacyUrl, f.Color, f.ShowLogo, f.Active, f.Fields,
-                f.Sites, f.NotifyEmails, f.ResponsibleUserId, users.GetValueOrDefault(f.ResponsibleUserId), f.ConfirmByMail, f.ConfirmText, f.StatusPage, f.Steps, f.Version, f.UpdatedAt, url,
+                f.Sites, f.NotifyEmails, f.ResponsibleUserId, f.ResponsibleUserId is { } responsible ? users.GetValueOrDefault(responsible) : CallEndpoints.Central, f.ConfirmByMail, f.ConfirmText, f.StatusPage, f.Steps, f.Version, f.UpdatedAt, url,
                 $"/formular/{f.Key}?vorschau={PublicInquiryEndpoints.PreviewToken(protection, f.Key, clock.GetUtcNow())}", EmbedCode(f, baseUrl), count?.Count ?? 0, count?.Last);
         }).ToList();
     }
@@ -232,10 +275,20 @@ internal static class InquiryEndpoints
     private static string EmbedCode(InquiryForm form, string baseUrl) => $$"""
         <iframe id="anfrage-{{form.Key}}" src="{{baseUrl}}/formular/{{form.Key}}?einbetten=1" title="{{CustomerMailHtml.Encode(form.Title)}}" style="width:100%;height:760px;border:0" loading="lazy"></iframe>
         <script>
-        addEventListener("message", function (e) {
-          if (e.origin === "{{baseUrl}}" && e.data && e.data.estrichoneFormular === "{{form.Key}}")
-            document.getElementById("anfrage-{{form.Key}}").style.height = e.data.hoehe + 8 + "px";
-        });
+        (function () {
+          var rahmen = document.getElementById("anfrage-{{form.Key}}"), leisten = [];
+          addEventListener("message", function (e) {
+            if (e.origin !== "{{baseUrl}}" || !e.data || e.data.estrichoneFormular !== "{{form.Key}}") return;
+            if (e.data.hoehe) rahmen.style.height = e.data.hoehe + 8 + "px";
+            if (!("eingabe" in e.data)) return;
+            // Feste Leisten am unteren Rand verdecken am Handy sonst das Formular, solange die Tastatur offen ist.
+            leisten.forEach(function (l) { l[0].style.visibility = l[1]; });
+            leisten = !e.data.eingabe || !matchMedia("(pointer: coarse)").matches ? [] : Array.from(document.body.querySelectorAll("*")).filter(function (x) {
+              var r = x.getBoundingClientRect();
+              return getComputedStyle(x).position === "fixed" && !x.contains(rahmen) && r.height > 0 && r.height < innerHeight / 2 && r.top > innerHeight / 2;
+            }).map(function (x) { var l = [x, x.style.visibility]; x.style.visibility = "hidden"; return l; });
+          });
+        })();
         </script>
         """;
 
@@ -274,8 +327,7 @@ internal static class InquiryEndpoints
             return Changed();
         }
 
-        var responsible = request.ResponsibleUserId ?? user.UserId;
-        if (!await db.Set<User>().AnyAsync(u => u.Id == responsible, cancellationToken))
+        if (request.ResponsibleUserId is { } responsible && !await db.Set<User>().AnyAsync(u => u.Id == responsible, cancellationToken))
         {
             return CallEndpoints.Validation("Den zuständigen Benutzer gibt es nicht.");
         }
@@ -283,8 +335,8 @@ internal static class InquiryEndpoints
         try
         {
             form.Update(new InquiryFormDetails(request.Name, request.Title, request.Intro, request.SubmitText, request.ThanksText, request.ConsentText, request.PrivacyUrl,
-                request.Color, request.ShowLogo, request.Active, request.Fields, request.Sites ?? [], request.NotifyEmails ?? [], responsible, request.ConfirmByMail,
-                request.ConfirmText, request.StatusPage, request.Steps));
+                request.Color, request.ShowLogo, request.Active, request.Fields, request.Sites ?? [], request.NotifyEmails ?? [], request.ResponsibleUserId, request.ConfirmByMail,
+                request.ConfirmText, request.StatusPage, request.Steps, user.UserId));
         }
         catch (ArgumentException exception)
         {

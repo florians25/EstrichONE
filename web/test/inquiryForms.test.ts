@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { checkForm, formPresets, lines, move, newKey, presetFields, toField, toRow, unusedStandard, type FormDraft } from '../webapp/util/inquiryForms';
+import { CENTRAL, checkForm, formPresets, lines, missingDetails, move, newKey, presetFields, toField, toRow, unusedStandard, type FormDraft } from '../webapp/util/inquiryForms';
 import { typesAfterAllowing } from '../webapp/util/inquiryMails';
 
 const draft = (change: Partial<FormDraft> = {}): FormDraft => ({
-  name: 'Website', title: 'Estrich anfragen', confirmByMail: true, statusPage: true, color: '#0a6ed1', privacyUrl: null, sitesText: '', notifyText: 'info@example.com', fields: presetFields('site'), ...change,
+  name: 'Website', title: 'Estrich anfragen', confirmByMail: true, statusPage: true, color: '#0a6ed1', privacyUrl: null, responsibleUserId: CENTRAL, sitesText: '', notifyText: 'info@example.com', fields: presetFields('site'), ...change,
 });
 
 describe('Webformulare', () => {
@@ -16,6 +16,16 @@ describe('Webformulare', () => {
     }
   });
 
+  it('Wunschtermin ist ein freiwilliges Datum', () => {
+    expect(presetFields('site').find((f) => f.key === 'desiredStart')).toMatchObject({ kind: 'date', required: false, label: 'Wunschtermin' });
+  });
+
+  it('fragt beim Umwandeln nur ab, was fehlt', () => {
+    const full = { callerName: 'Markus Huber', callerPhone: '0871 123456', callerEmail: 'a@example.org', siteStreet: 'Am Hang 3', sitePostalCode: '84028', siteCity: 'Landshut', areaSquareMeters: 0, screedType: 'Heizestrich', desiredStart: '2027-01-11' };
+    expect(missingDetails(full)).toEqual([]);
+    expect(missingDetails({ ...full, callerPhone: null, siteCity: '', areaSquareMeters: null })).toEqual(['phone', 'siteCity', 'areaSquareMeters']);
+  });
+
   it('prüft Rückmeldeweg, Bezeichnungen, Auswahl, Adressen und Farbe', () => {
     const fields = presetFields('site');
     expect(checkForm(draft({ fields: fields.filter((f) => f.key !== 'email' && f.key !== 'phone') }))).toContain('E-Mail');
@@ -23,6 +33,9 @@ describe('Webformulare', () => {
     expect(checkForm(draft({ fields: [...fields, toRow({ key: 'frage1', label: ' ', kind: 'text' })] }))).toContain(`Feld ${fields.length + 1}`);
     expect(checkForm(draft({ fields: [...fields, toRow({ key: 'frage1', label: 'Etage', kind: 'select' })] }))).toContain('Etage');
     expect(checkForm(draft({ notifyText: 'info@example.com\nbuero' }))).toContain('buero');
+    expect(checkForm(draft({ notifyText: '' }))).toContain('Zentrale');
+    expect(checkForm(draft({ notifyText: '', responsibleUserId: 'u1' }))).toBeNull();
+    expect(checkForm(draft({ responsibleUserId: '' }))).toContain('zuständige Person');
     expect(checkForm(draft({ color: 'blau' }))).toContain('Farbe');
     expect(checkForm(draft({ privacyUrl: 'javascript:alert(1)' }))).toContain('https://');
   });

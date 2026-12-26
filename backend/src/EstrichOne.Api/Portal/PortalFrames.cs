@@ -19,6 +19,10 @@ internal static class PortalFrames
     /// <summary>Eingabe ohne Steuerzeichen, Zeilenumbrüche bleiben.</summary>
     public static string Clean(string? text) => InquiryService.Clean(text, true);
 
+    /// <summary>Nachricht des Kunden mit freiwilligem Wunschtermin; der zweite Wert sagt, was nicht stimmt.</summary>
+    public static (string Text, string? Problem) Message(HttpContext http, IFormCollection? posted, int maxLength) =>
+        InquiryPages.ReadMessage(Clean(posted?["text"]), posted?["wunschtermin"], InquiryPages.Today(http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()), maxLength);
+
     public static async Task<PortalFrame> ReadAsync(HttpContext http, string color, CancellationToken cancellationToken)
     {
         var companies = http.RequestServices.GetRequiredService<ICompanyProfiles>();

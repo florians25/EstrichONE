@@ -26,6 +26,18 @@ export const standardFields: InquiryFormField[] = [
 	{ key: "files", label: "Fotos und Pläne", kind: "files" },
 ];
 
+/** Was beim Umwandeln in eine Bauakte noch fehlt; der Dialog fragt genau das ab. */
+export type MissingKey = "callerName" | "phone" | "email" | "siteStreet" | "sitePostalCode" | "siteCity" | "areaSquareMeters" | "screedType" | "desiredStart";
+export function missingDetails(c: { callerName?: string | null; company?: string | null; callerPhone?: string | null; callerEmail?: string | null; siteStreet?: string | null; sitePostalCode?: string | null;
+	siteCity?: string | null; areaSquareMeters?: number | null; screedType?: string | null; desiredStart?: string | null }): MissingKey[] {
+	const values: [MissingKey, unknown][] = [["callerName", c.callerName], ["phone", c.callerPhone], ["email", c.callerEmail], ["siteStreet", c.siteStreet], ["sitePostalCode", c.sitePostalCode],
+		["siteCity", c.siteCity], ["areaSquareMeters", c.areaSquareMeters], ["screedType", c.screedType], ["desiredStart", c.desiredStart]];
+	return values.filter(([, v]) => v === null || v === undefined || v === "").map(([k]) => k);
+}
+
+const missingText: Record<MissingKey, string> = { callerName: "Name", phone: "Telefon", email: "E-Mail", siteStreet: "Straße der Baustelle", sitePostalCode: "PLZ", siteCity: "Ort", areaSquareMeters: "Fläche", screedType: "Estrich", desiredStart: "Wunschtermin" };
+export const missingNames = (keys: MissingKey[]): string => keys.map((k) => missingText[k]).join(", ");
+
 export const isStandard = (key: string): boolean => standardFields.some((f) => f.key === key);
 
 export interface FieldRow extends InquiryFormField {
@@ -68,7 +80,11 @@ export const lines = (text: string): string[] => text.split(/[\n,;]+/).map((s) =
 
 const mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export type FormDraft = Pick<InquiryFormDto, "name" | "title" | "confirmByMail" | "statusPage" | "color" | "privacyUrl"> & { fields: FieldRow[]; sitesText: string; notifyText: string };
+/** Auswahl „keine feste Person“: Der Server führt sie als null. */
+export const CENTRAL = "zentrale";
+export const withCentral = <T extends { id: string; displayName: string }>(people: T[]): (T | { id: string; displayName: string })[] => [{ id: CENTRAL, displayName: "Zentrale (keine feste Person)" }, ...people];
+
+export type FormDraft = Pick<InquiryFormDto, "name" | "title" | "confirmByMail" | "statusPage" | "color" | "privacyUrl" | "responsibleUserId"> & { fields: FieldRow[]; sitesText: string; notifyText: string };
 
 /** Erster Fehler als Satz oder null. */
 export function checkForm(d: FormDraft): string | null {
@@ -82,6 +98,8 @@ export function checkForm(d: FormDraft): string | null {
 	if (empty) return `„${empty.label}“ braucht mindestens eine Auswahlmöglichkeit.`;
 	const wrong = lines(d.notifyText).find((e) => !mail.test(e));
 	if (wrong) return `Ungültige E-Mail-Adresse: ${wrong}`;
+	if (!d.responsibleUserId) return "Bitte „Zentrale“ oder eine zuständige Person wählen.";
+	if (d.responsibleUserId === CENTRAL && !lines(d.notifyText).length) return "Für die Zentrale bitte mindestens eine E-Mail-Adresse angeben.";
 	if (!/^#[0-9a-f]{6}$/i.test(d.color)) return "Die Farbe ist ungültig (Beispiel: #0f62fe).";
 	if (d.privacyUrl?.trim() && !/^https?:\/\//i.test(d.privacyUrl.trim())) return "Die Adresse der Datenschutzerklärung muss mit https:// beginnen.";
 	return null;
@@ -98,7 +116,7 @@ export const formPresets: { key: PresetKey; name: string; description: string; i
 			{ key: "projectType", label: "Projektart", kind: "select", options: ["Neubau", "Sanierung", "Anbau / Erweiterung", "Gewerbe / Industrie", "Sonstiges"] },
 			{ ...standard("screedType"), label: "Estrichart" },
 			{ ...standard("areaSquareMeters"), label: "Ungefähre Fläche (m²)", placeholder: "z. B. 120" },
-			{ key: "period", label: "Gewünschter Zeitraum", kind: "text", half: true, placeholder: "z. B. Frühjahr" },
+			{ ...standard("desiredStart"), required: false },
 			{ key: "underfloorHeating", label: "Fußbodenheizung vorhanden oder geplant", kind: "checkbox" },
 			{ ...standard("firstName"), required: true }, { ...standard("name"), label: "Nachname" }, "email", "phone",
 			{ ...standard("siteStreet"), required: true }, { ...standard("sitePostalCode"), required: true }, { ...standard("siteCity"), required: true },

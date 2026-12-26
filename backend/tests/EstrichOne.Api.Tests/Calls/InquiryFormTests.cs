@@ -1,10 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Calls;
+using EstrichOne.Api.Modules.Documentation;
+using EstrichOne.Api.Modules.Mail;
 using EstrichOne.Api.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 #pragma warning disable CA1861 // Anfragekörper im Test
 
@@ -138,6 +143,101 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Zentrale_ohne_feste_Person_informiert_die_Adresse_und_laesst_sich_zuteilen()
+    {
+        var form = await FormAsync();
+        form.ResponsibleUserId.ShouldBeNull();
+        form.ResponsibleName.ShouldBe("Zentrale");
+        var ticket = await TicketAsync(form.Key);
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        (await PostAsync(form.Key, Input(ticket), ("Grundriss.png", Png))).Status.ShouldBe(HttpStatusCode.OK);
+
+        var call = (await InquiriesAsync()).ShouldHaveSingleItem();
+        call.HandledByUserId.ShouldBeNull();
+        call.HandledByName.ShouldBe("Zentrale");
+        (await DetailAsync(call.Id)).Files.ShouldHaveSingleItem();
+        (await MailToAsync("anfragen@firma.example")).ShouldContain(call.Number!);
+        (await _admin.GetStringAsync(new Uri("/api/v1/inquiries/" + call.Id, UriKind.Relative), Ct)).ShouldNotContain("handledByUserId");
+
+        var me = (await _admin.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
+        foreach (var (user, name) in new (Guid?, string?)[] { (me, null), (null, "Zentrale") })
+        {
+            using var assigned = await _admin.PutAsJsonAsync($"/api/v1/inquiries/{call.Id}/responsible", new { userId = user }, Ct);
+            assigned.EnsureSuccessStatusCode();
+            var now = (await InquiriesAsync()).ShouldHaveSingleItem();
+            now.HandledByUserId.ShouldBe(user);
+            now.HandledByName.ShouldBe(name ?? now.HandledByName);
+        }
+    }
+
+    [Fact]
+    public async Task Spam_loescht_alles_zum_Absender_und_sperrt_ihn()
+    {
+        await AllowConfirmationAsync();
+        var form = await FormAsync();
+        async Task<HttpStatusCode> SendAsync(string message, string email = "petra.lang@example.org", params (string Name, byte[] Content)[] files)
+        {
+            var input = Input(await TicketAsync(form.Key));
+            (input["message"], input["email"]) = (message, email);
+            _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+            return (await PostAsync(form.Key, input, files)).Status;
+        }
+
+        await SendAsync("Erste", files: [("Grundriss.png", Png)]);
+        await SendAsync("Noch etwas");
+        await SendAsync("Andere", "jemand.anders@example.org");
+        var calls = await InquiriesAsync();
+        calls.Count.ShouldBe(3);
+        var spam = calls.First(c => c.CallerEmail != "jemand.anders@example.org");
+        (await _admin.GetFromJsonAsync<OpenInquiryCount>("/api/v1/inquiries/open-count", TestJson.Options, Ct))!.Count.ShouldBe(3);
+
+        using var response = await _admin.PostAsJsonAsync($"/api/v1/inquiries/{spam.Id}/spam", new { }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        (await response.Content.ReadFromJsonAsync<InquirySpamResult>(TestJson.Options, Ct))!.Deleted.ShouldBe(2);
+
+        (await InquiriesAsync()).ShouldHaveSingleItem().CallerEmail.ShouldBe("jemand.anders@example.org");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+            (await db.Set<CallRecord>().IgnoreQueryFilters().CountAsync(c => c.CallerEmail == spam.CallerEmail, Ct)).ShouldBe(0);
+            (await db.Set<InquiryFile>().CountAsync(Ct)).ShouldBe(0);
+            (await db.Set<FileRecord>().IgnoreQueryFilters().CountAsync(Ct)).ShouldBe(0);
+            (await db.Set<MailLogEntry>().CountAsync(m => m.To == spam.CallerEmail || m.ReplyTo == spam.CallerEmail, Ct)).ShouldBe(0);
+            var blocked = await db.Set<BlockedInquirySender>().SingleAsync(Ct);
+            blocked.Hint.ShouldContain("***@");
+            blocked.Hint.ShouldNotBe(spam.CallerEmail);
+        }
+
+        // Gesperrt: gleiche Dankseite, aber keine neue Anfrage. Nach dem Aufheben geht es wieder.
+        (await SendAsync("Dritter Versuch")).ShouldBe(HttpStatusCode.OK);
+        (await InquiriesAsync()).Count.ShouldBe(1);
+        var entry = (await _admin.GetFromJsonAsync<List<BlockedInquirySenderResponse>>("/api/v1/inquiries/blocked", TestJson.Options, Ct))!.ShouldHaveSingleItem();
+        (await _admin.DeleteAsync(new Uri($"/api/v1/inquiries/blocked/{entry.Id}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await SendAsync("Vierter Versuch");
+        (await InquiriesAsync()).Count.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("+49 871 123456", "0871 123456", true)]
+    [InlineData("0049 871 123456", "0871/123456", true)]
+    [InlineData("0871 123456", "0871 123457", false)]
+    public void Gesperrte_Nummern_gelten_in_jeder_Schreibweise(string first, string second, bool same) =>
+        (BlockedInquirySender.Hash(null, first) == BlockedInquirySender.Hash(null, second)).ShouldBe(same);
+
+    [Fact]
+    public async Task Zentrale_braucht_eine_Adresse()
+    {
+        using var response = await _admin.PutAsJsonAsync($"/api/v1/inquiries/forms/{Guid.CreateVersion7()}", new
+        {
+            name = "Website", title = "Anfrage", confirmByMail = false, statusPage = false,
+            fields = new object[] { new { key = "name", label = "Name", kind = "text", required = true }, new { key = "email", label = "E-Mail", kind = "email", required = true } },
+        }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>(Ct))!["detail"]!.GetValue<string>().ShouldContain("zuständige Person");
+    }
+
+    [Fact]
     public async Task Submission_CreatesInquiry_WithAnswersAndFiles_InformsOffice_AndSendsNothingToCustomerByDefault()
     {
         var form = await FormAsync();
@@ -170,7 +270,7 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         mail.ShouldContain("Stockwerk: Keller");
         mail.ShouldContain("Grundriss.png");
         mail.ShouldContain("In EstrichONE &#246;ffnen");
-        mail.ShouldContain("Petra &lt;b&gt;Lang&lt;/b&gt;<br>");
+        mail.ShouldContain("Petra &lt;b&gt;Lang&lt;/b&gt;</td>");
         Mails("petra.lang@example.org").ShouldBeEmpty();
         detail.Entries.ShouldContain(e => e.Kind == InquiryEntryKind.Mail && e.Text!.Contains("nicht gesendet", StringComparison.Ordinal));
     }
@@ -405,8 +505,8 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
             new { key = "name", label = "Name", kind = "text", required = true },
             new { key = "email", label = "E-Mail", kind = "email", required = true },
         ];
-        var form = await FormAsync(new { name = "Lang", title = "Estrich anfragen", fields });
-        var plain = await FormAsync(new { name = "Lang", title = "Estrich anfragen", fields, steps = false });
+        var form = await FormAsync(new { name = "Lang", title = "Estrich anfragen", notifyEmails = new[] { "buero@example.org" }, fields });
+        var plain = await FormAsync(new { name = "Lang", title = "Estrich anfragen", notifyEmails = new[] { "buero@example.org" }, fields, steps = false });
 
         var html = WebUtility.HtmlDecode(await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms/{form.Key}", UriKind.Relative), Ct));
         var undivided = await _guest.GetStringAsync(new Uri($"/api/v1/public/inquiries/forms/{plain.Key}", UriKind.Relative), Ct);
@@ -428,7 +528,7 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         var form = await FormAsync();
         using var page = await _guest.GetAsync(new Uri($"/api/v1/public/inquiries/forms/{form.Key}?einbetten=1", UriKind.Relative), Ct);
         var policy = page.Headers.GetValues("Content-Security-Policy").Single();
-        policy.ShouldEndWith("frame-ancestors 'self' https://www.firma.example");
+        policy.ShouldEndWith("frame-ancestors 'self' https://www.firma.example https://firma.example");
         policy.ShouldNotContain("unsafe-inline");
         page.Headers.Contains("X-Frame-Options").ShouldBeFalse();
         form.EmbedCode.ShouldContain($"/formular/{form.Key}?einbetten=1");
@@ -440,6 +540,26 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         (await office.PutAsJsonAsync($"/api/v1/inquiries/forms/{Guid.CreateVersion7()}", Body(), Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData("https://firma.example/kontakt", true)]
+    [InlineData("https://www.firma.example/", true)]
+    [InlineData("https://andere.example/seite", false)]
+    public async Task Eingebettet_auf_fremder_Website_steht_statt_des_Formulars_ein_Hinweis(string referer, bool allowed)
+    {
+        var form = await FormAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/api/v1/public/inquiries/forms/{form.Key}?einbetten=1", UriKind.Relative));
+        request.Headers.Referrer = new Uri(referer);
+        using var page = await _guest.SendAsync(request, Ct);
+        var html = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync(Ct));
+
+        page.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
+        html.Contains("<form", StringComparison.Ordinal).ShouldBe(allowed);
+        html.Contains("https://andere.example", StringComparison.Ordinal).ShouldBe(!allowed);
+        page.Headers.GetValues("Content-Security-Policy").Single().EndsWith('*').ShouldBe(!allowed);
+        // Cloudflare darf Adressen nicht durch „[email protected]“ ersetzen.
+        html.ShouldContain("<!--email_off-->");
     }
 
     [Theory]
@@ -477,9 +597,67 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         (await DetailAsync(id)).Entries[0].Kind.ShouldBe(InquiryEntryKind.Converted);
     }
 
+    [Fact]
+    public async Task Fehlende_Angaben_stehen_in_der_Mail_und_lassen_sich_beim_Umwandeln_ergaenzen()
+    {
+        var form = await FormAsync();
+        var input = Input(await TicketAsync(form.Key));
+        input["phone"] = "";
+        input.Remove("stockwerk");
+        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        await PostAsync(form.Key, input, ("Grundriss.png", Png));
+
+        var mail = await MailToAsync("anfragen@firma.example");
+        foreach (var line in new[] { "Formular: Website", "Telefon: keine Angabe", "Fläche: 120,5 m²", "Baustelle: Landshut", "Stockwerk: keine Angabe", "Dateien: Grundriss.png" })
+        {
+            mail.ShouldContain(line);
+        }
+
+        var call = (await InquiriesAsync()).Single();
+        async Task<HttpResponseMessage> ConvertAsync(string email) => await _admin.PostAsJsonAsync($"/api/v1/calls/{call.Id}/convert", new
+        {
+            siteStreet = "Am Hang 3", sitePostalCode = "84028", phone = "0871 555", email, areaSquareMeters = 999, screedType = "Heizestrich", desiredStart = "2027-03-01", siteAddressForCustomer = true,
+        }, Ct);
+        using (var refused = await ConvertAsync("keine Adresse"))
+        {
+            refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        }
+
+        using var response = await ConvertAsync("andere@example.org");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var result = (await response.Content.ReadFromJsonAsync<ConvertInquiryResponse>(TestJson.Options, Ct))!;
+        result.Inquiry.CallerPhone.ShouldBe("0871 555");
+        result.Inquiry.CallerEmail.ShouldBe("petra.lang@example.org"); // Angaben des Kunden bleiben
+        result.Inquiry.AreaSquareMeters.ShouldBe(120.5m);
+        var bauakte = (await _admin.GetFromJsonAsync<EstrichOne.Api.Modules.Bauakten.BauakteDetail>($"/api/v1/bauakten/{result.BauakteId}", TestJson.Options, Ct))!;
+        bauakte.PostalCode.ShouldBe("84028");
+        bauakte.Description!.ShouldContain("Estrich laut Anfrage: Heizestrich");
+        bauakte.Description!.ShouldContain("Wunschtermin: 01.03.2027");
+        var customer = (await _admin.GetFromJsonAsync<System.Text.Json.Nodes.JsonObject>($"/api/v1/contacts/{result.Inquiry.CustomerId}", TestJson.Options, Ct))!;
+        customer["street"]!.GetValue<string>().ShouldBe("Am Hang 3");
+        customer["phone"]!.GetValue<string>().ShouldBe("0871 555");
+    }
+
+    [Theory]
+    [InlineData("", "2027-01-11", "Wunschtermin: Montag, 11.01.2027", null)]
+    [InlineData("Passt das?", "2027-01-11", "Wunschtermin: Montag, 11.01.2027\n\nPasst das?", null)]
+    [InlineData("Hallo", "", "Hallo", null)]
+    [InlineData("Hallo", "2026-01-01", "Hallo", "Vergangenheit")]
+    [InlineData("Hallo", "morgen", "Hallo", "gültiges Datum")]
+    [InlineData("", null, "", "Wunschtermin wählen")]
+    public void Wunschtermin_ist_Teil_der_Nachricht(string text, string? wish, string expected, string? problem)
+    {
+        var result = InquiryPages.ReadMessage(text, wish, new DateOnly(2026, 12, 26), 3000);
+        result.Text.ShouldBe(expected);
+        (result.Problem ?? string.Empty).ShouldContain(problem ?? string.Empty);
+        (result.Problem is null).ShouldBe(problem is null);
+    }
+
     [GeneratedRegex("name=\"_kennung\" value=\"([^\"]+)\"")]
     private static partial Regex TicketPattern();
 
     [GeneratedRegex("/anfrage/([A-Za-z0-9_-]{43})")]
     private static partial Regex StatusPattern();
+
+    private sealed record UserSummaryDto(Guid Id);
 }

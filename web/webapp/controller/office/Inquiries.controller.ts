@@ -32,7 +32,7 @@ export default class Inquiries extends BaseController {
 		try {
 			const items = await get<CallResponse[]>("calls", { kind: "inquiry", open: m.getProperty("/tab") === "open" || undefined, limit: 500 });
 			await session.people();
-			m.setProperty("/all", items.map((c) => ({ ...c, who: caller(c), time: callTime(c.calledAt), by: session.shortName(c.handledByUserId), channel: c.formName ? `Webformular ${c.formName}` : callSources[c.source] ?? "",
+			m.setProperty("/all", items.map((c) => ({ ...c, who: caller(c), time: callTime(c.calledAt), by: c.handledByUserId ? session.shortName(c.handledByUserId) : "Zentrale", channel: c.formName ? `Webformular ${c.formName}` : callSources[c.source] ?? "",
 				wish: c.desiredStart ? `Wunschtermin ${date(c.desiredStart)}` : "" })));
 			m.setProperty("/waiting", items.filter((c) => c.awaitingReply).length);
 			this.onSearch();

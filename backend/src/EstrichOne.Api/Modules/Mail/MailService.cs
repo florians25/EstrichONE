@@ -101,6 +101,15 @@ internal sealed partial class MailService(
     public async Task<bool> IsConfiguredAsync(CancellationToken cancellationToken) =>
         (await AccountAsync(cancellationToken))?.IsUsable == true;
 
+    public Task EraseAsync(IReadOnlyCollection<string> relatedEntities, string? recipient, string category, CancellationToken cancellationToken)
+    {
+        var address = recipient?.Trim().ToLowerInvariant();
+#pragma warning disable CA1304, CA1311, CA1862 // Vergleich läuft in der Datenbank.
+        return db.Set<MailLogEntry>().Where(m => (m.RelatedEntity != null && relatedEntities.Contains(m.RelatedEntity))
+            || (address != null && m.Category == category && m.To.ToLower() == address)).ExecuteDeleteAsync(cancellationToken);
+#pragma warning restore CA1304, CA1311, CA1862
+    }
+
     public async Task<IReadOnlyList<MailSenderOption>> SendersAsync(Guid? userId, CancellationToken cancellationToken) =>
         await AccountAsync(cancellationToken) is { IsUsable: true } account ? await senders.OptionsAsync(account, userId, cancellationToken) : [];
 

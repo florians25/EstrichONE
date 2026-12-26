@@ -49,8 +49,9 @@
 					<Title text="Eingang im Betrieb" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<Label text="Zuständig für neue Anfragen" labelFor="formUser" required="true"/>
 					<ComboBox id="formUser" selectedKey="{view>/f/responsibleUserId}" items="{path: 'view>/people', templateShareable: false}" width="100%"><core:Item key="{view>id}" text="{view>displayName}"/></ComboBox>
-					<Label text="Zusätzlich per E-Mail an" labelFor="formNotify"/><TextArea id="formNotify" value="{view>/f/notifyText}" rows="2" growing="true" width="100%" placeholder="info@firma.de"/>
-					<Text text="Eine Adresse je Zeile. Die E-Mail enthält alle Angaben und Dateien; eine Antwort darauf geht direkt an den Kunden." class="eoMuted"/>
+					<Text text="Neue Anfragen gehen an die Adressen unten. In EstrichONE stehen sie unter „Anfragen“ für alle mit Zugriff und lassen sich dort jederzeit einer Person zuteilen." visible="{= ${view>/f/responsibleUserId} === 'zentrale' }" class="eoMuted"/>
+					<Label text="Neue Anfragen per E-Mail an" labelFor="formNotify" required="{= ${view>/f/responsibleUserId} === 'zentrale' }"/><TextArea id="formNotify" value="{view>/f/notifyText}" rows="2" growing="true" width="100%" placeholder="info@firma.de"/>
+					<Text text="Zum Beispiel die Info-Adresse, eine je Zeile. Die E-Mail enthält alle Angaben und Dateien; eine Antwort darauf geht direkt an den Kunden." class="eoMuted"/>
 				</VBox>
 				<VBox renderType="Bare" class="eoPanel eoFormFields">
 					<Title text="Rückmeldung an den Kunden" level="H2" titleStyle="H5" class="eoPanelTitle"/>
@@ -63,7 +64,7 @@
 				<VBox renderType="Bare" class="eoPanel eoFormFields">
 					<Title text="Website und Datenschutz" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<Label text="Websites, die das Formular einbetten dürfen" labelFor="formSites"/><TextArea id="formSites" value="{view>/f/sitesText}" rows="2" growing="true" width="100%" placeholder="https://www.firma.de"/>
-					<Text text="Eine Adresse je Zeile, mit und ohne „www“ getrennt angeben. Der direkte Link funktioniert immer." class="eoMuted"/>
+					<Text text="Eine Adresse je Zeile, „www“ gilt automatisch mit. Der direkte Link funktioniert immer." class="eoMuted"/>
 					<Label text="Link zur Datenschutzerklärung" labelFor="formPrivacy"/><Input id="formPrivacy" value="{view>/f/privacyUrl}" maxLength="500" placeholder="https://www.firma.de/datenschutz"/>
 					<Label text="Einwilligung (Pflichtkästchen)" labelFor="formConsent"/><TextArea id="formConsent" value="{view>/f/consentText}" rows="2" growing="true" width="100%" maxLength="2000" placeholder="Ich bin einverstanden, dass meine Angaben zur Bearbeitung der Anfrage gespeichert werden."/>
 				</VBox>
