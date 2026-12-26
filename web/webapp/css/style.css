@@ -1575,7 +1575,6 @@ li[data-dot] { display: flex; align-items: center; }
 @media (min-width: 75rem) { .eoKpCols.sapMFlexBox { grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); } }
 
 /* Zahl am Menüeintrag (offene Anfragen); eingeklappt als Punkt am Symbol */
-.sapTntNLI a:has(> .eoNavCount) { position: relative; }
 .eoNavCount { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); min-width: 1.25rem; height: 1.25rem; padding: 0 0.375rem;
 	box-sizing: border-box; border-radius: 0.625rem; background: var(--sapButton_Emphasized_Background); color: var(--sapButton_Emphasized_TextColor); font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; text-align: center; }
 .sapTntNLCollapsed .eoNavCount { right: 0.25rem; top: 0.125rem; transform: none; min-width: 1rem; height: 1rem; padding: 0 0.25rem; font-size: 0.625rem; line-height: 1rem; }

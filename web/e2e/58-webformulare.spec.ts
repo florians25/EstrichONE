@@ -167,6 +167,8 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await menu.focus();
   expect((await menu.locator('.eoNavCount').boundingBox())!.width).toBeLessThan(40);
   await expect(page.locator('.eoNavCount')).toBeVisible();
+  // Der Eintrag darf seine eigene Trennlinie nicht überdecken.
+  await expect(page.locator('a:has(> .eoNavCount)')).toHaveCSS('position', 'static');
   await page.getByText('Max Werbung').first().click();
   await page.getByRole('button', { name: 'Weitere' }).click();
   await page.getByRole('menuitem', { name: 'Als Spam melden' }).click();
