@@ -37,6 +37,7 @@ final class DemoInquiries {
                  entries: [
                     Self.entry("received", at: ago(60 * 26)),
                     Self.entry("statusChanged", status: "inProgress", user: "Sabine Wagner", at: ago(60 * 5)),
+                    Self.entry("note", text: "Preis erst nach der Besichtigung nennen.", user: "Sabine Wagner", at: ago(60 * 5 - 1)),
                     Self.entry("messageToCustomer", text: "Vielen Dank für Ihre Anfrage. Passt Ihnen ein Termin vor Ort am Dienstag um 10 Uhr?", user: "Sabine Wagner", at: ago(60 * 4)),
                     Self.entry("customerMessage", text: "Dienstag um 10 Uhr passt gut. Der Bauleiter ist auch da.", at: ago(25)),
                  ]),

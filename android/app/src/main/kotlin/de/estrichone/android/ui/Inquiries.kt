@@ -41,9 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
 import de.estrichone.core.ApiDate
@@ -102,7 +104,7 @@ fun InquiriesScreen() {
     }
 }
 
-/** Eine Anfrage: Kontakt, Angaben, Dateien, Verlauf, Antwort an den Kunden oder interne Notiz und Status. */
+/** Eine Anfrage: Kontakt, interne Notizen, Angaben, Dateien, Verlauf, Antwort an den Kunden und Status. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InquiryScreen(id: String) {
@@ -115,18 +117,19 @@ fun InquiryScreen(id: String) {
     val canEdit = Inquiry.PERMISSION_EDIT in permissions
     var load by remember { mutableStateOf<Load<InquiryDetail>>(Load.Loading) }
     var text by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf(false) }
+    var noteText by rememberSaveable { mutableStateOf("") }
+    var addsNote by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var asksStatus by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id) { load = attempt { session.api.inquiry(id) } }
     val detail = (load as? Load.Done)?.value
 
-    fun run(message: String, clears: Boolean = false, call: suspend () -> InquiryDetail) {
+    fun run(message: String, clears: Boolean = false, onDone: () -> Unit = {}, call: suspend () -> InquiryDetail) {
         busy = true
         scope.launch {
             when (val result = attempt(call)) {
-                is Load.Done -> { load = result; if (clears) text = ""; model.message(message) }
+                is Load.Done -> { load = result; if (clears) text = ""; onDone(); model.message(message) }
                 is Load.Failed -> model.error(result.message)
                 Load.Loading -> Unit
             }
@@ -190,6 +193,25 @@ fun InquiryScreen(id: String) {
                         }
                     }
                 }
+                // Interne Notizen direkt unter dem Kontakt, neueste zuerst.
+                val notes = full.history.filter { it.isNote }.reversed()
+                if (canEdit || notes.isNotEmpty()) item {
+                    SectionCard(padding = PaddingValues(16.dp)) {
+                        Column(Modifier.testTag("inquiryNotes"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Interne Notizen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                if (canEdit) TextButton(onClick = { addsNote = true }) { Text("Notiz hinzufügen") }
+                            }
+                            if (notes.isEmpty()) Secondary("Noch keine Notiz.")
+                            notes.forEach { entry ->
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tones.warningSoft).padding(12.dp)) {
+                                    Text(entry.text ?: "")
+                                    Secondary(listOfNotNull(entry.userName, ApiDate.parse(entry.at)?.let { Dates.ago(it) }).joinToString(", "))
+                                }
+                            }
+                        }
+                    }
+                }
                 val facts = listOfNotNull(
                     i.area?.let { "Fläche" to it }, i.screedType?.takeIf { it.isNotBlank() }?.let { "Estrichart" to it },
                     i.desiredStart?.let { day -> "Wunschtermin" to (runCatching { java.time.LocalDate.parse(day).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrDefault(day)) },
@@ -213,26 +235,34 @@ fun InquiryScreen(id: String) {
                     }
                 }
                 item { GroupLabel("Verlauf") }
-                items(full.history, key = { it.id }) { InquiryEntryRow(it) }
+                items(full.history.filter { !it.isNote }, key = { it.id }) { InquiryEntryRow(it) }
                 if (canEdit) item {
-                    val asNote = note || !full.canReply
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (full.canReply) FilterChip(!asNote, { note = false }, label = { Text("Antwort an den Kunden") })
-                            FilterChip(asNote, { note = true }, label = { Text("Interne Notiz") })
-                        }
-                        DictationField(text, { text = it.take(4000) }, if (asNote) "Notiz, nur im Betrieb sichtbar" else "Ihre Antwort", minLines = 3)
-                        if (!asNote || !full.canReply) Secondary(full.replyHint)
-                        Button(onClick = {
+                        if (full.canReply) DictationField(text, { text = it.take(4000) }, "Antwort an den Kunden", minLines = 3)
+                        Secondary(full.replyHint)
+                        if (full.canReply) Button(onClick = {
                             val value = text
-                            if (asNote) run("Notiz gespeichert", clears = true) { session.api.addInquiryNote(id, value) }
-                            else run("Antwort gesendet", clears = true) { session.api.answerInquiry(id, value, byMail = full.canMail) }
-                        }, enabled = text.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) { Text(if (asNote) "Notiz speichern" else "Antwort senden") }
+                            run("Antwort gesendet", clears = true) { session.api.answerInquiry(id, value, byMail = full.canMail) }
+                        }, enabled = text.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) { Text("Antwort senden") }
                     }
                 }
             }
         }
     }
+    if (addsNote) AlertDialog(onDismissRequest = { if (noteText.isBlank()) addsNote = false }, title = { Text("Interne Notiz") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DictationField(noteText, { noteText = it.take(4000) }, "Notiz", minLines = 3)
+                Secondary("Nur im Betrieb sichtbar, nicht für den Kunden.")
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = noteText.isNotBlank() && !busy, onClick = {
+                val value = noteText
+                run("Notiz gespeichert", onDone = { noteText = ""; addsNote = false }) { session.api.addInquiryNote(id, value) }
+            }) { Text("Sichern") }
+        },
+        dismissButton = { TextButton(onClick = { addsNote = false }) { Text("Abbrechen") } })
     asksStatus?.let { status ->
         AlertDialog(onDismissRequest = { asksStatus = null }, title = { Text("Status: ${Inquiry.statusLabel(status)}") },
             text = { Text("Soll der Kunde darüber eine E-Mail bekommen?") },
@@ -255,8 +285,8 @@ private fun InquiryEntryRow(e: InquiryEntry) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (e.isFromCustomer) Arrangement.Start else Arrangement.End) {
         Column(Modifier.fillMaxWidth(0.86f).clip(RoundedCornerShape(16.dp))
-            .background(if (e.isNote) tones.warningSoft else if (e.isFromCustomer) tones.card else tones.infoSoft).padding(12.dp)) {
-            Text(if (e.isFromCustomer) "Kunde" else (e.userName ?: "Betrieb") + if (e.isNote) ", interne Notiz" else "",
+            .background(if (e.isFromCustomer) tones.card else tones.infoSoft).padding(12.dp)) {
+            Text(if (e.isFromCustomer) "Kunde" else (e.userName ?: "Betrieb"),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(e.text ?: "")
             Secondary(time)

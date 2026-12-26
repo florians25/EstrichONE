@@ -130,16 +130,17 @@ erstellt** oder **Abgebrochen**. Anfragen kommen aus einem Webformular, aus der 
 
 ### Anfrage bearbeiten {#anfrage-bearbeiten}
 
-Oben stehen Baustelle, Estrich, Fläche und Wunschtermin, darunter Anliegen, Dateien und Nachrichten. Rechts finden Sie
-Kontakt, Zuständigkeit und Verlauf. Fehlen Angaben, nennt ein Hinweis sie; **Ergänzen** öffnet die Eingabe.
+Oben stehen Baustelle, Estrich, Fläche und Wunschtermin, darunter die Register **Anfrage** (Anliegen, Fotos und Pläne),
+**Nachrichten** und **Verlauf**. Wartet der Kunde auf Antwort, öffnen sich gleich die Nachrichten. Rechts bleiben interne Notizen, Kontakt und Zuständigkeit immer sichtbar. Fehlen Angaben, nennt ein Hinweis sie; **Ergänzen** öffnet die Eingabe.
 
-![Anfrage](bilder/anfrage.png "Anfrage mit Angaben, Zuständigkeit und Verlauf")
+![Anfrage](bilder/anfrage.png "Anfrage mit internen Notizen, Kontakt und Zuständigkeit")
 
 - **Bearbeiten** ändert alle Angaben, den Estrich wählen Sie aus einer Liste. Erkennt EstrichONE den Kunden an Telefonnummer oder E-Mail-Adresse, schlägt es ihn
   vor; **Zuordnen** übernimmt ihn.
 - **Zuständig** teilt die Anfrage einer Person zu oder gibt sie an die Zentrale zurück.
-- **Nachricht an Kunden** erscheint im Kundenportal und geht auf Wunsch zusätzlich als E-Mail hinaus. Eine offene
-  Anfrage steht danach automatisch auf **In Bearbeitung**. **Interne Notiz** sieht nur das Büro.
+- Unter **Nachrichten** schreiben Sie dem Kunden. Der Text erscheint im Kundenportal und geht auf Wunsch zusätzlich als E-Mail hinaus. Eine offene
+  Anfrage steht danach automatisch auf **In Bearbeitung**.
+- **Interne Notizen** stehen oben rechts, die neueste zuerst. **Notiz** fügt eine hinzu. Der Kunde sieht sie nicht.
 - Antwortet der Kunde, erhält Ihr Betrieb eine kurze E-Mail mit der Nachricht.
 - **In Bauakte umwandeln** fragt zuerst ab, was in der Anfrage fehlt, zum Beispiel Telefon, Fläche oder Wunschtermin. Unbekanntes lassen
   Sie leer. Darunter prüfen Sie Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.

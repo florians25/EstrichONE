@@ -10,7 +10,7 @@ import { convertInquiry } from "../../util/inquiryConvert";
 import { openForm } from "../../util/forms";
 import { allowInquiryMails } from "../../util/inquiryMails";
 import { chatRows } from "../../util/customerChat";
-import { showCustomerChat } from "../../util/customerChatView";
+import { scrollCustomerChat, showCustomerChat } from "../../util/customerChatView";
 import { CENTRAL, entryView, missingDetails, missingNames, withCentral } from "../../util/inquiryForms";
 import { candidateLine, duplicateQueries, mergeCandidates, routeUrl, type DuplicateCandidate } from "../../util/customerMatch";
 import { fileIcon } from "../../util/documents";
@@ -21,6 +21,7 @@ import type { RouteMatch } from "../../util/router";
 import type { CallResponse, InquiryDetail, InquiryEntry, InquiryStatus } from "../../util/models";
 
 const isMessage = (e: InquiryEntry) => e.kind === "messageToCustomer" || e.kind === "customerMessage";
+const meta = (e: InquiryEntry) => [callTime(e.at), e.userName].filter(Boolean).join(", ");
 
 /** Eine Anfrage: Angaben, Zuständigkeit, Nachrichten, Verlauf, Umwandlung in eine Bauakte. @namespace estrichone.controller.office */
 export default class Inquiry extends BaseController {
@@ -28,7 +29,7 @@ export default class Inquiry extends BaseController {
 
 	onInit(): void {
 		this.getView()!.setModel(new JSONModel({ rows: [] }), "chat");
-		this.local({ c: null, answers: [], entries: [], files: [], people: [], text: "", compose: "message", byMail: true, statusUrl: null, busy: false });
+		this.local({ c: null, answers: [], entries: [], files: [], people: [], notes: [], shownNotes: [], allNotes: false, section: "request", text: "", byMail: true, statusUrl: null, busy: false });
 	}
 
 	async onRouteMatched(match: RouteMatch): Promise<void> {
@@ -37,7 +38,8 @@ export default class Inquiry extends BaseController {
 			this.id = match.params.id;
 			m.setProperty("/c", null);
 			m.setProperty("/text", "");
-			m.setProperty("/compose", "message");
+			m.setProperty("/section", null);
+			m.setProperty("/allNotes", false);
 		}
 		m.setProperty("/busy", true);
 		try {
@@ -71,7 +73,12 @@ export default class Inquiry extends BaseController {
 		m.setProperty("/followText", [c.dueDate ? `am ${date(c.dueDate)}` : "ohne Datum", c.nextStep].filter(Boolean).join(": "));
 		m.setProperty("/answers", detail.answers);
 		m.setProperty("/files", detail.files.map((f) => ({ ...f, icon: fileIcon(f.contentType, f.name), image: /^image\/(jpeg|png|webp)$/.test(f.contentType) ? `/api/v1/files/${f.id}/content?variant=thumb` : null })));
-		m.setProperty("/entries", detail.entries.filter((e) => !isMessage(e)).map((e) => ({ ...entryView(e), meta: [callTime(e.at), e.userName].filter(Boolean).join(", ") })));
+		m.setProperty("/entries", detail.entries.filter((e) => !isMessage(e) && e.kind !== "note").map((e) => ({ ...entryView(e), meta: meta(e) })));
+		m.setProperty("/notes", detail.entries.filter((e) => e.kind === "note").map((e) => ({ text: e.text ?? "", meta: meta(e) })));
+		this.showNotes();
+		m.setProperty("/messageCount", String(detail.entries.filter(isMessage).length || ""));
+		// Wartet der Kunde auf Antwort, zuerst die Nachrichten zeigen.
+		if (!m.getProperty("/section")) m.setProperty("/section", c.awaitingReply ? "messages" : "request");
 		showCustomerChat(this.getView()!, chatRows(detail.entries.filter(isMessage).map((e) => ({ fromOffice: e.kind === "messageToCustomer", author: (e.kind === "messageToCustomer" ? e.userName : caller(c)) ?? "", text: e.text ?? "", at: e.at }))));
 		m.setProperty("/statusUrl", detail.statusUrl);
 		m.setProperty("/canMail", detail.canMail);
@@ -176,12 +183,32 @@ export default class Inquiry extends BaseController {
 		if (detail) this.show(detail);
 	}
 
+	private showNotes(): void {
+		const m = this.model();
+		const notes = m.getProperty("/notes") as unknown[];
+		m.setProperty("/shownNotes", m.getProperty("/allNotes") ? notes : notes.slice(0, 3));
+	}
+
+	onAllNotes(): void {
+		this.model().setProperty("/allNotes", !this.model().getProperty("/allNotes"));
+		this.showNotes();
+	}
+
+	async onAddNote(): Promise<void> {
+		const detail = await openForm<InquiryDetail>({
+			title: "Interne Notiz", width: "36rem", initial: { text: "" },
+			fields: [{ key: "text", label: "Notiz", type: "textarea", rows: 5, required: true, maxLength: 3500, help: "Nur im Betrieb sichtbar, nicht für den Kunden." }],
+			submit: (v) => post<InquiryDetail>(`inquiries/${this.id}/notes`, { text: String(v.text).trim() }),
+		});
+		if (detail) { this.toast("Notiz gespeichert"); this.show(detail); }
+	}
+
+	onSection(): void { scrollCustomerChat(this.getView()!); }
+
 	async onSend(): Promise<void> {
 		const m = this.model();
 		const text = String(m.getProperty("/text")).trim();
-		const note = m.getProperty("/compose") === "note";
-		const detail = await this.run(() => note ? post<InquiryDetail>(`inquiries/${this.id}/notes`, { text })
-			: post<InquiryDetail>(`inquiries/${this.id}/messages`, { text, byMail: !!m.getProperty("/byMail") }), note ? "Notiz gespeichert" : "Nachricht gesendet");
+		const detail = await this.run(() => post<InquiryDetail>(`inquiries/${this.id}/messages`, { text, byMail: !!m.getProperty("/byMail") }), "Nachricht gesendet");
 		if (detail) { m.setProperty("/text", ""); this.changed(); this.show(detail); }
 	}
 

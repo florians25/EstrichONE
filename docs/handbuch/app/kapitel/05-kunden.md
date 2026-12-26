@@ -115,14 +115,14 @@ Unter **Mehr** → **Anfragen** stehen die Anfragen aus Webformular, Telefon und
 
 - **Wartet auf Antwort** steht an Anfragen, zu denen der Kunde zuletzt geschrieben hat. Sie stehen oben.
 - **Offen** und **Alle** schaltet die Liste um. Gesucht wird in Name, Betreff, Ort und Nummer.
-- In der Anfrage sehen Sie Kontakt, Baustelle, Angaben, Dateien und Verlauf. Ein Tipp auf Telefon, E-Mail oder Anschrift
+- In der Anfrage sehen Sie Kontakt, Baustelle, interne Notizen, Angaben, Dateien und Verlauf. Ein Tipp auf Telefon, E-Mail oder Anschrift
   ruft an, schreibt eine E-Mail oder öffnet die Route.
 
 Mit dem Recht **Kunden bearbeiten** können Sie außerdem:
 
-- **Antwort an den Kunden** senden. Unter der Auswahl steht, ob der Kunde sie per E-Mail, im Kundenportal oder auf beiden
+- **Antwort an den Kunden** senden. Am Eingabefeld steht, ob der Kunde sie per E-Mail, im Kundenportal oder auf beiden
   Wegen bekommt.
-- Eine **Interne Notiz** speichern. Der Kunde sieht sie nicht.
+- Eine interne Notiz speichern: oben unter **Interne Notizen** auf **Notiz** (Android: **Notiz hinzufügen**) tippen. Der Kunde sieht sie nicht.
 - Den **Status** ändern (iPhone/iPad: Menü oben rechts, Android: **⋮**). Bekommt der Kunde dazu eine E-Mail, fragt die App vorher.
 
 Eine Benachrichtigung zu einer Anfrage öffnet sie direkt. Eine Bauakte aus der Anfrage erstellen Sie im Web.

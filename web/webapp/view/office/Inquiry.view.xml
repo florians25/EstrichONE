@@ -31,14 +31,20 @@
 					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://appointment-2" class="eoFactIcon"/><Label text="Wunschtermin"/><Text text="{= ${view>/wish} || 'nicht angegeben' }"/></FlexBox>
 				</VBox>
 				<MessageStrip type="Information" showIcon="true" visible="{= !!${view>/missingText} &amp;&amp; ${view>/canEdit} }" text="{= 'Es fehlt noch: ' + ${view>/missingText} }"><link><Link text="Ergänzen" press=".onEdit"/></link></MessageStrip>
-				<VBox renderType="Bare" class="eoPanel" visible="{= !!${view>/c/notes} || !!${view>/c/subject} || ${view>/answers}.length > 0 }">
+				<IconTabHeader id="inquiryTabs" selectedKey="{view>/section}" select=".onSection" mode="Inline" class="eoInquiryTabs"><items>
+					<IconTabFilter key="request" text="Anfrage"/>
+					<IconTabFilter key="messages" text="Nachrichten" count="{view>/messageCount}"/>
+					<IconTabFilter key="log" text="Verlauf"/>
+				</items></IconTabHeader>
+				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/section} === 'request' }">
 					<Title text="{= ${view>/c/subject} || 'Anliegen' }" level="H2" titleStyle="H5" class="eoPanelTitle" wrapping="true"/>
+					<Text text="Keine weiteren Angaben." class="eoMuted" visible="{= !${view>/c/notes} &amp;&amp; ${view>/answers}.length === 0 }"/>
 					<Text text="{view>/c/notes}" renderWhitespace="true" visible="{= !!${view>/c/notes} }" class="eoInquiryQuote"/>
 					<VBox items="{path: 'view>/answers', templateShareable: false}" renderType="Bare" class="eoFactGrid eoInquiryAnswers" visible="{= ${view>/answers}.length > 0 }">
 						<FlexBox class="eoFactRow" renderType="Bare"><Label text="{view>label}" wrapping="true"/><Text text="{view>value}" renderWhitespace="true"/></FlexBox>
 					</VBox>
 				</VBox>
-				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/files}.length > 0 }">
+				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/section} === 'request' &amp;&amp; ${view>/files}.length > 0 }">
 					<Title text="Fotos und Pläne ({= ${view>/files}.length })" level="H2" titleStyle="H5" class="eoPanelTitle"/>
 					<FlexBox items="{path: 'view>/files', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoInquiryFiles">
 						<VBox renderType="Bare" class="eoInquiryFile">
@@ -47,18 +53,36 @@
 						</VBox>
 					</FlexBox>
 				</VBox>
-				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/canWrite} || ${chat>/rows}.length > 0 }">
-					<Title text="Nachrichten" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/section} === 'messages' }">
 					<core:Fragment fragmentName="estrichone.fragment.CustomerChat" type="XML"/>
-					<SegmentedButton selectedKey="{view>/compose}" class="sapUiSmallMarginTop sapUiTinyMarginBottom" visible="{view>/canWrite}"><items><SegmentedButtonItem key="message" text="Nachricht an Kunden"/><SegmentedButtonItem key="note" text="Interne Notiz"/></items></SegmentedButton>
 					<TextArea id="inquiryText" value="{view>/text}" valueLiveUpdate="true" rows="3" growing="true" growingMaxLines="14" width="100%" visible="{view>/canWrite}" maxLength="3500" showExceededText="false" ariaLabelledBy="inquiryTextLabel"
-						placeholder="{= ${view>/compose} === 'note' ? 'Nur im Büro sichtbar' : 'Text an den Kunden, ohne Anrede und Gruß' }"/>
-					<core:InvisibleText id="inquiryTextLabel" text="Text"/>
-					<CheckBox text="Als E-Mail senden" selected="{view>/byMail}" enabled="{= ${view>/canMail} &amp;&amp; !!${view>/statusUrl} }" visible="{= ${view>/canWrite} &amp;&amp; ${view>/compose} === 'message' }"/>
-					<Text text="{view>/mailHint}" class="eoMuted" visible="{= ${view>/canWrite} &amp;&amp; ${view>/compose} === 'message' &amp;&amp; !!${view>/mailHint} }"/>
-					<Button text="{= ${view>/compose} === 'note' ? 'Notiz speichern' : 'Senden' }" icon="{= ${view>/compose} === 'note' ? 'sap-icon://save' : 'sap-icon://paper-plane' }" type="Emphasized" press=".onSend" class="eoAlignStart" visible="{view>/canWrite}"
-						enabled="{= ${view>/text}.trim().length > 0 &amp;&amp; (${view>/compose} === 'note' || ${view>/canMail} || !!${view>/statusUrl}) }"/>
+						placeholder="Nachricht an den Kunden, ohne Anrede und Gruß" class="sapUiSmallMarginTop"/>
+					<core:InvisibleText id="inquiryTextLabel" text="Nachricht an den Kunden"/>
+					<CheckBox text="Als E-Mail senden" selected="{view>/byMail}" enabled="{= ${view>/canMail} &amp;&amp; !!${view>/statusUrl} }" visible="{= ${view>/canWrite} }"/>
+					<Text text="{view>/mailHint}" class="eoMuted" visible="{= ${view>/canWrite} &amp;&amp; !!${view>/mailHint} }"/>
+					<Button text="Senden" icon="sap-icon://paper-plane" type="Emphasized" press=".onSend" class="eoAlignStart" visible="{view>/canWrite}"
+						enabled="{= ${view>/text}.trim().length > 0 &amp;&amp; (${view>/canMail} || !!${view>/statusUrl}) }"/>
 				</VBox>
+				<VBox renderType="Bare" class="eoPanel" visible="{= ${view>/section} === 'log' }">
+					<VBox id="inquiryLog" items="{path: 'view>/entries', templateShareable: false}" renderType="Bare" class="eoInquiryLog">
+						<HBox renderType="Bare" class="eoInquiryEntry"><customData><core:CustomData key="tone" value="{view>tone}" writeToDom="true"/></customData>
+							<core:Icon src="{view>icon}"/>
+							<VBox renderType="Bare"><Text text="{view>title}" class="eoStrong"/><Text text="{view>text}" renderWhitespace="true" visible="{= !!${view>text} }"/><Text text="{view>meta}" class="eoMuted"/></VBox>
+						</HBox>
+					</VBox>
+				</VBox>
+			</VBox>
+			<!-- Interne Notizen: eigene Karte oben, auf schmalen Bildschirmen vor den Angaben -->
+			<VBox id="inquiryNotes" renderType="Bare" class="eoPanel eoInquiryNotes">
+				<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoPanelHead">
+					<Title text="Interne Notizen" level="H2" titleStyle="H5" class="eoPanelTitle"/>
+					<Button text="Notiz" icon="sap-icon://add" type="Transparent" tooltip="Interne Notiz hinzufügen" press=".onAddNote" visible="{view>/canWrite}"/>
+				</HBox>
+				<Text text="Noch keine Notiz." class="eoMuted" visible="{= ${view>/notes}.length === 0 }"/>
+				<VBox renderType="Bare" items="{path: 'view>/shownNotes', templateShareable: false}" visible="{= ${view>/notes}.length > 0 }">
+					<VBox renderType="Bare" class="eoInquiryNote"><Text text="{view>text}" renderWhitespace="true"/><Text text="{view>meta}" class="eoMuted"/></VBox>
+				</VBox>
+				<Link text="{= ${view>/allNotes} ? 'Weniger anzeigen' : 'Alle ' + ${view>/notes}.length + ' Notizen anzeigen' }" press=".onAllNotes" visible="{= ${view>/notes}.length > 3 }"/>
 			</VBox>
 			<VBox renderType="Bare" class="eoInquirySide">
 				<VBox renderType="Bare" class="eoPanel">
@@ -90,15 +114,6 @@
 						<Button text="Ausschalten" type="Transparent" press=".onStatusOff" visible="{= !!${view>/statusUrl} &amp;&amp; ${view>/canWrite} }"/>
 						<Button text="Einschalten" type="Transparent" press=".onStatusOn" visible="{= !${view>/statusUrl} &amp;&amp; ${view>/canWrite} }"/>
 					</HBox>
-				</VBox>
-				<VBox renderType="Bare" class="eoPanel">
-					<Title text="Verlauf" level="H2" titleStyle="H5" class="eoPanelTitle"/>
-					<VBox id="inquiryLog" items="{path: 'view>/entries', templateShareable: false}" renderType="Bare" class="eoInquiryLog">
-						<HBox renderType="Bare" class="eoInquiryEntry"><customData><core:CustomData key="tone" value="{view>tone}" writeToDom="true"/></customData>
-							<core:Icon src="{view>icon}"/>
-							<VBox renderType="Bare"><Text text="{view>title}" class="eoStrong"/><Text text="{view>text}" renderWhitespace="true" visible="{= !!${view>text} }"/><Text text="{view>meta}" class="eoMuted"/></VBox>
-						</HBox>
-					</VBox>
 				</VBox>
 			</VBox>
 		</grid:items></grid:CSSGrid></f:content>

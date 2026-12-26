@@ -88,17 +88,24 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await expect(page.getByRole('heading', { name: `Petra Beispiel ${mark}` })).toBeVisible();
   await expect(page.locator('.eoInquiryMain')).toContainText('Erdgeschoss');
   await expect(page.getByRole('button', { name: 'Grundriss.png' }).last()).toBeVisible();
-  await page.getByRole('option', { name: 'Interne Notiz' }).click();
-  await page.locator('[id$="inquiryText-inner"]').fill('Preis erst nach Besichtigung.');
-  await page.getByRole('button', { name: 'Notiz speichern' }).click();
+  // Notizen stehen als eigene Karte oben, ohne Rollen sichtbar.
+  await page.getByRole('button', { name: 'Notiz', exact: true }).click();
+  const noteDialog = page.getByRole('dialog', { name: 'Interne Notiz' });
+  await noteDialog.getByRole('textbox').fill('Preis erst nach Besichtigung.');
+  await noteDialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Notiz gespeichert');
-  await page.getByRole('option', { name: 'Nachricht an Kunden' }).click();
+  const notes = page.locator('[id$="inquiryNotes"]');
+  await expect(notes).toContainText('Preis erst nach Besichtigung.');
+  expect((await notes.boundingBox())!.y).toBeLessThan(400);
+  await page.getByRole('tab', { name: /Nachrichten/ }).click();
   await page.locator('[id$="inquiryText-inner"]').fill('Passt Ihnen ein Termin am Montag?');
   await page.getByRole('button', { name: 'Senden', exact: true }).click();
   await expect(toast(page)).toContainText('Nachricht gesendet');
   // Mit der Antwort ist die Anfrage in Bearbeitung.
   await expect(page.getByRole('button', { name: 'In Bearbeitung nehmen' })).toBeHidden();
+  await page.getByRole('tab', { name: 'Verlauf' }).click();
   await expect(page.locator('[id$="inquiryLog"]')).toContainText('Status: In Bearbeitung');
+  await expect(page.locator('[id$="inquiryLog"]')).not.toContainText('Preis erst nach Besichtigung.');
   await page.screenshot({ path: `${shots}/web-anfrage.png` });
   expect(await layoutIssues(page)).toEqual([]);
 

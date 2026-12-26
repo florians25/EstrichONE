@@ -117,7 +117,7 @@ private struct InquiryChips: View {
     }
 }
 
-/// Eine Anfrage: Kontakt, Angaben, Dateien und Verlauf; unten die Antwort an den Kunden oder eine interne Notiz.
+/// Eine Anfrage: Kontakt, interne Notizen, Angaben, Dateien und Verlauf; unten die Antwort an den Kunden.
 struct InquiryDetailView: View {
     let inquiryId: UUID
 
@@ -126,14 +126,14 @@ struct InquiryDetailView: View {
     @State private var detail: InquiryDetail?
     @State private var error: String?
     @State private var text = ""
-    @State private var note = false
+    @State private var addsNote = false
+    @State private var noteText = ""
     @State private var busy = false
     @State private var canEdit = false
     @State private var asksStatus: InquiryStatus?
     @State private var preview: URL?
     @State private var toast: BannerMessage?
 
-    private var writesNote: Bool { note || detail?.canReply == false }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -141,6 +141,7 @@ struct InquiryDetailView: View {
             LazyVStack(alignment: .leading, spacing: Space.m) {
                 if let detail {
                     header(detail.inquiry)
+                    notes(detail)
                     facts(detail)
                     if let message = detail.inquiry.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
                         Card(spacing: Space.s) {
@@ -150,7 +151,10 @@ struct InquiryDetailView: View {
                     }
                     if !detail.files.isEmpty { files(detail.files) }
                     Text("Verlauf").font(Typo.section).foregroundStyle(Theme.textPrimary)
-                    ForEach(detail.history) { InquiryEntryRow(entry: $0) }
+                    ForEach(detail.history.filter { !$0.isNote }) { InquiryEntryRow(entry: $0) }
+                    if canEdit, !detail.canReply {
+                        Text(detail.replyHint).font(Typo.meta).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 } else if let error {
                     EmptyStateView(symbol: "wifi.slash", title: "Nicht verfügbar", message: error)
                 } else {
@@ -163,7 +167,7 @@ struct InquiryDetailView: View {
         .background(Theme.canvas)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            if canEdit, let detail { composer(detail) }
+            if canEdit, let detail, detail.canReply { composer(detail) }
         }
         .navigationTitle(detail?.inquiry.number ?? "Anfrage")
         .navigationBarTitleDisplayMode(.inline)
@@ -179,6 +183,7 @@ struct InquiryDetailView: View {
             Button("\(status.title), ohne E-Mail") { Task { await setStatus(status, notify: false) } }
             Button("Abbrechen", role: .cancel) {}
         }
+        .sheet(isPresented: $addsNote) { noteSheet }
         .quickLookPreview($preview)
         .onChange(of: preview) { _, new in if new == nil { FilePreview.removeCopies() } }
         .toast($toast)
@@ -218,6 +223,66 @@ struct InquiryDetailView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    /// Interne Notizen direkt unter dem Kontakt, neueste zuerst.
+    @ViewBuilder
+    private func notes(_ detail: InquiryDetail) -> some View {
+        let notes = Array(detail.history.filter(\.isNote).reversed())
+        if canEdit || !notes.isEmpty {
+            Card(spacing: Space.s) {
+                HStack {
+                    Text("Interne Notizen").font(Typo.labelStrong).foregroundStyle(Theme.textSecondary)
+                    Spacer(minLength: Space.s)
+                    if canEdit {
+                        Button("Notiz", systemImage: "plus") { addsNote = true }
+                            .font(Typo.subheadStrong)
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                            .accessibilityLabel("Interne Notiz hinzufügen")
+                            .accessibilityIdentifier("addInquiryNote")
+                    }
+                }
+                if notes.isEmpty {
+                    Text("Noch keine Notiz.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(notes) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.text ?? "").font(Typo.body).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                        Text([entry.userName, entry.at.shortStamp].compactMap { $0 }.joined(separator: ", ")).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                    }
+                    .padding(Space.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.warningSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var noteSheet: some View {
+        let value = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return NavigationStack {
+            Form {
+                Section {
+                    TextField("Notiz", text: $noteText, axis: .vertical)
+                        .lineLimit(4...12)
+                        .accessibilityIdentifier("inquiryNoteField")
+                } footer: {
+                    Text("Nur im Betrieb sichtbar, nicht für den Kunden.")
+                }
+            }
+            .navigationTitle("Interne Notiz")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { addsNote = false } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") { Task { await saveNote(value) } }.disabled(busy || value.isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(!value.isEmpty)
     }
 
     private func linkRow(_ title: String, symbol: String, hint: String, url: URL) -> some View {
@@ -290,21 +355,12 @@ struct InquiryDetailView: View {
 
     private func composer(_ detail: InquiryDetail) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            if detail.canReply {
-                Picker("Art", selection: $note) {
-                    Text("Antwort an den Kunden").tag(false)
-                    Text("Interne Notiz").tag(true)
-                }
-                .pickerStyle(.segmented)
-            }
-            if !writesNote || !detail.canReply {
-                Text(detail.replyHint).font(Typo.meta).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
-            }
+            Text(detail.replyHint).font(Typo.meta).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .bottom, spacing: Space.s) {
-                TextField(writesNote ? "Notiz, nur im Betrieb sichtbar" : "Ihre Antwort", text: $text, axis: .vertical)
+                TextField("Antwort an den Kunden", text: $text, axis: .vertical)
                     .lineLimit(1...6)
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s + 2)
-                    .background(writesNote ? Theme.warningSoft : Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .accessibilityIdentifier("inquiryReplyField")
                 Button { Task { await send(detail) } } label: {
                     if busy { ProgressView().frame(width: 44, height: 44) } else {
@@ -312,7 +368,7 @@ struct InquiryDetailView: View {
                     }
                 }
                 .disabled(busy || trimmed.isEmpty)
-                .accessibilityLabel(writesNote ? "Notiz speichern" : "Antwort senden")
+                .accessibilityLabel("Antwort senden")
                 .accessibilityIdentifier("sendInquiryReply")
             }
         }
@@ -341,15 +397,28 @@ struct InquiryDetailView: View {
         busy = true
         defer { busy = false }
         let value = String(trimmed.prefix(4000))
-        let asNote = writesNote
         do throws(APIError) {
-            detail = try await asNote ? client.addInquiryNote(inquiryId, text: value)
-                : client.answerInquiry(inquiryId, text: value, byMail: current.canMail)
+            detail = try await client.answerInquiry(inquiryId, text: value, byMail: current.canMail)
             text = ""
-            toast = .success(asNote ? "Notiz gespeichert" : "Antwort gesendet")
+            toast = .success("Antwort gesendet")
         } catch {
             toast = .error(message(error))
         }
+    }
+
+    /// Ohne Verbindung bleibt der Text erhalten und lässt sich danach erneut sichern.
+    private func saveNote(_ value: String) async {
+        guard let client = model.active?.client, !value.isEmpty else { return }
+        busy = true
+        defer { busy = false }
+        do throws(APIError) {
+            detail = try await client.addInquiryNote(inquiryId, text: String(value.prefix(4000)))
+            noteText = ""
+            toast = .success("Notiz gespeichert")
+        } catch {
+            toast = .error(message(error))
+        }
+        addsNote = false
     }
 
     private func setStatus(_ status: InquiryStatus, notify: Bool) async {
@@ -387,7 +456,7 @@ private struct InquiryEntryRow: View {
 
     private var author: String {
         if entry.isFromCustomer { return "Kunde" }
-        return (entry.userName ?? "Betrieb") + (entry.isNote ? ", interne Notiz" : "")
+        return entry.userName ?? "Betrieb"
     }
 
     var body: some View {
@@ -398,8 +467,8 @@ private struct InquiryEntryRow: View {
                 Text(entry.text ?? "")
                     .font(Typo.body)
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s + 2)
-                    .foregroundStyle(own && !entry.isNote ? Theme.onAccent : Theme.textPrimary)
-                    .background(entry.isNote ? Theme.warningSoft : (own ? Theme.accentFill : Theme.surface),
+                    .foregroundStyle(own ? Theme.onAccent : Theme.textPrimary)
+                    .background(own ? Theme.accentFill : Theme.surface,
                                 in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 Text(entry.at.shortStamp).font(.caption2).foregroundStyle(Theme.textSecondary)
             }

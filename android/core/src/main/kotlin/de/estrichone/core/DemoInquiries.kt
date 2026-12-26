@@ -21,6 +21,7 @@ class DemoInquiries {
             listOf("Projektart" to "Neubau", "Fußbodenheizung" to "Ja", "Stockwerk" to "Erdgeschoss und Obergeschoss"),
             listOf(mapOf("id" to DemoData.PDF, "name" to "Grundriss.pdf", "contentType" to "application/pdf", "sizeBytes" to 412_000)),
             mutableListOf(entry("statusChanged", 60 * 5, status = "inProgress", user = "Sabine Wagner"),
+                entry("note", 60 * 5 - 1, "Preis erst nach der Besichtigung nennen.", user = "Sabine Wagner"),
                 entry("messageToCustomer", 60 * 4, "Vielen Dank für Ihre Anfrage. Passt Ihnen ein Termin vor Ort am Dienstag um 10 Uhr?", user = "Sabine Wagner"),
                 entry("customerMessage", 25, "Dienstag um 10 Uhr passt gut. Der Bauleiter ist auch da."))),
         Item(NEW, "A-2026-0019", "Markus Huber", "Estrich Garage", "Am Anger 12", "84028" to "Landshut", 38.5,

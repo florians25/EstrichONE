@@ -1502,15 +1502,24 @@ li[data-dot] { display: flex; align-items: center; }
 .eoRuleHead { flex-direction: row; gap: 1rem; }
 .eoRuleName { flex: 1 1 20rem; }
 .eoRuleAction { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
-/* Anfragen: Angaben links, Bearbeitung und Verlauf rechts; Webformulare: Einstellungen links, Vorschau rechts */
+/* Anfragen: Register links, Notizen, Kontakt und Bearbeitung rechts; Webformulare: Einstellungen links, Vorschau rechts */
 .eoInquiry, .eoFormEditor { align-items: start; }
+.eoInquiryNotes { order: -1; }
+.eoInquiryNote { padding: 0.5rem 0 0.5rem 0.75rem; border-left: 3px solid var(--sapCriticalElementColor); }
+.eoInquiryNote + .eoInquiryNote { margin-top: 0.5rem; }
+.eoInquiryNote .sapMText { overflow-wrap: anywhere; }
 @media (min-width: 75rem) {
 	.eoInquiry { grid-template-columns: minmax(0, 1fr) minmax(21rem, 27rem) !important; }
+	.eoInquiry { grid-template-rows: auto 1fr; }
+	.eoInquiry > .eoInquiryMain { grid-row: 1 / span 2; }
+	.eoInquiry > .eoInquiryNotes { order: 0; }
+	.eoInquiry > .eoInquirySide { grid-column: 2; }
 	.eoFormEditor { grid-template-columns: minmax(0, 1fr) minmax(24rem, 34rem) !important; }
 	.eoFormPreview { position: sticky; top: 0; }
 }
 .eoInquiryMain, .eoInquirySide, .eoFormEditorMain, .eoFormEditorSide { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
-.eoInquiryState { gap: 0.25rem 0.75rem; flex-wrap: wrap; }
+/* Statusschild auf einer Höhe mit dem Namen (Titelzeile von UI5: 2rem) */
+.eoInquiryState { min-height: 2.125rem; gap: 0.25rem 0.75rem; flex-wrap: wrap; }
 .eoInquiryAnswers { margin-top: 0.625rem; padding-top: 0.625rem; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
 .eoInquiryLog .sapMText { overflow-wrap: anywhere; }
 .eoInquiry .eoFactGrid { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); }
