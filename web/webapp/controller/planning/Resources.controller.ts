@@ -43,6 +43,7 @@ export default class Resources extends BaseController {
 	private people: DirectoryUser[] = [];
 	private crewList: CrewResponse[] = [];
 	private teamsPeopleList: TeamsPerson[] = [];
+	private loading: Promise<void> = Promise.resolve();
 
 	onInit(): void {
 		this.local({ teamsCrews: { available: false }, tab: "kolonnen", title: "Kolonnen", subtitle: "", addText: addTexts.kolonnen, crews: [], resources: [], busy: false, deviceTab: "fahrzeuge", vehicles: [], machines: [] });
@@ -59,7 +60,11 @@ export default class Resources extends BaseController {
 	}
 
 
-	private async load(): Promise<void> {
+	private load(): Promise<void> {
+		return this.loading = this.fetchAll();
+	}
+
+	private async fetchAll(): Promise<void> {
 		this.model().setProperty("/busy", true);
 		// Auslastung der laufenden Woche (Mo–Fr).
 		const now = new Date();
@@ -179,6 +184,8 @@ export default class Resources extends BaseController {
 	}
 
 	private async editCrew(crew: CrewResponse | null): Promise<void> {
+		// Direkt nach dem Öffnen der Seite fehlen sonst Personen in der Auswahl.
+		await this.loading;
 		const ok = await openForm<boolean>({
 			title: crew ? "Kolonne bearbeiten" : "Kolonne anlegen", submitText: "Speichern",
 			initial: { name: crew?.name ?? "", leaderUserId: crew?.leaderUserId ?? "", memberUserIds: crew?.memberUserIds ?? [], color: crew?.color ?? crewColors[this.crewList.length % crewColors.length].key,
@@ -256,6 +263,7 @@ export default class Resources extends BaseController {
 	}
 
 	private async editResource(r: ResourceResponse | null, kind?: ResourceResponse["kind"]): Promise<void> {
+		await this.loading;
 		let image: File | null = null;
 		const imageButton = new Button({ text: r?.imageFileId ? "Bild ersetzen" : "Bild hinzufügen", icon: "sap-icon://add-photo", press: () => {
 			const input = document.createElement("input");

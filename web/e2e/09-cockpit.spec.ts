@@ -12,6 +12,15 @@ function monday(): string {
 
 test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schnellansicht, Tagesbesetzung, Konflikte, Freigabe, Legende', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
+  // Werktags entsteht der Konflikt durch die Krankmeldung aus 07 am heutigen Einsatztag. Am Wochenende liegt sie außerhalb
+  // der Woche: dann Anna Admin am Montag abwesend eintragen (Einsatz „Randdämmung stellen“ aus 03).
+  let absence = '';
+  if ([0, 6].includes(new Date().getDay())) {
+    const users = await apiCall<{ id: string; displayName: string }[]>(page, 'GET', '/api/v1/directory/users');
+    absence = `/api/v1/planning/absences/${crypto.randomUUID()}`;
+    const anna = users.json.find((u) => u.displayName === 'Anna Admin')!;
+    expect((await apiCall(page, 'PUT', absence, { userId: anna.id, from: monday(), to: monday(), kind: 'other' })).status).toBe(200);
+  }
   await nav(page, 'Planungs-Cockpit').click();
   await expect(page.locator('.eoCkPageTitle')).toHaveText('Planungs-Cockpit');
   // Das Cockpit öffnet mit der Zeitachse des Tages.
@@ -59,6 +68,7 @@ test('Disponenten-Cockpit: Raster, Verschieben per Ziehen mit Rückgängig, Schn
   await page.locator('.eoCkActions').getByRole('button', { name: /^\d+ Konflikte?$/ }).click();
   await expect(page.getByRole('dialog', { name: 'Konflikte im Zeitraum' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
+  if (absence) expect((await apiCall(page, 'DELETE', absence)).status).toBeLessThan(300);
   await page.locator('.eoCkActions').getByRole('button', { name: /freigeben/ }).click();
   const release = page.getByRole('dialog', { name: 'Plan freigeben' });
   await release.getByRole('button', { name: 'Freigeben' }).click();

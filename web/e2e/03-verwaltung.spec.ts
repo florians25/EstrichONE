@@ -64,6 +64,8 @@ test('Gerät einrichten (QR-Code) und Sicherung zeigt ihren Zustand', async ({ p
 
 test('Planung: Kolonne und Pumpe anlegen, Einsatz planen, Doppelbelegung wird angezeigt, Verschieben per Ziehen', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
+  // Langsame Personenliste: Das Fenster muss auch bei einem sofortigen Klick alle Personen anbieten.
+  await page.route('**/api/v1/directory/users*', async (route) => { await new Promise((done) => setTimeout(done, 1500)); await route.continue(); });
   await nav(page, 'Kolonnen').click();
   await page.getByRole('button', { name: 'Kolonne anlegen' }).click();
   const crew = page.getByRole('dialog', { name: 'Kolonne anlegen' });
@@ -71,6 +73,7 @@ test('Planung: Kolonne und Pumpe anlegen, Einsatz planen, Doppelbelegung wird an
   await choose(page, crew.getByLabel('Verantwortlich'), 'Anna Admin');
   await crew.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('row', { name: /Kolonne Admin/ })).toContainText('Anna Admin');
+  await page.unroute('**/api/v1/directory/users*');
 
   await nav(page, 'Geräte & Fahrzeuge').click();
   await page.getByRole('button', { name: 'Fahrzeug oder Gerät hinzufügen' }).click();
