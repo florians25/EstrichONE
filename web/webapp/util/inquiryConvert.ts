@@ -1,7 +1,7 @@
 /** Anfrage in eine Bauakte umwandeln: Angaben prüfen; was in der Anfrage fehlt, fragt der Dialog in einem eigenen Abschnitt ab. */
 import { post } from "./api";
 import { openForm, type Field } from "./forms";
-import { missingDetails, standardFields, type MissingKey } from "./inquiryForms";
+import { inquiryScreeds, missingDetails, type MissingKey } from "./inquiryForms";
 import type { ConvertInquiryResponse, InquiryDetail } from "./models";
 
 const mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,7 +14,7 @@ const askFor: Record<MissingKey, Field> = {
 	sitePostalCode: { key: "sitePostalCode", label: "PLZ", maxLength: 10 },
 	siteCity: { key: "siteCity", label: "Ort", maxLength: 100 },
 	areaSquareMeters: { key: "areaSquareMeters", label: "Fläche", type: "number", unit: "m²", min: 0, max: 1000000 },
-	screedType: { key: "screedType", label: "Estrich", maxLength: 100, placeholder: "z. B. Zementestrich", suggestions: (standardFields.find((f) => f.key === "screedType")?.options ?? []).filter((o) => o !== "Beratung gewünscht") },
+	screedType: { key: "screedType", label: "Estrich", type: "combo", maxLength: 100, placeholder: "Bitte wählen", suggestions: inquiryScreeds },
 	desiredStart: { key: "desiredStart", label: "Wunschtermin", type: "date" },
 };
 

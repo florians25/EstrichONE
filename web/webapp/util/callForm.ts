@@ -3,6 +3,7 @@ import { put } from "./api";
 import { openForm } from "./forms";
 import { uuidv7 } from "./ids";
 import { callPriorities, callSources, options } from "./labels";
+import { inquiryScreeds } from "./inquiryForms";
 import type { CallKind, CallResponse } from "./models";
 
 export function callForm(kind: CallKind, call: CallResponse | null): Promise<CallResponse | null> {
@@ -28,7 +29,7 @@ export function callForm(kind: CallKind, call: CallResponse | null): Promise<Cal
 				{ key: "sitePostalCode", label: "PLZ", maxLength: 10 },
 				{ key: "siteCity", label: "Ort", maxLength: 100 },
 				{ key: "areaSquareMeters", label: "Fläche (m²)", type: "number" as const, unit: "m²", min: 0 },
-				{ key: "screedType", label: "Estrichart", placeholder: "z. B. CAF, CT", maxLength: 100 },
+				{ key: "screedType", label: "Estrich", type: "combo" as const, placeholder: "Bitte wählen", maxLength: 100, suggestions: inquiryScreeds },
 				{ key: "desiredStart", label: "Wunschtermin", type: "date" as const },
 			] : []),
 			{ key: "followTitle", label: "Wiedervorlage", type: "section" },

@@ -26,8 +26,8 @@ internal sealed record InquiryNoticeView(string Title, string Text);
 internal sealed record InquiryMessageView(bool Own, string Text, DateTimeOffset At);
 
 /// <summary>Eckdaten der Anfrage. Notizen und Zusatzangaben bleiben draußen: Das Büro kann sie ergänzt haben.</summary>
-internal sealed record InquiryStatusView(string Number, DateTimeOffset ReceivedAt, InquiryStatus Status, string? Subject, string? SiteStreet, string? SitePostalCode,
-    string? SiteCity, decimal? AreaSquareMeters, string? ScreedType, DateOnly? DesiredStart, IReadOnlyList<InquiryMessageView> Messages, IReadOnlyList<string> Files,
+internal sealed record InquiryStatusView(string Number, DateTimeOffset ReceivedAt, InquiryStatus Status, IReadOnlyList<InquiryAnswer> Details, string? Message,
+    IReadOnlyList<InquiryMessageView> Messages, IReadOnlyList<string> Files,
     string? Error, string? Draft, bool Sent);
 
 /// <summary>

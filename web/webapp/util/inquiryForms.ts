@@ -27,6 +27,9 @@ export const standardFields: InquiryFormField[] = [
 ];
 
 /** Was beim Umwandeln in eine Bauakte noch fehlt; der Dialog fragt genau das ab. */
+/** Estricharten zur Auswahl in Anfragen, dieselben wie im Webformular; eigene Bezeichnungen bleiben möglich. */
+export const inquiryScreeds = (standardFields.find((f) => f.key === "screedType")?.options ?? []).filter((o) => o !== "Beratung gewünscht");
+
 export type MissingKey = "callerName" | "phone" | "email" | "siteStreet" | "sitePostalCode" | "siteCity" | "areaSquareMeters" | "screedType" | "desiredStart";
 export function missingDetails(c: { callerName?: string | null; company?: string | null; callerPhone?: string | null; callerEmail?: string | null; siteStreet?: string | null; sitePostalCode?: string | null;
 	siteCity?: string | null; areaSquareMeters?: number | null; screedType?: string | null; desiredStart?: string | null }): MissingKey[] {

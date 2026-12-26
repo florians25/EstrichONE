@@ -274,8 +274,7 @@ internal static class PublicInquiryEndpoints
         var entries = await service.PublicEntriesAsync(call.Id, cancellationToken);
         var files = await service.PublicFileNamesAsync(call.Id, http.RequestServices.GetRequiredService<IStoredFiles>(), cancellationToken);
         var frame = await FrameAsync(http, await service.ColorAsync(call.FormId, cancellationToken), cancellationToken) with { Embedded = false };
-        var view = new InquiryStatusView(call.Number ?? string.Empty, call.CalledAt, call.InquiryStatus, call.Subject, call.SiteStreet, call.SitePostalCode, call.SiteCity,
-            call.AreaSquareMeters, call.ScreedType, call.DesiredStart,
+        var view = new InquiryStatusView(call.Number ?? string.Empty, call.CalledAt, call.InquiryStatus, InquiryPages.CustomerDetails(call), call.CustomerMessage,
             entries.Select(e => new InquiryMessageView(e.Kind == InquiryEntryKind.CustomerMessage, e.Text ?? string.Empty, e.At)).ToList(), files, error, draft, sent);
         return Send(http, new InquiryPage(frame, null, Inquiry: view),
             error is null ? StatusCodes.Status200OK : StatusCodes.Status422UnprocessableEntity);

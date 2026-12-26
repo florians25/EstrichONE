@@ -381,20 +381,30 @@ internal static class InquiryPages
         return Page($"Anfrage {call.Number}", b.ToString(), frame, nonce, null, true);
     }
 
+    /// <summary>Ausgefüllte Angaben der Anfrage für das Kundenportal, ohne interne Notizen des Büros.</summary>
+    internal static IReadOnlyList<InquiryAnswer> CustomerDetails(CallRecord call) =>
+        new (string Label, string? Value)[]
+        {
+            ("Anliegen", call.Subject),
+            ("Baustelle", string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)))),
+            ("Fläche", call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null), ("Estrich", call.ScreedType),
+            ("Wunschtermin", call.DesiredStart?.ToString("dddd, dd.MM.yyyy", German)),
+        }
+        .Concat(call.Answers.Select(a => (a.Label, (string?)a.Value)))
+        .Concat([("Name", call.CallerName), ("Firma", call.Company), ("Telefon", call.CallerPhone), ("E-Mail", call.CallerEmail)])
+        .Where(d => !string.IsNullOrWhiteSpace(d.Item2)).Select(d => new InquiryAnswer(d.Item1, d.Item2!)).ToList();
+
     private static void Details(StringBuilder b, InquiryStatusView call)
     {
-        var site = string.Join(", ", new[] { call.SiteStreet, $"{call.SitePostalCode} {call.SiteCity}".Trim() }.Where(s => !string.IsNullOrWhiteSpace(s)));
         b.Append("<section class=\"kachel\"><h2>").Append(Icon("haus")).Append("Ihre Anfrage</h2><dl>");
-        foreach (var (label, value) in new (string, string?)[]
+        foreach (var detail in call.Details)
         {
-            ("Anliegen", call.Subject), ("Baustelle", site), ("Fläche", call.AreaSquareMeters is { } area ? $"{area.ToString("0.##", German)} m²" : null),
-            ("Estrich", call.ScreedType), ("Wunschtermin", call.DesiredStart?.ToString("dd.MM.yyyy", German)),
-        })
+            b.Append("<div><dt>").Append(E(detail.Label)).Append("</dt><dd>").Append(E(detail.Value)).Append("</dd></div>");
+        }
+
+        if (call.Message is { } message)
         {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                b.Append("<div><dt>").Append(label).Append("</dt><dd>").Append(E(value)).Append("</dd></div>");
-            }
+            b.Append("<div><dt>Ihre Nachricht</dt><dd>").Append(Paragraphs(message)).Append("</dd></div>");
         }
 
         b.Append("</dl></section>");

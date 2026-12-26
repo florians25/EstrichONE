@@ -135,11 +135,12 @@ Kontakt, Zuständigkeit und Verlauf. Fehlen Angaben, nennt ein Hinweis sie; **Er
 
 ![Anfrage](bilder/anfrage.png "Anfrage mit Angaben, Zuständigkeit und Verlauf")
 
-- **Bearbeiten** ändert alle Angaben. Erkennt EstrichONE den Kunden an Telefonnummer oder E-Mail-Adresse, schlägt es ihn
+- **Bearbeiten** ändert alle Angaben, den Estrich wählen Sie aus einer Liste. Erkennt EstrichONE den Kunden an Telefonnummer oder E-Mail-Adresse, schlägt es ihn
   vor; **Zuordnen** übernimmt ihn.
 - **Zuständig** teilt die Anfrage einer Person zu oder gibt sie an die Zentrale zurück.
-- **Nachricht an Kunden** erscheint im Kundenportal und geht auf Wunsch zusätzlich als E-Mail hinaus. **Interne Notiz**
-  sieht nur das Büro.
+- **Nachricht an Kunden** erscheint im Kundenportal und geht auf Wunsch zusätzlich als E-Mail hinaus. Eine offene
+  Anfrage steht danach automatisch auf **In Bearbeitung**. **Interne Notiz** sieht nur das Büro.
+- Antwortet der Kunde, erhält Ihr Betrieb eine kurze E-Mail mit der Nachricht.
 - **In Bauakte umwandeln** fragt zuerst ab, was in der Anfrage fehlt, zum Beispiel Telefon, Fläche oder Wunschtermin. Unbekanntes lassen
   Sie leer. Darunter prüfen Sie Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
   Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in der Beschreibung der Bauakte.
@@ -165,7 +166,7 @@ Anfrage in EstrichONE an. Zum Ändern ist das Recht **Einstellungen ändern** n�
 4. Unter **Website und Datenschutz** tragen Sie die Adresse Ihrer Website ein. Nur dort lässt sich das Formular einbetten,
    „www“ gilt automatisch mit. Auf anderen Seiten steht ein Hinweis mit der Adresse, die noch fehlt.
 5. Nach dem Speichern erhalten Sie den Code für die Website und den direkten Link. Der Code passt die Höhe an und blendet feste
-   Leisten Ihrer Website am unteren Rand aus, solange der Kunde am Handy tippt. Stammt Ihr Code aus einer Version vor 1.0.100,
+   Leisten Ihrer Website am unteren Rand aus, solange der Kunde am Handy tippt. Stammt Ihr Code aus einer Version vor 1.1.0,
    kopieren Sie ihn einmal neu.
 
 ![Formular auf der Website](bilder/webformular-website.png "Eingebettetes Formular auf einer Beispiel-Website")
@@ -212,7 +213,9 @@ veröffentlichen.
 ![Kundenportal](bilder/kundenportal.png "Kundenportal mit Stand, Nachrichten und Eckdaten")
 
 - **Kundenportal**: Der Kunde sieht über einen persönlichen Link Anfragenummer, Stand, Eckdaten, die Namen seiner Dateien
-  und Ihre Nachrichten und kann selbst schreiben, auf Wunsch mit einem Wunschtermin aus dem Kalender. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort nicht. **Ausschalten** in der Anfrage macht den Link
+  und Ihre Nachrichten und kann selbst schreiben, auf Wunsch mit einem Wunschtermin aus dem Kalender. Dazu stehen dort
+alle Angaben aus dem Formular mit Kontaktdaten und Nachricht. Interne Notizen, Zuständigkeit und Bauakte erscheinen dort
+nicht. **Ausschalten** in der Anfrage macht den Link
   ungültig.
 - **Bestätigung per E-Mail**: Der Kunde erhält die Anfragenummer und den Link zum Kundenportal. Ab Werk sendet EstrichONE keine
   automatischen E-Mails an Kunden. Solange die Bestätigung nicht freigegeben ist, zeigt das Formular einen Hinweis mit

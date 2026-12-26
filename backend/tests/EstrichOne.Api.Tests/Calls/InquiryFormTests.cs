@@ -338,8 +338,9 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         var id = (await InquiriesAsync()).Single().Id;
 
         (await _admin.PostAsJsonAsync($"/api/v1/inquiries/{id}/notes", new { text = "Interne Kalkulation" }, Ct)).EnsureSuccessStatusCode();
-        (await _admin.PostAsJsonAsync($"/api/v1/calls/{id}/status", new { status = "inProgress" }, Ct)).EnsureSuccessStatusCode();
+        (await DetailAsync(id)).Inquiry.InquiryStatus.ShouldBe(InquiryStatus.Open); // eine interne Notiz ändert den Stand nicht
         (await _admin.PostAsJsonAsync($"/api/v1/inquiries/{id}/messages", new { text = "Passt Ihnen Dienstag?", byMail = true }, Ct)).EnsureSuccessStatusCode();
+        (await DetailAsync(id)).Inquiry.InquiryStatus.ShouldBe(InquiryStatus.InProgress);
         using (var answer = new MultipartFormDataContent { { new StringContent("Ja, <script>gern</script>"), "text" }, { new ByteArrayContent(Png), "files", "Foto.png" } })
         using (var sent = await _guest.PostAsync(status, answer, Ct))
         {
@@ -353,11 +354,24 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         page.ShouldContain("Passt Ihnen Dienstag?");
         page.ShouldContain("<span>Kundenportal</span>");
         page.ShouldContain("120,5 m");
-        page.ShouldNotContain("Stockwerk"); // Zusatzangaben und Notizen kann das Büro ergänzen, sie bleiben intern
+        foreach (var own in new[] { "Stockwerk", "Keller", "Petra &lt;b&gt;Lang&lt;/b&gt;", "0871 123456", "petra.lang@example.org", "Zwei R", "Ihre Nachricht" })
+        {
+            page.ShouldContain(own);
+        }
+
+        // Das Büro nutzt das Nachrichtenfeld auch als Ticket-Notiz: Im Kundenportal bleibt der Wortlaut des Kunden.
+        (await _admin.PutAsJsonAsync($"/api/v1/calls/{id}", new { id, kind = "inquiry", source = "website", callerName = "Petra Lang", callerEmail = "petra.lang@example.org", notes = "Rabatt nur intern" }, Ct))
+            .EnsureSuccessStatusCode();
+        var edited = await _guest.GetStringAsync(status, Ct);
+        edited.ShouldNotContain("Rabatt");
+        edited.ShouldContain("Zwei R");
         page.ShouldContain("Ja, &lt;script&gt;gern&lt;/script&gt;");
         page.ShouldNotContain("Interne Kalkulation");
         (await MailToAsync("petra.lang@example.org")).ShouldContain("Passt Ihnen Dienstag?");
-        (await MailToAsync("anfragen@firma.example", 1)).ShouldContain("Kundenportal");
+        (await MailToAsync("petra.lang@example.org")).ShouldContain("In Bearbeitung");
+        var info = await MailToAsync("anfragen@firma.example", 1);
+        info.ShouldContain("Kundenportal");
+        info.ShouldNotContain("Stockwerk"); // kurz: nur Kontakt, Baustelle und die neue Nachricht
         detail.Inquiry.AwaitingReply.ShouldBeTrue();
         detail.Files.Count.ShouldBe(1);
 

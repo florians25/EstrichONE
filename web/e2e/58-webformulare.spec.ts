@@ -96,7 +96,8 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await page.locator('[id$="inquiryText-inner"]').fill('Passt Ihnen ein Termin am Montag?');
   await page.getByRole('button', { name: 'Senden', exact: true }).click();
   await expect(toast(page)).toContainText('Nachricht gesendet');
-  await page.getByRole('button', { name: 'In Bearbeitung nehmen' }).click();
+  // Mit der Antwort ist die Anfrage in Bearbeitung.
+  await expect(page.getByRole('button', { name: 'In Bearbeitung nehmen' })).toBeHidden();
   await expect(page.locator('[id$="inquiryLog"]')).toContainText('Status: In Bearbeitung');
   await page.screenshot({ path: `${shots}/web-anfrage.png` });
   expect(await layoutIssues(page)).toEqual([]);
@@ -124,7 +125,8 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await expect(page).toHaveURL(/\/bauakten\/[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { name: new RegExp(`Neubau ${mark}`) }).first()).toBeVisible();
   await site.reload();
-  await expect(site.locator('body')).not.toContainText('Neubau'); // interner Titel bleibt intern
+  await expect(site.locator('body')).toContainText('Neubau, Heizestrich im ganzen Haus.'); // eigene Angaben des Kunden
+  await expect(site.locator('body')).not.toContainText(`Neubau ${mark}`); // interner Titel bleibt intern
   await guest.close();
 
   await page.goto('/anfragen/formulare');

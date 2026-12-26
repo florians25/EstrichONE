@@ -92,6 +92,9 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
     /// <summary>Zusatzangaben aus eigenen Feldern des Webformulars.</summary>
     public List<InquiryAnswer> Answers { get; private set; } = [];
 
+    /// <summary>Nachricht aus dem Webformular im Wortlaut für das Kundenportal. <see cref="Notes"/> bearbeitet das Büro und bleibt intern.</summary>
+    public string? CustomerMessage { get; private set; }
+
     /// <summary>Prüfsumme des Links zum Kundenportal; leer = kein Kundenportal.</summary>
     public string? StatusTokenHash { get; private set; }
 
@@ -186,6 +189,7 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
         CallerName = name;
         CallerPhone = CallerEmail = Company = null;
         Answers = [];
+        CustomerMessage = null;
         CloseStatusPage();
     }
 
@@ -193,6 +197,7 @@ public sealed class CallRecord : IVersionedEntity, ISoftDeletable
 
     public void FromForm(Guid formId, IEnumerable<InquiryAnswer> answers)
     {
+        CustomerMessage = Notes;
         FormId = formId;
         Answers = answers.ToList();
     }
@@ -238,6 +243,7 @@ internal sealed class CallRecordConfiguration : IEntityTypeConfiguration<CallRec
         builder.Property(c => c.Company).HasMaxLength(200);
         builder.Property(c => c.Subject).HasMaxLength(300);
         builder.Property(c => c.Notes).HasMaxLength(10_000);
+        builder.Property(c => c.CustomerMessage).HasMaxLength(10_000);
         builder.Property(c => c.NextStep).HasMaxLength(300);
         builder.Property(c => c.ScreedType).HasMaxLength(100);
         builder.Property(c => c.SiteStreet).HasMaxLength(200);

@@ -260,7 +260,8 @@ internal sealed partial class InquiryService(
         string baseUrl, CancellationToken cancellationToken, InquiryForm? form = null)
     {
         // Ohne Person und ohne Adresse (Formular gelöscht, Anfrage von Hand erfasst) bleibt die Adresse des Betriebs, damit nichts liegen bleibt.
-        if (call.HandledByUserId is null && addresses.Count == 0)
+        // Rückmeldungen des Kunden gehen immer auch als kurze E-Mail an den Betrieb.
+        if ((call.HandledByUserId is null || message is not null) && addresses.Count == 0)
         {
             addresses = (await companies.GetProfileAsync(cancellationToken))?.Email is { } central && InquiryText.IsEmail(central) ? [central] : [];
         }
@@ -285,6 +286,12 @@ internal sealed partial class InquiryService(
         details.AddRange((form?.Fields ?? []).Where(f => !InquiryFieldKeys.Standard.ContainsKey(f.Key) && call.Answers.All(a => a.Label != f.Label))
             .Select(f => (f.Label, (string?)(f.Kind == InquiryFieldKind.Checkbox ? "Nein" : Missing))));
         details.Add(("Dateien", files.Count > 0 ? string.Join(", ", files.Select(f => f.FileName)) : message is null ? Asked(InquiryFieldKeys.Files, null) : null));
+        if (message is not null)
+        {
+            // Kurz halten: Alle Angaben standen schon in der E-Mail zum Eingang.
+            details.RemoveAll(d => d.Label is not ("Anfrage" or "Name" or "Telefon" or "E-Mail" or "Baustelle" or "Dateien"));
+        }
+
         var lines = details.Select(d => Line(d.Label, d.Value)).ToList();
         var note = message ?? call.Notes;
         if (note is not null)
@@ -429,14 +436,31 @@ internal sealed partial class InquiryService(
     {
         var token = TokenOf(call);
         CustomerMailResult? result = null;
+        // Wer antwortet, bearbeitet die Anfrage: Der Stand folgt ohne eigene E-Mail und steht schon in der Nachricht richtig.
+        var started = call.InquiryStatus == InquiryStatus.Open;
+        if (started)
+        {
+            call.SetStatus(InquiryStatus.InProgress);
+        }
+
         if (byMail)
         {
             result = await SendAsync(call, $"Neue Nachricht zu Ihrer Anfrage {call.Number}", $"Guten Tag,\n\nes gibt eine neue Nachricht zu Ihrer Anfrage {call.Number}:", token, baseUrl, null, userId,
                 cancellationToken, text.Trim());
             if (!result.IsQueued)
             {
+                if (started)
+                {
+                    call.SetStatus(InquiryStatus.Open);
+                }
+
                 return result;
             }
+        }
+
+        if (started)
+        {
+            Record(call.Id, InquiryEntryKind.StatusChanged, null, userId, InquiryStatus.InProgress);
         }
 
         db.Add(InquiryEntry.Create(call.Id, InquiryEntryKind.MessageToCustomer, text, userId, clock.GetUtcNow()));
