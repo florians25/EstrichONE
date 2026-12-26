@@ -105,6 +105,8 @@ for _ in $(seq 1 20); do [[ "$(field "$KEY" updaterAvailable)" == True ]] && bre
 [[ "$(wait_done "$KEY")" == succeeded ]] || { item "$KEY"; exit 1; }
 item "$KEY"
 [[ "$(image_of "$NAME")" == "$REGISTRY/estrichone-backup-target:$VERSION" ]]
+# Der Updater erneuert sich erst nach der Erfolgsmeldung und fehlt dabei kurz.
+for _ in $(seq 1 30); do [[ "$(image_of "$NAME-updater" 2>/dev/null || true)" == "$REGISTRY/estrichone-installer:$VERSION" ]] && break; sleep 1; done
 [[ "$(image_of "$NAME-updater")" == "$REGISTRY/estrichone-installer:$VERSION" ]]
 healthy
 [[ "$(field "$KEY" installedVersion)" == "$VERSION" && "$(field "$KEY" updateAvailable)" == False ]]
