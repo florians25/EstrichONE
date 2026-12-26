@@ -61,7 +61,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
         var b = new StringBuilder();
         var title = this switch
         {
-            { Login: { } v } => Small(b, "Im Kundenportal anmelden", () => LoginForm(b, v)),
+            { Login: { } v } => Small(b, "Anmelden", () => LoginForm(b, v)),
             { Forgot: { } v } => Small(b, "Passwort vergessen", () => ForgotForm(b, v)),
             { Password: { } v } => Small(b, v.First ? "Zugang einrichten" : "Neues Passwort", () => PasswordForm(b, v)),
             { Overview: { } v } => OverviewPage(b, v),
@@ -70,18 +70,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             _ => NoticePage(b),
         };
         var signedIn = Overview is not null || Site is not null || Account is not null;
-        var door = Login is not null || Forgot is not null || Password is not null;
-        var body = door ? Door(b.ToString()) : b.ToString();
-        return InquiryPages.Page(title, body, Frame, nonce, null, signedIn || door, signedIn ? Nav() : null, personalLink: false);
-    }
-
-    /// <summary>Anmeldung mit kurzer Vorstellung des Portals daneben; auf dem Handy steht das Formular zuerst.</summary>
-    private string Door(string form)
-    {
-        static string Point(string icon, string title, string text) => $"<li>{InquiryPages.Icon(icon)}<div><strong>{title}</strong><br>{text}</div></li>";
-        return $"<div class=\"tor\"><div class=\"torform\">{(Frame.HasLogo ? InquiryPages.Logo(Frame) : string.Empty)}{form}</div><div class=\"torbild\"><h2>Ihre Baustelle auf einen Blick</h2><ul>"
-            + Point("termin", "Termine", "Wann wir kommen und was als Nächstes ansteht") + Point("datei", "Unterlagen und Fotos", "Jederzeit ansehen und herunterladen")
-            + Point("chat", "Nachrichten", "Fragen direkt an uns senden, auch mit Fotos") + "</ul></div></div>";
+        return InquiryPages.Page(title, b.ToString(), Frame, nonce, null, true, signedIn ? Nav() : null, personalLink: false, alone: !signedIn);
     }
 
     private string Nav()
@@ -124,7 +113,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
 
     private void LoginForm(StringBuilder b, CustomerLoginView v)
     {
-        b.Append("<p>Hier sehen Sie den Stand Ihrer Baustellen, Termine und Unterlagen und können uns schreiben. Für einen persönlichen Link aus unserer E-Mail brauchen Sie keine Anmeldung.</p>");
+        b.Append("<p>Stand Ihrer Baustellen, Termine, Unterlagen und Nachrichten.</p>");
         InquiryPages.MaintenanceHint(b, Frame);
         if (v.Info is { } info)
         {
@@ -184,7 +173,7 @@ internal sealed record CustomerPage(PortalFrame Frame, CustomerLoginView? Login 
             b.Append("<p><a href=\"/kunde\">Zum Kundenportal</a></p>");
         }
 
-        InquiryPages.ContactLine(b, Frame, "Sie erreichen uns");
+        InquiryPages.ContactList(b, Frame);
         return title;
     }
 

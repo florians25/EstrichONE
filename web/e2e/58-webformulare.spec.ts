@@ -145,7 +145,11 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   expect(sent.ok()).toBe(true);
   await spam.close();
   await page.goto('/anfragen');
-  await expect(page.locator('[data-eo-count]')).toBeVisible();
+  // Zahl am Menüeintrag bleibt auch mit Fokus ein kleiner Kreis (nicht im Fokusrahmen von UI5).
+  const menu = page.locator('[id$="--navigationList"] a', { hasText: 'Anfragen' }).first();
+  await menu.focus();
+  expect((await menu.locator('.eoNavCount').boundingBox())!.width).toBeLessThan(40);
+  await expect(page.locator('.eoNavCount')).toBeVisible();
   await page.getByText('Max Werbung').first().click();
   await page.getByRole('button', { name: 'Weitere' }).click();
   await page.getByRole('menuitem', { name: 'Als Spam melden' }).click();

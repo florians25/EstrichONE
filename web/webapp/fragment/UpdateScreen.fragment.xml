@@ -2,6 +2,7 @@
      Ohne laufende App zeigt die eigenständige Störungsseite stoerung.html den Stand. -->
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
 	<VBox renderType="Bare" class="eoMaintTile">
+		<Text text="EstrichONE" class="eoMaintName"/>
 		<ObjectStatus id="updatePhase" text="{notices>/upd/phaseText}" inverted="true" state="{= ${notices>/upd/failed} ? 'Error' : 'Information' }"/>
 		<Title id="updateMessage" text="{notices>/upd/title}" level="H1" wrapping="true"/>
 		<Text text="{notices>/upd/text}"/>

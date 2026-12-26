@@ -121,24 +121,26 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
     internal static string Build(CompanyInfo? company, PortalClosure? closure = null)
     {
         static string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
-        var contact = new StringBuilder();
-        if (company?.Email is { Length: > 0 } email)
+        var rows = new StringBuilder();
+        void Row(string label, string value) => rows.Append("<div><dt>").Append(label).Append("</dt><dd>").Append(value).Append("</dd></div>");
+        if (closure?.EndsAt is { } end)
         {
-            contact.Append("<a class=\"knopf\" href=\"mailto:").Append(E(Uri.EscapeDataString(email).Replace("%40", "@", StringComparison.Ordinal)))
-                .Append("?subject=Anfrage\">E-Mail schreiben</a><p>E-Mail: <a href=\"mailto:").Append(E(Uri.EscapeDataString(email).Replace("%40", "@", StringComparison.Ordinal)))
-                .Append("?subject=Anfrage\">").Append(E(email)).Append("</a></p>");
+            Row("Verfügbar", $"voraussichtlich ab {TimeZoneInfo.ConvertTime(end, Berlin).ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)} Uhr");
         }
 
         if (company?.Phone is { Length: > 0 } phone)
         {
-            contact.Append("<p>Telefon: <a href=\"tel:").Append(E(string.Concat(phone.Where(c => char.IsAsciiDigit(c) || c == '+')))).Append("\">").Append(E(phone)).Append("</a></p>");
+            Row("Telefon", $"<a href=\"tel:{E(string.Concat(phone.Where(c => char.IsAsciiDigit(c) || c == '+')))}\">{E(phone)}</a>");
+        }
+
+        if (company?.Email is { Length: > 0 } email)
+        {
+            Row("E-Mail", $"<a href=\"mailto:{E(Uri.EscapeDataString(email).Replace("%40", "@", StringComparison.Ordinal))}?subject=Anfrage\">{E(email)}</a>");
         }
 
         var way = company?.Email is { Length: > 0 } ? "Bitte senden Sie uns Ihre Anfrage in dieser Zeit direkt per E-Mail."
             : "Bitte nehmen Sie in dieser Zeit direkt Kontakt mit uns auf.";
         var title = closure?.Title ?? "Wartungsarbeiten";
-        var until = closure?.EndsAt is { } end
-            ? $"<p><strong>Voraussichtlich wieder verfügbar ab {TimeZoneInfo.ConvertTime(end, Berlin).ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)} Uhr.</strong></p>" : string.Empty;
         var text = closure?.Message is { } message ? $"<p>{E(message).ReplaceLineEndings("<br>")}</p><p>{way}</p>" : $"<p>Diese Seite ist gerade nicht verfügbar. {way}</p>";
         return $$"""
             <!doctype html>
@@ -151,23 +153,24 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
             <title>{{title}}</title>
             <style>
             *{box-sizing:border-box}
-            body{margin:0;background:#e9f0f9;color:#12233d;font:16px/1.5 "IBM Plex Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
-            .leiste{min-height:48px;padding:14px max(16px,calc((100% - 640px) / 2));background:#0c1f3d;color:#fff;font-size:14px;line-height:20px;font-weight:600}
-            main{max-width:640px;margin:48px auto;padding:32px;background:#fff;border-top:3px solid #0f62fe}
-            h1{margin:0 0 12px;font-size:32px;line-height:1.25;font-weight:400}
-            p{margin:0 0 12px}a{color:#0f62fe;overflow-wrap:anywhere}.klein{margin:24px 0 0;padding-top:16px;border-top:1px solid #d9e2ee;color:#4a5b73;font-size:14px}
-            .knopf{display:inline-block;margin:12px 0 24px;padding:12px 64px 12px 16px;background:#0f62fe;color:#fff;text-decoration:none}
-            @media(max-width:671px){main{margin:8px 0 0;padding:24px 16px}h1{font-size:26px}.knopf{display:block} }
+            body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:#f2f4f7;color:#12233d;font:16px/1.5 "IBM Plex Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+            main{width:100%;max-width:520px;padding:32px 40px 40px;background:#fff;border:1px solid #dce2ea;overflow-wrap:anywhere}
+            .betrieb{margin:0 -40px 32px;padding:0 40px 24px;border-bottom:1px solid #dce2ea;font-weight:600;line-height:1.4}
+            h1{margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:600}
+            p{margin:0 0 12px}a{color:#0f62fe}
+            dl{margin:24px 0 0;border-bottom:1px solid #dce2ea}dl div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:baseline;padding:10px 0;border-top:1px solid #dce2ea}
+            dt{color:#4a5b73;font-size:14px}dd{margin:0}
+            .klein{margin:24px 0 0;color:#4a5b73;font-size:14px}
+            @media(max-width:560px){body{padding:0;place-items:stretch;background:#fff}main{border:0;padding:24px 16px}.betrieb{margin:0 -16px 24px;padding:0 16px 20px}h1{font-size:22px}dl div{grid-template-columns:104px minmax(0,1fr)} }
             </style>
             </head>
             <body><!--email_off-->
-            {{(company?.Name is { Length: > 0 } name ? $"<div class=\"leiste\">{E(name)}</div>" : string.Empty)}}
             <main>
+            {{(company?.Name is { Length: > 0 } name ? $"<div class=\"betrieb\">{E(name)}</div>" : string.Empty)}}
             <h1>{{title}}</h1>
             {{text}}
-            {{until}}
-            {{contact}}
-            <p class="klein">Haben Sie eben etwas abgeschickt? Dann ist es noch nicht bei uns angekommen. Diese Seite lädt automatisch neu, sobald alles wieder verfügbar ist.</p>
+            {{(rows.Length > 0 ? $"<dl>{rows}</dl>" : string.Empty)}}
+            <p class="klein">Zuletzt gesendete Eingaben sind möglicherweise nicht angekommen. Die Seite wird automatisch neu geladen.</p>
             </main><!--/email_off-->
             </body>
             </html>

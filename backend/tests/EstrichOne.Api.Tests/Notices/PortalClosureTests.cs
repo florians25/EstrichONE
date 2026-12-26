@@ -63,7 +63,7 @@ public sealed class PortalClosureTests(PostgresFixture postgres) : IAsyncLifetim
         html = html.Replace("&#252;", "ü", StringComparison.Ordinal);
         html.ShouldContain("Vorübergehend geschlossen");
         html.ShouldContain("Betriebsurlaub &lt;b&gt;");
-        html.ShouldContain("wieder verfügbar ab");
+        html.ShouldContain("voraussichtlich ab");
 
         using var link = await _guest.GetAsync(new Uri("/api/v1/public/acceptances/unbekannt", UriKind.Relative), Ct);
         link.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);

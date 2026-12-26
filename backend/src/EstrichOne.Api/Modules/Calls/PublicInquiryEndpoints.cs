@@ -253,8 +253,7 @@ internal static class PublicInquiryEndpoints
     private static async Task<IResult> StartAsync(HttpContext http, CancellationToken cancellationToken) =>
         (await http.RequestServices.GetRequiredService<ISystemSettings>().GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.CustomerPortal) ? Results.LocalRedirect("~/kunde") :
         Send(http, new InquiryPage(await FrameAsync(http, null, cancellationToken), null, Notice: new InquiryNoticeView("Kundenportal",
-            "Hier sehen Sie den Stand Ihrer Anfrage und geben Dokumente frei.\n\nBitte öffnen Sie dazu den persönlichen Link aus unserer E-Mail. Sie finden die E-Mail nicht mehr? "
-            + "Melden Sie sich bei uns, wir senden Ihnen den Link gern erneut.")));
+            "Bitte öffnen Sie das Kundenportal über den persönlichen Link aus unserer E-Mail. Auf Wunsch senden wir Ihnen den Link erneut zu.")));
 
     private static async Task<IResult> InvalidLinkAsync(HttpContext http, CancellationToken cancellationToken)
     {

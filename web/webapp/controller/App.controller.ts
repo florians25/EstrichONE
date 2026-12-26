@@ -628,8 +628,14 @@ export default class AppController extends BaseController {
 		if (!item || !dom) return;
 		const target = (dom.querySelector("a") ?? dom) as HTMLElement;
 		const n = this.openInquiries;
-		if (n) target.dataset.eoCount = n > 99 ? "99+" : String(n);
-		else delete target.dataset.eoCount;
+		// Eigenes Element statt ::after: Dort zeichnet UI5 den Fokusrahmen.
+		target.querySelector(".eoNavCount")?.remove();
+		if (n) {
+			const count = document.createElement("span");
+			count.className = "eoNavCount";
+			count.textContent = n > 99 ? "99+" : String(n);
+			target.append(count);
+		}
 		target.setAttribute("aria-label", n ? `${item.getText()}, ${n} offen` : item.getText());
 	}
 

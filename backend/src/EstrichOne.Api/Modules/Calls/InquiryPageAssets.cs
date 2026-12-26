@@ -19,6 +19,15 @@ internal static class InquiryPageAssets
         main{max-width:720px;margin:0 auto}
         .frei main{background:#fff;padding:32px;margin:32px auto}
         .eingebettet main{padding:4px;max-width:none}
+        .allein{background:#f2f4f7;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+        .allein main{width:100%;max-width:520px;margin:0;padding:32px 40px 40px;background:#fff;border:1px solid #dce2ea}
+        .allein h1{font-size:24px;font-weight:600}
+        .betrieb{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 -40px 32px;padding:0 40px 24px;border-bottom:1px solid #dce2ea;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+        .betrieb strong{font-weight:600;font-size:16px}
+        .betrieb span{color:#4a5b73;text-align:right}
+        .betrieb .logo{margin:0;max-width:200px;max-height:48px}
+        .angaben{margin-top:24px;border-bottom:1px solid #dce2ea}
+        .angaben div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:baseline}
         .logo{display:block;max-height:56px;max-width:240px;margin:0 0 24px}
         h1{font-size:28px;font-weight:400;line-height:1.3;margin:0 0 12px}
         h2{font-size:20px;font-weight:400;line-height:1.4;margin:0 0 16px}
@@ -174,14 +183,6 @@ internal static class InquiryPageAssets
         .kontaktkarte p{margin-bottom:8px}
         .weg-zeile{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid #d9e2ee;overflow-wrap:anywhere}
         .weg-zeile .zeichen{width:20px;height:20px;color:#4a5b73}
-        .tor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 48px);background:#fff}
-        .torform{padding:64px 64px 48px max(16px,calc((100vw - 1184px) / 2))}
-        .torbild{padding:64px 48px;color:#fff;background:#0c1f3d linear-gradient(150deg,#0c1f3d 0%,#123668 60%,#1b55a4 100%)}
-        .torbild h2{font-size:32px;font-weight:300;line-height:1.25;margin-bottom:32px}
-        .torbild ul{list-style:none;margin:0;padding:0;max-width:440px}
-        .torbild li{display:flex;gap:16px;padding:16px 0;border-top:1px solid #3a5a8a;color:#dbe8fa}
-        .torbild li strong{color:#fff}
-        .torbild li .zeichen{color:#a6c8ff;width:28px;height:28px}
         .lichtbild{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a1629;color:#fff}
         .lichtbild img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:calc(100% - 128px);object-fit:contain}
         .lichtbild p{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center;font-size:14px}
@@ -230,13 +231,12 @@ internal static class InquiryPageAssets
         .bilder a:focus-visible{outline:2px solid #0f62fe;outline-offset:2px}
         .kachel form.schlicht{border:0;margin:0;padding:0}
         .kachel form{margin-top:24px;padding-top:4px;border-top:1px solid #d9e2ee}
-        @media(max-width:900px){.tor{grid-template-columns:minmax(0,1fr);min-height:0}.torform{padding:32px 16px}.torbild{padding:32px 16px}.torbild h2{font-size:24px;margin-bottom:16px}
-            .fakten{grid-auto-flow:row;grid-template-columns:1fr 1fr}.fakten>:only-child{grid-column:1/-1}}
+        @media(max-width:900px){.fakten{grid-auto-flow:row;grid-template-columns:1fr 1fr}.fakten>:only-child{grid-column:1/-1}}
         @media(prefers-reduced-motion:reduce){.laedt:before{animation:none}}
         @media(max-width:1023px){.raster{grid-template-columns:minmax(0,1fr);gap:0}.seite{position:static}
             .raster:has(.gespraech){display:flex;flex-direction:column;align-items:stretch}.gespraech{display:contents}#nachrichten{order:-1}}
         @media(max-width:640px){.paar{grid-template-columns:minmax(0,1fr);gap:0}}
-        @media(max-width:560px){.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px 56px}.fakten{grid-template-columns:1fr 1fr;margin:-40px 16px 0}.fakten>*{padding:14px 12px;gap:10px}.fakten>:first-child{grid-column:1/-1}.fakten>:nth-child(4){grid-column:1/-1}.fakten .zeichen{width:24px;height:24px}.kopf+.raster{margin-top:-40px;padding-left:16px;padding-right:16px}.bilder{grid-template-columns:1fr 1fr}.inhalt{padding:16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel{padding:20px 16px}.kachel{margin-bottom:8px}.baustellen{gap:8px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{padding:32px 4px 0 0;font-size:12px;line-height:1.3;overflow-wrap:anywhere;hyphens:auto}}
+        @media(max-width:560px){.allein{padding:0;place-items:stretch;background:#fff}.allein main{border:0;padding:24px 16px}.betrieb{margin:0 -16px 24px;padding:0 16px 20px}.angaben div{grid-template-columns:88px minmax(0,1fr)}.allein h1{font-size:22px}.frei main{margin:0;padding:24px 16px}.halb{grid-column:1/-1}.kacheln:not(.eng){grid-template-columns:1fr}.ziehen{display:none}.fuss button{width:100%}.fuss{gap:8px}h1{font-size:24px}.kopf{padding:24px 16px 56px}.fakten{grid-template-columns:1fr 1fr;margin:-40px 16px 0}.fakten>*{padding:14px 12px;gap:10px}.fakten>:first-child{grid-column:1/-1}.fakten>:nth-child(4){grid-column:1/-1}.fakten .zeichen{width:24px;height:24px}.kopf+.raster{margin-top:-40px;padding-left:16px;padding-right:16px}.bilder{grid-template-columns:1fr 1fr}.inhalt{padding:16px}.kopfzeile{flex-direction:column-reverse;gap:16px}.kopf h1{font-size:26px}.raster{padding:8px 0 0}.kachel{padding:20px 16px}.kachel{margin-bottom:8px}.baustellen{gap:8px;margin-bottom:8px}.nachricht{margin-right:24px}.eigene{margin-right:0;margin-left:24px}.schritte li{padding:32px 4px 0 0;font-size:12px;line-height:1.3;overflow-wrap:anywhere;hyphens:auto}}
         """;
 
     /// <summary>

@@ -112,9 +112,9 @@
 		</tnt:ToolPage>
 	</App>
 	<!-- Wartung, Update und Störung: gleiche Gestaltung wie stoerung.html und die Seiten für Kunden (css/carbon.css, eoMaintenance). -->
-	<VBox id="maintenanceOverlay" visible="{= ${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoMaintWarn" renderType="Bare">
-		<HBox renderType="Bare" class="eoMaintBar"><Text text="EstrichONE"/><Text text="Status"/></HBox>
+	<VBox id="maintenanceOverlay" visible="{= ${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance" renderType="Bare">
 		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="EstrichONE" class="eoMaintName"/>
 			<Title text="Wartungsarbeiten" level="H1" wrapping="true"/>
 			<Text text="{notices>/pageText}"/>
 			<Text text="{notices>/pageEnd}" visible="{= !!${notices>/pageEnd} }" class="eoMaintFact"/>
@@ -127,12 +127,11 @@
 	</VBox>
 	<!-- Update-Ablauf: Wartungsbildschirm mit Phase, Zielversion, Countdown und Fortschritt (fragment/UpdateScreen) -->
 	<VBox id="updateOverlay" visible="{notices>/upd/page}" class="eoMaintenance" renderType="Bare">
-		<HBox renderType="Bare" class="eoMaintBar"><Text text="EstrichONE"/><Text text="Status"/></HBox>
 		<core:Fragment fragmentName="estrichone.fragment.UpdateScreen" type="XML"/>
 	</VBox>
 	<VBox id="outageOverlay" visible="{= ${notices>/outage} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoOutage" renderType="Bare">
-		<HBox renderType="Bare" class="eoMaintBar"><Text text="EstrichONE"/><Text text="Status"/></HBox>
 		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="EstrichONE" class="eoMaintName"/>
 			<Title text="{notices>/outageTitle}" level="H1" wrapping="true"/>
 			<Text text="{notices>/outageText}"/>
 			<Text text="{notices>/outageSince}" class="eoMaintFact"/>
@@ -144,8 +143,8 @@
 	</VBox>
 	<!-- Kundenportal gesperrt (System, Hinweise und Wartung): Freigabelinks und Subunternehmerportal -->
 	<VBox id="closedOverlay" visible="{= !!${notices>/closed/page} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance" renderType="Bare">
-		<HBox renderType="Bare" class="eoMaintBar"><Text text="{= ${notices>/closed/contact/name} || 'EstrichONE' }"/></HBox>
 		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="{= ${notices>/closed/contact/name} || 'EstrichONE' }" class="eoMaintName"/>
 			<Title text="{notices>/closed/title}" level="H1" wrapping="true"/>
 			<Text text="{notices>/closed/text}" renderWhitespace="true"/>
 			<Text text="{notices>/closed/until}" visible="{= !!${notices>/closed/until} }" class="eoMaintFact"/>

@@ -283,6 +283,28 @@ internal static class InquiryPages
         b.Append(".</p>");
     }
 
+    /// <summary>Telefon und E-Mail des Betriebs als Liste (Hinweisseiten).</summary>
+    internal static void ContactList(StringBuilder b, PortalFrame frame)
+    {
+        if (frame.Contact is not { } c || (c.Phone ?? c.Email) is null)
+        {
+            return;
+        }
+
+        b.Append("<dl class=\"angaben\">");
+        if (c.Phone is { } phone)
+        {
+            b.Append("<div><dt>Telefon</dt><dd>").Append(PhoneLink(phone)).Append("</dd></div>");
+        }
+
+        if (c.Email is { } email)
+        {
+            b.Append("<div><dt>E-Mail</dt><dd><a href=\"mailto:").Append(E(email)).Append("\">").Append(E(email)).Append("</a></dd></div>");
+        }
+
+        b.Append("</dl>");
+    }
+
     private static void Error(StringBuilder b, string id, string? error)
     {
         if (error is not null)
@@ -319,8 +341,8 @@ internal static class InquiryPages
     public static string Notice(string title, string text, PortalFrame frame, string nonce)
     {
         var b = new StringBuilder($"<h1>{E(title)}</h1>{Paragraphs(text)}");
-        ContactLine(b, frame, "Sie erreichen uns");
-        return Page(title, b.ToString(), frame, nonce, null);
+        ContactList(b, frame);
+        return Page(title, b.ToString(), frame, nonce, null, alone: true);
     }
 
     // Kundenportal
@@ -519,20 +541,24 @@ internal static class InquiryPages
     // Rahmen
 
     /// <param name="nav">Navigation des angemeldeten Kunden (HTML); null ohne Anmeldung.</param>
-    internal static string Page(string title, string body, PortalFrame frame, string nonce, string? key, bool portal = false, string? nav = null, bool personalLink = true)
+    /// <param name="alone">Einzelne Karte ohne Kopfband (Anmeldung, Hinweise): Betrieb und Bereich stehen in der Karte.</param>
+    internal static string Page(string title, string body, PortalFrame frame, string nonce, string? key, bool portal = false, string? nav = null, bool personalLink = true,
+        bool alone = false)
     {
         var ink = Luminance(frame.Color) > 0.45 ? "#1a1a1a" : "#ffffff";
-        var head = frame.Embedded ? string.Empty
+        alone = alone && !frame.Embedded;
+        var head = frame.Embedded || alone ? string.Empty
             : $"<header class=\"leiste\"><strong>{E(frame.Company)}</strong>{(portal ? "<span>Kundenportal</span>" : string.Empty)}{nav}</header>";
-        var logo = !portal && !frame.Embedded && frame.HasLogo ? Logo(frame) : string.Empty;
-        var foot = frame.Embedded ? string.Empty : "<footer class=\"ende klein\">" + (portal && personalLink ? "Dieser Link ist persönlich. Bitte geben Sie ihn nicht weiter. " : string.Empty) + "Bereitgestellt mit EstrichONE.</footer>";
+        var logo = alone ? $"<div class=\"betrieb\">{(frame.HasLogo ? Logo(frame) : $"<strong>{E(frame.Company)}</strong>")}{(portal ? "<span>Kundenportal</span>" : frame.HasLogo ? $"<span>{E(frame.Company)}</span>" : string.Empty)}</div>"
+            : !portal && !frame.Embedded && frame.HasLogo ? Logo(frame) : string.Empty;
+        var foot = frame.Embedded || alone ? string.Empty : "<footer class=\"ende klein\">" + (portal && personalLink ? "Dieser Link ist persönlich. Bitte geben Sie ihn nicht weiter. " : string.Empty) + "Bereitgestellt mit EstrichONE.</footer>";
         // email_off: Cloudflare ersetzt Adressen sonst durch „[email protected]“ und bräuchte ein eigenes Skript, das die Seite nicht zulässt.
         var script = InquiryPageAssets.Script.Replace("__FORMULAR__", key is null ? "null" : $"'{key}'", StringComparison.Ordinal);
         return $"""
             <!doctype html>
             <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
             <title>{E(title)}</title><style nonce="{nonce}">:root{"{"}--haupt:{frame.Color};--schrift:{ink}{"}"}{InquiryPageAssets.Css}</style></head>
-            <body class="{(frame.Embedded ? "eingebettet" : "frei")}"><!--email_off-->{head}<main{(portal ? " class=\"portal\"" : string.Empty)}>{logo}{body}</main>{foot}<!--/email_off--><script nonce="{nonce}">{script}</script></body></html>
+            <body class="{(frame.Embedded ? "eingebettet" : alone ? "allein" : "frei")}"><!--email_off-->{head}<main{(portal && !alone ? " class=\"portal\"" : string.Empty)}>{logo}{body}</main>{foot}<!--/email_off--><script nonce="{nonce}">{script}</script></body></html>
             """;
     }
 
