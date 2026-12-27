@@ -665,13 +665,13 @@ test('Lexware Office: Kundenabgleich mit Listen und Übernahme nach Dublettenpr�
   await expect(confirm).toContainText('Die Prüfung hat keinen ähnlichen Kunden gefunden.');
   await confirm.getByRole('button', { name: 'Kunde anlegen' }).click();
   await expect(toast(page)).toContainText('Hans Gruber als Kunde');
-  await expect(figures.locator('.eoKpiItem').filter({ hasText: 'Verknüpft' }).locator('.eoKpiFigure .sapMObjStatusText')).toHaveText('4');
+  await expect(figures.locator('.eoKpiItem').filter({ hasText: 'Verknüpft' }).locator('.eoKpiFigure .sapMObjStatusText')).toHaveText('5');
 
-  await page.getByRole('option', { name: /Verknüpft \(4\)/ }).click();
+  await page.getByRole('option', { name: /Verknüpft \(5\)/ }).click();
   await expect(page.locator('[id$="lexwareLinked"]').getByRole('row').filter({ hasText: 'Hans Gruber' })).toBeVisible();
 
   // Modul wieder aus: Abschnitte verschwinden, Verknüpfungen bleiben gespeichert.
   expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { lexware: false } })).status).toBe(200);
   const kept = await apiCall<{ linkedCustomers: number; linkedInvoices: number }>(page, 'GET', '/api/v1/settings/integrations/lexware');
-  expect(kept.json).toMatchObject({ linkedCustomers: 4, linkedInvoices: 2 });
+  expect(kept.json).toMatchObject({ linkedCustomers: 5, linkedInvoices: 4 });
 });
