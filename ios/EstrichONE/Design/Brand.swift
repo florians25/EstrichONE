@@ -52,8 +52,11 @@ private struct DarkNavigationBar: UIViewControllerRepresentable {
 
 extension View {
     /// Titel einer Übersichts- oder Detailseite mit dunkelblauer Kopfzeile. Eingabemasken (Blätter) behalten `navigationTitle`.
+    /// Immer kompakt in der Leiste: Der große Systemtitel bliebe auf Dunkelblau dunkel und kostet Platz.
     func pageTitle(_ title: String, joinsHeader: Bool = false) -> some View {
-        navigationTitle(title).modifier(BrandBar(joinsHeader: joinsHeader))
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .modifier(BrandBar(joinsHeader: joinsHeader))
     }
 
     /// Gelbe Fläche eines schwebenden Knopfs: ab iOS 26 Liquid Glass, davor eine deckende Fläche mit Schatten.

@@ -3,8 +3,8 @@
  *  1. Kunde (Pflicht): Suche mit Vorschlägen vorhandener Kunden, Übernahme aus Lexware Office (mit Verbindung und Recht)
  *     oder Neuanlage (kurz im Schritt oder ausführlich im Kundendialog). Schon beim Tippen prüft der Server auf Dubletten
  *     (Name, Telefon, E-Mail, Anschrift); Treffer werden angezeigt: vorhandenen Kunden wählen oder bewusst neu anlegen.
- *  2. Baustelle: Bezeichnung, Anlegen als, Vorlage, Zuständige(r), Baustellenadresse „wie Kundenanschrift“ oder
- *     abweichend (mit Hinweis auf Bauakten an derselben Adresse).
+ *  2. Baustelle: zuerst die Adresse „wie Kundenanschrift“ oder abweichend (mit Hinweis auf Bauakten an derselben Adresse),
+ *     dann Bezeichnung mit Vorschlag aus der Adresse, Anlegen als, Vorlage, Zuständige(r).
  *  3. Objekt und Estrich: Felder des Formular-Schemas der Stammdaten in ihren Gruppen.
  *  4. Baustellenbedingungen: Zugang, Mischplatz mit Fotos, Anlieferung mit Sattelzug, Wasser und Strom, Restsand.
  *  5. Termine: Wunschtermin, Priorität, Erstbegehung. Die Ausführung ergibt sich später aus der Einsatzplanung.
@@ -22,7 +22,7 @@ import { uploadFile } from "./upload";
 import { SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "./freeText";
 import Link from "sap/m/Link";
 import { openNewCustomerDialog } from "./customerDialog";
-import { addressLine, atSameAddress, draftKey, duplicateQueries, hasAddress, mergeCandidates, siteFromCustomer, type DuplicateCandidate } from "./customerMatch";
+import { addressLine, atSameAddress, draftKey, duplicateQueries, hasAddress, mergeCandidates, siteFromCustomer, suggestedTitle, type DuplicateCandidate } from "./customerMatch";
 import { saveBauakte } from "./bauakte";
 import { candidateUsable, useCandidateText } from "./customerRemoval";
 import { ensureActive } from "./customerRemovalDialog";
@@ -324,8 +324,19 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		],
 	});
 
-	// ---- Schritt 2: Baustelle (Bezeichnung, Vorlage, Zuständig, Adresse) ----------------------------------------------
+	// ---- Schritt 2: Baustelle (Adresse, Bezeichnung, Vorlage, Zuständig) ----------------------------------------------
 	const title = new Input("newTitle", { placeholder: "z. B. EFH Müller, Neubau", width: "100%", maxLength: 200 });
+	// Vorschlag „Straße Nr., Ort“ aus der Baustellenadresse, solange noch kein Name eingetragen ist (wie in den Apps).
+	const titleSuggestion = new Link("newTitleSuggestion", { visible: false, wrapping: true, press: () => {
+		title.setValue(suggestedTitle(siteAddress()));
+		validate();
+		title.focus();
+	} });
+	const updateSuggestion = () => {
+		const text = title.getValue().trim() ? "" : suggestedTitle(siteAddress());
+		titleSuggestion.setText(text ? `Vorschlag übernehmen: ${text}` : "");
+		titleSuggestion.setVisible(!!text);
+	};
 	const kind = new SegmentedButton("newKind", {
 		selectedKey: options.status,
 		items: [new SegmentedButtonItem({ key: "planned", text: "Bauakte (Auftrag)" }), new SegmentedButtonItem({ key: "inquiry", text: "Anfrage" })],
@@ -358,6 +369,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 			site.city.setValue(a.city ?? "");
 		}
 		for (const f of [site.street, site.postalCode, site.city]) f.setEditable(!same);
+		updateSuggestion();
 		scheduleAddressCheck();
 		refreshSummary();
 	};
@@ -413,9 +425,9 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		clearTimeout(addressTimer);
 		addressTimer = setTimeout(() => void checkAddress(), 400);
 	}
-	for (const f of [site.street, site.postalCode, site.city]) f.attachLiveChange(() => { scheduleAddressCheck(); refreshSummary(); });
+	for (const f of [site.street, site.postalCode, site.city]) f.attachLiveChange(() => { updateSuggestion(); scheduleAddressCheck(); refreshSummary(); });
 
-	title.attachLiveChange(() => validate());
+	title.attachLiveChange(() => { updateSuggestion(); validate(); });
 	kind.attachSelectionChange(() => validate());
 	site.description.attachLiveChange(() => refreshSummary());
 	// Bauakten-Vorlagen aus den Stammdaten: Beschreibung und Standardräume.
@@ -495,19 +507,19 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		content: [
 			grid([
 				form([
-					formTitle("Bauvorhaben"),
-					new Label({ text: "Bauvorhaben", labelFor: title, required: true }), title,
-					new Label({ text: "Anlegen als", labelFor: kind, visible: kind.getVisible() }), kind,
-					new Label({ text: "Vorlage", labelFor: template }), template,
-					new Label({ text: "Zuständig", labelFor: responsible }), responsible,
-				]),
-				form([
 					formTitle("Baustelle"),
 					new Label({ text: "Adresse", labelFor: siteMode }), siteMode,
 					new Label({ text: "Straße", labelFor: site.street }), site.street,
 					new Label({ text: "PLZ", labelFor: site.postalCode }), site.postalCode,
 					new Label({ text: "Ort", labelFor: site.city }), site.city,
 					new Label({ text: "" }), new VBox({ renderType: "Bare", items: [addressHint, addressLinks] }),
+				]),
+				form([
+					formTitle("Bauvorhaben"),
+					new Label({ text: "Bauvorhaben", labelFor: title, required: true }), new VBox({ renderType: "Bare", items: [title, titleSuggestion] }),
+					new Label({ text: "Anlegen als", labelFor: kind, visible: kind.getVisible() }), kind,
+					new Label({ text: "Vorlage", labelFor: template }), template,
+					new Label({ text: "Zuständig", labelFor: responsible }), responsible,
 				]),
 			]),
 		],
@@ -818,7 +830,8 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		const entered = (index: number) => {
 			stepIndex = index;
 			if (index === 1) prepareSite();
-			if (index === 1 && !title.getValue()) setTimeout(() => title.focus(), 50);
+			// Zuerst die Adresse; steht sie schon fest (wie Kundenanschrift), direkt zum Namen.
+			if (index === 1 && !title.getValue()) setTimeout(() => (site.street.getEditable() && !site.street.getValue() ? site.street : title).focus(), 50);
 			if (index === steps.length - 1) renderSummary(review, sections());
 			updateButtons();
 		};

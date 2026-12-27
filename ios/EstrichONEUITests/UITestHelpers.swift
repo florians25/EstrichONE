@@ -128,6 +128,7 @@ extension XCUIApplication {
     }
 
     @MainActor
+    @discardableResult
     func reveal(_ identifier: String) -> XCUIElement {
         let target = element(identifier)
         reveal(target)

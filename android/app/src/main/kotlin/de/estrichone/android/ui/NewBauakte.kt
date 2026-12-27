@@ -106,7 +106,7 @@ import androidx.compose.foundation.background
 /** Schritte der Anlage (wie iOS): Kunde, Baustelle, Objekt und Estrich, Baustellenbedingungen, Termine, Abschluss mit Freitexten. */
 enum class NewBauakteStep(val title: String, val question: String, val hint: String) {
     Customer("Kunde", "Für wen bauen wir?", "Vorhandenen Kunden suchen oder neu erfassen, auch ohne Verbindung."),
-    Site("Baustelle", "Wo ist die Baustelle?", "Bezeichnung, Art und Adresse."),
+    Site("Baustelle", "Wo ist die Baustelle?", "Adresse, Bezeichnung und Art."),
     Project("Objekt", "Was wird gebaut?", "Objekt, Fläche, Geschosse und Estrich. Antippen genügt, Zahlen mit Plus und Minus. Alles später ergänzbar."),
     Conditions("Bedingungen", "Wie sieht es vor Ort aus?", "Zugang, Mischplatz mit Fotos, Anlieferung, Wasser und Strom, Restsand."),
     Schedule("Termine", "Wann wünscht der Kunde?", "Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung."),
@@ -365,23 +365,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                 }
             }
             NewBauakteStep.Site -> {
-                Text("Bauvorhaben", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
-                SectionCard(padding = PaddingValues(16.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        InputLabel("Bezeichnung *")
-                        OutlinedTextField(title, { title = it }, placeholder = { Text("z. B. EFH Müller, Neubau") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
-                        val suggestion = listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
-                        if (title.isBlank() && street.isNotBlank()) {
-                            TextButton(onClick = { title = suggestion }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vorschlag übernehmen: $suggestion") }
-                        }
-                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = tones.separator)
-                        InputLabel("Art")
-                        ChoiceTiles(BauakteTemplate.entries.map { it.key to it.title }, template.key) { key ->
-                            BauakteTemplate.entries.firstOrNull { it.key == key }?.let { template = it }
-                        }
-                    }
-                }
+                // Erst die Adresse: daraus entsteht der Vorschlag für die Bezeichnung.
                 Text("Adresse der Baustelle", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
                 SectionCard(padding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -404,6 +388,23 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                                 OutlinedTextField(city, { city = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newCity"),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
                             }
+                        }
+                    }
+                }
+                Text("Bauvorhaben", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+                SectionCard(padding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InputLabel("Bezeichnung *")
+                        OutlinedTextField(title, { title = it }, placeholder = { Text("z. B. EFH Müller, Neubau") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
+                        val suggestion = listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
+                        if (title.isBlank() && street.isNotBlank()) {
+                            TextButton(onClick = { title = suggestion }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vorschlag übernehmen: $suggestion") }
+                        }
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = tones.separator)
+                        InputLabel("Art")
+                        ChoiceTiles(BauakteTemplate.entries.map { it.key to it.title }, template.key) { key ->
+                            BauakteTemplate.entries.firstOrNull { it.key == key }?.let { template = it }
                         }
                     }
                 }

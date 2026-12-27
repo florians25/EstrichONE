@@ -48,7 +48,7 @@ final class KeyboardUITests: XCTestCase {
         app.tap("wizardNextButton")
 
         // Baustelle: keine Tastatur von selbst, das unterste Feld bleibt sichtbar, „Fertig“ bringt die Leiste zurück.
-        XCTAssertTrue(app.element("newTitleField").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.element("newStreetField").waitForExistence(timeout: 10))
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 1), "Tastatur öffnet sich von selbst")
         app.tapElement(app.reveal("newCityField"), "Ort")
         assertAboveKeyboard(app.element("newCityField"), "Ort", in: app)

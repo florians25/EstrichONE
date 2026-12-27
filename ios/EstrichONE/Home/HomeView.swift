@@ -369,6 +369,7 @@ struct HomeView: View {
         } else {
             ContentUnavailableView("Nichts ausgewählt", systemImage: "sidebar.left",
                                    description: Text("Wählen Sie links einen Einsatz oder eine Liste."))
+                .background(Theme.canvas.ignoresSafeArea())
         }
     }
 

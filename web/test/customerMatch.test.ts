@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   atSameAddress, candidateLine, duplicateQueries, filterByStatus, latest, mergeCandidates, normalize, phoneDigits, routeUrl, sameAddress,
-  siteFromCustomer, validateCustomer, type DuplicateCandidate,
+  siteFromCustomer, suggestedTitle, validateCustomer, type DuplicateCandidate,
 } from '../webapp/util/customerMatch';
 import type { ContactResponse } from '../webapp/util/models';
 
@@ -99,6 +99,13 @@ describe('Kundenakte', () => {
     expect(filterByStatus(list, 'inquiry')).toHaveLength(1);
     expect(filterByStatus(list, 'old')).toHaveLength(2);
     expect(filterByStatus(list, '')).toHaveLength(6);
+  });
+
+  it('schlägt den Namen des Bauvorhabens aus der Adresse vor', () => {
+    expect(suggestedTitle({ street: ' Birkenweg 14 ', postalCode: '84036', city: 'Landshut' })).toBe('Birkenweg 14, Landshut');
+    expect(suggestedTitle({ street: 'Birkenweg 14' })).toBe('Birkenweg 14');
+    expect(suggestedTitle({ city: 'Landshut' })).toBe('');
+    expect(suggestedTitle(null)).toBe('');
   });
 
   it('ermittelt die letzte Aktivität', () => {

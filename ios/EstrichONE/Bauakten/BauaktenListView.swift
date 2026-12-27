@@ -101,6 +101,7 @@ struct BauaktenListView: View {
                         } else {
                             ContentUnavailableView("Baustelle wählen", systemImage: "building.2",
                                                    description: Text("Links eine Bauakte antippen oder mit ⌘N eine neue anlegen."))
+                                .background(Theme.canvas.ignoresSafeArea())
                         }
                     }
                 }
@@ -185,7 +186,7 @@ struct BauaktenListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         // „Neue Bauakte“ schwebt unten rechts, gut mit dem Daumen erreichbar; die Liste lässt sich darüber hinaus blättern.
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
             if canCreate {

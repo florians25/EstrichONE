@@ -69,6 +69,10 @@ test('Bauaktenanlage mit neuem Kunden: Kunde ausführlich erfassen, Adresse wie 
   await expect(wizard).toContainText('Vorhandener Kunde: Lena Vogt');
   await wizard.getByRole('button', { name: 'Weiter' }).click();
 
+  // Name aus der Adresse vorschlagen, übernehmen und überschreiben.
+  await wizard.getByRole('link', { name: 'Vorschlag übernehmen: Lindenweg 7, Kumhausen' }).click();
+  await expect(wizard.getByRole('textbox', { name: 'Bauvorhaben' })).toHaveValue('Lindenweg 7, Kumhausen');
+  await expect(wizard.getByRole('link', { name: /Vorschlag übernehmen/ })).toHaveCount(0);
   await wizard.getByRole('textbox', { name: 'Bauvorhaben' }).fill('EFH Vogt, Heizestrich');
   await expect(wizard.getByRole('option', { name: 'Wie Kundenanschrift', selected: true })).toBeVisible();
   await expect(wizard.getByLabel('Ort', { exact: true })).toHaveValue('Kumhausen');

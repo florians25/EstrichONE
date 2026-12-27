@@ -82,9 +82,10 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
 
 ![Dublettenprüfung](bilder/bauakte-neu-dublette.png "Dublettenprüfung: Telefonnummer und Anschrift passen zu „Familie Oberländer“")
 
-4. **Baustelle:** Geben Sie eine aussagekräftige Bezeichnung ein, z. B. „EFH Müller, Neubau“. Unter **Anlegen als**
-   wählen Sie **Bauakte (Auftrag)** oder **Anfrage**. Eine **Vorlage** legt Ordner, Räume und Kennwerte gleich mit an.
-   **Adresse des Kunden übernehmen** füllt die Baustellenanschrift, wenn sie mit der Kundenanschrift übereinstimmt.
+4. **Baustelle:** Zuerst die Adresse: **Wie Kundenanschrift** übernimmt die Anschrift des Kunden, **Abweichende Adresse**
+   erfasst eine eigene. Dann das **Bauvorhaben**, z. B. „EFH Müller, Neubau“; **Vorschlag übernehmen** trägt Straße
+   und Ort als Namen ein. Unter **Anlegen als** wählen Sie **Bauakte (Auftrag)** oder **Anfrage**. Eine **Vorlage**
+   legt Ordner, Räume und Kennwerte gleich mit an.
    Unter **Zuständig** wählen Sie die Bauleitung im Betrieb.
 5. **Objekt und Estrich:** Projektart (Neubau, Sanierung, Anbau und weitere), Objektart, Geschosse, Fläche, Estrichart, Dicke, Fußbodenheizung und die eigenen Felder
    Ihres Formulars. Steht **Fußbodenheizung** auf **Ja**, erscheint direkt darunter **Art der Fußbodenheizung**

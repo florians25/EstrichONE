@@ -68,7 +68,7 @@ struct NewBauakteView: View {
         var hint: String {
             switch self {
             case .customer: "Vorhandenen Kunden suchen oder neu erfassen, auch ohne Verbindung."
-            case .site: "Bezeichnung, Art und Adresse. Den Standort übernimmt die App auf Knopfdruck."
+            case .site: "Adresse, Bezeichnung und Art. Den Standort übernimmt die App auf Knopfdruck."
             case .project: "Objekt, Fläche, Geschosse und Estrich. Alle Angaben sind optional und später ergänzbar."
             case .conditions: "Zugang, Mischplatz mit Fotos, Anlieferung, Wasser und Strom, Restsand."
             case .schedule: "Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung."
@@ -228,8 +228,9 @@ struct NewBauakteView: View {
                 case .customer:
                     customerSection
                 case .site:
-                    titleSection
+                    // Erst die Adresse: daraus entsteht der Vorschlag für die Bezeichnung.
                     siteSection
+                    titleSection
                 case .project:
                     projectFields
                 case .conditions:
@@ -241,9 +242,9 @@ struct NewBauakteView: View {
                     summarySection
                 }
             } else {
-                titleSection
                 customerSection
                 siteSection
+                titleSection
                 projectFields
                 conditionFields
                 scheduleFields

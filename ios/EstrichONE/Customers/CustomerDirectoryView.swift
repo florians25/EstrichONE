@@ -58,6 +58,7 @@ struct CustomerDirectoryView: View {
                         } else {
                             ContentUnavailableView("Kunde wählen", systemImage: "person.crop.rectangle.stack",
                                                    description: Text("Links einen Kunden antippen oder neu anlegen."))
+                                .background(Theme.canvas.ignoresSafeArea())
                         }
                     }
                 }
@@ -179,7 +180,7 @@ struct CustomerDirectoryView: View {
             }
         }
         .pageTitle("Kunden")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kundennummer, Ort oder Telefon")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }

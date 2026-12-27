@@ -114,6 +114,12 @@ export function siteFromCustomer(customer: Address | null | undefined): Required
 	return { street: clean(customer?.street) || null, postalCode: clean(customer?.postalCode) || null, city: clean(customer?.city) || null };
 }
 
+/** Vorschlag für den Namen des Bauvorhabens aus der Baustellenadresse: „Straße Nr., Ort“; ohne Straße kein Vorschlag. */
+export function suggestedTitle(site: Address | null | undefined): string {
+	const street = clean(site?.street);
+	return street ? [street, clean(site?.city)].filter(Boolean).join(", ") : "";
+}
+
 /** Gleiche Adresse: gleiche Straße mit Hausnummer (normalisiert) und gleiche PLZ, ohne PLZ der gleiche Ort. */
 export function sameAddress(a: Address | null | undefined, b: Address | null | undefined): boolean {
 	const sa = normalize(a?.street);

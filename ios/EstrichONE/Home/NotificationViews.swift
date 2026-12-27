@@ -94,7 +94,7 @@ struct NotificationInboxView: View {
         .animation(.snappy, value: grouping)
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Benachrichtigungen durchsuchen")
         .pageTitle("Benachrichtigungen")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if unreadTotal > 0 {
                 ToolbarItem(placement: .primaryAction) {

@@ -52,9 +52,10 @@ final class BauakteUITests: XCTestCase {
         // Darstellung „Alles auf einer Seite“ (Menü oben rechts).
         app.tapElement(app.buttons["Darstellung"].firstMatch, "Darstellung")
         app.tapElement(app.buttons["Alles auf einer Seite"].firstMatch, "Alles auf einer Seite")
-        app.type(title, into: "newTitleField")
         app.tap("newCustomerButton")
         app.type("Familie \(title)", into: "customerNameField")
+        app.reveal("newTitleField")
+        app.type(title, into: "newTitleField")
         if photograph {
             app.tapElement(app.reveal("afterCreatePhotograph"), "afterCreatePhotograph")
         }
@@ -124,6 +125,7 @@ final class BauakteUITests: XCTestCase {
         app.tap("wizardNextButton")
 
         // Schritt 2: Bezeichnung und Baustelle; Schritte 3 bis 5 (Objekt, Bedingungen, Termine) sind optional; Schritt 6: Abschluss.
+        app.reveal("newTitleField")
         app.type("EFH Schneider", into: "newTitleField")
         app.tap("wizardNextButton")
         for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
@@ -246,6 +248,7 @@ final class BauakteUITests: XCTestCase {
         app.tap("newCustomerButton")
         app.type("Familie Berger", into: "customerNameField")
         app.tap("wizardNextButton")
+        app.reveal("newTitleField")
         app.type("EFH Berger", into: "newTitleField")
         app.tap("wizardNextButton")
         for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
