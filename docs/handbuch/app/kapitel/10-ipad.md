@@ -55,16 +55,20 @@ Bautagebuch, Mangel und weitere Einträge. So gibt es oben nur ein **+**.
 
 ![Bauakte quer](bilder/ipad-bauakte-quer.jpg "Querformat: Liste, Übersicht der Bauakte und Bereich nebeneinander"){ipad}
 
-**Bauakte vor Ort (Querformat).** Im Querformat öffnet die Bauakte die Ansicht **Vor Ort**: oben links Nummer und
-Bauvorhaben, oben rechts der **Status** (antippen zum Ändern) vor **Alle Details**. Links stehen die **Kenndaten** (Bezeichnung links,
-Wert rechts), darunter **Hinweise und Zugang** als farbiger Hinweisblock mit Punkten und die **Baustellenbedingungen**
-als eigene Karte (Symbol, Bezeichnung und Angabe). Daneben stehen der **Standort** (Adresse und kleine Karte, antippen
-startet die Route), die **Bemerkungen**, die Ansprechpartner (der Hörer ruft an) und weitere Hinweise. Den **Tagesbericht**
-öffnet **Erfassen** unten rechts. Rechts oben zeigt **Fotos und Videos** die neuesten Aufnahmen als Leiste (antippen öffnet die
-Vorschau, **Alle anzeigen** den Bereich, **Foto aufnehmen** die Kamera), darunter **Zur Bearbeitung** mit den offenen
-Aufgaben und Mängeln. So ist das Wichtige ohne Blättern zu sehen. **Alle Details** zeigt die vollständige Bauakte,
-**Vor Ort** führt zurück. Auf Android-Tablets ist die Ansicht gleich aufgebaut und zeigt oben zusätzlich
-**Route starten**, **Ansprechpartner anrufen** und **Tagesbericht** als Knöpfe.
+**Aufbau der Bauakte.** Auf dem iPad nutzt die Bauakte die ganze Breite. Hochkant und neben der Liste stehen zwei
+Spalten, auf großen Bildschirmen im Querformat drei:
+
+- **Kopf:** Nummer, Bauvorhaben und Adresse, rechts der **Status** (antippen zum Ändern) und **Alle Details**. Darunter
+  **Route**, **Anrufen**, **Chat**, **Foto** und **Material**, je nach Rechten und eingeschalteten Modulen.
+- **Wichtigste Angaben:** Estrichart, Nenndicke, Fläche und die übrigen Kennwerte nebeneinander. Mit Berechtigung ändert
+  ein Tipp auf die Angabe nur diese, der Stift in der Überschrift alle zusammen.
+- **Was vor Ort gilt:** heutiger Einsatz, **Hinweise und Zugang**, Hinweise der Disposition und
+  **Baustellenbedingungen**. Daneben **Standort** mit Karte (antippen startet die Route), **Fotos und Videos**, offene
+  **Aufgaben und Mängel**, **Ansprechpartner** (der Hörer ruft an) und **Bemerkungen**. Leere Abschnitte entfallen.
+- **Bereiche:** ganz unten alle Bereiche der Bauakte mit Kurzinfo, z. B. Bautagebuch, Räume, Kontakte und Verlauf.
+
+Neue Fotos, Berichte und Mängel legen Sie über **Erfassen** unten rechts an. **Alle Details** zeigt die vollständige
+Bauakte mit der Übersicht links und dem gewählten Bereich rechts, **Vor Ort** führt zurück. Die Wahl bleibt gespeichert.
 
 > **Hinweis:** Mit angeschlossener Tastatur legt **⌘ N** in der Baustellenliste eine neue Bauakte an.
 

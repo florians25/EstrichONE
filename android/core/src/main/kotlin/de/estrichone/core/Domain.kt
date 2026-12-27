@@ -500,7 +500,7 @@ data class CreationParts(val objectGroups: List<FormGroup>, val conditions: List
 data class FormGroup(val key: String, val label: String, val fields: List<FormField>)
 
 /**
- * [keyFields]: Wichtigste Angaben laut Server (Verwaltung › Stammdaten, geordnet, bis zu fünf); `null` bei älteren Servern,
+ * [keyFields]: Wichtigste Angaben laut Server (Verwaltung › Stammdaten, geordnet, bis zu zehn); `null` bei älteren Servern,
  * dann gilt [DEFAULT_KEY_FIELDS].
  */
 data class FormSchema(val key: String, val version: Long, val groups: List<FormGroup>, val keyFields: List<String>? = null) {
@@ -508,7 +508,7 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
 
     /**
      * Wichtigste Angaben in Anzeigereihenfolge: Auswahl des Büros bzw. Vorgabe, nur vorhandene Felder ohne mehrzeilige Texte,
-     * höchstens fünf. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
+     * höchstens zehn. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
      */
     fun keyFieldList(): List<FormField> {
         val byKey = fields.filter { it.type != "textarea" }.associateBy { it.key }
@@ -577,8 +577,9 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
             "powerOnSite", "powerOnSiteLocation", "residualSand")
         /** Höchstzahl der Fotos zu einem Feld (wie der Server). */
         const val MAX_FIELD_PHOTOS = 20
-        const val MAX_KEY_FIELDS = 5
-        val DEFAULT_KEY_FIELDS = listOf("screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate")
+        const val MAX_KEY_FIELDS = 10
+        val DEFAULT_KEY_FIELDS = listOf("projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating",
+            "heatingType", "strengthClass", "desiredDate")
 
         fun from(entity: LocalEntity): FormSchema {
             val d = entity.data

@@ -14,7 +14,7 @@
  * „EstrichONE ist gerade nicht erreichbar“ mit automatischem Neuversuch – ohne die geöffnete Seite zu verwerfen.
  */
 import JSONModel from "sap/ui/model/json/JSONModel";
-import { onMaintenance, onPortalClosed, onUnreachable, onUpdateHint, type Problem } from "./api";
+import { onMaintenance, onPortalClosed, onServerFailure, onUnreachable, onUpdateHint, type Problem } from "./api";
 import { doneKey, doneText, isUpdateState, updateView, type UpdateState } from "./updateView";
 import { session } from "./session";
 import { addressStrip, healthStrips, type AddressCheck, type HealthBanner } from "./health";
@@ -104,6 +104,7 @@ class Notices {
 		onMaintenance((problem) => this.enterFromProblem(problem));
 		onPortalClosed((problem) => this.model.setProperty("/closed", closedView(problem)));
 		onUnreachable(() => void this.checkOutage());
+		onServerFailure(() => void this.checkFailure());
 		onUpdateHint((phase) => this.updateHinted(phase));
 		window.addEventListener("offline", () => void this.checkOutage());
 		// Verbindung zurück: sofort prüfen statt auf den nächsten Neuversuch zu warten.
@@ -246,13 +247,41 @@ class Notices {
 
 	/** Ist der Server wirklich weg? Eine eigene Prüfanfrage entscheidet (einzelne Aussetzer zeigen keine Seite). */
 	private async probe(): Promise<boolean> {
+		this.failed = false;
 		try {
 			const response = await fetch("/api/v1/system/notices", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+			if (response.status === 500) this.failed = true;
+			if (response.ok && this.deep && !(await this.healthy())) {
+				this.failed = true;
+				return false;
+			}
 			return response.ok || response.status === 401 || response.status === 403 || (response.status === 503 && (response.headers.get("Content-Type") ?? "").includes("problem"));
 		} catch {
 			return false;
 		}
 	}
+
+	/** Bereitschaft von API und Datenbank; 404 (Entwicklungsserver ohne /health) zählt nicht als Störung. */
+	private async healthy(): Promise<boolean> {
+		const response = await fetch("/health/ready", { credentials: "same-origin", cache: "no-store" });
+		return response.status < 500;
+	}
+
+	/**
+	 * Unerwarteter Serverfehler: Ist nur diese eine Funktion betroffen, bleibt es bei der Meldung an Ort und Stelle. Meldet der
+	 * Server insgesamt eine Störung (z. B. Datenbank weg), erscheint die Störungsseite.
+	 */
+	async checkFailure(): Promise<void> {
+		if (this.probing || this.model.getProperty("/outage")) return;
+		this.deep = true;
+		await this.checkOutage();
+		if (!this.model.getProperty("/outage")) this.deep = false;
+	}
+
+	/** Bei einer Störung auch die Datenbank prüfen, nicht nur, ob der Server antwortet. */
+	private deep = false;
+	/** Letzte Prüfung: Der Server antwortet, meldet aber selbst einen Fehler. */
+	private failed = false;
 
 	async checkOutage(): Promise<void> {
 		if (this.update) {
@@ -276,11 +305,13 @@ class Notices {
 	private enterOutage(): void {
 		const m = this.model;
 		const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-		m.setProperty("/outageTitle", offline ? "Keine Internetverbindung" : "EstrichONE ist gerade nicht erreichbar");
+		const failed = !offline && this.failed;
+		m.setProperty("/outageTitle", offline ? "Keine Internetverbindung" : failed ? "Technische Störung" : "EstrichONE ist gerade nicht erreichbar");
 		m.setProperty("/outageText", offline
 			? "Dieses Gerät ist offline. Sobald die Verbindung zurück ist, geht es hier automatisch weiter."
+			: failed ? "EstrichONE kann im Moment nicht auf die Daten zugreifen. Gespeicherte Daten sind gesichert. Bitte nicht gespeicherte Eingaben anschließend prüfen. Bleibt die Störung länger bestehen, informieren Sie bitte die Administration."
 			: "Der Server antwortet derzeit nicht, in der Regel wegen eines Neustarts oder einer kurzen Störung. Gespeicherte Daten sind gesichert. Bitte nicht gespeicherte Eingaben anschließend prüfen.");
-		m.setProperty("/outageSince", `Nicht erreichbar seit ${new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`);
+		m.setProperty("/outageSince", `${failed ? "Störung" : "Nicht erreichbar"} seit ${new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`);
 		m.setProperty("/outage", true);
 		this.outageCountdown = 10;
 		this.outageAttempts = 0;
@@ -305,6 +336,7 @@ class Notices {
 		if (ok) {
 			clearInterval(this.outageTimer);
 			this.outageTimer = undefined;
+			this.deep = false;
 			m.setProperty("/outage", false);
 			document.dispatchEvent(new CustomEvent("estrichone-notices"));
 			void this.refresh();

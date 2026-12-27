@@ -27,7 +27,7 @@ public sealed class FormSchema : IVersionedEntity
     public string Definition { get; private set; } = "[]";
 
     /// <summary>
-    /// Formular „bauakte“: Schlüssel der „Wichtigsten Angaben“ (höchstens fünf, geordnet) als JSON-Liste, in der Verwaltung
+    /// Formular „bauakte“: Schlüssel der „Wichtigsten Angaben“ (höchstens zehn, geordnet) als JSON-Liste, in der Verwaltung
     /// gewählt. <c>null</c>: Vorgabe (<see cref="BauakteKeyFields.Default"/>). Formular „bautagebuch“: Kurzfragen im Tagesbericht
     /// (höchstens drei, geordnet, <see cref="DiaryQuickQuestions"/>).
     /// </summary>
@@ -99,7 +99,7 @@ public sealed record FormSchemaGroup(
 public sealed record ValueListOption(string Key, string Label, string? ShortLabel);
 
 /// <param name="KeyFields">
-/// Formular „bauakte“: Schlüssel der „Wichtigsten Angaben“ in Anzeigereihenfolge (höchstens fünf, nur vorhandene Felder),
+/// Formular „bauakte“: Schlüssel der „Wichtigsten Angaben“ in Anzeigereihenfolge (höchstens zehn, nur vorhandene Felder),
 /// gewählt in der Verwaltung oder die Vorgabe. Alle übrigen Felder stehen unter „Alle Basisdaten“. Formular „bautagebuch“: Kurzfragen
 /// des Tagesberichts (höchstens drei); Felder mit „nur bei Ja“ (ShowIf) auf eine Kurzfrage erscheinen dazu. Fehlt bei älteren Servern.
 /// </param>
@@ -114,24 +114,27 @@ public sealed record BauakteKeyFieldOption(string Key, string Label, string Type
 /// <param name="KeyFields">Wirksame Auswahl in Anzeigereihenfolge (gespeicherte Auswahl oder Vorgabe, nur vorhandene Felder).</param>
 /// <param name="IsDefault">Keine eigene Auswahl gespeichert: Es gilt die Vorgabe.</param>
 /// <param name="DefaultKeyFields">Vorgabe ab Werk (nur vorhandene Felder).</param>
-/// <param name="MaxCount">Höchstzahl der Wichtigsten Angaben (5).</param>
+/// <param name="MaxCount">Höchstzahl der Wichtigsten Angaben (10).</param>
 /// <param name="Available">Wählbare Felder in der Reihenfolge des Formulars (ohne mehrzeilige Texte; Bemerkungen stehen immer separat).</param>
 public sealed record BauakteKeyFieldsResponse(IReadOnlyList<string> KeyFields, bool IsDefault, IReadOnlyList<string> DefaultKeyFields, int MaxCount,
     IReadOnlyList<BauakteKeyFieldOption> Available, long Version);
 
-/// <param name="KeyFields">Schlüssel in Anzeigereihenfolge (0 bis 5, ohne Doppelte, nur Felder des Formulars); <c>null</c> stellt die Vorgabe wieder her.</param>
+/// <param name="KeyFields">Schlüssel in Anzeigereihenfolge (0 bis 10, ohne Doppelte, nur Felder des Formulars); <c>null</c> stellt die Vorgabe wieder her.</param>
 public sealed record SaveBauakteKeyFieldsRequest(IReadOnlyList<string>? KeyFields);
 
 /// <summary>
-/// „Wichtigste Angaben“ der Bauakte: bis zu fünf Felder der Basisdaten, die Web, Apps und Ausdrucke vorne zeigen; der Rest steht
+/// „Wichtigste Angaben“ der Bauakte: bis zu zehn Felder der Basisdaten, die Web, Apps und Ausdrucke vorne zeigen; der Rest steht
 /// unter „Alle Basisdaten“. Bemerkungen (Freitext der Bauakte) sind kein wählbares Feld, sie stehen immer separat.
 /// </summary>
 public static class BauakteKeyFields
 {
-    public const int Max = 5;
+    public const int Max = 10;
 
-    /// <summary>Vorgabe: was die Kolonne zuerst braucht.</summary>
-    public static readonly IReadOnlyList<string> Default = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"];
+    /// <summary>Vorgabe: Projektart und alle Angaben zum Estrich, die die Kolonne zuerst braucht.</summary>
+    public static readonly IReadOnlyList<string> Default =
+    [
+        "projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass", "desiredDate",
+    ];
 
     /// <summary>Wählbar sind alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke).</summary>
     public static bool Selectable(FormSchemaField field) => field.Type != "textarea";
@@ -139,7 +142,7 @@ public static class BauakteKeyFields
     public static IReadOnlyList<string>? Stored(FormSchema schema) =>
         schema.KeyFields is null ? null : JsonSerializer.Deserialize<List<string>>(schema.KeyFields, FormSchemaEndpoints.Json) ?? [];
 
-    /// <summary>Wirksame Auswahl: gespeichert oder Vorgabe, nur vorhandene wählbare Felder, höchstens fünf.</summary>
+    /// <summary>Wirksame Auswahl: gespeichert oder Vorgabe, nur vorhandene wählbare Felder, höchstens zehn.</summary>
     public static IReadOnlyList<string> Effective(FormSchema schema, IReadOnlyList<FormSchemaGroup> groups)
     {
         var available = groups.SelectMany(g => g.Fields).Where(Selectable).Select(f => f.Key).ToHashSet();
@@ -182,6 +185,7 @@ internal static class BauakteFormFields
 
     public static readonly IReadOnlyDictionary<string, FormSchemaField> Builtin = new[]
     {
+        new FormSchemaField("projectType", "Projektart", "select", "project.projectType", ValueLists.ProjectType, Badge: true, Builtin: true),
         new FormSchemaField("objectType", "Objektart", "select", "project.objectType", ValueLists.ObjectType, Badge: true, Builtin: true),
         new FormSchemaField("floors", "Geschosse", "text", "project.floors", Help: "z. B. KG, EG, OG", Builtin: true),
         new FormSchemaField("totalArea", "Gesamtfläche", "number", "project.totalArea", Unit: "m²", Builtin: true),
@@ -214,7 +218,7 @@ internal static class BauakteFormFields
         new FormSchemaField("residualSand", "Restsand", "select", "project.residualSand", ValueLists.ResidualSand, Builtin: true),
     }.ToDictionary(f => f.Key);
 
-    private static readonly string[] ProjectKeys = ["objectType", "floors", "totalArea", "desiredDate", "plannedStart", "plannedEnd", "priority"];
+    private static readonly string[] ProjectKeys = ["projectType", "objectType", "floors", "totalArea", "desiredDate", "plannedStart", "plannedEnd", "priority"];
     private static readonly string[] ScreedKeys = ["screedType", "construction", "nominalThicknessMm", "strengthClass", "underfloorHeating", "heatingType",
         "insulation", "insulationThicknessMm"];
     internal static readonly string[] SiteKeys = ["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite", "waterOnSiteLocation",

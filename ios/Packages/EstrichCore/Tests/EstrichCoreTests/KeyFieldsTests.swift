@@ -33,11 +33,12 @@ struct KeyFieldsTests {
         #expect(try Self.schema(keyFields: "[]").keyFields.isEmpty)
     }
 
-    @Test("Ältere Server ohne Auswahl: Vorgabe, höchstens fünf")
+    @Test("Ältere Server ohne Auswahl: Vorgabe mit Projektart und Estrichdaten")
     func fallback() throws {
         let schema = try Self.schema(keyFields: nil)
         #expect(schema.configuredKeyFields == nil)
-        #expect(FormSchema.defaultKeyFields.count == FormSchema.maxKeyFields)
+        #expect(FormSchema.defaultKeyFields.count <= FormSchema.maxKeyFields)
+        #expect(FormSchema.defaultKeyFields.first == "projectType")
         #expect(schema.keyFields.map(\.key) == ["screedType", "nominalThicknessMm", "totalArea", "desiredDate"])
         let many = try Self.schema(keyFields: #"["objectType","totalArea","plannedStart","screedType","nominalThicknessMm"]"#)
         #expect(many.keyFields.count == 5)

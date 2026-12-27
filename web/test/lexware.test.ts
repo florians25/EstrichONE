@@ -7,6 +7,7 @@ import {
   voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, splitCandidates, candidatesInfo, type BauakteLexware,
   creationProblem, creationStateText, enableSyncQuestion, existsQuestion, LEXWARE_CHECK_RUNNING, UNCHECKED_QUESTION, lexwareCandidateAction, lexwareCandidateLine, lexwareCheckActive, lexwareCheckRequest, lexwareCheckText, LEXWARE_EXISTS_WARNING,
 } from '../webapp/util/lexware';
+import { filterSuggestions, suggestionRow, type VoucherSuggestion } from '../webapp/util/lexware';
 import { adminAreas, matchesArea } from '../webapp/util/adminCatalog';
 import { routes } from '../webapp/util/routes';
 import { filterPermissions } from '../webapp/util/modules';
@@ -183,7 +184,7 @@ describe('Lexware Office: Einstellungen, Modul und Rechte', () => {
 
   it('Protokolltexte vorhanden und ohne Gedankenstriche oder Trennpunkte', () => {
     const texts = Object.entries(auditTexts).filter(([key]) => key.startsWith('lexware.'));
-    expect(texts.length).toBe(35);
+    expect(texts.length).toBe(37);
     expect(auditTexts['lexware.contact_synced']).toBe('Kundendaten mit Lexware Office abgeglichen');
     expect(auditTexts['lexware.customers_reconciled']).toBe('Kunden nächtlich mit Lexware Office abgeglichen (Lexware Office hat Vorrang)');
     for (const [, text] of texts) expect(text).not.toMatch(/[–—·]/);
@@ -458,5 +459,28 @@ describe('Kundenabgleich als Grundeinstellung', () => {
     expect(customerSyncNext(status({ nextAt: '2026-12-08T12:00:00Z', contactsAt: '2026-12-08T10:00:00Z', contactsCount: 1 }), at))
       .toBe('Nächster vollständiger Abgleich: am 2026-12-08. Lokale Kontaktliste: 1 Kontakt, Stand am 2026-12-08');
     expect(customerSyncNext(status({ mode: 'off', nextAt: '2026-12-08T12:00:00Z' }), at)).toBe('');
+  });
+});
+
+describe('Belegvorschläge', () => {
+  const bauakten = [{ id: 'a', number: '2026-041', title: 'Halle', city: 'Landshut' }, { id: 'b', number: null, title: 'Garage', city: null }];
+  const suggestion: VoucherSuggestion = {
+    lexwareId: 'x', type: 'invoice', number: 'RE-1', voucherDate: '2026-11-02', grossAmount: 119, currency: 'EUR', status: 'open', url: '', customerId: 'k',
+    customerName: 'Huber Bau', suggestedBauakteId: 'a', reason: 'Adresse stimmt überein', bauakten, dismissedAt: null,
+  };
+
+  it('wählt die vorgeschlagene Bauakte vor, sonst muss der Benutzer wählen', () => {
+    expect(suggestionRow(suggestion)).toMatchObject({ choice: 'a', titleText: 'Rechnung RE-1', options: [{ key: 'a', text: '2026-041 Halle, Landshut' }, { key: 'b', text: 'Garage' }] });
+    const open = suggestionRow({ ...suggestion, suggestedBauakteId: null });
+    expect(open.choice).toBe('');
+    expect(open.options[0]).toEqual({ key: '', text: 'Bauakte wählen' });
+  });
+
+  it('sucht in Nummer, Kunde und Bauakte und gehört zum Recht und Modul', () => {
+    const rows = [suggestionRow(suggestion)];
+    for (const q of ['re-1', 'huber', '2026-041', '']) expect(filterSuggestions(rows, q)).toHaveLength(1);
+    expect(filterSuggestions(rows, 'moser')).toHaveLength(0);
+    expect(routes.find((r) => r.name === 'voucherSuggestions')?.permission).toBe('lexware.suggestions');
+    expect(filterPermissions({ lexware: false }, ['lexware.suggestions'])).toEqual([]);
   });
 });

@@ -325,6 +325,16 @@ automatische Zuordnung von Hand aufgehoben, merkt EstrichONE den Beleg (`lexware
 erneut automatisch zu. `GET settings/integrations/lexware/auto-assigned` liefert die letzten 50 automatisch zugeordneten
 Belege mit Grund (Verwaltung › Lexware Office).
 
+### Belegvorschläge
+
+Belege, die der Lauf nicht sicher zuordnen kann, merkt er sich in `lexware_voucher_suggestions` (je Beleg ein Eintrag mit
+`checked_at`). `offered` ist gesetzt, wenn der Kunde eine offene Bauakte hat und der Beleg weder Entwurf noch storniert noch
+mehr als 90 Tage älter als die Bauakte ist (ältere nur ab der Vorschlagsschwelle von `LexwareVoucherRanking`). Bei Gleichstand
+bleibt `bauakte_id` leer, dann wählt der Benutzer. Ist `autoAssign` aus, werden auch sichere Belege nur vorgeschlagen.
+Je Lauf liest EstrichONE höchstens 20 Belege einzeln: zuerst noch nicht geprüfte, dann die am längsten nicht geprüften.
+Bestätigt wird über `POST bauakten/{id}/lexware/vouchers/assign`; abgelehnte Belege (`dismissed_at`) prüft der Lauf nicht mehr.
+Das Recht `lexware.suggestions` hat ab Werk nur die Administratorrolle.
+
 ## Status der Bauakte aus Lexware Office
 
 Regeln `quoteSent`, `ordered`, `quoteDeclined`, `invoiced` und `paid` der automatischen Statuswechsel
@@ -416,6 +426,10 @@ solange die Phase `review` ist; `review_stamp` merkt den Zahlstand.
 | `GET bauakten/{id}/lexware/candidates` | `invoices.assign` | Belege zum Zuordnen: Belege des Kunden der Bauakte mit Vorschlag, mit `number` Suche über die Belegnummer |
 | `POST bauakten/{id}/lexware/vouchers/assign` | `invoices.assign` | Beleg zuordnen (`lexwareId`, `type`); schreibt nur in EstrichONE |
 | `DELETE bauakten/{id}/lexware/vouchers/{linkId}` | `invoices.assign` | Zuordnung lösen |
+| `GET lexware/suggestions` | `lexware.suggestions` und `invoices.read` | Belegvorschläge (`dismissed=true` abgelehnte, `bauakteId` nur Kunde dieser Bauakte) |
+| `GET lexware/suggestions/count` | `lexware.suggestions` und `invoices.read` | Zahl der offenen Vorschläge |
+| `POST lexware/suggestions/check` | zusätzlich `invoices.assign` | Belege jetzt prüfen |
+| `POST lexware/suggestions/{lexwareId}/dismiss`, `/restore` | zusätzlich `invoices.assign` | Vorschlag ablehnen bzw. wieder aufnehmen |
 
 | `GET lexware/articles` | `materials.read` | Artikel und Leistungen mit Abgleichstand (ohne Aufruf bei Lexware Office); Modul `lexwareArticles` oder `quotations` |
 | `PUT lexware/articles/{id}` | `materials.manage` | Eintrag anlegen oder ändern (nur in EstrichONE, mit `version`) |

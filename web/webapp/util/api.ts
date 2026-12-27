@@ -74,6 +74,13 @@ export function onUnreachable(listener: () => void): void {
 	unreachableHit = listener;
 }
 
+let serverFailureHit: () => void = () => undefined;
+
+/** Unerwarteter Serverfehler (500 ohne eigenen Code): prüfen, ob das ganze System gestört ist, dann Störungsseite. */
+export function onServerFailure(listener: () => void): void {
+	serverFailureHit = listener;
+}
+
 let passwordChangeHit: () => void = () => undefined;
 
 /**
@@ -342,6 +349,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	}
 	if (!response.ok) {
 		const error = await toError(response);
+		if (response.status === 500) serverFailureHit();
 		if (response.status === 503 && error.code === "MAINTENANCE") {
 			maintenanceHit(error.problem);
 		}

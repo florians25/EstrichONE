@@ -41,6 +41,7 @@ Die Rechte stehen unter **Rollen und Rechte** im Bereich **Lexware Office**. Sie
 | Belege und Beträge sehen | Belege, Beträge und den Stand des Abgleichs am Kunden und in der Bauakte ansehen, auch im PDF der Bauakte |
 | Beleg-PDF öffnen | Belege als PDF anzeigen und herunterladen |
 | Belege zuordnen und Kunden verknüpfen | Belege Bauakten zuordnen, Kunden verknüpfen und anlegen, Abweichungen entscheiden |
+| Belegvorschläge prüfen | Belege ohne sichere Zuordnung bestätigen oder ablehnen; ab Werk nur in der Rolle **Administrator** |
 | Kunden aus Lexware übernehmen | Kontakte aus Lexware Office als Kunden anlegen, einzeln oder alle auf einmal (zusätzlich ist das Recht nötig, Kunden zu bearbeiten) |
 | Lexware Office einrichten | Schlüssel, Vorgaben und den Kundenabgleich in der Verwaltung |
 
@@ -408,6 +409,31 @@ Beleg hängen (zum Beispiel die Gutschrift zur Rechnung). Mit dem zweiten Schalt
 mehrere Bauakten in Frage, ordnet EstrichONE nie selbst zu, sondern zeigt den Beleg weiter als Vorschlag. Automatisch
 zugeordnete Belege tragen in der Tabelle den Grund. Heben Sie eine solche Zuordnung auf, merkt sich EstrichONE das und
 ordnet den Beleg nicht erneut zu. Die zuletzt automatisch zugeordneten Belege sehen Sie in den Einstellungen.
+
+### Belegvorschläge prüfen {#belegvorschlaege}
+
+Hat ein Kunde gerade eine offene Bauakte und liegt in Lexware Office ein neuer Beleg für ihn vor, bei dem die
+Bauaktennummer oder ein anderer sicherer Bezug fehlt, ordnet EstrichONE ihn nicht selbst zu. Der Beleg erscheint unter
+**Auftragsbearbeitung** → **Belegvorschläge**. Die Zahl im Menü nennt die Belege, die noch zu prüfen sind.
+
+![Belegvorschläge](bilder/belegvorschlaege.png "Belege ohne sicheren Bezug mit vorgeschlagener Bauakte und Grund")
+
+- EstrichONE wählt die Bauakte vor, die am besten passt, und nennt den Grund, zum Beispiel **Adresse stimmt überein** oder
+  **Einzige offene Bauakte des Kunden**. Passen mehrere gleich gut, wählen Sie die Bauakte selbst.
+- **Übernehmen** ordnet den Beleg der gewählten Bauakte zu. Vorher geschieht nichts. Ein Klick auf den Beleg zeigt ihn als PDF.
+- **Ablehnen** nimmt den Beleg aus der Liste. Er wird nicht mehr vorgeschlagen und nicht automatisch zugeordnet. Unter
+  **Abgelehnt** holt **Wieder vorschlagen** ihn zurück.
+- **Jetzt prüfen** holt neue Belege sofort, sonst geschieht das regelmäßig im Hintergrund. Je Lauf prüft EstrichONE höchstens
+  20 Belege einzeln, bei vielen Belegen dauert es deshalb mehrere Läufe.
+
+Vorgeschlagen werden Belege von Kunden, die mit Lexware Office verknüpft sind. Entwürfe und stornierte Belege bleiben außen
+vor, ebenso Belege, die mehr als 90 Tage älter als die Bauakte sind, außer Adresse oder Bauvorhaben passen. Ist **Belege
+automatisch zuordnen** ausgeschaltet, erscheinen auch sichere Belege hier.
+
+In der Bauakte weist der Reiter **Lexware Office** auf offene Vorschläge des Kunden hin.
+
+**Wer sieht das?** Ab Werk nur Administratoren. Sollen weitere Personen prüfen, geben Sie ihrer Rolle unter **Verwaltung** →
+**Rollen** das Recht **Belegvorschläge prüfen**.
 
 ![Belege im Reiter Lexware Office](bilder/lexware-rechnungen.png "Tabelle Belege mit Status und Aktionen")
 

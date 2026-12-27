@@ -36067,6 +36067,208 @@
         ]
       }
     },
+    "/api/v1/lexware/suggestions": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Belegvorschläge: nicht sicher zuordenbare Belege von Kunden mit offener Bauakte (dismissed=true: abgelehnte; bauakteId: nur Kunde dieser Bauakte)",
+        "operationId": "ListLexwareVoucherSuggestions",
+        "parameters": [
+          {
+            "name": "dismissed",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "bauakteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LexwareVoucherSuggestionResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/suggestions/count": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Zahl der offenen Belegvorschläge",
+        "operationId": "CountLexwareVoucherSuggestions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareSuggestionCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/suggestions/check": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Belege jetzt prüfen: sichere zuordnen, unsichere vorschlagen (je Lauf begrenzt)",
+        "operationId": "CheckLexwareVoucherSuggestions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoAssignRun"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Failed Dependency",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/suggestions/{lexwareId}/dismiss": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Vorschlag ablehnen: Der Beleg wird nicht mehr vorgeschlagen und nicht automatisch zugeordnet",
+        "operationId": "DismissLexwareVoucherSuggestion",
+        "parameters": [
+          {
+            "name": "lexwareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/suggestions/{lexwareId}/restore": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Abgelehnten Vorschlag wieder zeigen",
+        "operationId": "RestoreLexwareVoucherSuggestion",
+        "parameters": [
+          {
+            "name": "lexwareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bauakten/{id}/lexware": {
       "get": {
         "tags": [
@@ -44931,6 +45133,30 @@
           }
         }
       },
+      "AutoAssignRun": {
+        "required": [
+          "checked",
+          "assigned",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assigned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AutomaticMailTypeDto": {
         "required": [
           "key",
@@ -47201,6 +47427,13 @@
           },
           "residualSand": {
             "maxLength": 20,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectType": {
+            "maxLength": 40,
             "type": [
               "null",
               "string"
@@ -52024,6 +52257,13 @@
           "siteAddressForCustomer": {
             "type": "boolean",
             "default": false
+          },
+          "projectType": {
+            "maxLength": 40,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -63241,6 +63481,48 @@
           }
         }
       },
+      "LexwareSuggestionBauakte": {
+        "required": [
+          "id",
+          "number",
+          "title",
+          "city"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LexwareSuggestionCount": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "LexwareSyncState": {
         "required": [
           "state",
@@ -63592,6 +63874,95 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "LexwareVoucherSuggestionResponse": {
+        "required": [
+          "lexwareId",
+          "type",
+          "number",
+          "voucherDate",
+          "grossAmount",
+          "currency",
+          "status",
+          "url",
+          "customerId",
+          "customerName",
+          "suggestedBauakteId",
+          "reason",
+          "bauakten",
+          "dismissedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voucherDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "grossAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "suggestedBauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareSuggestionBauakte"
+            }
+          },
+          "dismissedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

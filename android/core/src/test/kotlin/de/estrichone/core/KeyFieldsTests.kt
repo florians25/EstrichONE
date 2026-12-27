@@ -37,11 +37,12 @@ class KeyFieldsTests {
     }
 
     @Test
-    @DisplayName("Wichtigste Angaben: ältere Server ohne Auswahl nutzen die Vorgabe, höchstens fünf")
+    @DisplayName("Wichtigste Angaben: ältere Server ohne Auswahl nutzen die Vorgabe mit Projektart und Estrichdaten")
     fun fallback() {
         val older = schema(null)
         assertNull(older.keyFields)
-        assertEquals(FormSchema.MAX_KEY_FIELDS, FormSchema.DEFAULT_KEY_FIELDS.size)
+        assertTrue(FormSchema.DEFAULT_KEY_FIELDS.size <= FormSchema.MAX_KEY_FIELDS)
+        assertEquals("projectType", FormSchema.DEFAULT_KEY_FIELDS.first())
         assertEquals(listOf("screedType", "nominalThicknessMm", "totalArea", "desiredDate"), older.keyFieldList().map { it.key })
         assertEquals(5, schema("""["objectType","totalArea","plannedStart","screedType","nominalThicknessMm"]""").keyFieldList().size)
     }

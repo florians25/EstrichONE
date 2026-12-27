@@ -326,6 +326,8 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
         }
         // Kundenansicht: Vollbild über Inhalt und Navigation, damit beim Zeigen des Geräts nichts Internes zu sehen ist.
         nav.customerView?.let { view -> CustomerViewOverlay(view) { nav.customerView = null } }
+        // Störung auf dem Server: eigene Seite, schließt sich von selbst, sobald der Abgleich wieder gelingt.
+        ServerOutageOverlay(session)
         // Wartung und Update: Sperrbildschirm über allem (auch über Navigation und offenen Fenstern).
         SystemLockOverlay(session)
       }

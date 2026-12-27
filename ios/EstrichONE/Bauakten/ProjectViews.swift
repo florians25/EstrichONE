@@ -469,6 +469,7 @@ extension FormSchema.Field {
     /// Symbol für eingebaute Felder; eigene Felder ohne.
     var builtinSymbol: String {
         switch key {
+        case "projectType": "hammer"
         case "objectType": "house"
         case "totalArea": "square.dashed"
         case "floors": "building.2"

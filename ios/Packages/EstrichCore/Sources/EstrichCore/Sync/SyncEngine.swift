@@ -77,6 +77,8 @@ public actor SyncEngine {
     private let files: FileVault
     private let now: @Sendable () -> Date
     private var running: Task<SyncOutcome, Never>?
+    /// Serverfehler (5xx, keine Wartung), der den letzten Lauf unterbrochen hat; für die Störungsseite.
+    public private(set) var serverFailure: APIError?
     private var preparedAfterLaunch = false
 
     private let retention: LocalCopyRetention
@@ -103,6 +105,7 @@ public actor SyncEngine {
     }
 
     private func run(includeScope: Bool) async -> SyncOutcome {
+        serverFailure = nil
         do {
             if !preparedAfterLaunch {
                 try await store.resetInterruptedOperations()
@@ -119,7 +122,10 @@ public actor SyncEngine {
         } catch let error as APIError {
             if error == .offline { return .offline }
             if error.status == 503, error.code == "MAINTENANCE" { return .maintenance(message: error.serverMessage) }
-            if let status = error.status, status >= 500 || status == 429 { return .retryLater }
+            if let status = error.status, status >= 500 || status == 429 {
+                if status >= 500 { serverFailure = error }
+                return .retryLater
+            }
             return .failed(error)
         } catch {
             return .failed(.invalidResponse)

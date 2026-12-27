@@ -81,10 +81,43 @@ public sealed class CustomerPortalTests
 
         using var page = await client.GetAsync(new Uri("/api/v1/public/inquiries/forms/abc", UriKind.Relative), Ct);
         page.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
-        (await page.Content.ReadAsStringAsync(Ct)).ShouldContain("Diese Seite ist gerade nicht verfügbar.");
+        (await page.Content.ReadAsStringAsync(Ct)).ShouldContain("Technische Störung");
 
         using var link = await client.GetAsync(new Uri("/api/v1/public/confirmations/abc", UriKind.Relative), Ct);
         link.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
         (await link.Content.ReadAsStringAsync(Ct)).ShouldContain("SERVER_UNAVAILABLE");
+    }
+
+    [Theory]
+    [InlineData(false, "Technische Störung")]
+    [InlineData(true, "Wartungsarbeiten")]
+    public async Task Fehler_der_API_zeigen_Kunden_eine_Hinweisseite_statt_technischer_Antwort(bool planned, string title)
+    {
+        var status = Directory.CreateTempSubdirectory("portal-status");
+        try
+        {
+            if (planned)
+            {
+                await File.WriteAllTextAsync(Path.Combine(status.FullName, "wartung.json"), "{}", Ct);
+            }
+
+            await using var app = CustomerPortal.Build([$"--EstrichOne:Portal:StatusPath={status.FullName}"], b => b.WebHost.UseTestServer(),
+                new Handler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                {
+                    Content = new StringContent("{\"code\":\"INTERNAL_ERROR\"}", null, "application/problem+json"),
+                }));
+            await app.StartAsync(Ct);
+            using var client = app.GetTestClient();
+            using var page = await client.GetAsync(new Uri("/api/v1/public/customer", UriKind.Relative), Ct);
+            page.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+            page.Content.Headers.ContentType!.MediaType.ShouldBe("text/html");
+            var html = await page.Content.ReadAsStringAsync(Ct);
+            html.ShouldContain($"<h1>{title}</h1>");
+            html.ShouldNotContain("INTERNAL_ERROR");
+        }
+        finally
+        {
+            status.Delete(recursive: true);
+        }
     }
 }

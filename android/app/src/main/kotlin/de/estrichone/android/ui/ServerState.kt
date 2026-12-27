@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,10 +36,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +60,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import de.estrichone.android.Session
 import de.estrichone.core.ServerProblem
 import de.estrichone.core.ServerProblemAction
 import de.estrichone.core.ServerProblemKind
@@ -176,11 +183,37 @@ fun ServerStateView(
 
 /** Schmale Leiste für denselben Zustand über vorhandenen Inhalten (z. B. Liste vom Gerät, Server gerade weg). */
 @Composable
-fun ServerStateBanner(problem: ServerProblem, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+fun ServerStateBanner(problem: ServerProblem, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null, onDetails: (() -> Unit)? = null) {
     val style = look(problem.kind)
     Banner("${problem.title}. ${if (problem.keepsLocalDataUsable) "Gespeichertes bleibt nutzbar." else problem.text}", style.icon, style.tint,
-        style.background, modifier.testTag("serverStateBanner"), action = if (problem.retryable && onRetry != null) "Erneut versuchen" else null,
-        onAction = onRetry)
+        style.background, modifier.testTag("serverStateBanner"), action = when {
+            onDetails != null -> "Details"
+            problem.retryable && onRetry != null -> "Erneut versuchen"
+            else -> null
+        }, onAction = onDetails ?: onRetry)
+}
+
+/**
+ * Störungsseite der App (wie iOS): was los ist, was nutzbar bleibt, Fehlernummer und automatischer Neuversuch. Öffnet sich über
+ * „Details“ in der Leiste und einmal von selbst, wenn der Server wiederholt mit einem Fehler antwortet.
+ */
+@Composable
+fun ServerOutageOverlay(session: Session) {
+    val visible by session.outagePage.collectAsState()
+    val status by session.status.collectAsState()
+    val problem = status.failure ?: return
+    if (!visible) return
+    Dialog(onDismissRequest = { session.showOutage(false) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = tones.canvas) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().testTag("outagePage"), horizontalAlignment = Alignment.CenterHorizontally) {
+                ServerStateView(problem, Modifier.weight(1f), screen = "Abgleich", onRetry = { session.synchronizeNow() })
+                OutlinedButton(onClick = { session.showOutage(false) },
+                    modifier = Modifier.padding(Space.l).widthIn(max = 440.dp).fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Offline weiterarbeiten")
+                }
+            }
+        }
+    }
 }
 
 /** Ladeanzeige während eines Neuversuchs (gleiche Fläche wie der Zustand, damit nichts springt). */

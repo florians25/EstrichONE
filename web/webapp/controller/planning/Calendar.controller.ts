@@ -257,11 +257,21 @@ export default class Calendar extends BaseController {
 			this.reloadTimer = setTimeout(() => void this.load(), 400);
 		};
 		for (const type of ["event", "calendar", "response", "planning"]) source.addEventListener(type, reload);
+		// Nach einem Abbruch wieder verbunden: verpasste Änderungen nachladen.
+		let opened = false;
+		source.onopen = () => {
+			if (opened) reload();
+			opened = true;
+		};
 		source.onerror = () => {
 			if (source.readyState === EventSource.CLOSED) {
 				this.stream = null;
 				clearTimeout(this.streamRetry);
-				this.streamRetry = setTimeout(() => { if (this.shown()) this.connect(); }, 15_000);
+				this.streamRetry = setTimeout(() => {
+					if (!this.shown()) return;
+					this.connect();
+					void this.load();
+				}, 15_000);
 			}
 		};
 	}
@@ -601,6 +611,8 @@ export default class Calendar extends BaseController {
 				absences: { available: !!absences?.available, visible: !!absences && !absences.hidden, color: absences?.color ?? "#7A5BA8" },
 			});
 		} catch (error) {
+			// Überholte Anfrage (inzwischen weitergeblättert): weder Meldung noch Neuzeichnen mit altem Stand.
+			if (seq !== this.loadSeq) return;
 			m.setProperty("/error", (error as Error).message);
 		}
 		m.setProperty("/busy", false);
@@ -898,7 +910,7 @@ export default class Calendar extends BaseController {
 		// Monatsansicht: Klick in einen leeren Tag legt einen ganztägigen Termin an.
 		if (this.model().getProperty("/mode") !== "monat") return;
 		const start = e.getParameter("startDate" as never) as Date;
-		if (start) void openQuickCreate({ start, end: new Date(start.getTime() + 86400_000), allDay: true, anchor: this.byId("spc") as Control });
+		if (start) void openQuickCreate({ start, end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1), allDay: true, anchor: this.byId("spc") as Control });
 	}
 
 	onDrop(e: Event): void {
@@ -911,6 +923,13 @@ export default class Calendar extends BaseController {
 		void this.move(appointment.getKey(), e.getParameter("startDate" as never) as Date, e.getParameter("endDate" as never) as Date, true);
 	}
 
+	/** Verschieben abgelehnt oder abgebrochen: Kachel zurück an ihren Platz, auch wenn sich an den Daten nichts geändert hat. */
+	private resetGrid(): void {
+		this.render();
+		(this.byId("grid") as TimeGrid | undefined)?.resetDrag();
+		(this.byId("spc") as Control | undefined)?.invalidate();
+	}
+
 	private async move(key: string, start: Date, end: Date, resized = false): Promise<void> {
 		const k = this.parseKey(key);
 		const allDay = start.getHours() === 0 && start.getMinutes() === 0 && end.getHours() === 0 && end.getMinutes() === 0 && end > start;
@@ -921,14 +940,14 @@ export default class Calendar extends BaseController {
 		const o = this.occurrences.find((x) => x.eventId === k.id && x.start === k.start);
 		if (!o?.canEdit) {
 			showToast("Diesen Termin dürfen Sie nicht ändern.");
-			this.render();
+			this.resetGrid();
 			return;
 		}
 		let scope = "series";
 		if (o.isRecurring) {
 			const chosen = await askScope("Verschieben");
 			if (!chosen) {
-				this.render();
+				this.resetGrid();
 				return;
 			}
 			scope = chosen;
@@ -941,6 +960,7 @@ export default class Calendar extends BaseController {
 			showToast(`„${o.title}“ verschoben`);
 			calendarChanged();
 		} else {
+			this.resetGrid();
 			void this.load();
 		}
 	}
@@ -950,7 +970,7 @@ export default class Calendar extends BaseController {
 		const item = this.overlay.find((x) => x.id === id && x.day === day && x.layer === layer);
 		if (layer !== "planning" || !item?.editable) {
 			showToast(layer === "planning" ? "Einsätze ändern dürfen nur Personen mit Planungsrecht." : "Abwesenheiten werden in der Planung geändert.");
-			this.render();
+			this.resetGrid();
 			return;
 		}
 		const body = assignmentMove({ allDay: item.allDay, startTime: item.startTime, endTime: item.endTime }, start, end, resized);
@@ -959,6 +979,7 @@ export default class Calendar extends BaseController {
 			showToast(`Einsatz „${item.title}“ verschoben`);
 			EventBus.getInstance().publish("estrichone", "planningChanged", {});
 		} else {
+			this.resetGrid();
 			void this.load();
 		}
 	}

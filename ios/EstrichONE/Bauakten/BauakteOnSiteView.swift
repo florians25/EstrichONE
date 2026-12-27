@@ -9,17 +9,15 @@ enum BauakteOnSiteCommand {
     /// Bereich der Bauakte öffnen (Fotos und Dokumente, Bautagebuch, Kontakte …).
     case area(BauakteArea)
     case preview(FileItem)
+    /// Eine Kenndate ändern (Stelle in der Liste der Kenndaten).
+    case editFact(Int)
     /// Zur vollständigen Bauakte wechseln.
     case allDetails
 }
 
-/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf oben rechts der Status als farbiges Kennzeichen
-/// (Antippen ändert ihn, falls berechtigt) vor „Alle Details“. Die Route startet über den Standort, angerufen wird über die
-/// Ansprechpartner, der Tagesbericht steht unter „Erfassen“ unten rechts.
-/// Darunter „Zur Information“ (nur lesen; links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort,
-/// Bemerkungen, Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“ (nur Aufgaben
-/// und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Für die Bedienung mit
-/// Handschuhen: große Trefferflächen.
+/// iPad-Ansicht der Bauakte: oben der Kopf mit Status, Adresse und den Schnellaktionen wie auf dem iPhone, darunter die Kenndaten
+/// über die ganze Breite, dann zwei Spalten (ab 1080 Punkten drei) mit allem, was vor Ort gilt, und unten alle Bereiche
+/// der Bauakte mit Kurzinfo. Mit Berechtigung lässt sich jede Angabe direkt über den Stift ändern.
 /// Alles aus der lokalen Ablage, also auch ohne Verbindung; Erfasstes läuft über die bestehende Übertragung.
 /// Zusammenstellung und Reihenfolge: `OnSiteBoard` (EstrichCore).
 struct BauakteOnSiteView: View {
@@ -33,6 +31,11 @@ struct BauakteOnSiteView: View {
     let statusMenu: AnyView?
     /// Materialbedarf sichtbar (Modul „Bestellungen“ und Recht).
     let showsMaterial: Bool
+    /// Schnellaktionen (Route, Anrufen, Chat, Foto, Material) und Kennzeichen im Kopf, wie auf dem iPhone.
+    let actions: AnyView
+    let chips: AnyView
+    /// Zahl der erfassten Basisdaten (Kurzinfo im Bereich „Basisdaten“).
+    let projectCount: Int
     let width: CGFloat
     let perform: (BauakteOnSiteCommand) -> Void
 
@@ -52,36 +55,24 @@ struct BauakteOnSiteView: View {
             viewOnly: content.viewOnly)
     }
 
-    /// Drei Spalten nebeneinander; bei sehr großer Schrift oder wenig Breite untereinander.
-    private var threeColumns: Bool { width >= 760 && !typeSize.isAccessibilitySize }
+    private var columnCount: Int { OnSiteBoard.boardColumnCount(width: width, largeText: typeSize.isAccessibilitySize) }
+    /// Feste Spaltenbreite: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
+    private var columnWidth: CGFloat { (width - Space.l * CGFloat(columnCount + 1)) / CGFloat(columnCount) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.l) {
                 header
-                if threeColumns {
-                    // Feste Spaltenbreiten: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
-                    let column = (width - Space.l * 4) / 3
-                    // Links „Zur Information“ über zwei Spalten (alles Wichtige ohne Blättern), rechts Aufgaben und Mängel.
-                    HStack(alignment: .top, spacing: Space.l) {
-                        VStack(alignment: .leading, spacing: Space.xl) {
-                            infoSection(column: column)
-                            capturedSection
+                keyFactsCard
+                HStack(alignment: .top, spacing: Space.l) {
+                    ForEach(Array(sections.enumerated()), id: \.offset) { _, column in
+                        VStack(alignment: .leading, spacing: Space.l) {
+                            ForEach(column, id: \.self) { boardSection($0) }
                         }
-                        .frame(width: column * 2 + Space.l, alignment: .topLeading)
-                        // Rechts oben die Fotos und Videos, darunter Aufgaben und Mängel.
-                        VStack(alignment: .leading, spacing: Space.xl) {
-                            mediaSection
-                            workColumn
-                        }
-                        .frame(width: column, alignment: .topLeading)
+                        .frame(width: columnWidth, alignment: .topLeading)
                     }
-                } else {
-                    mediaSection
-                    infoColumn
-                    workColumn
-                    capturedSection
                 }
+                areasSection
             }
             .padding(Space.l)
         }
@@ -89,37 +80,162 @@ struct BauakteOnSiteView: View {
         .accessibilityIdentifier("bauakteOnSite")
     }
 
+    private var sections: [[OnSiteBoard.BoardSection]] {
+        OnSiteBoard.boardColumns(infoBlocks, hasMedia: !stripFiles.isEmpty, hasWork: input.tasksOn && !content.viewOnly,
+                                 hasCaptured: !captured.isEmpty, count: columnCount)
+    }
+
+    @ViewBuilder
+    private func boardSection(_ section: OnSiteBoard.BoardSection) -> some View {
+        switch section {
+        case .media: mediaSection
+        case .work: workSection
+        case .captured: capturedSection
+        default: if let block = OnSiteBoard.InfoBlock(rawValue: section.rawValue) { infoBlock(block) }
+        }
+    }
+
     // MARK: Kopf
 
     private var header: some View {
-        // Links Nummer und Bauvorhaben, oben rechts der Status vor „Alle Details“ (bei sehr großer Schrift untereinander).
-        let trailing = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Space.s))
-                                                    : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
-        return HStack(alignment: .top, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                if let number = bauakte.number {
-                    Text(number)
-                        .font(Typo.subhead.monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
+        // Links Nummer, Bauvorhaben und Adresse, rechts Status und „Alle Details“, darunter die Schnellaktionen.
+        let large = typeSize.isAccessibilitySize
+        let line = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.m))
+        let trailing = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
+        return Card(spacing: Space.m) {
+            line {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack(spacing: Space.s) {
+                        Text(bauakte.number ?? "Neu, noch ohne Nummer")
+                            .font(Typo.subhead.monospacedDigit())
+                            .foregroundStyle(Theme.textSecondary)
+                        SyncStateBadge(state: bauakte.syncState)
+                    }
+                    Text(bauakte.title)
+                        .font(Typo.title)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Label(bauakte.addressLine ?? "Adresse fehlt", systemImage: bauakte.addressLine == nil ? "mappin.slash" : "mappin.and.ellipse")
+                        .font(Typo.subhead)
+                        .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    chips
                 }
-                Text(bauakte.title)
-                    .font(Typo.title)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            trailing {
-                statusBadge
-                Button { perform(.allDetails) } label: {
-                    Label("Alle Details", systemImage: "list.bullet.rectangle")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                trailing {
+                    statusBadge
+                    Button { perform(.allDetails) } label: {
+                        Label("Alle Details", systemImage: "list.bullet.rectangle")
+                    }
+                    .estrichButton(.secondary, size: .regular)
+                    .accessibilityHint("Zeigt die vollständige Bauakte mit allen Bereichen")
+                    .accessibilityIdentifier("onSiteAllDetails")
                 }
-                .estrichButton(.secondary, size: .regular)
-                .accessibilityHint("Zeigt die vollständige Bauakte mit allen Bereichen")
-                .accessibilityIdentifier("onSiteAllDetails")
+                .fixedSize()
             }
-            .fixedSize()
+            actions
+                .frame(maxWidth: 620)
         }
+    }
+
+    // MARK: Kenndaten
+
+    /// Kenndaten über die ganze Breite, drei bis fünf nebeneinander. Mit Berechtigung ändert Antippen die einzelne Angabe,
+    /// auch eine noch fehlende; ohne Berechtigung stehen nur erfasste Angaben da.
+    @ViewBuilder
+    private var keyFactsCard: some View {
+        let editable = content.canEditBauakte
+        let facts = Array(keyFacts.enumerated()).filter { editable || !$0.element.value.isEmpty }
+        let perRow = columnCount == 1 ? 1 : max(2, min(5, Int(width / 215)))
+        Card(spacing: Space.m) {
+            blockHeader("Wichtigste Angaben", symbol: "square.stack.3d.up", edit: facts.isEmpty ? .project : .sectionKeyFacts)
+            if facts.isEmpty {
+                Text(bauakte.project.keyFactsText ?? "Noch keine Angaben erfasst.")
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textSecondary)
+            } else {
+                Grid(alignment: .topLeading, horizontalSpacing: Space.l, verticalSpacing: Space.m) {
+                    ForEach(Array(stride(from: 0, to: facts.count, by: perRow)), id: \.self) { start in
+                        if start > 0 { Divider() }
+                        GridRow {
+                            ForEach(start..<(start + perRow), id: \.self) { position in
+                                if position < facts.count {
+                                    factCell(facts[position].element, index: facts[position].offset, editable: editable)
+                                } else {
+                                    Color.clear.frame(maxWidth: .infinity).frame(height: 0)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            BauakteStampText(bauakte: bauakte)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("onSiteKeyFacts")
+    }
+
+    private func factCell(_ fact: InfoItem, index: Int, editable: Bool) -> some View {
+        Button { perform(.editFact(index)) } label: {
+            FactLine(item: fact, mark: editable ? .edit : nil)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(editable)
+        .accessibilityHint(editable ? "Antippen zum Ändern" : "")
+        .accessibilityIdentifier("onSiteFact-\(index)")
+    }
+
+    // MARK: Bereiche
+
+    /// Alle Bereiche der Bauakte mit Kurzinfo, direkt antippbar.
+    private var areasSection: some View {
+        let areas = BauakteArea.allCases.filter { $0.isAvailable(modules) }
+        let perRow = columnCount == 1 ? 1 : width >= 1080 ? 4 : 3
+        return VStack(alignment: .leading, spacing: Space.m) {
+            columnTitle("Bereiche")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.m, alignment: .top), count: perRow), spacing: Space.m) {
+                ForEach(areas) { area in
+                    let summary = area.summary(content, projectCount: area == .project ? projectCount : 0)
+                    areaTile(area.title, detail: summary.text.prefix(1).uppercased() + summary.text.dropFirst(), symbol: area.symbol,
+                             warns: summary.isMissing, identifier: "onSiteArea-\(area.rawValue)") { perform(.area(area)) }
+                }
+                if showsMaterial {
+                    areaTile("Materialbedarf", detail: "Anforderungen ansehen", symbol: "shippingbox", warns: false, identifier: "onSiteMaterial") {
+                        perform(.capture(.materialList))
+                    }
+                }
+            }
+        }
+    }
+
+    private func areaTile(_ title: String, detail: String, symbol: String, warns: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.m) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                    Text(detail).font(Typo.meta).foregroundStyle(warns ? Theme.warning : Theme.textSecondary)
+                }
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowButtonStyle())
+        .card()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
     }
 
     /// Status als farbiges Kennzeichen oben rechts, so hoch wie „Alle Details“; Antippen öffnet das bestehende Statusmenü
@@ -188,53 +304,17 @@ struct BauakteOnSiteView: View {
         return ("Noch zu tun laut Tagesbericht vom \(date)", open)
     }
 
-    private var shownFacts: [InfoItem] { keyFacts.filter { !$0.value.isEmpty } }
 
     private var infoBlocks: [OnSiteBoard.InfoBlock] {
         OnSiteBoard.infoBlocks(
             hasSiteContact: bauakte.siteContactName != nil || bauakte.siteContactPhone != nil || content.customer != nil,
             hasHints: !content.pinnedNotes.isEmpty || !dispositionNotes.isEmpty,
-            hasKeyFacts: !shownFacts.isEmpty || bauakte.project.keyFactsText != nil,
+            hasKeyFacts: false,
             hasToday: !content.todayAssignments.isEmpty,
             hasOpenTasks: openTasksEntry != nil,
             hasSiteNotes: !siteNotePoints.isEmpty,
             hasConditions: !conditionPoints.isEmpty || !mixingPhotos.isEmpty,
             hasRemarks: remarks != nil)
-    }
-
-    /// Breit: „Zur Information“ in zwei Spalten, links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts
-    /// Standort, Bemerkungen, Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
-    private func infoSection(column: CGFloat) -> some View {
-        let split = OnSiteBoard.infoColumns(infoBlocks)
-        return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle("Zur Information")
-            HStack(alignment: .top, spacing: Space.l) {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    ForEach(split.place, id: \.self) { infoBlock($0) }
-                }
-                .frame(width: column, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: Space.m) {
-                    ForEach(split.site, id: \.self) { infoBlock($0) }
-                }
-                .frame(width: column, alignment: .topLeading)
-            }
-            if !infoBlocks.contains(.keyFacts) { BauakteStampText(bauakte: bauakte) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("onSiteInfo")
-    }
-
-    private var infoColumn: some View {
-        let blocks = infoBlocks
-        return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle("Zur Information")
-            ForEach(blocks, id: \.self) { block in
-                infoBlock(block)
-            }
-            if !blocks.contains(.keyFacts) { BauakteStampText(bauakte: bauakte) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("onSiteInfo")
     }
 
     @ViewBuilder
@@ -243,7 +323,7 @@ struct BauakteOnSiteView: View {
         case .address:
             // Standort: Adresse und darunter eine kleine Karte (Tippen startet die Route); ohne Kartenpunkt ein Knopf.
             Card(spacing: Space.s) {
-                blockTitle("Standort", symbol: "mappin.and.ellipse")
+                blockHeader("Standort", symbol: "mappin.and.ellipse", edit: .siteAddress)
                 VStack(alignment: .leading, spacing: Space.s) {
                     // Straße und Ort je Zeile, damit der Ort nicht getrennt wird.
                     Text(bauakte.addressLine?.replacingOccurrences(of: ", ", with: "\n") ?? "Adresse fehlt")
@@ -259,7 +339,7 @@ struct BauakteOnSiteView: View {
                         }
                         .id("\(latitude),\(longitude)")
                         .frame(maxWidth: .infinity)
-                        .frame(height: 84)
+                        .frame(height: 170)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
                         .accessibilityLabel("Karte der Baustelle")
                         .accessibilityHint("Startet die Route in Karten")
@@ -277,11 +357,17 @@ struct BauakteOnSiteView: View {
             }
         case .siteNotes:
             ConditionPointsBlock(points: siteNotePoints, title: "Hinweise und Zugang")
+                .overlay(alignment: .topTrailing) {
+                    if content.canEditBauakte {
+                        SectionEditButton(label: "Hinweise und Zugang bearbeiten") { perform(.capture(.sectionSiteNotes)) }
+                            .padding(.trailing, Space.m)
+                    }
+                }
                 .accessibilityIdentifier("onSiteSiteNotes")
         case .conditions:
             // Ruhige Karte: Zeilen wie bei den Kenndaten, Fotos zum Mischplatz darunter.
             Card(spacing: Space.s) {
-                blockTitle("Baustellenbedingungen", symbol: "list.bullet.rectangle")
+                blockHeader("Baustellenbedingungen", symbol: "list.bullet.rectangle", edit: .sectionConditions)
                 ForEach(Array(conditionPoints.enumerated()), id: \.element.id) { index, point in
                     if index > 0 { Divider() }
                     FactLine(point: point)
@@ -305,7 +391,7 @@ struct BauakteOnSiteView: View {
         case .remarks:
             if let remarks {
                 Card(spacing: Space.s) {
-                    blockTitle("Bemerkungen", symbol: "text.bubble")
+                    blockHeader("Bemerkungen", symbol: "text.bubble", edit: .sectionRemarks)
                     Text(FreeTextLinks.attributed(remarks))
                         .font(Typo.body)
                         .foregroundStyle(Theme.textPrimary)
@@ -318,12 +404,17 @@ struct BauakteOnSiteView: View {
             }
         case .siteContact:
             Card(spacing: Space.s) {
-                blockTitle("Ansprechpartner vor Ort", symbol: "person.badge.shield.checkmark")
+                blockTitle("Ansprechpartner", symbol: "person.badge.shield.checkmark")
                 if bauakte.siteContactName != nil || bauakte.siteContactPhone != nil {
                     contactLine(name: bauakte.siteContactName ?? bauakte.siteContactPhone ?? "", role: "Vor Ort", phone: bauakte.siteContactPhone)
                 }
                 if let customer = content.customer {
                     contactLine(name: customer.name, role: "Kunde", phone: customer.phone)
+                }
+                // Weitere Beteiligte mit Nummer (Bauleitung, Architekt …); alle stehen im Bereich „Kontakte“.
+                ForEach(content.parties.filter { ContactLink.phone($0.phone ?? $0.mobile) != nil }.prefix(3), id: \.id) { party in
+                    contactLine(name: party.name, role: [party.role.title, party.company].compactMap { $0 }.joined(separator: ", "),
+                                phone: party.phone ?? party.mobile)
                 }
             }
         case .hints:
@@ -335,22 +426,7 @@ struct BauakteOnSiteView: View {
                     HintPointsBlock(title: "Hinweis der Disposition für heute", text: notes, symbol: "text.bubble")
                 }
             }
-        case .keyFacts:
-            // Kenndaten in denselben Zeilen wie die Baustellenbedingungen.
-            Card(spacing: Space.s) {
-                blockTitle("Kenndaten", symbol: "square.stack.3d.up")
-                if shownFacts.isEmpty, let facts = bauakte.project.keyFactsText {
-                    Text(facts).font(Typo.subhead).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(Array(shownFacts.enumerated()), id: \.element.id) { index, fact in
-                    if index > 0 { Divider() }
-                    FactLine(item: fact)
-                }
-                // Wer hat die Bauakte wann angelegt und zuletzt geändert (klein, unter den Kenndaten).
-                BauakteStampText(bauakte: bauakte)
-                    .padding(.top, Space.xs)
-            }
-            .accessibilityIdentifier("onSiteKeyFacts")
+        case .keyFacts: EmptyView() // eigene Karte über die ganze Breite
         case .today:
             Card(spacing: Space.s) {
                 blockTitle("Heutiger Einsatz", symbol: "sun.max")
@@ -407,35 +483,27 @@ struct BauakteOnSiteView: View {
 
     // MARK: Zur Bearbeitung
 
-    private var workColumn: some View {
+    private var workSection: some View {
         let todos = OnSiteBoard.todos(input)
-        return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle(todos.isEmpty ? "Zur Bearbeitung" : "Zur Bearbeitung (\(todos.count))")
-            VStack(spacing: 0) {
-                if todos.isEmpty {
-                    Text("Keine offenen Aufgaben oder Mängel.")
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
-                        .padding(.horizontal, Space.l)
-                }
-                ForEach(Array(todos.enumerated()), id: \.element.id) { index, todo in
-                    if index > 0 { InsetDivider() }
-                    todoRow(todo)
-                }
+        return VStack(alignment: .leading, spacing: 0) {
+            blockTitle(todos.isEmpty ? "Aufgaben und Mängel" : "Aufgaben und Mängel (\(todos.count))", symbol: "checklist")
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.l)
+            if todos.isEmpty {
+                Text("Keine offenen Aufgaben oder Mängel.")
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
+                    .padding(.horizontal, Space.l)
             }
-            .card()
-            .accessibilityIdentifier("onSiteTodos")
-            // Weniger ist mehr: Materialbedarf direkt, alle übrigen Bereiche gesammelt unter „Alle Details“.
-            VStack(spacing: 0) {
-                if showsMaterial {
-                    navigationRow("Materialbedarf", symbol: "shippingbox", identifier: "onSiteMaterial") { perform(.capture(.materialList)) }
-                    InsetDivider()
-                }
-                navigationRow("Alle Bereiche der Bauakte", symbol: "list.bullet.rectangle", identifier: "onSiteAllAreas") { perform(.allDetails) }
+            ForEach(Array(todos.enumerated()), id: \.element.id) { index, todo in
+                if index > 0 { InsetDivider() }
+                todoRow(todo)
             }
-            .card()
         }
+        .card()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("onSiteTodos")
     }
 
     private func todoRow(_ todo: OnSiteBoard.Todo) -> some View {
@@ -489,31 +557,6 @@ struct BauakteOnSiteView: View {
         perform(.area(.work))
     }
 
-    private func navigationRow(_ title: String, symbol: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Space.m) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 32)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(Typo.body)
-                    .foregroundStyle(Theme.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .layoutPriority(1)
-                Chevron()
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(RowButtonStyle())
-        .accessibilityIdentifier(identifier)
-    }
-
     // MARK: Zusätzlich erfasst
 
     private var captured: [OnSiteBoard.Captured] {
@@ -565,24 +608,7 @@ struct BauakteOnSiteView: View {
 
     // MARK: Fotos und Videos
 
-    @ViewBuilder
-    private var mediaButtons: some View {
-        if !content.viewOnly {
-            Button { perform(.capture(.photo)) } label: {
-                Label("Foto aufnehmen", systemImage: "camera")
-            }
-            .estrichButton(.secondary, size: .regular, fullWidth: true)
-            .accessibilityIdentifier("onSiteTakePhoto")
-        }
-        Button { perform(.area(.media)) } label: {
-            Label("Alle anzeigen", systemImage: "square.grid.2x2")
-        }
-        .estrichButton(.secondary, size: .regular, fullWidth: true)
-        .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
-        .accessibilityIdentifier("onSiteMediaAll")
-    }
-
-    /// Neueste Fotos und Videos (alle Tage) für die Vorschauleiste.
+    /// Neueste Fotos und Videos (alle Tage) für die Vorschau.
     private var stripFiles: [FileItem] {
         let items = content.photos.map { file in
             OnSiteBoard.Captured(id: file.id.uuidString, kind: file.isVideo ? .video : .photo, title: file.caption ?? "",
@@ -592,42 +618,37 @@ struct BauakteOnSiteView: View {
         return OnSiteBoard.mediaStrip(items).compactMap { byId[$0.id] }
     }
 
-    /// „Fotos und Videos“ weit oben: Vorschauleiste (Tippen öffnet die Vorschau), „Alle anzeigen“ öffnet den Bereich,
-    /// „Foto aufnehmen“ die Kamera. Ohne Fotos und Videos entfällt der Abschnitt (Foto über „Erfassen“).
-    @ViewBuilder
+    /// Neueste Aufnahmen als Raster (Tippen öffnet die Vorschau), „Alle“ öffnet den Bereich, die Kamera nimmt ein Foto auf.
+    /// Ohne Fotos und Videos entfällt der Abschnitt (Foto über die Schnellaktionen).
     private var mediaSection: some View {
-        let files = stripFiles
-        if !files.isEmpty {
-            VStack(alignment: .leading, spacing: Space.m) {
-                columnTitle("Fotos und Videos")
-                VStack(alignment: .leading, spacing: Space.s) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Space.s) {
-                            ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
-                                Button { perform(.preview(file)) } label: {
-                                    PhotoThumbnail(file: file, radius: Radius.s, showsCaption: false)
-                                        .frame(width: 88, height: 88)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(file.caption ?? (file.isVideo ? "Video" : "Foto"))
-                                .accessibilityIdentifier("onSiteMedia-\(index)")
-                            }
-                        }
-                        .padding(.horizontal, Space.m)
-                    }
-                    // Unter der Leiste: Foto aufnehmen und Alle anzeigen (Bereich mit allen Fotos, Videos und Dokumenten).
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Space.s) { mediaButtons }
-                        VStack(spacing: Space.s) { mediaButtons }
-                    }
-                    .padding(.horizontal, Space.m)
-                }
-                .padding(.vertical, Space.m)
-                .card()
+        let perRow = columnWidth >= 340 ? 4 : 3
+        let files = Array(stripFiles.prefix(perRow * 2))
+        return Card(spacing: Space.m) {
+            HStack(spacing: Space.s) {
+                blockTitle("Fotos und Videos (\(content.photos.count))", symbol: "photo.on.rectangle")
+                Spacer(minLength: 0)
+                Button("Alle") { perform(.area(.media)) }
+                    .font(Typo.subheadStrong)
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
+                    .accessibilityIdentifier("onSiteMediaAll")
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("onSiteMedia")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: perRow), spacing: Space.s) {
+                ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+                    Button { perform(.preview(file)) } label: {
+                        Color.clear
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay { PhotoThumbnail(file: file, radius: Radius.s, showsCaption: false) }
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(file.caption ?? (file.isVideo ? "Video" : "Foto"))
+                    .accessibilityIdentifier("onSiteMedia-\(index)")
+                }
+            }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("onSiteMedia")
     }
 
     private func capturedRow(_ item: OnSiteBoard.Captured, file: FileItem?) -> some View {
@@ -701,6 +722,17 @@ struct BauakteOnSiteView: View {
             .foregroundStyle(Theme.textPrimary)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, Space.xs)
+    }
+
+    /// Überschrift einer Karte mit Stift rechts (nur mit Recht „Bauakten bearbeiten“).
+    private func blockHeader(_ text: String, symbol: String, edit: BauakteAction) -> some View {
+        HStack(spacing: Space.s) {
+            blockTitle(text, symbol: symbol)
+            Spacer(minLength: 0)
+            if content.canEditBauakte {
+                SectionEditButton(label: "\(text) bearbeiten") { perform(.capture(edit)) }
+            }
+        }
     }
 
     private func blockTitle(_ text: String, symbol: String) -> some View {

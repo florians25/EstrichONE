@@ -49,6 +49,7 @@ interface PathRule { path: string; modules: string[]; query?: [string, string] }
 const PATH_RULES: PathRule[] = [
 	{ path: "/anrufe", modules: ["calls"] },
 	{ path: "/anfragen", modules: ["calls"] },
+	{ path: "/belegvorschlaege", modules: ["lexware"] },
 	{ path: "/bauakten/karte", modules: ["map"] },
 	{ path: "/planung/geraete", modules: ["machines"] },
 	{ path: "/planung/kolonnen", modules: ["machines"], query: ["reiter", "geraete"] },
@@ -95,7 +96,7 @@ const PERMISSION_PREFIXES: { modules: string[]; prefixes: string[] }[] = [
 	{ modules: ["fuel"], prefixes: ["fuel."] },
 	{ modules: ["timesheets"], prefixes: ["timesheets."] },
 	// lexware.settings bleibt: Lexware Office wird eingerichtet, bevor das Modul eingeschaltet wird.
-	{ modules: ["lexware"], prefixes: ["invoices.", "lexware.open", "lexware.contacts", "lexware.articles"] },
+	{ modules: ["lexware"], prefixes: ["invoices.", "lexware.suggestions", "lexware.open", "lexware.contacts", "lexware.articles"] },
 	{ modules: ["quotations"], prefixes: ["quotations."] },
 	{ modules: ["salesOrderConfirmations"], prefixes: ["orderconfirmations."] },
 	{ modules: ["salesInvoices"], prefixes: ["salesinvoices."] },

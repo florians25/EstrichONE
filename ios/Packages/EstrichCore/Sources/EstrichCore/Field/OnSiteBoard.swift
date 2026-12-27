@@ -168,6 +168,32 @@ public enum OnSiteBoard {
         return (blocks.filter { left.contains($0) }, blocks.filter { !left.contains($0) })
     }
 
+    /// Abschnitte der iPad-Ansicht unter Kopf und Kenndaten.
+    public enum BoardSection: String, CaseIterable, Sendable {
+        case today, siteNotes, hints, conditions, openTasks, address, media, work, siteContact, remarks, captured
+    }
+
+    /// Spalten nach der Breite des Inhalts: drei nur, wenn jede genug Platz für ganze Zeilen hat; hochkant und neben der Liste zwei.
+    public static func boardColumnCount(width: Double, largeText: Bool) -> Int {
+        if largeText || width < 640 { return 1 }
+        return width >= 1080 ? 3 : 2
+    }
+
+    /// Verteilt die Abschnitte auf die Spalten: links, was vor Ort gilt (heutiger Einsatz, Hinweise, Bedingungen), daneben
+    /// Standort, Fotos, offene Arbeit und Ansprechpartner. Leere Abschnitte entfallen; die Kenndaten stehen eigens darüber.
+    public static func boardColumns(_ blocks: [InfoBlock], hasMedia: Bool, hasWork: Bool, hasCaptured: Bool, count: Int) -> [[BoardSection]] {
+        var shown = Set(blocks.compactMap { BoardSection(rawValue: $0.rawValue) })
+        if hasMedia { shown.insert(.media) }
+        if hasWork { shown.insert(.work) }
+        if hasCaptured { shown.insert(.captured) }
+        let layout: [[BoardSection]] = switch count {
+        case 3...: [[.today, .siteNotes, .conditions], [.address, .siteContact, .hints, .remarks, .openTasks], [.media, .work, .captured]]
+        case 2: [[.today, .siteNotes, .hints, .conditions, .openTasks], [.address, .media, .work, .siteContact, .remarks, .captured]]
+        default: [[.today, .siteNotes, .hints, .address, .work, .media, .conditions, .siteContact, .remarks, .openTasks, .captured]]
+        }
+        return layout.map { $0.filter(shown.contains) }.filter { !$0.isEmpty }
+    }
+
     // MARK: Hinweise und Zugang, Baustellenbedingungen
 
     /// Punkt im Block „Hinweise und Zugang“ (ohne Bezeichnung) oder Zeile der Baustellenbedingungen mit Bezeichnung

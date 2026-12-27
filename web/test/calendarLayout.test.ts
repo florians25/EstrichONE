@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bars, CASCADE_INDENT, contrastRatio, layoutDay, maxColumns, OVERLAP_FACTOR, OVERLAP_MAX_COLUMNS, OVERLAP_TILE_WIDTH, textColorOn, textLines } from "../webapp/util/calendarLayout";
+import { bars, CASCADE_INDENT, contrastRatio, lastDayOf, layoutDay, maxColumns, OVERLAP_FACTOR, OVERLAP_MAX_COLUMNS, OVERLAP_TILE_WIDTH, textColorOn, textLines, visibleBars } from "../webapp/util/calendarLayout";
 
 const day = new Date(2026, 11, 14);
 const at = (h: number, m = 0, d = 14) => new Date(2026, 11, d, h, m);
@@ -85,5 +85,29 @@ describe("Kalender: Anordnung im Zeitraster wie im Google Kalender", () => {
 		expect(textColorOn("#F5C518")).toBe("#1D1D1F");
 		expect(textColorOn("#0A6ED1")).toBe("#FFFFFF");
 		expect(contrastRatio("#0A6ED1", "#FFFFFF")).toBeGreaterThan(4.5);
+	});
+});
+
+describe("Kalender: ganztägige Leiste und Zeitumstellung", () => {
+	const week = Array.from({ length: 7 }, (_, i) => new Date(2026, 11, 14 + i));
+	const full = (key: string, from: number, to: number) => ({ key, title: key, allDay: true, start: new Date(2026, 11, from), end: new Date(2026, 11, to + 1) });
+
+	it("lässt mehrtägige Balken durchlaufen und fasst nur volle Tage zu „+N“ zusammen", () => {
+		const laid = bars([full("messe", 14, 18), full("a", 15, 15), full("b", 15, 15), full("c", 15, 15), full("d", 17, 17)], week);
+		expect(laid.find((b) => b.key === "messe")).toEqual({ key: "messe", first: 0, last: 4, lane: 0 });
+		const three = visibleBars(laid, 7, 3);
+		expect(three.visible.map((b) => b.key).sort()).toEqual(["a", "d", "messe"]);
+		expect(three.hidden.map((keys) => keys.length)).toEqual([0, 2, 0, 0, 0, 0, 0]);
+		const all = visibleBars(laid, 7, 4);
+		expect(all.visible).toHaveLength(5);
+		expect(all.hidden.flat()).toHaveLength(0);
+	});
+
+	it("zeigt Termine an den Tagen der Zeitumstellung zur richtigen Uhrzeit", () => {
+		for (const [month, date] of [[2, 29], [9, 25]]) {
+			const [p] = layoutDay([e("t", new Date(2026, month, date, 8), new Date(2026, month, date, 10, 30))], new Date(2026, month, date));
+			expect([p.startMinute, p.endMinute]).toEqual([480, 630]);
+			expect(lastDayOf(new Date(2026, month, date + 1)).getDate()).toBe(date);
+		}
 	});
 });

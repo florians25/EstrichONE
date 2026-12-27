@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyFieldRows, moveKeyField } from '../webapp/util/keyFields';
-import { DEFAULT_KEY_FIELDS, keyFacts, keyFieldKeys, viewGroups, type FormSchema } from '../webapp/util/formSchema';
+import { DEFAULT_KEY_FIELDS, KEY_FIELDS_MAX, keyFacts, keyFieldKeys, viewGroups, type FormSchema } from '../webapp/util/formSchema';
 import { freeTextBlocks } from '../webapp/util/freeText';
 
 const schema: FormSchema = {
@@ -22,7 +22,7 @@ const schema: FormSchema = {
 const akte = { project: { screedType: 'ct', nominalThicknessMm: 65, totalArea: 120 }, plannedStart: '2026-12-10', plannedEnd: null } as never;
 
 describe('Wichtigste Angaben', () => {
-  it('nimmt die Auswahl des Servers in ihrer Reihenfolge, ohne Freitexte und unbekannte Felder, höchstens fünf', () => {
+  it('nimmt die Auswahl des Servers in ihrer Reihenfolge, ohne Freitexte und unbekannte oder doppelte Felder', () => {
     expect(keyFieldKeys({ ...schema, keyFields: ['totalArea', 'notizen', 'gibtEsNicht', 'screedType'] })).toEqual(['totalArea', 'screedType']);
     expect(keyFieldKeys({ ...schema, keyFields: ['totalArea', 'screedType', 'objectType', 'plannedStart', 'nominalThicknessMm', 'totalArea'] }))
       .toHaveLength(5);
@@ -30,7 +30,8 @@ describe('Wichtigste Angaben', () => {
   });
 
   it('nutzt bei älteren Servern ohne Auswahl die Vorgabe', () => {
-    expect(DEFAULT_KEY_FIELDS).toHaveLength(5);
+    expect(DEFAULT_KEY_FIELDS.length).toBeLessThanOrEqual(KEY_FIELDS_MAX);
+    expect(DEFAULT_KEY_FIELDS).toEqual(expect.arrayContaining(['projectType', 'construction', 'strengthClass', 'heatingType']));
     expect(keyFieldKeys(schema)).toEqual(['screedType', 'nominalThicknessMm', 'totalArea', 'desiredDate']);
   });
 

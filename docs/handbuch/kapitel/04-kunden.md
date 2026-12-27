@@ -144,8 +144,11 @@ Oben stehen Baustelle, Estrich, Fläche und Wunschtermin, darunter die Register 
 - Antwortet der Kunde, erhält Ihr Betrieb eine kurze E-Mail mit der Nachricht.
 - **In Bauakte umwandeln** fragt zuerst ab, was in der Anfrage fehlt, zum Beispiel Telefon, Fläche oder Wunschtermin. Unbekanntes lassen
   Sie leer. Darunter prüfen Sie Bauvorhaben, Kunde, Adresse und ob bereits ein Auftrag vorliegt.
-  Dateien werden auf Wunsch übernommen, alle weiteren Angaben stehen danach in den Bemerkungen der Bauakte.
+  Dateien werden auf Wunsch übernommen.
   Darüber steht dauerhaft der Hinweis, aus welcher Anfrage die Bauakte übernommen wurde. Er lässt sich nicht ändern oder entfernen.
+  Die Angaben stehen danach direkt in den Feldern der Bauakte: Ansprechpartner, Projektart, Fläche, Estrich, Geschosse,
+  Fußbodenheizung, Wunschtermin und jedes eigene Feld des Webformulars, das genauso heißt wie ein Feld der Basisdaten. Nur was
+  sich nicht zuordnen lässt, etwa die Nachricht, steht in den Bemerkungen.
 - **Weitere** → **Ohne Auftrag abschließen** beendet die Anfrage, sie bleibt unter **Alle** erhalten.
 - **Weitere** → **Als Spam melden** sperrt den Absender und löscht diese und seine weiteren Anfragen endgültig, mit Nachrichten, Dateien und E-Mails im
   Versandprotokoll. Weitere Anfragen mit zugeordnetem Kunden bleiben erhalten, umgewandelte lassen sich nicht melden. Bereits
@@ -178,7 +181,7 @@ Reihenfolge der Felder. Unter **Aussehen** lässt sich das ausschalten. Eine Aus
 erscheint als Schaltflächen zum Antippen, längere als Liste.
 
 Fehlende oder falsche Angaben zeigt das Formular direkt am Feld. Kunden können bis zu fünf Fotos oder PDF-Dateien
-mitschicken (je 10 MB, zusammen 25 MB); große Fotos verkleinert das Formular vor dem Senden.
+mitschicken (je 5 MB); große Fotos verkleinert das Formular vor dem Senden.
 
 ### Schutz vor Werbung und unerwünschten Dateien {#formular-schutz}
 

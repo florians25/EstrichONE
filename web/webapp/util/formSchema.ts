@@ -45,16 +45,17 @@ export interface FormSchema {
 }
 
 /** Höchstzahl der Wichtigsten Angaben. */
-export const KEY_FIELDS_MAX = 5;
+export const KEY_FIELDS_MAX = 10;
 /** Vorgabe des Servers, falls er noch keine Auswahl liefert (ältere Server). */
-export const DEFAULT_KEY_FIELDS = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"];
+export const DEFAULT_KEY_FIELDS = ["projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass",
+	"desiredDate"];
 
 /** Für die Wichtigsten Angaben wählbar: alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke). */
 export function isKeyFieldSelectable(f: SchemaField): boolean {
 	return f.type !== "textarea";
 }
 
-/** Wichtigste Angaben: Schlüssel in Anzeigereihenfolge, nur vorhandene wählbare Felder, höchstens fünf. */
+/** Wichtigste Angaben: Schlüssel in Anzeigereihenfolge, nur vorhandene wählbare Felder, höchstens zehn. */
 export function keyFieldKeys(schema: FormSchema): string[] {
 	const available = new Set(fieldsOf(schema).filter(isKeyFieldSelectable).map((f) => f.key));
 	return [...new Set(schema.keyFields ?? DEFAULT_KEY_FIELDS)].filter((k) => available.has(k)).slice(0, KEY_FIELDS_MAX);

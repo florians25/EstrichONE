@@ -26,14 +26,25 @@ für die Seitenleiste, **Heute**, die Pfeile und Monat und Jahr (ein Klick öffn
 suchen**, die Ansicht und **Darstellung** (Farben nach Kalender oder nach Terminart). Oben wählen Sie die Ansicht:
 
 - **Tag**, **3 Tage**, **Woche** und **Mo bis Fr**: Zeitraster von 0 bis 24 Uhr, beim Öffnen auf den Morgen gerollt,
-  mit einer roten Linie für die aktuelle Uhrzeit. Darüber stehen ganztägige und mehrtägige Termine als durchgehende
-  Balken und die Einsätze der Baustellenplanung. Die Überschrift zeigt Monat und Jahr; ein Klick darauf öffnet einen
+  mit einer roten Linie für die aktuelle Uhrzeit. Darüber steht die Leiste **Ganztägig** (siehe unten). Die Überschrift zeigt Monat und Jahr; ein Klick darauf öffnet einen
   kleinen Kalender zur Datumswahl.
 - **Monat**: Passen nicht alle Termine in einen Tag, steht dort „weitere“. Ein Klick zeigt alle Termine des Tages in
   einer Liste; **Tagesansicht öffnen** springt in den Tag.
 - **Terminübersicht**: die nächsten 30 Tage als Liste, nach Tagen gruppiert. Auf dem Smartphone ist sie die Startansicht.
 
 ![Woche mit Farben](bilder/kalender-woche-farben.png "Woche mit Einsätzen je Bauakte in eigener Farbe, links kleiner Monat, Kalender, Kategorien und Planung")
+
+### Ganztägige und mehrtägige Termine
+
+In Tag, 3 Tage und Woche stehen ganztägige Termine, Termine über mehrere Tage und Einsätze ohne Uhrzeit in der Leiste
+**Ganztägig** über dem Zeitraster. Ein Termin über mehrere Tage ist ein durchgehender Balken. Zeigt der Balken am Rand
+einen Pfeil, beginnt der Termin vor dem gezeigten Zeitraum oder geht danach weiter.
+
+- **Alle zeigen:** Zugeklappt hat die Leiste höchstens drei Zeilen, darüber hinaus steht am Tag „+2 weitere“. Der Pfeil
+  links klappt die Leiste auf und wieder zu. EstrichONE merkt sich die Einstellung in diesem Browser.
+- **Anlegen:** Ein Klick auf eine freie Stelle der Leiste öffnet einen neuen ganztägigen Termin an diesem Tag.
+- **Verschieben:** Ziehen Sie einen Balken mit der Maus auf einen anderen Tag. Die Dauer bleibt gleich. **Escape** bricht
+  das Verschieben ab.
 
 ### Gleichzeitige Termine lesbar halten
 

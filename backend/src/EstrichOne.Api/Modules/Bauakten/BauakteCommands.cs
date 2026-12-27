@@ -25,7 +25,7 @@ public sealed record NewBauakte(
     double? Longitude = null, string? Description = null, Guid? CustomerId = null, string? TemplateKey = null,
     BauakteStatus InitialStatus = BauakteStatus.Planned, BauakteProject? Project = null, DateOnly? PlannedStart = null,
     DateOnly? PlannedEnd = null, string? SiteNotes = null, BauaktePhase? InitialPhase = null,
-    string? OriginNote = null);
+    string? OriginNote = null, SiteContact? SiteContact = null);
 
 /// <summary>Anlage einer Bauakte – gemeinsam für REST-API und Synchronisation.</summary>
 public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser currentUser, BauakteNumberGenerator numbers, IBauakteHistory history,
@@ -66,6 +66,12 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
         bauakte.AssignCustomer(request.CustomerId);
         bauakte.ApplyTemplate(request.TemplateKey);
         bauakte.ChangeSiteNotes(request.SiteNotes);
+        if (request.SiteContact is { } contact)
+        {
+            // Längen wie in der Datenbank (BauakteConfigurations); gekürzte Telefonnummern oder Adressen wären falsch.
+            bauakte.ChangeSiteContact(Fitting(contact.Name, 100), Fitting(contact.Phone, 50), Fitting(contact.Email, 320));
+        }
+
         if (request.Project is { } project)
         {
             bauakte.ChangeProject(project);
@@ -122,4 +128,6 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
 
         return (bauakte, CreateBauakteOutcome.Created);
     }
+
+    private static string? Fitting(string? value, int maxLength) => value?.Trim() is { Length: > 0 } text && text.Length <= maxLength ? text : null;
 }

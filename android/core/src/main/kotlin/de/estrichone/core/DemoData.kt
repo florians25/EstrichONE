@@ -211,7 +211,7 @@ object DemoData {
             listOf(mapOf("kind" to "office", "number" to "0871 97 40 0", "label" to "Bauamt")), listOf(mapOf("address" to "bauamt@ergolding.example", "label" to "Bauamt")))
 
         bauakte(EFH, "2026-041", "EFH Schneider, Neubau", "inProgress", "Ahornweg 3", "84028", "Landshut", SCHNEIDER,
-            mapOf("objectType" to "efh", "floors" to "EG, OG", "totalArea" to 142.5, "priority" to "normal", "screedType" to "ct", "construction" to "heated",
+            mapOf("projectType" to "newBuild", "objectType" to "efh", "floors" to "EG, OG", "totalArea" to 142.5, "priority" to "normal", "screedType" to "ct", "construction" to "heated",
                 "nominalThicknessMm" to 65, "strengthClass" to "C25-F4", "underfloorHeating" to true, "heatingType" to "water", "insulation" to "EPS 035 DEO",
                 "insulationThicknessMm" to 40, "waterOnSite" to true, "powerOnSite" to true,
                 "desiredDate" to day(2), "buildingAccess" to "Haustür an der Rückseite, Schlüssel bei Familie Huber gegenüber, bitte vorher klingeln", "mixingSite" to "Hofeinfahrt links neben der Garage, genug Platz für Silo und Mischpumpe",
@@ -222,11 +222,11 @@ object DemoData {
                 "siteNotes" to "Zufahrt über die Hofeinfahrt, Schlüssel bei Familie Huber (Tel. 0871 4433221).\nHund im Garten, Tor bitte immer schließen.\n\nPumpe am Straßenrand, Schlauch über die Terrasse.",
                 "siteContactName" to "Herr Schneider", "siteContactPhone" to "0171 2345678", "updatedAt" to time(-1800)))
         bauakte(HALLE, "2026-042", "Halle Gewerbering", "planned", "Gewerbering 3", "84030", "Ergolding", HUBER_BAU,
-            mapOf("objectType" to "industrial", "totalArea" to 600, "screedType" to "ct", "construction" to "bonded", "nominalThicknessMm" to 50,
+            mapOf("projectType" to "commercial", "objectType" to "industrial", "totalArea" to 600, "screedType" to "ct", "construction" to "bonded", "nominalThicknessMm" to 50,
                 "strengthClass" to "C30-F5", "underfloorHeating" to false, "priority" to "high"),
             3, 5, mapOf("description" to "Industrieestrich im Verbund, 600 m²", "siteNotes" to "Zufahrt nur bis 7,5 t"))
         bauakte(PRAXIS, "2026-038", "Praxis Dr. Maier, Sanierung", "drying", "Altstadt 12", "84028", "Landshut", MAIER,
-            mapOf("objectType" to "renovation", "totalArea" to 85, "screedType" to "caf", "construction" to "floating", "nominalThicknessMm" to 45,
+            mapOf("projectType" to "renovation", "objectType" to "renovation", "totalArea" to 85, "screedType" to "caf", "construction" to "floating", "nominalThicknessMm" to 45,
                 "strengthClass" to "CA-C25-F4", "underfloorHeating" to true, "heatingType" to "water"), -12, -10,
             // Sanierung im Bestand: Untergrund aus dem Vorauftrag bekannt, daher keine Erstbegehung.
             // Phase vom Server: belegreif laut CM-Messung (grober Status für ältere Apps: Trocknung).
@@ -234,12 +234,12 @@ object DemoData {
                 "initialInspectionWaived" to true, "initialInspectionWaivedReason" to "Untergrund aus dem Vorauftrag bekannt",
                 "initialInspectionWaivedByName" to "Max Huber", "initialInspectionWaivedAt" to time(-14L * 86400)))
         bauakte(ISARPARK, "2026-044", "MFH Isarpark, Haus B", "planned", "Am Isarpark 7", "84034", "Landshut", WOHNBAU,
-            mapOf("objectType" to "mfh", "floors" to "EG bis 3. OG", "totalArea" to 920, "screedType" to "ct", "construction" to "floating",
+            mapOf("projectType" to "newBuild", "objectType" to "mfh", "floors" to "EG bis 3. OG", "totalArea" to 920, "screedType" to "ct", "construction" to "floating",
                 "nominalThicknessMm" to 55, "strengthClass" to "C25-F4", "underfloorHeating" to true, "heatingType" to "water"), 2, 9)
-        bauakte(WEBER, "2026-047", "Anbau Weber", "inquiry", "Lindenstr. 8", "84137", "Vilsbiburg", T_WEBER, mapOf("objectType" to "efh", "totalArea" to 38), null, null,
+        bauakte(WEBER, "2026-047", "Anbau Weber", "inquiry", "Lindenstr. 8", "84137", "Vilsbiburg", T_WEBER, mapOf("projectType" to "extension", "objectType" to "efh", "totalArea" to 38), null, null,
             mapOf("phase" to "quoted"))
         bauakte(KITA, "2026-021", "Kindergarten Sonnenschein", "completed", "Schulweg 4", "84030", "Ergolding", GEMEINDE,
-            mapOf("objectType" to "public", "totalArea" to 410, "screedType" to "caf", "construction" to "floating", "nominalThicknessMm" to 50,
+            mapOf("projectType" to "renovation", "objectType" to "public", "totalArea" to 410, "screedType" to "caf", "construction" to "floating", "nominalThicknessMm" to 50,
                 "underfloorHeating" to true), -40, -35)
 
         result += change(EntityTypes.NOTE, json("id" to "0193a1b2-de00-7000-8000-0000000d0001", "bauakteId" to EFH, "text" to "Schlüssel liegt beim Nachbarn (Nr. 5).",
@@ -361,6 +361,7 @@ object DemoData {
     private fun schemas(): List<JsonObject> {
         val bauakte = listOf(
             mapOf("key" to "bauvorhaben", "label" to "Bauvorhaben", "fields" to listOf(
+                field("projectType", "Projektart", "select", list = "projectType", badge = true),
                 field("objectType", "Objektart", "select", list = "objectType", badge = true), field("floors", "Geschosse", "text", help = "z. B. KG, EG, OG"),
                 field("totalArea", "Gesamtfläche", "number", unit = "m²", badge = true), field("priority", "Priorität", "select", list = "priority"),
                 field("desiredDate", "Wunschtermin", "date", help = "Wunsch des Kunden; die Ausführung ergibt sich aus der Planung"),
@@ -430,6 +431,8 @@ object DemoData {
 
     private fun valueLists(): List<JsonObject> {
         val lists = listOf(
+            "projectType" to listOf(Triple("newBuild", "Neubau", null), Triple("renovation", "Sanierung", null), Triple("extension", "Anbau / Erweiterung", "Anbau"),
+                Triple("commercial", "Gewerbe / Industrie", "Gewerbe"), Triple("other", "Sonstiges", null)),
             "objectType" to listOf(Triple("efh", "Einfamilienhaus", "EFH"), Triple("mfh", "Mehrfamilienhaus", "MFH"), Triple("commercial", "Gewerbe", null),
                 Triple("industrial", "Industrie/Halle", "Halle"), Triple("public", "Öffentlicher Bau", null), Triple("renovation", "Sanierung", null),
                 Triple("other", "Sonstiges", null)),

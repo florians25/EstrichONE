@@ -28,6 +28,12 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   await expect(page.frameLocator('.eoFormPreviewFrame').getByRole('heading', { name: 'Anfrage Estricharbeiten' })).toBeVisible();
   await expect(page.frameLocator('.eoFormPreviewFrame').getByText('Schritt 1 von 3')).toBeVisible();
   await page.screenshot({ path: `${shots}/web-formular-bearbeiten.png` });
+  // Fußleiste bündig am unteren Rand; das Ende des Formulars bleibt darüber sichtbar.
+  const steps = page.getByRole('checkbox', { name: /Längere Formulare in Schritten/ });
+  await page.locator('.sapFDynamicPageContentWrapper').filter({ visible: true }).evaluate((e) => { e.scrollTop = e.scrollHeight; });
+  const footer = (await page.locator('.sapFDynamicPageActualFooterControl').filter({ visible: true }).boundingBox())!;
+  const last = (await steps.boundingBox())!;
+  expect(last.y + last.height).toBeLessThan(footer.y);
   expect(await layoutIssues(page)).toEqual([]);
   const form = (await apiCall<{ name: string; key: string }[]>(page, 'GET', '/api/v1/inquiries/forms')).json.find((f) => f.name === `Website ${mark}`)!;
 
@@ -127,10 +133,13 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   const convert = page.getByRole('dialog', { name: 'In Bauakte umwandeln' });
   await convert.getByRole('textbox', { name: 'Bauvorhaben' }).fill(`Neubau ${mark}`);
   await expect(convert.getByRole('textbox', { name: 'Straße' })).toHaveValue('Musterweg 4');
+  await expect(convert.getByRole('combobox', { name: 'Projektart' })).toContainText(/Neubau|Sanierung/); // aus dem Webformular
   await page.screenshot({ path: `${shots}/web-anfrage-umwandeln.png` });
   await convert.getByRole('button', { name: 'Bauakte anlegen' }).click();
   await expect(page).toHaveURL(/\/bauakten\/[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { name: new RegExp(`Neubau ${mark}`) }).first()).toBeVisible();
+  await expect(page.locator('.eoKeyFact', { hasText: 'Projektart' })).toContainText(/Neubau|Sanierung/);
+  await page.screenshot({ path: `${shots}/web-anfrage-bauakte.png` });
   // Fester Hinweis bei den Bemerkungen: bleibt stehen, auch wenn der Text geleert wird.
   const origin = page.locator('.eoFreeText', { hasText: /aus der Anfrage \S+ vom \d\d\.\d\d\.\d{4} übernommen/ });
   await expect(origin).toBeVisible();
@@ -166,9 +175,9 @@ test('Webformular: anlegen, absenden, beantworten, umwandeln', async ({ page, br
   const menu = page.locator('[id$="--navigationList"] a', { hasText: 'Anfragen' }).first();
   await menu.focus();
   expect((await menu.locator('.eoNavCount').boundingBox())!.width).toBeLessThan(40);
-  await expect(page.locator('.eoNavCount')).toBeVisible();
+  await expect(menu.locator('.eoNavCount')).toBeVisible();
   // Der Eintrag darf seine eigene Trennlinie nicht überdecken.
-  await expect(page.locator('a:has(> .eoNavCount)')).toHaveCSS('position', 'static');
+  await expect(menu).toHaveCSS('position', 'static');
   await page.getByText('Max Werbung').first().click();
   await page.getByRole('button', { name: 'Weitere' }).click();
   await page.getByRole('menuitem', { name: 'Als Spam melden' }).click();

@@ -30,6 +30,7 @@ public sealed partial class NoticesModule : IModule
         services.AddSingleton<UpdateSessionTerminator>();
         services.AddHostedService(provider => provider.GetRequiredService<UpdateSessionTerminator>());
         services.AddSingleton<CustomerNotice>();
+        services.AddExceptionHandler<CustomerOutage>();
         services.AddHostedService(provider => provider.GetRequiredService<CustomerNotice>());
         services.AddSingleton<Exports.IMaintenanceOutlook, MaintenanceOutlook>();
         services.AddTransient<IStartupFilter, MaintenanceStartupFilter>();

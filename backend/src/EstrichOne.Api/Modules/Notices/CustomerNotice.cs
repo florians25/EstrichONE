@@ -7,14 +7,17 @@ using EstrichOne.Api.Modules.Organization.Exports;
 namespace EstrichOne.Api.Modules.Notices;
 
 /// <summary>
-/// Hinweisseite für Kunden während Wartung, Update und Wiederherstellung: Statt Webformular und Kundenportal steht dort, wie sie den
+/// Hinweisseite für Kunden während Wartung, Update und Wiederherstellung sowie bei einer technischen Störung: Statt Webformular und Kundenportal steht dort, wie sie den
 /// Betrieb direkt erreichen (E-Mail und Telefon aus den Firmendaten). Die Seite liegt zusätzlich als Datei im Statusverzeichnis,
-/// damit Caddy sie auch zeigt, solange die API nicht läuft (deploy/Caddyfile, <c>kundenhinweis</c>).
+/// damit Caddy und der Container des Kundenportals sie auch zeigen, solange die API nicht läuft (deploy/Caddyfile, <c>kundenhinweis</c>
+/// und <c>kundenstoerung</c>).
 /// Sie enthält keine Eingaben und keine Anmeldung und darf deshalb auf jeder Website im Rahmen erscheinen.
 /// </summary>
 public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, IServiceScopeFactory scopes, ILogger<CustomerNotice> logger) : BackgroundService
 {
     public const string FileName = "kundenhinweis.html";
+    /// <summary>Dieselbe Seite für eine Störung ohne angekündigte Wartung.</summary>
+    public const string OutageFileName = "kundenstoerung.html";
     public const string Policy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *";
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
@@ -24,6 +27,8 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
 
     public string Html { get; private set; } = Build(null);
 
+    private string _outage = Build(null, outage: true);
+
     public static bool IsCustomerPage(PathString path) => CustomerPages.Any(p => path.StartsWithSegments(p));
 
     /// <summary>Firmendaten neu lesen; schreibt die Datei nur bei einer Änderung.</summary>
@@ -32,20 +37,29 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
         await using var scope = scopes.CreateAsyncScope();
         _company = await scope.ServiceProvider.GetRequiredService<ICompanyProfiles>().GetProfileAsync(cancellationToken);
         Html = Build(_company);
+        _outage = Build(_company, outage: true);
         if (updates.Path is not { } state || Path.GetDirectoryName(state) is not { Length: > 0 } directory || !Directory.Exists(directory))
         {
             return;
         }
 
-        var file = Path.Combine(directory, FileName);
-        if (File.Exists(file) && await File.ReadAllTextAsync(file, cancellationToken) == Html)
+        await SaveAsync(Path.Combine(directory, FileName), Html, cancellationToken);
+        await SaveAsync(Path.Combine(directory, OutageFileName), _outage, cancellationToken);
+    }
+
+    private static async Task SaveAsync(string file, string html, CancellationToken cancellationToken)
+    {
+        if (File.Exists(file) && await File.ReadAllTextAsync(file, cancellationToken) == html)
         {
             return;
         }
 
-        await File.WriteAllTextAsync(file + ".tmp", Html, cancellationToken);
+        await File.WriteAllTextAsync(file + ".tmp", html, cancellationToken);
         File.Move(file + ".tmp", file, overwrite: true);
     }
+
+    /// <summary>Unerwarteter Fehler auf einer Kundenseite: Störungsseite mit den Kontaktdaten des Betriebs statt technischer Antwort.</summary>
+    public Task WriteOutageAsync(HttpContext context) => WriteAsync(context, _outage, StatusCodes.Status500InternalServerError);
 
     /// <summary>Sperre des Kundenportals: Kundenseiten bekommen die Hinweisseite, Freigabelinks und Subunternehmerportal 503 <c>PORTAL_CLOSED</c>.</summary>
     public async Task WriteClosedAsync(HttpContext context, PortalClosure closure)
@@ -75,13 +89,13 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
 
     public Task WriteAsync(HttpContext context) => WriteAsync(context, Html);
 
-    private static Task WriteAsync(HttpContext context, string html)
+    private static Task WriteAsync(HttpContext context, string html, int status = StatusCodes.Status503ServiceUnavailable)
     {
         // Die Wartungssperre steht vor den übrigen Middlewares, die Kopfzeilen setzt die Seite daher selbst.
         context.Response.Headers.ContentSecurityPolicy = Policy;
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
-        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        context.Response.StatusCode = status;
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers["X-Robots-Tag"] = "noindex";
         if (string.IsNullOrEmpty(context.Response.Headers.RetryAfter))
@@ -118,7 +132,7 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
         }
     }
 
-    internal static string Build(CompanyInfo? company, PortalClosure? closure = null)
+    internal static string Build(CompanyInfo? company, PortalClosure? closure = null, bool outage = false)
     {
         static string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
         var rows = new StringBuilder();
@@ -140,8 +154,10 @@ public sealed partial class CustomerNotice(UpdateMaintenanceReader updates, ISer
 
         var way = company?.Email is { Length: > 0 } ? "Bitte senden Sie uns Ihre Anfrage in dieser Zeit direkt per E-Mail."
             : "Bitte nehmen Sie in dieser Zeit direkt Kontakt mit uns auf.";
-        var title = closure?.Title ?? "Wartungsarbeiten";
-        var text = closure?.Message is { } message ? $"<p>{E(message).ReplaceLineEndings("<br>")}</p><p>{way}</p>" : $"<p>Diese Seite ist gerade nicht verfügbar. {way}</p>";
+        var title = closure?.Title ?? (outage ? "Technische Störung" : "Wartungsarbeiten");
+        var text = closure?.Message is { } message ? $"<p>{E(message).ReplaceLineEndings("<br>")}</p><p>{way}</p>" 
+            : outage ? $"<p>Diese Seite ist wegen einer technischen Störung gerade nicht verfügbar. {way}</p>"
+            : $"<p>Diese Seite ist gerade nicht verfügbar. {way}</p>";
         return $$"""
             <!doctype html>
             <html lang="de">

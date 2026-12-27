@@ -59,6 +59,13 @@ Tage der Planung, die noch nicht auf dem Gerät liegen.
 > gesichert. Öffnen Sie die App, sobald Sie wieder Netz haben, und löschen Sie sie nicht, solange **Ausstehend** nicht
 > leer ist.
 
+## Technische Störung
+
+Meldet der Server selbst einen Fehler, zum Beispiel weil die Datenbank ausgefallen ist, zeigt die App die Seite
+**Technische Störung**. Ihre Daten bleiben auf dem Gerät. Mit **Offline weiterarbeiten** schließen Sie die Seite und
+erfassen wie gewohnt weiter; übertragen wird, sobald der Server wieder arbeitet. Der Hinweis oben bleibt so lange stehen,
+**Details** öffnet die Seite erneut.
+
 ## „Nur Ansicht“: Schutz vor Datenverlust
 
 ![Störungen](bilder/iphone-stoerung.jpg "Rote, gelbe und graue Leiste oben: Backup, Archiv, Nur Ansicht"){rechts}

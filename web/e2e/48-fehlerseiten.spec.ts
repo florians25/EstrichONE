@@ -69,6 +69,24 @@ test('Verbindung weg: Hinweis „Keine Internetverbindung“, danach geht es von
   await expect(overlay).toBeHidden({ timeout: 20_000 });
 });
 
+test('Systemfehler: Server antwortet, Datenbank gestört: Störungsseite über der App, danach geht es von selbst weiter', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  let healthy = false;
+  await page.route('**/health/ready', (route) => route.fulfill(healthy ? { status: 200, contentType: 'text/plain', body: 'Healthy' }
+    : { status: 503, contentType: 'text/plain', body: 'Unhealthy' }));
+  await page.route((url) => url.pathname === '/api/v1/notifications', (route) => healthy ? route.continue() : route.fulfill({
+    status: 500, contentType: 'application/problem+json', body: '{"title":"Interner Fehler","status":500,"code":"INTERNAL_ERROR"}',
+  }));
+  await page.goto('/benachrichtigungen');
+  const overlay = page.locator('[id$="--outageOverlay"]');
+  await expect(overlay).toBeVisible({ timeout: 20_000 });
+  await expect(overlay).toContainText('Technische Störung');
+  await expect(overlay).toContainText(/Automatischer Neuversuch in \d+ s/);
+  await shot(page, 'systemfehler');
+  healthy = true;
+  await expect(overlay).toBeHidden({ timeout: 30_000 });
+});
+
 test('API beim Start nicht erreichbar: eigenständige Störungsseite, kehrt selbst zurück', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.route('**/api/v1/**', (route) => route.fulfill(unavailable));

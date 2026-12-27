@@ -86,7 +86,7 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
    wählen Sie **Bauakte (Auftrag)** oder **Anfrage**. Eine **Vorlage** legt Ordner, Räume und Kennwerte gleich mit an.
    **Adresse des Kunden übernehmen** füllt die Baustellenanschrift, wenn sie mit der Kundenanschrift übereinstimmt.
    Unter **Zuständig** wählen Sie die Bauleitung im Betrieb.
-5. **Objekt und Estrich:** Objektart, Geschosse, Fläche, Estrichart, Dicke, Fußbodenheizung und die eigenen Felder
+5. **Objekt und Estrich:** Projektart (Neubau, Sanierung, Anbau und weitere), Objektart, Geschosse, Fläche, Estrichart, Dicke, Fußbodenheizung und die eigenen Felder
    Ihres Formulars. Steht **Fußbodenheizung** auf **Ja**, erscheint direkt darunter **Art der Fußbodenheizung**
    (z. B. Warmwasser-Fußbodenheizung, Elektrische Fußbodenheizung, Trockensystem, Kapillarrohrsystem). Wechselt die
    Antwort später auf **Nein**, bleibt die gewählte Art gespeichert, wird aber weder angezeigt noch gedruckt.
@@ -184,7 +184,7 @@ bekannten Ersteller steht nur das Datum. Als letzte Änderung zählen Änderunge
 Benutzer (im Büro oder in der App); automatische Abläufe wie die Standortermittlung ändern den genannten Bearbeiter nicht.
 Diese Angaben stehen nur im Kopf, nicht noch einmal in der Übersicht.
 
-Die Kennwerte des Bauvorhabens wie Objektart, Estrichart, Nenndicke und Fußbodenheizung stehen nicht im Kopf, sondern in
+Die Kennwerte des Bauvorhabens wie Projektart, Objektart, Estrichart, Nenndicke und Fußbodenheizung stehen nicht im Kopf, sondern in
 der Übersicht unter **Wichtigste Angaben** und **Alle Basisdaten**. Welche Felder dort oben stehen, legt die Administration
 unter **Verwaltung** → **Stammdaten** fest.
 
@@ -251,7 +251,7 @@ Nummer und Bauvorhaben. Die Fußzeile jeder Seite nennt Ihre Firmendaten aus den
 
 Jeder Abschnitt ist ein Kasten mit grauer Titelleiste. Angaben stehen als Feldraster in drei Spalten (Bezeichnung klein
 und fett über dem Wert, jede zweite Zeile hellgrau), Tabellen haben einen fetten Spaltenkopf. Auf Seite 1 steht zuerst der
-**Steckbrief**: die **Wichtigsten Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde,
+**Steckbrief**: die **Wichtigsten Angaben** (Verwaltung, Stammdaten, bis zu zehn), dann Status, Baustelle, Kunde,
 Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit, Tätigkeit und Kolonne,
 Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt darunter folgen die übrigen
 Abschnitte, jede Angabe nur einmal:
@@ -268,7 +268,7 @@ Abschnitte, jede Angabe nur einmal:
   Ansprechpartner beim Kunden als Tabelle.
 - **Beteiligte und Kontakte** als Tabelle (Rolle, Name und Anschrift, Telefon, E-Mail); der Hauptkontakt ist
   gekennzeichnet.
-- **Bauvorhaben**: Team, Bauabschnitte und die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse,
+- **Bauvorhaben**: Team, Bauabschnitte und die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Projektart, Objektart, Geschosse,
   Gesamtfläche, Priorität).
 - **Bemerkungen** (immer, auch leer mit „Keine Bemerkungen“): Storno- oder Prüfgrund, Hinweise und Zugang, Beschreibung
   und die mehrzeiligen Felder des Formulars.
@@ -315,8 +315,9 @@ damit mehr Platz für den Inhalt bleibt.
 
 **Übersicht** fasst die Bauakte von oben nach unten zusammen:
 
-1. **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die Ihr Betrieb unter **Verwaltung** → **Stammdaten** →
-   **Wichtigste Angaben** festlegt (ab Werk Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin).
+1. **Wichtigste Angaben**: bis zu zehn Felder der Basisdaten, die Ihr Betrieb unter **Verwaltung** → **Stammdaten** →
+   **Wichtigste Angaben** festlegt (ab Werk Projektart, Estrichart, Konstruktion, Nenndicke, Gesamtfläche, Fußbodenheizung mit Art, Festigkeitsklasse
+   und Wunschtermin).
 2. Die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und Zugang** (farbig markiert, ein Feld für
    Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis 3000 Zeichen), **Bemerkungen** (immer
    sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen) und eigene mehrzeilige Felder aus dem
@@ -344,7 +345,7 @@ aufgegangen; vorhandene Texte wurden dorthin übernommen.
 
 Zu den Freitexten: Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,
-mehrzeiligen Editor, der mit dem Text mitwächst. **Kennwerte bearbeiten** ändert Objektart, Estrichart, Fläche, Dicke, Dämmung, Heizung usw. im großen,
+mehrzeiligen Editor, der mit dem Text mitwächst. **Kennwerte bearbeiten** ändert Projektart, Objektart, Estrichart, Fläche, Dicke, Dämmung, Heizung usw. im großen,
 zweispaltigen Fenster.
 
 **Standort.** EstrichONE ermittelt den Kartenstandort automatisch aus der **Baustellenadresse**, sobald eine Bauakte

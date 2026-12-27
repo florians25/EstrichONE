@@ -38,7 +38,18 @@ public static class BauakteFormUpgrade
     /// Feld in die Definition einfügen: neben dem ersten vorhandenen Anker („schluessel:before“ oder „schluessel:after“), sonst ans Ende
     /// der Gruppe <c>group_key</c>, sonst in eine neue Gruppe. Ist das Feld schon vorhanden, bleibt alles unverändert.
     /// </summary>
-    public static readonly string Sql = string.Format(System.Globalization.CultureInfo.InvariantCulture, """
+    public static readonly string Sql = Build(Plan, Fields);
+
+    /// <summary>Datenumstellung „Projektart“ (Migration Projektart): neues eingebautes Feld vor der Objektart.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ProjectTypeFields = new Dictionary<string, string>
+    {
+        ["projectType"] = """{"key":"projectType","label":"Projektart","type":"select","path":"project.projectType","list":"projectType","unit":null,"required":false,"help":null,"badge":true,"builtin":true,"photos":false,"target":null,"showIf":null}""",
+    };
+
+    public static readonly string ProjectTypeSql = Build([("projectType", ["objectType:before", "floors:before", "totalArea:before"], "bauvorhaben", "Bauvorhaben")],
+        ProjectTypeFields);
+
+    private static string Build(IEnumerable<(string Key, string[] Anchors, string Group, string GroupLabel)> plan, IReadOnlyDictionary<string, string> fields) => string.Format(System.Globalization.CultureInfo.InvariantCulture, """
         CREATE OR REPLACE FUNCTION pg_temp.eo_add_field(def jsonb, field jsonb, anchors text[], group_key text, group_label text) RETURNS jsonb
         LANGUAGE plpgsql AS $fn$
         DECLARE
@@ -93,7 +104,7 @@ public static class BauakteFormUpgrade
         $do$;
 
         DROP FUNCTION pg_temp.eo_add_field(jsonb, jsonb, text[], text, text);
-        """, string.Join("\n        ", Plan.Select(p =>
-            $"d := pg_temp.eo_add_field(d, '{Fields[p.Key].Replace("'", "''", StringComparison.Ordinal)}'::jsonb, "
+        """, string.Join("\n        ", plan.Select(p =>
+            $"d := pg_temp.eo_add_field(d, '{fields[p.Key].Replace("'", "''", StringComparison.Ordinal)}'::jsonb, "
             + $"ARRAY[{string.Join(", ", p.Anchors.Select(a => $"'{a}'"))}], '{p.Group}', '{p.GroupLabel}');")));
 }

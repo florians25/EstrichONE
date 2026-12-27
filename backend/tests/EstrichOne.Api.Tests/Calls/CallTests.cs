@@ -89,7 +89,11 @@ public sealed class CallTests(PostgresFixture postgres) : IAsyncLifetime
         bauakte!.Title.ShouldBe("Heizestrich Neubau Halle");
         bauakte.Status.ShouldBe(BauakteStatus.Planned);
         bauakte.City.ShouldBe("Landshut");
-        bauakte.Description!.ShouldContain("Fläche laut Anfrage: 380,5 m²");
+        bauakte.Description.ShouldBe("Halle mit Fußbodenheizung");
+        bauakte.Project!.TotalArea.ShouldBe(380.5m);
+        bauakte.Project.ScreedType.ShouldBe("caf");
+        bauakte.Project.DesiredDate.ShouldBe(new DateOnly(2026, 12, 1));
+        bauakte.SiteContactName.ShouldBe("Petra Lang");
         var customer = await office.GetFromJsonAsync<ContactResponse>($"/api/v1/contacts/{bauakte.CustomerId}", TestJson.Options, Ct);
         customer!.Email.ShouldBe("lang@example.org");
         again.StatusCode.ShouldBe(HttpStatusCode.Conflict);

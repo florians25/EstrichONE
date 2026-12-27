@@ -185,7 +185,7 @@ Einträge:
 
 | Gruppe | Inhalt |
 |---|---|
-| **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
+| **Auswahllisten** | Estricharten, Projektarten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
 | **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch, Kurzfragen im Tagesbericht und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
 | **Planung** | **Interne Planbereiche** wie VERW (Verwaltung), Lager, Werkstatt oder Schulung |
@@ -249,11 +249,11 @@ lässt sich dort nur ein inaktiver Eintrag.
   legt EstrichONE je Mandant einmalig „Baustelle besenrein hinterlassen?“ und „Behinderungen?“ (mit Nachfrage „Welche
   Behinderung?“) an; **Vorgabe wiederherstellen** kehrt zu dieser Auswahl zurück. Die Antworten stehen im Bericht und
   im PDF unter **Kurzfragen**; Werte älterer eigener Felder erscheinen weiter unter **Baustellenwerte**.
-- **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
+- **Wichtigste Angaben**: bis zu zehn Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die
   Auswahl für alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe
-  Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin
+  Projektart, Estrichart, Konstruktion, Nenndicke, Gesamtfläche, Fußbodenheizung mit Art, Festigkeitsklasse und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin
   zurück. Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch
   nichts eingetragen ist.
 - **Textbausteine**: wiederkehrende Texte für Notizen, Helpdesk-Antworten und Schreiben.
@@ -1110,6 +1110,11 @@ eingespielt, bitte einen Moment Geduld“, nach einem fehlgeschlagenen Update �
 Die Seite prüft regelmäßig und öffnet EstrichONE von selbst wieder; technische Einzelheiten zeigt sie nicht, die
 stehen im Server-Protokoll (`docker compose logs api`). Die Apps zeigen in diesen Fällen „Server nicht erreichbar“:
 Gespeichertes bleibt auf dem Gerät nutzbar und wird später übertragen.
+
+Läuft der Server, meldet aber selbst einen Fehler (z. B. weil die Datenbank ausgefallen ist), erscheint im Browser und in
+den Apps die Seite **Technische Störung**. In den Apps geht es mit **Offline weiterarbeiten** weiter. Betrifft der Fehler
+nur eine einzelne Funktion, bleibt es bei einer Meldung mit Fehlernummer. Kunden sehen im Kundenportal und in den
+Webformularen ebenfalls **Technische Störung**, dazu Telefon und E-Mail Ihres Betriebs.
 
 Für Arbeiten am Server, bei denen EstrichONE ganz gesperrt sein soll (Umzug, Arbeiten an der Datenbank), gibt es den
 **Wartungsmodus auf dem Server**:

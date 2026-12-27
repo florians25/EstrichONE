@@ -1,0 +1,62 @@
+<mvc:View controllerName="estrichone.controller.office.VoucherSuggestions" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>nav.voucherSuggestions}" level="H1"/></f:heading>
+				<f:expandedContent><Text text="Belege aus Lexware Office von Kunden mit offener Bauakte, deren Zuordnung nicht sicher ist. Zugeordnet wird erst, wenn Sie bestätigen."/></f:expandedContent>
+				<f:actions>
+					<Button id="suggestionsCheck" text="Jetzt prüfen" icon="sap-icon://synchronize" press=".onCheck" enabled="{= !${view>/checking} }" visible="{view>/canDecide}"
+						tooltip="Neue Belege aus Lexware Office holen und mit den Bauakten vergleichen"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<Table id="suggestions" items="{view>/items}" busy="{= ${view>/busy} || ${view>/checking} }" sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall"
+				noDataText="{= ${view>/tab} === 'open' ? 'Keine Belege zu prüfen.' : 'Keine abgelehnten Vorschläge.' }">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{= ${view>/items}.length === 1 ? '1 Beleg' : ${view>/items}.length + ' Belege' }" level="H2"/>
+						<ToolbarSpacer/>
+						<SearchField width="16rem" placeholder="Nr., Kunde, Bauakte" value="{view>/search}" liveChange=".onSearch"/>
+						<SegmentedButton selectedKey="{view>/tab}" selectionChange=".onTab">
+							<items>
+								<SegmentedButtonItem key="open" text="Zu prüfen"/>
+								<SegmentedButtonItem key="dismissed" text="Abgelehnt"/>
+							</items>
+						</SegmentedButton>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column width="13rem"><Text text="Beleg"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Kunde"/></Column>
+					<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Brutto"/></Column>
+					<Column width="22rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bauakte"/></Column>
+					<Column width="18rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><core:InvisibleText text="Aktionen"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem vAlign="Middle">
+						<VBox renderType="Bare">
+							<Link text="{view>titleText}" press=".onPdf" enabled="{view>/canOpen}" tooltip="Beleg als PDF anzeigen" emphasized="true"/>
+							<Text text="{view>dateText}" class="eoMuted eoTabular"/>
+						</VBox>
+						<Link text="{view>customerName}" href="{view>customerUrl}" wrapping="true"/>
+						<VBox renderType="Bare" alignItems="End"><Text text="{view>grossText}" class="eoTabular"/><ObjectStatus text="{view>statusText}" state="{view>statusState}"/></VBox>
+						<VBox renderType="Bare">
+							<Select selectedKey="{view>choice}" items="{path: 'view>options', templateShareable: false}" forceSelection="false" width="100%" enabled="{view>/canDecide}"
+								visible="{= ${view>/tab} === 'open' }" ariaLabelledBy="suggestionBauakteLabel"><core:Item key="{view>key}" text="{view>text}"/></Select>
+							<Text text="{view>reason}" class="eoMuted" visible="{= !!${view>reason} }"/>
+						</VBox>
+						<HBox renderType="Bare" justifyContent="End" class="eoSuggestionActions">
+							<Button text="Ablehnen" type="Transparent" press=".onDismiss" visible="{= ${view>/canDecide} &amp;&amp; ${view>/tab} === 'open' }"
+								tooltip="Beleg gehört zu keiner dieser Bauakten und wird nicht mehr vorgeschlagen"/>
+							<Button text="Übernehmen" icon="sap-icon://accept" type="Emphasized" press=".onAccept" enabled="{= !!${view>choice} &amp;&amp; !${view>/saving} }"
+								visible="{= ${view>/canDecide} &amp;&amp; ${view>/tab} === 'open' }"/>
+							<Button text="Wieder vorschlagen" press=".onRestore" visible="{= ${view>/canDecide} &amp;&amp; ${view>/tab} === 'dismissed' }"/>
+						</HBox>
+					</ColumnListItem>
+				</items>
+			</Table>
+			<core:InvisibleText id="suggestionBauakteLabel" text="Bauakte für diesen Beleg"/>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -587,7 +587,7 @@ internal sealed class BauakteReportBuilder(
                     overdue > 0 ? $"{overdue} überfällig" : null)) : null),
         };
 
-        // Wichtigste Angaben (Verwaltung, Stammdaten; bis zu fünf, geordnet) stehen im Steckbrief zuerst und nur dort. Ausführung von
+        // Wichtigste Angaben (Verwaltung, Stammdaten; bis zu zehn, geordnet) stehen im Steckbrief zuerst und nur dort. Ausführung von
         // und bis erscheinen zusammen als „Ausführung“. Angaben zum Estrich stehen dagegen immer im Block „Kennwerte“ (Abschnitt „Estrich“).
         var keyFields = await forms.KeyFieldsAsync(cancellationToken);
         var keyKeys = keyFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);

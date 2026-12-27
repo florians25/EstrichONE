@@ -71,6 +71,22 @@ struct OnSiteBoardTests {
                                        hasSiteNotes: true) == [.address, .siteNotes])
     }
 
+    @Test("iPad: zwei Spalten hochkant und neben der Liste, drei erst bei genug Breite, kein Abschnitt fehlt oder steht doppelt")
+    func boardColumns() {
+        #expect(OnSiteBoard.boardColumnCount(width: 834, largeText: false) == 2)
+        #expect(OnSiteBoard.boardColumnCount(width: 1194, largeText: false) == 3)
+        #expect(OnSiteBoard.boardColumnCount(width: 600, largeText: false) == 1)
+        #expect(OnSiteBoard.boardColumnCount(width: 1194, largeText: true) == 1)
+        let all = OnSiteBoard.InfoBlock.allCases
+        for count in 1...3 {
+            let columns = OnSiteBoard.boardColumns(all, hasMedia: true, hasWork: true, hasCaptured: true, count: count)
+            #expect(columns.count == count)
+            #expect(columns.flatMap { $0 }.count == OnSiteBoard.BoardSection.allCases.count)
+            #expect(Set(columns.flatMap { $0 }) == Set(OnSiteBoard.BoardSection.allCases))
+        }
+        #expect(OnSiteBoard.boardColumns([.keyFacts, .address], hasMedia: false, hasWork: false, hasCaptured: false, count: 2) == [[.address]])
+    }
+
     @Test("Hinweise und Zugang getrennt von den Baustellenbedingungen, nichts doppelt")
     func conditionPoints() {
         let notes = "- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage"

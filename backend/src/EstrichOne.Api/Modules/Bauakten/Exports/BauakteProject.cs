@@ -39,7 +39,9 @@ public sealed record BauakteProject(
     [property: MaxLength(BauakteProject.MaxConditionLength)] string? SemiTrailerNote = null,
     [property: MaxLength(BauakteProject.MaxLocationLength)] string? WaterOnSiteLocation = null,
     [property: MaxLength(BauakteProject.MaxLocationLength)] string? PowerOnSiteLocation = null,
-    [property: MaxLength(20)] string? ResidualSand = null)
+    [property: MaxLength(20)] string? ResidualSand = null,
+    // Neubau, Sanierung, Anbau … (Werteliste „projectType“); kommt bei übernommenen Anfragen aus dem Webformular.
+    [property: MaxLength(40)] string? ProjectType = null)
 {
     /// <summary>Höchstlänge der Texte zu Zugang, Mischplatz und Anlieferung.</summary>
     public const int MaxConditionLength = 1000;
@@ -56,13 +58,13 @@ public sealed record BauakteProject(
     public static readonly IReadOnlyDictionary<string, Func<BauakteProject, string?>> ListFields = new Dictionary<string, Func<BauakteProject, string?>>
     {
         ["objectType"] = p => p.ObjectType, ["screedType"] = p => p.ScreedType, ["construction"] = p => p.Construction, ["priority"] = p => p.Priority,
-        ["residualSand"] = p => p.ResidualSand,
+        ["residualSand"] = p => p.ResidualSand, ["projectType"] = p => p.ProjectType,
     };
 
     /// <summary>Leerzeichen entfernen, leere Texte zu null; unbekannte Auswahlwerte lehnt <see cref="Validate"/> ab.</summary>
     public BauakteProject Normalize() => this with
     {
-        ObjectType = Blank(ObjectType), ScreedType = Blank(ScreedType), Construction = Blank(Construction),
+        ObjectType = Blank(ObjectType), ProjectType = Blank(ProjectType), ScreedType = Blank(ScreedType), Construction = Blank(Construction),
         StrengthClass = Blank(StrengthClass)?.ToUpperInvariant(), HeatingType = Blank(HeatingType), Insulation = Blank(Insulation),
         Floors = Blank(Floors), Priority = Blank(Priority), SiteAccess = Blank(SiteAccess),
         BuildingAccess = Blank(BuildingAccess), MixingSite = Blank(MixingSite), SemiTrailerNote = Blank(SemiTrailerNote),

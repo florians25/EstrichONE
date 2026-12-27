@@ -1,7 +1,7 @@
 import Control from "sap/ui/core/Control";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type { MetadataOptions } from "sap/ui/core/Element";
-import { bars, COLOR_ONLY_WIDTH, layoutDay, maxColumns, OVERLAP_FACTOR, OVERLAP_MAX_COLUMNS, OVERLAP_TILE_WIDTH, textColorOn, textLines } from "../util/calendarLayout";
+import { bars, COLOR_ONLY_WIDTH, layoutDay, maxColumns, OVERLAP_FACTOR, OVERLAP_MAX_COLUMNS, OVERLAP_TILE_WIDTH, textColorOn, textLines, visibleBars } from "../util/calendarLayout";
 
 /** Eintrag im Raster (Termin oder Eintrag einer Ebene). */
 export interface GridItem {
@@ -19,7 +19,10 @@ export interface GridItem {
 }
 
 const HOUR = 48;
+/** Zeilen der ganztägigen Leiste, solange sie zugeklappt ist, und Zeilenhöhe. */
 const LANES = 3;
+const LANE = 24;
+const EXPANDED = "estrichone.kalender.ganztaegig";
 const pad = (n: number) => String(n).padStart(2, "0");
 const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -39,13 +42,27 @@ export function timeText(item: GridItem, day?: Date): string {
 	return `${hm(item.start)} bis ${hm(item.end)}`;
 }
 
+const dayMonth = (d: Date) => d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+
+/** Zeitraum eines Balkens: „ganztägig“, „Mo., 21.12. bis Do., 24.12.“ oder mit Uhrzeit bei Terminen über Mitternacht. */
+export function barTime(item: GridItem): string {
+	if (!item.allDay) return `${dayMonth(item.start)}, ${hm(item.start)} bis ${dayMonth(item.end)}, ${hm(item.end)}`;
+	const last = new Date(item.end.getTime() - 1);
+	return item.end <= nextDay(item.start) ? "ganztägig" : `${dayMonth(item.start)} bis ${dayMonth(last)}, ganztägig`;
+}
+
+function readExpanded(): boolean {
+	try { return localStorage.getItem(EXPANDED) === "1"; } catch { return false; }
+}
+
 /**
  * Zeitraster für Tag, 3 Tage und Woche wie im Google Kalender, mit eigener Anordnung (siehe `util/calendarLayout`):
  * fast gleichzeitige Termine nebeneinander, spätere eingerückt darüber, zu viele als „+N“. Titel brechen nur an
  * Wortgrenzen um; ein zu langes Wort endet mit „…“. Kurze Termine einzeilig „Titel, 07:30“, längere mit Zeit darunter
  * und, wenn Platz ist, dem Ort. Ganztägige und mehrtägige Einträge als durchgehende Balken oben, Linie für jetzt.
  * Bedienung: Tippen bzw. Eingabe öffnet, Ziehen verschiebt (15 Minuten, auch auf andere Tage), der untere Rand ändert
- * die Dauer, Klick in eine freie Stelle legt an. Positionen und Farben werden nach dem Rendern per CSSOM gesetzt (CSP).
+ * die Dauer, Klick in eine freie Stelle legt an. Die ganztägige Leiste steht immer oben: aufklappbar, Balken lassen sich auf
+ * andere Tage ziehen, ein Klick auf eine freie Stelle legt einen ganztägigen Termin an. Positionen und Farben werden nach dem Rendern per CSSOM gesetzt (CSP).
  * @namespace estrichone.control
  */
 export default class TimeGrid extends Control {
@@ -71,7 +88,13 @@ export default class TimeGrid extends Control {
 	private keepScroll: number | null = null;
 	private observer: ResizeObserver | null = null;
 	private nowTimer: ReturnType<typeof setInterval> | undefined;
-	private drag: { key: string; el: HTMLElement; x: number; y: number; resize: boolean; moved: boolean; dx: number; dy: number; height: number } | null = null;
+	private drag: { key: string; el: HTMLElement; x: number; y: number; resize: boolean; bar: boolean; moved: boolean; dx: number; dy: number; height: number;
+		width: number } | null = null;
+	/** Während des Ziehens eintreffende Änderungen: erst nach dem Loslassen neu zeichnen, sonst reißt das Ziehen ab. */
+	private renderLater = false;
+	private expanded = readExpanded();
+	/** Tag, für den „heute“ gezeichnet ist (Wechsel um Mitternacht). */
+	private drawnOn = "";
 
 	static renderer = {
 		apiVersion: 2,
@@ -104,29 +127,50 @@ export default class TimeGrid extends Control {
 			const header = items.filter((i) => inHeader(i) && days.some((d) => touches(i, d)));
 			const laid = bars(header, days);
 			const byKey = new Map(items.map((i) => [i.key, i]));
-			const lanes = Math.min(LANES, laid.reduce((max, b) => Math.max(max, b.lane + 1), 0));
-			if (laid.length) {
-				const overflowing = days.map((_, i) => laid.some((b) => b.first <= i && b.last >= i && b.lane >= LANES));
-				const visible = laid.filter((b) => b.lane < LANES - 1 || (b.lane === LANES - 1 && !overflowing.slice(b.first, b.last + 1).some(Boolean)));
-				rm.openStart("div").class("eoTgBand").attr("data-lanes", String(lanes)).attr("data-days", String(days.length)).openEnd();
+			const needed = laid.reduce((max, b) => Math.max(max, b.lane + 1), 0);
+			const limit = control.expanded ? Math.max(LANES, needed) : LANES;
+			if (days.length) {
+				const { visible, hidden } = visibleBars(laid, days.length, limit);
+				rm.openStart("div").class("eoTgAllDay").openEnd();
+				rm.openStart("div").class("eoTgGutter").class("eoTgAllDayLabel").openEnd();
+				rm.openStart("span").openEnd().text("Ganztägig").close("span");
+				if (needed > LANES) {
+					rm.openStart("button").class("eoTgExpand").attr("type", "button").attr("aria-expanded", String(control.expanded))
+						.attr("aria-label", control.expanded ? "Ganztägige Termine zuklappen" : "Alle ganztägigen Termine zeigen")
+						.attr("title", control.expanded ? "Zuklappen" : "Alle zeigen").openEnd().close("button");
+				}
+				rm.close("div");
+				rm.openStart("div").class("eoTgBand").attr("data-lanes", String(Math.max(1, Math.min(limit, needed)))).openEnd();
+				days.forEach((day, i) => {
+					rm.openStart("div").class("eoTgBandDay").attr("data-day", String(day.getTime())).attr("data-first", String(i))
+						.attr("title", "Ganztägigen Termin anlegen").openEnd().close("div");
+				});
 				for (const b of visible) {
 					const item = byKey.get(b.key);
 					if (!item) continue;
 					rm.openStart("div").class("eoTgBar").attr("role", "button").attr("tabindex", "0").attr("data-key", item.key)
 						.attr("data-first", String(b.first)).attr("data-last", String(b.last)).attr("data-lane", String(b.lane))
-						.attr("data-color", item.color).attr("title", [item.title, timeText(item), item.text].filter(Boolean).join("\n"))
-						.attr("aria-label", [item.title, timeText(item), item.text].filter(Boolean).join(", "));
+						.attr("data-color", item.color).attr("title", [item.title, barTime(item), item.text].filter(Boolean).join("\n"))
+						.attr("aria-label", [item.title, barTime(item), item.text].filter(Boolean).join(", "));
 					if (item.tentative) rm.class("eoTgTentative");
-					rm.openEnd().text(item.title).close("div");
+					if (item.editable) rm.class("eoTgEditable");
+					// Beginnt vor bzw. endet nach dem gezeigten Zeitraum: Kante mit Pfeil statt Rundung.
+					if (item.start < days[b.first]) rm.class("eoTgBefore");
+					if (item.end > nextDay(days[b.last])) rm.class("eoTgAfter");
+					rm.openEnd();
+					if (!item.allDay && item.start >= days[b.first]) rm.openStart("span").class("eoTgBarTime").openEnd().text(`${hm(item.start)} `).close("span");
+					rm.openStart("span").class("eoTgBarTitle").openEnd().text(item.title).close("span");
+					rm.close("div");
 				}
 				days.forEach((day, i) => {
-					const hidden = laid.filter((b) => b.first <= i && b.last >= i).length - visible.filter((b) => b.first <= i && b.last >= i).length;
-					if (hidden <= 0) return;
-					const keys = laid.filter((b) => b.first <= i && b.last >= i && !visible.includes(b)).map((b) => b.key);
+					const keys = hidden[i];
+					if (!keys.length) return;
 					rm.openStart("button").class("eoTgBandMore").attr("type", "button").attr("data-day", String(day.getTime()))
-						.attr("data-first", String(i)).attr("data-lane", String(LANES - 1)).attr("data-more", keys.join("|"))
-						.attr("aria-label", `${hidden} weitere ganztägige Einträge`).openEnd().text(`+${hidden}`).close("button");
+						.attr("data-first", String(i)).attr("data-lane", String(limit - 1)).attr("data-more", keys.join("|"))
+						.attr("aria-label", `${keys.length} weitere ganztägige Einträge`).openEnd().text(`+${keys.length}`)
+						.openStart("span").openEnd().text(" weitere").close("span").close("button");
 				});
+				rm.close("div");
 				rm.close("div");
 			}
 
@@ -177,6 +221,17 @@ export default class TimeGrid extends Control {
 	days(): Date[] { return (this.getProperty("days") as Date[] | null) ?? []; }
 	items(): GridItem[] { return (this.getProperty("items") as GridItem[] | null) ?? []; }
 
+	invalidate(origin?: object): void {
+		if (this.drag?.moved) {
+			this.renderLater = true;
+			return;
+		}
+		super.invalidate(origin as never);
+	}
+
+	/** Verschieben abgebrochen oder abgelehnt: gezogene Kachel an ihren Platz zurück (die Daten sind unverändert). */
+	resetDrag(): void { this.invalidate(); }
+
 	onBeforeRendering(): void {
 		// Neu zeichnen (z. B. nach Laden der Termine) behält die Bildlaufposition.
 		const scroll = this.getDomRef()?.querySelector<HTMLElement>(".eoTgScroll");
@@ -186,6 +241,7 @@ export default class TimeGrid extends Control {
 	}
 
 	exit(): void {
+		this.endDrag?.();
 		clearInterval(this.nowTimer);
 		this.observer?.disconnect();
 	}
@@ -194,7 +250,7 @@ export default class TimeGrid extends Control {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
 		if (this.draft) {
-			const col = root.querySelector<HTMLElement>(`.eoTgCol[data-day="${this.draft.day}"]`);
+			const col = root.querySelector<HTMLElement>(`.${this.draft.band ? "eoTgBandDay" : "eoTgCol"}[data-day="${this.draft.day}"]`);
 			if (col) col.appendChild(this.draft.el);
 			else this.draft = null;
 		}
@@ -204,7 +260,11 @@ export default class TimeGrid extends Control {
 			scroll.scrollTop = this.keepScroll;
 			this.keepScroll = null;
 		} else if (scroll) this.scrollToHour(scroll);
-		this.nowTimer = setInterval(() => this.placeNow(root), 60_000);
+		this.drawnOn = new Date().toDateString();
+		this.nowTimer = setInterval(() => {
+			if (new Date().toDateString() !== this.drawnOn) this.invalidate();
+			else this.placeNow(root);
+		}, 60_000);
 		root.onclick = (e) => this.onClickGrid(e);
 		root.onkeydown = (e) => this.onKey(e);
 		root.onpointerdown = (e) => this.onPointerDown(e);
@@ -238,18 +298,27 @@ export default class TimeGrid extends Control {
 	private place(root: HTMLElement): void {
 		const days = this.days();
 		const items = new Map(this.items().map((i) => [i.key, i]));
+		// Kopf und Leiste enden dort, wo die Tagesspalten enden: Der Rollbalken nimmt nur dem Raster Breite.
+		const scroll = root.querySelector<HTMLElement>(".eoTgScroll");
+		const bar = scroll ? scroll.offsetWidth - scroll.clientWidth : 0;
+		root.querySelectorAll<HTMLElement>(".eoTgHead, .eoTgAllDay").forEach((el) => { el.style.paddingRight = `${bar}px`; });
 		const band = root.querySelector<HTMLElement>(".eoTgBand");
 		if (band) {
-			band.style.height = `${Number(band.dataset.lanes) * 22 + 4}px`;
+			band.style.height = `${Number(band.dataset.lanes) * LANE + 4}px`;
 			const width = 100 / days.length;
-			band.querySelectorAll<HTMLElement>(".eoTgBar, .eoTgBandMore").forEach((el) => {
+			band.querySelectorAll<HTMLElement>(".eoTgBar, .eoTgBandMore, .eoTgBandDay").forEach((el) => {
 				const first = Number(el.dataset.first);
 				const last = el.dataset.last ? Number(el.dataset.last) : first;
+				if (el.classList.contains("eoTgBandDay")) {
+					el.style.left = `${first * width}%`;
+					el.style.width = `${width}%`;
+					return;
+				}
 				el.style.left = `calc(${first * width}% + 2px)`;
 				el.style.width = `calc(${(last - first + 1) * width}% - 4px)`;
-				el.style.top = `${Number(el.dataset.lane) * 22}px`;
+				el.style.top = `${Number(el.dataset.lane) * LANE + 2}px`;
 				const color = el.dataset.color;
-				if (color && el.classList.contains("eoTgBar")) this.paint(el, color);
+				if (color && el.classList.contains("eoTgBar")) this.paint(el, color, items.get(el.dataset.key ?? "")?.tentative);
 			});
 		}
 		root.querySelectorAll<HTMLElement>(".eoTgCol").forEach((col) => {
@@ -343,10 +412,16 @@ export default class TimeGrid extends Control {
 	}
 
 	private target(e: Event): HTMLElement | null {
-		return (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgTile, .eoTgBar, .eoTgMore, .eoTgBandMore, .eoTgDay") ?? null;
+		return (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgTile, .eoTgBar, .eoTgMore, .eoTgBandMore, .eoTgDay, .eoTgExpand") ?? null;
 	}
 
 	private activate(el: HTMLElement): void {
+		if (el.classList.contains("eoTgExpand")) {
+			this.expanded = !this.expanded;
+			try { localStorage.setItem(EXPANDED, this.expanded ? "1" : "0"); } catch { /* privater Modus */ }
+			this.invalidate();
+			return;
+		}
 		if (el.classList.contains("eoTgMore") || el.classList.contains("eoTgBandMore")) {
 			this.fireEvent("more", { day: new Date(Number(el.dataset.day)), keys: (el.dataset.more ?? "").split("|"), domRef: el });
 		} else if (el.classList.contains("eoTgDay")) {
@@ -366,13 +441,26 @@ export default class TimeGrid extends Control {
 			this.activate(el);
 			return;
 		}
+		// Freie Stelle in der ganztägigen Leiste: ganztägiger Termin an diesem Tag.
+		const cell = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgBandDay");
+		if (cell) {
+			const start = new Date(Number(cell.dataset.day));
+			this.clearDraft();
+			const draft = document.createElement("div");
+			draft.className = "eoTgDraft eoTgBandDraft";
+			draft.textContent = "(Kein Titel)";
+			cell.appendChild(draft);
+			this.draft = { el: draft, day: cell.dataset.day ?? "", band: true };
+			this.fireEvent("create", { start, end: nextDay(start), allDay: true, domRef: draft });
+			return;
+		}
 		// Freie Stelle: neuer Termin zur halben Stunde, eine Stunde lang; Platzhalter „(Kein Titel)“ bis gespeichert oder verworfen.
 		const col = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgCol");
 		if (!col) return;
 		const minutes = Math.min(23 * 60 + 30, Math.max(0, Math.floor(((e.clientY - col.getBoundingClientRect().top) / HOUR) * 2) * 30));
 		const day = new Date(Number(col.dataset.day));
 		const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
-		const end = new Date(start.getTime() + 3600_000);
+		const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes + 60);
 		this.fireEvent("create", { start, end, allDay: false, domRef: this.showDraft(col, start, end) });
 	}
 
@@ -388,7 +476,7 @@ export default class TimeGrid extends Control {
 		const pad = (n: number) => String(n).padStart(2, "0");
 		draft.textContent = `(Kein Titel), ${pad(start.getHours())}:${pad(start.getMinutes())} bis ${pad(end.getHours())}:${pad(end.getMinutes())}`;
 		col.appendChild(draft);
-		this.draft = { el: draft, day: col.dataset.day ?? "" };
+		this.draft = { el: draft, day: col.dataset.day ?? "", band: false };
 		return draft;
 	}
 
@@ -402,7 +490,7 @@ export default class TimeGrid extends Control {
 	 * Offener Platzhalter: dasselbe Element bleibt erhalten, wenn das Raster neu gezeichnet wird (z. B. neue Termine vom
 	 * Server), sonst verliert die Schnellerfassung ihren Anker und schließt sich.
 	 */
-	private draft: { el: HTMLElement; day: string } | null = null;
+	private draft: { el: HTMLElement; day: string; band: boolean } | null = null;
 
 	private suppressClick = false;
 
@@ -416,20 +504,59 @@ export default class TimeGrid extends Control {
 
 	private onPointerDown(e: PointerEvent): void {
 		if (e.button !== 0) return;
-		const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgTile.eoTgEditable");
+		const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgTile.eoTgEditable, .eoTgBar.eoTgEditable");
 		if (!el) {
 			this.selectRange(e);
 			return;
 		}
-		this.drag = { key: el.dataset.key ?? "", el, x: e.clientX, y: e.clientY, resize: !!(e.target as HTMLElement).closest(".eoTgResize"), moved: false, dx: 0, dy: 0, height: el.offsetHeight };
+		this.endDrag?.();
+		const bar = el.classList.contains("eoTgBar");
+		const width = bar ? (el.closest<HTMLElement>(".eoTgBand")?.clientWidth ?? 0) / (this.days().length || 1) : el.closest<HTMLElement>(".eoTgCol")?.clientWidth ?? 0;
+		this.drag = { key: el.dataset.key ?? "", el, x: e.clientX, y: e.clientY, resize: !!(e.target as HTMLElement).closest(".eoTgResize"), bar, moved: false,
+			dx: 0, dy: 0, height: el.offsetHeight, width: width || 1 };
 		const move = (ev: PointerEvent) => this.onPointerMove(ev);
 		const up = (ev: PointerEvent) => {
-			window.removeEventListener("pointermove", move);
-			window.removeEventListener("pointerup", up);
+			this.endDrag = null;
+			stop();
 			this.onPointerUp(ev);
 		};
+		// Abbruch durch das System (Wischen auf dem Tablet, Fensterwechsel) oder mit Escape: nichts verschieben.
+		const cancel = () => {
+			this.endDrag = null;
+			stop();
+			const moved = !!this.drag?.moved;
+			this.drag = null;
+			this.renderLater = false;
+			if (moved) this.invalidate();
+		};
+		const key = (ev: KeyboardEvent) => {
+			if (ev.key !== "Escape" || !this.drag?.moved) return;
+			ev.stopPropagation();
+			this.suppressNext();
+			cancel();
+		};
+		const stop = () => {
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			window.removeEventListener("pointercancel", cancel);
+			window.removeEventListener("blur", cancel);
+			window.removeEventListener("keydown", key, true);
+		};
+		this.endDrag = cancel;
 		window.addEventListener("pointermove", move);
 		window.addEventListener("pointerup", up);
+		window.addEventListener("pointercancel", cancel);
+		window.addEventListener("blur", cancel);
+		window.addEventListener("keydown", key, true);
+	}
+
+	/** Bricht ein laufendes Ziehen ab und räumt die Ereignisse am Fenster auf. */
+	private endDrag: (() => void) | null = null;
+
+	/** Der Klick, den der Browser nach dem Loslassen auslöst, öffnet nichts; bleibt er aus, gilt der nächste Klick wieder. */
+	private suppressNext(): void {
+		this.suppressClick = true;
+		setTimeout(() => { this.suppressClick = false; }, 0);
 	}
 
 	/** Ziehen auf freier Fläche: Zeitraum in Viertelstunden aufziehen, beim Loslassen neuer Termin mit diesem Zeitraum. */
@@ -451,15 +578,24 @@ export default class TimeGrid extends Control {
 			if (range[1] - range[0] < 1) range = [range[0], range[0] + 1];
 			draft = this.showDraft(col, at(range[0]), at(range[1]));
 		};
-		const up = () => {
+		const stop = () => {
 			window.removeEventListener("pointermove", move);
 			window.removeEventListener("pointerup", up);
+			window.removeEventListener("pointercancel", cancel);
+		};
+		const cancel = () => {
+			stop();
+			if (draft) this.clearDraft();
+		};
+		const up = () => {
+			stop();
 			if (!range || !draft) return;
-			this.suppressClick = true;
+			this.suppressNext();
 			this.fireEvent("create", { start: at(range[0]), end: at(range[1]), allDay: false, domRef: draft });
 		};
 		window.addEventListener("pointermove", move);
 		window.addEventListener("pointerup", up);
+		window.addEventListener("pointercancel", cancel);
 	}
 
 	private onPointerMove(e: PointerEvent): void {
@@ -469,10 +605,8 @@ export default class TimeGrid extends Control {
 		const dy = e.clientY - d.y;
 		if (!d.moved && Math.hypot(dx, dy) < 5) return;
 		d.moved = true;
-		const col = d.el.closest<HTMLElement>(".eoTgCol");
-		const width = col?.clientWidth ?? 1;
-		d.dy = Math.round(dy / (HOUR / 4)) * (HOUR / 4);
-		d.dx = d.resize ? 0 : Math.round(dx / width) * width;
+		d.dy = d.bar ? 0 : Math.round(dy / (HOUR / 4)) * (HOUR / 4);
+		d.dx = d.resize ? 0 : Math.round(dx / d.width) * d.width;
 		d.el.classList.add("eoTgDragging");
 		if (d.resize) d.el.style.height = `${Math.max(HOUR / 4, d.height + d.dy)}px`;
 		else d.el.style.transform = `translate(${d.dx}px, ${d.dy}px)`;
@@ -482,17 +616,27 @@ export default class TimeGrid extends Control {
 		const d = this.drag;
 		this.drag = null;
 		if (!d?.moved) return;
-		this.suppressClick = true;
+		this.suppressNext();
 		e.preventDefault();
+		if (this.renderLater) {
+			this.renderLater = false;
+			this.invalidate();
+		}
 		const item = this.items().find((i) => i.key === d.key);
-		if (!item) return;
-		const col = d.el.closest<HTMLElement>(".eoTgCol");
 		const minutes = (d.dy / HOUR) * 60;
-		const days = col ? Math.round(d.dx / (col.clientWidth || 1)) : 0;
+		const days = Math.round(d.dx / d.width);
+		// Losgelassen, wo es angefangen hat: zurück an den Platz, kein Speichern.
+		if (!item || (!minutes && !days)) {
+			this.invalidate();
+			return;
+		}
 		const shift = (date: Date, m: number, dd: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + dd, date.getHours(), date.getMinutes() + m);
 		const start = d.resize ? item.start : shift(item.start, minutes, days);
 		const end = shift(item.end, minutes, d.resize ? 0 : days);
-		if (end <= start) return;
+		if (end <= start) {
+			this.invalidate();
+			return;
+		}
 		this.fireEvent("move", { key: item.key, start, end, resize: d.resize });
 	}
 }

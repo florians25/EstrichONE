@@ -1,5 +1,5 @@
 /**
- * Wichtigste Angaben der Bauakte (Verwaltung › Stammdaten): bis zu fünf Felder der Basisdaten in fester Reihenfolge, die
+ * Wichtigste Angaben der Bauakte (Verwaltung › Stammdaten): bis zu zehn Felder der Basisdaten in fester Reihenfolge, die
  * Web und Apps ganz oben zeigen; der Rest steht unter „Alle Basisdaten“. Bemerkungen sind nicht wählbar, sie stehen immer
  * separat. Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */

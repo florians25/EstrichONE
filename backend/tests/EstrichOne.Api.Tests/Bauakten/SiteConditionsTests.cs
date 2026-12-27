@@ -134,14 +134,14 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public void UpgradeFields_MatchTheBuiltinDefinitions()
     {
-        foreach (var (key, json) in BauakteFormUpgrade.Fields)
+        foreach (var (key, json) in BauakteFormUpgrade.Fields.Concat(BauakteFormUpgrade.ProjectTypeFields))
         {
             var expected = JsonSerializer.SerializeToNode(BauakteFormFields.Builtin[key], FormSchemaEndpoints.Json);
             JsonNode.DeepEquals(JsonNode.Parse(json), expected).ShouldBeTrue($"{key}: {json} statt {expected!.ToJsonString()}");
         }
 
         BauakteFormUpgrade.Fields.Keys.Order().ShouldBe(BauakteFormFields.Builtin.Keys
-            .Except(["objectType", "floors", "totalArea", "priority", "plannedStart", "plannedEnd", "screedType", "construction", "nominalThicknessMm",
+            .Except(["projectType", "objectType", "floors", "totalArea", "priority", "plannedStart", "plannedEnd", "screedType", "construction", "nominalThicknessMm",
                 "strengthClass", "underfloorHeating", "heatingType", "insulation", "insulationThicknessMm", "waterOnSite", "powerOnSite"]).Order());
     }
 
@@ -176,11 +176,19 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
         ]);
         version.ShouldBe(2);
 
+        // Projektart steht vor der Objektart; ein zweiter Lauf ändert nichts.
+        var projectType = BauakteFormUpgrade.ProjectTypeSql.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
+        await db.Database.ExecuteSqlRawAsync(projectType, Ct);
+        await db.Database.ExecuteSqlRawAsync(projectType, Ct);
+        (keys, version) = await ReadAsync();
+        keys.Take(2).ShouldBe(["bauvorhaben:projectType", "bauvorhaben:objectType"]);
+        version.ShouldBe(3);
+
         // Zweiter Lauf: nichts mehr zu tun.
         await db.Database.ExecuteSqlRawAsync(Upgrade, Ct);
         var again = await ReadAsync();
         again.Keys.ShouldBe(keys);
-        again.Version.ShouldBe(2);
+        again.Version.ShouldBe(3);
 
         // Ohne Nachbarn und Gruppen: neue Gruppe „Baustelle“.
         await db.Database.ExecuteSqlRawAsync("UPDATE form_schemas SET definition = {0}::jsonb WHERE key = 'bauakte'", ["""[{"key":"x","label":"X","fields":[]}]"""], Ct);

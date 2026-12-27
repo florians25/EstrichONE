@@ -42,6 +42,7 @@ export const masterDataGroups: MasterDataGroup[] = [
 /** Bekannte Wertelisten mit Name und Kurzbeschreibung (Reihenfolge der Übersicht). */
 export const valueListInfo: Record<string, { title: string; description: string; icon: string; keywords?: string }> = {
 	screedType: { title: "Estricharten", description: "Estricharten mit Kurzform für die Kennzeichnung", icon: "sap-icon://product", keywords: "ct caf as zement calciumsulfat" },
+	projectType: { title: "Projektarten", description: "Neubau, Sanierung, Anbau und weitere", icon: "sap-icon://project-definition-triangle-2", keywords: "neubau sanierung anbau umbau" },
 	objectType: { title: "Objektarten", description: "Art des Bauvorhabens, z. B. Einfamilienhaus", icon: "sap-icon://building", keywords: "efh mfh gewerbe" },
 	construction: { title: "Konstruktionen", description: "Verbund, Trennlage, schwimmend, Heizestrich", icon: "sap-icon://layers" },
 	strengthClass: { title: "Festigkeitsklassen", description: "Druck- und Biegezugfestigkeit, z. B. C25-F4", icon: "sap-icon://measure" },
@@ -83,7 +84,7 @@ export function masterDataEntries(options: MasterDataOptions): MasterDataEntry[]
 		{ key: "formular-basisdaten", group: "forms", kind: "form", form: "bauakte", title: "Basisdaten", icon: "sap-icon://form",
 			description: "Felder der Bauakte in Anlage, Übersicht und App", keywords: "formular felder pflichtfeld badge gruppe eigenes feld" },
 		{ key: "wichtigste-angaben", group: "forms", kind: "keyFields", form: "bauakte", title: "Wichtigste Angaben", icon: "sap-icon://favorite-list",
-			description: "Bis zu fünf Felder ganz oben in jeder Bauakte", keywords: "kopf oben reihenfolge kennwerte" },
+			description: "Bis zu zehn Felder ganz oben in jeder Bauakte", keywords: "kopf oben reihenfolge kennwerte" },
 	);
 	if (options.inspections) {
 		entries.push({ key: "formular-erstbegehung", group: "forms", kind: "form", form: "erstbegehung", title: "Erstbegehung", icon: "sap-icon://inspection",

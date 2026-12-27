@@ -81,8 +81,9 @@ export function layoutDay(entries: LayoutInput[], day: Date, limit = Number.POSI
 	const items: Item[] = entries
 		.filter((e) => e.start.getTime() < dayEnd && (e.end.getTime() > dayStart || (e.end.getTime() <= e.start.getTime() && e.start.getTime() >= dayStart)))
 		.map((e) => {
-			const start = Math.max(0, Math.round((e.start.getTime() - dayStart) / 60_000));
-			const end = Math.min(24 * 60, Math.max(start, Math.round((e.end.getTime() - dayStart) / 60_000)));
+			// Minuten nach der Uhr, damit Kachel und Uhrzeit auch am Tag der Zeitumstellung übereinstimmen.
+			const start = e.start.getTime() <= dayStart ? 0 : e.start.getHours() * 60 + e.start.getMinutes();
+			const end = e.end.getTime() >= dayEnd ? 24 * 60 : Math.max(start, e.end.getTime() <= dayStart ? 0 : e.end.getHours() * 60 + e.end.getMinutes());
 			return { key: e.key, start, end, visualEnd: Math.min(24 * 60, Math.max(end, start + MINIMUM_MINUTES)) };
 		})
 		.sort((a, b) => a.start - b.start || b.visualEnd - a.visualEnd || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -149,6 +150,23 @@ export function layoutDay(entries: LayoutInput[], day: Date, limit = Number.POSI
 }
 
 export interface Bar { key: string; first: number; last: number; lane: number }
+
+/**
+ * Ganztägige Leiste: höchstens `limit` Zeilen. Passt an einem Tag nicht alles hinein, bleibt dort die letzte Zeile frei für „+N“.
+ * `hidden` = verborgene Einträge je Tag.
+ */
+export function visibleBars(laid: Bar[], days: number, limit: number): { visible: Bar[]; hidden: string[][] } {
+	const at = (b: Bar, day: number) => b.first <= day && b.last >= day;
+	const range = Array.from({ length: days }, (_, i) => i);
+	const overflowing = range.map((i) => laid.some((b) => at(b, i) && b.lane >= limit));
+	const visible = laid.filter((b) => b.lane < limit - 1 || (b.lane === limit - 1 && !overflowing.slice(b.first, b.last + 1).some(Boolean)));
+	return { visible, hidden: range.map((i) => laid.filter((b) => at(b, i) && !visible.includes(b)).map((b) => b.key)) };
+}
+
+/** Letzter Tag eines ganztägigen Termins; das Ende ist der Beginn des Folgetags (auch bei Zeitumstellung). */
+export function lastDayOf(end: Date): Date {
+	return new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1, end.getHours(), end.getMinutes());
+}
 
 /** Balken in einer Reihe von Tagen: mehrtägige laufen durch, Einzeltage darunter. `days` = Tagesanfänge. */
 export function bars(entries: (LayoutInput & { title: string; allDay: boolean })[], days: Date[]): Bar[] {

@@ -50,6 +50,7 @@ import { session } from "./session";
 import { richTextField } from "./calendarRichText";
 import { attachmentsField } from "./calendarAttachments";
 import { eventTimeText, plainText, presetOf, recurrencePresets, recurrenceText, reminderText, type RecurrencePreset } from "./calendarEventText";
+import { lastDayOf } from "./calendarLayout";
 import type { AssignmentKind, AssignmentView, CrewResponse, PlanningRange, ResourceResponse } from "./models";
 import {
 	attendeeResponses, calendarEventKinds, localIso, parseLocal, reminderOptions, weekdayOf, weekdays,
@@ -220,7 +221,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		end = new Date(start.getTime() + duration);
 	}
 	const allDayInitial = detail?.allDay ?? d?.allDay ?? false;
-	if (allDayInitial) end = new Date(end.getTime() - 86400_000); // Anzeige: letzter Tag einschließlich
+	if (allDayInitial) end = lastDayOf(end); // Anzeige: letzter Tag einschließlich
 
 	const id = `evt${Date.now()}`;
 	const title = new Input(`${id}-title`, { value: detail?.title ?? d?.title ?? "", width: "100%", maxLength: 200, placeholder: "Titel hinzufügen" })

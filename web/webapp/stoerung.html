@@ -117,7 +117,9 @@ button[disabled] { opacity: .65; cursor: default; }
   function json(url) {
     return fetch(url, { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) {
-        if (!r.ok || (r.headers.get("Content-Type") || "").indexOf("json") < 0) return { status: r.status, data: null };
+        var type = r.headers.get("Content-Type") || "";
+        // Fehler der API selbst (Klartext von /health/ready); Problem-JSON kommt vom Proxy, wenn die API fehlt.
+        if (!r.ok || type.indexOf("json") < 0) return { status: r.status, data: null, failed: r.status >= 500 && type.indexOf("text/plain") === 0 };
         return r.json().then(function (d) { return { status: r.status, data: d && typeof d === "object" ? d : null }; }, function () { return { status: r.status, data: null }; });
       }, function () { return { status: 0, data: null }; });
   }
@@ -146,6 +148,13 @@ button[disabled] { opacity: .65; cursor: default; }
     }
     return { mode: "outage", title: "EstrichONE ist gerade nicht erreichbar",
       text: "Der Server antwortet im Moment nicht, zum Beispiel wegen eines Neustarts. Gespeicherte Daten sind davon nicht betroffen.",
+      hint: auto + " Bleibt die Störung länger bestehen, bitte die Administration informieren." };
+  }
+
+  // Der Server antwortet, meldet aber selbst einen Fehler (z. B. Datenbank nicht erreichbar).
+  function failureView() {
+    return { mode: "outage", title: "Technische Störung",
+      text: "EstrichONE kann im Moment nicht auf die Daten zugreifen. Gespeicherte Daten sind davon nicht betroffen.",
       hint: auto + " Bleibt die Störung länger bestehen, bitte die Administration informieren." };
   }
 
@@ -219,7 +228,7 @@ button[disabled] { opacity: .65; cursor: default; }
             show(outageView());
             return null;
           });
-        } else show(outageView());
+        } else show(health.failed ? failureView() : outageView());
         return null;
       })
       .then(function () {

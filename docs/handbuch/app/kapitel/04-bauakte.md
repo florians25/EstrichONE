@@ -53,7 +53,7 @@ wieder, unter Android die Taste der Tastatur oder ein Tipp auf eine freie Stelle
    (**Standard**, **Neubau**, **Sanierung** oder **Gewerbe** als Kacheln) und die Adresse. Mit **Aktuellen
    Standort übernehmen** trägt die App die Adresse vom Standort ein (bitte kurz prüfen); **Adresse des Kunden
    übernehmen** übernimmt die Kundenanschrift. Die Adresse ist empfohlen, aber keine Pflicht.
-3. **Was wird gebaut?**: Objektart und Estrichart per Kachel, Geschosse per Tipp, Gesamtfläche und Nenndicke mit Plus
+3. **Was wird gebaut?**: Projektart (Neubau, Sanierung, Anbau), Objektart und Estrichart per Kachel, Geschosse per Tipp, Gesamtfläche und Nenndicke mit Plus
    und Minus oder über den Ziffernblock, alles optional und später ergänzbar. Felder, die Ihr Büro als wichtig
    festgelegt hat, sind bis zur Eingabe mit **Wichtig** markiert.
 4. **Wie sieht es vor Ort aus?**: **Zugang zum Gebäude**, **Mischplatz** mit Beschreibung und Fotos: **Foto
@@ -103,9 +103,9 @@ nach unten:
    mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
    im Tab **Chat**), **Foto**, **Material** (Material anfordern, Abschnitt „Materialbedarf“) und, wenn verknüpft,
    **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse.
-2. **Wichtigste Angaben**: die Kennwerte kompakt, je Zeile Symbol, Bezeichnung und darunter der Wert. Es sind die bis zu fünf Felder, die
-   Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**, **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und
-   **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
+2. **Wichtigste Angaben**: die Kennwerte kompakt, je Zeile Symbol, Bezeichnung und darunter der Wert. Es sind die bis zu zehn Felder, die
+   Ihr Büro in der Verwaltung festlegt (ab Werk **Projektart**, **Estrichart**, **Konstruktion**, **Nenndicke**, **Gesamtfläche**,
+   **Fußbodenheizung** mit Art, **Festigkeitsklasse** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
    Basisdaten** mit allen Feldern. Mit dem Recht zum Bearbeiten steht rechts in jeder Zeile ein Stift: Ein Tipp
    ändert genau diese Angabe (siehe **Basisdaten**), der Stift in der Überschrift öffnet ein Blatt nur mit den Wichtigsten Angaben. Hinweise erscheinen darunter nur bei Bedarf:
    Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen. Klein darunter steht,
@@ -497,7 +497,7 @@ ihn aus der Bauakte, auch im Büro.
 ![Baustellenbedingungen](bilder/iphone-basisdaten-bedingungen.jpg "Schritt Baustellenbedingungen: Ja/Nein, Restsand, Fotos zum Mischplatz")
 
 Die **Basisdaten** fassen die Kenndaten des Bauvorhabens zusammen, für Kolonne und Büro auf einen Blick:
-Beschreibung, **Hinweise und Zugang** (z. B. „Zufahrt nur bis 7,5 t“, Schlüssel, Pumpenstandort), **geplanter Zeitraum**, **Objektart**, **Geschosse**, **Gesamtfläche**, **Priorität**, **Estrichart**,
+Beschreibung, **Hinweise und Zugang** (z. B. „Zufahrt nur bis 7,5 t“, Schlüssel, Pumpenstandort), **geplanter Zeitraum**, **Projektart**, **Objektart**, **Geschosse**, **Gesamtfläche**, **Priorität**, **Estrichart**,
 **Konstruktion**, **Nenndicke**, **Festigkeitsklasse**, **Fußbodenheizung** mit **Art der Fußbodenheizung** (erscheint direkt darunter, sobald Fußbodenheizung auf Ja steht), **Dämmung** und
 **Dämmdicke** sowie **Vor Ort**: **Strom vorhanden** und **Wasser vorhanden**. Die **Geschosse** wählen Sie mit je
 einem Tipp aus (mehrere möglich); sie stehen danach bei Fotos, Räumen und Messungen zuerst zur Auswahl.
@@ -507,7 +507,7 @@ einem Tipp aus (mehrere möglich); sie stehen danach bei Fotos, Räumen und Mess
 **Basisdaten erfassen** führt wie die Erstbegehung Schritt für Schritt durch die Angaben, in derselben Reihenfolge wie
 im Büro und bei der Anlage einer Bauakte:
 
-1. **Objekt und Estrich**: Objektart, Geschosse, Fläche, Estrichart, Nenndicke, Heizung und Dämmung.
+1. **Objekt und Estrich**: Projektart, Objektart, Geschosse, Fläche, Estrichart, Nenndicke, Heizung und Dämmung.
 2. **Baustellenbedingungen**: Zugang zum Gebäude, Anlieferung, Mischplatz mit Fotos, Wasser und Strom vor Ort, Restsand.
 3. **Termine**: Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung.
 4. **Beteiligte**: Kunde, Ansprechpartner vor Ort und weitere Beteiligte.

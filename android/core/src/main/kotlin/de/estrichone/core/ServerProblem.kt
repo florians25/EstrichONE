@@ -103,6 +103,20 @@ data class ServerProblem(
             "Bleibt der Fehler, bitte die Fehlernummer an die Administration geben.",
             listOfNotNull(ServerProblemAction.Retry, if (requestId != null) ServerProblemAction.CopyDetails else null), requestId, status)
 
+        /** Der Abgleich scheitert am Server selbst (nicht nur eine einzelne Funktion): Störungsseite der App. */
+        fun systemFailure(error: ApiException): ServerProblem? = when {
+            error.isOffline || error.status < 500 || error.code == "MAINTENANCE" -> null
+            error.status == 502 || error.status == 503 || error.status == 504 -> unreachable()
+            else -> ServerProblem(ServerProblemKind.ServerError, "Technische Störung",
+                "EstrichONE kann im Moment nicht auf die Daten zugreifen.",
+                "$LOCAL $AUTO Bleibt die Störung länger bestehen, informieren Sie bitte die Administration.",
+                listOfNotNull(ServerProblemAction.Retry, if (error.requestId != null) ServerProblemAction.CopyDetails else null),
+                error.requestId, error.status)
+        }
+
+        /** Die Störungsseite öffnet sich einmal von selbst, sobald zwei Abgleiche hintereinander am Server scheitern (wie iOS). */
+        fun opensPage(failures: Int): Boolean = failures == 2
+
         fun sessionExpired() = ServerProblem(ServerProblemKind.SessionExpired, "Anmeldung abgelaufen",
             "Bitte erneut anmelden. Danach geht es an dieser Stelle weiter.", "Gespeichertes bleibt auf dem Gerät.",
             listOf(ServerProblemAction.SignIn), status = 401)

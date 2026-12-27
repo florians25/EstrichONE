@@ -131,6 +131,20 @@ public struct ServerProblem: Equatable, Sendable {
                       actions: requestId == nil ? [.retry] : [.retry, .copyDetails], requestId: requestId, status: status)
     }
 
+    /// Der Abgleich scheitert am Server selbst (nicht nur eine einzelne Funktion): Störungsseite der App.
+    public static func systemFailure(_ error: APIError, requestId: String?) -> ServerProblem? {
+        guard case let .server(status, code, _) = error, status >= 500, code != "MAINTENANCE" else { return nil }
+        if [502, 503, 504].contains(status) { return unreachable() }
+        return ServerProblem(kind: .serverError, title: "Technische Störung",
+                             text: "EstrichONE kann im Moment nicht auf die Daten zugreifen.",
+                             hint: "\(local) \(auto) Bleibt die Störung länger bestehen, informieren Sie bitte die Administration.",
+                             actions: requestId == nil ? [.retry] : [.retry, .copyDetails], requestId: requestId, status: status)
+    }
+
+    /// Die Störungsseite öffnet sich einmal von selbst, sobald zwei Abgleiche hintereinander am Server scheitern; ein einzelner
+    /// Aussetzer zeigt nur die Leiste.
+    public static func opensPage(failures: Int) -> Bool { failures == 2 }
+
     public static func sessionExpired() -> ServerProblem {
         ServerProblem(kind: .sessionExpired, title: "Anmeldung abgelaufen",
                       text: "Bitte erneut anmelden. Danach geht es an dieser Stelle weiter.",

@@ -3,6 +3,7 @@
  * und der Abgleichübersicht). Rechnungen und Angebote entstehen ausschließlich in Lexware Office; EstrichONE zeigt sie nur an
  * und ordnet sie Bauakten zu. Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
+import { date } from "./format";
 
 export interface LexwareStatus {
 	enabled: boolean;
@@ -207,6 +208,36 @@ export interface LexwareVoucherItem {
 }
 export interface CustomerVouchers { linked: boolean; vouchers: LexwareVoucherItem[]; loadedAt: string | null }
 export interface BauakteVoucherCandidates { customerLinked: boolean; vouchers: LexwareVoucherItem[] }
+
+/** Belegvorschlag: Beleg eines Kunden mit offener Bauakte, dessen Zuordnung nicht sicher ist. */
+export interface VoucherSuggestion {
+	lexwareId: string; type: VoucherType | string; number: string | null; voucherDate: string | null; grossAmount: number | null; currency: string; status: string;
+	url: string; customerId: string; customerName: string; suggestedBauakteId: string | null; reason: string | null;
+	bauakten: { id: string; number: string | null; title: string; city: string | null }[]; dismissedAt: string | null;
+}
+
+export interface SuggestionRow extends VoucherSuggestion {
+	titleText: string; dateText: string; grossText: string; statusText: string; statusState: string; customerUrl: string;
+	/** Gewählte Bauakte; leer, wenn der Benutzer noch wählen muss. */
+	choice: string;
+	options: { key: string; text: string }[];
+}
+
+export function suggestionRow(s: VoucherSuggestion): SuggestionRow {
+	const status = voucherStatus(s.status, s.type);
+	const options = s.bauakten.map((b) => ({ key: b.id, text: [[b.number, b.title].filter(Boolean).join(" "), b.city].filter(Boolean).join(", ") }));
+	return {
+		...s, titleText: voucherTitle(s), dateText: s.voucherDate ? date(s.voucherDate) : "", grossText: euro(s.grossAmount, s.currency), statusText: status.text, statusState: status.state,
+		customerUrl: `/kunden/${s.customerId}`, choice: s.suggestedBauakteId ?? "",
+		options: s.suggestedBauakteId ? options : [{ key: "", text: "Bauakte wählen" }, ...options],
+	};
+}
+
+/** Suche in Belegnummer, Kunde und Bauakten. */
+export function filterSuggestions(rows: SuggestionRow[], search: string): SuggestionRow[] {
+	const q = search.trim().toLowerCase();
+	return q ? rows.filter((r) => [r.titleText, r.customerName, ...r.options.map((o) => o.text)].some((v) => v.toLowerCase().includes(q))) : rows;
+}
 
 type State = "None" | "Success" | "Warning" | "Error" | "Information";
 

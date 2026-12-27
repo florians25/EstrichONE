@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, choose, signIn, toast } from './helpers';
 
-// Verwaltung › Stammdaten › Wichtigste Angaben: bis zu fünf Felder der Basisdaten wählen und ordnen. Die Bauakte zeigt sie
+// Verwaltung › Stammdaten › Wichtigste Angaben: bis zu zehn Felder der Basisdaten wählen und ordnen. Die Bauakte zeigt sie
 // oben, den Rest unter „Alle Basisdaten“; „Bemerkungen“ steht immer da (auch leer) und ist direkt bearbeitbar.
 const shot = (page: Page, name: string) => process.env['SCREENSHOTS']
   ? page.waitForTimeout(700).then(() => page.screenshot({ path: `test-results/screenshots/${name}.png` }))
@@ -16,14 +16,16 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   const id = crypto.randomUUID();
   const created = await apiCall(page, 'POST', '/api/v1/bauakten', {
     id, title: 'Wichtigste Angaben EFH Beispiel', city: 'Landshut',
-    project: { objectType: 'efh', screedType: 'ct', nominalThicknessMm: 65, totalArea: 142.5, underfloorHeating: true, priority: 'high', floors: 'EG, OG' },
+    project: { projectType: 'newBuild', objectType: 'efh', construction: 'heated', strengthClass: 'C25-F4', heatingType: 'water', screedType: 'ct', nominalThicknessMm: 65, totalArea: 142.5, underfloorHeating: true, priority: 'high', floors: 'EG, OG' },
   });
   expect(created.status).toBe(201);
 
-  // Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin; Bemerkungen leer, aber sichtbar.
+  // Vorgabe: Projektart, alle Estrichdaten, Gesamtfläche und Wunschtermin; Bemerkungen leer, aber sichtbar.
   await page.goto(`/bauakten/${id}`);
-  await expect(factLabels(page)).toHaveText(['Estrichart', 'Nenndicke', 'Gesamtfläche', 'Fußbodenheizung', 'Wunschtermin'], { timeout: 30_000 });
+  await expect(factLabels(page)).toHaveText(['Projektart', 'Estrichart', 'Konstruktion', 'Nenndicke', 'Gesamtfläche',
+    'Fußbodenheizung', 'Art der Fußbodenheizung', 'Festigkeitsklasse', 'Wunschtermin'], { timeout: 30_000 });
   await expect(keyFacts(page)).toContainText('65 mm');
+  await expect(keyFacts(page)).toContainText('Neubau');
   const remarks = page.locator('.eoFreeText').filter({ visible: true }).filter({ hasText: 'Bemerkungen' });
   await expect(remarks).toContainText('Keine Bemerkungen');
   const all = page.locator('[id$="allBaseData"]').filter({ visible: true });
@@ -42,17 +44,17 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   expect((await apiCall<{ description: string }>(page, 'GET', `/api/v1/bauakten/${id}`)).json.description)
     .toBe('Estrich erst nach Freigabe der Heizungsfirma einbringen.');
 
-  // Verwaltung: Auswahl ändern (entfernen, hinzufügen, verschieben), höchstens fünf.
+  // Verwaltung: Auswahl ändern (entfernen, hinzufügen, verschieben).
   await page.goto('/verwaltung/stammdaten');
   await page.locator('.eoMdList').getByText('Wichtigste Angaben', { exact: true }).click();
   const pane = page.locator('[id$="keyFieldsPane"]');
   const table = pane.locator('[id$="keyFieldTable"]');
-  await expect(table.getByRole('row')).toHaveCount(6);
-  await expect(pane.locator('[id$="keyFieldAdd"]')).toBeDisabled();
+  await expect(table.getByRole('row')).toHaveCount(10);
+  await expect(pane.locator('[id$="keyFieldAdd"]')).toBeEnabled();
   await expect(pane.getByText('Vorgabe', { exact: true })).toBeVisible();
   await shot(page, 'wichtigste-angaben-verwaltung');
 
-  for (const label of ['Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
+  for (const label of ['Projektart', 'Konstruktion', 'Art der Fußbodenheizung', 'Festigkeitsklasse', 'Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
     await table.getByRole('button', { name: `${label} entfernen` }).click();
   }
   await expect(table.getByRole('row')).toHaveCount(3);
@@ -72,9 +74,10 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   const saved = await apiCall<{ keyFields: string[]; isDefault: boolean }>(page, 'GET', '/api/v1/forms/bauakte/key-fields');
   expect(saved.json).toMatchObject({ keyFields: ['priority', 'screedType', 'nominalThicknessMm'], isDefault: false });
 
-  // Server lehnt mehr als fünf ab.
+  // Server lehnt mehr als zehn ab.
   const tooMany = await apiCall(page, 'PUT', '/api/v1/forms/bauakte/key-fields',
-    { keyFields: ['priority', 'screedType', 'nominalThicknessMm', 'totalArea', 'objectType', 'floors'] });
+    { keyFields: ['priority', 'screedType', 'nominalThicknessMm', 'totalArea', 'objectType', 'floors', 'construction',
+      'strengthClass', 'insulation', 'plannedStart', 'plannedEnd'] });
   expect(tooMany.status).toBe(422);
 
   // Bauakte: neue Reihenfolge oben, Gesamtfläche jetzt unter „Alle Basisdaten“.

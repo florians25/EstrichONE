@@ -578,6 +578,64 @@ test('Lexware Office: Beleg zuordnen schlägt passende Belege über die Baustell
   stub.vouchers.delete(other);
 });
 
+test('Lexware Office: Belegvorschläge bestätigen, Bauakte wählen, ablehnen und wieder aufnehmen', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const name = `Vorschlag Wohnbau ${Date.now().toString(36)}`;
+  const contact = stub.addContact({ name, email: 'buero@vorschlag.example', street: 'Birkenweg 4', zip: '84034', city: 'Landshut' });
+  const customer = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/contacts', { id: customer, kind: 'company', name, lexwareCreateAnyway: true })).status).toBe(201);
+  expect((await apiCall(page, 'POST', `/api/v1/lexware/customers/${customer}/link`, { lexwareContactId: contact })).status).toBe(200);
+  const sites = [{ id: crypto.randomUUID(), title: 'Neubau Birkenweg', street: 'Birkenweg 4' }, { id: crypto.randomUUID(), title: 'Garage Am Anger', street: 'Am Anger 12' }];
+  for (const site of sites) {
+    expect((await apiCall(page, 'POST', '/api/v1/bauakten', { ...site, postalCode: '84034', city: 'Landshut', customerId: customer })).status).toBe(201);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const clear = stub.addVoucher({ type: 'quotation', status: 'open', number: 'AG7101', date: today, net: 4000, gross: 4760, contactId: contact, introduction: 'Baustelle: Birkenweg 4' });
+  const unclear = stub.addVoucher({ type: 'invoice', status: 'open', number: 'RE7102', date: today, dueDate: '2099-11-25', net: 1500, gross: 1785, contactId: contact });
+  const foreign = stub.addVoucher({ type: 'invoice', status: 'open', number: 'RE7103', date: today, dueDate: '2099-11-25', net: 90, gross: 107.1, contactId: contact });
+
+  await page.goto('/belegvorschlaege');
+  await page.getByRole('button', { name: 'Jetzt prüfen' }).click();
+  await expect(toast(page)).toContainText('Belege geprüft');
+  const row = (number: string) => page.locator('[id$="--suggestions"] tbody tr').filter({ hasText: number });
+  await expect(row('AG7101')).toContainText('Adresse stimmt überein');
+  await expect(row('AG7101')).toContainText('Neubau Birkenweg');
+  await expect(row('RE7102')).toContainText('Mehrere offene Bauakten, bitte wählen');
+  await expect(row('RE7102').getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  await expect(page.locator('a:has(> .eoNavCount)').filter({ hasText: 'Belegvorschläge' })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Nr., Kunde, Bauakte' }).fill(name);
+  await expect(page.getByRole('heading', { name: '3 Belege' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/belegvorschlaege.png' });
+
+  // Hinweis in der Bauakte führt zu den Vorschlägen.
+  await page.goto(`/bauakten/${sites[0].id}?abschnitt=rechnungen`);
+  await expect(page.locator('[id$="voucherSuggestionsHint"]')).toContainText('3 Belege dieses Kunden könnten zu dieser Bauakte gehören.');
+  await page.screenshot({ path: 'test-results/belegvorschlaege-bauakte.png' });
+  await page.locator('[id$="voucherSuggestionsHint"]').getByRole('link', { name: 'Vorschläge prüfen' }).click();
+  await expect(page).toHaveURL(/\/belegvorschlaege\?suche=/);
+
+  // Eindeutiger Vorschlag: ein Klick. Sonst zuerst die Bauakte wählen.
+  await row('AG7101').getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(toast(page)).toContainText('Angebot AG7101 der Bauakte');
+  await expect(row('AG7101')).toHaveCount(0);
+  await row('RE7102').getByRole('combobox').click();
+  await page.getByRole('option', { name: /Garage Am Anger/ }).click();
+  await row('RE7102').getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(row('RE7102')).toHaveCount(0);
+  const assigned = await apiCall<{ vouchers: { number: string }[] }>(page, 'GET', `/api/v1/bauakten/${sites[1].id}/lexware`);
+  expect(assigned.json.vouchers.map((v) => v.number)).toEqual(['RE7102']);
+
+  await row('RE7103').getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(row('RE7103')).toHaveCount(0);
+  await page.getByRole('option', { name: 'Abgelehnt' }).click();
+  await row('RE7103').getByRole('button', { name: 'Wieder vorschlagen' }).click();
+  await page.getByRole('option', { name: 'Zu prüfen' }).click();
+  await expect(row('RE7103')).toBeVisible();
+  await row('RE7103').getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(row('RE7103')).toHaveCount(0);
+  for (const id of [clear, unclear, foreign]) stub.vouchers.delete(id);
+});
+
 test('Lexware Office: Kundenabgleich mit Listen und Übernahme nach Dublettenprüfung, Modul wieder aus', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.goto('/system/lexware-office?reiter=kunden');

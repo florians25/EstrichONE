@@ -68,6 +68,19 @@ struct ServerProblemTests {
         #expect(RecentServerFailure.shared.last?.requestId != nil)
     }
 
+    @Test("Störung des Servers beim Abgleich: eigene Seite, keine Wartung und keine Eingabefehler")
+    func systemFailure() {
+        let failure = ServerProblem.systemFailure(.server(status: 500, code: "INTERNAL", message: nil), requestId: "abc")
+        #expect(failure?.title == "Technische Störung")
+        #expect(failure?.keepsLocalDataUsable == true)
+        #expect(failure?.actions == [.retry, .copyDetails])
+        #expect(ServerProblem.systemFailure(.server(status: 502, code: nil, message: nil), requestId: nil)?.kind == .unreachable)
+        #expect(ServerProblem.systemFailure(.server(status: 503, code: "MAINTENANCE", message: nil), requestId: nil) == nil)
+        #expect(ServerProblem.systemFailure(.server(status: 422, code: nil, message: nil), requestId: nil) == nil)
+        #expect(ServerProblem.systemFailure(.offline, requestId: nil) == nil)
+        #expect([0, 1, 2, 3].filter { ServerProblem.opensPage(failures: $0) } == [2])
+    }
+
     @Test("Merker vergisst nichts Aktuelles")
     func recent() {
         let recent = RecentServerFailure()

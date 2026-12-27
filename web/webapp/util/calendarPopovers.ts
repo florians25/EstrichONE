@@ -40,6 +40,7 @@ import { assignmentProblem, assignmentRequest, palette } from "./calendarColors"
 import { attachmentLink, attachmentIcon } from "./calendarAttachments";
 import { textAsHtml } from "./calendarRichText";
 import { displayHtml, eventTimeText, recurrenceText, reminderText, sizeText } from "./calendarEventText";
+import { lastDayOf } from "./calendarLayout";
 import { askScope, calendarChanged, calendarKindText, calendars, openEventDialog, printEvent, requestOf } from "./calendarDialog";
 import { attendeeResponses, localIso, parseLocal, type AttendeeResponse, type CalendarEventDetail } from "./planningModels";
 import { assignmentKinds } from "./labels";
@@ -259,7 +260,7 @@ export async function openQuickCreate(options: { start: Date; end: Date; allDay:
 		items: [new SegmentedButtonItem({ key: "event", text: "Termin" }), ...(canPlan ? [new SegmentedButtonItem({ key: "assignment", text: "Einsatz" })] : [])],
 	});
 	const allDay = new CheckBox(`${id}-allday`, { text: "Ganztägig", selected: options.allDay });
-	const lastDay = options.allDay ? new Date(options.end.getTime() - 86400_000) : options.end;
+	const lastDay = options.allDay ? lastDayOf(options.end) : options.end;
 	const day = new DatePicker(`${id}-day`, { value: dayOf(options.start), valueFormat: "yyyy-MM-dd", displayFormat: "EEE, dd.MM.yyyy", width: "10rem" });
 	const from = new TimePicker(`${id}-from`, { value: clockOf(options.start), valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 15, width: "6rem", support2400: false });
 	const to = new TimePicker(`${id}-to`, { value: clockOf(lastDay), valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 15, width: "6rem", support2400: false });

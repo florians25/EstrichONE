@@ -50,6 +50,16 @@ class ServerProblemTests {
     }
 
     @Test
+    fun stoerungBeimAbgleichHatEineEigeneSeite() {
+        val failure = ServerProblem.systemFailure(ApiException(500, "INTERNAL", "x"))
+        assertEquals("Technische Störung", failure?.title)
+        assertEquals(ServerProblemKind.Unreachable, ServerProblem.systemFailure(ApiException(502, null, "x"))?.kind)
+        assertNull(ServerProblem.systemFailure(ApiException(503, "MAINTENANCE", "x")))
+        assertNull(ServerProblem.systemFailure(ApiException(422, null, "x")))
+        assertEquals(listOf(2), (0..3).filter { ServerProblem.opensPage(it) })
+    }
+
+    @Test
     fun formularfehlerBleibenAnOrtUndStelle() {
         assertNull(ServerProblem.of(ApiException(400, "VALIDATION", "x")))
         assertNull(ServerProblem.of(ApiException(409, "CONFLICT", "x")))

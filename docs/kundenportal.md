@@ -37,7 +37,7 @@ Nie im Portal: Preise, interne Notizen, Planung und Personen, Aufgaben, Mängel,
 - Einen neuen Stand meldet EstrichONE erst, wenn er zehn Minuten Bestand hat. „In Vorbereitung“ und „Beendet“ werden nicht gemeldet.
   Eine neue Fassung eines freigegebenen Dokuments wird mit dem nächsten Speichern der Freigabe gemeldet.
 - Nachrichten des Kunden erreichen die zuständige Person der Bauakte als Benachrichtigung (`customerportal.message`). Dateien (PDF
-  und Bilder, höchstens fünf, zusammen 25 MB) liegen in der Bauakte, Dokumente im Ordner „Kundenportal“.
+  und Bilder, höchstens fünf, je 5 MB) liegen in der Bauakte, Dokumente im Ordner „Kundenportal“.
 - Abnahmeprotokolle: Solange ein Freigabelink offen ist, öffnet das Portal die Freigabe direkt. Der Zugang dafür ist signiert und
   zwölf Stunden gültig.
 - Bestätigungen per E-Mail erscheinen nur als Hinweis. Bestätigt wird immer über den Link aus der E-Mail, darauf beruht der Nachweis.

@@ -112,6 +112,9 @@ struct BauakteDetailView: View {
                                 BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
                                                   statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
                                                   showsMaterial: material.canSee,
+                                                  actions: AnyView(actionBar(content)),
+                                                  chips: AnyView(headerChips(content)),
+                                                  projectCount: projectItems(content.bauakte).count,
                                                   width: proxy.size.width) { onSite($0) }
                             } else {
                                 HStack(spacing: 0) {
@@ -379,28 +382,35 @@ struct BauakteDetailView: View {
                         .accessibilityIdentifier("editSiteAddressButton")
                 }
             }
-            let today = !content.todayAssignments.isEmpty
-            let priority = bauakte.project.priority.flatMap { $0 == .high || $0 == .urgent ? $0 : nil }
-            // Wunschtermin des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
-            // Steht der Wunschtermin schon bei den Wichtigsten Angaben, nicht noch einmal im Kopf.
-            let desiredInKeyFacts = schema?.keyFields.contains { $0.key == "desiredDate" } ?? false
-            let desired = desiredInKeyFacts ? nil : SiteConditions.desiredDateText(bauakte.project)
-            if today || priority != nil || desired != nil {
-                ChipFlow(spacing: 6) {
-                    if today { headerChip("Heute im Einsatz", symbol: "sun.max.fill", tint: Theme.accent, background: Theme.accentSoft) }
-                    if let desired {
-                        headerChip("Wunschtermin \(desired)", symbol: "calendar.badge.clock", tint: Theme.accent, background: Theme.accentSoft)
-                            .accessibilityIdentifier("desiredDateChip")
-                    }
-                    if let priority {
-                        headerChip("Priorität \(priority.title.lowercased())", symbol: "flag.fill", tint: Theme.warning, background: Theme.warningSoft)
-                    }
-                }
-                .padding(.top, Space.xxs)
-                .accessibilityIdentifier("bauakteHeaderChips")
-            }
+            headerChips(content)
         }
         .padding(.vertical, Space.xs)
+    }
+
+    /// Tagesbezug, Wunschtermin und Priorität als Kennzeichen unter der Adresse.
+    @ViewBuilder
+    private func headerChips(_ content: BauakteContent) -> some View {
+        let bauakte = content.bauakte
+        let today = !content.todayAssignments.isEmpty
+        let priority = bauakte.project.priority.flatMap { $0 == .high || $0 == .urgent ? $0 : nil }
+        // Wunschtermin des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
+        // Steht der Wunschtermin schon bei den Wichtigsten Angaben, nicht noch einmal im Kopf.
+        let desiredInKeyFacts = schema?.keyFields.contains { $0.key == "desiredDate" } ?? false
+        let desired = desiredInKeyFacts ? nil : SiteConditions.desiredDateText(bauakte.project)
+        if today || priority != nil || desired != nil {
+            ChipFlow(spacing: 6) {
+                if today { headerChip("Heute im Einsatz", symbol: "sun.max.fill", tint: Theme.accent, background: Theme.accentSoft) }
+                if let desired {
+                    headerChip("Wunschtermin \(desired)", symbol: "calendar.badge.clock", tint: Theme.accent, background: Theme.accentSoft)
+                        .accessibilityIdentifier("desiredDateChip")
+                }
+                if let priority {
+                    headerChip("Priorität \(priority.title.lowercased())", symbol: "flag.fill", tint: Theme.warning, background: Theme.warningSoft)
+                }
+            }
+            .padding(.top, Space.xxs)
+            .accessibilityIdentifier("bauakteHeaderChips")
+        }
     }
 
     private func headerChip(_ text: String, symbol: String, tint: Color, background: Color) -> some View {
@@ -897,8 +907,8 @@ struct BauakteDetailView: View {
         }.map(\.element)
     }
 
-    /// Wichtigste Angaben: die vom Büro gewählten Felder (Verwaltung › Stammdaten, bis zu fünf) in fester Reihenfolge,
-    /// auch ohne Wert; ältere Server ohne Auswahl: Vorgabe. Ohne Schema die ersten fünf Kennwerte.
+    /// Wichtigste Angaben: die vom Büro gewählten Felder (Verwaltung › Stammdaten, bis zu zehn) in fester Reihenfolge,
+    /// auch ohne Wert; ältere Server ohne Auswahl: Vorgabe. Ohne Schema die ersten Kennwerte.
     private func keyFacts(_ bauakte: Bauakte) -> [InfoItem] {
         guard let schema else { return Array(projectItems(bauakte).prefix(FormSchema.maxKeyFields)) }
         let project = bauakte.projectData
@@ -921,8 +931,8 @@ struct BauakteDetailView: View {
     }
 
     /// Feld der Wichtigsten Angabe an dieser Stelle (wie angezeigt, also ohne ausgeblendete Felder „nur bei Ja“).
-    private func editableKeyField(at index: Int, of bauakte: Bauakte) -> FormSchema.Field? {
-        guard let schema else { return nil }
+    private func editableKeyField(at index: Int, of bauakte: Bauakte?) -> FormSchema.Field? {
+        guard let schema, let bauakte else { return nil }
         let shown = shownKeyFields(schema, bauakte)
         return index < shown.count ? shown[index] : nil
     }
@@ -1453,6 +1463,7 @@ struct BauakteDetailView: View {
         case .area(let target): area = target
         case .preview(let file):
             if file.isVideo { playing = file } else { viewing = file }
+        case .editFact(let index): quickField = editableKeyField(at: index, of: self.content?.bauakte)
         case .allDetails: prefersOnSite = false
         }
     }

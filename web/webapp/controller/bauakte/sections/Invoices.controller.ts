@@ -33,7 +33,7 @@ import { downloadVoucherPdf, openAssignVoucherDialog, openExternal, openVoucherP
 export default class Invoices extends SectionBase {
 	protected init(): void {
 		this.v().setModel(new JSONModel({
-			loaded: false, configured: false, canAssign: false, canOpen: false, vouchers: [], summary: "", syncError: "", drafts: [], canQuote: false, canInvoice: false, plan: null,
+			loaded: false, configured: false, canAssign: false, canOpen: false, vouchers: [], summary: "", syncError: "", suggestions: 0, drafts: [], canQuote: false, canInvoice: false, plan: null,
 			costs: null, costRows: [], canUpload: false,
 			planBar: { billed: 0, label: "" }, planDetail: "", planOverview: false, planFields: {}, planRows: [],
 			lx: bauakteLexwareBlock(null, dateTime),
@@ -46,7 +46,18 @@ export default class Invoices extends SectionBase {
 
 	protected async load(): Promise<void> {
 		this.apply(await get<BauakteLexware>(`bauakten/${this.bauakteId}/lexware`));
-		await Promise.all([this.loadPlan(), this.loadCosts()]);
+		await Promise.all([this.loadPlan(), this.loadCosts(), this.loadSuggestions()]);
+	}
+
+	/** Hinweis auf unsichere Belege des Kunden (Recht „Belegvorschläge prüfen“). */
+	private async loadSuggestions(): Promise<void> {
+		const list = this.has("lexware.suggestions") ? await get<unknown[]>("lexware/suggestions", { bauakteId: this.bauakteId }).catch(() => []) : [];
+		this.inv().setProperty("/suggestions", list.length);
+	}
+
+	onSuggestions(): void {
+		const b = this.bauakte();
+		this.nav(`/belegvorschlaege?suche=${encodeURIComponent(b.number ?? b.title)}`);
 	}
 
 	/** Ablagefläche der Eingangsbelege; der Reiter kann neu zeichnen, dann neu anmelden. */

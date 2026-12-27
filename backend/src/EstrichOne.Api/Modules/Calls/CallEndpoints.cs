@@ -60,11 +60,13 @@ public sealed record SetInquiryStatusRequest(InquiryStatus Status, bool NotifyCu
 /// <param name="NotifyCustomer">Anfragenden per E-Mail informieren, sofern freigegeben.</param>
 /// <param name="CallerName">Beim Umwandeln ergänzt, wenn die Angabe in der Anfrage fehlt; ebenso Telefon, E-Mail, Fläche, Estrich und Wunschtermin.</param>
 /// <param name="SiteAddressForCustomer">Die Baustelle ist zugleich die Anschrift eines neu angelegten Kunden.</param>
+/// <param name="ProjectType">Projektart (Schlüssel der Werteliste „projectType“); leer: aus dem Webformular der Anfrage.</param>
 public sealed record ConvertInquiryRequest([property: MaxLength(200)] string? Title = null, bool CreateCustomer = true, Guid? CustomerId = null,
     [property: MaxLength(200)] string? SiteStreet = null, [property: MaxLength(10)] string? SitePostalCode = null, [property: MaxLength(100)] string? SiteCity = null,
     BauakteStatus Status = BauakteStatus.Planned, bool CopyFiles = true, bool NotifyCustomer = true, [property: MaxLength(200)] string? CallerName = null,
     [property: MaxLength(50)] string? Phone = null, [property: MaxLength(254)] string? Email = null, [property: Range(0, 1000000)] decimal? AreaSquareMeters = null,
-    [property: MaxLength(100)] string? ScreedType = null, DateOnly? DesiredStart = null, bool SiteAddressForCustomer = false);
+    [property: MaxLength(100)] string? ScreedType = null, DateOnly? DesiredStart = null, bool SiteAddressForCustomer = false,
+    [property: MaxLength(40)] string? ProjectType = null);
 
 /// <param name="FilesCopied">Übernommene Dateien.</param>
 /// <param name="FilesFailed">Dateien, die zurzeit nicht lesbar waren und in der Anfrage bleiben.</param>
@@ -275,7 +277,7 @@ internal static class CallEndpoints
 
     private static async Task<Results<Ok<ConvertInquiryResponse>, ProblemHttpResult>> ConvertAsync(
         Guid id, ConvertInquiryRequest request, EstrichOneDbContext db, IBauakteFactory bauakten, ICustomerNumbers numbers, ICustomerSyncDefault syncDefault,
-        ICurrentUser currentUser, InquiryService inquiries, IGeneratedDocuments documents, HttpRequest http, CancellationToken cancellationToken)
+        ICurrentUser currentUser, InquiryService inquiries, IGeneratedDocuments documents, IValueLists valueLists, IFormSchemas forms, HttpRequest http, CancellationToken cancellationToken)
     {
         var call = await db.Set<CallRecord>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (call is null || call.Kind != CallKind.Inquiry)
@@ -301,6 +303,11 @@ internal static class CallEndpoints
         if (Blank(request.Email) is { } added && !InquiryText.IsEmail(added))
         {
             return Validation("Bitte eine gültige E-Mail-Adresse angeben.");
+        }
+
+        if (Blank(request.ProjectType) is { } projectType && !await valueLists.ContainsAsync(ValueLists.ProjectType, projectType, cancellationToken))
+        {
+            return Validation("Diese Projektart gibt es nicht in den Stammdaten.");
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -334,13 +341,14 @@ internal static class CallEndpoints
         }
 
         var title = new[] { request.Title, call.Subject, call.Company, call.CallerName }.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))!.Trim();
+        // Bekannte Angaben direkt in die Felder der Bauakte, der Rest als Text in die Bemerkungen (nichts doppelt).
+        var known = InquiryProject.From(call, Blank(request.ProjectType), await forms.FieldsAsync(FormSchemaKeys.Bauakte, cancellationToken),
+            await valueLists.GetAllAsync(cancellationToken));
         var description = string.Join(Environment.NewLine, new[]
         {
             call.Notes,
-            call.AreaSquareMeters is { } area ? $"Fläche laut Anfrage: {area.ToString("0.##", German)} m²" : null,
-            call.ScreedType is { } screed ? $"Estrich laut Anfrage: {screed}" : null,
-            call.DesiredStart is { } start ? $"Wunschtermin: {start.ToString("dd.MM.yyyy", German)}" : null,
-        }.Concat(call.Answers.Select(a => $"{a.Label}: {a.Value}")).Where(s => !string.IsNullOrWhiteSpace(s)));
+            call.ScreedType is { } screed && !known.ScreedTaken ? $"Estrich laut Anfrage: {screed}" : null,
+        }.Concat(known.Rest.Select(a => $"{a.Label}: {a.Value}")).Where(s => !string.IsNullOrWhiteSpace(s)));
         if (description.Length > MaxDescription)
         {
             var hint = $"{Environment.NewLine}Gekürzt, vollständiger Text in der Anfrage.";
@@ -349,7 +357,7 @@ internal static class CallEndpoints
 
         var created = await bauakten.CreateAsync(Guid.CreateVersion7(), title, street, postalCode, city,
             string.IsNullOrWhiteSpace(description) ? null : description, customerId, request.Status,
-            OriginOf(call), cancellationToken);
+            OriginOf(call), known.Project, new SiteContact(call.CallerName, call.CallerPhone, call.CallerEmail), cancellationToken);
         if (created is not { } bauakte)
         {
             return Validation("Die Bauakte konnte nicht angelegt werden.");

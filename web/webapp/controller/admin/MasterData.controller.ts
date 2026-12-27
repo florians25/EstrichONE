@@ -55,7 +55,7 @@ const typeTexts: Record<SchemaFieldType, string> = {
 };
 /** Eingebaute Felder der Bauakte (Server legt Typ und Ablage fest). */
 const builtinFields: Record<string, { label: string; type: SchemaFieldType; list?: string; unit?: string }> = {
-	objectType: { label: "Objektart", type: "select", list: "objectType" }, floors: { label: "Geschosse", type: "text" },
+	projectType: { label: "Projektart", type: "select", list: "projectType" }, objectType: { label: "Objektart", type: "select", list: "objectType" }, floors: { label: "Geschosse", type: "text" },
 	totalArea: { label: "Gesamtfläche", type: "number", unit: "m²" }, priority: { label: "Priorität", type: "select", list: "priority" },
 	plannedStart: { label: "Ausführung von", type: "date" }, plannedEnd: { label: "Ausführung bis", type: "date" },
 	screedType: { label: "Estrichart", type: "select", list: "screedType" }, construction: { label: "Konstruktion", type: "select", list: "construction" },
@@ -674,7 +674,7 @@ export default class MasterData extends BaseController {
 		}
 	}
 
-	// ---- Wichtigste Angaben der Bauakte (bis zu fünf Felder, geordnet) -------------------------------------------------
+	// ---- Wichtigste Angaben der Bauakte (bis zu zehn Felder, geordnet) -------------------------------------------------
 
 	private keyFieldSettings: KeyFieldSettings | null = null;
 	private keyFieldKeys: string[] = [];
@@ -751,7 +751,7 @@ export default class MasterData extends BaseController {
 	async onResetKeyFields(): Promise<void> {
 		const question = this.keyFieldForm() === "bautagebuch"
 			? "Die Kurzfragen auf die Vorgabe zurücksetzen (Baustelle besenrein hinterlassen, Behinderungen)? Fehlende Felder der Vorgabe legt der Server beim nächsten Start wieder an."
-			: "Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin)?";
+			: "Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Projektart, Estrichdaten, Gesamtfläche, Wunschtermin)?";
 		if (!(await this.confirm(question, { action: "Zurücksetzen" }))) return;
 		await this.saveKeyFields(null);
 	}

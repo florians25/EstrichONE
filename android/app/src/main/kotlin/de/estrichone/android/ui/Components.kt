@@ -548,13 +548,14 @@ fun OfflineBanner(session: Session) {
         return
     }
     // Server nicht erreichbar bzw. gestört: ruhige Leiste, Gespeichertes bleibt nutzbar, Erfasstes wartet in der Outbox.
-    val problem = when (val outcome = status.outcome) {
+    val problem = status.failure ?: when (val outcome = status.outcome) {
         SyncOutcome.Offline -> ServerProblem.unreachable()
         is SyncOutcome.Failed -> ServerProblem.of(outcome.error)?.takeIf { it.keepsLocalDataUsable }
         else -> null
     }
     if (problem != null) {
-        ServerStateBanner(problem, Modifier.padding(bottom = Space.s), onRetry = { session.synchronizeNow() })
+        ServerStateBanner(problem, Modifier.padding(bottom = Space.s), onRetry = { session.synchronizeNow() },
+            onDetails = status.failure?.let { { session.showOutage(true) } })
     }
 }
 

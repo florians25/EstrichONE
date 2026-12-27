@@ -70,6 +70,9 @@ public static class Permissions
     public const string InvoicesRead = "invoices.read";
     public const string InvoicesAssign = "invoices.assign";
 
+    /// <summary>Belegvorschläge prüfen; ab Werk nur in der Administratorrolle.</summary>
+    public const string LexwareSuggestions = "lexware.suggestions";
+
     /// <summary>Lexware Office: Belege als PDF öffnen und herunterladen (zusätzlich zu <see cref="InvoicesRead"/>).</summary>
     public const string LexwareOpen = "lexware.open";
 
@@ -208,6 +211,7 @@ public static class Permissions
         new(InvoicesRead, "Lexware Office", "Belege aus Lexware Office an Kunden und Bauakten mit Nummer, Status und Beträgen sehen, Rechnungsplan als Übersicht, Abschnitt Lexware Office im PDF der Bauakte (wenn das Modul aktiv ist). Ohne dieses Recht blenden Web und Apps Lexware Office vollständig aus", "Belege und Beträge sehen"),
         new(LexwareOpen, "Lexware Office", "Belege aus Lexware Office als PDF öffnen und herunterladen (zusätzlich „Belege und Beträge sehen“)", "Beleg-PDF öffnen"),
         new(InvoicesAssign, "Lexware Office", "Belege aus Lexware Office Bauakten zuordnen und Zuordnungen lösen, Kunden mit Lexware Office verknüpfen und Abweichungen entscheiden", "Belege zuordnen und Kunden verknüpfen"),
+        new(LexwareSuggestions, "Lexware Office", "Belegvorschläge prüfen: Belege von Kunden mit offener Bauakte, deren Zuordnung nicht sicher ist, bestätigen oder ablehnen (zusätzlich „Belege und Beträge sehen“ und „Belege zuordnen“). Ab Werk nur für Administratoren", "Belegvorschläge prüfen"),
         new(LexwareContacts, "Lexware Office", "Kunden aus Lexware Office in EstrichONE übernehmen, einzeln oder gesammelt (zusätzlich „Kontakte bearbeiten“)", "Kunden aus Lexware übernehmen"),
         new(LexwareArticles, "Lexware Office", "Material aus Lexware Office übernehmen, mit Artikeln in Lexware Office verknüpfen, dort anlegen und Abweichungen entscheiden (zusätzlich „Material bestellen“)", "Material mit Lexware abgleichen"),
         new(LexwareSettings, "Lexware Office", "Lexware Office einrichten: API-Schlüssel, Verbindungstest, Abgleich, Kundenabgleich und Materialabgleich", "Lexware Office einrichten"),
@@ -259,7 +263,7 @@ public static class Permissions
     /// </summary>
     public static IReadOnlyList<string> LexwareData { get; } =
     [
-        InvoicesRead, InvoicesAssign, LexwareOpen, LexwareContacts, LexwareArticles, LexwareSettings, QuotationsRead, QuotationsPrepare, QuotationsFinalize,
+        InvoicesRead, InvoicesAssign, LexwareSuggestions, LexwareOpen, LexwareContacts, LexwareArticles, LexwareSettings, QuotationsRead, QuotationsPrepare, QuotationsFinalize,
         OrderConfirmationsRead, OrderConfirmationsEdit, OrderConfirmationsFinalize, SalesInvoicesRead, SalesInvoicesEdit, SalesInvoicesFinalize,
         CreditNotesRead, CreditNotesEdit, CreditNotesFinalize, PurchasesRead, PurchasesEdit,
     ];

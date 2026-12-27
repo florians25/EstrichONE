@@ -17,6 +17,9 @@ public interface IValueLists
 public static class ValueLists
 {
     public const string ObjectType = "objectType";
+
+    /// <summary>Projektart: Neubau, Sanierung, Anbau …; gleiche Angaben wie im Webformular für Anfragen.</summary>
+    public const string ProjectType = "projectType";
     public const string ScreedType = "screedType";
     public const string Construction = "construction";
     public const string StrengthClass = "strengthClass";

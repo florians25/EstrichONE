@@ -39,7 +39,7 @@ public interface IFormSchemas
     Task<IReadOnlyList<FormFieldInfo>> FieldsAsync(string schemaKey, CancellationToken cancellationToken);
 
     /// <summary>
-    /// „Wichtigste Angaben“ der Bauakte in Anzeigereihenfolge (Verwaltung › Stammdaten, höchstens fünf, sonst die Vorgabe).
+    /// „Wichtigste Angaben“ der Bauakte in Anzeigereihenfolge (Verwaltung › Stammdaten, höchstens zehn, sonst die Vorgabe).
     /// Alle übrigen Felder aus <see cref="FieldsAsync"/> gehören zu „Alle Basisdaten“; Bemerkungen stehen immer separat.
     /// </summary>
     Task<IReadOnlyList<FormFieldInfo>> KeyFieldsAsync(CancellationToken cancellationToken);

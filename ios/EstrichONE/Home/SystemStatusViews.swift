@@ -7,6 +7,8 @@ struct SystemStatusStrip: View {
     let sync: SyncController
     /// Dringende Systemhinweise (Störung, Wartung in Kürze) auf allen Reitern außer „Heute“ (dort als Karten).
     var showsNotices = true
+    /// Öffnet die Störungsseite.
+    var openOutage: (() -> Void)?
     @State private var confirmsOverride = false
     @State private var dismissals = NoticeDismissals.shared
     @State private var detail: NoticeItem?
@@ -23,7 +25,7 @@ struct SystemStatusStrip: View {
         let longOffline = sync.connection.isLongOffline(at: .now)
         let notices = urgentNotices
         // Server gerade weg oder gestört (vor „Nur Ansicht“ nach 5 Minuten): Gespeichertes bleibt nutzbar, erneut versuchen.
-        let problem = sync.isReadOnly || longOffline || sync.isRejectedByMaintenance ? nil : ServerProblem.current(sync.lastOutcome)
+        let problem = sync.isReadOnly || longOffline || sync.isRejectedByMaintenance ? nil : sync.serverFailure ?? ServerProblem.current(sync.lastOutcome)
         if !banners.isEmpty || sync.isReadOnly || longOffline || !notices.isEmpty || problem != nil {
             VStack(spacing: 0) {
                 ForEach(notices) { item in
@@ -40,8 +42,8 @@ struct SystemStatusStrip: View {
                 }
                 if let problem {
                     StripRow(tone: problem.kind == .serverError ? .danger : .neutral, symbol: ServerStateView.symbol(problem.kind),
-                             text: "\(problem.title). Gespeichertes bleibt nutzbar.", actionTitle: "Erneut versuchen") {
-                        Task { await sync.run() }
+                             text: "\(problem.title). Gespeichertes bleibt nutzbar.", actionTitle: openOutage == nil ? "Erneut versuchen" : "Details") {
+                        if let openOutage { openOutage() } else { Task { await sync.run() } }
                     }
                     .accessibilityIdentifier("serverProblemStrip")
                 }
@@ -76,6 +78,43 @@ struct SystemStatusStrip: View {
                      actionTitle: "Nur Ansicht") { sync.endReadOnlyOverride() }
                 .accessibilityIdentifier("readOnlyOverriddenBanner")
         }
+    }
+}
+
+/// Störungsseite der App: was los ist, was nutzbar bleibt, Fehlernummer und automatischer Neuversuch. Öffnet sich über „Details“ in
+/// der Leiste und einmal von selbst, wenn der Server wiederholt mit einem Fehler antwortet; schließt sich, sobald er wieder liefert.
+struct ServerOutageSheet: ViewModifier {
+    let sync: SyncController?
+    @Binding var isPresented: Bool
+
+    private var problem: ServerProblem? {
+        guard let sync, !sync.isRejectedByMaintenance else { return nil }
+        return sync.serverFailure ?? ServerProblem.current(sync.lastOutcome)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: sync?.serverFailures ?? 0) { _, failures in
+                if ServerProblem.opensPage(failures: failures) { isPresented = true }
+            }
+            .onChange(of: problem == nil) { _, solved in
+                if solved { isPresented = false }
+            }
+            .sheet(isPresented: $isPresented) {
+                if let problem, let sync {
+                    ServerStateView(problem: problem, screen: "Abgleich", onRetry: { await sync.run() })
+                        .safeAreaInset(edge: .bottom) {
+                            Button("Offline weiterarbeiten") { isPresented = false }
+                                .estrichButton(.secondary, size: .regular, fullWidth: true)
+                                .frame(maxWidth: 440)
+                                .padding(.horizontal, Space.l)
+                                .padding(.vertical, Space.s)
+                                .frame(maxWidth: .infinity)
+                                .background(Theme.canvas)
+                                .accessibilityIdentifier("outageContinue")
+                        }
+                }
+            }
     }
 }
 

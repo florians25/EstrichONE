@@ -782,8 +782,8 @@ private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -
 
 
 /**
- * Wichtigste Angaben: die vom Büro gewählten Felder (bis zu fünf, feste Reihenfolge, auch ohne Wert), dazu die Räume;
- * alle übrigen Basisdaten aufklappbar unter „Alle Basisdaten“. Ohne Schema die ersten fünf Kennwerte.
+ * Wichtigste Angaben: die vom Büro gewählten Felder (bis zu zehn, feste Reihenfolge, auch ohne Wert), dazu die Räume;
+ * alle übrigen Basisdaten aufklappbar unter „Alle Basisdaten“. Ohne Schema nur die Räume.
  */
 @Composable
 private fun KeyData(session: Session, b: Bauakte) {

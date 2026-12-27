@@ -21,6 +21,9 @@ final class SyncController {
     private(set) var summary: SyncSummary?
     private(set) var isRunning = false
     private(set) var lastOutcome: SyncOutcome?
+    /// Störung auf dem Server (5xx), an der die letzten Abgleiche gescheitert sind, und wie viele hintereinander.
+    private(set) var serverFailure: ServerProblem?
+    private(set) var serverFailures = 0
     /// Wird nach jedem Lauf erhöht, damit Ansichten ihre Daten neu laden.
     private(set) var revision = 0
     /// Hinweise des Betreibers (Ankündigungen, Wartung); zuletzt abgerufener Stand.
@@ -345,6 +348,9 @@ final class SyncController {
         // Erst die Hinweise, dann der Zustand: Ob die Wartung die App sperrt, steht im Hinweis.
         let rejected = if case .maintenance = outcome { true } else { false }
         if rejected { await refreshNotices() }
+        let failure = await engine.serverFailure
+        serverFailure = failure.flatMap { ServerProblem.systemFailure($0, requestId: RecentServerFailure.shared.last?.requestId) }
+        serverFailures = serverFailure == nil ? 0 : serverFailures + 1
         lastOutcome = outcome
         // Nur Codes und Zahlen ins Diagnoseprotokoll (14, Abschnitt 3).
         switch outcome {

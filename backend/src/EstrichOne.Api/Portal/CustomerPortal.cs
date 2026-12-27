@@ -20,6 +20,8 @@ public static class CustomerPortal
     private const string CustomerPath = "/api/v1/public/customer";
     private const long MaxBody = 30L * 1024 * 1024;
     private const int ConnectAttempts = 5;
+    /// <summary>Zeigen eine Wartung oder ein Update an (deploy/README.md, „Störungsseite und Wartungsmodus“).</summary>
+    private static readonly string[] PlannedFiles = ["wartung.json", "update-maintenance.json", "migration-status.json"];
     private static readonly HashSet<string> NotForwarded = new(StringComparer.OrdinalIgnoreCase)
     {
         "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "TE", "Trailer", "Transfer-Encoding", "Upgrade", "Expect",
@@ -59,6 +61,16 @@ public static class CustomerPortal
         try
         {
             using var response = await SendAsync(http, client, !page ? null : customer ? CustomerPage.MediaType : InquiryPage.MediaType);
+            if (page && (int)response.StatusCode >= 500 && response.Content.Headers.ContentType?.MediaType is not "text/html")
+            {
+                // Fehler der API: Der Kunde sieht die Störungsseite, keine technische Antwort.
+                http.Response.Headers.CacheControl = "no-store";
+                http.Response.Headers.RetryAfter = "30";
+                http.Response.StatusCode = (int)response.StatusCode;
+                await NoticeAsync(http, status);
+                return;
+            }
+
             http.Response.StatusCode = (int)response.StatusCode;
             foreach (var (name, values) in response.Headers.Concat(response.Content.Headers))
             {
@@ -156,13 +168,15 @@ public static class CustomerPortal
 
     private static async Task NoticeAsync(HttpContext http, string status)
     {
-        var file = Path.Combine(status, CustomerNotice.FileName);
+        // Angekündigte Wartung oder laufendes Update: Wartungsseite; sonst ist es eine Störung.
+        var outage = !PlannedFiles.Any(name => File.Exists(Path.Combine(status, name)));
+        var file = Path.Combine(status, outage ? CustomerNotice.OutageFileName : CustomerNotice.FileName);
         http.Response.Headers.ContentSecurityPolicy = CustomerNotice.Policy;
         http.Response.Headers.XContentTypeOptions = "nosniff";
         http.Response.Headers["Referrer-Policy"] = "no-referrer";
         http.Response.Headers["X-Robots-Tag"] = "noindex";
         http.Response.ContentType = "text/html; charset=utf-8";
-        await http.Response.WriteAsync(File.Exists(file) ? await File.ReadAllTextAsync(file, http.RequestAborted) : CustomerNotice.Build(null), http.RequestAborted);
+        await http.Response.WriteAsync(File.Exists(file) ? await File.ReadAllTextAsync(file, http.RequestAborted) : CustomerNotice.Build(null, outage: outage), http.RequestAborted);
     }
 
     private static Task ProblemAsync(HttpContext http) => Results.Problem(statusCode: http.Response.StatusCode, title: "Server nicht erreichbar",

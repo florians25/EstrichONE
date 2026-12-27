@@ -31,6 +31,7 @@ struct MainTabView: View {
     @State private var quickPick: QuickAction?
     @State private var quickTodayIds: [UUID] = []
     @State private var toast: BannerMessage?
+    @State private var showsOutage = false
     /// Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); vor dem Laden der Rechte sichtbar.
     @State private var seesCustomers = true
 
@@ -46,7 +47,7 @@ struct MainTabView: View {
         // Backup-/Archiv-Störung und „Nur Ansicht“ über allen Reitern (Navigationsleisten darunter).
         VStack(spacing: 0) {
         if let sync = model.active?.sync { UpdateAnnounceBanner(sync: sync) }
-        if let sync = model.active?.sync { SystemStatusStrip(sync: sync, showsNotices: selection != .today) }
+        if let sync = model.active?.sync { SystemStatusStrip(sync: sync, showsNotices: selection != .today, openOutage: { showsOutage = true }) }
         if let sync = model.active?.sync { TransferStrip(sync: sync) }
         TabView(selection: $selection) {
             HomeView(openChat: { conversation in openChat(conversation) }, openTab: { selection = $0 })
@@ -74,6 +75,7 @@ struct MainTabView: View {
         }
         .modifier(TabBarOnly())
         }
+        .modifier(ServerOutageSheet(sync: model.active?.sync, isPresented: $showsOutage))
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)
         .onChange(of: showsChat) { _, visible in
             if !visible, selection == .chat { selection = .today }

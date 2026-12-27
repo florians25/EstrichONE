@@ -86,6 +86,11 @@ public sealed class UpdateMaintenanceTests(PostgresFixture postgres) : IAsyncLif
         html.ShouldContain("tel:087112345");
         // Dieselbe Seite liegt für Caddy bereit, solange die API selbst nicht läuft.
         (await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(_file)!, CustomerNotice.FileName), Ct)).ShouldBe(html);
+        // Ohne Wartung zeigt Caddy bei einem Ausfall die Störungsseite, ebenfalls mit den Kontaktdaten des Betriebs.
+        var outage = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(_file)!, CustomerNotice.OutageFileName), Ct);
+        outage.ShouldContain("Technische Störung");
+        outage.ShouldContain("mailto:anfragen@firma.example");
+        outage.ShouldNotContain("Wartungsarbeiten");
     }
 
     [Fact]

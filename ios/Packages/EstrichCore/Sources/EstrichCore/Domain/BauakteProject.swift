@@ -102,6 +102,8 @@ public struct BauakteProject: Equatable, Sendable {
     public var powerOnSiteLocation: String?
     /// Restsand: Schlüssel der Werteliste `residualSand` (container, bigPack, staysOnSite).
     public var residualSand: String?
+    /// Projektart: Schlüssel der Werteliste `projectType` (newBuild, renovation, extension …).
+    public var projectType: String?
 
     public init() {}
 
@@ -132,6 +134,7 @@ public struct BauakteProject: Equatable, Sendable {
         waterOnSiteLocation = text("waterOnSiteLocation")
         powerOnSiteLocation = text("powerOnSiteLocation")
         residualSand = text("residualSand")
+        projectType = text("projectType")
     }
 
     /// Für Sync-Payloads: alle Felder, leere Texte als `null`, auf die Längen des Servers gekürzt.
@@ -154,7 +157,7 @@ public struct BauakteProject: Equatable, Sendable {
             // Ort nur bei „ja“ (wie der Server).
             "waterOnSiteLocation": waterOnSite == false ? .null : text(waterOnSiteLocation, 200),
             "powerOnSiteLocation": powerOnSite == false ? .null : text(powerOnSiteLocation, 200),
-            "residualSand": text(residualSand, 20),
+            "residualSand": text(residualSand, 20), "projectType": text(projectType, 40),
         ])
     }
 

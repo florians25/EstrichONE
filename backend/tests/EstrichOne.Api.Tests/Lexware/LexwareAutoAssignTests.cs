@@ -189,4 +189,92 @@ public sealed class LexwareAutoAssignTests(PostgresFixture postgres) : IAsyncLif
         bauakte.Vouchers.ShouldHaveSingleItem().LexwareId.ShouldBe(voucher);
         bauakte.Vouchers[0].AutoAssigned.ShouldBe("automatisch zugeordnet: einzige offene Bauakte des Kunden");
     }
+
+    [Fact]
+    public void Suggestions_BestMatchOnlyWhenClear()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var from = new DateOnly(2026, 9, 1);
+        SuggestionBauakte Site(Guid id, string number, string street) => new(id, from, new VoucherRankingTarget(number, "Projekt", street, "84034", "Landshut", null, "k1"));
+        var one = Site(a, "2026-041", "Am Hang 3");
+        var two = Site(b, "2026-042", "Birkenweg 4");
+        LexwareVoucher V(string text, string date = "2026-11-02", string status = "open") =>
+            new("x", "invoice", status, "RE-1", null, DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture), null, 100m, 119m, "EUR", "k1", "Huber", text);
+
+        LexwareSuggestionRules.Suggest(V("ohne Bezug"), [one]).ShouldBe((a, "Einzige offene Bauakte des Kunden"));
+        LexwareSuggestionRules.Suggest(V("ohne Bezug"), [one, two]).ShouldBe((null, "Mehrere offene Bauakten, bitte wählen"));
+        LexwareSuggestionRules.Suggest(V("Baustelle Birkenweg 4"), [one, two]).ShouldBe((b, "Adresse stimmt überein"));
+        LexwareSuggestionRules.Suggest(V("Bauakten 2026-041 und 2026-042"), [one, two])!.Value.BauakteId.ShouldBeNull();
+
+        // Kein Vorschlag: keine offene Bauakte, Entwurf, storniert, lange vor der Bauakte (außer bei passender Adresse).
+        LexwareSuggestionRules.Suggest(V("ohne Bezug"), []).ShouldBeNull();
+        LexwareSuggestionRules.Suggest(V("ohne Bezug", status: "draft"), [one]).ShouldBeNull();
+        LexwareSuggestionRules.Suggest(V("ohne Bezug", status: "voided"), [one]).ShouldBeNull();
+        LexwareSuggestionRules.Suggest(V("ohne Bezug", "2025-11-02"), [one]).ShouldBeNull();
+        LexwareSuggestionRules.Suggest(V("Baustelle Am Hang 3", "2025-11-02"), [one])!.Value.BauakteId.ShouldBe(a);
+    }
+
+    [Fact]
+    public async Task Suggestions_ForAdministratorsOnly_ConfirmDismissAndRestore()
+    {
+        const string Path = "/api/v1/lexware/suggestions";
+        await SendAsync<JsonObject>(_admin, HttpMethod.Put, "/api/v1/settings/modules", new { modules = new { lexware = true } });
+        await SendAsync<LexwareSettingsResponse>(_admin, HttpMethod.Put, "/api/v1/settings/integrations/lexware", new { apiKey = FakeLexware.Key });
+        var (customer, contact) = await CustomerAsync("Huber Bau GmbH");
+        var (_, idle) = await CustomerAsync("Ohne Bauakte GmbH");
+        var site = await BauakteAsync(customer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var first = _lexware.AddVoucher("invoice", "open", "RE-1", today, null, 100m, 119m, contact, "Huber");
+        var second = _lexware.AddVoucher("quotation", "open", "AG-1", today, null, 100m, 119m, contact, "Huber");
+        _lexware.AddVoucher("invoice", "draft", null, today, null, 100m, 119m, contact, "Huber");
+        _lexware.AddVoucher("invoice", "open", "RE-2", today, null, 100m, 119m, idle, "Ohne");
+
+        // „Jetzt prüfen“ ordnet nichts Unsicheres zu, sondern schlägt es vor.
+        (await SendAsync<AutoAssignRun>(_admin, HttpMethod.Post, Path + "/check")).Assigned.ShouldBe(0);
+        (await LinksAsync()).ShouldBeEmpty();
+        var list = await SendAsync<List<LexwareVoucherSuggestionResponse>>(_admin, HttpMethod.Get, Path);
+        list.Select(s => s.LexwareId).ShouldBe([first, second], ignoreOrder: true);
+        list.ShouldAllBe(s => s.SuggestedBauakteId == site.Id && s.CustomerId == customer && s.Reason == "Einzige offene Bauakte des Kunden" && s.Bauakten.Count == 1);
+        (await SendAsync<LexwareSuggestionCount>(_admin, HttpMethod.Get, Path + "/count")).Count.ShouldBe(2);
+        (await SendAsync<List<LexwareVoucherSuggestionResponse>>(_admin, HttpMethod.Get, $"{Path}?bauakteId={Guid.NewGuid()}")).ShouldBeEmpty();
+
+        // Büro: kein Zugriff, solange die Rolle das Recht nicht bekommt.
+        using (var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId))
+        {
+            foreach (var (method, path) in new[] { (HttpMethod.Get, Path), (HttpMethod.Get, Path + "/count"), (HttpMethod.Post, Path + "/check"), (HttpMethod.Post, $"{Path}/{first}/dismiss") })
+            {
+                using var request = new HttpRequestMessage(method, path);
+                using var response = await office.SendAsync(request, Ct);
+                response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, path);
+            }
+        }
+
+        // Bestätigen ordnet zu, der Vorschlag verschwindet.
+        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{site.Id}/lexware/vouchers/assign", new { type = "invoice", lexwareId = first },
+            HttpStatusCode.Created);
+        (await SendAsync<List<LexwareVoucherSuggestionResponse>>(_admin, HttpMethod.Get, Path)).ShouldHaveSingleItem().LexwareId.ShouldBe(second);
+
+        // Ablehnen bleibt auch nach dem nächsten Lauf und mit „Einzige offene Bauakte“ bestehen; Zurückholen zeigt ihn wieder.
+        await PostAsync($"{Path}/{second}/dismiss");
+        await SendAsync<LexwareSettingsResponse>(_admin, HttpMethod.Put, "/api/v1/settings/integrations/lexware", new { autoAssignSingleOpen = true });
+        await RunAsync();
+        (await LinksAsync()).ShouldNotContain(l => l.LexwareId == second);
+        (await SendAsync<LexwareSuggestionCount>(_admin, HttpMethod.Get, Path + "/count")).Count.ShouldBe(0);
+        (await SendAsync<List<LexwareVoucherSuggestionResponse>>(_admin, HttpMethod.Get, Path + "?dismissed=true")).ShouldHaveSingleItem().DismissedAt.ShouldNotBeNull();
+        await PostAsync($"{Path}/{second}/restore");
+        (await SendAsync<LexwareSuggestionCount>(_admin, HttpMethod.Get, Path + "/count")).Count.ShouldBe(1);
+
+        // Automatische Zuordnung aus: auch sichere Belege werden nur vorgeschlagen.
+        await SendAsync<LexwareSettingsResponse>(_admin, HttpMethod.Put, "/api/v1/settings/integrations/lexware", new { autoAssign = false });
+        _lexware.AddVoucher("invoice", "open", "RE-3", today, null, 100m, 119m, contact, "Huber", title: $"Bauakte {site.Number}");
+        (await RunAsync()).Assigned.ShouldBe(0);
+        (await SendAsync<List<LexwareVoucherSuggestionResponse>>(_admin, HttpMethod.Get, Path)).Single(s => s.Number == "RE-3").Reason!.ShouldStartWith("Nennt diese Bauakte");
+    }
+
+    private async Task PostAsync(string path)
+    {
+        using var response = await _admin.PostAsync(new Uri(path, UriKind.Relative), null, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
 }

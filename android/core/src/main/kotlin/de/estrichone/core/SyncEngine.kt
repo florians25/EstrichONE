@@ -133,7 +133,13 @@ class SyncEngine(
         return outcome
     }
 
+    /** Serverfehler (5xx, keine Wartung), der den letzten Lauf unterbrochen hat; für die Störungsseite. */
+    @Volatile
+    var serverFailure: ApiException? = null
+        private set
+
     private suspend fun run(includeScope: Boolean): SyncOutcome = try {
+        serverFailure = null
         if (!prepared) {
             store.resetInterrupted()
             prepared = true
@@ -151,7 +157,10 @@ class SyncEngine(
         when {
             e.isOffline -> SyncOutcome.Offline
             e.isMaintenance -> SyncOutcome.Maintenance(e.message, e.declared)
-            e.status >= 500 || e.status == 429 -> SyncOutcome.RetryLater
+            e.status >= 500 || e.status == 429 -> {
+                if (e.status >= 500) serverFailure = e
+                SyncOutcome.RetryLater
+            }
             else -> SyncOutcome.Failed(e)
         }
     }

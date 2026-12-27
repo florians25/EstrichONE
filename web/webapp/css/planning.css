@@ -154,7 +154,8 @@
 .eoEventSheet.sapMDialog, .eoCalPhoneDialog.sapMDialog { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
 	max-width: none !important; max-height: none !important; border-radius: 0; }
 .eoCalPhone .eoTgGutter, .eoCalPhone .eoTgHours { flex-basis: 2.5rem; }
-.eoCalPhone .eoTgBand { margin-left: 2.5rem; }
+.eoCalPhone .eoTgAllDayLabel > span { display: none; }
+.eoCalPhone .eoTgBandMore > span { display: none; }
 .eoCalPhone .eoTgHour { padding-right: 0.25rem; font-size: 0.625rem; }
 .eoEventSheet .eoEventPopoverHead { position: sticky; top: 0; z-index: 1; background: var(--sapGroup_ContentBackground); padding: 0.5rem; }
 .eoEventSheet .eoEventPopoverBody { padding: 0 1.25rem 1.5rem; font-size: var(--sapFontLargeSize); }
@@ -683,7 +684,7 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoTgWrap { min-height: 0; }
 .eoTgWrap > .eoTg { flex: 1 1 auto; min-height: 0; }
 .eoTg { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--sapList_Background); border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; overflow: hidden; }
-.eoTgHead { display: flex; flex: 0 0 auto; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.eoTgHead { display: flex; flex: 0 0 auto; padding: 0.25rem 0; }
 .eoTgGutter { flex: 0 0 3.25rem; }
 .eoTgDay { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.125rem; background: none; border: 0; padding: 0.25rem 0; cursor: pointer; color: var(--sapTextColor); font-family: inherit; }
 .eoTgDay:focus-visible { outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor); outline-offset: -2px; border-radius: 0.5rem; }
@@ -691,10 +692,29 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoTgNum { font-size: 1.5rem; line-height: 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; text-align: center; font-variant-numeric: tabular-nums; }
 .eoTgToday .eoTgDow { color: var(--sapContent_Selected_ForegroundColor, var(--sapBrandColor)); font-weight: 700; }
 .eoTgToday .eoTgNum { background: var(--sapButton_Emphasized_Background); color: var(--sapButton_Emphasized_TextColor); }
-.eoTgBand { position: relative; flex: 0 0 auto; margin-left: 3.25rem; border-bottom: 1px solid var(--sapList_BorderColor); }
-.eoTgBar, .eoTgBandMore { position: absolute; height: 20px; box-sizing: border-box; border-radius: 4px; padding: 0 0.375rem; font-size: 0.75rem; line-height: 20px; font-weight: 600;
+/* Ganztägige Leiste: Beschriftung links, Tage mit denselben Trennlinien wie das Raster, Balken laufen über mehrere Tage durch. */
+.eoTgAllDay { display: flex; flex: 0 1 auto; max-height: 45%; overflow-y: auto; scrollbar-width: none; border-bottom: 1px solid var(--sapList_BorderColor); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06); z-index: 1; }
+.eoTgAllDayLabel { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; padding: 0.375rem 0.25rem 0 0; font-size: 0.625rem; line-height: 0.875rem; color: var(--sapContent_LabelColor); }
+.eoTgExpand { width: 1.5rem; height: 1.5rem; margin-top: 0.25rem; padding: 0; border: 0; border-radius: 0.25rem; background: none; cursor: pointer; color: var(--sapButton_Lite_TextColor); }
+.eoTgExpand::before { content: ""; display: block; width: 0.4rem; height: 0.4rem; margin: -0.2rem auto 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.eoTgExpand[aria-expanded="true"]::before { margin-top: 0.2rem; transform: rotate(-135deg); }
+.eoTgExpand:hover { background: var(--sapButton_Lite_Hover_Background); }
+.eoTgExpand:focus-visible { outline: 2px solid var(--sapContent_FocusColor); }
+.eoTgBand { position: relative; flex: 1 1 0; min-width: 0; }
+.eoTgBandDay { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-left: 1px solid var(--sapList_BorderColor); cursor: cell; }
+.eoTgBandDay:hover { background: var(--sapList_Hover_Background); }
+.eoTgBandDraft.eoTgDraft { top: 2px; bottom: 2px; }
+.eoTgBar.eoTgBefore { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 0.875rem; }
+.eoTgBar.eoTgAfter { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 0.875rem; }
+.eoTgBefore::before, .eoTgAfter::after { content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; }
+.eoTgBefore::before { left: 6px; transform: rotate(-135deg); }
+.eoTgAfter::after { right: 6px; transform: rotate(45deg); }
+.eoTgBarTime { font-weight: 400; }
+.eoTgBar:hover { filter: brightness(1.08); }
+.eoTgBar, .eoTgBandMore { position: absolute; height: 21px; box-sizing: border-box; border-radius: 4px; padding: 0 0.375rem; font-size: 0.75rem; line-height: 19px; font-weight: 600;
 	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; border: 1px solid transparent; }
-.eoTgBandMore { background: var(--sapButton_Lite_Background); color: var(--sapContent_LabelColor); border: 0; font-family: inherit; text-align: left; }
+.eoTgBandMore:hover { background: var(--sapButton_Lite_Hover_Background); }
+.eoTgBandMore { background: transparent; color: var(--sapContent_LabelColor); border: 0; font-family: inherit; text-align: left; }
 .eoTgScroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; }
 .eoTgBody { position: relative; display: flex; height: 1152px; }
 .eoTgHours { flex: 0 0 3.25rem; position: relative; }

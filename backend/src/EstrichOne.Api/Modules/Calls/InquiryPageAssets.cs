@@ -246,7 +246,7 @@ internal static class InquiryPageAssets
     public const string Script = """
         (function(){
         'use strict';
-        var K=__FORMULAR__,MAXN=5,MB=1048576,MAXF=10*MB,MAXT=25*MB;
+        var K=__FORMULAR__,MAXN=5,MB=1048576,MAXF=5*MB,MAXT=25*MB;
         document.body.classList.add('js');
         function hoehe(){if(K&&parent!==window)parent.postMessage({estrichoneFormular:K,hoehe:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')}
         hoehe();addEventListener('load',hoehe);if(window.ResizeObserver)new ResizeObserver(hoehe).observe(document.body);
@@ -345,7 +345,7 @@ internal static class InquiryPageAssets
         var text='';
         d.forEach(function(x){
         if(!/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/.test(x.type)&&!/\.(jpe?g|png|webp|hei[cf]|pdf)$/i.test(x.name))text='Bitte nur Fotos (JPEG, PNG, WebP, HEIC) oder PDF-Dateien auswählen.';
-        else if(x.size>MAXF)text='„'+x.name+'“ ist größer als 10 MB.';
+        else if(x.size>MAXF)text='„'+x.name+'“ ist größer als 5 MB.';
         else if(liste.some(function(y){return y.name===x.name&&y.size===x.size}))return;
         else if(liste.length>=MAXN)text='Es sind höchstens '+MAXN+' Dateien möglich.';
         else if(liste.reduce(function(s,y){return s+y.size},x.size)>MAXT)text='Alle Dateien zusammen dürfen höchstens 25 MB groß sein.';

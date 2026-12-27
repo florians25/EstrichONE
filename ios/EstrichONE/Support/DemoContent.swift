@@ -248,7 +248,7 @@ struct DemoContent: Sendable {
 
             bauakte(Self.efh, number: "2026-041", title: "EFH Schneider, Neubau", status: "inProgress", street: "Ahornweg 3",
                     postalCode: "84028", city: "Landshut", customer: Self.schneider,
-                    project: ["objectType": "efh", "floors": "EG, OG", "totalArea": 142.5, "priority": "normal", "screedType": "ct",
+                    project: ["projectType": "newBuild", "objectType": "efh", "floors": "EG, OG", "totalArea": 142.5, "priority": "normal", "screedType": "ct",
                               "construction": "heated", "nominalThicknessMm": 65, "strengthClass": "C25-F4", "underfloorHeating": true,
                               "heatingType": "water", "insulation": "EPS 035 DEO", "insulationThicknessMm": 40,
                               "waterOnSite": true, "powerOnSite": true, "desiredDate": CalendarDay.string(.now),
@@ -264,12 +264,12 @@ struct DemoContent: Sendable {
                             "siteNotes": "Zufahrt über die Hofeinfahrt, Schlüssel bei Familie Huber (Tel. 0871 4433221).\nHund im Garten, Tor bitte immer schließen.\n\nPumpe am Straßenrand, Schlauch über die Terrasse."]),
             bauakte(Self.halle, number: "2026-042", title: "Halle Gewerbering", status: "planned", street: "Gewerbering 3",
                     postalCode: "84030", city: "Ergolding", customer: Self.huberBau,
-                    project: ["objectType": "industrial", "totalArea": 600, "screedType": "ct", "construction": "bonded",
+                    project: ["projectType": "commercial", "objectType": "industrial", "totalArea": 600, "screedType": "ct", "construction": "bonded",
                               "nominalThicknessMm": 50, "strengthClass": "C30-F5", "underfloorHeating": false, "priority": "high"],
                     start: 3, end: 5, extra: ["description": "Industrieestrich im Verbund, 600 m²", "siteNotes": "Zufahrt nur bis 7,5 t"]),
             bauakte(Self.praxis, number: "2026-038", title: "Praxis Dr. Maier, Sanierung", status: "drying", street: "Altstadt 12",
                     postalCode: "84028", city: "Landshut", customer: Self.maier,
-                    project: ["objectType": "renovation", "totalArea": 85, "screedType": "caf", "construction": "floating",
+                    project: ["projectType": "renovation", "objectType": "renovation", "totalArea": 85, "screedType": "caf", "construction": "floating",
                               "nominalThicknessMm": 45, "strengthClass": "CA-C25-F4", "underfloorHeating": true, "heatingType": "water"],
                     start: -12, end: -10,
                     // Sanierung im Bestand: Untergrund aus dem Vorauftrag bekannt, daher keine Erstbegehung.
@@ -278,15 +278,15 @@ struct DemoContent: Sendable {
                             "initialInspectionWaivedByName": "Max Huber", "initialInspectionWaivedAt": time(-14 * 86400)]),
             bauakte(Self.isarpark, number: "2026-044", title: "MFH Isarpark, Haus B", status: "planned", street: "Am Isarpark 7",
                     postalCode: "84034", city: "Landshut", customer: Self.wohnbau,
-                    project: ["objectType": "mfh", "floors": "EG bis 3. OG", "totalArea": 920, "screedType": "ct", "construction": "floating",
+                    project: ["projectType": "newBuild", "objectType": "mfh", "floors": "EG bis 3. OG", "totalArea": 920, "screedType": "ct", "construction": "floating",
                               "nominalThicknessMm": 55, "strengthClass": "C25-F4", "underfloorHeating": true, "heatingType": "water"],
                     start: 2, end: 9),
             bauakte(Self.weber, number: "2026-047", title: "Anbau Weber", status: "inquiry", street: "Lindenstr. 8",
                     postalCode: "84137", city: "Vilsbiburg", customer: Self.tWeber,
-                    project: ["objectType": "efh", "totalArea": 38], start: nil, end: nil, extra: ["phase": "quoted"]),
+                    project: ["projectType": "extension", "objectType": "efh", "totalArea": 38], start: nil, end: nil, extra: ["phase": "quoted"]),
             bauakte(Self.kita, number: "2026-021", title: "Kindergarten Sonnenschein", status: "completed", street: "Schulweg 4",
                     postalCode: "84030", city: "Ergolding", customer: Self.gemeinde,
-                    project: ["objectType": "public", "totalArea": 410, "screedType": "caf", "construction": "floating",
+                    project: ["projectType": "renovation", "objectType": "public", "totalArea": 410, "screedType": "caf", "construction": "floating",
                               "nominalThicknessMm": 50, "underfloorHeating": true],
                     start: -40, end: -35),
 
@@ -407,6 +407,7 @@ struct DemoContent: Sendable {
         }
         let bauakte: [[String: Any]] = [
             ["key": "bauvorhaben", "label": "Bauvorhaben", "fields": [
+                field("projectType", "Projektart", "select", list: "projectType", badge: true),
                 field("objectType", "Objektart", "select", list: "objectType", badge: true),
                 field("floors", "Geschosse", "text", help: "z. B. KG, EG, OG"),
                 field("totalArea", "Gesamtfläche", "number", unit: "m²", badge: true),
@@ -495,6 +496,8 @@ struct DemoContent: Sendable {
     /// Wertelisten wie die Grundbelegung des Servers.
     private static var valueLists: [[String: Any]] {
         let lists: [(String, [(String, String, String?)])] = [
+            ("projectType", [("newBuild", "Neubau", nil), ("renovation", "Sanierung", nil), ("extension", "Anbau / Erweiterung", "Anbau"),
+                             ("commercial", "Gewerbe / Industrie", "Gewerbe"), ("other", "Sonstiges", nil)]),
             ("objectType", [("efh", "Einfamilienhaus", "EFH"), ("mfh", "Mehrfamilienhaus", "MFH"), ("commercial", "Gewerbe", nil),
                             ("industrial", "Industrie/Halle", "Halle"), ("public", "Öffentlicher Bau", nil), ("renovation", "Sanierung", nil),
                             ("other", "Sonstiges", nil)]),

@@ -3,6 +3,7 @@ package de.estrichone.android.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.Construction
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ElectricBolt
 import androidx.compose.material.icons.outlined.Event
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * eigene Felder des Büros mit einem neutralen Listensymbol.
  */
 fun valueIcon(key: String?): ImageVector = when (key) {
+    "projectType" -> Icons.Outlined.Construction
     "objectType" -> Icons.Outlined.House
     "totalArea" -> Icons.Outlined.SquareFoot
     "floors" -> Icons.Outlined.Apartment

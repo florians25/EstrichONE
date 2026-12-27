@@ -73,6 +73,21 @@
 	}
 }
 
+# Dieselbe Seite bei einer Störung ohne angekündigte Wartung.
+(kundenstoerung) {
+	root * /status
+	method GET
+	rewrite * /kundenstoerung.html
+	header {
+		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *"
+		Cache-Control no-store
+		X-Content-Type-Options "nosniff"
+		X-Robots-Tag noindex
+		Retry-After 60
+		-Server
+	}
+}
+
 # Weg der Kundenseiten: Container „portal“, ist er nicht da, direkt zur API. Wiederholt wird nur bei fehlgeschlagenem Verbindungsaufbau.
 (kundenweg) {
 	reverse_proxy portal:8080 api:8080 {
@@ -320,6 +335,22 @@
 		@api path /api/* /health/*
 		handle @api {
 			import serverfehler
+		}
+		# Kunden auf Webformular oder Kundenportal ohne angekündigte Wartung und ohne laufendes Update: Störungsseite mit Kontaktdaten.
+		@kundenStoerung {
+			file {
+				root /status
+				try_files /kundenstoerung.html
+			}
+			not file {
+				root /status
+				try_files /wartung.json /update-maintenance.json /migration-status.json
+			}
+			path /formular/* /anfrage/* /kunde /kunde/* /__portal/start /api/v1/public/inquiries/* /api/v1/public/customer /api/v1/public/customer/*
+		}
+		handle @kundenStoerung {
+			import kundenstoerung
+			file_server
 		}
 		# Kunden auf Webformular oder Kundenportal: Hinweis mit den Kontaktdaten des Betriebs, sobald die API ihn einmal abgelegt hat.
 		@kunden {

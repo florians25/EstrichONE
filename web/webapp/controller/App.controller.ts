@@ -81,12 +81,14 @@ export default class AppController extends BaseController {
 	private readonly views = new Map<string, Promise<View>>();
 	private sequence = 0;
 	private noticeTimer: ReturnType<typeof setInterval> | undefined;
-	private openInquiries = 0;
+	/** Offene Vorgänge je Menüeintrag (Zahl hinter dem Text). */
+	private readonly navCounts: Record<string, number> = { inquiries: 0, voucherSuggestions: 0 };
 	private chatTimer: ReturnType<typeof setInterval> | undefined;
 
 	onInit(): void {
-		this.el<NavigationList>("navigationList").addEventDelegate({ onAfterRendering: () => this.markInquiries() });
-		EventBus.getInstance().subscribe("estrichone", "callsChanged", () => void this.loadInquiries());
+		this.el<NavigationList>("navigationList").addEventDelegate({ onAfterRendering: () => this.markCounts() });
+		EventBus.getInstance().subscribe("estrichone", "callsChanged", () => void this.loadCounts());
+		EventBus.getInstance().subscribe("estrichone", "suggestionsChanged", () => void this.loadCounts());
 		this.local({
 			logo: logos(Theming.getTheme()).shell,
 			loginLogo: logos(Theming.getTheme()).horizontal,
@@ -607,27 +609,36 @@ export default class AppController extends BaseController {
 		void refreshWebPush();
 		void this.loadNotices();
 		void this.loadChat();
-		void this.loadInquiries();
+		void this.loadCounts();
 		// Nach der Anmeldung bzw. nach einem Server-Update einmal „Was gibt's Neues“.
 		void checkWhatsNew(session.userId ?? undefined);
 		this.noticeTimer = setInterval(() => void this.loadNotices(), 120_000);
-		this.chatTimer = setInterval(() => { void this.loadChat(); void this.loadInquiries(); }, 30_000);
+		this.chatTimer = setInterval(() => { void this.loadChat(); void this.loadCounts(); }, 30_000);
 	}
 
-	/** Zahl offener Anfragen am Menüeintrag „Anfragen“: neue und solche, deren Kunde auf Antwort wartet. */
-	private async loadInquiries(): Promise<void> {
-		const show = !!session.data.user && session.has("contacts.read") && session.pathEnabled("/anfragen");
-		this.openInquiries = show ? (await get<{ count: number }>("inquiries/open-count").catch(() => ({ count: this.openInquiries }))).count : 0;
-		this.markInquiries();
+	/** Zahlen am Menü: neue Anfragen und solche, deren Kunde auf Antwort wartet, sowie Belegvorschläge zur Prüfung. */
+	private async loadCounts(): Promise<void> {
+		await Promise.all([
+			this.loadCount("inquiries", "/anfragen", "contacts.read", "inquiries/open-count"),
+			this.loadCount("voucherSuggestions", "/belegvorschlaege", "lexware.suggestions", "lexware/suggestions/count"),
+		]);
+		this.markCounts();
 	}
 
-	private markInquiries(): void {
-		const list = this.el<NavigationList>("navigationList");
-		const item = (list.getItems() as unknown as NavigationListItem[]).flatMap((i) => [i, ...(i.getItems() as NavigationListItem[])]).find((i) => i.getKey?.() === "inquiries");
+	private async loadCount(key: string, path: string, permission: string, source: string): Promise<void> {
+		const show = !!session.data.user && session.has(permission) && session.pathEnabled(path);
+		this.navCounts[key] = show ? (await get<{ count: number }>(source).catch(() => ({ count: this.navCounts[key] }))).count : 0;
+	}
+
+	private markCounts(): void {
+		const items = (this.el<NavigationList>("navigationList").getItems() as unknown as NavigationListItem[]).flatMap((i) => [i, ...(i.getItems() as NavigationListItem[])]);
+		for (const [key, n] of Object.entries(this.navCounts)) this.markCount(items.find((i) => i.getKey?.() === key), n);
+	}
+
+	private markCount(item: NavigationListItem | undefined, n: number): void {
 		const dom = item?.getDomRef() as HTMLElement | null | undefined;
 		if (!item || !dom) return;
 		const target = (dom.querySelector("a") ?? dom) as HTMLElement;
-		const n = this.openInquiries;
 		// Eigenes Element statt ::after: Dort zeichnet UI5 den Fokusrahmen.
 		target.querySelector(".eoNavCount")?.remove();
 		if (n) {

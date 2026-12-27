@@ -13,7 +13,7 @@ namespace EstrichOne.Api.Modules.Calls;
 internal static class InquiryPages
 {
     public const int MaxFiles = 5;
-    public const int MaxFileMegabytes = 10;
+    public const int MaxFileMegabytes = 5;
     public const int MaxTotalMegabytes = 25;
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");

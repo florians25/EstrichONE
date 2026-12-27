@@ -64,6 +64,9 @@ data class SyncStatus(
     val running: Boolean = false,
     val outcome: SyncOutcome? = null,
     val summary: SyncSummary = SyncSummary(),
+    /** Störung auf dem Server (5xx), an der die letzten Abgleiche gescheitert sind, und wie viele hintereinander. */
+    val failure: de.estrichone.core.ServerProblem? = null,
+    val failures: Int = 0,
 ) {
     val offline: Boolean get() = outcome == SyncOutcome.Offline
     val maintenanceMessage: String? get() = (outcome as? SyncOutcome.Maintenance)?.let { it.message ?: "Der Server wird gewartet." }
@@ -102,6 +105,11 @@ class Session(
 
     private val _status = MutableStateFlow(SyncStatus(summary = store.summary()))
     val status: StateFlow<SyncStatus> = _status
+
+    /** Störungsseite offen (über „Details“ in der Leiste oder von selbst nach wiederholten Serverfehlern). */
+    private val _outagePage = MutableStateFlow(false)
+    val outagePage: StateFlow<Boolean> = _outagePage
+    fun showOutage(visible: Boolean) { _outagePage.value = visible }
 
     private val _notices = MutableStateFlow<SystemNotices?>(null)
     val notices: StateFlow<SystemNotices?> = _notices
@@ -199,7 +207,10 @@ class Session(
         if (outcome == SyncOutcome.Completed) firstRun = false
         // Erst die Hinweise, dann der Zustand: Ob die Wartung die App sperrt, steht im Hinweis.
         if (outcome is SyncOutcome.Maintenance) refreshNotices()
-        _status.value = SyncStatus(false, outcome, store.summary())
+        val failure = engine.serverFailure?.let { de.estrichone.core.ServerProblem.systemFailure(it) }
+        val failures = if (failure == null) 0 else _status.value.failures + 1
+        _status.value = SyncStatus(false, outcome, store.summary(), failure, failures)
+        if (failure == null) _outagePage.value = false else if (de.estrichone.core.ServerProblem.opensPage(failures)) _outagePage.value = true
         withContext(Dispatchers.IO) { refreshExtras() }
         // Bauakten der heutigen und kommenden Einsätze: Dokumente und Vorschaubilder nachladen, ohne den Abgleich aufzuhalten.
         if (outcome == SyncOutcome.Completed) scope.launch { prefetchUpcoming() }

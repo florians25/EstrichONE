@@ -607,8 +607,69 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         bauakte.Street.ShouldBe("Am Hang 3");
         bauakte.City.ShouldBe("Landshut");
         bauakte.Status.ShouldBe(BauakteStatus.Inquiry);
-        bauakte.Description!.ShouldContain("Stockwerk: Keller");
+        // Bekannte Angaben stehen in den Feldern der Bauakte und nicht noch einmal in den Bemerkungen.
+        bauakte.Project!.Floors.ShouldBe("KG");
+        bauakte.Project.TotalArea.ShouldBe(120.5m);
+        bauakte.SiteContactName.ShouldBe("Petra <b>Lang</b>");
+        bauakte.SiteContactPhone.ShouldBe("0871 123456");
+        bauakte.SiteContactEmail.ShouldBe("petra.lang@example.org");
+        bauakte.Description!.ShouldContain("Zwei Räume");
+        bauakte.Description!.ShouldNotContain("Keller");
+        bauakte.Description!.ShouldNotContain("120,5");
         (await DetailAsync(id)).Entries[0].Kind.ShouldBe(InquiryEntryKind.Converted);
+    }
+
+    [Fact]
+    public async Task Projektart_und_eindeutige_Angaben_kommen_in_die_Basisdaten()
+    {
+        var form = await FormAsync(new
+        {
+            name = "Bauvorhaben", title = "Estrich anfragen", active = true, statusPage = true, confirmByMail = true, notifyEmails = new[] { "anfragen@firma.example" },
+            fields = new object[]
+            {
+                new { key = "name", label = "Name", kind = "text", required = true },
+                new { key = "email", label = "E-Mail", kind = "email", required = true },
+                new { key = "projectType", label = "Projektart", kind = "select", options = new[] { "Neubau", "Anbau / Erweiterung" } },
+                new { key = "screedType", label = "Estrichart", kind = "select", options = new[] { "Beratung gewünscht", "Zementestrich" } },
+                new { key = "areaSquareMeters", label = "Fläche in m²", kind = "number" },
+                new { key = "underfloorHeating", label = "Fußbodenheizung vorhanden oder geplant", kind = "checkbox" },
+                new { key = "dicke", label = "Nenndicke (mm)", kind = "number" },
+                new { key = "etage", label = "Etage", kind = "text" },
+            },
+        });
+        var chosen = await ConvertAsync(new { title = "Haus eins", projectType = "renovation" });
+        chosen.ProjectType.ShouldBe("renovation");
+
+        var project = await ConvertAsync(new { title = "Haus zwei" });
+        project.NominalThicknessMm.ShouldBe(65);
+        project.Floors.ShouldBeNull();
+        project.ProjectType.ShouldBe("extension");
+        project.ScreedType.ShouldBe("ct");
+        project.TotalArea.ShouldBe(120.5m);
+        project.UnderfloorHeating.ShouldBe(true);
+        project.Construction.ShouldBeNull();
+
+        async Task<BauakteProject> ConvertAsync(object request)
+        {
+            var known = (await InquiriesAsync()).Select(i => i.Id).ToHashSet();
+            var ticket = await TicketAsync(form.Key);
+            _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+            await PostAsync(form.Key, new()
+            {
+                ["_kennung"] = ticket, ["_webseite"] = "", ["_einwilligung"] = "ja", ["name"] = $"Petra Lang {known.Count}", ["email"] = $"petra{known.Count}@example.org",
+                ["projectType"] = "Anbau / Erweiterung", ["screedType"] = "Zementestrich", ["areaSquareMeters"] = "120,5", ["underfloorHeating"] = "ja", ["dicke"] = "65", ["etage"] = "Zwischengeschoss",
+            });
+            var id = (await InquiriesAsync()).Single(i => !known.Contains(i.Id)).Id;
+            using (var unknown = await _admin.PostAsJsonAsync($"/api/v1/calls/{id}/convert", new { title = "Haus", projectType = "gibtEsNicht" }, Ct))
+            {
+                unknown.IsSuccessStatusCode.ShouldBeFalse();
+            }
+
+            using var response = await _admin.PostAsJsonAsync($"/api/v1/calls/{id}/convert", request, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            var bauakteId = (await response.Content.ReadFromJsonAsync<ConvertInquiryResponse>(TestJson.Options, Ct))!.BauakteId;
+            return (await _admin.GetFromJsonAsync<EstrichOne.Api.Modules.Bauakten.BauakteDetail>($"/api/v1/bauakten/{bauakteId}", TestJson.Options, Ct))!.Project!;
+        }
     }
 
     [Fact]
@@ -645,8 +706,8 @@ public partial class InquiryFormTests(PostgresFixture postgres) : IAsyncLifetime
         result.Inquiry.AreaSquareMeters.ShouldBe(120.5m);
         var bauakte = (await _admin.GetFromJsonAsync<EstrichOne.Api.Modules.Bauakten.BauakteDetail>($"/api/v1/bauakten/{result.BauakteId}", TestJson.Options, Ct))!;
         bauakte.PostalCode.ShouldBe("84028");
-        bauakte.Description!.ShouldContain("Estrich laut Anfrage: Heizestrich");
-        bauakte.Description!.ShouldContain("Wunschtermin: 01.03.2027");
+        bauakte.Project!.Construction.ShouldBe("heated");
+        bauakte.Project.DesiredDate.ShouldBe(new DateOnly(2027, 3, 1));
         var customer = (await _admin.GetFromJsonAsync<System.Text.Json.Nodes.JsonObject>($"/api/v1/contacts/{result.Inquiry.CustomerId}", TestJson.Options, Ct))!;
         customer["street"]!.GetValue<string>().ShouldBe("Am Hang 3");
         customer["phone"]!.GetValue<string>().ShouldBe("0871 555");

@@ -111,17 +111,35 @@ public sealed record AutoAssignRun(int Checked, int Assigned, string? Error);
 
 /// <summary>
 /// Automatische Belegzuordnung: prüft nicht zugeordnete Belege aus Lexware Office (neueste zuerst, je Lauf begrenzt) und
-/// ordnet nur sichere zu. Vorhandene Zuordnungen werden nie geändert; aufgehobene merkt sich EstrichONE.
+/// ordnet nur sichere zu. Unsichere Belege von Kunden mit offener Bauakte werden Vorschläge (<see cref="LexwareVoucherSuggestion"/>),
+/// ebenso sichere, wenn die automatische Zuordnung ausgeschaltet ist. Vorhandene Zuordnungen werden nie geändert; aufgehobene
+/// merkt sich EstrichONE.
 /// </summary>
 public sealed class LexwareAutoAssignService(LexwareService lexware, ISystemSettings system, IAuditLog audit)
 {
     /// <summary>Höchstens so viele Belege je Lauf einzeln lesen (Texte für die Bauaktennummer), wegen der Drosselung von Lexware Office.</summary>
     public const int MaxReadsPerRun = 20;
 
+    /// <summary>Ein Lauf zugleich: Hintergrund, „Aktualisieren“ in der Bauakte und „Jetzt prüfen“ legen sonst denselben Beleg doppelt an.</summary>
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
     public async Task<AutoAssignRun> RunAsync(string? onlyLexwareContactId, CancellationToken cancellationToken)
     {
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await RunCoreAsync(onlyLexwareContactId, cancellationToken);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private async Task<AutoAssignRun> RunCoreAsync(string? onlyLexwareContactId, CancellationToken cancellationToken)
+    {
         var row = await lexware.SettingsAsync(cancellationToken);
-        if (!row.Configured || !row.AutoAssign || !(await system.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Lexware))
+        if (!row.Configured || !(await system.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Lexware))
         {
             return new AutoAssignRun(0, 0, null);
         }
@@ -143,18 +161,35 @@ public sealed class LexwareAutoAssignService(LexwareService lexware, ISystemSett
         var contacts = await db.Set<LexwareContactLink>().AsNoTracking().ToDictionaryAsync(l => l.LexwareContactId, l => l.ContactId, cancellationToken);
         var own = await db.Set<SalesVoucher>().AsNoTracking().Where(v => v.LexwareId != null && v.BauakteId != null)
             .ToDictionaryAsync(v => v.LexwareId!, v => v.BauakteId!.Value, cancellationToken);
-        var open = list.Where(v => !linked.ContainsKey(v.Id) && !blocked.Contains(v.Id) && v.ContactId is { } c && contacts.ContainsKey(c)).ToList();
+        var checks = await db.Set<LexwareVoucherSuggestion>().ToDictionaryAsync(s => s.LexwareId, cancellationToken);
+        foreach (var done in checks.Values.Where(s => linked.ContainsKey(s.LexwareId)).ToList())
+        {
+            db.Remove(done); // inzwischen zugeordnet
+            checks.Remove(done.LexwareId);
+        }
+
+        // Noch nicht geprüfte Belege zuerst (neueste vorn), danach die am längsten nicht geprüften: So kommt trotz Begrenzung jeder an die Reihe.
+        var open = list.Where(v => !linked.ContainsKey(v.Id) && !blocked.Contains(v.Id) && v.ContactId is { } c && contacts.ContainsKey(c)
+                && checks.GetValueOrDefault(v.Id)?.DismissedAt is null)
+            .OrderBy(v => checks.GetValueOrDefault(v.Id)?.CheckedAt ?? DateTimeOffset.MinValue).ToList();
         if (open.Count == 0)
         {
+            await db.SaveChangesAsync(cancellationToken);
             return new AutoAssignRun(0, 0, null);
         }
 
         var customerIds = open.Select(v => contacts[v.ContactId!]).Distinct().ToList();
-        var bauakten = (await db.Set<Bauakte>().AsNoTracking().Where(b => b.CustomerId != null && customerIds.Contains(b.CustomerId.Value))
-                .Select(b => new { b.Id, b.Number, b.Status, b.CreatedAt, CustomerId = b.CustomerId!.Value }).ToListAsync(cancellationToken))
+        var rows = await db.Set<Bauakte>().AsNoTracking().Where(b => b.DeletedAt == null && b.CustomerId != null && customerIds.Contains(b.CustomerId.Value))
+            .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City, b.Status, b.CreatedAt, CustomerId = b.CustomerId!.Value })
+            .ToListAsync(cancellationToken);
+        var bauakten = rows
             .GroupBy(b => b.CustomerId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<AutoAssignBauakte>)g.Select(b => new AutoAssignBauakte(b.Id, b.Number,
                 b.Status is not (BauakteStatus.Completed or BauakteStatus.Cancelled), DateOnly.FromDateTime(b.CreatedAt.UtcDateTime))).ToList());
+        var lexwareIds = contacts.Where(c => customerIds.Contains(c.Value)).ToLookup(c => c.Value, c => c.Key);
+        var running = rows.Where(b => b.Status is not (BauakteStatus.Completed or BauakteStatus.Cancelled))
+            .ToLookup(b => b.CustomerId, b => new SuggestionBauakte(b.Id, DateOnly.FromDateTime(b.CreatedAt.UtcDateTime),
+                new VoucherRankingTarget(b.Number, b.Title, b.Street, b.PostalCode, b.City, null, lexwareIds[b.CustomerId].FirstOrDefault())));
         var today = lexware.Today();
         var reads = 0;
         var assigned = 0;
@@ -192,9 +227,15 @@ public sealed class LexwareAutoAssignService(LexwareService lexware, ISystemSett
             var voucher = new AutoAssignVoucher(item.Id, item.Type, full.VoucherDate ?? item.VoucherDate, full.Number ?? item.Number, full.Text ?? string.Empty,
                 full.Preceding ?? []);
             if (LexwareAutoAssignRules.Decide(voucher, candidates, linked, own.TryGetValue(item.Id, out var ownBauakte) ? ownBauakte : null,
-                    row.AutoAssignSingleOpen, today) is not { } decision)
+                    row.AutoAssignSingleOpen, today) is not { } decision || !row.AutoAssign)
             {
+                Remember(item, full, running[customer].ToList());
                 continue;
+            }
+
+            if (checks.Remove(item.Id, out var known))
+            {
+                db.Remove(known);
             }
 
             var link = new LexwareVoucherLink
@@ -214,11 +255,30 @@ public sealed class LexwareAutoAssignService(LexwareService lexware, ISystemSett
             assigned++;
         }
 
-        if (assigned > 0)
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
+        await db.SaveChangesAsync(cancellationToken);
         return new AutoAssignRun(open.Count, assigned, null);
+
+        void Remember(LexwareVoucher item, LexwareVoucher full, IReadOnlyList<SuggestionBauakte> candidates)
+        {
+            if (!checks.TryGetValue(item.Id, out var check))
+            {
+                check = new LexwareVoucherSuggestion { LexwareId = item.Id };
+                checks[item.Id] = check;
+                db.Add(check);
+            }
+
+            var suggestion = LexwareSuggestionRules.Suggest(full with { ContactId = item.ContactId, VoucherDate = full.VoucherDate ?? item.VoucherDate }, candidates);
+            check.VoucherType = item.Type;
+            check.LexwareContactId = item.ContactId!;
+            check.Number = full.Number ?? item.Number;
+            check.VoucherDate = full.VoucherDate ?? item.VoucherDate;
+            check.GrossAmount = full.GrossAmount ?? item.GrossAmount;
+            check.Currency = full.Currency;
+            check.Status = item.Status;
+            check.Offered = suggestion is not null;
+            check.BauakteId = suggestion?.BauakteId;
+            check.Reason = suggestion?.Reason;
+            check.CheckedAt = lexware.Clock.GetUtcNow();
+        }
     }
 }

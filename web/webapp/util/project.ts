@@ -18,6 +18,8 @@ import type { Field } from "./forms";
 import { textMaxLength, type FormSchema, type SchemaField } from "./formSchema";
 
 export interface BauakteProject {
+	/** Neubau, Sanierung, Anbau … (Werteliste „projectType“). */
+	projectType?: string | null;
 	objectType?: string | null;
 	totalArea?: number | null;
 	screedType?: string | null;

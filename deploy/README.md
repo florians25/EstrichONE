@@ -335,6 +335,7 @@ Die Seite unterscheidet:
 | Zustand | Quelle | Anzeige |
 |---|---|---|
 | Server nicht erreichbar | kein Status, `/health/ready` antwortet nicht | „EstrichONE ist gerade nicht erreichbar“ |
+| Datenbank oder Server gestört | `/health/ready` antwortet mit einem Fehler | „Technische Störung“ |
 | Keine Internetverbindung | Browser offline | „Keine Internetverbindung“ |
 | Schema-Update beim Start läuft | `data/backup-status/migration-status.json` (`/migration-status.json`), schreibt die API selbst | „Update wird eingespielt, bitte einen Moment Geduld“ |
 | Schema-Update fehlgeschlagen | dieselbe Datei mit `"phase":"failed"` (ohne Einzelheiten; die Ursache steht in `docker compose logs api`) | „Update konnte nicht abgeschlossen werden“, Bitte an die Administration |
@@ -345,7 +346,8 @@ Die Seite unterscheidet:
 `data/backup-status/wartung.json` existiert, liefert Caddy für alle Seiten die Wartungsseite (503) und beantwortet
 API-Aufrufe mit `503 MAINTENANCE`; die Apps zeigen ihren Wartungsbildschirm und behalten alle Eingaben, bis die Wartung
 endet. Kunden auf `/formular/…` und `/anfrage/…` bekommen statt der Wartungsseite `data/backup-status/kundenhinweis.html` mit
-den Kontaktdaten des Betriebs (schreibt die API, auch bei nicht erreichbarer API). `/health/…` bleibt für die Überwachung erreichbar. Die Datei wird bei jeder Anfrage geprüft, ein Neustart ist nicht nötig.
+den Kontaktdaten des Betriebs (schreibt die API, auch bei nicht erreichbarer API). Ohne Wartung und ohne Update sehen sie `kundenstoerung.html`
+(„Technische Störung“, ebenfalls mit den Kontaktdaten), auch wenn die API selbst einen unerwarteten Fehler meldet. `/health/…` bleibt für die Überwachung erreichbar. Die Datei wird bei jeder Anfrage geprüft, ein Neustart ist nicht nötig.
 
 ```bash
 sudo /opt/estrichone/update.sh --wartung-an "Umzug auf neue Hardware, bis etwa 14 Uhr"   # Docker-Installer

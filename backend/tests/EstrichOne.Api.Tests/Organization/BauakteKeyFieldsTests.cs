@@ -30,8 +30,8 @@ public sealed class BauakteKeyFieldsTests(PostgresFixture postgres) : IAsyncLife
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         var settings = await admin.GetFromJsonAsync<BauakteKeyFieldsResponse>("/api/v1/forms/bauakte/key-fields", TestJson.Options, Ct);
         settings!.IsDefault.ShouldBeTrue();
-        settings.MaxCount.ShouldBe(5);
-        settings.KeyFields.ShouldBe(["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"]);
+        settings.MaxCount.ShouldBe(10);
+        settings.KeyFields.ShouldBe(["projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass", "desiredDate"]);
         settings.DefaultKeyFields.ShouldBe(settings.KeyFields);
         settings.Available.ShouldContain(f => f.Key == "objectType" && f.Label == "Objektart" && f.Group == "Bauvorhaben");
 
@@ -81,11 +81,11 @@ public sealed class BauakteKeyFieldsTests(PostgresFixture postgres) : IAsyncLife
         using var reset = await admin.PutAsJsonAsync("/api/v1/forms/bauakte/key-fields", new { keyFields = (string[]?)null }, Ct);
         var restored = await reset.Content.ReadFromJsonAsync<BauakteKeyFieldsResponse>(TestJson.Options, Ct);
         restored!.IsDefault.ShouldBeTrue();
-        restored.KeyFields.ShouldBe(["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"]);
+        restored.KeyFields.ShouldBe(["projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass", "desiredDate"]);
     }
 
     [Theory]
-    [InlineData("""["screedType","totalArea","priority","objectType","floors","plannedEnd"]""", "TOO_MANY_KEY_FIELDS")]
+    [InlineData("""["screedType","totalArea","priority","objectType","floors","plannedEnd","plannedStart","insulation","residualSand","strengthClass","heatingType"]""", "TOO_MANY_KEY_FIELDS")]
     [InlineData("""["screedType","totalArea","screedType"]""", "DUPLICATE_KEY_FIELD")]
     [InlineData("""["gibtEsNicht"]""", "UNKNOWN_KEY_FIELD")]
     [InlineData("""["remarks"]""", "UNKNOWN_KEY_FIELD")]

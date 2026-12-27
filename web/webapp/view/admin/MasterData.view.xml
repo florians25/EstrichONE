@@ -147,7 +147,7 @@
 							</Table>
 						</VBox>
 
-						<!-- Wichtigste Angaben: bis zu fünf Felder in fester Reihenfolge. -->
+						<!-- Wichtigste Angaben: bis zu zehn Felder in fester Reihenfolge. -->
 						<VBox id="keyFieldsPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'keyFields' }">
 							<MessageStrip text="{view>/keyFieldsInfo}" type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
 							<Table id="keyFieldTable" items="{path: 'view>/keyFields', templateShareable: false}" noDataText="{view>/keyFieldsEmpty}"

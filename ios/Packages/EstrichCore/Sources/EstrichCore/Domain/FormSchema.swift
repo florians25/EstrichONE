@@ -140,12 +140,13 @@ public struct FormSchema: Equatable, Sendable {
     public let configuredKeyFields: [String]?
 
     /// Höchstzahl der Wichtigsten Angaben.
-    public static let maxKeyFields = 5
+    public static let maxKeyFields = 10
     /// Vorgabe des Servers, wenn er (noch) keine Auswahl liefert.
-    public static let defaultKeyFields = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"]
+    public static let defaultKeyFields = ["projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating",
+                                           "heatingType", "strengthClass", "desiredDate"]
 
     /// Wichtigste Angaben in Anzeigereihenfolge: Auswahl des Büros bzw. Vorgabe, nur vorhandene Felder ohne mehrzeilige
-    /// Texte, höchstens fünf. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
+    /// Texte, höchstens zehn. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
     public var keyFields: [Field] {
         let byKey = Dictionary(fields.filter { $0.type != .textarea }.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<String>()

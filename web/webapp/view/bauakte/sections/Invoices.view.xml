@@ -4,6 +4,10 @@
 			text="Lexware Office ist noch nicht eingerichtet. Der API-Schlüssel wird unter Verwaltung › Integrationen › Lexware Office hinterlegt."/>
 		<MessageStrip id="invoicesSyncError" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" visible="{= !!${inv>/syncError} }"
 			text="{= 'Der Status konnte nicht mit Lexware Office abgeglichen werden. Angezeigt wird der zuletzt gespeicherte Stand. ' + ${inv>/syncError} }"/>
+		<MessageStrip id="voucherSuggestionsHint" type="Information" showIcon="true" class="sapUiSmallMarginBottom" visible="{= ${inv>/suggestions} > 0 }"
+			text="{= ${inv>/suggestions} === 1 ? '1 Beleg dieses Kunden könnte zu dieser Bauakte gehören.' : ${inv>/suggestions} + ' Belege dieses Kunden könnten zu dieser Bauakte gehören.' }">
+			<link><Link text="Vorschläge prüfen" press=".onSuggestions"/></link>
+		</MessageStrip>
 		<!-- Kopf des Reiters: Kontakt des Kunden in Lexware Office, Abgleichstand, Summe der zugeordneten Belege und Links, als ruhige Feldgruppe. -->
 		<VBox id="lexwareContact" renderType="Bare" class="eoLexwareHead sapUiSmallMarginBottom" visible="{= ${inv>/lx/linked} === true }">
 			<OverflowToolbar style="Clear" class="eoLexwareHeadBar">

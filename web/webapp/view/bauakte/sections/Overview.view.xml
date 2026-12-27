@@ -11,7 +11,7 @@
 			<ToolbarSpacer/>
 			<Button text="Kennwerte bearbeiten" icon="sap-icon://edit" type="Transparent" press=".onEditProject"/>
 		</OverflowToolbar>
-		<!-- Wichtigste Angaben (Verwaltung › Stammdaten, bis zu fünf Felder in fester Reihenfolge); der Rest steht unter „Alle Basisdaten“ -->
+		<!-- Wichtigste Angaben (Verwaltung › Stammdaten, bis zu zehn Felder in fester Reihenfolge); der Rest steht unter „Alle Basisdaten“ -->
 		<VBox id="keyFacts" renderType="Bare" class="eoKeyFacts" visible="{= (${akte>/keyFacts} || []).length > 0 }">
 			<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoKeyFactsTitle">
 				<Title text="Wichtigste Angaben" level="H3" titleStyle="H5"/>

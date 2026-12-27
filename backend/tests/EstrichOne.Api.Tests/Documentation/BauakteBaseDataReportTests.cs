@@ -58,7 +58,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         // Reihenfolge wie im Anlageprotokoll: Steckbrief, Kennwerte, direkt darunter Baustellenbedingungen, Flächen, Termine, Baustelle, Kunde und Beteiligte, übrige Angaben, Bemerkungen.
         string[] order =
         [
-            "Steckbrief Wunschtermin", "Kennwerte Estrich Estrichart", "Zusatzangaben", "Baustellenbedingungen", "Flächen nach Geschoss", "Termine und Prüfungen",
+            "Steckbrief Projektart", "Kennwerte Estrich Estrichart", "Zusatzangaben", "Baustellenbedingungen", "Flächen nach Geschoss", "Termine und Prüfungen",
             "Kunde Kundennummer",
             "Beteiligte und Kontakte", "Bemerkungen Hinweise und Zugang", "Lexware Office", "Erfassung Zuletzt geändert", "Dokumentation der Bauakte",
         ];
@@ -79,8 +79,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             $"Erstellt am {day(0)}", "Umfang vollständig",
             $"Bauakte Seite 1 von {document.NumberOfPages} Datum {day(0)} Bauvorhaben {bauakte.Number} MFH Am Sonnenhang Angelegt am {day(0)} von Max Huber {bauakte.Number} Steckbrief",
             // Steckbrief (zweispaltig: Bezeichnung, Wert)
-            // Steckbrief: Organisatorisches, zuerst die Wichtigsten Angaben außer Estrich (Vorgabe: Wunschtermin)
-            $"Steckbrief Wunschtermin nicht erfasst Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7 84036 Kumhausen",
+            // Steckbrief: Organisatorisches, zuerst die Wichtigsten Angaben außer Estrich (Vorgabe: Projektart und Wunschtermin)
+            $"Steckbrief Projektart nicht erfasst Wunschtermin nicht erfasst Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7 84036 Kumhausen",
             "Kunde Bauträger Beispiel GmbH", "Ansprechpartner vor Ort Polier Schmid Tel. 0171 444", "Zuständig",
             $"Ausführung {day(2)} bis {day(9)}", $"Nächster Einsatz", day(3), "07:30 Uhr Estrich einbringen EG Kolonne Süd",
             // Angaben zum Bauvorhaben im Steckbrief (Team ohne die zuständige Person), kein eigener Block
@@ -221,7 +221,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
                      // Bemerkungen stehen immer als eigener Block, auch leer
                      "Bemerkungen Keine Bemerkungen",
                      // Wichtigste Angaben ohne Wert: „nicht erfasst“, die zum Estrich in den Kennwerten
-                     "Steckbrief Wunschtermin nicht erfasst", "Kennwerte Estrich Estrichart nicht erfasst", "Nenndicke nicht erfasst",
+                     "Steckbrief Projektart nicht erfasst Wunschtermin nicht erfasst", "Kennwerte Estrich Estrichart nicht erfasst", "Nenndicke nicht erfasst",
                      "Gesamtfläche nicht erfasst", "Fußbodenheizung nicht erfasst",
                  })
         {
@@ -230,7 +230,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
 
         // Leere Angaben entfallen
         foreach (var absent in new[] { "Koordinaten", "Telefon vor Ort", "Beschreibung", "Hinweise und Zugang", "Beteiligte und Kontakte", "Kolonne",
-                     "Belegreif", "Flächen nach Geschoss", "Festigkeitsklasse", "Objektart", "Lexware Office", "Bauabschnitte" })
+                     "Belegreif", "Flächen nach Geschoss", "Objektart", "Lexware Office", "Bauabschnitte" })
         {
             text.ShouldNotContain(absent, customMessage: $"„{absent}“ sollte bei leerer Bauakte fehlen");
         }

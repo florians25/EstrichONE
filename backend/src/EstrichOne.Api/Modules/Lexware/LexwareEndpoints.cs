@@ -457,6 +457,8 @@ internal static class LexwareEndpoints
             .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequirePermission(Permissions.LexwareContacts);
 
+        LexwareSuggestionEndpoints.Map(api, Tag);
+
         var bauakte = api.MapGroup("/bauakten/{id:guid}/lexware").WithTags(Tag).RequireModule(AppModules.Lexware).AddEndpointFilter(GuardAsync);
         bauakte.MapGet("/", BauakteAsync).WithName("GetBauakteLexware")
             .WithSummary("Rechnungen und Angebote der Bauakte mit Statusabgleich (kurzer Cache; refresh=true gleicht alle sofort ab)")
