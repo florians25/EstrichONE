@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Datumsrechnung der Tests in derselben Zeitzone wie der Browser (timezoneId): Sonst liegen beide kurz nach Mitternacht in
+// verschiedenen Tagen oder Wochen.
+process.env.TZ = 'Europe/Berlin';
+
 /**
  * Ende-zu-Ende-Tests gegen einen echten Server (scripts/e2e.sh startet PostgreSQL, API und Web).
  * Die Dateien laufen nacheinander und bauen aufeinander auf (Einrichtung → Bauakten → Planung …).
