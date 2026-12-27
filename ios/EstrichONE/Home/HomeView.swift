@@ -276,12 +276,11 @@ struct HomeView: View {
             if showsCalendar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { show(.calendar) } label: { Image(systemName: "calendar") }
-                        .modifier(ProminentHeaderButton())
                         .accessibilityLabel("Kalender")
                         .accessibilityIdentifier("homeCalendarButton")
                 }
             }
-            DarkHeaderItem {
+            ToolbarItem(placement: .primaryAction) {
                 NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
             }
         }
