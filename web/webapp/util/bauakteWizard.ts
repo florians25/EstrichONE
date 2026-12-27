@@ -329,6 +329,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 	// Vorschlag „Straße Nr., Ort“ aus der Baustellenadresse, solange noch kein Name eingetragen ist (wie in den Apps).
 	const titleSuggestion = new Link("newTitleSuggestion", { visible: false, wrapping: true, press: () => {
 		title.setValue(suggestedTitle(siteAddress()));
+		updateSuggestion();
 		validate();
 		title.focus();
 	} });
