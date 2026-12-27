@@ -47,6 +47,9 @@ final class ScreenshotDirector {
     /// nebeneinander (`SplitColumns`). Auf dem 11-Zoll-Simulator hochkant (834 pt) passt diese Breite hinein.
     nonisolated static let narrowWidth: CGFloat = 678
 
+    /// iPad 11 Zoll quer. iPadOS 26 dreht die App im Simulator nicht mehr auf Anfrage; dann erscheint sie in dieser Breite verkleinert.
+    nonisolated static let landscapeWidth: CGFloat = 1194
+
     /// Zerlegt den Namen einer Szene: „…-quer“ im Querformat, „…-schmal“ in der Breite eines geteilten Bildschirms.
     nonisolated static func parse(_ scene: String) -> (base: String, landscape: Bool, narrow: Bool) {
         if scene.hasSuffix("-quer") { return (String(scene.dropLast(5)), true, false) }
@@ -111,7 +114,9 @@ final class ScreenshotDirector {
             prepare(base, model: model())
             await applyRole(base, model: model())
             if base == "uebertragung" || base == "sync-warteschlange" { await queueSamples(model: model()) }
-            width = narrow && UIDevice.current.userInterfaceIdiom == .pad ? Self.narrowWidth : nil
+            let pad = UIDevice.current.userInterfaceIdiom == .pad
+            if landscape, pad { try? await Task.sleep(for: .milliseconds(900)) }
+            width = !pad ? nil : narrow ? Self.narrowWidth : landscape && !isLandscape ? Self.landscapeWidth : nil
             current = base
             // iPad: Split-Ansicht lädt Liste und Bauakte nebeneinander, Bereiche und Blätter öffnen sich auf dem
             // CI-Simulator deutlich später (sonst standen noch Platzhalter oder die Übergangsanimation im Bild).
@@ -316,6 +321,10 @@ final class ScreenshotDirector {
         }
     }
 
+    private var isLandscape: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.effectiveGeometry.interfaceOrientation.isLandscape ?? false
+    }
+
     private func writeOrientation() {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         let value = switch scene?.effectiveGeometry.interfaceOrientation {
@@ -341,12 +350,21 @@ final class ScreenshotDirector {
 #endif
 
 /// Screenshot-Modus (nur Debug): App auf die Breite eines geteilten Bildschirms begrenzen, rechts davon eine graue Fläche
-/// wie für die zweite App. Größenklasse und sicherer Bereich bleiben die des iPad.
+/// wie für die zweite App; „…-quer“ ohne Drehung verkleinert in voller Breite. Größenklasse und sicherer Bereich bleiben die des iPad.
 struct ShotWidthFrame: ViewModifier {
     let width: CGFloat?
 
     func body(content: Content) -> some View {
-        if let width {
+        if let width, width > 1000 {
+            // Querformat ohne Drehung: Aufteilung wie auf dem gedrehten iPad (4:3), verkleinert auf die Breite des Bildschirms.
+            GeometryReader { proxy in
+                content
+                    .frame(width: width, height: width * 0.7)
+                    .scaleEffect(proxy.size.width / width, anchor: .topLeading)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            }
+            .background(Color(uiColor: .systemGray3).ignoresSafeArea())
+        } else if let width {
             content
                 .frame(width: width)
                 .frame(maxWidth: .infinity, alignment: .leading)
