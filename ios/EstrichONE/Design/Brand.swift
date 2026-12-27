@@ -83,9 +83,15 @@ private struct DarkNavigationBar: UIViewControllerRepresentable {
             case .tint:
                 let ink = UIColor(red: 0.03, green: 0.09, blue: 0.31, alpha: 1)
                 nav.navigationBar.tintColor = ink
-                for item in nav.viewControllers.flatMap({ ($0.navigationItem.leftBarButtonItems ?? []) + ($0.navigationItem.rightBarButtonItems ?? []) + ($0.navigationItem.trailingItemGroups + $0.navigationItem.leadingItemGroups).flatMap(\.barButtonItems) }) {
-                    item.tintColor = ink
-                    item.style = .done
+                for controller in nav.viewControllers {
+                    let entry: UINavigationItem = controller.navigationItem
+                    var items: [UIBarButtonItem] = entry.leftBarButtonItems ?? []
+                    items += entry.rightBarButtonItems ?? []
+                    for group in entry.trailingItemGroups + entry.leadingItemGroups { items += group.barButtonItems }
+                    for item in items {
+                        item.tintColor = ink
+                        item.style = UIBarButtonItem.Style.done
+                    }
                 }
             case .walk: walk(nav.view, 0) { view, _ in if String(describing: type(of: view)).contains("Glass") || view is UIVisualEffectView { view.overrideUserInterfaceStyle = .dark } }
             case .inspect:
@@ -342,6 +348,31 @@ struct ProminentHeaderButton: ViewModifier {
         }
         #else
         content
+        #endif
+    }
+}
+
+/// Eigener dunkelblauer Knopf der Kopfzeile ohne den gemeinsamen Glashintergrund des Systems.
+struct DarkHeaderItem<Label: View>: ToolbarContent {
+    var placement: ToolbarItemPlacement = .primaryAction
+    @ViewBuilder let label: () -> Label
+
+    var body: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: placement) {
+                label()
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .glassEffect(.regular.tint(Color(hex: 0x07174F)).interactive(), in: .capsule)
+                    .environment(\.colorScheme, .dark)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { label() }
+        }
+        #else
+        ToolbarItem(placement: placement) { label() }
         #endif
     }
 }

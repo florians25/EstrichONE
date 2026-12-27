@@ -281,7 +281,7 @@ struct HomeView: View {
                         .accessibilityIdentifier("homeCalendarButton")
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
+            DarkHeaderItem {
                 NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
             }
         }

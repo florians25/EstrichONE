@@ -77,7 +77,7 @@ struct MainTabView: View {
         .modifier(TabBarOnly())
         }
         // Hinter der Statusleiste bleibt es dunkelblau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
-        .background(alignment: .top) { Theme.header(colorScheme).top.frame(height: 1).ignoresSafeArea(edges: .top) }
+        .background(alignment: .top) { Theme.header(colorScheme).top.ignoresSafeArea(edges: .top).frame(height: 1) }
         .modifier(ServerOutageSheet(sync: model.active?.sync, isPresented: $showsOutage))
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)
         .onChange(of: showsChat) { _, visible in
