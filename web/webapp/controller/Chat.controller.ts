@@ -45,6 +45,7 @@ import { FILES_VIA_TEAMS_TEXT, chatTeamsUrl, filesViaTeams, teamsHome } from "..
 import { pickTeamsChat } from "../util/teamsChat";
 import { bauakteInput } from "../util/forms";
 import {
+	mergeLoaded,
 	accentOf, attachmentUrl, blockUser, chatStatus, checkFile, clock, connectEvents, contacts, conversation, conversations, createGroup, crews, dayKey,
 	dayLabel, deleteConversation, deleteMessage, editMessage, editMinutesLeft, formatBytes, forward, groupImageUrl, initialsOf, leaveGroup, listTime,
 	mapUrl, markRead, media, mentionIdsIn, mentionQuery, message, messages, mute, MUTE_OPTIONS, mySettings, pin, previewText, QUICK_REACTIONS, react,
@@ -567,18 +568,16 @@ export default class Chat extends BaseController {
 		if (!id || this.loadingActive) return;
 		this.loadingActive = true;
 		try {
-			const server = this.items.filter((x) => !x.pending && !x.failed);
-			const last = server[server.length - 1];
+			const before = [...this.items];
+			const last = before.filter((x) => !x.pending && !x.failed).pop();
 			const page = initial || !last ? await messages(id, { limit: 60 }) : await messages(id, { after: last.createdAt, limit: 200 });
 			if (id !== this.model().getProperty("/activeId")) return;
 			this.members = page.members;
 			if (initial || !last) {
 				this.hasMore = page.hasMore;
-				this.items = [...page.items, ...this.items.filter((x) => x.pending || x.failed)];
+				this.items = mergeLoaded(before, this.items, page.items, true);
 			} else {
-				const known = new Set(this.items.map((x) => x.id));
-				const fresh = page.items.filter((x) => !known.has(x.id) && !this.items.some((p) => p.pending && p.clientMessageId && p.clientMessageId === x.clientMessageId));
-				this.items = [...server, ...fresh, ...this.items.filter((x) => x.pending || x.failed)];
+				this.items = mergeLoaded(before, this.items, page.items, false);
 				this.restatus();
 			}
 			this.renderLog(initial);

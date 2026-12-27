@@ -354,3 +354,26 @@ export function connectEvents(onEvent: (event: ChatEvent) => void, onState: (liv
 		source?.close();
 	};
 }
+
+interface LogEntry {
+	id: string;
+	createdAt: string;
+	clientMessageId?: string | null;
+	pending?: boolean;
+	failed?: boolean;
+}
+
+/**
+ * Geladene Nachrichten in den Verlauf übernehmen. Was während des Ladens gesendet wurde, fehlt in der Antwort des Servers
+ * und bleibt deshalb stehen. `whole`: die Antwort ersetzt den bisherigen Verlauf, sonst ergänzt sie ihn.
+ */
+export function mergeLoaded<T extends LogEntry>(before: T[], now: T[], loaded: T[], whole: boolean): T[] {
+	const open = (x: T): boolean => !!x.pending || !!x.failed;
+	const known = new Set(before);
+	const loadedIds = new Set(loaded.map((x) => x.id));
+	if (whole) return [...loaded, ...now.filter((x) => open(x) || (!known.has(x) && !loadedIds.has(x.id)))];
+	const ids = new Set(now.map((x) => x.id));
+	const fresh = loaded.filter((x) => !ids.has(x.id) && !now.some((p) => p.pending && p.clientMessageId && p.clientMessageId === x.clientMessageId));
+	const settled = [...now.filter((x) => !open(x)), ...fresh].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+	return [...settled, ...now.filter(open)];
+}

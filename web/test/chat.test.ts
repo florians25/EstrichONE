@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, initialsOf, listTime, previewText, startsRun, type ChatConversation, type ChatMessage } from "../webapp/util/chat";
+import { dayLabel, initialsOf, listTime, mergeLoaded, previewText, startsRun, type ChatConversation, type ChatMessage } from "../webapp/util/chat";
 import { healthStrips, healthTexts } from "../webapp/util/health";
 
 const msg = (over: Partial<ChatMessage>): ChatMessage => ({
@@ -8,6 +8,19 @@ const msg = (over: Partial<ChatMessage>): ChatMessage => ({
 });
 
 describe("Chat", () => {
+	it("behält Nachrichten, die während des Ladens gesendet wurden", () => {
+		const old = msg({ id: "1" });
+		const sent = msg({ id: "2", createdAt: "2026-10-28T08:01:00Z", clientMessageId: "k2", mine: true });
+		const other = msg({ id: "3", createdAt: "2026-10-28T08:00:30Z" });
+		const waiting = { ...msg({ id: "local-k4", createdAt: "2026-10-28T08:02:00Z", clientMessageId: "k4" }), pending: true };
+		const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
+		expect(ids(mergeLoaded([], [sent], [], true))).toEqual(["2"]);
+		expect(ids(mergeLoaded([], [sent, waiting], [old, sent], true))).toEqual(["1", "2", "local-k4"]);
+		expect(ids(mergeLoaded([old], [old], [sent], true))).toEqual(["2"]);
+		expect(ids(mergeLoaded([old], [old, sent, waiting], [other], false))).toEqual(["1", "3", "2", "local-k4"]);
+		expect(ids(mergeLoaded([old], [old, waiting], [msg({ id: "4", clientMessageId: "k4" })], false))).toEqual(["1", "local-k4"]);
+	});
+
 	it("zeigt Zeiten wie ein Messenger", () => {
 		const now = new Date(2026, 9, 28, 15, 0);
 		expect(listTime(new Date(2026, 9, 28, 9, 5).toISOString(), now)).toBe("09:05");
