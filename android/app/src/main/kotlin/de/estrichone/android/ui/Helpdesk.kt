@@ -45,15 +45,12 @@ import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -147,7 +144,7 @@ fun HelpdeskScreen() {
     val tickets by ticketsState
     val pending by session.local { HelpdeskReporter(session.store, session.service).pending() }
     ScreenScaffold(if (agent) "Helpdesk" else "Meine Meldungen", floating = {
-        androidx.compose.material3.ExtendedFloatingActionButton(onClick = { nav.push(Route.ReportProblem) }, icon = { Icon(Icons.Outlined.ReportProblem, null) },
+        ExtendedFloatingActionButton(onClick = { nav.push(Route.ReportProblem) }, icon = { Icon(Icons.Outlined.ReportProblem, null) },
             text = { Text("Problem melden") })
     }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

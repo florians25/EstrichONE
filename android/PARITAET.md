@@ -177,7 +177,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 
 | Thema | Android |
 |---|---|
-| Navigation | NavigationSuiteScaffold mit Heute, Baustellen, Chat, Kunden, Mehr: Leiste auf Telefonen, Rail auf Tablets; Liste + Detail nebeneinander ab 840 dp |
+| Navigation | Eigene Leiste mit Heute, Baustellen, Chat, Kunden, Mehr (gewählter Reiter mit gelbem Strich): unten auf Telefonen, seitlich auf Tablets; Liste + Detail nebeneinander ab 840 dp |
 | Hell/dunkel | beide, wählbar (System/Hell/Dunkel); optional Systemfarben (Material You) nur für Flächen |
 | Große Schrift | folgt der Systemschriftgröße |
 | Schaltflächen | Material-3-Standard: Button und OutlinedButton 40 dp hoch mit Tippfläche 48 dp, Beschriftung in Standardschrift (wie iOS: 40 bzw. 34 pt sichtbar, Tippfläche 44 pt); Schnellaktionen 56 dp; „Erfassen“ als Liste statt Kacheln |

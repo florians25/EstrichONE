@@ -60,7 +60,6 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -694,8 +693,8 @@ private fun AttachmentView(a: ChatAttachment, session: Session, inset: Color) {
 
 @Composable
 private fun nameColor(name: String?): Color {
-    val palette = listOf(Color(0xFF0062CC), Color(0xFF1C7A45), Color(0xFFB4530A), Color(0xFF7B4FD0), Color(0xFFC0262D), Color(0xFF00838F))
-    val dark = listOf(Color(0xFF4DA3FF), Color(0xFF5FCF8C), Color(0xFFF3B54A), Color(0xFFB79BFF), Color(0xFFFF7B7B), Color(0xFF4DD0E1))
+    val palette = listOf(Color(0xFF0B2A8F), Color(0xFF1C7A45), Color(0xFFB4530A), Color(0xFF7B4FD0), Color(0xFFC0262D), Color(0xFF00838F))
+    val dark = listOf(Color(0xFF9DB8FF), Color(0xFF5FCF8C), Color(0xFFF3B54A), Color(0xFFB79BFF), Color(0xFFFF7B7B), Color(0xFF4DD0E1))
     val index = ChatPresentation.colorIndex(name, palette.size)
     return if (tones.dark) dark[index] else palette[index]
 }

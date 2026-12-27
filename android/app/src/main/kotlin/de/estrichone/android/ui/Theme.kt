@@ -23,11 +23,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Farben aus den Gestaltungsgrundlagen (ios/EstrichONE/Design/Theme.swift, docs/reengineering/05): Marke Navy, Akzent Blau,
-// Statusfarben mit hellen Flächen. Dynamische Farben (Material You) nur auf Wunsch – Status- und Markenfarben bleiben.
+// Farben wie auf iOS (ios/EstrichONE/Design/Theme.swift): blaue Kopfzeile mit Verlauf, hellblauer Grund, weiße Karten, Hauptknöpfe
+// in Gelb, Anrufen in Grün. Statusfarben mit hellen Flächen. Dynamische Farben (Material You) nur auf Wunsch und nur für den Grund.
 
-val Navy = Color(0xFF061536)
-val NavyLight = Color(0xFF0B2E66)
+val Navy = Color(0xFF07174F)
+val NavyLight = Color(0xFF0B2A9C)
 val Ice = Color(0xFFCFE5FF)
 
 /** Statusfarben, die Material 3 nicht mitbringt. */
@@ -40,50 +40,61 @@ data class Tones(
     val badge: Color,
     val canvas: Color, val card: Color, val fill: Color, val fillStrong: Color, val separator: Color,
     val textSecondary: Color, val textTertiary: Color,
+    /** Verlauf der Kopfzeile, links oben nach rechts unten; Schrift darauf immer weiß. */
+    val headerStart: Color, val headerEnd: Color,
+    /** Grün für Anrufen, Symbol darauf weiß. */
+    val phone: Color,
     val dark: Boolean,
-)
+) {
+    /** Gelb der Hauptknöpfe (hell und dunkel gleich), gedrückt und Schrift darauf. */
+    val yellow: Color get() = Color(0xFFF5C800)
+    val yellowPressed: Color get() = Color(0xFFDDB400)
+    val onYellow: Color get() = Color(0xFF0B1645)
+}
 
 private val LightTones = Tones(
     success = Color(0xFF1C7A45), successSoft = Color(0xFFE5F4EB),
     warning = Color(0xFF9A5800), warningSoft = Color(0xFFFFF3DD),
     danger = Color(0xFFC0262D), dangerSoft = Color(0xFFFDECEC),
-    info = Color(0xFF0062CC), infoSoft = Color(0xFFE7F0FC),
+    info = Color(0xFF0B2A8F), infoSoft = Color(0xFFE6EDFC),
     badge = Color(0xFFD70015),
-    canvas = Color(0xFFF2F3F7), card = Color(0xFFFFFFFF), fill = Color(0xFFF0F2F6), fillStrong = Color(0xFFE2E6EC), separator = Color(0xFFE0E3E9),
-    textSecondary = Color(0xFF4A5361), textTertiary = Color(0xFF667080), dark = false,
+    canvas = Color(0xFFE9F0FB), card = Color(0xFFFFFFFF), fill = Color(0xFFEEF3FC), fillStrong = Color(0xFFDDE6F7), separator = Color(0xFFD9E1EF),
+    textSecondary = Color(0xFF4B5678), textTertiary = Color(0xFF5D688A),
+    headerStart = Color(0xFF0B2A9C), headerEnd = Color(0xFF07174F), phone = Color(0xFF1F7A4D), dark = false,
 )
 
 private val DarkTones = Tones(
     success = Color(0xFF5FCF8C), successSoft = Color(0xFF13291C),
     warning = Color(0xFFF3B54A), warningSoft = Color(0xFF2E2410),
     danger = Color(0xFFFF7B7B), dangerSoft = Color(0xFF351617),
-    info = Color(0xFF4DA3FF), infoSoft = Color(0xFF18283C),
+    info = Color(0xFF9DB8FF), infoSoft = Color(0xFF1C2A52),
     badge = Color(0xFFE0353F),
-    canvas = Color(0xFF0E0F12), card = Color(0xFF1C1D21), fill = Color(0xFF2A2B30), fillStrong = Color(0xFF3A3B41), separator = Color(0xFF34353B),
-    textSecondary = Color(0xFFAEB5C0), textTertiary = Color(0xFF8C939E), dark = true,
+    canvas = Color(0xFF090F20), card = Color(0xFF141C33), fill = Color(0xFF1E2844), fillStrong = Color(0xFF2A3657), separator = Color(0xFF2A3556),
+    textSecondary = Color(0xFFAFBAD6), textTertiary = Color(0xFF8E9ABA),
+    headerStart = Color(0xFF0B1F6B), headerEnd = Color(0xFF050D2E), phone = Color(0xFF2A8F5C), dark = true,
 )
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF0062CC), onPrimary = Color.White, primaryContainer = Color(0xFFE7F0FC), onPrimaryContainer = Color(0xFF00408A),
-    secondary = NavyLight, onSecondary = Color.White, secondaryContainer = Color(0xFFDDE7F7), onSecondaryContainer = Navy,
+    primary = LightTones.info, onPrimary = Color.White, primaryContainer = LightTones.infoSoft, onPrimaryContainer = LightTones.info,
+    secondary = LightTones.info, onSecondary = Color.White, secondaryContainer = LightTones.fillStrong, onSecondaryContainer = LightTones.info,
     tertiary = Color(0xFF1C7A45), tertiaryContainer = Color(0xFFE5F4EB), onTertiaryContainer = Color(0xFF0E4A28),
-    background = LightTones.canvas, onBackground = Color(0xFF14171C), surface = LightTones.canvas, onSurface = Color(0xFF14171C),
+    background = LightTones.canvas, onBackground = Color(0xFF0E1A45), surface = LightTones.canvas, onSurface = Color(0xFF0E1A45),
     surfaceVariant = LightTones.fill, onSurfaceVariant = LightTones.textSecondary,
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFF7F8FB),
-    surfaceContainerHigh = Color(0xFFEFF1F5), surfaceContainerHighest = Color(0xFFE6E9EF),
-    outline = Color(0xFF8A93A1), outlineVariant = LightTones.separator,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFF7F9FE),
+    surfaceContainerHigh = Color(0xFFF1F5FD), surfaceContainerHighest = LightTones.fillStrong,
+    outline = Color(0xFF7C88A8), outlineVariant = LightTones.separator,
     error = LightTones.danger, onError = Color.White, errorContainer = LightTones.dangerSoft, onErrorContainer = Color(0xFF7A1015),
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF4DA3FF), onPrimary = Color(0xFF002A57), primaryContainer = Color(0xFF18283C), onPrimaryContainer = Color(0xFFCFE5FF),
-    secondary = Color(0xFF9CC3FF), onSecondary = Color(0xFF00213F), secondaryContainer = Color(0xFF233247), onSecondaryContainer = Ice,
+    primary = DarkTones.info, onPrimary = Color(0xFF0B1645), primaryContainer = DarkTones.infoSoft, onPrimaryContainer = DarkTones.info,
+    secondary = DarkTones.info, onSecondary = Color(0xFF0B1645), secondaryContainer = DarkTones.fillStrong, onSecondaryContainer = Color(0xFFC9D7FF),
     tertiary = Color(0xFF5FCF8C), tertiaryContainer = Color(0xFF13291C), onTertiaryContainer = Color(0xFFBFF0D2),
-    background = DarkTones.canvas, onBackground = Color(0xFFE9EBEF), surface = DarkTones.canvas, onSurface = Color(0xFFE9EBEF),
+    background = DarkTones.canvas, onBackground = Color(0xFFE8EDFA), surface = DarkTones.canvas, onSurface = Color(0xFFE8EDFA),
     surfaceVariant = DarkTones.fill, onSurfaceVariant = DarkTones.textSecondary,
-    surfaceContainerLowest = Color(0xFF0A0B0D), surfaceContainerLow = DarkTones.card, surfaceContainer = Color(0xFF202126),
-    surfaceContainerHigh = Color(0xFF26272C), surfaceContainerHighest = Color(0xFF303137),
-    outline = Color(0xFF7A818C), outlineVariant = DarkTones.separator,
+    surfaceContainerLowest = Color(0xFF070C1A), surfaceContainerLow = DarkTones.card, surfaceContainer = Color(0xFF18213B),
+    surfaceContainerHigh = DarkTones.fill, surfaceContainerHighest = DarkTones.fillStrong,
+    outline = Color(0xFF7A86A8), outlineVariant = DarkTones.separator,
     error = DarkTones.danger, onError = Color(0xFF4A0003), errorContainer = DarkTones.dangerSoft, onErrorContainer = Color(0xFFFFD9D8),
 )
 
@@ -113,13 +124,13 @@ fun EstrichTheme(appearance: Appearance = Appearance.System, dynamicColor: Boole
         (if (dark) DarkScheme else LightScheme).copy(
             background = dynamic.surface, surface = dynamic.surface, surfaceContainer = dynamic.surfaceContainer,
             surfaceContainerHigh = dynamic.surfaceContainerHigh, surfaceContainerHighest = dynamic.surfaceContainerHighest,
-            secondaryContainer = dynamic.secondaryContainer, onSecondaryContainer = dynamic.onSecondaryContainer,
         )
     } else if (dark) {
         DarkScheme
     } else {
         LightScheme
     }
+    StatusBarStyle(dark)
     CompositionLocalProvider(LocalTones provides tones.copy(canvas = scheme.background)) {
         MaterialTheme(colorScheme = scheme, typography = Type, shapes = AppShapes) {
             // Text außerhalb von Flächen (Einrichtung, Blätter) in der Schriftfarbe des Hintergrunds, auch dunkel.

@@ -494,7 +494,7 @@ private fun Modifier.dropTarget(drag: StaffingDragState, enabled: Boolean, id: S
     DisposableEffect(id) { onDispose { drag.targets.remove(id) } }
     val active = drag.hovered == id
     return this.onGloballyPositioned { drag.targets[id] = it.boundsInRoot() }
-        .then(if (active) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier)
+        .then(if (active) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(CardRadius)) else Modifier)
 }
 
 /** Tag mit Vortag und Folgetag; Tippen auf das Datum öffnet den Kalender. */

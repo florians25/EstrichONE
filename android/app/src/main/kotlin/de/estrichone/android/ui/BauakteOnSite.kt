@@ -47,8 +47,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -255,17 +253,16 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
 @Composable
 private fun OnSiteHeader(b: Bauakte, session: Session, canChangeStatus: Boolean, onAllDetails: () -> Unit) {
     var statusMenu by remember { mutableStateOf(false) }
-    // Links Nummer und Bauvorhaben, oben rechts der Status vor „Alle Details“.
+    // Links das Bauvorhaben (die Nummer steht in der Kopfzeile), oben rechts der Status vor „Alle Details“.
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text(b.numberText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-            Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Text(b.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         }
         Spacer(Modifier.width(Space.m))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             // Status als farbiges Kennzeichen; Antippen öffnet den Statuswechsel (nur mit Berechtigung).
             Box {
-                PhaseChip(b.phase, Modifier.clip(RoundedCornerShape(8.dp))
+                PhaseChip(b.phase, Modifier.clip(CircleShape)
                     .clickable(enabled = canChangeStatus, onClickLabel = "Status ändern") { statusMenu = true }
                     .heightIn(min = 48.dp)
                     .testTag("onSiteStatusBadge"),
@@ -297,9 +294,15 @@ private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, stacked: Boolean, onStep:
                             .testTag("onSiteStep-${step.kind.name}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(64.dp).background(if (done) tones.success else MaterialTheme.colorScheme.primary, CircleShape),
-                            contentAlignment = Alignment.Center) {
-                            Icon(if (done) Icons.Filled.Check else stepIcon(step.kind), null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        // Farben wie die runden Schnellknöpfe: Anrufen grün, Route gelb, Tagesbericht Akzentfläche.
+                        val (circle, tint) = when {
+                            done -> tones.success to tones.card
+                            step.kind == OnSiteBoard.StepKind.Call -> tones.phone to Color.White
+                            step.kind == OnSiteBoard.StepKind.Route -> tones.yellow to tones.onYellow
+                            else -> tones.infoSoft to MaterialTheme.colorScheme.primary
+                        }
+                        Box(Modifier.size(64.dp).background(circle, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(if (done) Icons.Filled.Check else stepIcon(step.kind), null, tint = tint, modifier = Modifier.size(30.dp))
                         }
                         Spacer(Modifier.width(Space.m))
                         Column {
@@ -470,10 +473,7 @@ private fun ContactLine(name: String, role: String, phone: String?) {
             Text(role, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
         }
         if (!phone.isNullOrBlank()) {
-            Surface(onClick = { Links.call(context, phone) }, shape = CircleShape, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp).semantics { contentDescription = "$name anrufen" }) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Phone, null, tint = MaterialTheme.colorScheme.onPrimary) }
-            }
+            RoundAction(Icons.Filled.Phone, "$name anrufen", RoundKind.Phone, size = 56.dp) { Links.call(context, phone) }
         }
     }
 }

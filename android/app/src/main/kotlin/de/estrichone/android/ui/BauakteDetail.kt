@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material3.ExtendedFloatingActionButton
 import de.estrichone.core.SiteList
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.SiteAppointment
@@ -24,7 +23,6 @@ import de.estrichone.core.chatBauakteGroup
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 
@@ -52,6 +50,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
@@ -257,8 +257,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     // Titel oben erst nach dem Kopf; „Erfassen“ klappt beim Scrollen nach unten auf das Symbol ein.
     val scrolled by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    // Titelleiste nie leer: oben „Bauakte“ (die Nummer steht im Kopf), nach dem Scrollen das Bauvorhaben mit der Nummer darunter.
-    ScreenScaffold(if (scrolled) b.title else "Bauakte", showBack = showBack, subtitle = if (scrolled) b.numberText else null, floating = {
+    // Titelleiste: oben die Nummer mit „Bauakte“ darunter, nach dem Scrollen das Bauvorhaben mit der Nummer darunter.
+    ScreenScaffold(if (scrolled) b.title else b.number ?: "Neu, noch ohne Nummer", showBack = showBack, subtitle = if (scrolled) b.numberText else "Bauakte", floating = {
         // Auch in der Ansicht „Vor Ort“: Erfassen über denselben Knopf (die Schnellaktionen oben sind Route, Anrufen, Tagesbericht).
         if (!viewOnly) {
             ExtendedFloatingActionButton(onClick = { nav.captureOpenFor = id }, expanded = fabExpanded,
@@ -268,9 +268,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         // Offline: Die Bauakte liegt auf dem Gerät; das Symbol zeigt den Stand der Dokumente, Antippen die Einzelheiten.
         // Vollständige Bauakte auf dem Tablet: zurück zur Ansicht „Vor Ort“ („Alle Details“ steht in der Ansicht selbst).
         if (tablet && !onSite) {
-            TextButton(onClick = { setOnSite(true) }, modifier = Modifier.heightIn(min = 48.dp).testTag("bauakteOnSiteToggle")) {
-                Text("Vor Ort")
-            }
+            HeaderTextButton("Vor Ort", Modifier.heightIn(min = 48.dp).testTag("bauakteOnSiteToggle")) { setOnSite(true) }
         }
         if (!viewOnly) OfflineAvailability(b.id)
         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Weitere Aktionen") }
@@ -351,12 +349,20 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                         Modifier.padding(bottom = Space.s), action = BauakteNotAssignedException.JOIN, onAction = join)
                 }
             }
-            // 1. Kopf und Aktionsleiste
+            // 1. Kopf mit den beiden Hauptknöpfen, Aktionsleiste, Kunde und Einsatzort
             item(key = "head") {
-                Header(b, session, masterLocked, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
+                Header(b, session, masterLocked)
+                MainActions(onPhoto = if (viewOnly) null else ({ nav.push(Route.Camera(id)) }), onEdit = if (masterLocked) null else ({ nav.push(Route.Basics(id)) }))
                 ActionBar(b, session, teamsLink, onPlan = if (planner) plan else null)
+                SiteCard(b, session, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
             }
-            // 2. Direkt unter dem Kopf die Kennwerte: Wichtigste Angaben kompakt (Bezeichnung links, Wert rechts), „Alle Basisdaten“
+            // Heute bzw. nächster Termin
+            if (modules.isOn(AppModules.PLANNING)) {
+                item(key = "next") {
+                    NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onStaff = { staffingQuick = true }, onMove = move)
+                }
+            }
+            // 2. Die Kennwerte: Wichtigste Angaben kompakt (Bezeichnung links, Wert rechts), „Alle Basisdaten“
             item(key = "keyData") { KeyData(session, b) }
             // Danach vor Ort: Standort, was auf der Baustelle gilt, Bemerkungen, Bilder.
             // 3. Standort: Karte und Herkunft des Standorts
@@ -374,12 +380,6 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "openTasks") { OpenTasksFromDiary(session, b) }
             // 9. Kontakte mit Anrufen
             item(key = "contacts") { ContactSection(b, session) }
-            // 10. Heute bzw. nächster Termin
-            if (modules.isOn(AppModules.PLANNING)) {
-                item(key = "next") {
-                    NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onStaff = { staffingQuick = true }, onMove = move)
-                }
-            }
             // 11. Offene Aufgaben und Mängel
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
             // 12. Dokumente und weitere Bereiche (Bautagebuch, Notizen, Protokolle, Erstbegehung, Räume)
@@ -433,37 +433,22 @@ internal fun PhaseMenu(expanded: Boolean, onDismiss: () -> Unit, b: Bauakte, ses
     }
 }
 
-/** Kopf: Nummer links und Status rechtsbündig in derselben Zeile (antippen ändert ihn), darunter Bauvorhaben und Adresse. */
+/** Kopf als Karte: Bauvorhaben groß, darunter der Status als Pille (antippen ändert ihn); die Nummer steht in der Kopfzeile. */
 @Composable
-private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEditAddress: (() -> Unit)? = null) {
+private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
     var statusMenu by remember { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(b.number ?: "Neu, noch ohne Nummer", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
-                modifier = Modifier.weight(1f).testTag("bauakteNumber"))
-            SyncMark(b.syncState)
-            Spacer(Modifier.width(8.dp))
+    SectionCard(padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        Text(b.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("bauakteTitle"))
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                PhaseChip(b.phase, modifier = Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp))
+                PhaseChip(b.phase, modifier = Modifier.heightIn(min = 32.dp).clip(CircleShape)
                     .clickable(enabled = !viewOnly, onClickLabel = "Status ändern") { statusMenu = true }
                     .testTag("phaseChip"),
                     dropDown = !viewOnly)
                 PhaseMenu(statusMenu, { statusMenu = false }, b, session)
             }
-        }
-        Text(b.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-        if (onEditAddress == null) {
-            b.addressLine?.let { Secondary(it, Modifier.padding(top = 4.dp)) }
-        } else {
-            // Adresse mit Stift: öffnet das Blatt „Baustellenadresse“ (ohne Adresse: „Adresse fehlt“ in Warnfarbe).
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.bodyMedium,
-                    color = if (b.addressLine == null) tones.warning else tones.textSecondary, modifier = Modifier.weight(1f).testTag("bauakteAddress"))
-                IconButton(onClick = onEditAddress, modifier = Modifier.testTag("editSiteAddress")) {
-                    Icon(Icons.Filled.Edit, if (b.addressLine == null) "Baustellenadresse ergänzen" else "Baustellenadresse bearbeiten",
-                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                }
-            }
+            Spacer(Modifier.width(8.dp))
+            SyncMark(b.syncState)
         }
         // Wunsch des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
         // Steht der Wunschtermin schon bei den Wichtigsten Angaben, nicht noch einmal im Kopf.
@@ -477,6 +462,105 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEd
         }
     }
     TransferLine(b.id, Modifier.padding(top = Space.m))
+}
+
+/** Die beiden Hauptknöpfe unter dem Kopf: „Foto aufnehmen“ und, mit Recht, „Bearbeiten“; bei großer Schrift untereinander. */
+@Composable
+private fun MainActions(onPhoto: (() -> Unit)?, onEdit: (() -> Unit)?) {
+    if (onPhoto == null && onEdit == null) return
+    val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+    val photo: @Composable (Modifier) -> Unit = { modifier ->
+        if (onPhoto != null) Button(onClick = onPhoto, modifier = modifier.heightIn(min = 56.dp).testTag("bauaktePhoto"), contentPadding = padding) {
+            Icon(Icons.Filled.PhotoCamera, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Foto aufnehmen", maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+    val edit: @Composable (Modifier) -> Unit = { modifier ->
+        if (onEdit != null) OutlinedButton(onClick = onEdit, modifier = modifier.heightIn(min = 56.dp).testTag("bauakteEdit"), contentPadding = padding) {
+            Icon(Icons.Filled.Edit, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Bearbeiten", maxLines = 1)
+        }
+    }
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+    if (stacked) {
+        Column(Modifier.fillMaxWidth().padding(top = Space.m), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            photo(Modifier.fillMaxWidth())
+            edit(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            photo(Modifier.weight(1f))
+            edit(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Kunde, Ansprechpartner vor Ort und Einsatzort mit runden Knöpfen: E-Mail, Anrufen (grün), Standort (gelb); nur, was hinterlegt ist. */
+@Composable
+private fun SiteCard(b: Bauakte, session: Session, onEditAddress: (() -> Unit)?) {
+    val context = LocalContext.current
+    val nav = LocalNav.current
+    val customer by session.local(b.id, b.customerId) { session.service.contact(b.customerId) }
+    val rows = mutableListOf<@Composable () -> Unit>()
+    customer?.let { c ->
+        rows += {
+            PersonRow("Kunde", c.name, onClick = { nav.push(Route.Customer(c.id)) }) {
+                c.email?.takeIf { it.isNotBlank() }?.let { mail -> RoundAction(Icons.Outlined.Email, "E-Mail an ${c.name}", RoundKind.Soft) { Links.mail(context, mail) } }
+                c.phone?.takeIf { it.isNotBlank() }?.let { phone -> RoundAction(Icons.Filled.Phone, "${c.name} anrufen", RoundKind.Phone) { Links.call(context, phone) } }
+            }
+        }
+    }
+    val sitePhone = b.siteContactPhone?.takeIf { it.isNotBlank() }
+    (b.siteContactName?.takeIf { it.isNotBlank() } ?: sitePhone)?.let { name ->
+        rows += {
+            PersonRow("Ansprechpartner vor Ort", name, onClick = null) {
+                sitePhone?.let { phone -> RoundAction(Icons.Filled.Phone, "$name anrufen", RoundKind.Phone) { Links.call(context, phone) } }
+            }
+        }
+    }
+    val hasPlace = b.addressLine != null || b.hasLocation
+    if (hasPlace || onEditAddress != null) rows += {
+        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Einsatzort", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
+                // Ohne Adresse: „Adresse fehlt“ in Warnfarbe.
+                Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    color = if (b.addressLine == null) tones.warning else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("bauakteAddress"))
+            }
+            // Stift: öffnet das Blatt „Baustellenadresse“.
+            if (onEditAddress != null) IconButton(onClick = onEditAddress, modifier = Modifier.testTag("editSiteAddress")) {
+                Icon(Icons.Filled.Edit, if (b.addressLine == null) "Baustellenadresse ergänzen" else "Baustellenadresse bearbeiten",
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            }
+            if (hasPlace) RoundAction(Icons.Outlined.Place, "Einsatzort auf der Karte zeigen", RoundKind.Place) {
+                val lat = b.latitude
+                val lon = b.longitude
+                if (lat != null && lon != null) Links.showOnMap(context, lat, lon, b.title) else Links.route(context, b.addressLine)
+            }
+        }
+    }
+    if (rows.isEmpty()) return
+    SectionCard(Modifier.padding(top = Space.m).testTag("siteCard")) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) RowDivider(16.dp)
+            row()
+        }
+    }
+}
+
+@Composable
+private fun PersonRow(label: String, name: String, onClick: (() -> Unit)?, actions: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClickLabel = "$name öffnen", onClick = onClick) else Modifier)
+        .heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
+            Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+        actions()
+    }
 }
 
 /** Ein Kontakt der Bauakte mit Rolle und Telefonnummer (für „Anrufen“ und den Abschnitt Kontakte). */
@@ -640,20 +724,21 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
             }
             val resources = if (stop != null) stop.resources.joinToString(", ") { it.name } else job?.resources?.joinToString(", ") { it.name }.orEmpty()
             val notes = if (stop != null) stop.notes else job?.notes
-            Row(Modifier.fillMaxWidth().padding(16.dp).testTag("nextAppointment"), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Filled.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            // Dunkelblaue Fläche wie die Kopfzeile, Schrift weiß.
+            Row(Modifier.fillMaxWidth().background(headerBrush()).padding(16.dp).testTag("nextAppointment"), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.CalendarMonth, null, tint = Color.White, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(whenText, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Text(activity, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    if (crew.isNotEmpty()) Secondary(crew)
-                    if (resources.isNotEmpty()) Secondary(resources)
-                    if (!notes.isNullOrBlank()) Secondary(notes)
+                    Text(whenText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(activity, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    listOf(crew, resources, notes.orEmpty()).filter { it.isNotBlank() }.forEach {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+                    }
                 }
             }
         }
         if (onPlan != null) {
-            RowDivider(16.dp)
+            if (fromPlan == null && job == null) RowDivider(16.dp)
             // Gleich breite Aktionen mit Symbol über einzeiliger Beschriftung (ActionButtonRow, wie die Schnellaktionen im Kopf).
             ActionButtonRow(
                 listOfNotNull(
@@ -721,7 +806,7 @@ private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean)
                 }))
             }
             pinned.forEach { note ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tones.infoSoft).clickable { nav.push(Route.Area(b.id, AreaKind.Notes)) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius)).background(tones.infoSoft).clickable { nav.push(Route.Area(b.id, AreaKind.Notes)) }
                     .padding(16.dp)) {
                     Icon(Icons.Filled.PushPin, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(16.dp))

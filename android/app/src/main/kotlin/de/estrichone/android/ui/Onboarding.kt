@@ -41,13 +41,10 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -125,7 +122,7 @@ private fun Stages(model: AppModel, unlock: () -> Unit) {
 @Composable
 fun BrandMark(size: androidx.compose.ui.unit.Dp = 88.dp, onDark: Boolean = false) {
     val shape = RoundedCornerShape(size * 0.24f)
-    Box(Modifier.size(size).clip(shape).background(Brush.linearGradient(if (onDark) listOf(Color(0xFF1A4C8F), NavyLight) else listOf(NavyLight, Navy)))
+    Box(Modifier.size(size).clip(shape).background(Brush.linearGradient(if (onDark) listOf(Color(0xFF2A4FC4), NavyLight) else listOf(NavyLight, Navy)))
         .then(if (onDark) Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape) else Modifier), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.ic_launcher_foreground), "EstrichONE", modifier = Modifier.size(size * 1.5f))
     }
@@ -134,6 +131,7 @@ fun BrandMark(size: androidx.compose.ui.unit.Dp = 88.dp, onDark: Boolean = false
 @Composable
 private fun WelcomeScreen(model: AppModel) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Navy, NavyLight)))) {
+        HeaderStatusBar()
         Column(Modifier.align(Alignment.Center).widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
@@ -145,14 +143,13 @@ private fun WelcomeScreen(model: AppModel) {
             Spacer(Modifier.height(28.dp))
             listOf("Einsätze und Baustellen auch ohne Verbindung", "Fotos, Bautagebuch und Protokolle vor Ort", "Chat mit Büro und Kolonne").forEach {
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4DA3FF)))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(tones.yellow))
                     Spacer(Modifier.width(12.dp))
                     Text(it, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                 }
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = model::beginSetup, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy)) { Text("Einrichten", fontSize = 17.sp) }
+            Button(onClick = model::beginSetup, modifier = Modifier.fillMaxWidth()) { Text("Einrichten", fontSize = 17.sp) }
             TextButton(onClick = model::startDemo, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text("Demo starten", color = Color.White, fontSize = 16.sp)
             }
@@ -402,6 +399,7 @@ private fun PinEntryScreen(model: AppModel, user: PoolUser) {
     var pin by remember { mutableStateOf("") }
     val error by model.error.collectAsState()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Navy, NavyLight)))) {
+        HeaderStatusBar()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // Falsche PIN u. a. oben als Banner (deckend, auch auf dem dunklen Hintergrund gut lesbar).
             FeedbackBanner(error, model::clearError, modifier = Modifier.testTag("pinError"))
@@ -424,12 +422,12 @@ private fun PinEntryScreen(model: AppModel, user: PoolUser) {
 @Composable
 private fun LockScreen(model: AppModel, unlock: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Navy, NavyLight))), contentAlignment = Alignment.Center) {
+        HeaderStatusBar()
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             BrandMark(96.dp, onDark = true)
             Text("EstrichONE ist gesperrt", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp))
             Text("Mit Fingerabdruck, Gesicht oder Gerätecode entsperren.", color = Ice, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
-            Button(onClick = unlock, modifier = Modifier.padding(top = 28.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy)) {
+            Button(onClick = unlock, modifier = Modifier.padding(top = 28.dp)) {
                 Icon(Icons.Filled.Fingerprint, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Entsperren")

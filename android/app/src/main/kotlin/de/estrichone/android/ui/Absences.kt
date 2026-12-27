@@ -41,19 +41,15 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -519,8 +515,7 @@ fun AbsenceApprovalsScreen() {
                                 Secondary("Bei Genehmigung entfällt der bisher genehmigte Zeitraum.", Modifier.padding(start = 36.dp, end = 16.dp, bottom = 8.dp))
                             }
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { decide(r, true, null) }, modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = tones.success)) {
+                                Button(onClick = { decide(r, true, null) }, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Filled.Check, null)
                                     Spacer(Modifier.width(6.dp))
                                     Text("Genehmigen")

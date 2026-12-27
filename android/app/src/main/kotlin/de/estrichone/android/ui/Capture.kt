@@ -57,7 +57,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -524,6 +523,7 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
+        HeaderStatusBar()
         if (granted) {
             AndroidView(factory = { ctx ->
                 PreviewView(ctx).also { view ->
@@ -595,8 +595,8 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
                     .semantics { contentDescription = "Auslösen" })
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     FilledIconButton(onClick = { pendingShots = pendingShots.closeRequested() }, enabled = !pendingShots.closing, modifier = Modifier.size(56.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                        if (pendingShots.closing) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = tones.yellow, contentColor = tones.onYellow)) {
+                        if (pendingShots.closing) CircularProgressIndicator(Modifier.size(22.dp), color = tones.onYellow, strokeWidth = 2.dp)
                         else Icon(if (scan) Icons.Filled.PictureAsPdf else Icons.Filled.Check, if (scan) "Als PDF ablegen" else "Fertig")
                     }
                 }
@@ -668,7 +668,7 @@ private fun AreaSheet(current: String?, floors: FloorContext, onDismiss: () -> U
                 supportingText = { Text("Nur nötig für einen anderen Bereich, z. B. Garage oder Treppenhaus.") },
                 trailingIcon = { DictationButton { text = appendDictation(text, it) } })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { onPick(null, null, null) }, modifier = Modifier.weight(1f)) { Text("Ohne Bereich") }
+                OutlinedButton(onClick = { onPick(null, null, null) }, modifier = Modifier.weight(1f)) { Text("Ohne Bereich") }
                 Button(onClick = { onPick(text.trim().ifEmpty { null }, floor, room) }, modifier = Modifier.weight(1f).testTag("areaApply")) { Text("Übernehmen") }
             }
         }
@@ -689,7 +689,7 @@ fun CategorySheet(initialCaption: String, onDismiss: () -> Unit, onSave: (String
             Text("Art", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 DocumentCategory.entries.forEach { c ->
-                    androidx.compose.material3.FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.title) })
+                    FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.title) })
                 }
             }
             Button(onClick = { onSave(caption.trim(), category) }, modifier = Modifier.fillMaxWidth()) { Text("Speichern") }

@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -378,7 +376,7 @@ fun DiaryReportSheet(bauakteId: String, onDismiss: () -> Unit) {
             val ready = !busy && (hindrances || selected.isNotEmpty()) && (range == 2 || from != null)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { create(share = true) }, enabled = ready, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Teilen") }
-                androidx.compose.material3.Button(onClick = { create(share = false) }, enabled = ready,
+                Button(onClick = { create(share = false) }, enabled = ready,
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("diaryReportCreate")) { Text(if (busy) "Wird erstellt" else "Ansehen und drucken") }
             }
         }

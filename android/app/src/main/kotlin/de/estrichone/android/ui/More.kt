@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -56,13 +55,10 @@ import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.ui.platform.testTag
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -609,7 +605,7 @@ fun MyTasksScreen() {
         }
     }
     ScreenScaffold("Meine Aufgaben", floating = {
-        androidx.compose.material3.ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Aufgabe") })
+        ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Aufgabe") })
     }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             item(key = "filter") {
@@ -655,9 +651,8 @@ fun WeekScreen() {
                                 RowItem("Nichts eingeplant", icon = Icons.Outlined.CalendarMonth, iconTint = tones.textTertiary, iconBackground = tones.fill)
                             else -> {
                                 jobs.forEachIndexed { i, job ->
-                                    if (i > 0) RowDivider()
-                                    RowItem(job.bauakteTitle, icon = Icons.Filled.Apartment, subtitle = "${job.time}, ${job.activity}${job.crewName?.let { ", $it" } ?: ""}",
-                                        showChevron = true, onClick = { nav.push(Route.Bauakte(job.bauakteId)) })
+                                    if (i > 0) RowDivider(16.dp)
+                                    WeekRow(job) { nav.push(Route.Bauakte(job.bauakteId)) }
                                 }
                                 // Interne Bereiche (z. B. VERW): ohne Bauakte, daher ohne Pfeil und ohne Route.
                                 internal.forEachIndexed { i, slot ->

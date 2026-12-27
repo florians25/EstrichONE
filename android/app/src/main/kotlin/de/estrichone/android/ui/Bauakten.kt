@@ -3,6 +3,8 @@ package de.estrichone.android.ui
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +40,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -129,7 +127,6 @@ fun BauaktenScreen(selected: String?) {
     val status by session.status.collectAsState()
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     // „Alle Baustellen“ und Suche: auch nicht zugeteilte vom Server (nicht auf dem Gerät, nur ansehen), soweit die Rechte sie zeigen.
     val withOld = filter == SiteList.Filter.Done || filter == SiteList.Filter.All
     val online by produceState<List<de.estrichone.core.BauakteListItem>>(emptyList(), search, stored, mine, withOld) {
@@ -154,8 +151,8 @@ fun BauaktenScreen(selected: String?) {
         }
     }
 
-    ScreenScaffold("Baustellen", root = true, floating = {
-        if (BauakteRights.orUnknown(granted).createsBauakten) ExtendedFloatingActionButton(onClick = { creating = true }, expanded = fabExpanded, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Neue Bauakte") })
+    ScreenScaffold("Baustellen", root = true, subtitle = (counts[SiteList.Filter.Running] ?: 0).let { if (it == 1) "1 laufende Baustelle" else "$it laufende Baustellen" }, floating = {
+        if (BauakteRights.orUnknown(granted).createsBauakten) FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "Neue Bauakte") }
     }) { padding ->
         // Nach unten ziehen: sofort abgleichen (neue Bauakten, Änderungen aus dem Büro).
         PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {
@@ -165,7 +162,11 @@ fun BauaktenScreen(selected: String?) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("siteOwner")) {
                     listOf(true to "Meine Baustellen", false to "Alle Baustellen").forEachIndexed { index, (value, title) ->
                         SegmentedButton(selected = mine == value, onClick = { chosen = value; prefs.siteListMine = value }, icon = {},
-                            shape = SegmentedButtonDefaults.itemShape(index, 2), modifier = Modifier.heightIn(min = 48.dp)) { Text(title, maxLines = 1) }
+                            shape = SegmentedButtonDefaults.itemShape(index, 2), modifier = Modifier.heightIn(min = 48.dp),
+                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.primary, activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                                activeBorderColor = MaterialTheme.colorScheme.primary, inactiveContainerColor = tones.card, inactiveBorderColor = MaterialTheme.colorScheme.primary)) {
+                            Text(title, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
                 SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde", Modifier.focusRequester(searchFocus))
@@ -173,8 +174,7 @@ fun BauaktenScreen(selected: String?) {
                     // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Archiv, Alle.
                     // Filter je Status nur für aktivierte Status (Statuskonfiguration); Bauakten in deaktivierten stehen unter „Laufend“ und „Alle“.
                     SiteList.Filter.entries.filter { it.always || ((counts[it] ?: 0) > 0 && SiteList.enabled(it, enabledPhases)) || filter == it }.forEach { f ->
-                        FilterChip(selected = filter == f && search.isBlank(), onClick = { filter = f }, label = { Text("${f.title} ${counts[f] ?: 0}") },
-                            colors = FilterChipDefaults.filterChipColors(containerColor = tones.card), modifier = Modifier.heightIn(min = 40.dp))
+                        FilterChip(selected = filter == f && search.isBlank(), onClick = { filter = f }, label = { Text("${f.title} ${counts[f] ?: 0}") }, modifier = Modifier.heightIn(min = 40.dp))
                     }
                 }
             }
@@ -206,8 +206,8 @@ fun BauaktenScreen(selected: String?) {
                         Row(Modifier.fillMaxWidth().clickable { nav.set(nav.tab, listOf(Route.Bauakte(b.id.lowercase()))) }
                             .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(b.number ?: "ohne Nummer", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
-                                Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Secondary(b.number ?: "ohne Nummer", maxLines = 1)
                                 Secondary(listOfNotNull(b.street, b.city).joinToString(", "), maxLines = 1)
                             }
                             PhaseChip(b.phase)
@@ -222,7 +222,7 @@ fun BauaktenScreen(selected: String?) {
     if (creating) NewBauakteSheet(onDismiss = { creating = false }) { id -> creating = false; nav.set(nav.tab, listOf(Route.Bauakte(id))) }
 }
 
-/** Kompakte Zeile: Nummer und Status oben, Bauvorhaben, Ort und Kunde, nächster Termin (heute in der Markenfarbe). */
+/** Kompakte Zeile: Bauvorhaben fett, darunter Nummer, Ort und Kunde, nächster Termin (heute in der Akzentfarbe); rechts Status und Pfeil. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BauakteRow(b: Bauakte, customer: de.estrichone.core.Contact?, job: PlannedJob?, selected: Boolean = false, today: LocalDate = LocalDate.now(Dates.zone), onClick: () -> Unit) {
@@ -237,13 +237,12 @@ fun BauakteRow(b: Bauakte, customer: de.estrichone.core.Contact?, job: PlannedJo
         Box { SiteQuickMenu(menu, { menu = false }, b.id, b.addressLine, b.latitude, b.longitude) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.numberText, style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
+                Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(8.dp))
                 SyncMark(b.syncState)
-                Spacer(Modifier.weight(1f))
-                PhaseChip(b.phase)
             }
-            Text(b.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Secondary(b.numberText, maxLines = 1)
             Secondary(listOfNotNull(listOfNotNull(b.postalCode, b.city).joinToString(" ").ifBlank { null } ?: b.addressLine, customer?.name).joinToString(", "), maxLines = 1)
             if (job != null) {
                 val isToday = job.day == today.toString()
@@ -255,19 +254,21 @@ fun BauakteRow(b: Bauakte, customer: de.estrichone.core.Contact?, job: PlannedJo
                 }
             }
         }
+        PhaseChip(b.phase, Modifier.padding(start = 8.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.size(20.dp))
     }
 }
 
-/** Suchfeld wie die Suchleiste auf iOS (gefüllt, abgerundet). */
+/** Suchfeld wie auf iOS: Kartenfläche mit Rahmen, abgerundet. */
 @Composable
 fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     TextField(
         value = value, onValueChange = onChange, singleLine = true, placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Suche leeren") } },
-        shape = RoundedCornerShape(16.dp), modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(FieldRadius), modifier = modifier.fillMaxWidth().border(1.dp, tones.separator, RoundedCornerShape(FieldRadius)),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = tones.fill, unfocusedContainerColor = tones.fill,
+            focusedContainerColor = tones.card, unfocusedContainerColor = tones.card,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
         ),
     )

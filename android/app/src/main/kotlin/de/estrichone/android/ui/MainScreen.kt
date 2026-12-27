@@ -11,7 +11,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -30,10 +42,13 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +60,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.AppModel
@@ -273,32 +294,15 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
 
     CompositionLocalProvider(LocalNav provides nav, LocalSession provides session, LocalModel provides model) {
       Box(Modifier.fillMaxSize()) {
-        NavigationSuiteScaffold(
-            navigationSuiteItems = {
-                Tab.entries.filter { it != Tab.Chat || chatAvailable || nav.tab == Tab.Chat }
-                    .filter { it != Tab.Customers || seesCustomers || nav.tab == Tab.Customers }.forEach { tab ->
-                    val badge = when (tab) {
-                        Tab.Chat -> chatBadge
-                        Tab.More -> moreBadge
-                        else -> 0
-                    }
-                    item(
-                        selected = nav.tab == tab,
-                        onClick = { nav.select(tab) },
-                        icon = {
-                            val image = if (nav.tab == tab) tab.selected else tab.icon
-                            if (badge > 0) {
-                                BadgedBox(badge = { BarFontScale { CountBadge(badge) } }) { Icon(image, if (tab == Tab.Chat) "$badge ungelesen" else null) }
-                            } else {
-                                Icon(image, null)
-                            }
-                        },
-                        // Fünf Reiter nebeneinander: „Baustellen“ bleibt auch bei großer Schrift in einer Zeile.
-                        label = { BarFontScale(1.1f) { Text(tab.label, maxLines = 1, softWrap = false) } },
-                    )
-                }
-            },
-        ) {
+        val tabs = Tab.entries.filter { it != Tab.Chat || chatAvailable || nav.tab == Tab.Chat }
+            .filter { it != Tab.Customers || seesCustomers || nav.tab == Tab.Customers }
+        TabFrame(tabs, nav, badge = { tab ->
+            when (tab) {
+                Tab.Chat -> chatBadge
+                Tab.More -> moreBadge
+                else -> 0
+            }
+        }) {
             Box(Modifier.fillMaxSize().background(tones.canvas)) {
                 Column(Modifier.fillMaxSize()) {
                     val banners by session.health.collectAsState()
@@ -313,6 +317,7 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
                     // Störung und Wartung auf allen Seiten außer „Heute“ (dort stehen sie als Karte).
                     val strip = noticeStripItem(session, visible = nav.tab != Tab.Today || nav.stack().isNotEmpty())
                     val covered = banners.isNotEmpty() || updateBanner || announcing
+                    StripStatusBar(covered || strip != null)
                     if (strip != null) Box(if (covered) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier) { NoticeStrip(strip) }
                     // Unter einem Hinweis gehört die Statusleiste schon dem Hinweis.
                     Box(Modifier.weight(1f).then(if (covered || strip != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
@@ -340,6 +345,87 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
     }
 }
 
+/** Rahmen mit den Reitern: auf dem Telefon unten, in breiten Fenstern (Tablet) seitlich. */
+@Composable
+private fun TabFrame(tabs: List<Tab>, nav: Nav, badge: (Tab) -> Int, content: @Composable () -> Unit) {
+    val configuration = LocalConfiguration.current
+    val side = configuration.screenWidthDp >= 600 && configuration.screenHeightDp >= 480
+    if (side) {
+        Row(Modifier.fillMaxSize().background(tones.canvas)) {
+            SideBar(tabs, nav, badge)
+            VerticalDivider(color = tones.separator)
+            Box(Modifier.weight(1f).consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start))) { content() }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().background(tones.canvas)) {
+            Box(Modifier.weight(1f).consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom))) { content() }
+            BottomBar(tabs, nav, badge)
+        }
+    }
+}
+
+/** Untere Leiste: Kartenfläche mit Linie oben, gewählter Reiter in der Akzentfarbe mit kurzem gelbem Strich am oberen Rand. */
+@Composable
+private fun BottomBar(tabs: List<Tab>, nav: Nav, badge: (Tab) -> Int) {
+    Column(Modifier.fillMaxWidth().background(tones.card).testTag("bottomBar")) {
+        HorizontalDivider(color = tones.separator)
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(NavigationBarDefaults.windowInsets).height(64.dp).selectableGroup()) {
+            tabs.forEach { tab ->
+                val selected = nav.tab == tab
+                Box(Modifier.weight(1f).fillMaxHeight().selectable(selected, role = Role.Tab) { nav.select(tab) }, contentAlignment = Alignment.Center) {
+                    if (selected) Box(Modifier.align(Alignment.TopCenter).size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp)).background(tones.yellow))
+                    TabLabel(tab, selected, badge(tab))
+                }
+            }
+        }
+    }
+}
+
+/** Seitliche Leiste (Tablet) in denselben Farben; der gelbe Strich steht am linken Rand. */
+@Composable
+private fun SideBar(tabs: List<Tab>, nav: Nav, badge: (Tab) -> Int) {
+    Column(Modifier.fillMaxHeight().background(tones.card).testTag("sideBar")) {
+        // Hinter der Statusleiste und neben der Kopfzeile dieselbe blaue Fläche.
+        Column(Modifier.width(RailWidth).background(if (BehindStatusBar.isBlue) tones.headerStart else tones.card)) {
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Spacer(Modifier.height(TopBarHeight))
+        }
+        Column(Modifier.weight(1f).windowInsetsPadding(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom))
+            .verticalScroll(rememberScrollState()).padding(vertical = 8.dp).selectableGroup()) {
+            tabs.forEach { tab ->
+                val selected = nav.tab == tab
+                Box(Modifier.size(width = RailWidth, height = 72.dp).selectable(selected, role = Role.Tab) { nav.select(tab) }, contentAlignment = Alignment.Center) {
+                    if (selected) Box(Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = 36.dp)
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(tones.yellow))
+                    TabLabel(tab, selected, badge(tab))
+                }
+            }
+        }
+    }
+}
+
+private val RailWidth = 88.dp
+
+/** Umrisssymbol mit Zähler über der Beschriftung. */
+@Composable
+private fun TabLabel(tab: Tab, selected: Boolean, badge: Int) {
+    val color = if (selected) MaterialTheme.colorScheme.primary else tones.textSecondary
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (badge > 0) {
+            BadgedBox(badge = { BarFontScale { CountBadge(badge) } }) { Icon(tab.icon, if (tab == Tab.Chat) "$badge ungelesen" else null, tint = color) }
+        } else {
+            Icon(tab.icon, null, tint = color)
+        }
+        Spacer(Modifier.height(4.dp))
+        // Fünf Reiter nebeneinander: „Baustellen“ bleibt auch bei großer Schrift in einer Zeile.
+        BarFontScale(1.1f) {
+            Text(tab.label, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1, softWrap = false)
+        }
+    }
+}
+
 @Composable
 private fun TabContent(nav: Nav) {
     val stack = nav.stack()
@@ -354,6 +440,8 @@ private fun TabContent(nav: Nav) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val top = stack.lastOrNull()
                     if (top == null) {
+                        // Leere rechte Hälfte: blaue Kopfzeile läuft über die ganze Breite durch.
+                        Box(Modifier.fillMaxWidth().background(headerBrush()).windowInsetsPadding(WindowInsets.statusBars).height(TopBarHeight))
                         EmptyState(nav.tab.selected, if (nav.tab == Tab.Bauakten) "Baustelle wählen" else "Kunden wählen",
                             "Links auswählen, um die Details hier zu sehen.", Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 120.dp))
                     } else {

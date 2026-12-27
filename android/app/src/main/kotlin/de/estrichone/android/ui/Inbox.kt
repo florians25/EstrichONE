@@ -49,17 +49,13 @@ import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -356,8 +352,6 @@ private fun InboxChip(title: String, icon: ImageVector, count: Int, tint: Color,
         selected = selected, onClick = onClick,
         label = { Text(if (count > 0) "$title ${if (count > 99) "99+" else count}" else title, maxLines = 1) },
         leadingIcon = { Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.onPrimary else tint, modifier = Modifier.size(if (icon == Icons.Filled.Circle) 8.dp else 18.dp)) },
-        colors = FilterChipDefaults.filterChipColors(containerColor = tones.card, selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
         modifier = Modifier.semantics { if (count > 0) contentDescription = "$title, $count ungelesen" },
     )
 }

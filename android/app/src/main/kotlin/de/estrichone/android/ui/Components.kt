@@ -33,7 +33,10 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,10 +113,10 @@ object Space {
     val section = 28.dp
 }
 
-/** Weiße (dunkel: graue) Karte mit Standardecken (Material 3, 16 dp). */
+/** Weiße (dunkel: dunkelblaue) Karte mit 20 dp Radius, hell mit leichtem Schatten. */
 @Composable
 fun SectionCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(0.dp), content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = tones.card, tonalElevation = 0.dp) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(CardRadius), color = tones.card, shadowElevation = if (tones.dark) 0.dp else 1.dp) {
         Column(Modifier.padding(padding), content = content)
     }
 }
@@ -124,8 +127,8 @@ fun SectionCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingV
  */
 @Composable
 fun CardSlot(index: Int, count: Int, divider: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    val top = if (index == 0) 16.dp else 0.dp
-    val bottom = if (index == count - 1) 16.dp else 0.dp
+    val top = if (index == 0) CardRadius else 0.dp
+    val bottom = if (index == count - 1) CardRadius else 0.dp
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom), color = tones.card) {
         Column {
             if (index > 0) RowDivider(divider)
@@ -252,35 +255,34 @@ fun RowDivider(inset: Dp = 64.dp) {
     HorizontalDivider(Modifier.padding(start = inset), color = tones.separator)
 }
 
-/** Runde Schaltfläche mit Symbol (Anrufen, Route): 48 dp Trefferfläche, ruhige getönte Fläche (Material 3). */
+/** Runder Schnellknopf in Zeilen ([RoundAction]): Anrufen grün, Route gelb, sonst Akzentfläche. */
 @Composable
-fun CircleAction(icon: ImageVector, label: String, onClick: () -> Unit, tint: Color = MaterialTheme.colorScheme.primary, background: Color = tones.infoSoft) {
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-        }
-    }
-}
+fun CircleAction(icon: ImageVector, label: String, onClick: () -> Unit) =
+    RoundAction(icon, label, when (icon) {
+        Icons.Filled.Phone -> RoundKind.Phone
+        Icons.Filled.Directions, Icons.Outlined.Place -> RoundKind.Place
+        else -> RoundKind.Soft
+    }, onClick = onClick)
 
 /**
- * Beschriftete Schnellaktion (Route, Anrufen, Chat, Bauakte): kleines Symbol in getönter Kapsel, darunter die Beschriftung, wie
- * die Navigationsleiste von Material 3. Mindestens 56 dp hoch (Tippfläche über 48 dp). Mehrere davon teilen sich eine Zeile gleichmäßig.
+ * Beschriftete Schnellaktion (Route, Anrufen, Chat, Bauakte): runder Knopf, darunter die Beschriftung; Anrufen grün, Route und
+ * [primary] gelb, sonst Akzentfläche. Mehrere davon teilen sich eine Zeile gleichmäßig.
  */
 @Composable
 fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, clickLabel: String? = null,
                 onClick: () -> Unit) {
-    val container = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
-    val content = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+    val (container, content) = when {
+        icon == Icons.Filled.Phone -> tones.phone to Color.White
+        primary || icon == Icons.Filled.Directions -> tones.yellow to tones.onYellow
+        else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    }
     Column(
         modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel ?: label, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(width = 48.dp, height = 28.dp).clip(RoundedCornerShape(14.dp)).background(container), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
+        Box(Modifier.size(48.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = content, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
@@ -335,7 +337,7 @@ fun ActionButtonRow(actions: List<RowAction>, modifier: Modifier = Modifier) {
 @Composable
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.onSurface, onClick: (() -> Unit)? = null) {
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(tones.card)
+        modifier.clip(RoundedCornerShape(CardRadius)).background(tones.card)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
@@ -384,7 +386,7 @@ fun StatusLabel(status: BauakteStatus, short: Boolean = true, modifier: Modifier
 @Composable
 fun StatusChip(status: BauakteStatus, modifier: Modifier = Modifier, short: Boolean = true, dropDown: Boolean = false) {
     val color = statusColor(status)
-    Row(modifier.clip(RoundedCornerShape(8.dp)).background(statusSoft(status)).padding(start = 8.dp, end = if (dropDown) 2.dp else 8.dp, top = 3.dp, bottom = 3.dp),
+    Row(modifier.clip(CircleShape).background(statusSoft(status)).padding(start = 10.dp, end = if (dropDown) 4.dp else 10.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
@@ -428,7 +430,7 @@ fun PhaseLabel(phase: BauaktePhase, modifier: Modifier = Modifier) {
 @Composable
 fun PhaseChip(phase: BauaktePhase, modifier: Modifier = Modifier, dropDown: Boolean = false) {
     val color = phaseColor(phase)
-    Row(modifier.clip(RoundedCornerShape(8.dp)).background(phaseSoft(phase)).padding(start = 8.dp, end = if (dropDown) 2.dp else 8.dp, top = 3.dp, bottom = 3.dp),
+    Row(modifier.clip(CircleShape).background(phaseSoft(phase)).padding(start = 10.dp, end = if (dropDown) 4.dp else 10.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
@@ -440,7 +442,7 @@ fun PhaseChip(phase: BauaktePhase, modifier: Modifier = Modifier, dropDown: Bool
 /** Kleiner Hinweis mit Hintergrund („Mangel“, „in 2 Tagen“). */
 @Composable
 fun Pill(text: String, color: Color, background: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) {
-    Row(modifier.clip(RoundedCornerShape(8.dp)).background(background).padding(horizontal = 8.dp, vertical = 3.dp),
+    Row(modifier.clip(CircleShape).background(background).padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
@@ -479,10 +481,10 @@ fun SyncMark(state: SyncState) {
 /** Großer Aktionsknopf (Foto, Tagebuch, Mangel, Akte) wie auf iOS. */
 @Composable
 fun ActionTile(icon: ImageVector, label: String, primary: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val bg = if (primary) MaterialTheme.colorScheme.primary else tones.fill
-    val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val bg = if (primary) tones.yellow else tones.fill
+    val fg = if (primary) tones.onYellow else MaterialTheme.colorScheme.onSurface
     Column(
-        modifier.heightIn(min = 76.dp).clip(RoundedCornerShape(16.dp)).background(bg).clickable(role = Role.Button, onClick = onClick)
+        modifier.heightIn(min = 76.dp).clip(RoundedCornerShape(CardRadius)).background(bg).clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {

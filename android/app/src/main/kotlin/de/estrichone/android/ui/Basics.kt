@@ -38,14 +38,12 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -55,7 +53,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -292,11 +289,12 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
         Scaffold(
             containerColor = tones.canvas,
             topBar = {
+                HeaderStatusBar()
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Basisdaten erfassen", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(bauakte.title, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Basisdaten erfassen", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(bauakte.title, style = MaterialTheme.typography.bodySmall, color = HeaderSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     navigationIcon = { IconButton(onClick = { cancel() }, modifier = Modifier.testTag("basicsCancel")) { Icon(Icons.Filled.Close, "Abbrechen") } },
@@ -307,7 +305,7 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                                 if (onePage) "Schritt für Schritt" else "Alles auf einer Seite")
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = tones.canvas),
+                    modifier = Modifier.background(headerBrush()), colors = headerColors(),
                 )
             },
             bottomBar = {

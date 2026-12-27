@@ -525,7 +525,7 @@ fun PurchaseUploadSection(session: Session, b: Bauakte) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Lieferschein, Rechnung oder Quittung zu dieser Bauakte. Das Büro prüft den Beleg und gibt ihn an Lexware Office weiter.",
                 style = MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.OutlinedButton(
+            OutlinedButton(
                 onClick = { launcher.launch(arrayOf("image/*", "application/pdf", "application/xml", "text/xml")) },
                 enabled = !busy, modifier = Modifier.fillMaxWidth(),
             ) { Text(if (busy) "Wird hochgeladen" else "Foto, PDF oder XRechnung hochladen") }

@@ -64,11 +64,8 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -501,7 +498,7 @@ private fun DiaryArea(id: String) {
     val names = rememberDiaryNames()
     var filter by remember { mutableStateOf(DiaryDetail.Filter()) }
     ScreenScaffold(AreaKind.Diary.title, actions = {
-        if (entries.isNotEmpty()) TextButton(onClick = { printing = true }, modifier = Modifier.testTag("diaryPrint")) { Text("Bericht") }
+        if (entries.isNotEmpty()) HeaderTextButton("Bericht", Modifier.testTag("diaryPrint")) { printing = true }
     }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
             if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Tagesbericht je Einsatz: was gemacht wurde, was noch zu tun ist, Fotos.") }
@@ -824,7 +821,7 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
     val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
     val muted = tones.textTertiary
-    Column(modifier.fillMaxWidth().background(tones.warningSoft, RoundedCornerShape(16.dp)).padding(16.dp).testTag("siteNotePoints"),
+    Column(modifier.fillMaxWidth().background(tones.warningSoft, RoundedCornerShape(CardRadius)).padding(16.dp).testTag("siteNotePoints"),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { heading() }) {

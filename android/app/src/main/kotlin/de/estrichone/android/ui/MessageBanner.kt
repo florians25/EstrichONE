@@ -126,7 +126,7 @@ fun MessageToast(feedback: Feedback, onClose: () -> Unit, modifier: Modifier = M
 @Composable
 fun MessageBanner(feedback: Feedback, onClose: () -> Unit, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     val (accent, _) = colors(feedback.kind)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(CardRadius)
     Surface(
         modifier = modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("messageBanner")
             .semantics {

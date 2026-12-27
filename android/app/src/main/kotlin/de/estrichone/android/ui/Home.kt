@@ -70,14 +70,17 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import de.estrichone.core.ChatConversation
+import de.estrichone.core.ChatPresentation
+import de.estrichone.core.chatConversations
+import de.estrichone.core.markChatRead
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -184,11 +187,31 @@ fun HomeScreen() {
     // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
     val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
     val tablet = isTabletLayout()
-    ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = {
-        SyncAction()
-        if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
-        NotificationAction()
-        HomeOverflow()
+    // Neueste ungelesene Unterhaltung (nicht stummgeschaltet) für die Karte „Neue Nachricht“.
+    val chat by session.chat.collectAsState()
+    val unreadChat = chat?.takeIf { it.isAvailable }?.unreadCount ?: 0
+    val message = remember { mutableStateOf<ChatConversation?>(null) }
+    LaunchedEffect(status.outcome, unreadChat) {
+        message.value = if (unreadChat == 0) null else runCatching { withContext(Dispatchers.IO) { session.api.chatConversations() } }.getOrNull()
+            ?.filter { it.unreadCount > 0 && !it.muted }?.maxByOrNull { it.lastActivity ?: Instant.EPOCH }
+    }
+    val health by session.health.collectAsState()
+    val openNotices = noticeState.open(session)
+    // Grüne Karte nur nach einem gelungenen Abgleich, ohne Wartendes, Abgelehntes, Störung oder Warnung.
+    val allGood = status.outcome == de.estrichone.core.SyncOutcome.Completed && status.summary.isSettled && !status.summary.hasProblems &&
+        status.failure == null && health.isEmpty() && openNotices.all { it.tone == NoticeItem.Tone.Information }
+    val greeting = "${Dates.greeting(clock)}, ${de.estrichone.core.PersonName.short(session.user.displayName)}"
+    ScreenScaffold(greeting, root = true, subtitle = Dates.long(today), titleLines = 2, headerBelow = {
+        // Zweite Zeile der Kopfzeile: links das Wetter, rechts Kalender, Benachrichtigungen und Menü.
+        Tinted(Color.White) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { weather?.let { WeatherLabel(it) } }
+                DemoMark()
+                if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
+                NotificationAction()
+                HomeOverflow()
+            }
+        }
     }) { padding ->
         // Nach unten ziehen: abgleichen und Plan, Hinweise und Zähler neu laden.
         PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {
@@ -200,24 +223,20 @@ fun HomeScreen() {
             val todays = plan?.assignments?.filter { it.day == today.toString() }.orEmpty()
             val day = TodayOverview.plan(todays, clock)
             val internalToday = plan?.internalOn(today.toString()).orEmpty()
-            // Begrüßung in zwei Zeilen, darunter die großen Kacheln (TabletStart.kt), dann „Heute“ wie gewohnt.
-            item(key = "greeting") {
-                // Große Schrift: Wetter unter dem Namen, damit die Begrüßung nicht zusammengedrückt wird.
-                val below = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }.testTag("todayGreeting")) {
-                    Text("${Dates.greeting(clock)},", style = MaterialTheme.typography.titleMedium, color = tones.textSecondary)
-                    Text(de.estrichone.core.PersonName.short(session.user.displayName), style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (!below) weather?.let { WeatherLabel(it) }
-                }
-                if (below) weather?.let { WeatherLabel(it, start = true) }
-                }
-            }
             // Wartung, Störung und Warnungen stehen groß ganz oben, vor allem anderen.
             item(key = "noticeCards") { TodayNoticeCards(session, noticeState) }
+            if (allGood) item(key = "allGood") { AllGoodCard() }
+            message.value?.let { c ->
+                item(key = "message") {
+                    NewMessageCard(c, canReply = chat?.readOnly != true && c.canPost, onOpen = { nav.openChat(c.id) }, onRead = {
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { session.api.markChatRead(c.id) } }
+                                .onSuccess { message.value = null; session.refreshCounters() }
+                                .onFailure { model.error("Als gelesen markieren geht nur mit Verbindung zum Server.") }
+                        }
+                    })
+                }
+            }
             item(key = "search") { HomeSearch { nav.searchSites() } }
             item(key = "start") { StartTiles(wide = !tablet) }
             item(key = "status") {
@@ -238,7 +257,10 @@ fun HomeScreen() {
                     }
                     else -> {
                         val focus = day.focus!!
-                        item(key = "focus-label") { SectionHeader("Meine Einsätze heute: ${day.focusTitle}") }
+                        item(key = "focus-label") {
+                            SectionHeader("Meine Einsätze: ${day.focusTitle}")
+                            DayLabel("Heute")
+                        }
                         item(key = "focus-${focus.id}") {
                             TodayJobCard(focus, session, day.focusPhase, me = session.user.id)
                         }
@@ -248,7 +270,7 @@ fun HomeScreen() {
                                 SectionCard {
                                     day.others.forEachIndexed { index, job ->
                                         if (index > 0) RowDivider(16.dp)
-                                        CompactJobRow(job, session, TodayGlance.phase(job.startTime, job.endTime, clock), me = session.user.id)
+                                        CompactJobRow(job, TodayGlance.phase(job.startTime, job.endTime, clock), me = session.user.id)
                                     }
                                 }
                             }
@@ -306,16 +328,24 @@ fun HomeScreen() {
                     SectionHeader("Nächste Einsätze", action = "Meine Woche", onAction = { nav.push(Route.Week) })
                 }
                 item(key = "next") {
-                    SectionCard {
-                        if (next.isEmpty()) RowItem("In den nächsten Tagen sind Sie für keinen Einsatz eingeteilt.", icon = Icons.Filled.CalendarMonth,
-                            iconTint = tones.textSecondary)
-                        next.forEachIndexed { index, job ->
-                            if (index > 0) RowDivider(16.dp)
-                            WeekRow(job, today, me = session.user.id) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                        if (next.isEmpty()) SectionCard {
+                            RowItem("In den nächsten Tagen sind Sie für keinen Einsatz eingeteilt.", icon = Icons.Filled.CalendarMonth, iconTint = tones.textSecondary)
+                        }
+                        // Je Tag eine Karte, darüber der Tag.
+                        next.groupBy { it.day }.forEach { (date, jobs) ->
+                            Column {
+                                DayLabel(de.estrichone.core.ApiDate.day(date)?.let { Dates.relativeDay(it, today) } ?: date)
+                                SectionCard {
+                                    jobs.forEachIndexed { index, job ->
+                                        if (index > 0) RowDivider(16.dp)
+                                        WeekRow(job, me = session.user.id) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
+                                    }
+                                }
+                            }
                         }
                         // Planer erreichen die Disposition oben; alle anderen sehen hier „Wer fährt wohin“.
-                        if (!planner) {
-                            RowDivider(16.dp)
+                        if (!planner) SectionCard {
                             RowItem("Wer fährt wohin", icon = Icons.Outlined.DirectionsCar, showChevron = true, onClick = { nav.push(Route.Dispatch()) })
                         }
                     }
@@ -361,9 +391,9 @@ private fun Minor(content: @Composable () -> Unit) {
     }
 }
 
-/** Wetter klein rechts neben der Begrüßung: Symbol und Temperatur, darunter Spanne und Regen. */
+/** Wetter klein in der Kopfzeile: Symbol und Temperatur, darunter Spanne und Regen. */
 @Composable
-private fun WeatherLabel(weather: de.estrichone.core.WeatherToday, start: Boolean = false) {
+private fun WeatherLabel(weather: de.estrichone.core.WeatherToday) {
     val icon = when (weather.condition) {
         "sunny" -> Icons.Outlined.WbSunny
         "partlyCloudy" -> Icons.Outlined.WbCloudy
@@ -373,21 +403,21 @@ private fun WeatherLabel(weather: de.estrichone.core.WeatherToday, start: Boolea
         "wind" -> Icons.Outlined.Air
         else -> Icons.Outlined.Cloud
     }
-    Column(Modifier.padding(start = if (start) 0.dp else 12.dp).clearAndSetSemantics {
+    Column(Modifier.clearAndSetSemantics {
         contentDescription = listOfNotNull("Wetter", weather.place, weather.text, weather.temperatureText, weather.detailText).joinToString(", ")
-    }.testTag("todayWeather"), horizontalAlignment = if (start) Alignment.Start else Alignment.End) {
+    }.testTag("todayWeather")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(weather.temperatureText, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
+            Icon(icon, null, Modifier.size(18.dp), tint = Color.White)
+            Text(weather.temperatureText, color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
         }
-        weather.detailText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = tones.textSecondary, maxLines = 1) }
+        weather.detailText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = HeaderSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
 /** Suchfeld der Startseite: öffnet die Suche über alle Baustellen und Kunden. */
 @Composable
 private fun HomeSearch(onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(16.dp)).background(tones.fill).clickable(onClick = onClick)
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(FieldRadius)).background(tones.card).border(1.dp, tones.separator, RoundedCornerShape(FieldRadius)).clickable(onClick = onClick)
         .heightIn(min = 52.dp).padding(horizontal = 16.dp).testTag("homeSearch"), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Search, null, tint = tones.textSecondary)
         Text("Baustelle, Kunde oder Ort suchen", style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary, maxLines = 1,
@@ -427,60 +457,94 @@ private fun HomeOverflow() {
     }
 }
 
-/** Einsatz-Zeile der Woche: Tag, Zeit, Bauvorhaben, Tätigkeit. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** Einsatz an einem der nächsten Tage (der Tag steht als Beschriftung darüber): Zeit, Bauvorhaben, Adresse, Tätigkeit, rechts Route. */
 @Composable
-fun WeekRow(job: PlannedJob, today: LocalDate, me: String? = null, onClick: () -> Unit) {
-    val day = de.estrichone.core.ApiDate.day(job.day)
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(onClick = onClick, onLongClickLabel = "Aktionen", onLongClick = { menu = true })
-        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Langes Drücken: Route, Foto, Tagebuch, Mangel ohne Umweg über die Bauakte.
-        Box { SiteQuickMenu(menu, { menu = false }, job.bauakteId, job.bauakteAddress) }
-        Column(Modifier.width(72.dp)) {
-            Text(day?.let { Dates.relativeDay(it, today) }?.substringBefore(',') ?: job.day, style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary)
-            Text(Dates.clock(job.startTime) ?: (day?.let { Dates.dayMonth(it) } ?: ""), style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(job.bauakteTitle, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (me != null) {
-                // Heute: wer mit eingeteilt ist, Kolonne als Nebeninfo.
-                job.bauakteAddress?.let { Secondary(it, maxLines = 1) }
-                Secondary(TodayStaffing.colleaguesText(job.people, me), maxLines = 2)
-                job.crewName?.let { Secondary(it, maxLines = 1) }
-            } else {
-                Secondary(listOfNotNull(job.activity, job.crewName).joinToString(", "), maxLines = 1)
-            }
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary)
-    }
+fun WeekRow(job: PlannedJob, me: String? = null, onClick: () -> Unit) = JobRow(job, TodayGlance.Phase.Unknown, me, onClick)
+
+/** Weiterer Einsatz von heute. */
+@Composable
+fun CompactJobRow(job: PlannedJob, phase: TodayGlance.Phase, me: String? = null) {
+    val nav = LocalNav.current
+    JobRow(job, phase, me) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
 }
 
-/** Weiterer Einsatz des Tages als kompakte Zeile: Uhrzeit, Baustelle, Leistung und Adresse, rechts Route. */
+/** Einsatz-Zeile: Beginn fett mit Ende darunter, Bauvorhaben, Adresse, Tätigkeit mit Kolonne und wer mitfährt, rechts der gelbe Routenknopf. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun CompactJobRow(job: PlannedJob, session: Session, phase: TodayGlance.Phase, me: String? = null) {
-    val nav = LocalNav.current
+private fun JobRow(job: PlannedJob, phase: TodayGlance.Phase, me: String?, onClick: () -> Unit) {
+    val session = LocalSession.current
     val context = LocalContext.current
     val bauakte by session.local(job.bauakteId) { session.service.bauakte(job.bauakteId) }
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
-        .combinedClickable(onClickLabel = "Bauakte öffnen", onLongClickLabel = "Aktionen", onLongClick = { menu = true }) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
-        .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
+        .combinedClickable(onClickLabel = "Bauakte öffnen", onLongClickLabel = "Aktionen", onLongClick = { menu = true }, onClick = onClick)
+        .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).testTag("jobRow"), verticalAlignment = Alignment.CenterVertically) {
+        // Langes Drücken: Route, Foto, Tagebuch, Mangel ohne Umweg über die Bauakte.
         Box { SiteQuickMenu(menu, { menu = false }, job.bauakteId, job.bauakteAddress, bauakte?.latitude, bauakte?.longitude) }
-        Column(Modifier.width(64.dp)) {
-            Text(Dates.clock(job.startTime) ?: "ganztags", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                color = if (phase == TodayGlance.Phase.Finished) tones.textSecondary else MaterialTheme.colorScheme.onSurface)
-            phase.text?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = if (phase == TodayGlance.Phase.Running) MaterialTheme.colorScheme.primary else tones.textSecondary) }
+        Column(Modifier.widthIn(min = 64.dp).padding(end = 12.dp)) {
+            val start = Dates.clock(job.startTime)
+            Text(start ?: "ganztags", style = if (start != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold, color = if (phase == TodayGlance.Phase.Finished) tones.textSecondary else accent, maxLines = 1)
+            Dates.clock(job.endTime)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, maxLines = 1) }
+            phase.text?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = if (phase == TodayGlance.Phase.Running) accent else tones.textSecondary) }
         }
-        Column(Modifier.weight(1f)) {
-            Text(job.bauakteTitle, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Secondary(listOfNotNull(job.activity, job.bauakteAddress).joinToString(", "), maxLines = 1)
-            if (me != null) Secondary(TodayStaffing.colleaguesText(job.people, me), maxLines = 1)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(job.bauakteTitle, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            job.bauakteAddress?.let { Secondary(it, maxLines = 2) }
+            Secondary(listOfNotNull(job.activity, job.crewName).joinToString(", "), maxLines = 1)
+            if (me != null) Secondary(TodayStaffing.colleaguesText(job.people, me), maxLines = 2)
         }
         job.bauakteAddress?.let { address ->
-            CircleAction(Icons.Filled.Directions, "Route zu ${job.bauakteTitle}", { Links.route(context, address, bauakte?.latitude, bauakte?.longitude) })
+            Spacer(Modifier.width(8.dp))
+            RoundAction(Icons.Filled.Directions, "Route zu ${job.bauakteTitle}", RoundKind.Place) { Links.route(context, address, bauakte?.latitude, bauakte?.longitude) }
+        }
+    }
+}
+
+/** Tag über den Einsätzen („HEUTE“, „MORGEN“, „DO, 30.07.“) in der Akzentfarbe. */
+@Composable
+private fun DayLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text.uppercase(java.util.Locale.GERMAN), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 4.dp, bottom = Space.s).semantics { heading(); contentDescription = text })
+}
+
+/** Grüne Karte: alles übertragen, keine Störung. */
+@Composable
+private fun AllGoodCard() {
+    Row(Modifier.fillMaxWidth().padding(bottom = Space.s).clip(RoundedCornerShape(CardRadius)).background(tones.successSoft)
+        .padding(horizontal = 16.dp, vertical = 12.dp).testTag("allGood"), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.CheckCircle, null, tint = tones.success, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Alles in Ordnung", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tones.success)
+            Text("Alle Daten sind gesichert.", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Neueste ungelesene Chatnachricht: Absender, Zeit, Text, „Antworten“ öffnet die Unterhaltung, „Gelesen“ hakt sie ab. */
+@Composable
+private fun NewMessageCard(c: ChatConversation, canReply: Boolean, onOpen: () -> Unit, onRead: () -> Unit) {
+    val last = c.lastMessage
+    SectionCard(Modifier.padding(bottom = Space.s).testTag("newMessage")) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Box(Modifier.width(6.dp).fillMaxHeight().background(tones.yellow))
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (c.unreadCount == 1) "Neue Nachricht" else "Neue Nachrichten (${c.unreadCount})", style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    c.lastActivity?.let { Text(ChatPresentation.listTime(it), style = MaterialTheme.typography.labelMedium, color = tones.textSecondary) }
+                }
+                Text(c.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp))
+                if (last != null) Text(ChatPresentation.previewPrefix(last, c.isDirect) + last.summary, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onOpen, modifier = Modifier.weight(1f).testTag("messageReply")) { Text(if (canReply) "Antworten" else "Öffnen", maxLines = 1) }
+                    OutlinedButton(onClick = onRead, modifier = Modifier.weight(1f).testTag("messageRead")) { Text("Gelesen", maxLines = 1) }
+                }
+            }
         }
     }
 }
@@ -498,7 +562,7 @@ fun TodayJobCard(
     me: String? = null,
 ) {
     if (!expanded) {
-        SectionCard { CompactJobRow(job, session, phase, me) }
+        SectionCard { CompactJobRow(job, phase, me) }
         return
     }
     val nav = LocalNav.current
@@ -523,7 +587,7 @@ fun TodayJobCard(
     }
     val open: () -> Unit = { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
     val running = phase == TodayGlance.Phase.Running
-    val border = if (running) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier
+    val border = if (running) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(CardRadius)) else Modifier
     SectionCard(border, padding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(job.time, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -694,7 +758,7 @@ fun TodayNoticeCards(session: Session, state: NoticeState) {
     Column(Modifier.padding(bottom = Space.s).testTag("noticeCards"), verticalArrangement = Arrangement.spacedBy(Space.s)) {
         cards.forEach { item ->
             val (color, soft) = noticeColors(item)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(soft)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius)).background(soft)
                 .clickable(onClickLabel = "Details") { details = item }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp)) {
                 Icon(noticeIcon(item), null, tint = color, modifier = Modifier.padding(top = 2.dp).size(28.dp))
                 Spacer(Modifier.width(14.dp))
@@ -758,7 +822,7 @@ fun NoticeSummary(session: Session, state: NoticeState) {
     }
     Column(Modifier.padding(top = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (summary.critical) tones.dangerSoft else tones.card)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius)).background(if (summary.critical) tones.dangerSoft else tones.card)
                 .clickable(onClickLabel = if (expanded) "Mitteilungen einklappen" else "Mitteilungen anzeigen") {
                     expanded = !expanded
                 }
@@ -808,7 +872,7 @@ fun NoticeCard(item: NoticeItem, onDetails: () -> Unit, onDismiss: (() -> Unit)?
     val (color, soft) = noticeColors(item)
     // Ruhig: Karte ohne Farbstreifen und Rahmen; nur Symbol und Countdown tragen die Farbe.
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius))
             .background(if (item.tone == NoticeItem.Tone.Error) soft else tones.card),
     ) {
         Row(Modifier.weight(1f).padding(start = 12.dp, top = 14.dp, bottom = 10.dp, end = 4.dp)) {

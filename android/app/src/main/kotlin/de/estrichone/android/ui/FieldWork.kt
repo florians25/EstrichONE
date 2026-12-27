@@ -42,7 +42,6 @@ import androidx.compose.material.icons.outlined.Downloading
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -147,7 +146,7 @@ fun TransferLine(bauakteId: String? = null, modifier: Modifier = Modifier) {
     val waiting = transfer.waitingText
     if (failed == null && waiting == null) return
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (failed != null) tones.dangerSoft else tones.card)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius)).background(if (failed != null) tones.dangerSoft else tones.card)
             .clickable(role = Role.Button, onClickLabel = "Synchronisation öffnen") { nav.push(Route.Sync) }
             .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp).testTag("transferLine"),
         verticalAlignment = Alignment.CenterVertically,
@@ -190,7 +189,7 @@ fun OfflineAvailability(bauakteId: String, modifier: Modifier = Modifier) {
                 OfflinePack.State.Kind.DataOnly -> Icons.Outlined.CloudDownload
             },
             "${state.title}. Einzelheiten anzeigen",
-            tint = if (kind == OfflinePack.State.Kind.Complete) tones.success else tones.textSecondary,
+            tint = if (kind == OfflinePack.State.Kind.Complete) Color.White else HeaderSecondary,
         )
     }
     if (open) {
@@ -272,6 +271,7 @@ private fun CustomerPhotos(view: CustomerView.Photos, onClose: () -> Unit) {
     val pager = rememberPagerState(initialPage = start) { photos.size }
     // Eingaben darunter abfangen: Die Ansicht liegt über der ganzen App.
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {}.testTag("customerPhotos")) {
+        HeaderStatusBar()
         if (photos.isEmpty()) {
             Text("Zu dieser Baustelle gibt es noch keine Fotos.", color = Color.White, modifier = Modifier.align(Alignment.Center).padding(32.dp))
         } else {

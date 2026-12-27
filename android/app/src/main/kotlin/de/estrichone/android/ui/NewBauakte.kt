@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -47,7 +45,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -460,10 +457,11 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
             Scaffold(
                 containerColor = tones.canvas,
                 topBar = {
+                    HeaderStatusBar()
                     TopAppBar(
-                        title = { Text("Neue Bauakte") },
+                        title = { Text("Neue Bauakte", fontWeight = FontWeight.Bold) },
                         navigationIcon = { IconButton(onClick = { cancel() }, modifier = Modifier.testTag("newBauakteCancel")) { Icon(Icons.Filled.Close, "Abbrechen") } },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = tones.canvas),
+                        modifier = Modifier.background(headerBrush()), colors = headerColors(),
                     )
                 },
                 bottomBar = {

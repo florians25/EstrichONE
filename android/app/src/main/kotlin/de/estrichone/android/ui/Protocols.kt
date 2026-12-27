@@ -33,13 +33,10 @@ import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -195,7 +192,7 @@ fun InspectionScreen(bauakteId: String, id: String?) {
                                         // 48 dp hoch: auch mit Handschuhen sicher zu treffen.
                                         FilterChip(selected = checks[key] == result, enabled = !readOnly, onClick = { checks[key] = result },
                                             label = { Text(result.label) }, modifier = Modifier.heightIn(min = 48.dp), colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = color.copy(alpha = 0.16f), selectedLabelColor = color,
+                                                containerColor = tones.card, selectedContainerColor = color.copy(alpha = 0.16f), selectedLabelColor = color,
                                                 disabledSelectedContainerColor = color.copy(alpha = 0.16f)))
                                     }
                                 }

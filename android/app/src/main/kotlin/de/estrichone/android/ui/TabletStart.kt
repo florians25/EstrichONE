@@ -43,7 +43,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -165,13 +164,13 @@ fun StartTiles(wide: Boolean = false) {
 @Composable
 private fun StartTileCard(tile: StartTile, wide: Boolean, modifier: Modifier, onClick: () -> Unit) {
     if (wide) {
-        Surface(onClick = onClick, modifier = modifier.heightIn(min = 64.dp).testTag("startTile-${tile.name}"), shape = RoundedCornerShape(16.dp),
+        Surface(onClick = onClick, modifier = modifier.heightIn(min = 64.dp).testTag("startTile-${tile.name}"), shape = RoundedCornerShape(CardRadius),
             color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
             Row(Modifier.heightIn(min = 64.dp).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).background(tones.infoSoft, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(tile.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 }
-                Text(tile.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                Text(tile.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2,
                     modifier = Modifier.padding(start = 10.dp).weight(1f))
             }
         }
@@ -179,7 +178,7 @@ private fun StartTileCard(tile: StartTile, wide: Boolean, modifier: Modifier, on
     }
     // Bedienungshilfen lesen Titel und Zweck der Kachel („Fotos erfassen, Baustelle wählen und fotografieren“).
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 140.dp).testTag("startTile-${tile.name}"),
-        shape = RoundedCornerShape(20.dp), color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
+        shape = RoundedCornerShape(CardRadius), color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
         Column(Modifier.padding(horizontal = Space.m, vertical = Space.l), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterVertically)) {
             Box(Modifier.size(60.dp).background(tones.infoSoft, CircleShape), contentAlignment = Alignment.Center) {

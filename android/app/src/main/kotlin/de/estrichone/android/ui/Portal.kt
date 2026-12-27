@@ -73,12 +73,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -207,22 +205,23 @@ fun PortalScreen(model: AppModel, session: Session, initialSite: String? = null,
     Scaffold(
         containerColor = tones.canvas,
         topBar = {
+            HeaderStatusBar()
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         val image = logo
                         if (image != null) {
-                            Image(image, "Logo ${profile?.companyName ?: ""}", modifier = Modifier.heightIn(max = 28.dp).widthIn(max = 96.dp), contentScale = ContentScale.Fit)
+                            Image(image, "Logo ${profile?.companyName ?: ""}", modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(4.dp).heightIn(max = 28.dp).widthIn(max = 96.dp), contentScale = ContentScale.Fit)
                         } else {
-                            Icon(Icons.Outlined.Apartment, null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Outlined.Apartment, null, tint = Color.White)
                         }
                         Column {
-                            Text(profile?.companyName ?: "Subunternehmerportal", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            Text("Subunternehmerportal", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                            Text(profile?.companyName ?: "Subunternehmerportal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Subunternehmerportal", style = MaterialTheme.typography.bodySmall, color = HeaderSecondary)
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = tones.canvas),
+                modifier = Modifier.background(headerBrush()), colors = headerColors(),
                 actions = {
                     IconButton(onClick = { menu = true }, modifier = Modifier.testTag("portalAccount")) { Icon(Icons.Outlined.AccountCircle, "Konto") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -297,7 +296,7 @@ fun PortalScreen(model: AppModel, session: Session, initialSite: String? = null,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PortalSiteCard(site: PortalSite, onOpen: () -> Unit) {
-    SectionCard(Modifier.testTag("portalSite").clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Baustelle öffnen", onClick = onOpen),
+    SectionCard(Modifier.testTag("portalSite").clip(RoundedCornerShape(CardRadius)).clickable(onClickLabel = "Baustelle öffnen", onClick = onOpen),
         padding = PaddingValues(Space.l)) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(tones.infoSoft), contentAlignment = Alignment.Center) {
@@ -468,8 +467,9 @@ private fun PortalSiteScreen(session: Session, summary: PortalSite?, siteId: Str
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column {
+                HeaderStatusBar()
                 TopAppBar(
-                    title = { Text(site?.title ?: "Baustelle", style = MaterialTheme.typography.titleLarge, maxLines = 1) },
+                    title = { Text(site?.title ?: "Baustelle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1) },
                     navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
                     actions = {
                         if (site?.areas?.upload == true) {
@@ -494,7 +494,7 @@ private fun PortalSiteScreen(session: Session, summary: PortalSite?, siteId: Str
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = tones.canvas),
+                    modifier = Modifier.background(headerBrush()), colors = headerColors(),
                 )
                 if (tabs.size > 1) {
                     PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), containerColor = tones.canvas, edgePadding = Space.l) {

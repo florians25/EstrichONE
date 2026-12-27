@@ -62,12 +62,10 @@ import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.DockedSearchBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,7 +73,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -534,7 +531,7 @@ private fun QuickMaterial(list: ShoppingList, lines: List<ShoppingLine>, floor: 
 /** Kachel: Bezeichnung und Einheit; auf der Liste mit Menge und grünem Rand. */
 @Composable
 private fun QuickTile(item: ShoppingSuggestion, present: ShoppingLine?, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = tones.card, border = BorderStroke(1.dp, if (present != null) tones.success else tones.separator),
+    Surface(onClick = onClick, shape = RoundedCornerShape(CardRadius), color = tones.card, border = BorderStroke(1.dp, if (present != null) tones.success else tones.separator),
         modifier = modifier.heightIn(min = 88.dp).semantics {
             contentDescription = "${item.name} hinzufügen"
             if (present != null) stateDescription = "auf der Liste, ${present.quantityText}"

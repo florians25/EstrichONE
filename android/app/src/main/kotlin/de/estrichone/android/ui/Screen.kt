@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
@@ -49,11 +44,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
- * Seitengerüst: kompakte obere Leiste (Material 3) mit Titel und optionaler Unterzeile, ohne großen Leerraum. Unterseiten
- * mit Zurück-Pfeil. Im Demomodus steht auf Startseiten rechts eine kleine Kennzeichnung „Demo“ mit Menü.
+ * Seitengerüst: kompakte obere Leiste mit blauem Verlauf bis unter die Statusleiste, weißer Titel mit optionaler Unterzeile.
+ * Unterseiten mit Zurück-Pfeil. Auf Startseiten stehen rechts der Übertragungsstand ([SyncPill]) und im Demomodus eine kleine
+ * Kennzeichnung „Demo“ mit Menü.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +66,10 @@ fun ScreenScaffold(
     onTitleClick: (() -> Unit)? = null,
     /** Hinter dem Titel, z. B. ein Pfeil für eine aufklappbare Auswahl (Kalender: Monatsübersicht). */
     titleTrailing: (@Composable () -> Unit)? = null,
+    /** Zeilen des Titels (Heute: Begrüßung mit Namen). */
+    titleLines: Int = 1,
+    /** Zweite Zeile der Kopfzeile auf dem Verlauf (Heute: Wetter, Kalender, Glocke). */
+    headerBelow: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
@@ -75,7 +77,6 @@ fun ScreenScaffold(
 ) {
     val nav = LocalNav.current
     val behavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
-    val colors = TopAppBarDefaults.topAppBarColors(containerColor = tones.canvas, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer)
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = tones.canvas,
@@ -83,6 +84,8 @@ fun ScreenScaffold(
             val navigation: @Composable () -> Unit = {
                 if (showBack) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
             }
+            HeaderStatusBar()
+            Column(Modifier.background(headerBrush())) {
             TopAppBar(
                 title = {
                     Row(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -90,11 +93,11 @@ fun ScreenScaffold(
                             titleLeading()
                             Spacer(Modifier.width(12.dp))
                         }
-                        BarFontScale {
+                        BarFontScale(if (titleLines > 1) 1.1f else 1.3f) {
                             Column {
-                                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = if (root || titleLeading != null) FontWeight.SemiBold else FontWeight.Normal)
-                                if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                                Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold,
+                                    style = if (titleLines > 1) MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 23.sp) else MaterialTheme.typography.titleLarge)
+                                if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = HeaderSecondary)
                             }
                         }
                         titleTrailing?.invoke()
@@ -102,11 +105,15 @@ fun ScreenScaffold(
                 },
                 navigationIcon = navigation,
                 actions = {
-                    if (root) DemoMark()
+                    if (root && headerBelow == null) DemoMark()
                     actions()
+                    if (root) SyncPill(Modifier.padding(end = 8.dp))
                 },
-                colors = colors, scrollBehavior = behavior,
+                expandedHeight = if (titleLines > 1) 72.dp else TopBarHeight,
+                colors = headerColors(), scrollBehavior = behavior,
             )
+            headerBelow?.invoke()
+            }
         },
         floatingActionButton = floating,
         bottomBar = bottomBar,
@@ -131,8 +138,8 @@ fun DemoMark() {
     var open by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
     Box {
-        Text("Demo", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(8.dp)).background(tones.infoSoft).clickable { open = true }
+        Text("Demo", color = Color.White, style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.18f)).clickable { open = true }
                 .padding(horizontal = 10.dp, vertical = 6.dp))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text("Demomodus mit Beispieldaten. Es werden keine Daten gesendet.", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary,
@@ -148,23 +155,6 @@ fun DemoMark() {
             DropdownMenuItem(text = { Text("Demo beenden", color = tones.danger) }, onClick = { open = false; model.endDemo() })
         }
     }
-}
-
-/** Abgleich-Symbol mit Zustand; öffnet die Synchronisationsseite. */
-@Composable
-fun SyncAction() {
-    val session = LocalSession.current
-    val nav = LocalNav.current
-    val status by session.status.collectAsState()
-    val icon = when {
-        status.running -> Icons.Filled.CloudSync
-        status.summary.hasProblems -> Icons.Filled.ErrorOutline
-        status.offline -> Icons.Filled.CloudOff
-        !status.summary.isSettled -> Icons.Filled.Cloud
-        else -> Icons.Filled.CloudDone
-    }
-    val tint = if (status.summary.hasProblems) tones.danger else MaterialTheme.colorScheme.onSurface
-    IconButton(onClick = { nav.push(Route.Sync) }) { Icon(icon, "Synchronisation: ${status.shortText}", tint = tint) }
 }
 
 /** Chat- und Postfach-Symbol mit Zahl (wie oben rechts auf iOS). */
