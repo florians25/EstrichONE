@@ -7,108 +7,121 @@ import UIKit
 struct BrandBar: ViewModifier {
     /// Unter der Leiste folgt ein eigener Kopf (`BrandHeader`): nur die obere Farbe, der Verlauf läuft im Kopf weiter.
     var joinsHeader = false
-    @Environment(\.colorScheme) private var environmentScheme
-    @Environment(\.deviceScheme) private var deviceScheme
-    @Environment(\.shotScene) private var shotScene
+    /// Die Seite ersetzt den Zurück-Knopf gerade selbst (z. B. bei ungespeicherten Änderungen).
+    var hidesBack = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+    @State private var canGoBack = false
 
     func body(content: Content) -> some View {
-        let colorScheme = deviceScheme ?? environmentScheme
         let colors = Theme.header(colorScheme)
         content
             .scrollContentBackground(.hidden)
             .background(Theme.canvas.ignoresSafeArea())
-            .environment(\.colorScheme, colorScheme)
+            // Das Glas des Zurück-Knopfs lässt sich nicht färben: eigener Knopf an derselben Stelle, Wischen vom Rand bleibt.
+            .navigationBarBackButtonHidden(canGoBack || hidesBack)
+            .toolbar {
+                if canGoBack, !hidesBack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { dismiss() } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Zurück")
+                            .accessibilityIdentifier("BackButton")
+                    }
+                }
+            }
             .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader ? colors.top : colors.bottom],
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .background(DarkNavigationBar(scheme: colorScheme, tinted: shotScene?.hasPrefix("bau") != true).frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(DarkBarButtons(canGoBack: $canGoBack, allowsSwipe: !hidesBack).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
-extension EnvironmentValues {
-    /// Erscheinungsbild des Geräts. Der Navigationsbereich mit dunkelblauer Kopfzeile ist selbst immer dunkel.
-    @Entry var deviceScheme: ColorScheme?
-}
-
-/// Merkt sich das Erscheinungsbild des Geräts für alle Seiten darunter.
-struct DeviceSchemeReader: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    func body(content: Content) -> some View { content.environment(\.deviceScheme, colorScheme) }
-}
-
-/// Knöpfe der Kopfzeile dunkelblau mit weißen Symbolen. `toolbarColorScheme` färbt nur die Schrift, das Glas (ab iOS 26) folgt dem
-/// Navigationsbereich. Deshalb ist dieser dunkel, solange die Seite zu sehen ist (auch Zurück-Knopf und Suchfeld); die Seiten
-/// darin behalten das Erscheinungsbild des Geräts. Beim Verlassen gilt überall wieder das des Geräts.
-private struct DarkNavigationBar: UIViewControllerRepresentable {
-    let scheme: ColorScheme
-    let tinted: Bool
+/// Knöpfe und Suchfeld der dunkelblauen Kopfzeile: dunkelblau getöntes Glas mit weißen Symbolen (ab iOS 26). Ohne Tönung bleibt
+/// das Glas im hellen Erscheinungsbild hellblau, weiße Symbole gingen darauf unter. SwiftUI legt Knöpfe bei Änderungen neu an oder
+/// setzt sie zurück, deshalb werden sie beobachtet und sofort wieder gefärbt.
+private struct DarkBarButtons: UIViewControllerRepresentable {
+    @Binding var canGoBack: Bool
+    let allowsSwipe: Bool
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.style = scheme == .dark ? .dark : .light
-        controller.tinted = tinted
-        // Nach dem Aufbau der Leiste: SwiftUI legt ihre Knöpfe bei Änderungen neu an.
-        Task { controller.apply() }
+        controller.allowsSwipe = allowsSwipe
+        controller.onDepth = { deeper in if canGoBack != deeper { canGoBack = deeper } }
     }
 
-    final class Controller: UIViewController {
-        var style = UIUserInterfaceStyle.light
-        var tinted = false
-        private var isShown = false
-        private weak var navigation: UINavigationController?
+    final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        var allowsSwipe = true
+        var onDepth: (Bool) -> Void = { _ in }
+        private weak var entry: UINavigationItem?
+        private var entryObservers: [NSKeyValueObservation] = []
+        private var itemObservers: [NSKeyValueObservation] = []
         private static let ink = UIColor(red: 0.03, green: 0.09, blue: 0.31, alpha: 1)
 
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
-            isShown = true
-            apply()
+            attach()
         }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            isShown = true
-            apply()
-            Task {
-                try? await Task.sleep(for: .milliseconds(300))
-                apply()
-            }
+            attach()
         }
 
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            isShown = false
-            guard let navigation else { return }
-            navigation.view.overrideUserInterfaceStyle = .unspecified
-            for page in navigation.viewControllers {
-                page.overrideUserInterfaceStyle = .unspecified
-                page.viewIfLoaded?.overrideUserInterfaceStyle = .unspecified
+        /// Seite dieses Controllers im Navigationsbereich.
+        private var page: UIViewController? {
+            var current: UIViewController? = self
+            while let candidate = current {
+                if candidate.parent is UINavigationController { return candidate }
+                current = candidate.parent
             }
+            return nil
         }
 
-        func apply() {
-            guard isShown, #available(iOS 26, *), let navigation = navigationController else { return }
-            self.navigation = navigation
-            for page in navigation.viewControllers {
-                page.overrideUserInterfaceStyle = style
-                page.viewIfLoaded?.overrideUserInterfaceStyle = style
+        private func attach() {
+            guard #available(iOS 26, *), let page, let navigation = page.navigationController else { return }
+            onDepth((navigation.viewControllers.firstIndex(of: page) ?? 0) > 0)
+            // Mit eigenem Zurück-Knopf schaltet das System das Wischen vom Rand sonst ab.
+            navigation.interactivePopGestureRecognizer?.delegate = self
+            if entry !== page.navigationItem {
+                let item = page.navigationItem
+                entry = item
+                let changed: @Sendable () -> Void = { [weak self] in MainActor.assumeIsolated { self?.refresh() } }
+                entryObservers = [
+                    item.observe(\.leftBarButtonItems) { _, _ in changed() },
+                    item.observe(\.rightBarButtonItems) { _, _ in changed() },
+                    item.observe(\.leadingItemGroups) { _, _ in changed() },
+                    item.observe(\.trailingItemGroups) { _, _ in changed() },
+                    item.observe(\.searchController) { _, _ in changed() },
+                ]
             }
-            navigation.view.overrideUserInterfaceStyle = .dark
-            navigation.navigationBar.overrideUserInterfaceStyle = .dark
-            guard tinted, let entry = navigation.topViewController?.navigationItem else { return }
+            refresh()
+        }
+
+        private func refresh() {
+            guard #available(iOS 26, *), let entry else { return }
             var items: [UIBarButtonItem] = entry.leftBarButtonItems ?? []
             items += entry.rightBarButtonItems ?? []
-            for group in entry.trailingItemGroups + entry.leadingItemGroups { items += group.barButtonItems }
-            for item in items where item.style != UIBarButtonItem.Style.done {
-                item.tintColor = Self.ink
-                item.style = UIBarButtonItem.Style.done
+            for group in entry.leadingItemGroups + entry.trailingItemGroups { items += group.barButtonItems }
+            items.forEach(Self.darken)
+            itemObservers = items.flatMap { item in
+                [
+                    item.observe(\.style) { item, _ in MainActor.assumeIsolated { Self.darken(item) } },
+                    item.observe(\.tintColor) { item, _ in MainActor.assumeIsolated { Self.darken(item) } },
+                ]
             }
-            for page in navigation.viewControllers.dropLast() where page.navigationItem.backBarButtonItem == nil {
-                let back = UIBarButtonItem(title: page.navigationItem.title, style: .done, target: nil, action: nil)
-                back.tintColor = Self.ink
-                page.navigationItem.backBarButtonItem = back
-            }
+            if let field = entry.searchController?.searchBar.searchTextField { field.backgroundColor = Self.ink }
+        }
+
+        private static func darken(_ item: UIBarButtonItem) {
+            if item.tintColor != ink { item.tintColor = ink }
+            if item.style != UIBarButtonItem.Style.done { item.style = UIBarButtonItem.Style.done }
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard allowsSwipe, let page, let navigation = page.navigationController else { return false }
+            return navigation.viewControllers.count > 1 && navigation.transitionCoordinator == nil
         }
     }
 }
@@ -116,10 +129,10 @@ private struct DarkNavigationBar: UIViewControllerRepresentable {
 extension View {
     /// Titel einer Übersichts- oder Detailseite mit dunkelblauer Kopfzeile. Eingabemasken (Blätter) behalten `navigationTitle`.
     /// Immer kompakt in der Leiste: Der große Systemtitel bliebe auf Dunkelblau dunkel und kostet Platz.
-    func pageTitle(_ title: String, joinsHeader: Bool = false) -> some View {
+    func pageTitle(_ title: String, joinsHeader: Bool = false, hidesBack: Bool = false) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(BrandBar(joinsHeader: joinsHeader))
+            .modifier(BrandBar(joinsHeader: joinsHeader, hidesBack: hidesBack))
     }
 
     /// Gelbe Fläche eines schwebenden Knopfs: ab iOS 26 Liquid Glass, davor eine deckende Fläche mit Schatten.

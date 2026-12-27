@@ -64,9 +64,8 @@ struct TimesheetDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .pageTitle(sheet?.employeeName ?? "Stundenzettel")
+        .pageTitle(sheet?.employeeName ?? "Stundenzettel", hidesBack: dirty)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(dirty)
         .toolbar { toolbarContent }
         .task { if sheet == nil { await load() } }
         .onChange(of: focus) { old, _ in

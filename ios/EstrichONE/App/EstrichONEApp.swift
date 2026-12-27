@@ -23,7 +23,6 @@ struct EstrichONEApp: App {
             }
             // Dunkelblau für alles Bedienbare; Blätter übernehmen es.
             .tint(Theme.accent)
-            .modifier(DeviceSchemeReader())
             .onOpenURL { session.model.handle(url: $0) }
         }
         .onChange(of: scenePhase) { _, phase in
