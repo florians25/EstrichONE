@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, signIn } from './helpers';
+import { adminPassword, apiCall, layoutIssues, signIn } from './helpers';
 
 /** Ganztägige Leiste der Wochenansicht: durchlaufende Balken, aufklappen, ziehen, Klick in eine freie Stelle. */
 const monday = '2027-03-01';
@@ -77,4 +77,10 @@ test('Kalender: ganztägige Termine in der Woche aufklappen, verschieben und per
   await expect(page.locator('.eoTgBandDraft')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.eoTgBandDraft')).toHaveCount(0);
+
+  // Schmales Fenster (1280 px bei 150 %): lange Titel werden gekürzt, nichts ist abgeschnitten.
+  await page.setViewportSize({ width: 853, height: 480 });
+  await page.goto(`/kalender?ansicht=woche&datum=${monday}`);
+  await expect(band.locator('.eoTgBar').first()).toBeVisible();
+  expect(await layoutIssues(page)).toEqual([]);
 });
