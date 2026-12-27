@@ -66,9 +66,6 @@ struct ChatListView: View {
             openById = requested
         }
         .toolbar {
-            ToolbarItem(placement: .secondaryAction) {
-                Button("Hinweise zum Chat", systemImage: "info.circle") { showsPrivacy = true }
-            }
             if let teams, teams.available {
                 ToolbarItem(placement: .primaryAction) {
                     OpenInTeamsButton(targets: teams.homeTargets)
@@ -84,6 +81,14 @@ struct ChatListView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Neuer Chat in Teams", systemImage: "square.and.pencil") { startsTeamsChat = true }
                         .accessibilityIdentifier("newTeamsChatButton")
+                }
+            }
+            // Eigenes Menü statt `.secondaryAction`: Den Überlaufknopf des Systems kann die Kopfzeile nicht färben.
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Hinweise zum Chat", systemImage: "info.circle") { showsPrivacy = true }
+                } label: {
+                    Label("Weitere Aktionen", systemImage: "ellipsis")
                 }
             }
         }

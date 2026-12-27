@@ -92,16 +92,20 @@ struct MyTicketsView: View {
         .searchable(text: $search, prompt: "Nummer, Titel, Melder")
         .pageTitle("Helpdesk")
         .toolbar {
-            if isAgent {
-                ToolbarItem(placement: .secondaryAction) {
-                    Button { recording = true } label: { Label("Meldung aufnehmen", systemImage: "phone.badge.plus") }
-                        .accessibilityIdentifier("recordTicketButton")
-                }
-            }
             ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { reporting = true } label: { Label("Problem melden", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("newTicketButton")
+            }
+            if isAgent {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { recording = true } label: { Label("Meldung aufnehmen", systemImage: "phone.badge.plus") }
+                            .accessibilityIdentifier("recordTicketButton")
+                    } label: {
+                        Label("Weitere Aktionen", systemImage: "ellipsis")
+                    }
+                }
             }
         }
         .sheet(isPresented: $reporting) {

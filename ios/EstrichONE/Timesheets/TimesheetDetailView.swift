@@ -332,7 +332,8 @@ struct TimesheetDetailView: View {
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            if mode.isEditable {
+            // Nur mit Änderungen: Ein gesperrter Knopf wäre auf der dunkelblauen Kopfzeile kaum lesbar.
+            if mode.isEditable, dirty || busy {
                 Button("Speichern") { Task { await save() } }
                     .fontWeight(.semibold)
                     .keyboardShortcut("s", modifiers: .command)
