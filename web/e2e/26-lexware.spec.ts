@@ -640,7 +640,8 @@ test('Lexware Office: Kundenabgleich mit Listen und Übernahme nach Dublettenpr�
   await page.goto('/system/lexware-office?reiter=kunden');
   const figures = page.locator('[id$="lexwareFigures"]');
   await expect(figures).toContainText('Verknüpft');
-  await expect(figures.locator('.eoKpiItem').filter({ hasText: 'Verknüpft' }).locator('.eoKpiFigure .sapMObjStatusText')).toHaveText('3');
+  // Drei aus den Tests davor, einer aus den Belegvorschlägen.
+  await expect(figures.locator('.eoKpiItem').filter({ hasText: 'Verknüpft' }).locator('.eoKpiFigure .sapMObjStatusText')).toHaveText('4');
   await expect(figures.locator('.eoKpiItem').filter({ hasText: 'Nur in Lexware' }).locator('.eoKpiFigure .sapMObjStatusText')).toHaveText('2');
 
   // Bewusst nur in EstrichONE: eigene Gruppe, Abgleich für ausgewählte Kunden einschalten.
