@@ -69,6 +69,7 @@ struct BauaktenListView: View {
     @State private var path: [UUID] = []
     @State private var selection: UUID?
     /// iPad: sichtbare Spalten und gemessene Breite der Split-Ansicht (`SplitColumns`).
+    @Environment(\.colorScheme) private var colorScheme
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var splitWidth: CGFloat = 0
     @State private var creating = false
@@ -112,6 +113,8 @@ struct BauaktenListView: View {
                     list
                         .navigationDestination(for: UUID.self) { BauakteDetailView(bauakteId: $0) }
                 }
+                .environment(\.deviceScheme, colorScheme)
+                .environment(\.colorScheme, .dark)
             }
         }
         .sheet(isPresented: $creating) {

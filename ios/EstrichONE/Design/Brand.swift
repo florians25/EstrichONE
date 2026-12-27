@@ -7,62 +7,99 @@ import UIKit
 struct BrandBar: ViewModifier {
     /// Unter der Leiste folgt ein eigener Kopf (`BrandHeader`): nur die obere Farbe, der Verlauf läuft im Kopf weiter.
     var joinsHeader = false
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var environmentScheme
+    @Environment(\.deviceScheme) private var deviceScheme
+    @Environment(\.shotScene) private var shotScene
 
     func body(content: Content) -> some View {
+        let colorScheme = deviceScheme ?? environmentScheme
         let colors = Theme.header(colorScheme)
         content
+            .overlay(alignment: .topLeading) {
+                if HeaderGlass.variant(shotScene) == .inspect {
+                    Text(HeaderReport.shared.text).font(.system(size: 6.5, design: .monospaced)).foregroundStyle(.black).background(.white).allowsHitTesting(false)
+                }
+            }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas.ignoresSafeArea())
+            .environment(\.colorScheme, colorScheme)
             .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader ? colors.top : colors.bottom],
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .background(DarkNavigationBar().frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(DarkNavigationBar(variant: HeaderGlass.variant(shotScene)).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
-/// Knöpfe der Navigationsleiste als dunkles Glas auf der dunkelblauen Kopfzeile. `toolbarColorScheme` färbt nur die Schrift, das
-/// Glas (ab iOS 26) folgt dem Navigationsbereich. Deshalb ist dieser dunkel, solange die Seite zu sehen ist; die Seiten darin
-/// behalten das Erscheinungsbild des Geräts. Beim Verlassen gilt überall wieder das des Geräts.
+/// Wie die Leiste die Glasknöpfe einfärbt; im Screenshot-Modus je Bildschirm verschieden, um die Wege im Bild zu vergleichen.
+enum HeaderGlass {
+    case navigation, environment, tint, walk, inspect
+
+    static func variant(_ scene: String?) -> HeaderGlass {
+        switch scene ?? "" {
+        case let name where name.hasPrefix("bau"): .environment
+        case let name where name.hasPrefix("kunden"): .tint
+        case let name where name.hasPrefix("chat"): .walk
+        case "mehr": .inspect
+        default: .navigation
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Erscheinungsbild des Geräts, wenn der Navigationsbereich selbst dunkel gestellt ist.
+    @Entry var deviceScheme: ColorScheme?
+}
+
+@MainActor @Observable final class HeaderReport {
+    static let shared = HeaderReport()
+    var text = ""
+}
+
 private struct DarkNavigationBar: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> Controller { Controller() }
+    let variant: HeaderGlass
+    func makeUIViewController(context: Context) -> Controller { Controller(variant: variant) }
     func updateUIViewController(_ controller: Controller, context: Context) {}
 
     final class Controller: UIViewController {
-        private weak var navigation: UINavigationController?
-        private weak var observed: UIViewController?
-        private var registration: (any UITraitChangeRegistration)?
-
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            darken()
-        }
+        let variant: HeaderGlass
+        init(variant: HeaderGlass) { self.variant = variant; super.init(nibName: nil, bundle: nil) }
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            darken()
-        }
-
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            if let observed, let registration { observed.unregisterForTraitChanges(registration) }
-            registration = nil
-            navigation?.overrideUserInterfaceStyle = .unspecified
-            navigation?.viewControllers.forEach { $0.overrideUserInterfaceStyle = .unspecified }
-        }
-
-        private func darken() {
-            guard let navigation = navigationController, let outer = navigation.parent else { return }
-            self.navigation = navigation
-            let style = outer.traitCollection.userInterfaceStyle
-            navigation.viewControllers.forEach { $0.overrideUserInterfaceStyle = style }
-            navigation.overrideUserInterfaceStyle = .dark
-            guard registration == nil else { return }
-            observed = outer
-            registration = outer.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIViewController, _: UITraitCollection) in
-                self?.darken()
+            for delay in [0.0, 0.5, 1.2] {
+                Task { try? await Task.sleep(for: .seconds(delay)); apply() }
             }
+        }
+
+        private func apply() {
+            guard let nav = navigationController else { HeaderReport.shared.text = "kein navigationController, parent \(String(describing: parent))"; return }
+            switch variant {
+            case .environment: break
+            case .navigation:
+                nav.navigationBar.overrideUserInterfaceStyle = .dark
+                nav.view.overrideUserInterfaceStyle = .dark
+            case .tint:
+                let ink = UIColor(red: 0.03, green: 0.09, blue: 0.31, alpha: 1)
+                nav.navigationBar.tintColor = ink
+                for item in nav.viewControllers.flatMap({ ($0.navigationItem.leftBarButtonItems ?? []) + ($0.navigationItem.rightBarButtonItems ?? []) + ($0.navigationItem.trailingItemGroups + $0.navigationItem.leadingItemGroups).flatMap(\.barButtonItems) }) {
+                    item.tintColor = ink
+                    item.style = .done
+                }
+            case .walk: walk(nav.view, 0) { view, _ in if String(describing: type(of: view)).contains("Glass") || view is UIVisualEffectView { view.overrideUserInterfaceStyle = .dark } }
+            case .inspect:
+                var lines = ["nav \(type(of: nav)) p \(nav.parent.map { String(describing: type(of: $0)).prefix(40) } ?? "nil") bar \(nav.navigationBar.traitCollection.userInterfaceStyle.rawValue) ov \(nav.navigationBar.overrideUserInterfaceStyle.rawValue)"]
+                walk(nav.navigationBar, 0) { view, depth in
+                    lines.append(String(repeating: " ", count: depth) + "\(String(describing: type(of: view)).prefix(46)) \(view.traitCollection.userInterfaceStyle.rawValue)/\(view.overrideUserInterfaceStyle.rawValue) \(Int(view.frame.width))x\(Int(view.frame.height))")
+                }
+                HeaderReport.shared.text = lines.prefix(90).joined(separator: "\n")
+            }
+        }
+
+        private func walk(_ view: UIView, _ depth: Int, _ visit: (UIView, Int) -> Void) {
+            visit(view, depth)
+            view.subviews.forEach { walk($0, depth + 1, visit) }
         }
     }
 }
@@ -291,5 +328,20 @@ struct NavyRow: ViewModifier {
         content
             .environment(\.colorScheme, .dark)
             .listRowBackground(LinearGradient(colors: [Theme.headerTop, Theme.headerBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+}
+
+/// Knopf der Kopfzeile als dunkelblau getöntes Glas.
+struct ProminentHeaderButton: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content.buttonStyle(.glassProminent).tint(Color(hex: 0x07174F))
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }

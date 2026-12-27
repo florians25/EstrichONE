@@ -276,6 +276,7 @@ struct HomeView: View {
             if showsCalendar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { show(.calendar) } label: { Image(systemName: "calendar") }
+                        .modifier(ProminentHeaderButton())
                         .accessibilityLabel("Kalender")
                         .accessibilityIdentifier("homeCalendarButton")
                 }
