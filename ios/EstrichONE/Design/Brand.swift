@@ -22,30 +22,47 @@ struct BrandBar: ViewModifier {
     }
 }
 
-/// Knöpfe der Navigationsleiste als dunkles Glas auf der dunkelblauen Kopfzeile. `toolbarColorScheme` färbt nur die Schrift;
-/// das Glas (ab iOS 26) folgt dem Erscheinungsbild der Leiste. Beim Verlassen gilt wieder das des Geräts (Eingabemasken).
+/// Knöpfe der Navigationsleiste als dunkles Glas auf der dunkelblauen Kopfzeile. `toolbarColorScheme` färbt nur die Schrift, das
+/// Glas (ab iOS 26) folgt dem Navigationsbereich. Deshalb ist dieser dunkel, solange die Seite zu sehen ist; die Seiten darin
+/// behalten das Erscheinungsbild des Geräts. Beim Verlassen gilt überall wieder das des Geräts.
 private struct DarkNavigationBar: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ controller: Controller, context: Context) {}
 
     final class Controller: UIViewController {
-        private weak var bar: UINavigationBar?
+        private weak var navigation: UINavigationController?
+        private weak var observed: UIViewController?
+        private var registration: (any UITraitChangeRegistration)?
 
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
-            bar = navigationController?.navigationBar
-            bar?.overrideUserInterfaceStyle = .dark
+            darken()
         }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            bar = navigationController?.navigationBar
-            bar?.overrideUserInterfaceStyle = .dark
+            darken()
         }
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            bar?.overrideUserInterfaceStyle = .unspecified
+            if let observed, let registration { observed.unregisterForTraitChanges(registration) }
+            registration = nil
+            navigation?.overrideUserInterfaceStyle = .unspecified
+            navigation?.viewControllers.forEach { $0.overrideUserInterfaceStyle = .unspecified }
+        }
+
+        private func darken() {
+            guard let navigation = navigationController, let outer = navigation.parent else { return }
+            self.navigation = navigation
+            let style = outer.traitCollection.userInterfaceStyle
+            navigation.viewControllers.forEach { $0.overrideUserInterfaceStyle = style }
+            navigation.overrideUserInterfaceStyle = .dark
+            guard registration == nil else { return }
+            observed = outer
+            registration = outer.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIViewController, _: UITraitCollection) in
+                self?.darken()
+            }
         }
     }
 }
