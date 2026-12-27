@@ -717,6 +717,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Wichtigste Angaben, Fußbodenheizung antippen: bei „Ja“ direkt darunter die Art der Fußbodenheizung (mit „Keine Angabe“). */
     @Test
     fun basisdatenFbh() = scene("basisdaten-fbh", Tab.Bauakten, {}, act = {
+        // Die Karte steht unterhalb des ersten Bildschirms und wird erst beim Scrollen aufgebaut.
+        compose.onNodeWithTag("bauakteDetailList").performScrollToKey("keyData")
         compose.onNode(androidx.compose.ui.test.hasText("Fußbodenheizung") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("keyFacts")))
             .performScrollTo().performClick()
     }) { listOf(Route.Bauakte(DemoData.EFH)) }
