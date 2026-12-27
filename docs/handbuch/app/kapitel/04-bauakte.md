@@ -8,9 +8,9 @@ Sie können sie ohne Netz öffnen und ergänzen. Was Sie erfassen, wird übertra
 
 ![Baustellen](bilder/iphone-baustellen.jpg "Tab Baustellen: Filter, heute im Einsatz, laufende Bauakten nach Stand"){rechts}
 
-Der Tab **Baustellen** hat oben zwei Reiter: **Meine Baustellen** zeigt die Bauakten, für die Sie zuständig oder als
+Der Tab **Baustellen** hat oben drei Knöpfe: **Meine Baustellen** zeigt die Bauakten, für die Sie zuständig oder als
 Beteiligter eingetragen sind, **Alle Baustellen** auch die übrigen (diese werden mit Verbindung geladen und lassen sich
-nur ansehen). Die Suche geht immer über alle Baustellen. Rechts oben steht das Trichtersymbol für den **Filter**: **Heute im Einsatz** (wo
+nur ansehen), **Archiv** die abgeschlossenen, stornierten und abgelehnten. Die Suche geht immer über alle Baustellen. Rechts oben steht das Trichtersymbol für den **Filter**: **Heute im Einsatz** (wo
 Sie heute eingeplant sind), **Laufende** (Standard), **Archiv** (abgeschlossen, storniert und abgelehnt) und **Laufende und
 Archiv**; **Nach Status** filtert nach einem einzelnen Status (iPhone und iPad).
 Weicht der Filter vom Standard ab, ist das Symbol gefüllt und der Abschnittskopf nennt den Filter mit **Aufheben**.
@@ -25,7 +25,7 @@ Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne H
 - **Filter** → **Alle im Betrieb (online)** listet alle laufenden Bauakten des Betriebs, auch nicht zugeteilte.
 - **Wischen nach rechts** nimmt ein **Foto** auf, **Wischen nach links** startet die **Route**. **Langes Drücken** bietet
   **Foto aufnehmen**, **Route starten** und **Ansprechpartner anrufen**.
-- **„+“** legt eine neue Bauakte an (Abschnitt 4.2).
+- Der gelbe Knopf **„+“** unten rechts legt eine neue Bauakte an (Abschnitt 4.2).
 - Nach unten ziehen gleicht sofort mit dem Server ab.
 
 ## Neue Bauakte anlegen
@@ -177,8 +177,9 @@ dieser Besetzung (Kapitel 6, „Mitarbeiter einplanen“).
 Bearbeitungsfenster der Bauakte (Abschnitte der Basisdaten, Adressen, Kontakte, Räume, Notizen und alle Erfassungen)
 öffnen immer in voller Höhe, auf dem iPad als großes Blatt.
 
-Erfasst wird über **„+“** oben rechts: Es öffnet die Auswahl aller Erfassungen (Abschnitt „Erfassen in der Bauakte“).
-**Foto** in der Aktionsleiste öffnet sofort die Kamera, die Aufnahme landet in dieser Bauakte. Unter **Weitere
+Erfasst wird über den gelben Knopf **Erfassen** unten rechts: Er öffnet die Auswahl aller Erfassungen (Abschnitt „Erfassen in der Bauakte“).
+**Foto aufnehmen** oben in der Bauakte öffnet sofort die Kamera, die Aufnahme landet in dieser Bauakte. **Bearbeiten**
+daneben öffnet die Basisdaten (nur mit dem Recht zum Bearbeiten). Unter **Weitere
 Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten erfassen**,
 **Verlauf** und **In Teams öffnen**. **Stornieren …** steht im Menü des Stands.
 

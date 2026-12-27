@@ -11,14 +11,16 @@ wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit e
 Die Seite ist eine Liste wie in den Apps von Apple und folgt dem Arbeitstag: oben kurz der Stand, dann die Arbeit,
 danach alles Weitere. Von oben nach unten:
 
-1. **Datum** und **Begrüßung** in zwei Zeilen („Guten Morgen,“ und „M. Huber“), rechts daneben klein das **Wetter** von
+1. Der dunkelblaue **Kopf** mit **Begrüßung** („Guten Morgen, M. Huber“), **Datum** und **Wetter** von
    heute an Ihrer Baustelle, sonst am Lager (Temperatur, Spanne und Regenwahrscheinlichkeit; Quelle Deutscher
-   Wetterdienst). Darunter klein der **Abgleich** („Alles
-   übertragen“, „Offline“, „Bitte prüfen“; ein Tipp öffnet die Synchronisation). Oben rechts stehen der **Kalender**
+   Wetterdienst). Rechts zeigt eine Kapsel den Stand der Übertragung: **Gesichert**, **Überträgt**, **Offline**, die Zahl
+   der offenen Einträge oder **Prüfen**; ein Tipp öffnet die Synchronisation. Oben rechts stehen der **Kalender**
    (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
    Eine angekündigte **Wartung**, eine **Störung** oder eine **Warnung** steht als farbige Karte direkt darunter, vor allem
    anderen (höchstens zwei); ein Tipp öffnet die Details.
+   Ist alles übertragen und liegt keine Störung vor, steht dort **Alles in Ordnung**. Eine ungelesene Chatnachricht
+   erscheint als Karte **Neue Nachricht** mit den Knöpfen **Antworten** und **Gelesen**.
    Es folgen das Suchfeld **Baustelle, Kunde oder Ort suchen** und die großen Kacheln **Meine Einsätze**, **Kalender**,
    **Baustellen**, **Chat**, **Fotos erfassen**, **Tagesbericht**, **Material** und **Kunden** (je nach Modul und Recht).
    Darunter öffnet **Neue Baustelle** direkt das geführte Anlegen einer Bauakte (nur mit dem Recht zum Anlegen).
