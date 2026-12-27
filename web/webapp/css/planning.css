@@ -709,7 +709,10 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoTgBefore::before, .eoTgAfter::after { content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; }
 .eoTgBefore::before { left: 6px; transform: rotate(-135deg); }
 .eoTgAfter::after { right: 6px; transform: rotate(45deg); }
-.eoTgBarTime { font-weight: 400; }
+/* Uhrzeit bleibt ganz stehen, der Titel wird bei wenig Platz gekürzt. */
+.eoTgBar { display: flex; }
+.eoTgBarTime { flex: none; margin-right: 0.25rem; font-weight: 400; }
+.eoTgBarTitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .eoTgBar:hover { filter: brightness(1.08); }
 .eoTgBar, .eoTgBandMore { position: absolute; height: 21px; box-sizing: border-box; border-radius: 4px; padding: 0 0.375rem; font-size: 0.75rem; line-height: 19px; font-weight: 600;
 	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; border: 1px solid transparent; }
