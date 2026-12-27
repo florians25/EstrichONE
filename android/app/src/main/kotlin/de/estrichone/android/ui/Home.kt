@@ -21,12 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -195,11 +192,6 @@ fun HomeScreen() {
         message.value = if (unreadChat == 0) null else runCatching { withContext(Dispatchers.IO) { session.api.chatConversations() } }.getOrNull()
             ?.filter { it.unreadCount > 0 && !it.muted }?.maxByOrNull { it.lastActivity ?: Instant.EPOCH }
     }
-    val health by session.health.collectAsState()
-    val openNotices = noticeState.open(session)
-    // Grüne Karte nur nach einem gelungenen Abgleich, ohne Wartendes, Abgelehntes, Störung oder Warnung.
-    val allGood = status.outcome == de.estrichone.core.SyncOutcome.Completed && status.summary.isSettled && !status.summary.hasProblems &&
-        status.failure == null && health.isEmpty() && openNotices.all { it.tone == NoticeItem.Tone.Information }
     val greeting = "${Dates.greeting(clock)}, ${de.estrichone.core.PersonName.short(session.user.displayName)}"
     ScreenScaffold(greeting, root = true, subtitle = Dates.long(today), titleLines = 2, headerBelow = {
         // Zweite Zeile der Kopfzeile: links das Wetter, rechts Kalender, Benachrichtigungen und Menü.
@@ -225,7 +217,6 @@ fun HomeScreen() {
             val internalToday = plan?.internalOn(today.toString()).orEmpty()
             // Wartung, Störung und Warnungen stehen groß ganz oben, vor allem anderen.
             item(key = "noticeCards") { TodayNoticeCards(session, noticeState) }
-            if (allGood) item(key = "allGood") { AllGoodCard() }
             message.value?.let { c ->
                 item(key = "message") {
                     NewMessageCard(c, canReply = chat?.readOnly != true && c.canPost, onOpen = { nav.openChat(c.id) }, onRead = {
@@ -509,28 +500,16 @@ private fun DayLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 4.dp, bottom = Space.s).semantics { heading(); contentDescription = text })
 }
 
-/** Grüne Karte: alles übertragen, keine Störung. */
-@Composable
-private fun AllGoodCard() {
-    Row(Modifier.fillMaxWidth().padding(bottom = Space.s).clip(RoundedCornerShape(CardRadius)).background(tones.successSoft)
-        .padding(horizontal = 16.dp, vertical = 12.dp).testTag("allGood"), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.CheckCircle, null, tint = tones.success, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Alles in Ordnung", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tones.success)
-            Text("Alle Daten sind gesichert.", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
 /** Neueste ungelesene Chatnachricht: Absender, Zeit, Text, „Antworten“ öffnet die Unterhaltung, „Gelesen“ hakt sie ab. */
 @Composable
 private fun NewMessageCard(c: ChatConversation, canReply: Boolean, onOpen: () -> Unit, onRead: () -> Unit) {
     val last = c.lastMessage
     SectionCard(Modifier.padding(bottom = Space.s).testTag("newMessage")) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Box(Modifier.width(6.dp).fillMaxHeight().background(tones.yellow))
-            Column(Modifier.weight(1f).padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 14.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tones.infoSoft), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.ChatBubbleOutline, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp, end = 16.dp, bottom = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (c.unreadCount == 1) "Neue Nachricht" else "Neue Nachrichten (${c.unreadCount})", style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))

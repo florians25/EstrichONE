@@ -490,9 +490,10 @@ private fun MainActions(onPhoto: (() -> Unit)?, onEdit: (() -> Unit)?) {
             edit(Modifier.fillMaxWidth())
         }
     } else {
-        Row(Modifier.fillMaxWidth().padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            photo(Modifier.weight(1f))
-            edit(Modifier.weight(1f))
+        // Beide gleich breit und gleich hoch, auch wenn eine Beschriftung umbricht.
+        Row(Modifier.fillMaxWidth().padding(top = Space.m).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            photo(Modifier.weight(1f).fillMaxHeight())
+            edit(Modifier.weight(1f).fillMaxHeight())
         }
     }
 }

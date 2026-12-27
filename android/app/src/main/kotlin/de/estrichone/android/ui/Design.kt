@@ -22,9 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -224,19 +222,20 @@ fun HeaderTextButton(text: String, modifier: Modifier = Modifier, onClick: () ->
     }
 }
 
-/** Übertragungsstand als Pille in der Kopfzeile; öffnet die Synchronisation. */
+/** Kapsel in der Kopfzeile, nur wenn etwas ansteht (offline, wartend, Fehler); öffnet die Synchronisation. */
 @Composable
 fun SyncPill(modifier: Modifier = Modifier) {
     val session = LocalSession.current
     val nav = LocalNav.current
     val status by session.status.collectAsState()
     val waiting = status.summary.pendingOperations + status.summary.pendingUploads
+    // Während der Übertragung nichts einblenden: Sie dauert meist nur Sekunden.
+    if (status.running) return
     val (icon, text) = when {
-        status.running -> Icons.Filled.Sync to "Überträgt"
         status.summary.hasProblems -> Icons.Filled.ErrorOutline to "Prüfen"
         status.offline -> Icons.Filled.CloudOff to "Offline"
         waiting > 0 -> Icons.Filled.CloudUpload to "$waiting offen"
-        else -> Icons.Filled.Done to "Gesichert"
+        else -> return
     }
     Box(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable { nav.push(Route.Sync) }

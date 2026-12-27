@@ -77,31 +77,31 @@ struct SyncBadgeState: Equatable {
     var short: String
     var text: String
     var problem = false
-    /// Alles übertragen, nichts zu tun.
-    var isSettled = false
+    /// Fehler, Wartung oder offline: im Kopf anzeigen. Ist alles übertragen oder läuft es gerade, bleibt der Kopf leer.
+    var needsAttention = false
 
     @MainActor
     static func make(_ sync: SyncController?) -> SyncBadgeState {
-        guard let sync else { return SyncBadgeState(symbol: "icloud.slash", short: "Offline", text: "Nicht verbunden") }
+        guard let sync else { return SyncBadgeState(symbol: "icloud.slash", short: "Offline", text: "Nicht verbunden", needsAttention: true) }
         if sync.isRunning { return SyncBadgeState(symbol: "arrow.triangle.2.circlepath", short: "Überträgt", text: "Wird abgeglichen") }
-        if sync.maintenanceMessage != nil { return SyncBadgeState(symbol: "wrench.and.screwdriver", short: "Wartung", text: "Wartung") }
+        if sync.maintenanceMessage != nil { return SyncBadgeState(symbol: "wrench.and.screwdriver", short: "Wartung", text: "Wartung", needsAttention: true) }
         if sync.isOffline {
             // Offline: sagen, wie viel sicher auf dem Gerät wartet; die Zeile über den Reitern nennt es im Einzelnen.
             let count = sync.transfer.waitingCount
             return SyncBadgeState(symbol: "icloud.slash", short: count == 0 ? "Offline" : "\(count) offen",
-                                  text: count == 0 ? "Offline" : (count == 1 ? "Offline, 1 wartet" : "Offline, \(count) warten"))
+                                  text: count == 0 ? "Offline" : (count == 1 ? "Offline, 1 wartet" : "Offline, \(count) warten"), needsAttention: true)
         }
         if sync.summary?.hasProblems == true {
-            return SyncBadgeState(symbol: "exclamationmark.icloud", short: "Prüfen", text: "Bitte prüfen", problem: true)
+            return SyncBadgeState(symbol: "exclamationmark.icloud", short: "Prüfen", text: "Bitte prüfen", problem: true, needsAttention: true)
         }
         if let summary = sync.summary, !summary.isSettled {
             return SyncBadgeState(symbol: "icloud.and.arrow.up", short: "Überträgt", text: "Wird übertragen")
         }
-        return SyncBadgeState(symbol: "checkmark", short: "Gesichert", text: "Alles übertragen", isSettled: true)
+        return SyncBadgeState(symbol: "checkmark.icloud", short: "Übertragen", text: "Alles übertragen")
     }
 }
 
-/// „Gesichert“ in der dunkelblauen Kopfzeile: halbdurchsichtige Kapsel, öffnet die Seite Synchronisation.
+/// Stand der Übertragung in der dunkelblauen Kopfzeile, wenn etwas ansteht: halbdurchsichtige Kapsel, öffnet die Seite Synchronisation.
 struct SyncPill: View {
     let state: SyncBadgeState
     let open: () -> Void
@@ -223,15 +223,5 @@ struct NavyRow: ViewModifier {
         content
             .environment(\.colorScheme, .dark)
             .listRowBackground(LinearGradient(colors: [Theme.headerTop, Theme.headerBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-    }
-}
-
-/// Fläche einer Karte mit gelber Kante links (neue Nachricht).
-struct BrandEdgeBackground: View {
-    var body: some View {
-        HStack(spacing: 0) {
-            Theme.brand.frame(width: 6)
-            Theme.surface
-        }
     }
 }

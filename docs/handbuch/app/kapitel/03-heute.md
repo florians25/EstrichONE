@@ -13,13 +13,13 @@ danach alles Weitere. Von oben nach unten:
 
 1. Der dunkelblaue **Kopf** mit **Begrüßung** („Guten Morgen, M. Huber“), **Datum** und **Wetter** von
    heute an Ihrer Baustelle, sonst am Lager (Temperatur, Spanne und Regenwahrscheinlichkeit; Quelle Deutscher
-   Wetterdienst). Rechts zeigt eine Kapsel den Stand der Übertragung: **Gesichert**, **Überträgt**, **Offline**, die Zahl
+   Wetterdienst). Steht bei der Übertragung etwas an, erscheint rechts eine Kapsel: **Offline**, die Zahl
    der offenen Einträge oder **Prüfen**; ein Tipp öffnet die Synchronisation. Oben rechts stehen der **Kalender**
    (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
    Eine angekündigte **Wartung**, eine **Störung** oder eine **Warnung** steht als farbige Karte direkt darunter, vor allem
    anderen (höchstens zwei); ein Tipp öffnet die Details.
-   Ist alles übertragen und liegt keine Störung vor, steht dort **Alles in Ordnung**. Eine ungelesene Chatnachricht
+   Eine ungelesene Chatnachricht
    erscheint als Karte **Neue Nachricht** mit den Knöpfen **Antworten** und **Gelesen**.
    Es folgen das Suchfeld **Baustelle, Kunde oder Ort suchen** und die großen Kacheln **Meine Einsätze**, **Kalender**,
    **Baustellen**, **Chat**, **Fotos erfassen**, **Tagesbericht**, **Material** und **Kunden** (je nach Modul und Recht).

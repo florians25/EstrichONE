@@ -36,7 +36,7 @@ struct EstrichButtonStyle: PrimitiveButtonStyle {
             configuration.label
                 .labelStyle(TightLabelStyle())
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .modifier(ButtonLines(fullWidth: fullWidth))
                 .modifier(BrandInk(isOn: prominent))
                 .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? 30 : nil)
         }
@@ -51,6 +51,18 @@ struct EstrichButtonStyle: PrimitiveButtonStyle {
         case .destructive:
             button.buttonStyle(.bordered).tint(Theme.danger)
         }
+    }
+}
+
+/// Knöpfe über die ganze Breite einzeilig, damit nebeneinanderliegende gleich hoch sind; bei sehr großer Schrift zwei Zeilen.
+private struct ButtonLines: ViewModifier {
+    let fullWidth: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .lineLimit(fullWidth && !typeSize.isAccessibilitySize ? 1 : 2)
+            .minimumScaleFactor(0.8)
     }
 }
 

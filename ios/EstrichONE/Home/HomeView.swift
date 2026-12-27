@@ -407,19 +407,20 @@ struct HomeView: View {
             // Wartung, Störung und Warnungen stehen groß vor allem anderen; darunter Suche und große Kacheln.
             if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
             statusRows
-            allFineRow
             messageRow
             searchRow
             startRow
         }
     }
 
-    /// Dunkelblauer Kopf: Gruß mit Namen, darunter Datum und Wetter, rechts der Stand der Übertragung.
+    /// Dunkelblauer Kopf: Gruß mit Namen, darunter Datum und Wetter; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
     private var greetingHeader: some View {
         BrandHeader {
-            SyncPill(state: syncState) { show(.sync) }
-                .disabled(model.active?.sync == nil)
-                .accessibilityIdentifier("todaySyncHint")
+            if syncState.needsAttention {
+                SyncPill(state: syncState) { show(.sync) }
+                    .disabled(model.active?.sync == nil)
+                    .accessibilityIdentifier("todaySyncHint")
+            }
         } detail: {
             VStack(alignment: .leading, spacing: 3) {
                 let greeting = greeting
@@ -453,47 +454,26 @@ struct HomeView: View {
             .accessibilityIdentifier("todayDate")
     }
 
-    /// „Alles in Ordnung“ nur, wenn wirklich alles übertragen ist und keine Störung, Wartung oder Mitteilung ansteht.
-    @ViewBuilder
-    private var allFineRow: some View {
-        if loaded, let sync = model.active?.sync, syncState.isSettled, sync.lastOutcome == .completed, sync.healthBanners.isEmpty,
-           NoticePresentation.items(sync.notices, now: .now).isEmpty {
-            HStack(spacing: Space.m) {
-                Image(systemName: "checkmark")
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Theme.call, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Alles in Ordnung").font(Typo.headline).foregroundStyle(Theme.textPrimary)
-                    Text("Alle Daten sind gesichert.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(Space.m)
-            .background(Theme.successSoft, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("todayAllFine")
-            .freeCardRow()
-        }
-    }
-
     /// Neueste ungelesene Nachricht aus dem Chat mit „Antworten“ und „Gelesen“.
     @ViewBuilder
     private var messageRow: some View {
         if let message = unreadChat, chatAvailable, model.active?.sync?.chat?.readOnly != true, (model.active?.sync?.chat?.unreadCount ?? 0) > 0 {
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Neue Nachricht").font(Typo.subheadStrong).foregroundStyle(Theme.accent)
-                    Spacer(minLength: Space.s)
-                    if let date = message.lastMessageAt {
-                        Text(date.shortStamp).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(alignment: .top, spacing: Space.m) {
+                    IconBadge(symbol: "bubble.left.fill", size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Neue Nachricht").font(Typo.metaStrong).foregroundStyle(Theme.accent)
+                            Spacer(minLength: Space.s)
+                            if let date = message.lastMessageAt {
+                                Text(date.shortStamp).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        Text(message.title).font(Typo.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        if let text = message.lastMessageText {
+                            Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                        }
                     }
-                }
-                Text(message.title).font(Typo.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                if let text = message.lastMessageText {
-                    Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
                 }
                 HStack(spacing: Space.s) {
                     Button("Antworten") { openChat(message.id) }
@@ -503,13 +483,9 @@ struct HomeView: View {
                         .estrichButton(.secondary, size: .regular, fullWidth: true)
                         .accessibilityIdentifier("todayMessageRead")
                 }
-                .padding(.top, Space.xs)
             }
-            .padding(.vertical, Space.m)
-            .padding(.trailing, Space.m)
-            .padding(.leading, Space.l + 2)
-            .background { BrandEdgeBackground() }
-            .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .padding(Space.m + 2)
+            .card()
             .freeCardRow()
         }
     }

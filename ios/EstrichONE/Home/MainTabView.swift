@@ -309,15 +309,10 @@ struct RootToolbar: ViewModifier {
     var showsMaintenance = true
     @Environment(AppModel.self) private var model
     @State private var explainsMaintenance = false
-    /// Seite Synchronisation (Kapsel „Gesichert“).
-    @State private var showsSync = false
 
     func body(content: Content) -> some View {
         content
             .toolbar {
-                if showsMaintenance {
-                    ToolbarItem(placement: .topBarLeading) { syncButton }
-                }
                 if model.isDemo, !ShotOptions.hidesDemoMarks {
                     ToolbarItem(placement: .topBarLeading) {
                         Menu {
@@ -346,39 +341,11 @@ struct RootToolbar: ViewModifier {
                     }
                 }
             }
-            .sheet(isPresented: $showsSync) {
-                if let sync = model.active?.sync {
-                    NavigationStack {
-                        SyncView(sync: sync)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { showsSync = false } }
-                            }
-                    }
-                }
-            }
             .alert("Wartung des Servers", isPresented: $explainsMaintenance) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("\(maintenanceMessage ?? "Der Server wird gewartet.")\n\n\(maintenanceNote)")
             }
-    }
-
-    /// „Gesichert“ oben links; öffnet die Seite Synchronisation.
-    private var syncButton: some View {
-        let state = SyncBadgeState.make(model.active?.sync)
-        return Button { showsSync = true } label: {
-            HStack(spacing: 5) {
-                Image(systemName: state.symbol).imageScale(.small)
-                Text(state.short).lineLimit(1)
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .fixedSize()
-        }
-        .disabled(model.active?.sync == nil)
-        .accessibilityLabel("Abgleich: \(state.text)")
-        .accessibilityHint("Öffnet die Synchronisation")
-        .accessibilityIdentifier("rootSyncButton")
     }
 
     private var maintenanceNote: String {
