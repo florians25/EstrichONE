@@ -165,7 +165,7 @@ struct ChatArchiveNotice: View {
                 .foregroundStyle(.secondary)
             if let targets, !targets.candidates.isEmpty {
                 OpenInTeamsButton(targets: targets)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).tint(Theme.accentFill)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

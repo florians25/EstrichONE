@@ -481,7 +481,7 @@ struct CalendarEditorView: View {
                         save(draft)
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.accentFill)
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("calendarSaveButton")
             }

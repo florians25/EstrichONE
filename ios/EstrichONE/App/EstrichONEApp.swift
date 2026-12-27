@@ -21,6 +21,8 @@ struct EstrichONEApp: App {
                         .modifier(ShotWidthFrame(width: session.shotWidth))
                 }
             }
+            // Dunkelblau für alles Bedienbare; Blätter übernehmen es.
+            .tint(Theme.accent)
             .onOpenURL { session.model.handle(url: $0) }
         }
         .onChange(of: scenePhase) { _, phase in

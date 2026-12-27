@@ -58,7 +58,7 @@ struct CustomerMailView: View {
                 Text(loadError)
             } actions: {
                 Button("Erneut versuchen") { Task { await load() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).tint(Theme.accentFill)
             }
         } else if let compose, !compose.configured {
             ContentUnavailableView {

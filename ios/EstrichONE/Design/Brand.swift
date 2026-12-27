@@ -1,5 +1,6 @@
 import EstrichCore
 import SwiftUI
+import UIKit
 
 /// Kopfbereiche und Bedienelemente im Erscheinungsbild von EstrichONE: dunkelblaue Kopfzeile mit weißer Schrift, gelbe
 /// Hauptaktion, heller Seitenhintergrund. Knöpfe in den Leisten und die Reiterleiste bleiben Systemelemente (Liquid Glass ab iOS 26).
@@ -15,6 +16,35 @@ struct BrandBar: ViewModifier {
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .background(DarkNavigationBar().frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
+/// Knöpfe der Navigationsleiste als dunkles Glas auf der dunkelblauen Kopfzeile. `toolbarColorScheme` färbt nur die Schrift;
+/// das Glas (ab iOS 26) folgt dem Erscheinungsbild der Leiste. Beim Verlassen gilt wieder das des Geräts (Eingabemasken).
+private struct DarkNavigationBar: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        private weak var bar: UINavigationBar?
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            bar = navigationController?.navigationBar
+            bar?.overrideUserInterfaceStyle = .dark
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            bar = navigationController?.navigationBar
+            bar?.overrideUserInterfaceStyle = .dark
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            bar?.overrideUserInterfaceStyle = .unspecified
+        }
     }
 }
 
