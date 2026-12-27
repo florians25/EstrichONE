@@ -22,7 +22,7 @@ struct UpdateAnnounceBanner: View {
                     }
                     .padding(.horizontal, Space.l)
                     .padding(.vertical, Space.m)
-                    .background(Theme.warningSoft)
+                    .background(Theme.warningSoft, ignoresSafeAreaEdges: .horizontal)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("updateAnnounce")
                 }

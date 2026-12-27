@@ -7,12 +7,14 @@ import UIKit
 struct BrandBar: ViewModifier {
     /// Unter der Leiste folgt ein eigener Kopf (`BrandHeader`): nur die obere Farbe, der Verlauf läuft im Kopf weiter.
     var joinsHeader = false
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
+        let colors = Theme.header(colorScheme)
         content
             .scrollContentBackground(.hidden)
             .background(Theme.canvas.ignoresSafeArea())
-            .toolbarBackground(LinearGradient(colors: [Theme.headerTop, joinsHeader ? Theme.headerTop : Theme.headerBottom],
+            .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader ? colors.top : colors.bottom],
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)

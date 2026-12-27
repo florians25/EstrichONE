@@ -14,6 +14,10 @@ enum Theme {
     static let ice = Color(hex: 0xCFE5FF)
     /// Verlauf der Kopfzeilen.
     static let headerTop = Color.dynamic(light: 0x0B2A9C, dark: 0x0B1F6B)
+    /// Dieselben Farben fest je Erscheinungsbild: In der Navigationsleiste gilt immer das dunkle, dynamische Farben wären dort falsch.
+    static func header(_ scheme: ColorScheme) -> (top: Color, bottom: Color) {
+        scheme == .dark ? (Color(hex: 0x0B1F6B), Color(hex: 0x050D2E)) : (Color(hex: 0x0B2A9C), Color(hex: 0x07174F))
+    }
     static let headerBottom = Color.dynamic(light: 0x07174F, dark: 0x050D2E)
     /// Hauptaktion (gelb) mit dunkelblauer Schrift.
     static let brand = Color(hex: 0xF5C800)

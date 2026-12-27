@@ -176,6 +176,7 @@ struct MoreView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.top, Space.m, for: .scrollContent)
             .pageTitle("Mehr")
             .navigationBarTitleDisplayMode(.large)
             .rootToolbar()

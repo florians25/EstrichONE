@@ -179,6 +179,7 @@ struct BauaktenListView: View {
             #endif
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, Space.m, for: .scrollContent)
         .pageTitle("Baustellen")
         .searchable(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .toolbar {

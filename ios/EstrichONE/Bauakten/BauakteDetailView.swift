@@ -304,6 +304,7 @@ struct BauakteDetailView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.top, Space.m, for: .scrollContent)
             .listSectionSpacing(.compact)
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
@@ -473,7 +474,9 @@ struct BauakteDetailView: View {
         let main = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.s))
         return VStack(spacing: Space.m) {
         main {
-            Button { action = .photo } label: { Label("Foto aufnehmen", systemImage: "camera.fill") }
+            Button { action = .photo } label: {
+                Label { Text("Foto aufnehmen").lineLimit(1).minimumScaleFactor(0.8) } icon: { Image(systemName: "camera.fill") }
+            }
                 .estrichButton(.primary, size: .regular, fullWidth: true)
                 .disabled(content.viewOnly)
                 .accessibilityIdentifier("addPhotoButton")

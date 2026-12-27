@@ -256,6 +256,7 @@ struct HomeView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.top, Space.m, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
             .task(id: loaded) {
                 // Screenshot-Modus: „…-unten“ zeigt den unteren Teil.

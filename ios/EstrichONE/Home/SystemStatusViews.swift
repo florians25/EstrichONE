@@ -53,12 +53,6 @@ struct SystemStatusStrip: View {
                     }
                 }
             }
-            // Farbe der ersten Zeile hinter der Statusleiste.
-            .background(alignment: .top) {
-                (notices.first.map { $0.tone == .error ? Theme.dangerSoft : Theme.warningSoft }
-                    ?? banners.first.map { $0.level == .critical ? Theme.dangerSoft : Theme.warningSoft } ?? Theme.fill)
-                    .ignoresSafeArea(edges: .top)
-            }
             .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: sync)
             .sheet(item: $detail) { item in
                 NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
@@ -182,7 +176,7 @@ struct StripRow: View {
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity)
-        .background(tone == .neutral ? Theme.fill : tone.background)
+        .background(tone == .neutral ? Theme.fill : tone.background, ignoresSafeAreaEdges: .horizontal)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.separator).frame(height: 0.5) }
         .accessibilityElement(children: .combine)
     }

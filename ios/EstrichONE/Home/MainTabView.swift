@@ -15,6 +15,7 @@ struct MainTabView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selection: Tab = .today
     /// Meldungen mit neuer Antwort der IT (Abzeichen am Reiter „Mehr“).
     @State private var unreadTickets = 0
@@ -75,6 +76,8 @@ struct MainTabView: View {
         }
         .modifier(TabBarOnly())
         }
+        // Hinter der Statusleiste bleibt es dunkelblau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
+        .background(alignment: .top) { Theme.header(colorScheme).top.frame(height: 1).ignoresSafeArea(edges: .top) }
         .modifier(ServerOutageSheet(sync: model.active?.sync, isPresented: $showsOutage))
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)
         .onChange(of: showsChat) { _, visible in
