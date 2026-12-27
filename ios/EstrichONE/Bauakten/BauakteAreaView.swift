@@ -37,6 +37,8 @@ struct BauakteAreaView: View {
     /// Blatt „Per E-Mail senden“ für ein Dokument bzw. Protokoll (nur online, Recht „E-Mails an Kunden senden“).
     @State private var mailing: CustomerMailTarget?
     @State private var canMail = false
+    /// Rechte des Benutzers: „Hinzufügen“ nur anbieten, was die Rolle darf.
+    @State private var permissions: Set<String> = []
     /// Bautagebuch-Bericht bzw. Behinderungsprotokoll drucken oder teilen.
     @State private var printingDiary = false
     /// Bautagebuch (iPhone): Filter nach Verfasser und Zeitraum.
@@ -84,7 +86,18 @@ struct BauakteAreaView: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .modifier(AreaTitle(title: area.title, embedded: embedded))
-        .toolbar { ToolbarItem(placement: .primaryAction) { addMenu } }
+        .toolbar {
+            if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
+        }
+        .task { permissions = await MaterialPermissions.load(model) }
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+            if floatsAdd, canAdd {
+                addMenu
+                    .buttonStyle(.plain)
+                    .padding(.trailing, Space.l)
+                    .padding(.vertical, Space.m)
+            }
+        }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
             if let message { toast = .success(message) }
             Task { await reload() }
@@ -193,6 +206,32 @@ struct BauakteAreaView: View {
 
     // MARK: Hinzufügen
 
+    /// Eigene Seite (iPhone): gelber Knopf unten rechts. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
+    private var floatsAdd: Bool { !embedded && area != .project }
+
+    /// Wie im Blatt „Erfassen“ der Bauakte; Räume, Kontakte und Basisdaten sind Stammdaten.
+    private var canAdd: Bool {
+        guard !content.viewOnly else { return false }
+        let rights = BauakteRights.orUnknown(permissions)
+        return switch area {
+        case .media: rights.uploadsPhotos
+        case .work: rights.editsWork
+        case .diary: rights.writesDiary
+        case .initialInspection, .protocols: rights.writesInspections
+        case .rooms, .project, .contacts: content.canEditBauakte
+        case .notes: rights.writesNotes
+        }
+    }
+
+    @ViewBuilder
+    private func addLabel(_ title: String, short: String? = nil) -> some View {
+        if floatsAdd {
+            FloatingAddLabel(title: short ?? title).accessibilityLabel(title)
+        } else {
+            Label(title, systemImage: "plus")
+        }
+    }
+
     @ViewBuilder
     private var addMenu: some View {
         switch area {
@@ -201,26 +240,26 @@ struct BauakteAreaView: View {
                 Button(BauakteAction.photo.title, systemImage: "camera") { action = .photo }
                 Button(BauakteAction.video.title, systemImage: "video") { action = .video }
                 Button(BauakteAction.scan.title, systemImage: "doc.viewfinder") { action = .scan }
-            } label: { Label("Hinzufügen", systemImage: "plus") }
+            } label: { addLabel("Hinzufügen") }
         case .work:
             Menu {
                 Button(BauakteAction.defect.title, systemImage: "exclamationmark.triangle") { action = .defect }
                 Button(BauakteAction.task.title, systemImage: "checklist.unchecked") { action = .task }
-            } label: { Label("Hinzufügen", systemImage: "plus") }
+            } label: { addLabel("Hinzufügen") }
         case .diary:
-            Button { action = .diary } label: { Label("Neuer Eintrag", systemImage: "plus") }
+            Button { action = .diary } label: { addLabel("Neuer Tagesbericht", short: "Tagesbericht") }
         case .rooms:
-            Button { editingRoom = RoomEditing() } label: { Label("Raum hinzufügen", systemImage: "plus") }
+            Button { editingRoom = RoomEditing() } label: { addLabel("Raum hinzufügen", short: "Raum") }
                 .accessibilityIdentifier("addRoomButton")
         case .initialInspection:
-            Button { action = .inspection } label: { Label(BauakteAction.inspection.title, systemImage: "plus") }
+            Button { action = .inspection } label: { addLabel(BauakteAction.inspection.title) }
                 .accessibilityIdentifier("addInspectionButton")
         case .protocols:
             Menu {
                 Button(BauakteAction.acceptance.title, systemImage: "signature") { action = .acceptance }
                     .accessibilityIdentifier("addAcceptanceButton")
                 Button(BauakteAction.measurement.title, systemImage: "drop") { action = .measurement }
-            } label: { Label("Hinzufügen", systemImage: "plus") }
+            } label: { addLabel("Hinzufügen") }
         case .project:
             Button("Bearbeiten") { action = .project }
                 .accessibilityIdentifier("editProjectButton")
@@ -231,9 +270,9 @@ struct BauakteAreaView: View {
                 Button(content.customer == nil ? "Kunde zuordnen" : "Kunde ändern", systemImage: "person.crop.circle.badge.plus") {
                     choosingCustomer = true
                 }
-            } label: { Label("Hinzufügen", systemImage: "plus") }
+            } label: { addLabel("Hinzufügen") }
         case .notes:
-            Button { action = .note } label: { Label("Neue Notiz", systemImage: "plus") }
+            Button { action = .note } label: { addLabel("Neue Notiz", short: "Notiz") }
         }
     }
 

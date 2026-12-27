@@ -13,8 +13,8 @@ danach alles Weitere. Von oben nach unten:
 
 1. Der dunkelblaue **Kopf** mit **Begrüßung** („Guten Morgen, M. Huber“), **Datum** und **Wetter** von
    heute an Ihrer Baustelle, sonst am Lager (Temperatur, Spanne und Regenwahrscheinlichkeit; Quelle Deutscher
-   Wetterdienst). Steht bei der Übertragung etwas an, erscheint rechts eine Kapsel: **Offline**, die Zahl
-   der offenen Einträge oder **Prüfen**; ein Tipp öffnet die Synchronisation. Oben rechts stehen der **Kalender**
+   Wetterdienst). Nur wenn der Server einen Eintrag nicht
+   übernehmen konnte, erscheint rechts die Kapsel **Prüfen**; ein Tipp öffnet die Synchronisation. Oben rechts stehen der **Kalender**
    (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
    Eine angekündigte **Wartung**, eine **Störung** oder eine **Warnung** steht als farbige Karte direkt darunter, vor allem

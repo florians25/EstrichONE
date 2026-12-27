@@ -204,15 +204,15 @@ struct InquiryDetailView: View {
                 Text(subject).font(Typo.body).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
             if let phone = item.callerPhone, let url = ContactLink.phone(phone) {
-                linkRow(phone, symbol: "phone", hint: "Anrufen", url: url)
+                linkRow(phone, kind: .call, hint: "Anrufen", url: url)
             }
             if let mail = item.callerEmail, let url = ContactLink.email(mail) {
-                linkRow(mail, symbol: "envelope", hint: "E-Mail schreiben", url: url)
+                linkRow(mail, kind: .mail, hint: "E-Mail schreiben", url: url)
             }
             if let address = item.address, let url = URL(string: "https://maps.apple.com/")?.appending(queryItems: [
                 URLQueryItem(name: "daddr", value: address.replacingOccurrences(of: "\n", with: ", ")),
             ]) {
-                linkRow(address, symbol: "mappin.and.ellipse", hint: "Route öffnen", url: url)
+                linkRow(address, kind: .route, hint: "Route öffnen", url: url)
             }
             if let bauakte = item.convertedBauakteId {
                 NavigationLink {
@@ -285,8 +285,21 @@ struct InquiryDetailView: View {
         .interactiveDismissDisabled(!value.isEmpty)
     }
 
-    private func linkRow(_ title: String, symbol: String, hint: String, url: URL) -> some View {
-        Button { openURL(url) } label: { rowLabel(title, symbol: symbol) }
+    /// Angabe mit rundem Knopf rechts wie bei den Kontakten der Bauakte; die ganze Zeile ist antippbar.
+    private func linkRow(_ title: String, kind: RoundAction.Kind, hint: String, url: URL) -> some View {
+        Button { openURL(url) } label: {
+            HStack(spacing: Space.m) {
+                Text(title).font(Typo.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: kind.symbol)
+                    .font(.body.weight(SymbolWeight.control))
+                    .foregroundStyle(kind.ink)
+                    .frame(width: Size.minTap, height: Size.minTap)
+                    .background(kind.fill, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
             .buttonStyle(.plain)
             .accessibilityHint(hint)
     }

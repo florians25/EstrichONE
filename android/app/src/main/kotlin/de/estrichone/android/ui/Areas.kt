@@ -84,6 +84,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
+import de.estrichone.core.BauakteRights
 import de.estrichone.core.CheckResult
 import de.estrichone.core.FeedbackKind
 import de.estrichone.android.AppModel
@@ -159,9 +161,12 @@ private fun AreaContent(bauakteId: String, area: AreaKind) {
 }
 
 @Composable
-internal fun AddButton(text: String, onClick: () -> Unit) {
+internal fun AddButton(text: String, allowed: (BauakteRights) -> Boolean = { true }, icon: ImageVector = Icons.Filled.Add, onClick: () -> Unit) {
     if (LocalViewOnly.current) return
-    ExtendedFloatingActionButton(onClick = onClick, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(text) })
+    // Nur anbieten, was die Rolle darf (wie im Blatt „Erfassen“).
+    val permissions by LocalSession.current.permissions.collectAsState()
+    if (!allowed(BauakteRights.orUnknown(permissions))) return
+    ExtendedFloatingActionButton(onClick = onClick, icon = { Icon(icon, null) }, text = { Text(text) })
 }
 
 @Composable
@@ -170,7 +175,7 @@ private fun NotesArea(id: String) {
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SiteNote?>(null) }
     val notes by session.local(id) { session.service.notes(id) }
-    ScreenScaffold(AreaKind.Notes.title, floating = { AddButton("Notiz") { adding = true } }) { padding ->
+    ScreenScaffold(AreaKind.Notes.title, floating = { AddButton("Notiz", { it.writesNotes }) { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
             if (notes.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.StickyNote2, "Noch keine Notizen", "Hinweise für alle, die auf der Baustelle arbeiten.") }
             items(notes, key = { it.id }) { note ->
@@ -239,7 +244,7 @@ private fun PhotosArea(id: String) {
             IconButton(onClick = { video = true }) { Icon(Icons.Filled.Videocam, "Video aufnehmen") }
         }
     }, floating = {
-        if (!selecting) ExtendedFloatingActionButton(onClick = { nav.push(Route.Camera(id)) }, icon = { Icon(Icons.Filled.PhotoCamera, null) }, text = { Text("Foto") })
+        if (!selecting) AddButton("Foto", { it.uploadsPhotos }, Icons.Filled.PhotoCamera) { nav.push(Route.Camera(id)) }
     }) { padding ->
         if (photos.isEmpty()) {
             EmptyState(Icons.Outlined.PhotoLibrary, "Noch keine Fotos", "Fotos werden sofort auf dem Gerät gespeichert und im Hintergrund übertragen.",
@@ -400,7 +405,7 @@ private fun DocumentsArea(id: String) {
     ScreenScaffold(AreaKind.Documents.title, actions = {
         IconButton(onClick = { nav.push(Route.Camera(id, scan = true)) }) { Icon(Icons.Filled.DocumentScanner, "Scannen") }
     }, floating = {
-        ExtendedFloatingActionButton(onClick = { importing = true }, icon = { Icon(Icons.Filled.UploadFile, null) }, text = { Text("Datei") })
+        AddButton("Datei", { it.uploadsPhotos }, Icons.Filled.UploadFile) { importing = true }
     }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             if (documents.isEmpty()) item { EmptyState(Icons.Outlined.Description, "Keine Dokumente", "Lieferscheine, Pläne und Protokolle scannen oder als Datei ablegen.") }
@@ -469,7 +474,7 @@ private fun TasksArea(id: String) {
     val visible = tasks.filter { showDone || it.isOpen }
     ScreenScaffold(AreaKind.Tasks.title, actions = {
         IconButton(onClick = { adding = WorkItemKind.Defect }) { Icon(Icons.Outlined.ReportProblem, "Mangel melden") }
-    }, floating = { AddButton("Aufgabe") { adding = WorkItemKind.Task } }) { padding ->
+    }, floating = { AddButton("Aufgabe", { it.editsWork }) { adding = WorkItemKind.Task } }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             item {
                 Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -499,7 +504,7 @@ private fun DiaryArea(id: String) {
     var filter by remember { mutableStateOf(DiaryDetail.Filter()) }
     ScreenScaffold(AreaKind.Diary.title, actions = {
         if (entries.isNotEmpty()) HeaderTextButton("Bericht", Modifier.testTag("diaryPrint")) { printing = true }
-    }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
+    }, floating = { AddButton("Tagesbericht", { it.writesDiary }) { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
             if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Tagesbericht je Einsatz: was gemacht wurde, was noch zu tun ist, Fotos.") }
             // Tablet: Tagesberichte als Liste mit Spalten, Antippen klappt den Bericht auf (TabletStart.kt).
@@ -550,7 +555,7 @@ private fun InitialInspectionArea(id: String) {
         else -> palette.warning to palette.warningSoft
     }
     ScreenScaffold(AreaKind.InitialInspection.title, floating = {
-        if (pending) AddButton("Durchführen") { nav.push(Route.Inspection(id, null)) }
+        if (pending) AddButton("Durchführen", { it.writesInspections }) { nav.push(Route.Inspection(id, null)) }
     }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             if (b == null || overview == null) return@LazyColumn
@@ -636,7 +641,7 @@ private fun ProtocolsArea(id: String) {
     val acceptances by session.local(id) { session.service.acceptances(id) }
     ScreenScaffold(AreaKind.Protocols.title, floating = {
         Box {
-            AddButton("Protokoll") { menu = true }
+            AddButton("Protokoll", { it.writesInspections }) { menu = true }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text("CM-Messung") }, leadingIcon = { Icon(Icons.Filled.Thermostat, null) }, onClick = { menu = false; cm = true })
                 DropdownMenuItem(text = { Text("Abnahme") }, leadingIcon = { Icon(Icons.Filled.VerifiedUser, null) }, onClick = { menu = false; nav.push(Route.Acceptance(id, null)) })
@@ -688,7 +693,7 @@ private fun RoomsArea(id: String) {
     var editing by remember { mutableStateOf<de.estrichone.core.Room?>(null) }
     var adding by remember { mutableStateOf(false) }
     val rooms by session.local(id) { session.service.rooms(id) }
-    ScreenScaffold(AreaKind.Rooms.title, floating = { AddButton("Raum") { adding = true } }) { padding ->
+    ScreenScaffold(AreaKind.Rooms.title, floating = { AddButton("Raum", { it.editsMasterData }) { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             if (rooms.isEmpty()) item { EmptyState(Icons.Outlined.GridView, "Noch keine Räume", "Räume mit Fläche und Aufbau erfassen. Die Summe erscheint hier.") }
             else item {

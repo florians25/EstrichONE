@@ -80,19 +80,19 @@ struct SyncBadgeState: Equatable {
     var short: String
     var text: String
     var problem = false
-    /// Fehler, Wartung oder offline: im Kopf anzeigen. Ist alles übertragen oder läuft es gerade, bleibt der Kopf leer.
+    /// Nur wenn etwas zu prüfen ist, im Kopf anzeigen. Offline, Wartung und Wartendes stehen schon in der Zeile über den Reitern.
     var needsAttention = false
 
     @MainActor
     static func make(_ sync: SyncController?) -> SyncBadgeState {
-        guard let sync else { return SyncBadgeState(symbol: "icloud.slash", short: "Offline", text: "Nicht verbunden", needsAttention: true) }
+        guard let sync else { return SyncBadgeState(symbol: "icloud.slash", short: "Offline", text: "Nicht verbunden") }
         if sync.isRunning { return SyncBadgeState(symbol: "arrow.triangle.2.circlepath", short: "Überträgt", text: "Wird abgeglichen") }
-        if sync.maintenanceMessage != nil { return SyncBadgeState(symbol: "wrench.and.screwdriver", short: "Wartung", text: "Wartung", needsAttention: true) }
+        if sync.maintenanceMessage != nil { return SyncBadgeState(symbol: "wrench.and.screwdriver", short: "Wartung", text: "Wartung") }
         if sync.isOffline {
             // Offline: sagen, wie viel sicher auf dem Gerät wartet; die Zeile über den Reitern nennt es im Einzelnen.
             let count = sync.transfer.waitingCount
             return SyncBadgeState(symbol: "icloud.slash", short: count == 0 ? "Offline" : "\(count) offen",
-                                  text: count == 0 ? "Offline" : (count == 1 ? "Offline, 1 wartet" : "Offline, \(count) warten"), needsAttention: true)
+                                  text: count == 0 ? "Offline" : (count == 1 ? "Offline, 1 wartet" : "Offline, \(count) warten"))
         }
         if sync.summary?.hasProblems == true {
             return SyncBadgeState(symbol: "exclamationmark.icloud", short: "Prüfen", text: "Bitte prüfen", problem: true, needsAttention: true)
@@ -156,27 +156,28 @@ struct BrandHeader<Trailing: View, Detail: View>: View {
 /// Runder Schnellknopf in Zeilen: Anrufen grün, Route gelb, E-Mail und Chat zart blau.
 struct RoundAction: View {
     enum Kind {
-        case call, route, mail
+        case call, route, mail, message
 
         var symbol: String {
             switch self {
             case .call: "phone.fill"
             case .route: "location.fill"
             case .mail: "envelope.fill"
+            case .message: "message.fill"
             }
         }
         var fill: Color {
             switch self {
             case .call: Theme.call
             case .route: Theme.brand
-            case .mail: Theme.accentSoft
+            case .mail, .message: Theme.accentSoft
             }
         }
         var ink: Color {
             switch self {
             case .call: .white
             case .route: Theme.onBrand
-            case .mail: Theme.accent
+            case .mail, .message: Theme.accent
             }
         }
     }
@@ -194,6 +195,53 @@ struct RoundAction: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.borderless)
+    }
+}
+
+/// Runder Knopf mit Beschriftung darunter, mehrere nebeneinander gleich breit (Kundenkarte); ohne Ziel ausgegraut.
+struct RoundActionTile: View {
+    let title: String
+    let kind: RoundAction.Kind
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Space.xs) {
+                Image(systemName: kind.symbol)
+                    .font(.title3.weight(SymbolWeight.control))
+                    .foregroundStyle(kind.ink)
+                    .frame(width: 52, height: 52)
+                    .background(kind.fill, in: Circle())
+                Text(title)
+                    .font(Typo.metaStrong)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .opacity(isEnabled ? 1 : 0.4)
+        .accessibilityLabel(title)
+    }
+}
+
+/// Gelber Knopf unten rechts mit Plus und Beschriftung: Hinzufügen auf einer Seite, gut mit dem Daumen erreichbar.
+struct FloatingAddLabel: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "plus").font(.title3.weight(.semibold))
+            Text(title).font(Typo.headline).lineLimit(1)
+        }
+        .foregroundStyle(Theme.onBrand)
+        .padding(.horizontal, Space.l)
+        .frame(minHeight: Size.row)
+        .floatingBrandBackground()
+        .contentShape(Capsule())
     }
 }
 

@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
@@ -176,14 +178,17 @@ fun InquiryScreen(id: String) {
                         val contact = i.callerName?.takeIf { it.isNotBlank() && it != i.title }
                         contact?.let { ValueRow("Ansprechpartner", it) }
                         i.callerPhone?.takeIf { it.isNotBlank() }?.let { phone ->
-                            ValueRow("Telefon", phone, icon = Icons.Outlined.Call, onClickLabel = "Anrufen", onClick = { Links.call(context, phone) })
+                            ValueRow("Telefon", phone, icon = Icons.Outlined.Call, onClickLabel = "Anrufen", onClick = { Links.call(context, phone) },
+                                trailing = { RoundAction(Icons.Filled.Phone, "Anrufen", RoundKind.Phone) { Links.call(context, phone) } })
                         }
                         i.callerEmail?.takeIf { it.isNotBlank() }?.let { mail ->
-                            ValueRow("E-Mail", mail, icon = Icons.Outlined.Mail, onClickLabel = "E-Mail schreiben", onClick = { Links.mail(context, mail) })
+                            ValueRow("E-Mail", mail, icon = Icons.Outlined.Mail, onClickLabel = "E-Mail schreiben", onClick = { Links.mail(context, mail) },
+                                trailing = { RoundAction(Icons.Outlined.Mail, "E-Mail schreiben", RoundKind.Soft) { Links.mail(context, mail) } })
                         }
                         i.address?.let { address ->
                             ValueRow("Baustelle", address, icon = Icons.Outlined.Place, onClickLabel = "Route öffnen",
-                                onClick = { Links.route(context, address.replace("\n", ", ")) })
+                                onClick = { Links.route(context, address.replace("\n", ", ")) },
+                                trailing = { RoundAction(Icons.Filled.Directions, "Route öffnen", RoundKind.Place) { Links.route(context, address.replace("\n", ", ")) } })
                         }
                         i.convertedBauakteId?.let { bauakte ->
                             RowItem("Bauakte ${i.convertedBauakteNumber ?: "öffnen"}", icon = Icons.Outlined.Folder, showChevron = true,

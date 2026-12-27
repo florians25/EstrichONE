@@ -675,10 +675,10 @@ struct CustomerCardView: View {
                 }
             }
             HStack(spacing: Space.s) {
-                quickAction("Anrufen", "phone.fill", ContactLink.phone(Self.preferredPhone(contact)))
-                quickAction("Nachricht", "message.fill", CustomerDirectoryView.messageURL(contact))
-                quickAction("E-Mail", "envelope.fill", ContactLink.email(contact.email))
-                quickAction("Route", "car.fill", MapsLink.url(address: contact.addressLine))
+                quickAction("Anrufen", .call, ContactLink.phone(Self.preferredPhone(contact)))
+                quickAction("Nachricht", .message, CustomerDirectoryView.messageURL(contact))
+                quickAction("E-Mail", .mail, ContactLink.email(contact.email))
+                quickAction("Route", .route, MapsLink.url(address: contact.addressLine))
             }
             SyncStateBadge(state: contact.syncState)
         }
@@ -687,15 +687,11 @@ struct CustomerCardView: View {
     }
 
     /// Schnellaktion wie in der Kontakte-App; ohne Ziel ausgegraut.
-    private func quickAction(_ title: String, _ symbol: String, _ url: URL?) -> some View {
-        Button {
+    private func quickAction(_ title: String, _ kind: RoundAction.Kind, _ url: URL?) -> some View {
+        RoundActionTile(title: title, kind: kind) {
             if let url { openURL(url) }
-        } label: {
-            Label(title, systemImage: symbol)
         }
-        .buttonStyle(ActionTileStyle())
         .disabled(url == nil)
-        .accessibilityLabel(title)
     }
 
     /// Nummer bzw. E-Mail-Adresse wie alle Angaben der Kundenkarte (`ValueRow`): Art oben, Wert darunter als Link.

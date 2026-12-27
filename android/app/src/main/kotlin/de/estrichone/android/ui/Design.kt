@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -222,21 +220,16 @@ fun HeaderTextButton(text: String, modifier: Modifier = Modifier, onClick: () ->
     }
 }
 
-/** Kapsel in der Kopfzeile, nur wenn etwas ansteht (offline, wartend, Fehler); öffnet die Synchronisation. */
+/**
+ * Kapsel „Prüfen“ in der Kopfzeile, nur wenn der Server etwas abgelehnt hat; öffnet die Synchronisation. Offline, Wartung und Wartendes
+ * stehen schon als Zeile auf der Seite.
+ */
 @Composable
 fun SyncPill(modifier: Modifier = Modifier) {
     val session = LocalSession.current
     val nav = LocalNav.current
     val status by session.status.collectAsState()
-    val waiting = status.summary.pendingOperations + status.summary.pendingUploads
-    // Während der Übertragung nichts einblenden: Sie dauert meist nur Sekunden.
-    if (status.running) return
-    val (icon, text) = when {
-        status.summary.hasProblems -> Icons.Filled.ErrorOutline to "Prüfen"
-        status.offline -> Icons.Filled.CloudOff to "Offline"
-        waiting > 0 -> Icons.Filled.CloudUpload to "$waiting offen"
-        else -> return
-    }
+    if (!status.summary.hasProblems) return
     Box(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable { nav.push(Route.Sync) }
             .clearAndSetSemantics { contentDescription = "Synchronisation: ${status.shortText}"; role = Role.Button }.testTag("syncPill"),
@@ -244,9 +237,9 @@ fun SyncPill(modifier: Modifier = Modifier) {
     ) {
         Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.ErrorOutline, null, tint = Color.White, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            BarFontScale { Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+            BarFontScale { Text("Prüfen", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
     }
 }
