@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, signIn, toast } from './helpers';
+import { adminPassword, apiCall, choose, signIn, toast } from './helpers';
 import { LexwareStub, STUB_KEY } from './lexwareStub';
 
 // Lexware Office ohne echtes Konto: Die API des Servers spricht mit einer nachgebildeten Lexware-API in diesem Testprozess
@@ -618,8 +618,7 @@ test('Lexware Office: Belegvorschläge bestätigen, Bauakte wählen, ablehnen un
   await row('AG7101').getByRole('button', { name: 'Übernehmen' }).click();
   await expect(toast(page)).toContainText('Angebot AG7101 der Bauakte');
   await expect(row('AG7101')).toHaveCount(0);
-  await row('RE7102').getByRole('combobox').click();
-  await page.getByRole('option', { name: /Garage Am Anger/ }).click();
+  await choose(page, row('RE7102').getByRole('combobox'), /Garage Am Anger/);
   await row('RE7102').getByRole('button', { name: 'Übernehmen' }).click();
   await expect(row('RE7102')).toHaveCount(0);
   const assigned = await apiCall<{ vouchers: { number: string }[] }>(page, 'GET', `/api/v1/bauakten/${sites[1].id}/lexware`);
