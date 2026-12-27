@@ -212,6 +212,8 @@ struct ProjectSection: View {
 
     static func items(_ bauakte: Bauakte) -> [(title: String, value: String, symbol: String)] {
         let project = bauakte.project
+        // Ohne geladene Auswahlliste ist nur der Schlüssel bekannt (z. B. „water“): dann genügt „Ja“.
+        let heating = project.heatingType.flatMap { $0.first?.isLowercase == true ? nil : $0 }
         let rows: [(String, String?, String)] = [
             ("Geplant", BauakteDetailView.period(bauakte), "calendar"),
             ("Wunschtermin", SiteConditions.desiredDateText(project), "calendar.badge.clock"),
@@ -222,7 +224,7 @@ struct ProjectSection: View {
             ("Aufbau", project.construction?.title, "square.3.layers.3d"),
             ("Nenndicke", project.nominalThicknessMm.map { "\($0) mm" }, "ruler"),
             ("Festigkeit", project.strengthClass, "scalemass"),
-            ("Fußbodenheizung", project.underfloorHeating.map { $0 ? ["Ja", project.heatingType].compactMap { $0 }.joined(separator: ", ") : "Nein" }, "flame"),
+            ("Fußbodenheizung", project.underfloorHeating.map { $0 ? ["Ja", heating].compactMap { $0 }.joined(separator: ", ") : "Nein" }, "flame"),
             ("Dämmung", [project.insulation, project.insulationThicknessMm.map { "\($0) mm" }].compactMap { $0 }.joined(separator: ", "), "square.split.1x2"),
             ("Priorität", project.priority?.title, "flag"),
         ]
