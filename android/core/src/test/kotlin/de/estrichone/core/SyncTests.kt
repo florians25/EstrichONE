@@ -34,7 +34,7 @@ class SyncTests {
         assertEquals(BauakteStatus.InProgress, list.first().status)
         val efh = service.bauakte(DemoData.EFH)!!
         assertEquals("Familie Schneider", service.contact(efh.customerId)!!.name)
-        assertEquals(listOf("EFH", "142,5 m²", "CT", "65 mm", "Fußbodenheizung"), service.badges(efh))
+        assertEquals(listOf("Neubau", "EFH", "142,5 m²", "CT", "65 mm", "Fußbodenheizung"), service.badges(efh))
         assertTrue(service.notes(efh.id).first().isPinned)
         assertEquals(5, service.photos(efh.id).size)
         assertEquals(11, service.rooms(efh.id).size)
