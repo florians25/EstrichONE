@@ -93,7 +93,7 @@ struct NotificationInboxView: View {
         .animation(.snappy, value: filter)
         .animation(.snappy, value: grouping)
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Benachrichtigungen durchsuchen")
-        .navigationTitle("Benachrichtigungen")
+        .pageTitle("Benachrichtigungen")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if unreadTotal > 0 {
@@ -556,7 +556,7 @@ struct NotificationDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(item.kind.title)
+        .pageTitle(item.kind.title)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Benachrichtigung löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive, action: delete)

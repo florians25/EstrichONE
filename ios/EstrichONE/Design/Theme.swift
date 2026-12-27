@@ -1,49 +1,57 @@
 import SwiftUI
 import UIKit
 
-/// Design-Tokens von EstrichONE: ruhige, neutrale Flächen, **eine** Akzentfarbe (Markenblau) für alles Bedienbare,
-/// gedämpfte Statusfarben nur dort, wo sie etwas bedeuten. Marke: Nachtblau #061536 / #0B2E66, Markenblau #0062CC
-/// (auf dunklem Grund #4DA3FF), Eis #CFE5FF.
+/// Design-Tokens von EstrichONE: dunkelblaue Kopfzeilen, heller Hintergrund mit weißen Karten, Dunkelblau für alles Bedienbare
+/// und Gelb allein für die Hauptaktion. Gedämpfte Statusfarben nur dort, wo sie etwas bedeuten.
 ///
 /// Kontrast: Texte erfüllen mindestens 4,5 : 1 (auch Nebentexte – Baustelle, Sonnenlicht), Bedienelemente 3 : 1.
 /// Alle Farben haben eine Variante für den Dunkelmodus. Maße folgen einem 4-/8-Punkt-Raster.
 enum Theme {
     // MARK: Marke
 
-    static let navy = Color(hex: 0x061536)
-    static let navyLight = Color(hex: 0x0B2E66)
+    static let navy = Color(hex: 0x07174F)
+    static let navyLight = Color(hex: 0x0B2A9C)
     static let ice = Color(hex: 0xCFE5FF)
+    /// Verlauf der Kopfzeilen.
+    static let headerTop = Color.dynamic(light: 0x0B2A9C, dark: 0x0B1F6B)
+    static let headerBottom = Color.dynamic(light: 0x07174F, dark: 0x050D2E)
+    /// Hauptaktion (gelb) mit dunkelblauer Schrift.
+    static let brand = Color(hex: 0xF5C800)
+    static let brandPressed = Color(hex: 0xDDB400)
+    static let onBrand = Color(hex: 0x0B1645)
+    /// Anrufen.
+    static let call = Color.dynamic(light: 0x1F7A4D, dark: 0x2A8F5C)
 
     // MARK: Flächen (von hinten nach vorn)
 
-    /// Seitenhintergrund (wie gruppierte Listen des Systems).
-    static let canvas = Color(uiColor: .systemGroupedBackground)
+    /// Seitenhintergrund.
+    static let canvas = Color.dynamic(light: 0xE9F0FB, dark: 0x090F20)
     /// Karten und Listenzeilen.
     static let surface = Color(uiColor: .secondarySystemGroupedBackground)
     /// Flächen auf Karten: Kacheln, Chips, Eingaben.
-    static let fill = Color.dynamic(light: 0xF0F2F6, dark: 0x2A2B30)
+    static let fill = Color.dynamic(light: 0xEEF3FC, dark: 0x2A2D38)
     /// Gedrückt bzw. kräftiger.
-    static let fillStrong = Color.dynamic(light: 0xE2E6EC, dark: 0x3A3B41)
+    static let fillStrong = Color.dynamic(light: 0xDDE6F7, dark: 0x3A3E4C)
     /// Linien und Trenner.
-    static let separator = Color.dynamic(light: 0xE0E3E9, dark: 0x3A3A3E)
+    static let separator = Color.dynamic(light: 0xD9E1EF, dark: 0x3A3E4A)
 
     // MARK: Text
 
-    static let textPrimary = Color.primary
+    static let textPrimary = Color.dynamic(light: 0x0E1A45, dark: 0xF2F4FB)
     /// Nebentext mit hohem Kontrast (7 : 1 hell, 9 : 1 dunkel).
-    static let textSecondary = Color.dynamic(light: 0x4A5361, dark: 0xAEB5C0)
+    static let textSecondary = Color.dynamic(light: 0x4B5678, dark: 0xAFBAD6)
     /// Beschriftungen und Hinweise (≥ 4,5 : 1).
-    static let textTertiary = Color.dynamic(light: 0x626C7B, dark: 0x8C939E)
+    static let textTertiary = Color.dynamic(light: 0x5D688A, dark: 0x97A2C0)
 
-    // MARK: Akzent (Markenblau)
+    // MARK: Akzent (Dunkelblau)
 
     /// Schrift, Symbole und Steuerelemente in Akzentfarbe.
-    static let accent = Color.dynamic(light: 0x0062CC, dark: 0x4DA3FF)
-    /// Gefüllte Hauptschaltfläche (weiße Schrift).
-    static let accentFill = Color.dynamic(light: 0x0062CC, dark: 0x1A6FD6)
-    static let accentPressed = Color.dynamic(light: 0x004FA6, dark: 0x1767C4)
+    static let accent = Color.dynamic(light: 0x0B2A8F, dark: 0x9DB8FF)
+    /// Gefüllte Auswahl, eigene Nachrichten (weiße Schrift).
+    static let accentFill = Color.dynamic(light: 0x0B2A8F, dark: 0x2F52C8)
+    static let accentPressed = Color.dynamic(light: 0x081F6B, dark: 0x2745AC)
     /// Zart getönte Fläche für Nebenaktionen und Symbole.
-    static let accentSoft = Color.dynamic(light: 0xE7F0FC, dark: 0x18283C)
+    static let accentSoft = Color.dynamic(light: 0xE6EDFC, dark: 0x1C2A52)
     static let onAccent = Color.white
 
     // MARK: Status (gedämpft)

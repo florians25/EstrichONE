@@ -113,7 +113,7 @@ struct CalendarFeedsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Kalender abonnieren")
+        .pageTitle("Kalender abonnieren")
         .navigationBarTitleDisplayMode(.inline)
         .overlay { if loading { ProgressView() } }
         .task { await load() }

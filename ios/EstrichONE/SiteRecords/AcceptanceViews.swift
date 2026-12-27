@@ -488,7 +488,7 @@ struct AcceptanceDetailView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Abnahmeprotokoll")
+        .pageTitle("Abnahmeprotokoll")
         .navigationBarTitleDisplayMode(.inline)
         .filePreview($previewing)
         .sheet(item: $sharing) { file in ActivitySheet(items: [file.url]) }

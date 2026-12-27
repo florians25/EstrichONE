@@ -191,7 +191,7 @@ struct CalendarView: View {
         }
         }
         .background(Theme.canvas)
-        .navigationTitle("Kalender")
+        .pageTitle("Kalender")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
         .overlay(alignment: .bottomTrailing) { newButton }
@@ -445,10 +445,9 @@ struct CalendarView: View {
             Button { if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) } } label: {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(Theme.onAccent)
+                    .foregroundStyle(Theme.onBrand)
                     .frame(width: 56, height: 56)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accentFill))
-                    .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+                    .floatingBrandBackground()
             }
             .accessibilityLabel("Neuer Termin")
             .accessibilityIdentifier("calendarNewButton")

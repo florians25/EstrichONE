@@ -213,12 +213,12 @@ struct TodayJobRow: View {
         } else {
             VStack(alignment: .leading, spacing: 1) {
                 Text(job.startText ?? "ganztägig")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .font(.headline.monospacedDigit())
                     .foregroundStyle(phase == .running ? Color.accentColor : (phase == .finished ? Color.secondary : Color.primary))
                 if let note {
                     Text(note.text).font(.caption.weight(.semibold)).foregroundStyle(note.tint)
                 } else if let end = job.endText {
-                    Text(end).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(end).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             .lineLimit(1)
@@ -431,7 +431,7 @@ struct TodayJobDetails: View {
     private func actionButton(_ title: String, symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
         if prominent {
             Button(action: action) { actionLabel(title, symbol: symbol) }
-                .buttonStyle(.borderedProminent)
+                .estrichButton(.primary)
         } else {
             Button(action: action) { actionLabel(title, symbol: symbol) }
                 .buttonStyle(.bordered)

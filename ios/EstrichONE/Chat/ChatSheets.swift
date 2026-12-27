@@ -353,7 +353,7 @@ struct ChatMediaView: View {
         }
         .background(Theme.canvas)
         .overlay { if !loaded { ListSkeleton() } }
-        .navigationTitle("Medien und Dokumente")
+        .pageTitle("Medien und Dokumente")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             kind = initialKind

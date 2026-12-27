@@ -228,8 +228,8 @@ struct BauakteDetailView: View {
                 MissingBauakteView(bauakteId: bauakteId) { await reload() }
             }
         }
-        // Titel erst in der Leiste, wenn der Kopf weggescrollt ist – sonst stünde er doppelt da.
-        .navigationTitle(showsNavigationTitle ? (content?.bauakte.title ?? "Bauakte") : "")
+        // Bauvorhaben erst in der Leiste, wenn der Kopf weggescrollt ist, sonst stünde es doppelt da.
+        .pageTitle(showsNavigationTitle ? (content?.bauakte.title ?? "Bauakte") : "Bauakte")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.active?.sync?.revision) { await reload() }
         .task(id: model.active?.sync?.offline.revision) {
@@ -467,9 +467,24 @@ struct BauakteDetailView: View {
         let chatOn = model.active?.sync?.chat?.isAvailable == true
         let teams = teamsLink != nil || teamChat != nil
         let requestsMaterial = !content.viewOnly && material.offersRequest
-        let count = 3 + (chatOn ? 1 : 0) + (teams ? 1 : 0) + (requestsMaterial ? 1 : 0)
+        let count = 2 + (chatOn ? 1 : 0) + (teams ? 1 : 0) + (requestsMaterial ? 1 : 0)
         let columns = typeSize.isAccessibilitySize ? 2 : (count <= 5 ? count : 3)
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: columns), spacing: Space.s) {
+        // Oben groß das Häufigste, darunter die übrigen Aktionen als Kacheln.
+        let main = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.s))
+        return VStack(spacing: Space.m) {
+        main {
+            Button { action = .photo } label: { Label("Foto aufnehmen", systemImage: "camera.fill") }
+                .estrichButton(.primary, size: .regular, fullWidth: true)
+                .disabled(content.viewOnly)
+                .accessibilityIdentifier("addPhotoButton")
+            if content.canEditBauakte {
+                Button { action = .project } label: { Label("Bearbeiten", systemImage: "pencil") }
+                    .estrichButton(.secondary, size: .regular, fullWidth: true)
+                    .accessibilityLabel("Basisdaten bearbeiten")
+                    .accessibilityIdentifier("editBauakteButton")
+            }
+        }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: columns), spacing: Space.s) {
             Button { if let route { openURL(route) } } label: { Label("Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
                 .buttonStyle(ActionTileStyle(rank: .primary))
                 .disabled(route == nil)
@@ -506,10 +521,6 @@ struct BauakteDetailView: View {
                     .accessibilityLabel("Chat der Baustelle")
                     .accessibilityIdentifier("bauakteChatButton")
             }
-            Button { action = .photo } label: { Label("Foto", systemImage: "camera.fill") }
-                .buttonStyle(ActionTileStyle())
-                .disabled(content.viewOnly)
-                .accessibilityIdentifier("addPhotoButton")
             if requestsMaterial {
                 Button { action = .material } label: { Label("Material", systemImage: "shippingbox.fill") }
                     .buttonStyle(ActionTileStyle())
@@ -524,6 +535,7 @@ struct BauakteDetailView: View {
                     .accessibilityLabel("In Microsoft Teams öffnen")
                     .accessibilityIdentifier("bauakteTeamsButton")
             }
+        }
         }
     }
 
@@ -583,6 +595,7 @@ struct BauakteDetailView: View {
                 .padding(.vertical, Space.xs)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("bauakteAppointment")
+                .modifier(NavyRow())
                 .id("appointment")
                 if content.assignments.count > 1 {
                     let later = content.assignments.count - 1
@@ -1155,6 +1168,7 @@ struct BauakteDetailView: View {
         var subtitle: String?
         var tint: Color = Theme.textSecondary
         var phone: URL?
+        var mail: URL?
         var tap: (() -> Void)?
     }
 
@@ -1164,7 +1178,7 @@ struct BauakteDetailView: View {
         if let customer = content.customer {
             list.append(Fact(id: "customer", symbol: customer.isCompany ? "building.2" : "person", title: customer.name,
                              subtitle: ["Kunde", customer.customerNumber].compactMap { $0 }.joined(separator: ", "),
-                             phone: ContactLink.phone(customer.phone)))
+                             phone: ContactLink.phone(customer.phone), mail: ContactLink.email(customer.email)))
         } else {
             list.append(Fact(id: "customer", symbol: "person.crop.circle.badge.questionmark", title: "Kein Kunde zugeordnet",
                              subtitle: "Antippen zum Zuordnen", tint: Theme.warning, tap: { area = .contacts }))
@@ -1190,7 +1204,7 @@ struct BauakteDetailView: View {
         return list
     }
 
-    /// Kompakte Zeile: Symbol, Name, Rolle; rechts ein schlichtes Telefonsymbol (kein großer Knopf).
+    /// Zeile mit Symbol, Name und Rolle; rechts runde Knöpfe für E-Mail und Anruf.
     @ViewBuilder
     private func factRow(_ fact: Fact) -> some View {
         let row = HStack(spacing: Space.m) {
@@ -1210,15 +1224,13 @@ struct BauakteDetailView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let mail = fact.mail {
+                RoundAction(kind: .mail) { openURL(mail) }
+                    .accessibilityLabel("E-Mail an \(fact.title)")
+                    .accessibilityIdentifier("fact-\(fact.id)-mail")
+            }
             if let phone = fact.phone {
-                Button { openURL(phone) } label: {
-                    Image(systemName: "phone.fill")
-                        .font(.body.weight(SymbolWeight.control))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: Size.minTap, height: Size.minTap)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
+                RoundAction(kind: .call) { openURL(phone) }
                 .accessibilityLabel("\(fact.title) anrufen")
                 .accessibilityIdentifier("fact-\(fact.id)-link")
             }
@@ -1786,7 +1798,7 @@ struct MissingBauakteView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(bauakte.number ?? "Bauakte")
+        .pageTitle(bauakte.number ?? "Bauakte")
     }
 
     private func load() async {

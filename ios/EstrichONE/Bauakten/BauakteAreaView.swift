@@ -903,7 +903,7 @@ private struct AreaTitle: ViewModifier {
         if embedded {
             content
         } else {
-            content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            content.pageTitle(title).navigationBarTitleDisplayMode(.inline)
         }
     }
 }

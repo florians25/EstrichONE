@@ -32,7 +32,7 @@ struct ChatInfoView: View {
     var body: some View {
         infoList
         .listStyle(.insetGrouped)
-        .navigationTitle(chatKind == .direct ? "Kontaktinfo" : "Gruppeninfo")
+        .pageTitle(chatKind == .direct ? "Kontaktinfo" : "Gruppeninfo")
         .navigationBarTitleDisplayMode(.inline)
         .overlay { if detail == nil, failure == nil { ListSkeleton(rows: 4) } }
         .task { await load() }

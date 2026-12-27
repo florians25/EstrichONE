@@ -76,6 +76,8 @@ struct HomeView: View {
     @State private var here: CLLocation?
     /// Wetter von heute an der Baustelle bzw. am Lager (nur mit Verbindung).
     @State private var weather: WeatherToday?
+    /// Unterhaltung mit der neuesten ungelesenen Nachricht.
+    @State private var unreadChat: ChatConversation?
     @Environment(\.openURL) private var openURL
 
     /// iPad in voller Breite: zwei Spalten (bei sehr großer Schrift bleibt es bei einer Spalte).
@@ -254,6 +256,7 @@ struct HomeView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
             .task(id: loaded) {
                 // Screenshot-Modus: „…-unten“ zeigt den unteren Teil.
                 guard loaded, let shotScene else { return }
@@ -264,7 +267,7 @@ struct HomeView: View {
                 }
             }
         }
-        .navigationTitle("Heute")
+        .pageTitle("Heute", joinsHeader: true)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Sichtbar: Kalender (ein Tipp vom Start) und Benachrichtigungen; Abgleich, Material und Teams im Menü „…“.
@@ -402,61 +405,134 @@ struct HomeView: View {
         Section {
             // Wartung, Störung und Warnungen stehen groß vor allem anderen; darunter Suche und große Kacheln.
             if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
+            statusRows
+            allFineRow
+            messageRow
             searchRow
             startRow
-            statusRows
-        } header: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                    .accessibilityIdentifier("todayDate")
-                // Gruß und Name immer in zwei Zeilen: „Guten Tag,“ und darunter „M. Huber“.
-                // Das Wetter steht rechts daneben, damit das Datum auch in der schmalen Spalte des iPads in eine Zeile passt.
-                // Bei großer Bedienungshilfen-Schrift steht es darunter.
-                let stacked = typeSize.isAccessibilitySize
-                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.s))
-                layout {
-                    VStack(alignment: .leading, spacing: 0) {
-                        let greeting = greeting
-                        Text(greeting.salutation).font(greeting.name == nil ? .largeTitle.bold() : .title2.weight(.semibold))
-                            .lineLimit(greeting.name == nil ? 2 : 1)
-                            .minimumScaleFactor(0.6)
-                        if let name = greeting.name {
-                            Text(name).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
-                        }
-                    }
-                    .foregroundStyle(Color.primary)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("todayGreeting")
-                    if !stacked { Spacer(minLength: 0) }
-                    weatherLabel
-                        .padding(.top, Space.xs)
-                }
-                syncHint
-                    .padding(.top, 2)
-            }
-            .textCase(nil)
-            .padding(.bottom, Space.xs)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 0))
         }
     }
 
-    /// Wetter klein rechts neben der Begrüßung: Symbol und Temperatur, darunter Spanne und Regen.
+    /// Dunkelblauer Kopf: Gruß mit Namen, darunter Datum und Wetter, rechts der Stand der Übertragung.
+    private var greetingHeader: some View {
+        BrandHeader {
+            SyncPill(state: syncState) { show(.sync) }
+                .disabled(model.active?.sync == nil)
+                .accessibilityIdentifier("todaySyncHint")
+        } detail: {
+            VStack(alignment: .leading, spacing: 3) {
+                let greeting = greeting
+                Text([greeting.salutation, greeting.name].compactMap { $0 }.joined(separator: " "))
+                    .font(.title2.bold())
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("todayGreeting")
+                // Neben dem Datum das Wetter; passt beides nicht nebeneinander, untereinander.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.m) { headerDate; weatherLabel }
+                    VStack(alignment: .leading, spacing: 2) { headerDate; weatherLabel }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.85))
+                if let planning, !planning.isCurrent {
+                    Text("Planung, Stand \(planning.loadedAt.shortStamp)")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+        }
+        // Sehr große Schrift: Der Kopf bleibt stehen und darf die Seite nicht füllen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private var headerDate: some View {
+        Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            .fixedSize()
+            .accessibilityIdentifier("todayDate")
+    }
+
+    /// „Alles in Ordnung“ nur, wenn wirklich alles übertragen ist und keine Störung, Wartung oder Mitteilung ansteht.
+    @ViewBuilder
+    private var allFineRow: some View {
+        if loaded, let sync = model.active?.sync, syncState.isSettled, sync.lastOutcome == .completed, sync.healthBanners.isEmpty,
+           NoticePresentation.items(sync.notices, now: .now).isEmpty {
+            HStack(spacing: Space.m) {
+                Image(systemName: "checkmark")
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.call, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Alles in Ordnung").font(Typo.headline).foregroundStyle(Theme.textPrimary)
+                    Text("Alle Daten sind gesichert.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Space.m)
+            .background(Theme.successSoft, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("todayAllFine")
+            .freeCardRow()
+        }
+    }
+
+    /// Neueste ungelesene Nachricht aus dem Chat mit „Antworten“ und „Gelesen“.
+    @ViewBuilder
+    private var messageRow: some View {
+        if let message = unreadChat, chatAvailable, model.active?.sync?.chat?.readOnly != true, (model.active?.sync?.chat?.unreadCount ?? 0) > 0 {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Neue Nachricht").font(Typo.subheadStrong).foregroundStyle(Theme.accent)
+                    Spacer(minLength: Space.s)
+                    if let date = message.lastMessageAt {
+                        Text(date.shortStamp).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                Text(message.title).font(Typo.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                if let text = message.lastMessageText {
+                    Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                }
+                HStack(spacing: Space.s) {
+                    Button("Antworten") { openChat(message.id) }
+                        .estrichButton(.primary, size: .regular, fullWidth: true)
+                        .accessibilityIdentifier("todayMessageReply")
+                    Button("Gelesen") { Task { await markRead(message) } }
+                        .estrichButton(.secondary, size: .regular, fullWidth: true)
+                        .accessibilityIdentifier("todayMessageRead")
+                }
+                .padding(.top, Space.xs)
+            }
+            .padding(.vertical, Space.m)
+            .padding(.trailing, Space.m)
+            .padding(.leading, Space.l + 2)
+            .background { BrandEdgeBackground() }
+            .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .freeCardRow()
+        }
+    }
+
+    private func markRead(_ conversation: ChatConversation) async {
+        guard let client = model.active?.client else { return }
+        do throws(APIError) {
+            try await client.markChatRead(conversation.id)
+            unreadChat = nil
+            await model.active?.sync?.refreshChat()
+            await loadOnline()
+        } catch {
+            toast = .warning(error.serverMessage ?? error.message)
+        }
+    }
+
+    /// Wetter klein im Kopf: Symbol und Temperatur, dahinter Spanne und Regen.
     @ViewBuilder
     private var weatherLabel: some View {
         if let weather {
-            VStack(alignment: .trailing, spacing: 0) {
-                HStack(spacing: Space.xs) {
-                    Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
-                    Text(weather.temperatureText).monospacedDigit().foregroundStyle(Color.primary)
-                }
-                .font(.subheadline.weight(.semibold))
-                if let detail = weather.detailText {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
+            HStack(spacing: Space.xs) {
+                Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
+                Text(weather.temperatureText).monospacedDigit().fontWeight(.semibold).foregroundStyle(.white)
+                if let detail = weather.detailText { Text(detail).font(.caption) }
             }
             .lineLimit(1)
             .fixedSize()
@@ -606,43 +682,13 @@ struct HomeView: View {
                 OpenInTeamsButton(targets: teams.homeTargets)
             }
         } label: {
-            Label("Weitere Aktionen", systemImage: state.problem ? "exclamationmark.icloud" : "ellipsis.circle")
-                .foregroundStyle(state.problem ? Color.red : Color.accentColor)
+            Label("Weitere Aktionen", systemImage: state.problem ? "exclamationmark.icloud" : "ellipsis")
         }
         .accessibilityLabel("Weitere Aktionen, Abgleich: \(state.text)")
         .accessibilityIdentifier("homeMoreMenu")
     }
 
-    private var syncState: (symbol: String, text: String, problem: Bool) {
-        guard let sync = model.active?.sync else { return ("icloud.slash", "Nicht verbunden", false) }
-        if sync.isRunning { return ("arrow.triangle.2.circlepath", "Wird abgeglichen", false) }
-        if sync.maintenanceMessage != nil { return ("wrench.and.screwdriver", "Wartung", false) }
-        if sync.isOffline {
-            // Offline: sagen, wie viel sicher auf dem Gerät wartet; die Zeile über den Reitern nennt es im Einzelnen.
-            let count = sync.transfer.waitingCount
-            return ("icloud.slash", count == 0 ? "Offline" : (count == 1 ? "Offline, 1 wartet" : "Offline, \(count) warten"), false)
-        }
-        if sync.summary?.hasProblems == true { return ("exclamationmark.icloud", "Bitte prüfen", true) }
-        if let summary = sync.summary, !summary.isSettled { return ("icloud.and.arrow.up", "Wird übertragen", false) }
-        return ("checkmark.icloud", "Alles übertragen", false)
-    }
-
-    /// Abgleich in einer Zeile unter der Begrüßung: Symbol und kurzer Text, bei Problemen rot. Alter Planungsstand mit Uhrzeit.
-    private var syncHint: some View {
-        let state = syncState
-        let stale: String? = planning.flatMap { $0.isCurrent ? nil : "Planung, Stand \($0.loadedAt.shortStamp)" }
-        let spoken = "Abgleich: \(state.text)" + (stale.map { ", \($0)" } ?? "")
-        return Button { show(.sync) } label: {
-            Label(stale ?? state.text, systemImage: state.symbol)
-                .lineLimit(1)
-                .foregroundStyle(state.problem ? Color.red : Color.secondary)
-        }
-        .buttonStyle(.plain)
-        .font(.footnote)
-        .disabled(model.active?.sync == nil)
-        .accessibilityLabel(spoken)
-        .accessibilityIdentifier("todaySyncHint")
-    }
+    private var syncState: SyncBadgeState { SyncBadgeState.make(model.active?.sync) }
 
     // MARK: Einsätze
 
@@ -674,7 +720,7 @@ struct HomeView: View {
             let focus = focusJob(in: list)
             Section {
                 ForEach(list) { job in
-                    jobRow(job)
+                    jobRow(job, showsRoute: job.id != focus?.id)
                     if job.id == focus?.id {
                         TodayJobDetails(job: job, canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable,
                                         requestsMaterial: requestsMaterial, openTasks: openTasks[job.bauakteId]) { action in
@@ -704,11 +750,18 @@ struct HomeView: View {
     }
 
     /// Einsatz als Zeile; Tippen öffnet die Bauakte. Wischen nach rechts: Foto, Mangel; nach links: Route, Anrufen.
-    private func jobRow(_ job: TodayJob) -> some View {
+    private func jobRow(_ job: TodayJob, showsRoute: Bool) -> some View {
         let canCapture = bauakten[job.bauakteId] != nil
         return NavigationLink(value: HomeRoute.bauakte(job.bauakteId)) {
-            TodayJobRow(job: job, phase: phase(of: job), distance: distance(to: job), conditions: extras[job.bauakteId]?.conditions ?? [],
-                        unread: extras[job.bauakteId]?.chat?.unreadCount ?? 0)
+            HStack(spacing: Space.s) {
+                TodayJobRow(job: job, phase: phase(of: job), distance: distance(to: job), conditions: extras[job.bauakteId]?.conditions ?? [],
+                            unread: extras[job.bauakteId]?.chat?.unreadCount ?? 0)
+                // Beim ausgeklappten Einsatz steht „Route“ schon in der Zeile darunter.
+                if showsRoute, let route = job.route {
+                    RoundAction(kind: .route) { openURL(route) }
+                        .accessibilityLabel("Route zu \(job.title)")
+                }
+            }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if canCapture {
@@ -1023,6 +1076,8 @@ struct HomeView: View {
 
     /// Letzte Nachricht je Baustelle aus der Chat-Liste übernehmen.
     private func applyChats(_ list: [ChatConversation]) {
+        unreadChat = list.filter { $0.unreadCount > 0 && !$0.lastMessageMine && (!$0.isMuted() || $0.mentioned) }
+            .max { ($0.lastMessageAt ?? .distantPast) < ($1.lastMessageAt ?? .distantPast) }
         let bySite = Dictionary(list.compactMap { conversation in conversation.bauakteId.map { ($0, conversation) } },
                                 uniquingKeysWith: { lhs, rhs in (lhs.lastMessageAt ?? .distantPast) >= (rhs.lastMessageAt ?? .distantPast) ? lhs : rhs })
         for (id, conversation) in bySite where extras[id] != nil || jobs.contains(where: { $0.bauakteId == id }) {

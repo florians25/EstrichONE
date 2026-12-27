@@ -63,7 +63,7 @@ struct PortalRootView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.canvas)
-            .navigationTitle("Meine Baustellen")
+            .pageTitle("Meine Baustellen")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Baustelle, Ort oder Nummer")
             .navigationDestination(for: PortalSite.self) { site in PortalSiteView(site: site, startTab: startTab) }
@@ -385,7 +385,7 @@ struct PortalSiteView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if tab == .messages, current.areas.messages { composer }
         }
-        .navigationTitle(current.title)
+        .pageTitle(current.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

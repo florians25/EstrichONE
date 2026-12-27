@@ -178,7 +178,8 @@ struct CustomerDirectoryView: View {
                 }
             }
         }
-        .navigationTitle("Kunden")
+        .pageTitle("Kunden")
+        .navigationBarTitleDisplayMode(.large)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kundennummer, Ort oder Telefon")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
@@ -454,7 +455,7 @@ struct CustomerCardView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .navigationTitle(contact?.name ?? "Kunde")
+        .pageTitle(contact?.name ?? "Kunde")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let contact {

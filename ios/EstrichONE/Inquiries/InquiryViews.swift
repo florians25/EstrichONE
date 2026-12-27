@@ -47,7 +47,7 @@ struct InquiryListView: View {
         }
         .overlay { if !loaded { ListSkeleton() } }
         .searchable(text: $search, prompt: "Name, Ort oder Nummer")
-        .navigationTitle("Anfragen")
+        .pageTitle("Anfragen")
         .navigationDestination(item: $opened) { InquiryDetailView(inquiryId: $0) }
         .task(id: "\(openOnly)|\(opened == nil)") { if opened == nil { await load() } }
         .refreshable { await load() }
@@ -169,7 +169,7 @@ struct InquiryDetailView: View {
         .safeAreaInset(edge: .bottom) {
             if canEdit, let detail, detail.canReply { composer(detail) }
         }
-        .navigationTitle(detail?.inquiry.number ?? "Anfrage")
+        .pageTitle(detail?.inquiry.number ?? "Anfrage")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if canEdit, let detail, detail.inquiry.isOpen {

@@ -1,0 +1,205 @@
+import EstrichCore
+import SwiftUI
+
+/// Kopfbereiche und Bedienelemente im Erscheinungsbild von EstrichONE: dunkelblaue Kopfzeile mit weißer Schrift, gelbe
+/// Hauptaktion, heller Seitenhintergrund. Knöpfe in den Leisten und die Reiterleiste bleiben Systemelemente (Liquid Glass ab iOS 26).
+struct BrandBar: ViewModifier {
+    /// Unter der Leiste folgt ein eigener Kopf (`BrandHeader`): nur die obere Farbe, der Verlauf läuft im Kopf weiter.
+    var joinsHeader = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas.ignoresSafeArea())
+            .toolbarBackground(LinearGradient(colors: [Theme.headerTop, joinsHeader ? Theme.headerTop : Theme.headerBottom],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
+
+extension View {
+    /// Titel einer Übersichts- oder Detailseite mit dunkelblauer Kopfzeile. Eingabemasken (Blätter) behalten `navigationTitle`.
+    func pageTitle(_ title: String, joinsHeader: Bool = false) -> some View {
+        navigationTitle(title).modifier(BrandBar(joinsHeader: joinsHeader))
+    }
+
+    /// Gelbe Fläche eines schwebenden Knopfs: ab iOS 26 Liquid Glass, davor eine deckende Fläche mit Schatten.
+    @ViewBuilder
+    func floatingBrandBackground() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            glassEffect(.regular.tint(Theme.brand).interactive(), in: Capsule())
+        } else {
+            background(Theme.brand, in: Capsule()).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        }
+        #else
+        background(Theme.brand, in: Capsule()).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        #endif
+    }
+}
+
+/// Stand der Übertragung in einem Wort (Kopfzeile) und als Satz (Menü, VoiceOver).
+struct SyncBadgeState: Equatable {
+    var symbol: String
+    var short: String
+    var text: String
+    var problem = false
+    /// Alles übertragen, nichts zu tun.
+    var isSettled = false
+
+    @MainActor
+    static func make(_ sync: SyncController?) -> SyncBadgeState {
+        guard let sync else { return SyncBadgeState(symbol: "icloud.slash", short: "Offline", text: "Nicht verbunden") }
+        if sync.isRunning { return SyncBadgeState(symbol: "arrow.triangle.2.circlepath", short: "Überträgt", text: "Wird abgeglichen") }
+        if sync.maintenanceMessage != nil { return SyncBadgeState(symbol: "wrench.and.screwdriver", short: "Wartung", text: "Wartung") }
+        if sync.isOffline {
+            // Offline: sagen, wie viel sicher auf dem Gerät wartet; die Zeile über den Reitern nennt es im Einzelnen.
+            let count = sync.transfer.waitingCount
+            return SyncBadgeState(symbol: "icloud.slash", short: count == 0 ? "Offline" : "\(count) offen",
+                                  text: count == 0 ? "Offline" : (count == 1 ? "Offline, 1 wartet" : "Offline, \(count) warten"))
+        }
+        if sync.summary?.hasProblems == true {
+            return SyncBadgeState(symbol: "exclamationmark.icloud", short: "Prüfen", text: "Bitte prüfen", problem: true)
+        }
+        if let summary = sync.summary, !summary.isSettled {
+            return SyncBadgeState(symbol: "icloud.and.arrow.up", short: "Überträgt", text: "Wird übertragen")
+        }
+        return SyncBadgeState(symbol: "checkmark", short: "Gesichert", text: "Alles übertragen", isSettled: true)
+    }
+}
+
+/// „Gesichert“ in der dunkelblauen Kopfzeile: halbdurchsichtige Kapsel, öffnet die Seite Synchronisation.
+struct SyncPill: View {
+    let state: SyncBadgeState
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 5) {
+                Image(systemName: state.symbol).imageScale(.small)
+                Text(state.short).lineLimit(1)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: 32)
+            .background(state.problem ? Color(hex: 0xC0262D) : Color.white.opacity(0.18), in: Capsule())
+            .frame(minHeight: Size.minTap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Abgleich: \(state.text)")
+        .accessibilityHint("Öffnet die Synchronisation")
+    }
+}
+
+/// Kopf unter der Navigationsleiste: Titel links, rechts der Stand der Übertragung, darunter Einzelheiten.
+struct BrandHeader<Trailing: View, Detail: View>: View {
+    @ViewBuilder let trailing: () -> Trailing
+    @ViewBuilder let detail: () -> Detail
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                                  : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
+        layout {
+            detail()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, Space.l)
+        .padding(.bottom, Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: [Theme.headerTop, Theme.headerBottom], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .horizontal))
+    }
+}
+
+/// Runder Schnellknopf in Zeilen: Anrufen grün, Route gelb, E-Mail und Chat zart blau.
+struct RoundAction: View {
+    enum Kind {
+        case call, route, mail
+
+        var symbol: String {
+            switch self {
+            case .call: "phone.fill"
+            case .route: "location.fill"
+            case .mail: "envelope.fill"
+            }
+        }
+        var fill: Color {
+            switch self {
+            case .call: Theme.call
+            case .route: Theme.brand
+            case .mail: Theme.accentSoft
+            }
+        }
+        var ink: Color {
+            switch self {
+            case .call: .white
+            case .route: Theme.onBrand
+            case .mail: Theme.accent
+            }
+        }
+    }
+
+    let kind: Kind
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: kind.symbol)
+                .font(.body.weight(SymbolWeight.control))
+                .foregroundStyle(kind.ink)
+                .frame(width: Size.minTap, height: Size.minTap)
+                .background(kind.fill, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
+/// Auswahl über einer Liste: gewählt dunkelblau gefüllt, sonst weiße Kapsel mit Rand.
+struct FilterPill: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Typo.subheadStrong)
+                .lineLimit(1)
+                .foregroundStyle(isSelected ? Theme.onAccent : Theme.accent)
+                .padding(.horizontal, Space.l)
+                .frame(minHeight: 40)
+                .background(isSelected ? Theme.accentFill : Theme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Theme.separator, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Zeile als dunkelblaue Karte mit heller Schrift (nächster Termin).
+struct NavyRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .environment(\.colorScheme, .dark)
+            .listRowBackground(LinearGradient(colors: [Theme.headerTop, Theme.headerBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+}
+
+/// Fläche einer Karte mit gelber Kante links (neue Nachricht).
+struct BrandEdgeBackground: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Theme.brand.frame(width: 6)
+            Theme.surface
+        }
+    }
+}

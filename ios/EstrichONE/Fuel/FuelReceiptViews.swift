@@ -65,7 +65,7 @@ struct FuelReceiptsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Tankbelege")
+        .pageTitle("Tankbelege")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { creating = true } label: { Label("Beleg erfassen", systemImage: "plus") }
@@ -168,7 +168,7 @@ struct FuelReceiptDetailView: View {
                 }
             }
         }
-        .navigationTitle(receipt.number)
+        .pageTitle(receipt.number)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
     }

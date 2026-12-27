@@ -90,7 +90,7 @@ struct MyTicketsView: View {
             }
         }
         .searchable(text: $search, prompt: "Nummer, Titel, Melder")
-        .navigationTitle("Helpdesk")
+        .pageTitle("Helpdesk")
         .toolbar {
             if isAgent {
                 ToolbarItem(placement: .secondaryAction) {
@@ -352,7 +352,7 @@ struct TicketDetailView: View {
         .safeAreaInset(edge: .bottom) {
             if let detail, detail.summary.status != .closed { composer }
         }
-        .navigationTitle(detail?.summary.number ?? "Meldung")
+        .pageTitle(detail?.summary.number ?? "Meldung")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isAgent, let detail {
@@ -778,7 +778,7 @@ struct KnowledgeArticleView: View {
             .readableWidth(760)
         }
         .background(Theme.canvas)
-        .navigationTitle("Anleitung")
+        .pageTitle("Anleitung")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             do throws(APIError) {

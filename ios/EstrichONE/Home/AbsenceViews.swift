@@ -39,7 +39,7 @@ struct AbsenceOverviewView: View {
                     withAnimation { proxy.scrollTo(id, anchor: .center) }
                 }
         }
-        .navigationTitle("Abwesenheiten")
+        .pageTitle("Abwesenheiten")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { requesting = true } label: { Label("Urlaub beantragen", systemImage: "plus") }
@@ -611,7 +611,7 @@ struct AbsenceApprovalsView: View {
                 .padding(.vertical, Space.xs)
             }
         }
-        .navigationTitle("Anträge genehmigen")
+        .pageTitle("Anträge genehmigen")
         .sensoryFeedback(.success, trigger: decided)
         .alert("Antrag ablehnen", isPresented: Binding(get: { rejecting != nil }, set: { if !$0 { rejecting = nil } })) {
             TextField("Begründung", text: $reason)

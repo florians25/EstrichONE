@@ -75,7 +75,7 @@ struct StaffingPlanView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .top, spacing: 0) { dayBar }
         .overlay { if loading && day == nil { ListSkeleton() } }
-        .navigationTitle("Tagesbesetzung")
+        .pageTitle("Tagesbesetzung")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

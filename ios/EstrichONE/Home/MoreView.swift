@@ -176,7 +176,8 @@ struct MoreView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Mehr")
+            .pageTitle("Mehr")
+            .navigationBarTitleDisplayMode(.large)
             .rootToolbar()
             .navigationDestination(item: $route) { route in
                 switch route {
@@ -365,7 +366,7 @@ struct DeviceAndAppView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Gerät, Server und App")
+        .pageTitle("Gerät, Server und App")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refreshDeviceStatus() }
         .confirmationDialog("Konto löschen beantragen?", isPresented: $confirmDeletion, titleVisibility: .visible) {

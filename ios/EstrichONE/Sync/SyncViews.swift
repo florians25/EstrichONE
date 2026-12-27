@@ -192,7 +192,7 @@ struct SyncView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Synchronisation")
+        .pageTitle("Synchronisation")
         .task(id: sync.revision) { await reload() }
         .refreshable { await sync.run(includeScope: true) }
     }

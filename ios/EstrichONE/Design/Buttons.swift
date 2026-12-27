@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Rangstufe einer Schaltfläche. Je Bildschirmbereich höchstens eine `primary`. Abgebildet auf die Systemstile.
 enum ButtonRank {
-    /// Gefüllt in Markenblau, weiße Schrift – die eine Hauptaktion.
+    /// Gelb gefüllt, dunkelblaue Schrift: die eine Hauptaktion.
     case primary
     /// Früher eigene Akzentfarbe; heute gleich `primary` (eine Akzentfarbe).
     case accent
@@ -31,23 +31,39 @@ struct EstrichButtonStyle: PrimitiveButtonStyle {
 
     @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
+        let prominent = rank == .primary || rank == .accent
         let button = Button(role: rank == .destructive ? .destructive : configuration.role, action: configuration.trigger) {
             configuration.label
                 .labelStyle(TightLabelStyle())
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+                .modifier(BrandInk(isOn: prominent))
                 .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? 30 : nil)
         }
         .controlSize(.regular)
         switch rank {
         case .primary, .accent:
-            button.buttonStyle(.borderedProminent).tint(Theme.accentFill)
+            button.buttonStyle(.borderedProminent).tint(Theme.brand)
         case .secondary:
             button.buttonStyle(.bordered).tint(Theme.accent)
         case .tertiary:
             button.buttonStyle(.borderless).tint(Theme.accent).frame(minHeight: Size.minTap)
         case .destructive:
             button.buttonStyle(.bordered).tint(Theme.danger)
+        }
+    }
+}
+
+/// Dunkelblaue, fette Schrift auf gelben Knöpfen; gesperrte Knöpfe färbt das System.
+private struct BrandInk: ViewModifier {
+    let isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        if isOn, isEnabled {
+            content.fontWeight(.bold).foregroundStyle(Theme.onBrand)
+        } else {
+            content
         }
     }
 }
@@ -65,8 +81,7 @@ struct TightLabelStyle: LabelStyle {
 }
 
 /// Aktion als Kachel: kleines Symbol über kurzer Beschriftung, wie die Schnellaktionen der Kontakte-App. Für Leisten mit drei bis
-/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 48 pt hoch, ruhig getönt. `primary` tönt nur in der Akzentfarbe statt
-/// gefüllt, damit die Leiste nicht wuchtig wirkt.
+/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 48 pt hoch, ruhig getönt. `primary` ist gelb gefüllt.
 struct ActionTileStyle: ButtonStyle {
     var rank: ButtonRank = .secondary
 
@@ -85,11 +100,11 @@ private struct ActionTileBody: View {
         let prominent = rank == .primary || rank == .accent
         let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
         configuration.label
-            .labelStyle(VerticalLabelStyle(iconTint: Theme.accent))
-            .foregroundStyle(prominent ? Theme.accent : Theme.textPrimary)
+            .labelStyle(VerticalLabelStyle(iconTint: prominent ? Theme.onBrand : Theme.accent))
+            .foregroundStyle(prominent ? Theme.onBrand : Theme.textPrimary)
             .frame(maxWidth: .infinity, minHeight: Size.tile)
             .background {
-                shape.fill(prominent ? (pressed ? Theme.fillStrong : Theme.accentSoft) : (pressed ? Theme.fillStrong : Theme.fill))
+                shape.fill(prominent ? (pressed ? Theme.brandPressed : Theme.brand) : (pressed ? Theme.fillStrong : Theme.fill))
             }
             .contentShape(shape)
             .hoverEffect(.highlight)
@@ -182,10 +197,10 @@ struct IconButtonStyle: ButtonStyle {
         configuration.label
             .labelStyle(.iconOnly)
             .font(.body.weight(SymbolWeight.control))
-            .foregroundStyle(prominent ? Theme.onAccent : (rank == .destructive ? Theme.danger : Theme.accent))
+            .foregroundStyle(prominent ? Theme.onBrand : (rank == .destructive ? Theme.danger : Theme.accent))
             .frame(width: Size.minTap, height: Size.minTap)
             .background {
-                Circle().fill(prominent ? (pressed ? Theme.accentPressed : Theme.accentFill) : (pressed ? Theme.fillStrong : Theme.accentSoft))
+                Circle().fill(prominent ? (pressed ? Theme.brandPressed : Theme.brand) : (pressed ? Theme.fillStrong : Theme.accentSoft))
             }
             .contentShape(Circle())
             .hoverEffect(.highlight)

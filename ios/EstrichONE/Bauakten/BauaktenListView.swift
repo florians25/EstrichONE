@@ -179,16 +179,29 @@ struct BauaktenListView: View {
             #endif
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Baustellen")
+        .pageTitle("Baustellen")
         .searchable(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
+        }
+        .navigationBarTitleDisplayMode(.large)
+        // „Neue Bauakte“ schwebt unten rechts, gut mit dem Daumen erreichbar; die Liste lässt sich darüber hinaus blättern.
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
             if canCreate {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
-                        .keyboardShortcut("n", modifiers: .command)
-                        .accessibilityIdentifier("newBauakteButton")
+                Button { creating = true } label: {
+                    Image(systemName: "plus")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Theme.onBrand)
+                        .frame(width: Size.row, height: Size.row)
+                        .floatingBrandBackground()
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .keyboardShortcut("n", modifiers: .command)
+                .padding(.trailing, Space.l)
+                .padding(.vertical, Space.m)
+                .accessibilityLabel("Neue Bauakte")
+                .accessibilityIdentifier("newBauakteButton")
             }
         }
         .rootToolbar()
@@ -287,11 +300,26 @@ struct BauaktenListView: View {
     }
 
     private var ownerPicker: some View {
-        Picker("Baustellen", selection: Binding(get: { owner }, set: { savedOwner = $0.rawValue })) {
-            ForEach(Owner.allCases) { Text($0.title).tag($0) }
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.s) {
+                ForEach(Owner.allCases) { item in
+                    FilterPill(title: item.title, isSelected: scope != .archive && owner == item) {
+                        savedOwner = item.rawValue
+                        if scope == .archive { resetFilter() }
+                    }
+                }
+                FilterPill(title: "Archiv", isSelected: scope == .archive) {
+                    withAnimation(.snappy) {
+                        phaseFilter = nil
+                        scope = .archive
+                    }
+                }
+            }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Baustellen")
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets())
         .accessibilityIdentifier("bauakteOwner")

@@ -60,7 +60,7 @@ struct InspectionProtocolView: View {
                 }
             }
         }
-        .navigationTitle("Erstbegehung")
+        .pageTitle("Erstbegehung")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

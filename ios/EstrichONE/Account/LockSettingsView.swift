@@ -47,7 +47,7 @@ struct LockSettingsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Sperre und \(biometry == .none ? "Gerätecode" : biometry.name)")
+        .pageTitle("Sperre und \(biometry == .none ? "Gerätecode" : biometry.name)")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             signedInUntil = await model.active?.client.session.refreshTokenExpiresAt

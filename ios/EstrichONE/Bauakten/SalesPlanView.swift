@@ -63,7 +63,7 @@ struct SalesPlanView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Rechnungsplan")
+        .pageTitle("Rechnungsplan")
         .navigationBarTitleDisplayMode(.large)
         .accessibilityIdentifier("salesPlanList")
     }

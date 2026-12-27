@@ -659,7 +659,7 @@ struct CalendarDayListView: View {
             }
         }
         .listStyle(.plain)
-        .navigationTitle(CalendarDayTitle.text(day, calendar: calendar))
+        .pageTitle(CalendarDayTitle.text(day, calendar: calendar))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }

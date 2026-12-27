@@ -52,7 +52,7 @@ struct DispatchView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Theme.canvas)
         .overlay { if loading && plan == nil { ListSkeleton() } }
-        .navigationTitle(plan?.canPlan == true ? "Disposition" : "Wer fährt wohin")
+        .pageTitle(plan?.canPlan == true ? "Disposition" : "Wer fährt wohin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if plan?.canPlan == true {

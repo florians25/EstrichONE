@@ -154,7 +154,7 @@ struct HistoryView: View {
                 }
             }
         }
-        .navigationTitle("Verlauf")
+        .pageTitle("Verlauf")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }

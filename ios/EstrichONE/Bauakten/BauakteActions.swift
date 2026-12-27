@@ -241,11 +241,10 @@ struct CaptureFloatingButton: View {
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(Theme.onAccent)
+            .foregroundStyle(Theme.onBrand)
             .padding(.horizontal, expanded ? Space.l : 0)
             .frame(minWidth: Size.row, minHeight: Size.row)
-            .background(Theme.accentFill, in: Capsule())
-            .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            .floatingBrandBackground()
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

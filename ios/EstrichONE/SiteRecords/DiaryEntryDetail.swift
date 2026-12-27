@@ -146,7 +146,7 @@ struct DiaryEntryDetailView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle(entry.map { DiaryReportTable.dayText($0.day) } ?? "Tagesbericht")
+        .pageTitle(entry.map { DiaryReportTable.dayText($0.day) } ?? "Tagesbericht")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task(id: model.active?.sync?.revision ?? 0) { await load() }

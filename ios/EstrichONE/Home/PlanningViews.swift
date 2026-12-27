@@ -66,7 +66,7 @@ struct MyWeekView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Meine Woche")
+        .pageTitle("Meine Woche")
         .task {
             if let store = model.active?.sync?.store {
                 snapshot = await MyPlanning(store: store).cached()
@@ -137,7 +137,7 @@ struct MyTasksView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Meine Aufgaben")
+        .pageTitle("Meine Aufgaben")
         .searchable(text: $search, prompt: "Nummer, Titel oder Bauakte")
         .navigationDestination(item: $opened) { BauakteDetailView(bauakteId: $0, initialArea: .work) }
         .task(id: model.active?.sync?.revision) { await reload() }

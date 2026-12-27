@@ -39,7 +39,7 @@ struct ChatListView: View {
         // Flache Liste wie im Messenger: Bild, Name, letzte Nachricht, rechts Zeit und Zähler.
         .listStyle(.plain)
         .overlay { if !loaded { ListSkeleton() } }
-        .navigationTitle(archive ? "Chat-Archiv" : "Chat")
+        .pageTitle(archive ? "Chat-Archiv" : "Chat")
         .navigationBarTitleDisplayMode(isTab ? .large : .inline)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "In allen Chats suchen")
         .task(id: search) { await runSearch() }

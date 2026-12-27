@@ -28,7 +28,7 @@ struct NotificationPreferencesView: View {
         }
         .listStyle(.insetGrouped)
         .overlay { if !loaded { ListSkeleton() } }
-        .navigationTitle("Benachrichtigungsarten")
+        .pageTitle("Benachrichtigungsarten")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .toast($toast)

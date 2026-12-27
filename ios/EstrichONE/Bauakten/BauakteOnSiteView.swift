@@ -467,14 +467,7 @@ struct BauakteOnSiteView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let url = ContactLink.phone(phone) {
-                Button { openURL(url) } label: {
-                    Image(systemName: "phone.fill")
-                        .font(.title3.weight(SymbolWeight.control))
-                        .foregroundStyle(Theme.onAccent)
-                        .frame(width: Size.tile, height: Size.tile)
-                        .background(Theme.accentFill, in: Circle())
-                }
-                .buttonStyle(TileButtonStyle())
+                RoundAction(kind: .call) { openURL(url) }
                 .accessibilityLabel("\(name) anrufen")
             }
         }
