@@ -1,5 +1,6 @@
 import Testing
 import CoreGraphics
+import Foundation
 import EstrichCore
 @testable import EstrichONE
 
