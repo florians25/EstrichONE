@@ -199,6 +199,7 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
 ![Tag gescrollt](bilder/iphone-kalender-tag-gescrollt.jpg "Tag: bis in die späten Stunden gescrollt, überlappende Termine mit Titel")
 ![Monat](bilder/iphone-kalender-monat.jpg "Monat: Titel je Tag, darunter die Termine des gewählten Tages")
 ![Entwurf](bilder/iphone-kalender-platzhalter.jpg "Neuer Termin: Entwurf im Raster, darunter das kurze Anlegen")
+
 ![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit mit Wiederholung darunter, Ort mit Route, Bauakte, Teilnehmer und Notiz")
 ![Wiederholen](bilder/iphone-kalender-neu-benutzerdefiniert.jpg "Neuer Termin: Wiederholen direkt unter Beginn und Ende, Benutzerdefiniert mit Zusammenfassung")
 

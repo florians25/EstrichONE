@@ -706,7 +706,7 @@ Firma und mit Ihrer Signatur, genau wie im Büro. Dafür brauchen Sie das Recht 
 Verbindung zum Server; ohne Netz zeigt das Blatt **Keine Verbindung** mit **Erneut versuchen**, es wird nichts
 vorgemerkt.
 
-![Per E-Mail senden](../bilder/iphone-bauakte-email.jpg "Empfänger, Vorlage und Anhänge"){rechts}
+![Per E-Mail senden](bilder/iphone-bauakte-email.jpg "Empfänger, Vorlage und Anhänge"){rechts}
 
 - **Ganze Bauakte**: **…** oben rechts → **Per E-Mail senden**.
 - **Ein Dokument**: Dokument lange drücken → **Per E-Mail senden**; es ist als Anhang vorgewählt.

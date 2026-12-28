@@ -28,3 +28,7 @@ figure.rechts figcaption { text-align: center; }
 .figrow.n4 { gap: 4mm; }
 .figrow.n4 figure { width: 39mm; }
 .figrow, figure.ipad, figure.ipadhoch, figure.phone { clear: both; }
+/* Reihe mit mehr als drei Bildern bleibt innerhalb des Satzspiegels. */
+.figrow.n5 { flex-wrap: wrap; }
+/* Hochkant aufgenommene Tablet-Bilder lassen Platz für Überschrift und Text. */
+figure:not(.ipad):not(.ipadhoch):not(.phone):not(.rechts) > img[src*="/ipad-"] { width: auto; max-width: 100%; max-height: 150mm; margin: 0 auto; border-radius: 3mm; }
