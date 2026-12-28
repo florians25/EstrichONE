@@ -475,8 +475,14 @@ struct BauakteDetailView: View {
         return VStack(spacing: Space.m) {
         main {
             Button { action = .photo } label: {
-                Label { Text("Foto aufnehmen").lineLimit(1).minimumScaleFactor(0.8) } icon: { Image(systemName: "camera.fill") }
+                // Schmale Spalte (iPad): „Foto“ statt einer abgeschnittenen Beschriftung.
+                ViewThatFits(in: .horizontal) {
+                    Label("Foto aufnehmen", systemImage: "camera.fill").lineLimit(1).fixedSize()
+                    Label("Foto aufnehmen", systemImage: "camera.fill").font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+                    Label("Foto", systemImage: "camera.fill").lineLimit(1)
+                }
             }
+                .accessibilityLabel("Foto aufnehmen")
                 .estrichButton(.primary, size: .regular, fullWidth: true)
                 .disabled(content.viewOnly)
                 .accessibilityIdentifier("addPhotoButton")

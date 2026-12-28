@@ -32,7 +32,7 @@ struct BrandBar: ViewModifier {
             .toolbar(removing: isSidebar ? .sidebarToggle : nil)
             .toolbar {
                 if showsSidebarToggle {
-                    ToolbarItem(placement: isSidebar ? .topBarTrailing : .topBarLeading) {
+                    ToolbarItem(placement: .topBarLeading) {
                         Button { withAnimation { splitColumns?.wrappedValue = isSidebar ? .detailOnly : .all } } label: { Image(systemName: "sidebar.left") }
                             .accessibilityLabel(isSidebar ? "Liste ausblenden" : "Liste einblenden")
                             .accessibilityIdentifier("sidebarToggle")

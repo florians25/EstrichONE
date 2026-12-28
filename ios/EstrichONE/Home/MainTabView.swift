@@ -78,18 +78,6 @@ struct MainTabView: View {
         }
         // Hinter der Statusleiste bleibt es dunkelblau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
         .background(alignment: .top) { Theme.header(colorScheme).top.ignoresSafeArea(edges: .top).frame(height: 1) }
-        // iPad: Die Split-Ansicht malt ihren hellen Grund bis unter die Statusleiste, dort dunkelblau darüberlegen.
-        .overlay {
-            if UIDevice.current.userInterfaceIdiom == .pad {
-                GeometryReader { proxy in
-                    Theme.header(colorScheme).top
-                        .frame(height: proxy.safeAreaInsets.top)
-                        .offset(y: -proxy.safeAreaInsets.top)
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-        }
         .modifier(ServerOutageSheet(sync: model.active?.sync, isPresented: $showsOutage))
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)
         .onChange(of: showsChat) { _, visible in
@@ -336,7 +324,7 @@ struct RootToolbar: ViewModifier {
                         } label: {
                             Text("Demo")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(.white)
                         }
                         .accessibilityLabel("Demomodus")
                         .accessibilityIdentifier("demoBanner")

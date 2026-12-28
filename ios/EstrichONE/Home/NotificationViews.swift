@@ -641,7 +641,7 @@ struct NotificationBell: View {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "bell")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.white)
                     .frame(width: 20, height: 20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: count > 0 ? .bottomLeading : .center)
                 if let text = UnreadBadge.text(count) {

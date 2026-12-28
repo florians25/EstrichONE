@@ -47,5 +47,22 @@ extension View {
             columns.wrappedValue = keepsList ? .all : SplitColumns.visibility(width: width.wrappedValue, hasSelection: newValue != nil)
         }
         .environment(\.splitColumns, columns)
+        .overlay { SplitStatusBand() }
+    }
+}
+
+/// Die Split-Ansicht malt ihren hellen Grund bis unter die Statusleiste. Dort dunkelblau wie die Kopfzeile, damit Uhrzeit und
+/// Empfang (weiß) lesbar bleiben. Liegt unter der Reiterleiste.
+private struct SplitStatusBand: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { proxy in
+            Theme.header(colorScheme).top
+                .frame(height: proxy.safeAreaInsets.top)
+                .offset(y: -proxy.safeAreaInsets.top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

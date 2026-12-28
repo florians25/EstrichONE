@@ -72,7 +72,7 @@ struct PortalRootView: View {
                 ToolbarItem(placement: .topBarTrailing) { accountMenu }
             }
             .refreshable { await load() }
-            .task { await load() }
+            .task(id: shotScene) { await load() }
             .task { push.refreshPermission() }
             // APNs-Token beim Server anmelden (Pushnachrichten bei neuer Freigabe, neuen Dokumenten und Antworten).
             // Je Token und angemeldeter Person: nach Anmeldung oder Benutzerwechsel erneut beim Server melden.
