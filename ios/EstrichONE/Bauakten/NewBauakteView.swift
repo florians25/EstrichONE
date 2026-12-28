@@ -387,6 +387,7 @@ struct NewBauakteView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .fullRowSeparator()
             .padding(.vertical, Space.xs)
             VStack(alignment: .leading, spacing: Space.s) {
                 BasicsInputLabel(title: "Straße und Hausnummer")
@@ -603,7 +604,12 @@ struct NewBauakteView: View {
                             .estrichButton(.secondary, size: .regular, fullWidth: true)
                             .accessibilityIdentifier("wizardBackButton")
                     }
-                    Button { goNext() } label: { Label("Weiter", systemImage: "chevron.right") }
+                    Button { goNext() } label: {
+                        HStack(spacing: Space.s) {
+                            Text("Weiter")
+                            Image(systemName: "chevron.right").imageScale(.medium).accessibilityHidden(true)
+                        }
+                    }
                         .estrichButton(.primary, size: .regular, fullWidth: true)
                         .accessibilityIdentifier("wizardNextButton")
                 }

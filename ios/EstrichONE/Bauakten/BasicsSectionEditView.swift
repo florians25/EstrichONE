@@ -23,6 +23,9 @@ enum BauakteSection: String, Identifiable, CaseIterable {
         }
     }
 
+    /// Titel des Fensters: auf dem iPhone kurz, damit er zwischen „Abbrechen“ und „Sichern“ ganz lesbar bleibt.
+    @MainActor var barTitle: String { self == .conditions && !BauakteAction.isPad ? "Bedingungen" : title }
+
     /// Freitexte genügt die halbe Höhe; Felder brauchen Platz.
     var isText: Bool { self == .siteNotes || self == .remarks }
 }
@@ -92,7 +95,7 @@ struct BasicsSectionEditView: View {
             .toolbar {
                 // Titel ganz lesbar: bei Bedarf etwas kleiner statt abgeschnitten.
                 ToolbarItem(placement: .principal) {
-                    Text(section.title)
+                    Text(section.barTitle)
                         .font(Typo.headline)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)

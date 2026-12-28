@@ -293,6 +293,7 @@ final class ScreenshotDirector {
         // Bearbeitung der Bauakte: Akte und Formular laden, dann das Fenster (quer dauert es länger).
         if scene.hasPrefix("basisdaten-"), scene.hasSuffix("-quer") { return 5600 }
         if scene.hasSuffix("-quer") { return 3200 }
+        if scene.hasPrefix("basisdaten-") || scene.hasPrefix("abschnitt-") { return 4200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }
         // Bereiche öffnen sich nach dem Laden der Bauakte per Navigation – die Animation braucht etwas länger.
