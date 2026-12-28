@@ -260,9 +260,9 @@ jobs:
             ipad)
               # Von Hand mit eigener Auswahl: nur diese Bildschirme, Querformat getrennt und zuletzt.
               if [ -n "$SCENES_INPUT" ]; then
-                IPAD_SCENES=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -v -e '-quer$' -e '-schmal$' | paste -sd, || true)
-                IPAD_SCENES_QUER=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -e '-quer$' | paste -sd, || true)
-                IPAD_SCENES_SCHMAL=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -e '-schmal$' | paste -sd, || true)
+                IPAD_SCENES=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -v -e '-quer$' -e '-schmal$' | paste -sd, - || true)
+                IPAD_SCENES_QUER=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -e '-quer$' | paste -sd, - || true)
+                IPAD_SCENES_SCHMAL=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -e '-schmal$' | paste -sd, - || true)
               fi
               [ -z "$IPAD_SCENES" ] || TOTAL_TIMEOUT=1200 DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES" "$RUNNER_TEMP/shots" 0
               # Querformat: Die App fragt bei „…-quer“ das Querformat selbst an (Tastenkürzel ans Simulator-Fenster und
