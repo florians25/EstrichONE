@@ -114,10 +114,10 @@ sealed interface Route {
     /** Tankbelege: eigene Belege und neuen Beleg erfassen. */
     data object FuelReceipts : Route
     data object FuelReceiptNew : Route
-    /** Disposition bzw. „Wer fährt wohin“; [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
+    /** Disposition (Recht `planning.manage`) bzw. „Wer fährt wohin“; [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
     data class Dispatch(val day: String? = null, val scene: String? = null) : Route
-    /** Tagesbesetzung planen (Recht `planning.manage`); [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
-    data class Staffing(val day: String? = null, val scene: String? = null) : Route
+    /** Kolonnen und Fahrzeuge aus der Disposition; [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
+    data class CrewPlan(val day: String? = null, val scene: String? = null) : Route
     /**
      * Kalender mit Terminen und den Ebenen Baustellenplanung und Abwesenheiten; [scene] nur für Screenshots. Aus einer
      * Benachrichtigung: [day] (JJJJ-MM-TT) zeigen und den Termin [eventId] öffnen.
@@ -494,7 +494,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         Route.FuelReceipts -> FuelReceiptsScreen()
         Route.FuelReceiptNew -> FuelReceiptNewScreen()
         is Route.Dispatch -> DispatchScreen(route.day, route.scene)
-        is Route.Staffing -> StaffingScreen(route.day, route.scene)
+        is Route.CrewPlan -> CrewPlanScreen(route.day, route.scene)
         is Route.Calendar -> CalendarScreen(route.scene, route.eventId, route.day)
         Route.Helpdesk -> HelpdeskScreen()
         Route.Inquiries -> InquiriesScreen()

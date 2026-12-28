@@ -18,14 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -47,14 +42,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.core.ApiException
 import de.estrichone.core.DailyStaffing
 import de.estrichone.core.FeedbackKind
 import de.estrichone.core.InternalArea
 import de.estrichone.core.InternalPlanning
-import de.estrichone.core.InternalSlot
 import de.estrichone.core.StaffingDay
 import de.estrichone.core.StaffingQuickPlan
 import de.estrichone.core.internalAreas
@@ -62,32 +55,6 @@ import de.estrichone.core.planInternal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** Interne Bereiche des Tages (z. B. VERW): Bereich, Zeit, Personen mit x zum Herausnehmen. Ohne Bauakte und Route. */
-@Composable
-internal fun InternalBlock(slot: InternalSlot, onRemove: (StaffingDay.Person) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp).testTag("staffingInternal-${slot.areaCode}"),
-        verticalAlignment = Alignment.CenterVertically) {
-        AreaCode(slot.areaCode, slot.areaColor)
-        Spacer(Modifier.width(10.dp))
-        Text(slot.areaName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (slot.standardRuleId == null) slot.timeText else "${slot.timeText}, Standard", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-    }
-    slot.notes?.takeIf { it.isNotBlank() }?.let { Secondary(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), maxLines = 2) }
-    slot.people.forEach { person ->
-        HorizontalDivider(Modifier.padding(start = 56.dp), color = tones.separator)
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 4.dp).testTag("staffingInternalPerson-${person.name}"),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Person, null, tint = tones.textSecondary, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(14.dp))
-            Text(person.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = { onRemove(person) }, modifier = Modifier.testTag("staffingInternalRemove-${person.name}")) {
-                Icon(Icons.Filled.Close, "${person.name} aus ${slot.areaCode} herausnehmen", tint = tones.danger)
-            }
-        }
-    }
-}
 
 /** Kürzel eines Bereichs mit farbigem Rahmen (durchgezogen), z. B. „VERW“. */
 @Composable
@@ -104,13 +71,13 @@ internal fun AreaCode(code: String, color: String?) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun InternalPlanSheet(day: StaffingDay, onDismiss: () -> Unit, onDone: () -> Unit) {
+internal fun InternalPlanSheet(day: StaffingDay, initialPeople: Set<String> = emptySet(), onDismiss: () -> Unit, onDone: () -> Unit) {
     val session = LocalSession.current
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
     var areas by remember { mutableStateOf<List<InternalArea>?>(null) }
     var area by remember { mutableStateOf<InternalArea?>(null) }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by remember { mutableStateOf(initialPeople) }
     var allDay by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf(de.estrichone.core.PlanTime.clock(de.estrichone.core.PlanningWorkday.start)) }
     var end by remember { mutableStateOf(de.estrichone.core.PlanTime.clock(de.estrichone.core.PlanningWorkday.end)) }

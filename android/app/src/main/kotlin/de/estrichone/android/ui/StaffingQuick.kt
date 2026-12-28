@@ -37,10 +37,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.core.DailyStaffing
 import de.estrichone.core.Dates
+import de.estrichone.core.DayPlanCrew
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.FeedbackKind
 import de.estrichone.core.PlanChange
 import de.estrichone.core.PlanOutcome
+import de.estrichone.core.PlanTime
+import de.estrichone.core.PlanningWorkday
 import de.estrichone.core.QuickPlan
 import de.estrichone.core.StaffingDesk
 import de.estrichone.core.StaffingQuickPlan
@@ -54,13 +57,15 @@ import java.time.LocalDate
  * „Mitarbeiter einplanen“ aus der Bauakte (wie StaffingQuickSheet.swift): Tag wählen, Personen ankreuzen (frei zuerst,
  * mit Status und Hinweisen), „Einplanen“. Steht an dem Tag schon ein Einsatz der Baustelle, werden die Personen dort
  * ergänzt; sonst entsteht ein Einsatz ohne Kolonne zur Tagesarbeitszeit der Firma (z. B. 06:30 bis 15:00 Uhr) mit der Tätigkeit nach dem Stand der Bauakte. Ohne
- * Verbindung vorgemerkt wie in der Tagesbesetzung.
+ * Verbindung vorgemerkt wie in der Disposition. [planning]: „Einsatz anlegen“ aus der Disposition mit Kolonne und Uhrzeit,
+ * auch ohne Personen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffingQuickSheet(
     bauakteId: String, title: String, activity: String, initialDay: String?,
-    startTime: String = de.estrichone.core.PlanTime.text(de.estrichone.core.PlanningWorkday.start), heading: String = "Mitarbeiter einplanen", chooseActivity: Boolean = false,
+    startTime: String = PlanTime.text(PlanningWorkday.start), heading: String = "Mitarbeiter einplanen", chooseActivity: Boolean = false,
+    planning: Boolean = false, initialPeople: Set<String> = emptySet(),
     onDismiss: () -> Unit, onDone: () -> Unit,
 ) {
     val session = LocalSession.current
@@ -72,15 +77,23 @@ fun StaffingQuickSheet(
     var date by remember { mutableStateOf(initialDay?.let { de.estrichone.core.ApiDate.day(it) }?.takeIf { !it.isBefore(today) } ?: today) }
     var state by remember { mutableStateOf<StaffingState?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by remember { mutableStateOf(initialPeople) }
     var saving by remember { mutableStateOf(false) }
     var task by remember { mutableStateOf(activity) }
+    // Aus der Disposition: Kolonne und Uhrzeit gleich mit festlegen.
+    var crews by remember { mutableStateOf(emptyList<DayPlanCrew>()) }
+    var crewId by remember { mutableStateOf<String?>(null) }
+    var start by remember { mutableStateOf(startTime.take(5)) }
+    var end by remember { mutableStateOf(PlanTime.clock(PlanningWorkday.end)) }
 
     LaunchedEffect(date) {
         loading = true
         val requested = date.toString()
         val loaded = withContext(Dispatchers.IO) { desk.load(requested) }
+        val plan = if (planning) withContext(Dispatchers.IO) { desk.dispatch.load(requested) }.plan else null
         if (requested == date.toString()) {
+            crews = plan?.sortedCrews.orEmpty()
+            if (crews.none { it.id == crewId }) crewId = null
             state = loaded
             val known = loaded.day?.let { DailyStaffing.people(it).map { p -> p.id }.toSet() }.orEmpty()
             selected = selected.filter { it in known }.toSet()
@@ -92,13 +105,24 @@ fun StaffingQuickSheet(
     val existing = StaffingQuickPlan.existingJob(bauakteId, day)
     val people = day?.let { StaffingQuickPlan.candidates(it) }.orEmpty()
     val chosen = people.filter { it.id in selected }
+    val timeValid = !planning || existing != null || (start.length == 5 && end.length == 5 && end > start)
+
+    /** Kolonne wählen: ihre verfügbaren Mitarbeiter ersetzen die Auswahl der bisherigen Kolonne, einzeln Gewählte bleiben. */
+    fun chooseCrew(id: String?) {
+        val before = crews.firstOrNull { it.id == crewId }?.available?.map { it.id }.orEmpty().toSet()
+        val known = people.map { it.id }.toSet()
+        crewId = id
+        selected = (selected - before) + crews.firstOrNull { it.id == id }?.available?.map { it.id }?.filter { it in known }.orEmpty()
+    }
 
     fun submit() {
         val current = day
         // Neuer Einsatz: Ende der Tagesarbeitszeit der Firma, solange der Beginn davor liegt.
-        val workdayEnd = de.estrichone.core.PlanTime.text(de.estrichone.core.PlanningWorkday.end)
-        val endTime = if (existing == null && startTime < workdayEnd) workdayEnd else null
-        val change = StaffingQuickPlan.change(bauakteId, title, date.toString(), current, chosen, task, if (existing == null) startTime else null, endTime)
+        val workdayEnd = PlanTime.text(PlanningWorkday.end)
+        val from = if (existing != null) null else if (planning) "$start:00" else startTime
+        val until = if (from == null) null else if (planning) "$end:00" else workdayEnd.takeIf { from < it }
+        val change = StaffingQuickPlan.change(bauakteId, title, date.toString(), current, chosen, task, from, until,
+            crewId = crewId.takeIf { existing == null }, allowsEmpty = planning)
         if (change == null) {
             model.message("Die gewählten Personen sind dort bereits eingeteilt.", FeedbackKind.Info)
             onDismiss()
@@ -148,7 +172,7 @@ fun StaffingQuickSheet(
                     Secondary("Am ${PlanChange.dayText(date.toString())} besteht schon ein Einsatz: ${existing.timeText}, ${existing.activity}" +
                         (existing.crewName?.let { ", $it" } ?: "") + ". Die Personen werden dort ergänzt.", Modifier.padding(top = 4.dp))
                 } else {
-                    Secondary("Neuer Einsatz ab ${startTime.take(5)} Uhr: $task. Uhrzeit und Kolonne lassen sich in der Disposition ändern.",
+                    if (!planning) Secondary("Neuer Einsatz ab ${startTime.take(5)} Uhr: $task. Uhrzeit und Kolonne lassen sich in der Disposition ändern.",
                         Modifier.padding(top = 4.dp))
                 }
             } }
@@ -161,6 +185,27 @@ fun StaffingQuickSheet(
                     }
                 }
             } }
+            if (planning && existing == null) {
+                if (crews.isNotEmpty()) item(key = "crew") { Column {
+                    SectionHeader("Kolonne")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = crewId == null, onClick = { chooseCrew(null) }, label = { Text("Ohne Kolonne", maxLines = 1) })
+                        crews.forEach { crew ->
+                            FilterChip(selected = crewId == crew.id, onClick = { chooseCrew(crew.id) }, label = { Text(crew.name, maxLines = 1) },
+                                modifier = Modifier.testTag("staffingQuickCrew-${crew.name}"))
+                        }
+                    }
+                    if (crewId != null) Secondary("Die verfügbaren Mitarbeiter der Kolonne sind unten ausgewählt und lassen sich ändern.", Modifier.padding(top = 4.dp))
+                } }
+                item(key = "time") { Column {
+                    SectionHeader("Uhrzeit")
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TimeField(start, { start = it }, "Von", Modifier.weight(1f))
+                        TimeField(end, { end = it }, "Bis", Modifier.weight(1f))
+                    }
+                    if (!timeValid) Text("Die Endzeit muss nach der Startzeit liegen.", style = MaterialTheme.typography.bodySmall, color = tones.danger, modifier = Modifier.padding(top = 4.dp))
+                } }
+            }
             item(key = "people-header") {
                 SectionHeader(if (selected.isEmpty()) "Mitarbeiter" else "Mitarbeiter (${selected.size} gewählt)")
             }
@@ -203,9 +248,9 @@ fun StaffingQuickSheet(
                 }
             }
         }
-        Button(onClick = { submit() }, enabled = chosen.isNotEmpty() && !saving,
+        Button(onClick = { submit() }, enabled = (chosen.isNotEmpty() || (planning && existing == null && day != null)) && timeValid && !saving,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 48.dp).testTag("staffingQuickConfirm")) {
-            Text(if (chosen.isEmpty()) "Einplanen" else "${StaffingQuickPlan.peopleText(chosen)} einplanen", maxLines = 1)
+            Text(if (chosen.isEmpty()) (if (planning) "Ohne Personen anlegen" else "Einplanen") else "${StaffingQuickPlan.peopleText(chosen)} einplanen", maxLines = 1)
         }
     }
 }

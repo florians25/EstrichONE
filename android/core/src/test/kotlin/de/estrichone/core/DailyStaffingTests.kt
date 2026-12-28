@@ -200,6 +200,51 @@ class DailyStaffingTests {
     }
 
     @Test
+    fun `Mehrfachauswahl, Eingeteilte behalten den Platz, Neue auf Wunsch aus anderen Kolonnen herausnehmen`() {
+        val day = day()
+        // Unverändert (auch in anderer Reihenfolge): nichts zu senden.
+        assertTrue(DailyStaffing.setting(listOf(lukas, max), efh, day, movingOthers = true).isEmpty())
+        // Max bleibt vorn, Lukas fällt weg, Jonas kommt dazu; Jonas ist frei, also nur dieser Einsatz.
+        assertEquals(listOf(PlanChange.StaffAssignment(efh, listOf(max, jonas))),
+            DailyStaffing.setting(listOf(jonas, max, jonas), efh, day, movingOthers = true))
+        // Lukas zum Einsatz ohne Kolonne: aus beiden bisherigen Einsätzen herausnehmen, der gewählte Einsatz steht zuletzt.
+        assertEquals(listOf(PlanChange.StaffAssignment(efh, listOf(max)), PlanChange.StaffAssignment(halle, emptyList()),
+            PlanChange.StaffAssignment(single, listOf(lukas))), DailyStaffing.setting(listOf(lukas), single, day, movingOthers = true))
+        assertEquals(listOf(single), DailyStaffing.setting(listOf(lukas), single, day, movingOthers = false).map { it.id })
+        // Tour derselben Kolonne: Lukas zur Praxis nimmt ihn nur aus der Halle, nicht aus dem EFH.
+        assertEquals(listOf(halle, praxis), DailyStaffing.setting(listOf(max, lukas), praxis, day, movingOthers = true).map { it.id })
+        assertEquals(listOf(halle), DailyStaffing.elsewhere(listOf(max, lukas), praxis, day).map { it.otherAssignmentId })
+        assertTrue(DailyStaffing.elsewhere(listOf(jonas), praxis, day).isEmpty())
+        // Alle herausnehmen; unbekannter Einsatz.
+        assertEquals(listOf(PlanChange.StaffAssignment(efh, emptyList())), DailyStaffing.setting(emptyList(), efh, day, movingOthers = true))
+        assertTrue(DailyStaffing.setting(listOf(max), "fehlt", day, movingOthers = true).isEmpty())
+        // Kurze Namen des Tages; gleiche Kurzformen stehen ausgeschrieben.
+        assertEquals("J.\u00A0Wirth", DailyStaffing.shortNames(day)[jonas])
+        val twins = StaffingDay("2026-12-09", free = listOf(StaffingDay.Person(max, "Max Muster"), StaffingDay.Person(lukas, "Moritz Muster")))
+        assertEquals("Max Muster", DailyStaffing.shortNames(twins)[max])
+    }
+
+    @Test
+    fun `Einsatz für eine Kolonne, auch ohne Personen, früher Vorgemerktes ohne Kolonne bleibt lesbar`() {
+        val change = StaffingQuickPlan.change("b9", "Anbau Weber", "2026-12-10", null, emptyList(), "", null, null, crewId = huber, allowsEmpty = true)
+        assertNotNull(change)
+        assertTrue(change!!.summary.startsWith("Anbau Weber einplanen"))
+        val assignment = change.batchOperations!!.single()["assignment"] as JsonObject
+        assertEquals(JsonPrimitive(huber), assignment["crewId"])
+        assertEquals(JsonArray(emptyList()), assignment["staffUserIds"])
+        // Ohne Personen nur auf Wunsch; besteht der Einsatz schon, ist nichts zu tun.
+        assertNull(StaffingQuickPlan.change("b9", "Anbau Weber", "2026-12-10", null, emptyList(), "", null, null))
+        val day = day()
+        assertNull(StaffingQuickPlan.change("b$efh", "EFH", day.day, day, emptyList(), "", null, null, allowsEmpty = true))
+        assertEquals("Einsatz ohne Besetzung angelegt", StaffingQuickPlan.confirmation(0))
+        // Ältere Warteschlange: ohne Feld crewId.
+        val old = """{"type":"staffNew","id":"n1","bauakteId":"b9","title":"Anbau Weber","day":"2026-12-10","activity":"Estrich","userIds":[],"text":"alt"}"""
+        val decoded = EstrichOneApi.json.decodeFromString(PlanChange.serializer(), old) as PlanChange.StaffNew
+        assertEquals("alt", decoded.text)
+        assertNull(decoded.crewId)
+    }
+
+    @Test
     fun `Vorgemerkte Änderungen erscheinen im Stand des Tages, andere Tage bleiben unberührt, Batch wie im Web`() {
         val day = day()
         val change = PlanChange.Staff("2026-12-09", DailyStaffing.adding(emre, single, day), "Emre Kaya bei Anbau Weber einteilen")

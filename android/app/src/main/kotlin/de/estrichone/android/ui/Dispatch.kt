@@ -170,13 +170,13 @@ private enum class StopAction { Move, Time, NextFreeDay, Remove }
 
 private enum class CrewAction { Assign, Reorder, SwapPerson, SwapVehicle, SwapCrews }
 
-private sealed interface ReleaseAction {
+internal sealed interface ReleaseAction {
     data class Release(val until: LocalDate, val note: String) : ReleaseAction
     data object Withdraw : ReleaseAction
 }
 
 /**
- * Disposition bzw. „Wer fährt wohin“ (wie DispatchView auf iOS, `GET /planning/day/{day}`): Tagesleiste mit Kalender,
+ * „Kolonnen und Fahrzeuge“ bzw. „Wer fährt wohin“ (wie CrewPlanView auf iOS, `GET /planning/day/{day}`): Tagesleiste mit Kalender,
  * Freigabestand, je Kolonne Besetzung, Fahrzeuge und Baustellen in Fahrtreihenfolge mit Route und Anruf.
  *
  * Mit dem Recht zur Planung (`canPlan` vom Server, Recht `planning.manage`) zusätzlich die Schnelldisposition: je Einsatz
@@ -186,7 +186,7 @@ private sealed interface ReleaseAction {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DispatchScreen(initialDay: String? = null, scene: String? = null) {
+fun CrewPlanScreen(initialDay: String? = null, scene: String? = null) {
     val session = LocalSession.current
     val model = LocalModel.current
     val nav = LocalNav.current
@@ -282,10 +282,7 @@ fun DispatchScreen(initialDay: String? = null, scene: String? = null) {
         }
     }
 
-    ScreenScaffold(if (canPlan) "Disposition" else "Wer fährt wohin", subtitle = Dates.long(day), actions = {
-        // Planer: Personen den Einsätzen des gewählten Tages zuteilen.
-        if (canPlan) IconButton(onClick = { nav.push(Route.Staffing(day.toString())) }) { Icon(Icons.Filled.ManageAccounts, "Tagesbesetzung planen") }
-    }) { padding ->
+    ScreenScaffold(if (canPlan) "Kolonnen und Fahrzeuge" else "Wer fährt wohin", subtitle = Dates.long(day)) { padding ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
             scope.launch {
                 refreshing = true
@@ -420,7 +417,7 @@ fun DispatchScreen(initialDay: String? = null, scene: String? = null) {
 
 /** Tagesleiste: gestern, heute und die nächsten 13 Tage; rechts der Kalender für jeden anderen Tag. */
 @Composable
-private fun DayStrip(day: LocalDate, today: LocalDate, onSelect: (LocalDate) -> Unit, onCalendar: () -> Unit) {
+internal fun DayStrip(day: LocalDate, today: LocalDate, onSelect: (LocalDate) -> Unit, onCalendar: () -> Unit) {
     val days = remember(today) { (-1L..13L).map { today.plusDays(it) } }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (days.indexOf(day) - 1).coerceAtLeast(0))
     LaunchedEffect(day) { days.indexOf(day).takeIf { it >= 0 }?.let { list.animateScrollToItem((it - 1).coerceAtLeast(0)) } }
@@ -457,7 +454,7 @@ private fun DayStrip(day: LocalDate, today: LocalDate, onSelect: (LocalDate) -> 
 
 /** Freigabestand als eine ruhige Zeile: Symbol, Stand, kleine Schaltfläche; entfallene Einsätze zum Aufklappen. */
 @Composable
-private fun ReleaseBar(plan: DayPlan, today: LocalDate, onRelease: () -> Unit) {
+internal fun ReleaseBar(plan: DayPlan, today: LocalDate, onRelease: () -> Unit) {
     val (title, detail) = DispatchText.releaseTitle(plan, today)
     val tone = DispatchText.tone(plan)
     val (icon, tint) = when (tone) {
@@ -1046,7 +1043,7 @@ fun QuickPlanHost(request: QuickPlanRequest?, onClose: () -> Unit, onChanged: (S
 /** Verschieben: Tag (Morgen, Übermorgen, +1 Woche, Datum), Kolonne, Uhrzeit; [timeOnly] = nur die Uhrzeit ändern. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoveSheet(desk: DispatchDesk, plan: DayPlan, stop: DayPlanStop, crewId: String?, day: LocalDate, timeOnly: Boolean, onDone: (PlanChange?) -> Unit) {
+internal fun MoveSheet(desk: DispatchDesk, plan: DayPlan, stop: DayPlanStop, crewId: String?, day: LocalDate, timeOnly: Boolean, onDone: (PlanChange?) -> Unit) {
     var targetDay by remember { mutableStateOf(day) }
     var targetCrew by remember { mutableStateOf(crewId) }
     var changeTime by remember { mutableStateOf(timeOnly) }
@@ -1257,7 +1254,7 @@ private fun ReorderSheet(crew: DayPlanCrew, day: LocalDate, onDone: (PlanChange?
 
 /** Freigabe: Zeitraum ab dem Tag, Hinweis an die Mitarbeiter, Änderungen seit der letzten Freigabe; zurücknehmen. */
 @Composable
-private fun ReleaseSheet(plan: DayPlan, day: LocalDate, today: LocalDate, onDone: (ReleaseAction?) -> Unit) {
+internal fun ReleaseSheet(plan: DayPlan, day: LocalDate, today: LocalDate, onDone: (ReleaseAction?) -> Unit) {
     var until by remember { mutableStateOf(day) }
     var note by remember { mutableStateOf(plan.release?.note ?: "") }
     var picking by remember { mutableStateOf(false) }
@@ -1419,8 +1416,8 @@ fun StaffingToday(refreshKey: Any?, modifier: Modifier = Modifier) {
                 RowItem("Ohne Einsatz", subtitle = de.estrichone.core.PersonName.list(current.free.map { it.name }), icon = Icons.Filled.People, iconTint = tones.textSecondary)
             }
             RowDivider(16.dp)
-            RowItem("Besetzung planen", icon = Icons.Filled.ManageAccounts, subtitle = "Personen den Einsätzen eines Tages zuteilen", showChevron = true,
-                onClick = { nav.push(Route.Staffing()) })
+            RowItem("Personen einteilen", icon = Icons.Filled.ManageAccounts, subtitle = "Disposition des Tages öffnen", showChevron = true,
+                onClick = { nav.push(Route.Dispatch()) })
         }
         Text(TodayStaffing.summary(rows), style = MaterialTheme.typography.bodySmall, color = tones.textSecondary,
             modifier = Modifier.padding(start = 4.dp, top = Space.s))

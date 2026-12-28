@@ -293,6 +293,41 @@ object DailyStaffing {
     }
 
     /**
+     * Besetzung eines Einsatzes in einem Schritt setzen (Mehrfachauswahl): Wer schon eingeteilt ist, behält seinen Platz, neue
+     * Personen folgen. Mit [movingOthers] werden neue Personen aus Einsätzen anderer Kolonnen herausgenommen (Einsätze
+     * derselben Kolonne bleiben, das ist die Tour des Tages).
+     */
+    fun setting(people: List<String>, jobId: String, day: StaffingDay, movingOthers: Boolean): List<PlanChange.StaffAssignment> {
+        val job = day.job(jobId) ?: return emptyList()
+        val before = job.people.map { it.id }
+        val wanted = people.distinct()
+        val ids = before.filter { it in wanted } + wanted.filter { it !in before }
+        if (ids == before) return emptyList()
+        val result = mutableListOf<PlanChange.StaffAssignment>()
+        if (movingOthers) {
+            val added = ids.toSet() - before.toSet()
+            day.jobs.filter { it.assignmentId != jobId && !(it.crewId != null && it.crewId == job.crewId) }.forEach { other ->
+                val rest = other.people.map { it.id }.filter { it !in added }
+                if (rest.size < other.people.size) result += PlanChange.StaffAssignment(other.assignmentId, rest)
+            }
+        }
+        return result + PlanChange.StaffAssignment(jobId, ids)
+    }
+
+    /** Einsätze anderer Kolonnen, aus denen [setting] mit `movingOthers` die neu gewählten Personen herausnimmt, je Person. */
+    fun elsewhere(people: List<String>, jobId: String, day: StaffingDay): List<StaffingConflict> {
+        val before = day.job(jobId)?.people?.map { it.id }?.toSet().orEmpty()
+        val known = people(day).associateBy { it.id }
+        return people.filter { it !in before }.mapNotNull { known[it] }.flatMap { hints(it, jobId, day) }.filter { it.isDouble }
+    }
+
+    /** Kurze Namen aller Personen des Tages („M. Huber“); gleiche Kurzformen stehen ausgeschrieben. */
+    fun shortNames(day: StaffingDay): Map<String, String> {
+        val list = people(day)
+        return list.map { it.id }.zip(PersonName.short(list.map { it.name })).toMap()
+    }
+
+    /**
      * Änderungen sofort im angezeigten Stand: Besetzung setzen, „Ohne Einsatz“ und Konflikte neu bestimmen. Namen kommen aus
      * dem Stand selbst (unbekannte Personen fallen weg).
      */
@@ -493,12 +528,15 @@ object StaffingQuickPlan {
     fun existingJob(bauakteId: String, day: StaffingDay?): StaffingDay.Job? =
         day?.jobs?.filter { it.bauakteId.equals(bauakteId, ignoreCase = true) }?.minByOrNull { it.order }
 
-    /** Änderung für einen Tag; `null`, wenn niemand gewählt ist oder alle dort schon eingeteilt sind. */
+    /**
+     * Änderung für einen Tag; `null`, wenn niemand gewählt ist oder alle dort schon eingeteilt sind. Mit [allowsEmpty] entsteht
+     * auch ohne Personen ein Einsatz (Besetzung folgt später).
+     */
     fun change(
         bauakteId: String, title: String, day: String, staffing: StaffingDay?, people: List<StaffingDay.Person>, activity: String,
-        startTime: String?, endTime: String?, newId: String = Ids.v7(),
+        startTime: String?, endTime: String?, crewId: String? = null, allowsEmpty: Boolean = false, newId: String = Ids.v7(),
     ): PlanChange? {
-        if (people.isEmpty()) return null
+        if (people.isEmpty() && !allowsEmpty) return null
         val job = existingJob(bauakteId, staffing)
         if (job != null) {
             val added = people.filter { !job.contains(it.id) }
@@ -507,7 +545,8 @@ object StaffingQuickPlan {
                 "${peopleText(added)} bei $title einteilen (${PlanChange.dayText(day)})")
         }
         return PlanChange.StaffNew(newId, bauakteId, title, day, activity.trim().ifEmpty { PlanChoices.activities.first() }, startTime, endTime,
-            people.map { it.id }.distinct(), "${peopleText(people)} bei $title einplanen (${PlanChange.dayText(day)})")
+            people.map { it.id }.distinct(),
+            if (people.isEmpty()) "$title einplanen (${PlanChange.dayText(day)})" else "${peopleText(people)} bei $title einplanen (${PlanChange.dayText(day)})", crewId)
     }
 
     /** Personen zur Auswahl: frei zuerst, dann eingeteilt, dann abwesend; je Gruppe nach Namen. */
@@ -536,6 +575,10 @@ object StaffingQuickPlan {
         else -> "${people.size} Personen"
     }
 
-    /** „2 Personen eingeplant“. */
-    fun confirmation(people: Int): String = if (people == 1) "1 Person eingeplant" else "$people Personen eingeplant"
+    /** „2 Personen eingeplant“, „Einsatz ohne Besetzung angelegt“. */
+    fun confirmation(people: Int): String = when (people) {
+        0 -> "Einsatz ohne Besetzung angelegt"
+        1 -> "1 Person eingeplant"
+        else -> "$people Personen eingeplant"
+    }
 }

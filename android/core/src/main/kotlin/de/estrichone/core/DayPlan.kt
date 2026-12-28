@@ -251,12 +251,12 @@ sealed class PlanChange {
     @SerialName("staff")
     data class Staff(val day: String, val assignments: List<StaffAssignment>, val text: String = "") : PlanChange()
 
-    /** Neuer Einsatz einer Baustelle ohne Kolonne mit Tagesbesetzung („Mitarbeiter einplanen“, `upsert` mit `staffUserIds`). */
+    /** Neuer Einsatz einer Baustelle mit Tagesbesetzung („Einsatz anlegen“, `upsert` mit `staffUserIds`), auf Wunsch für eine Kolonne. */
     @Serializable
     @SerialName("staffNew")
     data class StaffNew(
         val id: String, val bauakteId: String, val title: String, val day: String, val activity: String, val startTime: String? = null,
-        val endTime: String? = null, val userIds: List<String> = emptyList(), val text: String = "",
+        val endTime: String? = null, val userIds: List<String> = emptyList(), val text: String = "", val crewId: String? = null,
     ) : PlanChange()
 
     /** Vollständige Tagesbesetzung eines Einsatzes. */
@@ -334,7 +334,7 @@ sealed class PlanChange {
                 "op" to "upsert", "id" to id,
                 "assignment" to json(
                     "bauakteId" to bauakteId, "day" to day, "startTime" to startTime, "endTime" to endTime, "activity" to activity,
-                    "crewId" to null, "staffUserIds" to userIds, "resourceIds" to null, "notes" to null,
+                    "crewId" to crewId, "staffUserIds" to userIds, "resourceIds" to null, "notes" to null,
                 ),
             ))
             else -> null

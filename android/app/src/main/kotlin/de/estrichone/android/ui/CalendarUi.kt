@@ -748,7 +748,7 @@ internal fun CalendarDetailSheet(
         if (item != null && (onMove != null || onStaffing != null)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(top = Space.s)) {
                 onMove?.let { move -> OutlinedButton(onClick = { move(item) }, modifier = Modifier.testTag("calendarMoveAssignment")) { Text("Verschieben") } }
-                onStaffing?.let { open -> OutlinedButton(onClick = { open(item.day) }) { Text("Tagesbesetzung bearbeiten") } }
+                onStaffing?.let { open -> OutlinedButton(onClick = { open(item.day) }) { Text("Personen einteilen") } }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(top = Space.s)) {

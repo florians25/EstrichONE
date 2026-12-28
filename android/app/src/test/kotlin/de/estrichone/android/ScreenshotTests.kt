@@ -1033,28 +1033,52 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun kunden() = main("kunden", Tab.Customers)
 
-    // Disposition (Planer im Demomodus): Tagesansicht, Menü eines Einsatzes, Blätter der Schnelldisposition.
+    // Disposition (Planer im Demomodus): ein Tag mit Personen ohne Einsatz und Einsätzen als Karten, Personen je Einsatz oder je
+    // Person einteilen, Einsatz anlegen, verschieben, freigeben, Besetzung übernehmen; Tablet mit Personenspalte und Ziehen.
 
     @Test
     fun disposition() = main("dispo-tag", Tab.More, listOf(Route.Dispatch()))
 
     @Test
-    fun dispositionMenue() = main("dispo-menue", Tab.More, listOf(Route.Dispatch(scene = "menue")))
+    fun dispositionAuswahl() = main("dispo-auswahl", Tab.More, listOf(Route.Dispatch(scene = "auswahl")))
 
     @Test
-    fun dispositionZuweisen() = main("dispo-zuweisen", Tab.More, listOf(Route.Dispatch(scene = "zuweisen")))
+    fun dispositionPerson() = main("dispo-person", Tab.More, listOf(Route.Dispatch(scene = "person")))
+
+    @Test
+    fun dispositionEinplanen() = main("dispo-einplanen", Tab.More, listOf(Route.Dispatch(scene = "einplanen")))
 
     @Test
     fun dispositionVerschieben() = main("dispo-verschieben", Tab.More, listOf(Route.Dispatch(scene = "verschieben")))
 
     @Test
-    fun dispositionTauschen() = main("dispo-tauschen", Tab.More, listOf(Route.Dispatch(scene = "tauschen")))
-
-    @Test
-    fun dispositionReihenfolge() = main("dispo-reihenfolge", Tab.More, listOf(Route.Dispatch(scene = "reihenfolge")))
-
-    @Test
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
+
+    @Test
+    fun dispositionUebernehmen() = main("dispo-uebernehmen", Tab.More, listOf(Route.Dispatch(scene = "uebernehmen")))
+
+    @Test
+    fun dispositionZiehen() {
+        org.junit.Assume.assumeTrue("Ziehen und Ablegen nur auf dem Tablet", device == "tablet")
+        main("dispo-ziehen", Tab.More, listOf(Route.Dispatch(scene = "ziehen")))
+    }
+
+    // Kolonnen und Fahrzeuge: Ansicht nach Kolonnen, Menü eines Einsatzes, zuweisen, tauschen, Reihenfolge.
+
+    @Test
+    fun kolonnen() = main("kolonnen", Tab.More, listOf(Route.CrewPlan()))
+
+    @Test
+    fun kolonnenMenue() = main("kolonnen-menue", Tab.More, listOf(Route.CrewPlan(scene = "menue")))
+
+    @Test
+    fun kolonnenZuweisen() = main("kolonnen-zuweisen", Tab.More, listOf(Route.CrewPlan(scene = "zuweisen")))
+
+    @Test
+    fun kolonnenTauschen() = main("kolonnen-tauschen", Tab.More, listOf(Route.CrewPlan(scene = "tauschen")))
+
+    @Test
+    fun kolonnenReihenfolge() = main("kolonnen-reihenfolge", Tab.More, listOf(Route.CrewPlan(scene = "reihenfolge")))
 
     // Kalender: Telefon startet im Terminplan (Datum links, Karten in Kalenderfarbe, leere Tage zusammengefasst), Tablet in der
     // Woche mit Seitenleiste (kleiner Monat, Kalender); Monat mit Titeln je Tag und Tagesliste darunter, Kalenderauswahl, Termin mit
@@ -1118,24 +1142,6 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     // Einsatz direkt im Kalender planen: Baustelle gewählt, Tag, Tätigkeit und Mitarbeiter (echter Einsatz der Planung).
     @Test
     fun kalenderEinsatz() = main("kalender-einsatz", Tab.More, listOf(Route.Calendar("kalender-einsatz")))
-
-    // Tagesbesetzung (Planer im Demomodus): Einsätze nach Kolonne mit Besetzung, Auswahl einer Person, Besetzung übernehmen;
-    // Tablet zweispaltig (Einsätze | Personen), dazu eine Person beim Ziehen auf einen Einsatz.
-
-    @Test
-    fun besetzung() = main("besetzung", Tab.More, listOf(Route.Staffing()))
-
-    @Test
-    fun besetzungAuswahl() = main("besetzung-auswahl", Tab.More, listOf(Route.Staffing(scene = "auswahl")))
-
-    @Test
-    fun besetzungUebernehmen() = main("besetzung-uebernehmen", Tab.More, listOf(Route.Staffing(scene = "uebernehmen")))
-
-    @Test
-    fun besetzungZiehen() {
-        org.junit.Assume.assumeTrue("Ziehen und Ablegen nur auf dem Tablet", device == "tablet")
-        main("besetzung-ziehen", Tab.More, listOf(Route.Staffing(scene = "ziehen")))
-    }
 
     // App-Updates (docs/app-updates.md)
 

@@ -1,6 +1,5 @@
 package de.estrichone.android.ui
 
-import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.CloudUpload
 import de.estrichone.core.TransferStatus
 import de.estrichone.core.retryUpload
@@ -188,13 +187,8 @@ fun MoreScreen() {
                         }
                         if (planning) {
                         RowItem(if (planner) "Disposition" else "Wer fährt wohin", icon = Icons.Filled.DirectionsCar,
-                            subtitle = if (planner) "Wer fährt wohin, zuweisen, tauschen, freigeben" else null, showChevron = true,
+                            subtitle = if (planner) "Einsätze planen und Personen einteilen" else null, showChevron = true,
                             onClick = { nav.push(Route.Dispatch()) })
-                        if (planner) {
-                            RowDivider()
-                            RowItem("Tagesbesetzung", icon = Icons.Filled.ManageAccounts, subtitle = "Personen je Tag den Einsätzen zuteilen", showChevron = true,
-                                onClick = { nav.push(Route.Staffing()) })
-                        }
                         RowDivider()
                         RowItem("Meine Woche", icon = Icons.Outlined.CalendarMonth, showChevron = true, onClick = { nav.push(Route.Week) })
                         }

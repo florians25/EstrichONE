@@ -814,7 +814,7 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
             }
             CalendarDetailSheet(open.entry, repeatText = repeatText,
                 onMove = if (editable) ({ item: CalendarOverlayItem -> sheet = CalendarSheet.Move(item) }) else null,
-                onStaffing = if (editable) ({ day: String -> sheet = null; nav.push(Route.Staffing(day)) }) else null,
+                onStaffing = if (editable) ({ day: String -> sheet = null; nav.push(Route.Dispatch(day)) }) else null,
                 onBauakte = { id -> sheet = null; nav.push(Route.Bauakte(id)) },
                 onRespond = { choice ->
                     open.entry.occurrence?.let { agenda.respond(it.eventId, choice) }
@@ -856,7 +856,7 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
         is CalendarSheet.PlanStaff -> StaffingQuickSheet(open.bauakte.id, listOfNotNull(open.bauakte.number, open.bauakte.title).joinToString(", "),
             QuickPlan.defaultActivity(open.bauakte.status), open.start.toLocalDate().toString(), onDismiss = { sheet = null },
             onDone = { sheet = null; reload++ }, startTime = String.format(java.util.Locale.ROOT, "%02d:%02d:00", open.start.hour, open.start.minute),
-            heading = "Einsatz planen", chooseActivity = true)
+            heading = "Einsatz anlegen", chooseActivity = true)
         is CalendarSheet.Move -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
             CalendarMoveSheet(open.item, onCancel = { sheet = null }, onMove = { moveAssignment(it) })
         }
