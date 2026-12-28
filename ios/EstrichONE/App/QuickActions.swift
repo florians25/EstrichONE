@@ -60,6 +60,8 @@ final class QuickActionCenter {
     private(set) var asksForSite = false
     /// „Suchen“ auf „Heute“: Der Reiter „Baustellen“ öffnet sein Suchfeld und setzt den Wunsch zurück.
     var opensSearch = false
+    /// „Neue Baustelle“ in der Navigationsleiste des iPads: Der Bereich „Baustellen“ öffnet das Anlegen und setzt den Wunsch zurück.
+    var createsSite = false
 
     func ask(_ action: QuickAction) {
         asksForSite = true

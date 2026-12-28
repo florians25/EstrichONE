@@ -9,24 +9,22 @@ import SwiftUI
 /// Route, Anrufen, Chat, Ankunft und Abschluss sowie Hinweise der Disposition. Alles Weitere steht in der Bauakte. Danach „Nächste Einsätze“, für Planung und
 /// Bauleitung alle Einsätze des Tages mit Besetzung, „Hinweise“ (offene Mängel und Aufgaben, Freigaben, Stundenzettel,
 /// Material, Benachrichtigungen), Planung und zuletzt geöffnet. Weitere Aktionen stehen im
-/// Kontextmenü, beim Wischen und oben rechts. Auf dem iPad zweispaltig: links die Liste, rechts die gewählte Seite.
+/// Kontextmenü, beim Wischen und oben rechts. Auf dem iPad eine Übersicht in zwei Spalten; Seiten öffnen über die volle Breite.
 /// Lokale Daten erscheinen sofort, frische Planung kommt im Hintergrund dazu.
 struct HomeView: View {
     /// Öffnet den Reiter „Chat“ (mit Unterhaltung bzw. der Liste).
     var openChat: (UUID?) -> Void = { _ in }
-    /// Wechselt den Reiter (Startkacheln auf dem iPad).
+    /// Wechselt den Reiter (Startkacheln).
     var openTab: (MainTabView.Tab) -> Void = { _ in }
 
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.shotScene) private var shotScene
+    @Environment(\.hasPadRail) private var rail
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path: [HomeRoute] = []
-    /// iPad: in der rechten Spalte gezeigte Seite.
-    @State private var selection: HomeRoute?
-    @State private var columns = NavigationSplitViewVisibility.all
-    /// iPad: gemessene Breite der Split-Ansicht (`SplitColumns`): zu schmal für beide Spalten zeigt nach der Auswahl nur den Inhalt.
-    @State private var splitWidth: CGFloat = 0
+    /// iPad: gemessene Breite der Übersicht; breit stehen Einsätze und Weiteres nebeneinander.
+    @State private var boardWidth: CGFloat = 0
     @State private var planning: MyPlanning.Snapshot?
     @State private var dispatch: DispatchData.Day?
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Disposition heute“ oben statt „Wer fährt wohin“ unten.
@@ -78,13 +76,13 @@ struct HomeView: View {
     @State private var unreadChat: ChatConversation?
     @Environment(\.openURL) private var openURL
 
-    /// iPad in voller Breite: zwei Spalten (bei sehr großer Schrift bleibt es bei einer Spalte).
     /// Kalender in der Kopfzeile: Modul an und „Kalender nutzen“ (bei älteren Rollen „Planung sehen“), wie unter „Mehr“.
     private var showsCalendar: Bool {
         modules.isOn(AppModules.calendar) && (permissions.contains("calendar.read") || permissions.contains("planning.read"))
     }
 
-    private var isSplit: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
+    /// iPad: Übersicht über die volle Breite (bei sehr großer Schrift wie auf dem iPhone).
+    private var isPad: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
 
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
@@ -144,28 +142,9 @@ struct HomeView: View {
     }
 
     var body: some View {
-        Group {
-            if isSplit {
-                NavigationSplitView(columnVisibility: $columns) {
-                    sidebar
-                        .environment(\.isSidebarColumn, true)
-                        .navigationSplitViewColumnWidth(min: 340, ideal: SplitColumns.listWidth, max: 460)
-                } detail: {
-                    NavigationStack(path: $path) {
-                        detailRoot
-                            .navigationDestination(for: HomeRoute.self) { route in destination(route) }
-                    }
-                    .id(selection)
-                }
-                .navigationSplitViewStyle(.balanced)
-                .splitColumns($columns, width: $splitWidth, selection: selection)
-                .onChange(of: selection) { path = [] }
-            } else {
-                NavigationStack(path: $path) {
-                    sidebar
-                        .navigationDestination(for: HomeRoute.self) { route in destination(route) }
-                }
-            }
+        NavigationStack(path: $path) {
+            homeBar(isPad ? AnyView(board) : AnyView(phoneList))
+                .navigationDestination(for: HomeRoute.self) { HomeRoutePage(route: $0) }
         }
         .task(id: model.active?.sync?.revision) { await reload() }
         .task(id: shotScene) {
@@ -174,14 +153,6 @@ struct HomeView: View {
                 now = shotScene == nil ? .now : (Calendar.current.date(bySettingHour: 9, minute: 41, second: 0, of: .now) ?? .now)
                 try? await Task.sleep(for: .seconds(60))
             }
-        }
-        .task(id: "\(loaded)|\(isSplit)|\(model.active?.sync?.lastOutcome == nil)|\(SplitColumns.fitsSideBySide(width: splitWidth))") {
-            // iPad: rechts gleich die Bauakte des laufenden bzw. nächsten Einsatzes zeigen, erst nach dem ersten Abgleich
-            // (sonst lädt die Bauakte bei jedem Zwischenstand des Abgleichs mit).
-            // Nur wenn Liste und Bauakte nebeneinander passen; hochkant bliebe sonst nur die Bauakte und „Heute“ wäre verdeckt.
-            guard loaded, isSplit, selection == nil, model.active?.sync?.lastOutcome != nil, SplitColumns.fitsSideBySide(width: splitWidth),
-                  let focus = focusJob(in: jobs) else { return }
-            selection = .bauakte(focus.bauakteId)
         }
         .fullScreenCover(item: $cameraFor) { bauakte in
             CameraView(bauakte: bauakte) { count in
@@ -244,20 +215,14 @@ struct HomeView: View {
         .toast($toast)
     }
 
-    /// Die Liste „Heute“ (iPhone ganzseitig, iPad linke Spalte).
-    private var sidebar: some View {
+    /// Die Liste „Heute“ auf dem iPhone.
+    private var phoneList: some View {
         ScrollViewReader { proxy in
-            Group {
-                if isSplit {
-                    List(selection: $selection) { listContent }
-                } else {
-                    List { listContent }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, Space.m, for: .scrollContent)
-            .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
-            .task(id: loaded) {
+            List { listContent }
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, Space.m, for: .scrollContent)
+                .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
+                .task(id: loaded) {
                 // Screenshot-Modus: „…-unten“ zeigt den unteren Teil.
                 guard loaded, let shotScene else { return }
                 try? await Task.sleep(for: .milliseconds(300))
@@ -267,27 +232,93 @@ struct HomeView: View {
                 }
             }
         }
-        .pageTitle("Heute", joinsHeader: true)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // Sichtbar: Kalender (ein Tipp vom Start) und Benachrichtigungen; Abgleich, Material und Teams im Menü „…“.
-            ToolbarItem(placement: .primaryAction) { moreMenu }
-            if showsCalendar {
+    }
+
+    // MARK: iPad
+
+    /// Zwei Spalten ab dieser Breite, darunter eine.
+    private static let boardBreakpoint: CGFloat = 860
+    private var boardIsWide: Bool { boardWidth <= 0 || boardWidth >= Self.boardBreakpoint }
+
+    /// Übersicht auf dem iPad: links der Tag (Erfassen, eigene Einsätze, alle Einsätze), rechts Hinweise und was als Nächstes ansteht.
+    /// Schmal steht alles untereinander.
+    private var board: some View {
+        HStack(spacing: 0) {
+            List {
+                Section {
+                    if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
+                    statusRows
+                    messageRow
+                    captureRow
+                }
+                if modules.isOn(AppModules.planning) {
+                    jobsSection
+                    internalSection
+                    if canPlan { staffingSection }
+                }
+                if !boardIsWide { sideContent }
+            }
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, Space.l, for: .scrollContent)
+            if boardIsWide {
+                List { sideContent }
+                    .listStyle(.insetGrouped)
+                    .contentMargins(.top, Space.l, for: .scrollContent)
+                    .contentMargins(.leading, 0, for: .scrollContent)
+                    .frame(width: min(400, max(340, boardWidth * 0.36)))
+                    .accessibilityIdentifier("todaySide")
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boardWidth = $0 }
+        .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
+    }
+
+    @ViewBuilder
+    private var sideContent: some View {
+        hintsSection
+        if modules.isOn(AppModules.planning) { upcomingSection }
+        dayInfoSection
+        planningSection
+        recentSection
+    }
+
+    /// Erfassen in einer Reihe. Die Bereiche selbst stehen in der Navigationsleiste und hier nicht noch einmal.
+    @ViewBuilder
+    private var captureRow: some View {
+        let tiles = startTiles.filter { [.newSite, .photo, .diary, .material].contains($0) }
+        if !tiles.isEmpty {
+            let left = boardIsWide ? boardWidth * 0.64 : boardWidth
+            StartTilesGrid(tiles: tiles, wide: true, perRow: left >= 660 ? tiles.count : 2) { openTile($0) }
+                .freeCardRow(bottom: Space.m)
+        }
+    }
+
+    // MARK: Kopfzeile
+
+    private func homeBar(_ content: some View) -> some View {
+        content
+            .pageTitle("Heute", joinsHeader: true)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // Sichtbar: Kalender (ein Tipp vom Start) und Benachrichtigungen; Abgleich, Material und Teams im Menü „…“.
+                ToolbarItem(placement: .primaryAction) { moreMenu }
+                // iPad: Der Kalender steht in der Navigationsleiste links.
+                if showsCalendar, !rail {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { show(.calendar) } label: { Image(systemName: "calendar") }
+                            .accessibilityLabel("Kalender")
+                            .accessibilityIdentifier("homeCalendarButton")
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { show(.calendar) } label: { Image(systemName: "calendar") }
-                        .accessibilityLabel("Kalender")
-                        .accessibilityIdentifier("homeCalendarButton")
+                    NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
-                NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
+            .rootToolbar(showsMaintenance: false)
+            .refreshable {
+                await model.active?.sync?.run()
+                await reload()
             }
-        }
-        .rootToolbar(showsMaintenance: false)
-        .refreshable {
-            await model.active?.sync?.run()
-            await reload()
-        }
     }
 
     @ViewBuilder
@@ -336,7 +367,7 @@ struct HomeView: View {
     private var startRow: some View {
         let tiles = startTiles
         if !tiles.isEmpty {
-            StartTilesGrid(tiles: tiles, wide: UIDevice.current.userInterfaceIdiom == .phone) { openTile($0) }
+            StartTilesGrid(tiles: tiles, wide: true) { openTile($0) }
                 .freeCardRow(bottom: Space.m)
         }
     }
@@ -360,43 +391,7 @@ struct HomeView: View {
         }
     }
 
-    /// iPad, rechte Spalte ohne Auswahl.
-    @ViewBuilder
-    private var detailRoot: some View {
-        if let selection {
-            destination(selection)
-        } else {
-            ContentUnavailableView("Nichts ausgewählt", systemImage: "sidebar.left",
-                                   description: Text("Wählen Sie links einen Einsatz oder eine Liste."))
-                .pageTitle("")
-        }
-    }
-
-    @ViewBuilder
-    private func destination(_ route: HomeRoute) -> some View {
-        switch route {
-        case let .bauakte(id): BauakteDetailView(bauakteId: id)
-        case .tasks: MyTasksView()
-        case .week: MyWeekView()
-        case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
-        case .dispatch: DispatchView()
-        case .inbox: NotificationInboxView()
-        case .chat: ChatListView()
-        case .approvals: AbsenceOverviewView(opensApprovals: true)
-        case .timesheets: TimesheetListView()
-        case let .staffing(day): StaffingPlanView(initialDay: day)
-        case .calendar: CalendarView()
-        }
-    }
-
-    /// Seite öffnen: auf dem iPad rechts, auf dem iPhone als nächste Seite.
-    private func show(_ route: HomeRoute) {
-        if isSplit {
-            selection = route
-        } else {
-            path.append(route)
-        }
-    }
+    private func show(_ route: HomeRoute) { path.append(route) }
 
     // MARK: Kopf: Datum, Begrüßung, Mitteilungen
 
@@ -416,6 +411,7 @@ struct HomeView: View {
     /// Dunkelblauer Kopf: Gruß mit Namen, darunter das Datum; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
     private var greetingHeader: some View {
         BrandHeader {
+            if isPad { boardSearch }
             if syncState.needsAttention {
                 SyncPill(state: syncState) { show(.sync) }
                     .disabled(model.active?.sync == nil)
@@ -491,6 +487,24 @@ struct HomeView: View {
         } catch {
             toast = .warning(error.serverMessage ?? error.message)
         }
+    }
+
+    /// Suche im Kopf auf dem iPad.
+    private var boardSearch: some View {
+        Button { QuickActionCenter.shared.pending = .search } label: {
+            Label("Baustelle, Kunde oder Ort", systemImage: "magnifyingglass")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .padding(.horizontal, Space.l)
+                .frame(width: 300, alignment: .leading)
+                .frame(minHeight: Size.minTap)
+                .background(.white.opacity(0.14), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Baustelle, Kunde oder Ort suchen")
+        .accessibilityIdentifier("homeSearch")
     }
 
     /// Suchfeld der Startseite: öffnet die Suche über alle Baustellen und Kunden.
@@ -913,7 +927,7 @@ struct HomeView: View {
                 } else {
                     ForEach(rows) { row in
                         NavigationLink(value: HomeRoute.bauakte(row.bauakteId)) {
-                            StaffingRow(row: row)
+                            StaffingRow(row: row, wide: isPad && boardWidth >= 700)
                         }
                     }
                 }

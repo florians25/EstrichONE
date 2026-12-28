@@ -7,20 +7,31 @@ Planung zeigt alle Kolonnen auf einmal. Das iPad eignet sich besonders als **Poo
 
 ## Navigation
 
-Die Tabs **Heute**, **Baustellen**, **Chat**, **Kunden** und **Mehr** stehen auf aktuellen iPadOS-Versionen oben als
-Leiste. Eine einblendbare Seitenleiste für die Tabs gibt es nicht: Sie lag im Hochformat und in schmalen Fenstern über
-dem Inhalt. Listen wie Baustellen und Kunden haben ihre eigene Seitenleiste (siehe unten).
+Links steht immer die dunkelblaue **Navigationsleiste** mit allen Bereichen: **Heute**, **Baustellen**, **Kalender**,
+**Planung**, **Chat**, **Kunden**, **Anfragen** und unten **Mehr**. Sichtbar sind nur Bereiche, für die Sie das Recht
+haben und deren Modul eingeschaltet ist. Ganz oben legt der gelbe Knopf **+** eine neue Baustelle an oder erfasst Fotos
+und einen Tagesbericht. Rote Zahlen zeigen ungelesene Nachrichten und Antworten der IT.
 
-![iPad quer](bilder/ipad-heute-quer.jpg "iPad quer: Heute mit den Tabs oben"){ipad}
+In einem schmalen Fenster (geteilter Bildschirm) steht dieselbe Navigation unten; Kalender, Planung und Anfragen finden
+Sie dann unter **Mehr**. Mit Tastatur wechselt die Befehlstaste zusammen mit einer Zahl den Bereich, zum Beispiel
+Befehlstaste und 2 zu den Baustellen.
+
+![iPad quer](bilder/ipad-heute-quer.jpg "iPad quer: Heute mit der Navigationsleiste links"){ipad}
 
 ## Heute
 
-Die Heute-Seite steht auf dem iPad in zwei Spalten: links die Liste mit Begrüßung, Einsätzen, Hinweisen, Morgen und
-Planung, rechts die gewählte Seite. Beim Öffnen zeigt die rechte Spalte gleich die Bauakte des laufenden bzw. nächsten
-Einsatzes; ein Tipp links auf einen anderen Einsatz, auf **Meine Aufgaben**, **Stundenzettel** oder die Glocke öffnet
-dessen Seite rechts, die Liste bleibt stehen.
+Die Heute-Seite nutzt die ganze Breite. Oben stehen Begrüßung, Datum und die Suche. Links darunter folgen die Knöpfe zum
+Erfassen, Ihre Einsätze und für die Planung alle Einsätze des Tages mit Mitarbeitern und Kolonne. Rechts stehen
+Hinweise, die nächsten Einsätze, Weiteres zum Tag und zuletzt geöffnete Bauakten. Im Hochformat steht auf kleineren
+iPads alles untereinander. Ein Tipp auf einen Einsatz öffnet die Bauakte in voller Breite, der Pfeil oben links führt
+zurück.
 
-![Heute auf dem iPad](bilder/ipad-heute.jpg "Heute auf dem iPad (hochkant): links die Liste, rechts die Bauakte des nächsten Einsatzes"){ipadhoch}
+## Planung
+
+**Planung** fasst drei Ansichten zusammen, zwischen denen Sie oben in der Mitte wechseln: **Disposition** (ohne Recht zur
+Planung **Wer fährt wohin**), **Besetzung** und **Meine Woche**.
+
+![Heute auf dem iPad](bilder/ipad-heute.jpg "Heute auf dem iPad (hochkant)"){ipadhoch}
 
 ## Stundenzettel
 
@@ -42,18 +53,17 @@ Kapitel 9 („Stundenzettel“).
 
 ## Baustellen und Bauakte
 
-Im Tab **Baustellen** steht links die Liste, rechts die gewählte Bauakte. Die Liste liegt nie über der Bauakte, sondern
-macht ihr Platz. Im Querformat bleiben beide nebeneinander stehen. Im Hochformat und in schmalen Fenstern zeigt die App
-nach dem Antippen einer Baustelle die Bauakte in voller Breite; das Seitenleisten-Symbol oben links blendet die Liste
-wieder ein. Ist genug Platz, teilt sich die Bauakte noch einmal: links die Übersicht, rechts der gewählte Bereich, z. B.
-**Fotos, Videos und Dokumente** oder **Kontakte**, ohne die Übersicht zu verlassen.
+Unter **Baustellen** steht links die Liste, rechts die gewählte Bauakte. Im Querformat bleiben beide nebeneinander stehen;
+das Symbol oben links blendet die Liste aus und wieder ein. Im Hochformat und in schmalen Fenstern zeigt die App nach dem
+Antippen einer Baustelle die Bauakte in voller Breite, der Pfeil oben links führt zurück zur Liste. **Kunden**, **Chat**,
+**Anfragen** und **Mehr** sind genauso aufgebaut.
 
-Oben links in der Liste legt **+** eine neue Bauakte an; rechts in der Bauakte öffnet **Erfassen** Foto, Dokument,
+Oben in der Liste legt **+** eine neue Bauakte an; rechts in der Bauakte öffnet **Erfassen** Foto, Dokument,
 Bautagebuch, Mangel und weitere Einträge. So gibt es oben nur ein **+**.
 
 ![Bauakte auf dem iPad](bilder/ipad-bauakte.jpg "Baustellenliste links, Bauakte rechts"){ipadhoch}
 
-![Bauakte quer](bilder/ipad-bauakte-quer.jpg "Querformat: Liste, Übersicht der Bauakte und Bereich nebeneinander"){ipad}
+![Bauakte quer](bilder/ipad-bauakte-quer.jpg "Querformat: Liste und Bauakte nebeneinander"){ipad}
 
 **Aufbau der Bauakte.** Auf dem iPad nutzt die Bauakte die ganze Breite. Hochkant und neben der Liste stehen zwei
 Spalten, auf großen Bildschirmen im Querformat drei:
@@ -90,7 +100,7 @@ einen Einsatz, um sie einzuteilen; eine Person aus einem Einsatz auf einen ander
 
 ## Kunden und Chat
 
-Der Tab **Kunden** zeigt links die Kundenliste und rechts die Kundenkarte mit den Bauakten des Kunden; im Hochformat
+Der Bereich **Kunden** zeigt links die Kundenliste und rechts die Kundenkarte mit den Bauakten des Kunden; im Hochformat
 gilt dasselbe wie bei den Baustellen. Im Chat steht die
 Unterhaltung in voller Breite; Fotos und Standorte werden größer angezeigt.
 
@@ -103,4 +113,4 @@ Unterhaltung in voller Breite; Fotos und Standorte werden größer angezeigt.
 Nutzen Sie EstrichONE neben einer anderen App (Split View, Slide Over oder Fenster), passt sich die Darstellung der
 verfügbaren Breite an: Bei wenig Platz zeigt die App die schmale Darstellung wie auf dem iPhone, bei viel Platz die
 Spalten. Reicht die Breite nicht für Liste und Inhalt nebeneinander, zeigt die App nach der Auswahl nur den Inhalt, die
-Liste kommt über das Seitenleisten-Symbol zurück. Es liegt also keine Seitenleiste über Schaltflächen oder Text.
+Liste kommt über den Pfeil oben links zurück. Es liegt also keine Seitenleiste über Schaltflächen oder Text.

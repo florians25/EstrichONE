@@ -68,9 +68,6 @@ struct BauaktenListView: View {
     @State private var loaded = false
     @State private var path: [UUID] = []
     @State private var selection: UUID?
-    /// iPad: sichtbare Spalten und gemessene Breite der Split-Ansicht (`SplitColumns`).
-    @State private var columns: NavigationSplitViewVisibility = .all
-    @State private var splitWidth: CGFloat = 0
     @State private var creating = false
     @State private var captureFor: Bauakte?
     @State private var inspectFor: Bauakte?
@@ -89,25 +86,20 @@ struct BauaktenListView: View {
     var body: some View {
         Group {
             if sizeClass == .regular {
-                // iPad: Liste links, Bauakte rechts. Die Liste verkleinert den Inhalt (`.balanced`) statt über ihm zu
-                // liegen; ist das Fenster für beide zu schmal, zeigt die App nach der Auswahl nur die Bauakte.
-                NavigationSplitView(columnVisibility: $columns) {
-                    list
-                        .environment(\.isSidebarColumn, true)
-                        .navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
+                PadSplit(selection: $selection, keepsList: shotScene == "bauakte-liste") {
+                    NavigationStack { list }
                 } detail: {
                     NavigationStack {
                         if let selection {
-                            BauakteDetailView(bauakteId: selection).id(selection)
+                            BauakteDetailView(bauakteId: selection)
                         } else {
                             ContentUnavailableView("Baustelle wählen", systemImage: "building.2",
-                                                   description: Text("Links eine Bauakte antippen oder mit ⌘N eine neue anlegen."))
+                                                   description: Text("Links eine Bauakte antippen oder mit „+“ eine neue anlegen."))
                                 .pageTitle("")
                         }
                     }
+                    .id(selection)
                 }
-                .navigationSplitViewStyle(.balanced)
-                .splitColumns($columns, width: $splitWidth, selection: selection, keepsList: shotScene == "bauakte-liste")
             } else {
                 NavigationStack(path: $path) {
                     list
@@ -147,10 +139,17 @@ struct BauaktenListView: View {
             }
         }
         .toast($toast)
+        .task(id: quick.createsSite) {
+            // „Neu“ in der Navigationsleiste des iPads.
+            guard quick.createsSite else { return }
+            quick.createsSite = false
+            creating = true
+        }
         .task(id: quick.opensSearch) {
             // „Suchen“ auf „Heute“: Liste zeigen und das Suchfeld öffnen, sobald sie steht.
             guard quick.opensSearch else { return }
             path = []
+            selection = nil
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             searching = true
@@ -164,13 +163,7 @@ struct BauaktenListView: View {
     @ViewBuilder
     private var list: some View {
         ScrollViewReader { proxy in
-            Group {
-                if sizeClass == .regular {
-                    List(selection: $selection) { content }
-                } else {
-                    List { content }
-                }
-            }
+            List { content }
             #if DEBUG
             .task(id: shotScene) {
                 // Screenshot-Modus „baustellen-archiv“: Liste bis zum Knopf „Archiv“ gerollt.
@@ -361,7 +354,7 @@ struct BauaktenListView: View {
         if !others.isEmpty {
             Section {
                 ForEach(others) { item in
-                    NavigationLink(value: item.id) {
+                    MasterRow(id: item.id, selection: $selection, selects: sizeClass == .regular) {
                         HStack(spacing: Space.s) {
                             BauakteRow(bauakte: item.bauakte)
                             Spacer(minLength: 0)
@@ -497,7 +490,7 @@ struct BauaktenListView: View {
 
     private func rows(_ list: [Bauakte]) -> some View {
         ForEach(list) { bauakte in
-            NavigationLink(value: bauakte.id) {
+            MasterRow(id: bauakte.id, selection: $selection, selects: sizeClass == .regular) {
                 BauakteRow(bauakte: bauakte, customerName: bauakte.customerId.flatMap { customers[$0] },
                            today: today[bauakte.id] ?? upcoming[bauakte.id]?.text)
             }

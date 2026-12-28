@@ -40,30 +40,26 @@ struct CustomerDirectoryView: View {
     @State private var selection: UUID?
     @State private var path: [UUID] = []
     @State private var creating = false
-    /// iPad: sichtbare Spalten und gemessene Breite der Split-Ansicht (`SplitColumns`).
-    @State private var columns: NavigationSplitViewVisibility = .all
-    @State private var splitWidth: CGFloat = 0
     /// Archivierte Kunden einblenden (standardmäßig aus, wie im Büro).
     @State private var showArchived = false
 
     var body: some View {
         Group {
             if sizeClass == .regular {
-                NavigationSplitView(columnVisibility: $columns) {
-                    list.environment(\.isSidebarColumn, true).navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
+                PadSplit(selection: $selection, keepsList: shotScene == "kunden-liste") {
+                    NavigationStack { list }
                 } detail: {
                     NavigationStack {
                         if let selection {
-                            CustomerCardView(contactId: selection).id(selection)
+                            CustomerCardView(contactId: selection)
                         } else {
                             ContentUnavailableView("Kunde wählen", systemImage: "person.crop.rectangle.stack",
                                                    description: Text("Links einen Kunden antippen oder neu anlegen."))
                                 .pageTitle("")
                         }
                     }
+                    .id(selection)
                 }
-                .navigationSplitViewStyle(.balanced)
-                .splitColumns($columns, width: $splitWidth, selection: selection, keepsList: shotScene == "kunden-liste")
             } else {
                 NavigationStack(path: $path) {
                     list.navigationDestination(for: UUID.self) { CustomerCardView(contactId: $0) }
@@ -161,13 +157,7 @@ struct CustomerDirectoryView: View {
     @ViewBuilder
     private var list: some View {
         ScrollViewReader { proxy in
-            Group {
-                if sizeClass == .regular {
-                    List(selection: $selection) { rows }
-                } else {
-                    List { rows }
-                }
-            }
+            List { rows }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .overlay(alignment: .trailing) {
@@ -238,7 +228,7 @@ struct CustomerDirectoryView: View {
         ForEach(groups, id: \.letter) { group in
             Section {
                 ForEach(group.contacts) { contact in
-                    NavigationLink(value: contact.id) {
+                    MasterRow(id: contact.id, selection: $selection, selects: sizeClass == .regular) {
                         CustomerRow(contact: contact, running: running[contact.id] ?? 0)
                     }
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {

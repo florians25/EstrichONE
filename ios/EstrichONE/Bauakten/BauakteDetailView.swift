@@ -107,7 +107,7 @@ struct BauakteDetailView: View {
         Group {
             if let content {
                 GeometryReader { proxy in
-                    if proxy.size.width >= 780 {
+                    if proxy.size.width >= 740 {
                         Group {
                             if showsOnSite {
                                 // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.

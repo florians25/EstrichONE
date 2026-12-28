@@ -4,6 +4,8 @@ import SwiftUI
 
 /// Mehr › Anfragen: Kundenanfragen aus Webformular, Telefon und E-Mail. Wartende Kunden stehen oben.
 struct InquiryListView: View {
+    /// iPad: gewählte Anfrage steht rechts neben der Liste statt als nächste Seite.
+    var target: Binding<UUID?>?
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @State private var openOnly = true
@@ -42,14 +44,20 @@ struct InquiryListView: View {
                     Button { opened = item.id } label: { InquiryRow(item: item) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("inquiryRow")
+                        .selectedRow(target?.wrappedValue == item.id)
                 }
             }
         }
         .overlay { if !loaded { ListSkeleton() } }
         .searchable(text: $search, prompt: "Name, Ort oder Nummer")
         .pageTitle("Anfragen")
-        .navigationDestination(item: $opened) { InquiryDetailView(inquiryId: $0) }
-        .task(id: "\(openOnly)|\(opened == nil)") { if opened == nil { await load() } }
+        .navigationDestination(item: target == nil ? $opened : .constant(nil)) { InquiryDetailView(inquiryId: $0) }
+        .onChange(of: opened) { _, new in
+            guard let target, let new else { return }
+            target.wrappedValue = new
+            opened = nil
+        }
+        .task(id: "\(openOnly)|\(opened == nil)|\(target?.wrappedValue?.uuidString ?? "")") { if opened == nil { await load() } }
         .refreshable { await load() }
     }
 

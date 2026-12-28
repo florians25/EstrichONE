@@ -15,6 +15,8 @@ struct TodaySiteExtras: Equatable {
 /// als orange Zeile. Jede Zeile höchstens einzeilig, vollständig im Bedienungshilfen-Text.
 struct StaffingRow: View {
     let row: TodayStaffing.Row
+    /// iPad: Baustelle, Mitarbeiter und Kolonne als Spalten nebeneinander.
+    var wide = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var large: Bool { typeSize.isAccessibilitySize }
@@ -26,6 +28,56 @@ struct StaffingRow: View {
     }
 
     var body: some View {
+        Group {
+            if wide { table } else { stacked }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenText)
+        .accessibilityHint("Öffnet die Bauakte")
+    }
+
+    private var table: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+                Text(row.timeText)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .frame(width: 104, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title).font(.headline)
+                    if let address = row.address {
+                        Text(address).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.peopleText)
+                        .font(.subheadline)
+                        .foregroundStyle(row.isUnstaffed ? Theme.danger : Theme.textPrimary)
+                    if let side = row.sideText {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if row.crewName != nil {
+                                Circle().fill(Color(hexString: row.crewColor) ?? Color.accentColor).frame(width: 8, height: 8)
+                            }
+                            Text(side).foregroundStyle(.secondary)
+                        }
+                        .font(.footnote)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .lineLimit(1)
+            if let warning = row.warnings.first {
+                Label(row.warnings.count > 1 ? "\(warning) (+\(row.warnings.count - 1))" : warning, systemImage: "exclamationmark.triangle.fill")
+                    .labelStyle(TightLabelStyle())
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, Space.xs)
+    }
+
+    private var stacked: some View {
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
@@ -78,9 +130,6 @@ struct StaffingRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenText)
-        .accessibilityHint("Öffnet die Bauakte")
     }
 
     private var spokenText: String {

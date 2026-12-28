@@ -1,7 +1,7 @@
 import EstrichCore
 import SwiftUI
 
-/// Reiter „Mehr“: Person und Abgleich oben, Benachrichtigungen, Planung (Disposition bzw. „Wer fährt wohin“, Meine Woche),
+/// Bereich „Mehr“: Person und Abgleich oben, Benachrichtigungen, Planung (Disposition bzw. „Wer fährt wohin“, Meine Woche),
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
@@ -11,6 +11,9 @@ struct MoreView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: Kalender, Planung und Anfragen stehen in der Navigationsleiste links.
+    @Environment(\.hasPadRail) private var rail
     @State private var route: Route?
     @State private var confirmSignOut = false
     @State private var unsentBeforeSignOut = 0
@@ -36,212 +39,231 @@ struct MoreView: View {
     /// Stundenzettel: Modul an und ein Recht zum Bearbeiten, Freigeben oder Akkord pflegen.
     private var showsTimesheets: Bool { TimesheetAccess(modules: modules, permissions: granted).isVisible }
 
+    private var splits: Bool { sizeClass == .regular }
+    /// iPad: rechts gezeigte Seite; ohne Wahl die Benachrichtigungen.
+    private var shownRoute: Route? { splits ? route ?? .inbox : nil }
+
     var body: some View {
-        NavigationStack {
-            List {
-                if let user = model.active?.user {
-                    Section {
-                        HStack(spacing: Space.m) {
-                            Avatar(name: user.displayName, size: 56)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(user.displayName)
-                                    .font(Typo.headline)
-                                    .accessibilityIdentifier("currentUserName")
-                                Text([user.userName, model.deviceRegistration?.name].compactMap { $0 }.joined(separator: ", "))
-                                    .font(Typo.subhead)
-                                    .foregroundStyle(Theme.textSecondary)
-                            }
-                        }
-                        .padding(.vertical, Space.xs)
-                        if let sync = model.active?.sync {
-                            Button { route = .sync } label: {
-                                row("Synchronisation", symbol: "arrow.triangle.2.circlepath", detail: syncDetail(sync), detailTint: syncTint(sync))
-                            }
-                            .accessibilityIdentifier("syncLink")
-                        }
+        Group {
+            if splits {
+                PadSplit(selection: $route) {
+                    NavigationStack { list }
+                } detail: {
+                    NavigationStack {
+                        page(shownRoute ?? .inbox)
+                            .navigationDestination(for: HomeRoute.self) { HomeRoutePage(route: $0) }
                     }
+                    .id(shownRoute)
                 }
-
-                Section {
-                    Button { route = .inbox } label: {
-                        row("Benachrichtigungen", symbol: "bell", detail: push.unreadCount > 0 ? "\(push.unreadCount) neu" : pushDetail,
-                            detailTint: push.unreadCount > 0 ? Theme.accent : Theme.textSecondary)
-                    }
-                    .accessibilityIdentifier("inboxRow")
-                    // Der Chat hat einen eigenen Reiter und steht hier nicht noch einmal.
-                    // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
-                    if let teams = model.active?.sync?.teams, teams.available {
-                        Button { Task { await TeamsOpener.open(teams.homeTargets) } } label: {
-                            row("Microsoft Teams", symbol: "person.2.wave.2", detail: teams.siteTeamName, detailTint: Theme.textSecondary)
-                        }
-                        .accessibilityIdentifier("teamsRow")
-                        ForEach(crewChats) { chat in
-                            Button { Task { await TeamsOpener.open(chat.targets) } } label: {
-                                row(chat.title, symbol: "person.3", detail: "Teams-Chat", detailTint: Theme.textSecondary)
-                            }
-                            .accessibilityIdentifier("teamsCrewChatRow")
-                        }
-                    }
+            } else {
+                NavigationStack {
+                    list
+                        .navigationDestination(item: $route) { page($0) }
+                        .navigationDestination(for: HomeRoute.self) { HomeRoutePage(route: $0) }
                 }
-
-                if Inquiry.isVisible(modules: modules, permissions: granted) {
-                    Section("Büro") {
-                        Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
-                            .accessibilityIdentifier("inquiriesRow")
-                    }
-                }
-
-                // Planung: Planer öffnen hier die Disposition (Schnelldisposition), alle anderen „Wer fährt wohin“.
-                if modules.isOn(AppModules.planning) || showsCalendar {
-                    Section("Planung") {
-                        if showsCalendar {
-                            Button { route = .calendar } label: { row("Kalender", symbol: "calendar.badge.clock") }
-                                .accessibilityIdentifier("calendarRow")
-                        }
-                        if modules.isOn(AppModules.planning) {
-                            Button { route = .dispatch } label: {
-                                row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
-                            }
-                            .accessibilityIdentifier("dispatchRow")
-                            if canPlan {
-                                Button { route = .staffing } label: { row("Tagesbesetzung", symbol: "person.2.badge.gearshape") }
-                                    .accessibilityIdentifier("staffingRow")
-                            }
-                            Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
-                                .accessibilityIdentifier("weekRow")
-                        }
-                    }
-                }
-
-                // Systemeinstellungen › Module: Einträge abgeschalteter Module erscheinen nicht. Meine Aufgaben steht auf
-                // „Heute“ und hier nicht noch einmal.
-                if modules.anyOn(AppModules.absence, AppModules.helpdesk) || (modules.isOn(AppModules.fuel) && canRecordFuel) || showsTimesheets {
-                    Section("Service") {
-                        if modules.isOn(AppModules.absence) {
-                            Button { route = .absences } label: { row("Urlaub und Abwesenheit", symbol: "sun.max") }
-                                .accessibilityIdentifier("absencesRow")
-                        }
-                        if showsTimesheets {
-                            Button { route = .timesheets } label: { row("Stundenzettel", symbol: "clock.badge.checkmark") }
-                                .accessibilityIdentifier("timesheetsRow")
-                        }
-                        if modules.isOn(AppModules.fuel), canRecordFuel {
-                            Button { route = .fuel } label: { row("Tankbelege", symbol: "fuelpump") }
-                                .accessibilityIdentifier("fuelReceiptsRow")
-                        }
-                        if modules.isOn(AppModules.helpdesk) {
-                            Button { route = .tickets } label: {
-                                row("IT-Service/Helpdesk", symbol: "tray.full", detail: unreadTickets > 0 ? "\(unreadTickets) neu" : nil,
-                                    detailTint: Theme.accent)
-                            }
-                            .accessibilityIdentifier("helpdeskRow")
-                            Button { reporting = true } label: { row("Problem melden", symbol: "exclamationmark.bubble", chevron: false) }
-                                .accessibilityIdentifier("reportProblemButton")
-                        }
-                    }
-                }
-
-                Section {
-                    if let registration = model.deviceRegistration, registration.kind == .personal, model.active != nil {
-                        Button { route = .security } label: {
-                            row(securityTitle, symbol: securitySymbol, detail: model.lockPreferences.delay.title)
-                        }
-                        .accessibilityIdentifier("lockSettingsRow")
-                    }
-                    Button { route = .device } label: {
-                        row("Gerät, Server und App", symbol: "iphone", detail: model.updates.showsBanner ? "Update" : nil, detailTint: Theme.accent)
-                    }
-                    .accessibilityIdentifier("deviceRow")
-                }
-
-                Section {
-                    if model.isPoolDevice {
-                        Button { model.lock() } label: { row("Benutzer wechseln", symbol: "person.2", chevron: false) }
-                            .accessibilityIdentifier("switchUserButton")
-                    } else {
-                        Button { model.lock() } label: { row("Sperren", symbol: "lock", chevron: false) }
-                            .accessibilityIdentifier("lockButton")
-                    }
-                    Button(role: .destructive) {
-                        Task {
-                            unsentBeforeSignOut = await model.unsentItems()
-                            confirmSignOut = true
-                        }
-                    } label: {
-                        row("Abmelden", symbol: "rectangle.portrait.and.arrow.right", tint: Theme.danger, titleColor: Theme.danger, chevron: false)
-                    }
-                    .accessibilityIdentifier("signOutButton")
-                } footer: {
-                    Text("Abmelden beendet die Sitzung und löscht Ihre Daten auf diesem Gerät.")
-                }
-            }
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, Space.m, for: .scrollContent)
-            .pageTitle("Mehr")
-            .navigationBarTitleDisplayMode(.inline)
-            .rootToolbar()
-            .navigationDestination(item: $route) { route in
-                switch route {
-                case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
-                case .tasks: MyTasksView()
-                case .dispatch: DispatchView()
-                case .staffing: StaffingPlanView()
-                case .week: MyWeekView()
-                case .calendar: CalendarView()
-                case .absences: AbsenceOverviewView()
-                case .tickets: MyTicketsView()
-                case .inbox: NotificationInboxView()
-                case .chat: ChatListView()
-                case .security: LockSettingsView()
-                case .device: DeviceAndAppView()
-                case .fuel: FuelReceiptsView()
-                case .inquiries: InquiryListView()
-                case .timesheets: TimesheetListView()
-                }
-            }
-            .navigationDestination(for: HomeRoute.self) { route in
-                switch route {
-                case let .bauakte(id): BauakteDetailView(bauakteId: id)
-                case .tasks: MyTasksView()
-                case .week: MyWeekView()
-                case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
-                case .dispatch: DispatchView()
-                case .inbox: NotificationInboxView()
-                case .chat: ChatListView()
-                case .approvals: AbsenceOverviewView(opensApprovals: true)
-                case .timesheets: TimesheetListView()
-                case let .staffing(day): StaffingPlanView(initialDay: day)
-                case .calendar: CalendarView()
-                }
-            }
-            .confirmationDialog("Abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button(unsentBeforeSignOut > 0 ? "Trotzdem abmelden und Daten löschen" : "Abmelden", role: .destructive) {
-                    Task { await model.signOut() }
-                }
-            } message: {
-                if unsentBeforeSignOut > 0 {
-                    Text("\(unsentBeforeSignOut) Änderungen sind noch nicht übertragen. Beim Abmelden gehen sie verloren. Bitte vorher eine Verbindung herstellen und die Übertragung abwarten.")
-                }
-            }
-            .sheet(isPresented: $reporting) {
-                ReportProblemView { reporting = false }
-            }
-            .task { applyShotScene() }
-            .task(id: model.active?.sync?.revision ?? 0) {
-                if let store = model.active?.sync?.store {
-                    let granted = await MyPermissions(store: store).cached()
-                    self.granted = granted
-                    canRecordFuel = granted.contains("fuel.record")
-                    canPlan = granted.contains("planning.manage")
-                }
-            }
-            .task(id: model.active?.sync?.teams?.available == true) {
-                crewChats = model.active?.sync?.teams?.available == true ? await model.active?.client.myTeamsCrewChats() ?? [] : []
-            }
-            .task(id: "\(model.active?.sync?.revision ?? 0)|\(route == nil)") {
-                if route == nil { unreadTickets = await TicketReadState.unreadCount(model: model) }
             }
         }
+        .confirmationDialog("Abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button(unsentBeforeSignOut > 0 ? "Trotzdem abmelden und Daten löschen" : "Abmelden", role: .destructive) {
+                Task { await model.signOut() }
+            }
+        } message: {
+            if unsentBeforeSignOut > 0 {
+                Text("\(unsentBeforeSignOut) Änderungen sind noch nicht übertragen. Beim Abmelden gehen sie verloren. Bitte vorher eine Verbindung herstellen und die Übertragung abwarten.")
+            }
+        }
+        .sheet(isPresented: $reporting) {
+            ReportProblemView { reporting = false }
+        }
+        .task { applyShotScene() }
+        .task(id: model.active?.sync?.revision ?? 0) {
+            if let store = model.active?.sync?.store {
+                let granted = await MyPermissions(store: store).cached()
+                self.granted = granted
+                canRecordFuel = granted.contains("fuel.record")
+                canPlan = granted.contains("planning.manage")
+            }
+        }
+        .task(id: model.active?.sync?.teams?.available == true) {
+            crewChats = model.active?.sync?.teams?.available == true ? await model.active?.client.myTeamsCrewChats() ?? [] : []
+        }
+        .task(id: "\(model.active?.sync?.revision ?? 0)|\(route == nil)") {
+            if route == nil || splits { unreadTickets = await TicketReadState.unreadCount(model: model) }
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ route: Route) -> some View {
+        switch route {
+        case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
+        case .tasks: MyTasksView()
+        case .dispatch: DispatchView()
+        case .staffing: StaffingPlanView()
+        case .week: MyWeekView()
+        case .calendar: CalendarView()
+        case .absences: AbsenceOverviewView()
+        case .tickets: MyTicketsView()
+        case .inbox: NotificationInboxView()
+        case .chat: ChatListView()
+        case .security: LockSettingsView()
+        case .device: DeviceAndAppView()
+        case .fuel: FuelReceiptsView()
+        case .inquiries: InquiryListView()
+        case .timesheets: TimesheetListView()
+        }
+    }
+
+    private var list: some View {
+        List {
+            if let user = model.active?.user {
+                Section {
+                    HStack(spacing: Space.m) {
+                        Avatar(name: user.displayName, size: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(user.displayName)
+                                .font(Typo.headline)
+                                .accessibilityIdentifier("currentUserName")
+                            Text([user.userName, model.deviceRegistration?.name].compactMap { $0 }.joined(separator: ", "))
+                                .font(Typo.subhead)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .padding(.vertical, Space.xs)
+                    if let sync = model.active?.sync {
+                        Button { route = .sync } label: {
+                            row("Synchronisation", symbol: "arrow.triangle.2.circlepath", detail: syncDetail(sync), detailTint: syncTint(sync))
+                        }
+                        .accessibilityIdentifier("syncLink")
+                        .selectedRow(shownRoute == .sync)
+                    }
+                }
+            }
+
+            Section {
+                Button { route = .inbox } label: {
+                    row("Benachrichtigungen", symbol: "bell", detail: push.unreadCount > 0 ? "\(push.unreadCount) neu" : pushDetail,
+                        detailTint: push.unreadCount > 0 ? Theme.accent : Theme.textSecondary)
+                }
+                .accessibilityIdentifier("inboxRow")
+                .selectedRow(shownRoute == .inbox)
+                // Der Chat hat einen eigenen Reiter und steht hier nicht noch einmal.
+                // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
+                if let teams = model.active?.sync?.teams, teams.available {
+                    Button { Task { await TeamsOpener.open(teams.homeTargets) } } label: {
+                        row("Microsoft Teams", symbol: "person.2.wave.2", detail: teams.siteTeamName, detailTint: Theme.textSecondary)
+                    }
+                    .accessibilityIdentifier("teamsRow")
+                    ForEach(crewChats) { chat in
+                        Button { Task { await TeamsOpener.open(chat.targets) } } label: {
+                            row(chat.title, symbol: "person.3", detail: "Teams-Chat", detailTint: Theme.textSecondary)
+                        }
+                        .accessibilityIdentifier("teamsCrewChatRow")
+                    }
+                }
+            }
+
+            if !rail, Inquiry.isVisible(modules: modules, permissions: granted) {
+                Section("Büro") {
+                    Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
+                        .accessibilityIdentifier("inquiriesRow")
+                }
+            }
+
+            // Planung: Planer öffnen hier die Disposition (Schnelldisposition), alle anderen „Wer fährt wohin“.
+            if !rail, modules.isOn(AppModules.planning) || showsCalendar {
+                Section("Planung") {
+                    if showsCalendar {
+                        Button { route = .calendar } label: { row("Kalender", symbol: "calendar.badge.clock") }
+                            .accessibilityIdentifier("calendarRow")
+                    }
+                    if modules.isOn(AppModules.planning) {
+                        Button { route = .dispatch } label: {
+                            row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
+                        }
+                        .accessibilityIdentifier("dispatchRow")
+                        if canPlan {
+                            Button { route = .staffing } label: { row("Tagesbesetzung", symbol: "person.2.badge.gearshape") }
+                                .accessibilityIdentifier("staffingRow")
+                        }
+                        Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
+                            .accessibilityIdentifier("weekRow")
+                    }
+                }
+            }
+
+            // Systemeinstellungen › Module: Einträge abgeschalteter Module erscheinen nicht. Meine Aufgaben steht auf
+            // „Heute“ und hier nicht noch einmal.
+            if modules.anyOn(AppModules.absence, AppModules.helpdesk) || (modules.isOn(AppModules.fuel) && canRecordFuel) || showsTimesheets {
+                Section("Service") {
+                    if modules.isOn(AppModules.absence) {
+                        Button { route = .absences } label: { row("Urlaub und Abwesenheit", symbol: "sun.max") }
+                            .accessibilityIdentifier("absencesRow")
+                            .selectedRow(shownRoute == .absences)
+                    }
+                    if showsTimesheets {
+                        Button { route = .timesheets } label: { row("Stundenzettel", symbol: "clock.badge.checkmark") }
+                            .accessibilityIdentifier("timesheetsRow")
+                            .selectedRow(shownRoute == .timesheets)
+                    }
+                    if modules.isOn(AppModules.fuel), canRecordFuel {
+                        Button { route = .fuel } label: { row("Tankbelege", symbol: "fuelpump") }
+                            .accessibilityIdentifier("fuelReceiptsRow")
+                            .selectedRow(shownRoute == .fuel)
+                    }
+                    if modules.isOn(AppModules.helpdesk) {
+                        Button { route = .tickets } label: {
+                            row("IT-Service/Helpdesk", symbol: "tray.full", detail: unreadTickets > 0 ? "\(unreadTickets) neu" : nil,
+                                detailTint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("helpdeskRow")
+                        .selectedRow(shownRoute == .tickets)
+                        Button { reporting = true } label: { row("Problem melden", symbol: "exclamationmark.bubble", chevron: false) }
+                            .accessibilityIdentifier("reportProblemButton")
+                    }
+                }
+            }
+
+            Section {
+                if let registration = model.deviceRegistration, registration.kind == .personal, model.active != nil {
+                    Button { route = .security } label: {
+                        row(securityTitle, symbol: securitySymbol, detail: model.lockPreferences.delay.title)
+                    }
+                    .accessibilityIdentifier("lockSettingsRow")
+                    .selectedRow(shownRoute == .security)
+                }
+                Button { route = .device } label: {
+                    row("Gerät, Server und App", symbol: "iphone", detail: model.updates.showsBanner ? "Update" : nil, detailTint: Theme.accent)
+                }
+                .accessibilityIdentifier("deviceRow")
+                .selectedRow(shownRoute == .device)
+            }
+
+            Section {
+                if model.isPoolDevice {
+                    Button { model.lock() } label: { row("Benutzer wechseln", symbol: "person.2", chevron: false) }
+                        .accessibilityIdentifier("switchUserButton")
+                } else {
+                    Button { model.lock() } label: { row("Sperren", symbol: "lock", chevron: false) }
+                        .accessibilityIdentifier("lockButton")
+                }
+                Button(role: .destructive) {
+                    Task {
+                        unsentBeforeSignOut = await model.unsentItems()
+                        confirmSignOut = true
+                    }
+                } label: {
+                    row("Abmelden", symbol: "rectangle.portrait.and.arrow.right", tint: Theme.danger, titleColor: Theme.danger, chevron: false)
+                }
+                .accessibilityIdentifier("signOutButton")
+            } footer: {
+                Text("Abmelden beendet die Sitzung und löscht Ihre Daten auf diesem Gerät.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, Space.m, for: .scrollContent)
+        .pageTitle("Mehr")
+        .navigationBarTitleDisplayMode(.inline)
+        .rootToolbar()
     }
 
     private func row(_ title: String, symbol: String, detail: String? = nil, detailTint: Color = Theme.textSecondary,

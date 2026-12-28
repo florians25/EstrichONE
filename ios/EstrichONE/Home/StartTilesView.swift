@@ -8,11 +8,14 @@ struct StartTilesGrid: View {
     let tiles: [StartTile]
     /// iPhone: zwei breite Kacheln je Zeile, Symbol links neben der Beschriftung, damit der erste Einsatz sichtbar bleibt.
     var wide = false
+    /// iPad: feste Zahl Kacheln je Zeile, alle gleich groß.
+    var perRow: Int?
     let open: (StartTile) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var columns: [GridItem] {
+        if let perRow { return Array(repeating: GridItem(.flexible(), spacing: Space.s), count: max(1, perRow)) }
         if wide { return Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 1 : 2) }
         return [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 220 : 100), spacing: Space.m, alignment: .top)]
     }
@@ -30,9 +33,9 @@ struct StartTilesGrid: View {
         .accessibilityIdentifier("startTiles")
     }
 
-    /// iPad (drei Kacheln je Zeile in der linken Spalte): „Neue Baustelle“ füllt den freien Platz der letzten Zeile.
+    /// „Neue Baustelle“ steht mit in der Reihe (iPad) statt darunter über die ganze Breite.
     private var completesRow: Bool {
-        !wide && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3)
+        perRow != nil || (!wide && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3))
     }
 
     private func button(_ tile: StartTile, wide: Bool) -> some View {

@@ -6,6 +6,16 @@ import UIKit
 /// letzter Nachricht, Entwurf, Stummschaltung und Erwähnungen; Suche über alle Chats; neue Einzelchats und Gruppen.
 /// Der Verlauf kommt direkt vom Server und bleibt nur im Arbeitsspeicher.
 struct ChatListView: View {
+    /// Unterhaltung für die rechte Spalte des iPads.
+    struct Target: Hashable {
+        let id: UUID
+        var title: String?
+        var kind: ChatKind?
+        var message: UUID?
+    }
+
+    /// iPad: gewählte Unterhaltung steht rechts neben der Liste statt als nächste Seite.
+    var target: Binding<Target?>?
     /// Startseite des Reiters „Chat“ (großer Titel, öffnet Unterhaltungen aus „Heute“ und Mitteilungen).
     var isTab = false
 
@@ -43,14 +53,29 @@ struct ChatListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "In allen Chats suchen")
         .task(id: search) { await runSearch() }
-        .navigationDestination(item: $open) { conversation in
+        .navigationDestination(item: target == nil ? $open : .constant(nil)) { conversation in
             ChatConversationView(conversationId: conversation.id, title: conversation.title, kind: conversation.chatKind)
         }
-        .navigationDestination(item: $openHit) { hit in
+        .navigationDestination(item: target == nil ? $openHit : .constant(nil)) { hit in
             ChatConversationView(conversationId: hit.conversationId, title: hit.conversationTitle, focusMessage: hit.message.id)
         }
-        .navigationDestination(item: $openById) { id in
+        .navigationDestination(item: target == nil ? $openById : .constant(nil)) { id in
             ChatConversationView(conversationId: id)
+        }
+        .onChange(of: open) { _, new in
+            guard let target, let new else { return }
+            target.wrappedValue = Target(id: new.id, title: new.title, kind: new.chatKind)
+            open = nil
+        }
+        .onChange(of: openHit) { _, new in
+            guard let target, let new else { return }
+            target.wrappedValue = Target(id: new.conversationId, title: new.conversationTitle, message: new.message.id)
+            openHit = nil
+        }
+        .onChange(of: openById) { _, new in
+            guard let target, let new else { return }
+            target.wrappedValue = Target(id: new)
+            openById = nil
         }
         .task(id: isTab ? navigation.request : 0) {
             guard isTab, navigation.request > handledRequest else { return }
@@ -158,6 +183,7 @@ struct ChatListView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("chatConversation")
+                        .listRowBackground(target?.wrappedValue?.id == conversation.id ? Theme.accentSoft : nil)
                         .swipeActions(edge: .trailing) {
                             muteButton(conversation)
                         }

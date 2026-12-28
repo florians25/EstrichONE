@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Hauptnavigation: Heute, Baustellen, Chat, Kunden, Mehr. Erfasst wird ausschließlich in der Bauakte (Knopf „+“ oben
 /// rechts in der Akte); „Heute“ bietet für den Einsatz Foto und Bautagebuch im Menü und beim Wischen an. Der Chat ist ein eigener Reiter mit
-/// Zähler der ungelesenen Nachrichten. Ab iOS 26 erscheint die Leiste in Liquid Glass; auf dem iPad oben als Reiterleiste.
+/// Zähler der ungelesenen Nachrichten. Ab iOS 26 erscheint die Leiste in Liquid Glass. Das iPad hat stattdessen eine feste
+/// Navigationsleiste links (`PadShell`).
 struct MainTabView: View {
     enum Tab: Hashable {
         case today
@@ -11,12 +12,15 @@ struct MainTabView: View {
         case chat
         case customers
         case more
+        /// Nur in der Navigationsleiste des iPads; auf dem iPhone unter „Mehr“.
+        case calendar
+        case planning
+        case inquiries
     }
 
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var selection: Tab = .today
     /// Meldungen mit neuer Antwort der IT (Abzeichen am Reiter „Mehr“).
     @State private var unreadTickets = 0
@@ -36,16 +40,11 @@ struct MainTabView: View {
     @State private var showsOutage = false
     /// Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); vor dem Laden der Rechte sichtbar.
     @State private var seesCustomers = true
+    /// Eigene Rechte (zuletzt bekannter Stand) für die Bereiche in der Navigationsleiste des iPads.
+    @State private var granted: Set<String> = []
 
     /// Reiter „Chat“: solange der Chat nicht abgeschaltet ist (vor dem ersten Abgleich angenommen).
     private var showsChat: Bool { model.active?.sync?.chat?.isAvailable ?? true }
-
-    /// Farbe des gewählten Reiters: auf dem iPad weiß auf dunklem Glas (`HeaderEdge`), sonst Akzentfarbe. Der Inhalt der
-    /// Reiter behält die Akzentfarbe.
-    private var tabTint: Color {
-        guard #available(iOS 26, *), sizeClass == .regular, UIDevice.current.userInterfaceIdiom == .pad else { return Theme.accent }
-        return .white
-    }
 
     private var chatUnread: Int {
         guard let chat = model.active?.sync?.chat, chat.isAvailable, !chat.readOnly else { return 0 }
@@ -58,37 +57,11 @@ struct MainTabView: View {
         if let sync = model.active?.sync { UpdateAnnounceBanner(sync: sync) }
         if let sync = model.active?.sync { SystemStatusStrip(sync: sync, showsNotices: selection != .today, openOutage: { showsOutage = true }) }
         if let sync = model.active?.sync { TransferStrip(sync: sync) }
-        TabView(selection: $selection) {
-            HomeView(openChat: { conversation in openChat(conversation) }, openTab: { selection = $0 })
-                .tint(Theme.accent)
-                .tabItem { Label("Heute", systemImage: "sun.max") }
-                .tag(Tab.today)
-            BauaktenListView()
-                .tint(Theme.accent)
-                .tabItem { Label("Baustellen", systemImage: "building.2") }
-                .tag(Tab.bauakten)
-            if showsChat {
-                ChatTabView()
-                    .tint(Theme.accent)
-                    .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
-                    .tag(Tab.chat)
-                    .badge(chatUnread)
-                    .accessibilityIdentifier("chatTab")
-            }
-            if seesCustomers {
-                CustomerDirectoryView()
-                    .tint(Theme.accent)
-                    .tabItem { Label("Kunden", systemImage: "person.2") }
-                    .tag(Tab.customers)
-            }
-            MoreView()
-                .tint(Theme.accent)
-                .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
-                .tag(Tab.more)
-                .badge(unreadTickets)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            PadShell(selection: $selection, items: railItems, creates: railCreates, create: create) { page($0).tint(Theme.accent) }
+        } else {
+            tabs
         }
-        .tint(tabTint)
-        .modifier(TabBarOnly())
         }
         // Hinter der Statusleiste bleibt es dunkelblau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
         .background(alignment: .top) { Theme.header(colorScheme).top.ignoresSafeArea(edges: .top).frame(height: 1) }
@@ -133,7 +106,8 @@ struct MainTabView: View {
         .task(id: model.active?.sync?.revision) {
             unreadTickets = await TicketReadState.unreadCount(model: model)
             if let store = model.active?.sync?.store {
-                seesCustomers = BauakteRights.orUnknown(await MyPermissions(store: store).cached()).seesCustomer
+                granted = await MyPermissions(store: store).cached()
+                seesCustomers = BauakteRights.orUnknown(granted).seesCustomer
                 if !seesCustomers, selection == .customers { selection = .today }
             }
             if let sync = model.active?.sync, sync.chat == nil { await sync.refreshChat() }
@@ -170,6 +144,86 @@ struct MainTabView: View {
                         ToolbarItem(placement: .cancellationAction) { Button("Schließen") { push.pendingRoute = nil } }
                     }
             }
+        }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $selection) {
+            page(.today)
+                .tabItem { Label("Heute", systemImage: "sun.max") }
+                .tag(Tab.today)
+            page(.bauakten)
+                .tabItem { Label("Baustellen", systemImage: "building.2") }
+                .tag(Tab.bauakten)
+            if showsChat {
+                page(.chat)
+                    .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
+                    .tag(Tab.chat)
+                    .badge(chatUnread)
+                    .accessibilityIdentifier("chatTab")
+            }
+            if seesCustomers {
+                page(.customers)
+                    .tabItem { Label("Kunden", systemImage: "person.2") }
+                    .tag(Tab.customers)
+            }
+            page(.more)
+                .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
+                .tag(Tab.more)
+                .badge(unreadTickets)
+        }
+        .tint(Theme.accent)
+    }
+
+    @ViewBuilder
+    private func page(_ tab: Tab) -> some View {
+        switch tab {
+        case .today: HomeView(openChat: { conversation in openChat(conversation) }, openTab: { selection = $0 })
+        case .bauakten: BauaktenListView()
+        case .chat: ChatTabView()
+        case .customers: CustomerDirectoryView()
+        case .more: MoreView()
+        case .calendar:
+            NavigationStack {
+                CalendarView().navigationDestination(for: HomeRoute.self) { HomeRoutePage(route: $0) }
+            }
+        case .planning: PadPlanningView(canPlan: granted.contains("planning.manage"))
+        case .inquiries: PadInquiryView()
+        }
+    }
+
+    // MARK: iPad
+
+    private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
+
+    private var railItems: [PadRailItem] {
+        var items = [PadRailItem(tab: .today, title: "Heute", symbol: "sun.max"), PadRailItem(tab: .bauakten, title: "Baustellen", symbol: "building.2")]
+        if modules.isOn(AppModules.calendar), granted.contains("calendar.read") || granted.contains("planning.read") {
+            items.append(PadRailItem(tab: .calendar, title: "Kalender", symbol: "calendar"))
+        }
+        if modules.isOn(AppModules.planning) { items.append(PadRailItem(tab: .planning, title: "Planung", symbol: "person.2.badge.gearshape")) }
+        if showsChat { items.append(PadRailItem(tab: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", badge: chatUnread)) }
+        if seesCustomers { items.append(PadRailItem(tab: .customers, title: "Kunden", symbol: "person.2")) }
+        if Inquiry.isVisible(modules: modules, permissions: granted) {
+            items.append(PadRailItem(tab: .inquiries, title: "Anfragen", symbol: "envelope.open"))
+        }
+        items.append(PadRailItem(tab: .more, title: "Mehr", symbol: "ellipsis.circle", badge: unreadTickets))
+        return items
+    }
+
+    private var railCreates: [StartTile] {
+        let allowed = StartTile.available(modules: modules, permissions: granted, chatAvailable: showsChat)
+        return [StartTile.newSite, .photo, .diary].filter(allowed.contains)
+    }
+
+    private func create(_ tile: StartTile) {
+        switch tile {
+        case .newSite:
+            selection = .bauakten
+            quick.createsSite = true
+        case .photo: quick.ask(.photo)
+        case .diary: quick.ask(.diary)
+        default: break
         }
     }
 
@@ -247,17 +301,23 @@ struct MainTabView: View {
     /// Screenshot-Modus: passenden Reiter wählen.
     private func applyShotScene() {
         guard let scene = shotScene else { return }
-        let tab = ShotRoute.tab(for: scene)
+        let tab = UIDevice.current.userInterfaceIdiom == .pad ? ShotRoute.padTab(for: scene) : ShotRoute.tab(for: scene)
         selection = tab == .chat && !showsChat ? .more : tab
     }
 }
 
 /// Reiter „Chat“: Unterhaltungen als Startseite des Reiters (mit „Neuer Chat“ und Microsoft Teams in der Leiste).
 private struct ChatTabView: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     var body: some View {
-        NavigationStack {
-            ChatListView(isTab: true)
-                .rootToolbar()
+        if sizeClass == .regular {
+            PadChatView()
+        } else {
+            NavigationStack {
+                ChatListView(isTab: true)
+                    .rootToolbar()
+            }
         }
     }
 }
@@ -290,6 +350,16 @@ final class ChatNavigation {
 
 /// Zuordnung der Screenshot-Bildschirme zu den Reitern.
 enum ShotRoute {
+    /// iPad: Kalender, Planung und Anfragen sind eigene Bereiche der Navigationsleiste.
+    static func padTab(for scene: String) -> MainTabView.Tab {
+        switch scene.split(separator: "-").first.map(String.init) ?? scene {
+        case "kalender": .calendar
+        case "disposition", "dispo", "besetzung", "woche": .planning
+        case "anfragen", "anfrage": .inquiries
+        default: tab(for: scene)
+        }
+    }
+
     static func tab(for scene: String) -> MainTabView.Tab {
         let prefix = scene.split(separator: "-").first.map(String.init) ?? scene
         switch prefix {
@@ -298,20 +368,6 @@ enum ShotRoute {
         case "chat": return .chat
         case "mehr", "anfragen", "anfrage", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "postfach", "tankbelege", "tankbeleg", "stundenzettel", "kalender": return .more
         default: return .today
-        }
-    }
-}
-
-/// iPad ab iOS 18: Reiter nur als Leiste oben, ohne einblendbare Seitenleiste (`.sidebarAdaptable`). Die Seitenleiste
-/// der Reiter lag hochkant und in schmalen Fenstern über dem Inhalt und neben der Liste der Reiter Heute, Baustellen und
-/// Kunden (selbst eine Seitenleiste) als zweite Seitenleiste. Die Reiterleiste verdeckt nichts: Die Ansichten darunter
-/// rücken ihren Inhalt nach dem sicheren Bereich ein.
-private struct TabBarOnly: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 18, *) {
-            content.tabViewStyle(.tabBarOnly)
-        } else {
-            content
         }
     }
 }

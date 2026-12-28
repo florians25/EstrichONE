@@ -11,14 +11,15 @@ struct BrandBar: ViewModifier {
     var hidesBack = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.splitColumns) private var splitColumns
+    @Environment(\.splitState) private var split
     @Environment(\.isSidebarColumn) private var isSidebar
+    /// iPad: Kopfzeilen stehen nebeneinander, deshalb einfarbig (ein Verlauf je Spalte ergäbe eine Naht).
+    @Environment(\.hasPadRail) private var rail
     @State private var canGoBack = false
-    @State private var isInSplit = false
-    /// Eigene Seitenleisten-Taste (die des Systems lässt sich nicht färben): in der Liste zum Ausblenden, sonst zum Einblenden.
-    private var showsSidebarToggle: Bool {
-        guard isInSplit, let splitColumns else { return false }
-        return isSidebar ? splitColumns.wrappedValue != .detailOnly : splitColumns.wrappedValue == .detailOnly && !canGoBack
+    /// iPad: Liste ausblenden (in der Liste) bzw. wieder einblenden (im Inhalt). Hochkant führt der Knopf zurück zur Liste.
+    private var showsListButton: Bool {
+        guard let split else { return false }
+        return isSidebar ? split.fitsBoth : !split.showsList && !canGoBack
     }
 
     func body(content: Content) -> some View {
@@ -29,12 +30,11 @@ struct BrandBar: ViewModifier {
             .background(Theme.canvas.ignoresSafeArea())
             // Das Glas des Zurück-Knopfs lässt sich nicht färben: eigener Knopf an derselben Stelle, Wischen vom Rand bleibt.
             .navigationBarBackButtonHidden(canGoBack || hidesBack)
-            .toolbar(removing: isSidebar ? .sidebarToggle : nil)
             .toolbar {
-                if showsSidebarToggle {
+                if showsListButton, let split {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { withAnimation { splitColumns?.wrappedValue = isSidebar ? .detailOnly : .all } } label: { Image(systemName: "sidebar.left") }
-                            .accessibilityLabel(isSidebar ? "Liste ausblenden" : "Liste einblenden")
+                        Button { split.setList(!isSidebar) } label: { Image(systemName: split.fitsBoth ? "sidebar.left" : "chevron.left") }
+                            .accessibilityLabel(isSidebar ? "Liste ausblenden" : split.fitsBoth ? "Liste einblenden" : "Zurück zur Liste")
                             .accessibilityIdentifier("sidebarToggle")
                     }
                 }
@@ -46,16 +46,15 @@ struct BrandBar: ViewModifier {
                     }
                 }
             }
-            .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader ? colors.top : colors.bottom],
+            .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader || rail ? colors.top : colors.bottom],
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .background(DarkBarButtons(canGoBack: $canGoBack, isInSplit: $isInSplit, allowsSwipe: !hidesBack, isSidebar: isSidebar).frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(DarkBarButtons(canGoBack: $canGoBack, allowsSwipe: !hidesBack).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
-/// iPad ab iOS 26: Die Reiter liegen als Glas auf der Kopfzeile und färben sich nach dem Inhalt, der darunter durchrollt, mal hell,
-/// mal dunkel, teils mit dunkelblauer Schrift auf dunkelblau. Eine feine Linie in Kopffarbe trennt den Inhalt von der Kopfzeile:
+/// iPad ab iOS 26: Knöpfe aus Glas färben sich nach dem Inhalt, der unter der Kopfzeile durchrollt, mal hell, mal dunkel. Eine feine Linie in Kopffarbe trennt den Inhalt von der Kopfzeile:
 /// Er rollt nicht mehr darunter durch, das Glas bleibt überall dunkel mit weißer Schrift.
 private struct HeaderEdge: ViewModifier {
     let color: Color
@@ -95,26 +94,20 @@ struct BarSymbol: View {
 /// setzt sie zurück, deshalb werden sie beobachtet und sofort wieder gefärbt.
 private struct DarkBarButtons: UIViewControllerRepresentable {
     @Binding var canGoBack: Bool
-    @Binding var isInSplit: Bool
     let allowsSwipe: Bool
-    /// In der Listenspalte des iPads haben Knöpfe keine Glasfläche: Symbole bleiben hell, ohne Tönung.
-    let isSidebar: Bool
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.allowsSwipe = allowsSwipe
-        controller.isSidebar = isSidebar
-        controller.onPlace = { deeper, split in
+        controller.onPlace = { deeper in
             if canGoBack != deeper { canGoBack = deeper }
-            if isInSplit != split { isInSplit = split }
         }
     }
 
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
         var allowsSwipe = true
-        var isSidebar = false
-        var onPlace: (_ deeper: Bool, _ split: Bool) -> Void = { _, _ in }
+        var onPlace: (_ deeper: Bool) -> Void = { _ in }
         private weak var entry: UINavigationItem?
         private var entryObservers: [NSKeyValueObservation] = []
         private var itemObservers: [NSKeyValueObservation] = []
@@ -143,13 +136,12 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
 
         private func attach() {
             guard let page, let navigation = page.navigationController else { return }
-            let split = page.splitViewController != nil
             guard #available(iOS 26, *) else {
                 // Vor iOS 26 gibt es keine Glasflächen: Der Zurück-Knopf des Systems ist weiß und bleibt.
-                onPlace(false, split)
+                onPlace(false)
                 return
             }
-            onPlace((navigation.viewControllers.firstIndex(of: page) ?? 0) > 0, split)
+            onPlace((navigation.viewControllers.firstIndex(of: page) ?? 0) > 0)
             // Mit eigenem Zurück-Knopf schaltet das System das Wischen vom Rand sonst ab.
             navigation.interactivePopGestureRecognizer?.delegate = self
             if entry !== page.navigationItem {
@@ -174,7 +166,6 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
                 // SwiftUI setzt das Feld bei Änderungen zurück, wie bei den Knöpfen.
                 fieldObserver = field.observe(\.backgroundColor) { field, _ in MainActor.assumeIsolated { Self.darken(field) } }
             }
-            if isSidebar, page?.splitViewController != nil { return }
             var items: [UIBarButtonItem] = entry.leftBarButtonItems ?? []
             items += entry.rightBarButtonItems ?? []
             for group in entry.leadingItemGroups + entry.trailingItemGroups { items += group.barButtonItems }

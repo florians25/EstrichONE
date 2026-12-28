@@ -1,68 +1,129 @@
 import SwiftUI
 
-/// iPad: Liste links, Inhalt rechts (Baustellen, Kunden) in einer `NavigationSplitView` im Stil `.balanced`. Die Liste
-/// liegt dabei nie über dem Inhalt, sondern verkleinert ihn. Ist das Fenster zu schmal für beide Spalten (hochkant,
-/// Split View, Fenster), zeigt die App nach der Auswahl eines Eintrags nur den Inhalt; die Liste blendet die
-/// Seitenleisten-Taste in der Kopfzeile (`BrandBar`) wieder ein (wie in Mail). Im Querformat und in breiten Fenstern bleiben beide stehen.
+/// iPad: feste Liste links, Inhalt rechts (Baustellen, Kunden, Chat, Mehr), bündig nebeneinander und ohne schwebende Karte.
+/// Ist das Fenster zu schmal für beide Spalten (hochkant, geteilter Bildschirm), steht zuerst die Liste über die ganze Breite,
+/// nach der Auswahl nur der Inhalt mit „Zurück“ zur Liste. Im Querformat bleiben beide stehen; die Liste lässt sich ausblenden.
 enum SplitColumns {
-    /// Breite der Listenspalte (`navigationSplitViewColumnWidth(ideal:)` der Listen).
-    static let listWidth: CGFloat = 380
+    /// Breite der Listenspalte.
+    static let listWidth: CGFloat = 340
     /// Breite, die der Inhalt neben der Liste mindestens behalten soll (Bauakte mit Schnellaktionen in einer Zeile).
-    static let minimumDetailWidth: CGFloat = 560
+    static let minimumDetailWidth: CGFloat = 600
 
     /// Passen Liste und Inhalt nebeneinander? Unbekannte Breite (noch nicht gemessen) zählt als breit.
     static func fitsSideBySide(width: CGFloat) -> Bool {
         width <= 0 || width - listWidth >= minimumDetailWidth
     }
 
-    /// Sichtbare Spalten für die Breite der Split-Ansicht: ohne Auswahl immer die Liste, mit Auswahl bei wenig Platz nur
-    /// der Inhalt.
+    /// Sichtbare Spalten: ohne Auswahl immer die Liste, mit Auswahl bei wenig Platz nur der Inhalt.
     static func visibility(width: CGFloat, hasSelection: Bool) -> NavigationSplitViewVisibility {
         hasSelection && !fitsSideBySide(width: width) ? .detailOnly : .all
     }
 }
 
-extension EnvironmentValues {
-    /// Sichtbare Spalten der umgebenden Split-Ansicht (iPad); ohne Split-Ansicht `nil`.
-    @Entry var splitColumns: Binding<NavigationSplitViewVisibility>?
-    /// Die Ansicht steht in der Listenspalte der Split-Ansicht.
-    @Entry var isSidebarColumn = false
+/// Stand der umgebenden Spalten für die Knöpfe der Kopfzeile (`BrandBar`).
+struct SplitState {
+    let showsList: Bool
+    /// Liste und Inhalt passen nebeneinander: Liste aus- und einblenden, sonst „Zurück“ zur Liste.
+    let fitsBoth: Bool
+    let setList: @MainActor (Bool) -> Void
 }
 
-extension View {
-    /// Misst die Breite der Split-Ansicht und passt die sichtbaren Spalten an Breite und Auswahl an (`SplitColumns`).
-    /// `keepsList`: Liste trotz Auswahl stehen lassen (Screenshot-Modus „…-liste“).
-    func splitColumns<Selection: Equatable>(_ columns: Binding<NavigationSplitViewVisibility>, width: Binding<CGFloat>,
-                                            selection: Selection?, keepsList: Bool = false) -> some View {
-        onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
-            let wasSideBySide = SplitColumns.fitsSideBySide(width: width.wrappedValue)
-            width.wrappedValue = newWidth
-            // Nur beim Wechsel zwischen breit und schmal (Drehen, Fenstergröße), nicht bei jeder kleinen Änderung:
-            // Eine von Hand eingeblendete Liste bleibt stehen.
-            if wasSideBySide != SplitColumns.fitsSideBySide(width: newWidth) {
-                columns.wrappedValue = keepsList ? .all : SplitColumns.visibility(width: newWidth, hasSelection: selection != nil)
+extension EnvironmentValues {
+    /// Spalten der umgebenden Ansicht (iPad); ohne Spalten `nil`.
+    @Entry var splitState: SplitState?
+    /// Die Ansicht steht in der Listenspalte.
+    @Entry var isSidebarColumn = false
+    /// iPad: Die Navigationsleiste links steht. Bereiche, die dort einen eigenen Eintrag haben, stehen dann nicht noch einmal unter „Mehr“.
+    @Entry var hasPadRail = false
+}
+
+/// Liste und Inhalt nebeneinander. Beide bleiben im Aufbau, auch wenn gerade nur eine Spalte zu sehen ist (Blätterstand und Suche
+/// bleiben erhalten).
+struct PadSplit<Selection: Equatable, Master: View, Detail: View>: View {
+    @Binding var selection: Selection?
+    /// Liste trotz Auswahl stehen lassen (Screenshot-Modus „…-liste“).
+    var keepsList = false
+    @ViewBuilder let list: () -> Master
+    @ViewBuilder let detail: () -> Detail
+    @State private var width: CGFloat = 0
+    /// Von Hand ausgeblendete Liste (nur wenn beide Spalten Platz haben).
+    @State private var hidesList = false
+
+    private var fits: Bool { SplitColumns.fitsSideBySide(width: width) }
+    private var showsList: Bool {
+        fits ? !hidesList : keepsList || SplitColumns.visibility(width: width, hasSelection: selection != nil) == .all
+    }
+    private var showsDetail: Bool { fits || !showsList }
+
+    var body: some View {
+        PadSplitLayout(showsBoth: showsList && showsDetail) {
+            list()
+                .environment(\.isSidebarColumn, true)
+                .overlay(alignment: .trailing) {
+                    if showsDetail { Theme.separator.frame(width: 1).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
+                }
+                .opacity(showsList ? 1 : 0)
+                .allowsHitTesting(showsList)
+                .accessibilityHidden(!showsList)
+            detail()
+                .opacity(showsDetail ? 1 : 0)
+                .allowsHitTesting(showsDetail)
+                .accessibilityHidden(!showsDetail)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .environment(\.splitState, SplitState(showsList: showsList, fitsBoth: fits) { shown in
+            withAnimation(.snappy) {
+                if fits { hidesList = !shown } else if shown { selection = nil }
             }
-        }
-        .onChange(of: selection) { _, newValue in
-            columns.wrappedValue = keepsList ? .all : SplitColumns.visibility(width: width.wrappedValue, hasSelection: newValue != nil)
-        }
-        .environment(\.splitColumns, columns)
-        .overlay { SplitStatusBand() }
+        })
     }
 }
 
-/// Die Split-Ansicht malt ihren hellen Grund bis unter die Statusleiste. Dort dunkelblau wie die Kopfzeile, damit Uhrzeit und
-/// Empfang (weiß) lesbar bleiben. Liegt unter der Reiterleiste.
-private struct SplitStatusBand: View {
-    @Environment(\.colorScheme) private var colorScheme
+/// Eine ausgeblendete Spalte behält ihre Maße, als stünde sie allein.
+private struct PadSplitLayout: Layout {
+    let showsBoth: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 800, height: 600))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let fits = SplitColumns.fitsSideBySide(width: bounds.width)
+        let listWidth = fits ? min(SplitColumns.listWidth, bounds.width) : bounds.width
+        let detailX = showsBoth ? listWidth : 0
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: listWidth, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX + detailX, y: bounds.minY),
+                          proposal: ProposedViewSize(width: bounds.width - detailX, height: bounds.height))
+    }
+}
+
+/// Zeile einer Liste: auf dem iPhone öffnet sie die nächste Seite, auf dem iPad wählt sie den Inhalt der rechten Spalte.
+struct MasterRow<ID: Hashable, Label: View>: View {
+    let id: ID
+    @Binding var selection: ID?
+    let selects: Bool
+    @ViewBuilder let label: () -> Label
 
     var body: some View {
-        GeometryReader { proxy in
-            Theme.header(colorScheme).top
-                .frame(height: proxy.safeAreaInsets.top)
-                .offset(y: -proxy.safeAreaInsets.top)
+        if selects {
+            Button { selection = id } label: {
+                label()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .selectedRow(selection == id)
+        } else {
+            NavigationLink(value: id, label: label)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Gewählte Zeile der Listenspalte: zart blau hinterlegt.
+    func selectedRow(_ isSelected: Bool) -> some View {
+        listRowBackground(isSelected ? Theme.accentSoft : nil)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

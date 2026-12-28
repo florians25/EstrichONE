@@ -7,7 +7,8 @@ struct SplitColumnsTests {
     @Test("Querformat und breite Fenster: Liste und Inhalt bleiben nebeneinander")
     func wideKeepsBothColumns() {
         // iPad 11 Zoll quer (1194 pt), iPad 13 Zoll hochkant (1032 pt) und quer (1366 pt).
-        for width: CGFloat in [1194, 1032, 1366] {
+        // Links steht zusätzlich die Navigationsleiste (88 pt).
+        for width: CGFloat in [1194 - 88, 1032 - 88, 1366 - 88] {
             #expect(SplitColumns.fitsSideBySide(width: width))
             #expect(SplitColumns.visibility(width: width, hasSelection: true) == .all)
             #expect(SplitColumns.visibility(width: width, hasSelection: false) == .all)
@@ -17,7 +18,7 @@ struct SplitColumnsTests {
     @Test("Hochkant und geteilter Bildschirm: nach der Auswahl nur der Inhalt, ohne Auswahl die Liste")
     func narrowShowsDetailAfterSelection() {
         // iPad 11 Zoll hochkant (834 pt), iPad mini hochkant (744 pt), 13 Zoll quer zur Hälfte geteilt (678 pt).
-        for width: CGFloat in [834, 744, SplitColumns.listWidth + SplitColumns.minimumDetailWidth - 1, ScreenshotDirector.narrowWidth] {
+        for width: CGFloat in [834 - 88, 744 - 88, SplitColumns.listWidth + SplitColumns.minimumDetailWidth - 1, ScreenshotDirector.narrowWidth] {
             #expect(!SplitColumns.fitsSideBySide(width: width))
             #expect(SplitColumns.visibility(width: width, hasSelection: true) == .detailOnly)
             #expect(SplitColumns.visibility(width: width, hasSelection: false) == .all)
@@ -44,5 +45,15 @@ struct SplitColumnsTests {
         #expect(ShotRoute.tab(for: "disposition") == .more)
         #expect(ShotRoute.tab(for: "woche") == .more)
         #expect(ShotRoute.tab(for: "chat-verlauf") == .chat)
+    }
+
+    @Test("iPad: Kalender, Planung und Anfragen sind eigene Bereiche der Navigationsleiste")
+    func padAreas() {
+        #expect(ShotRoute.padTab(for: "kalender-woche") == .calendar)
+        #expect(ShotRoute.padTab(for: "disposition") == .planning)
+        #expect(ShotRoute.padTab(for: "besetzung-einplanen") == .planning)
+        #expect(ShotRoute.padTab(for: "anfrage-detail") == .inquiries)
+        #expect(ShotRoute.padTab(for: "bauakte") == .bauakten)
+        #expect(ShotRoute.padTab(for: "mehr") == .more)
     }
 }
