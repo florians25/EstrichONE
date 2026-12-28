@@ -64,7 +64,7 @@
 														<HBox alignItems="Center" renderType="Bare" class="eoAssignFact">
 															<core:Icon src="sap-icon://map-2" class="eoAssignIcon" tooltip="Adresse"/><Text text="{view>address}"/>
 														</HBox>
-														<Link text="Route" href="{view>navigationUrl}" target="_blank" visible="{= !!${view>navigationUrl} }" class="eoTodayRoute"/>
+														<Link text="Route" href="{view>navigationUrl}" target="{= (${view>navigationUrl} || '').indexOf('http') === 0 ? '_blank' : '' }" visible="{= !!${view>navigationUrl} }" class="eoTodayRoute"/>
 													</HBox>
 													<HBox alignItems="Center" renderType="Bare" class="eoAssignFact">
 														<core:Icon src="sap-icon://group" class="eoAssignIcon" tooltip="Mitarbeitende im Einsatz"/><Text text="{view>peopleText}"/>

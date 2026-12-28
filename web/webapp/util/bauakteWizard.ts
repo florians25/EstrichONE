@@ -325,16 +325,25 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 	});
 
 	// ---- Schritt 2: Baustelle (Adresse, Bezeichnung, Vorlage, Zuständig) ----------------------------------------------
-	const title = new Input("newTitle", { placeholder: "z. B. EFH Müller, Neubau", width: "100%", maxLength: 200 });
-	// Vorschlag „Straße Nr., Ort“ aus der Baustellenadresse, solange noch kein Name eingetragen ist (wie in den Apps).
+	const title = new Input("newTitle", { placeholder: "z. B. Müller, Landshut", width: "100%", maxLength: 200 });
+	// Der Name füllt sich aus Kunde und Ort und folgt ihnen, bis er von Hand geändert wird (wie in den Apps). Wer ihn leert,
+	// bekommt ihn als Link angeboten.
+	let automaticTitle = "";
+	const proposedTitle = () => suggestedTitle({ name: customerFields().name, isCompany: customerKind.getSelectedKey() === "company" }, siteAddress());
 	const titleSuggestion = new Link("newTitleSuggestion", { visible: false, wrapping: true, press: () => {
-		title.setValue(suggestedTitle(siteAddress()));
+		automaticTitle = proposedTitle();
+		title.setValue(automaticTitle);
 		updateSuggestion();
 		validate();
 		title.focus();
 	} });
 	const updateSuggestion = () => {
-		const text = title.getValue().trim() ? "" : suggestedTitle(siteAddress());
+		const proposed = proposedTitle();
+		if (title.getValue() === automaticTitle && proposed !== automaticTitle) {
+			automaticTitle = proposed;
+			title.setValue(proposed);
+		}
+		const text = title.getValue().trim() ? "" : proposed;
 		titleSuggestion.setText(text ? `Vorschlag übernehmen: ${text}` : "");
 		titleSuggestion.setVisible(!!text);
 	};
@@ -426,9 +435,9 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		clearTimeout(addressTimer);
 		addressTimer = setTimeout(() => void checkAddress(), 400);
 	}
-	for (const f of [site.street, site.postalCode, site.city]) f.attachLiveChange(() => { updateSuggestion(); scheduleAddressCheck(); refreshSummary(); });
+	for (const f of [site.street, site.postalCode, site.city]) f.attachLiveChange(() => { validate(); scheduleAddressCheck(); refreshSummary(); });
 
-	title.attachLiveChange(() => { updateSuggestion(); validate(); });
+	title.attachLiveChange(() => validate());
 	kind.attachSelectionChange(() => validate());
 	site.description.attachLiveChange(() => refreshSummary());
 	// Bauakten-Vorlagen aus den Stammdaten: Beschreibung und Standardräume.
@@ -784,6 +793,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 	let updateButtons: () => void = () => undefined;
 
 	function validate(): void {
+		updateSuggestion();
 		const f = customerFields();
 		const emailOk = !f.email || emailPattern.test(f.email);
 		c.email.setValueState(emailOk ? ValueState.None : ValueState.Error);

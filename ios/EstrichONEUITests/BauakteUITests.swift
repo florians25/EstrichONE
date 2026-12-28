@@ -55,6 +55,7 @@ final class BauakteUITests: XCTestCase {
         app.tap("newCustomerButton")
         app.type("Familie \(title)", into: "customerNameField")
         app.reveal("newTitleField")
+        app.tap("newTitleClear") // Automatisch eingetragenen Namen leeren
         app.type(title, into: "newTitleField")
         if photograph {
             app.tapElement(app.reveal("afterCreatePhotograph"), "afterCreatePhotograph")
@@ -126,6 +127,7 @@ final class BauakteUITests: XCTestCase {
 
         // Schritt 2: Bezeichnung und Baustelle; Schritte 3 bis 5 (Objekt, Bedingungen, Termine) sind optional; Schritt 6: Abschluss.
         app.reveal("newTitleField")
+        app.tap("newTitleClear") // Automatisch eingetragenen Namen leeren
         app.type("EFH Schneider", into: "newTitleField")
         app.tap("wizardNextButton")
         for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
@@ -249,6 +251,7 @@ final class BauakteUITests: XCTestCase {
         app.type("Familie Berger", into: "customerNameField")
         app.tap("wizardNextButton")
         app.reveal("newTitleField")
+        app.tap("newTitleClear") // Automatisch eingetragenen Namen leeren
         app.type("EFH Berger", into: "newTitleField")
         app.tap("wizardNextButton")
         for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)

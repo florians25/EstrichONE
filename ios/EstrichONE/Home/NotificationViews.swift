@@ -619,21 +619,15 @@ struct NotificationTargetView: View {
 /// Glocke mit Zahl der ungelesenen Benachrichtigungen (Werkzeugleiste der Heute-Seite).
 ///
 /// Der Zähler sitzt innerhalb der Schaltfläche (oben rechts an der Glocke), damit ihn die Werkzeugleiste nicht
-/// abschneidet: rund bei einer Ziffer, Kapsel bei „12“ oder „99+“, mit Rand in Hintergrundfarbe für Kontrast hell
+/// abschneidet: rund bei einer Ziffer, Kapsel bei „9+“, mit Rand in Hintergrundfarbe für Kontrast hell
 /// und dunkel. Gleiche Zahl wie am App-Symbol (`PushCenter.setUnread`).
 struct NotificationBell: View {
     let count: Int
     let action: () -> Void
 
-    /// Breite der Schaltfläche: Glocke plus Platz für den Zähler („99+“ ragt weiter nach rechts).
-    private var width: CGFloat {
-        switch UnreadBadge.text(count)?.count ?? 0 {
-        case 0: 22
-        case 1: 28
-        case 2: 32
-        default: 38
-        }
-    }
+    /// Zähler im runden Knopf: ab zehn „9+“, längere Zahlen zögen den Knopf in die Breite. Die genaue Zahl nennen die Liste
+    /// und die Ansage.
+    private var badge: String? { count > 9 ? "9+" : UnreadBadge.text(count) }
 
     var body: some View {
         Button(action: action) {
@@ -644,11 +638,9 @@ struct NotificationBell: View {
                     .foregroundStyle(.white)
                     .frame(width: 20, height: 20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: count > 0 ? .bottomLeading : .center)
-                if let text = UnreadBadge.text(count) {
-                    CountBadge(text: text)
-                }
+                if let badge { CountBadge(text: badge) }
             }
-            .frame(width: width, height: 22)
+            .frame(width: count > 0 ? BarSymbol.maxWidth : 22, height: 22)
             .contentShape(Rectangle())
             .animation(.snappy, value: count)
         }

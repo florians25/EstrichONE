@@ -62,6 +62,7 @@ import { lexwareVisible } from "../../util/lexware";
 import { recentAkten } from "../../util/recentAkten";
 import { shortPersonName } from "../../util/personName";
 import { tabVariables } from "../../util/akteTabs";
+import { openRoute, routeTo } from "../../util/route";
 
 /** Abschnitte der Objektseite: Schlüssel (Adresse ?abschnitt=…) → eingebettete View. */
 const sections: Record<string, string> = {
@@ -230,9 +231,12 @@ export default class ObjectController extends BaseController {
 		m.setProperty("/flow", phaseSteps(phase));
 		this.applyAccess();
 		const place = address(b);
-		m.setProperty("/routeUrl", b.latitude !== null && b.longitude !== null
-			? `https://www.openstreetmap.org/directions?to=${b.latitude}%2C${b.longitude}`
-			: place !== "–" ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(place)}` : "");
+		const known = place !== "–";
+		m.setProperty("/routeUrl", (b.latitude !== null && b.longitude !== null) || known
+			? routeTo({ latitude: b.latitude, longitude: b.longitude, address: known ? place : null }, b.latitude !== null && b.longitude !== null
+				? `https://www.openstreetmap.org/directions?to=${b.latitude}%2C${b.longitude}`
+				: `https://www.openstreetmap.org/search?query=${encodeURIComponent(place)}`)
+			: "");
 		m.setProperty("/placeText", place);
 		m.setProperty("/projectView", projectView(b.project));
 		// Priorität nur, wenn hoch oder dringend; Merkmale wie Estrichart oder Dicke stehen in den Basisdaten.
@@ -786,7 +790,7 @@ export default class ObjectController extends BaseController {
 	}
 
 	onRoute(): void {
-		window.open(this.m().getProperty("/routeUrl"), "_blank", "noopener");
+		openRoute(this.m().getProperty("/routeUrl") as string);
 	}
 
 	onMail(): void {

@@ -1,16 +1,7 @@
 package de.estrichone.android.ui
 
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material.icons.outlined.WbCloudy
-import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material.icons.outlined.AcUnit
-import androidx.compose.material.icons.outlined.Thunderstorm
-import androidx.compose.material.icons.outlined.Air
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import de.estrichone.core.weatherToday
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,12 +166,6 @@ fun HomeScreen() {
     }
     val approvals = vacation?.takeIf { it.canApprove }?.pendingApprovals ?: 0
 
-    // Kleines Wetter an der Baustelle von heute, sonst am Lager (nur mit Verbindung).
-    val weather by produceState<de.estrichone.core.WeatherToday?>(null, status.outcome, plan != null) {
-        val site = TodayOverview.plan(plan?.assignments?.filter { it.day == today.toString() }.orEmpty(), Live.clock()).focus?.bauakteId
-        value = withContext(Dispatchers.IO) { session.api.weatherToday(site) } ?: value
-    }
-
     // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
     val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
     val tablet = isTabletLayout()
@@ -194,10 +179,10 @@ fun HomeScreen() {
     }
     val greeting = "${Dates.greeting(clock)}, ${de.estrichone.core.PersonName.short(session.user.displayName)}"
     ScreenScaffold(greeting, root = true, subtitle = Dates.long(today), titleLines = 2, headerBelow = {
-        // Zweite Zeile der Kopfzeile: links das Wetter, rechts Kalender, Benachrichtigungen und Menü.
+        // Zweite Zeile der Kopfzeile: rechts Kalender, Benachrichtigungen und Menü.
         Tinted(Color.White) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { weather?.let { WeatherLabel(it) } }
+                Spacer(Modifier.weight(1f))
                 DemoMark()
                 if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
                 NotificationAction()
@@ -379,29 +364,6 @@ private fun Minor(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, scale)) {
         androidx.compose.foundation.layout.Column { content() }
-    }
-}
-
-/** Wetter klein in der Kopfzeile: Symbol und Temperatur, darunter Spanne und Regen. */
-@Composable
-private fun WeatherLabel(weather: de.estrichone.core.WeatherToday) {
-    val icon = when (weather.condition) {
-        "sunny" -> Icons.Outlined.WbSunny
-        "partlyCloudy" -> Icons.Outlined.WbCloudy
-        "rain" -> Icons.Outlined.WaterDrop
-        "snow" -> Icons.Outlined.AcUnit
-        "thunderstorm" -> Icons.Outlined.Thunderstorm
-        "wind" -> Icons.Outlined.Air
-        else -> Icons.Outlined.Cloud
-    }
-    Column(Modifier.clearAndSetSemantics {
-        contentDescription = listOfNotNull("Wetter", weather.place, weather.text, weather.temperatureText, weather.detailText).joinToString(", ")
-    }.testTag("todayWeather")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(18.dp), tint = Color.White)
-            Text(weather.temperatureText, color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
-        }
-        weather.detailText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = HeaderSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

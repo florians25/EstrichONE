@@ -134,7 +134,7 @@ struct DispatchSiteRow: View {
             }
             .buttonStyle(.plain)
 
-            if let url = site.navigationUrl.flatMap(URL.init(string:)) ?? MapsLink.url(address: site.address) {
+            if let url = MapsLink.url(address: site.address) {
                 Link(destination: url) { Label("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
                     .buttonStyle(IconButtonStyle())
                     .accessibilityLabel("Route starten")

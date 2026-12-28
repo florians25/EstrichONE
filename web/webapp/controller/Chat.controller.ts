@@ -53,6 +53,7 @@ import {
 	type ChatAttachment, type ChatConversation, type ChatConversationDetail, type ChatEvent, type ChatLocation, type ChatMemberState, type ChatMessage,
 	type ChatPerson, type ChatStatus,
 } from "../util/chat";
+import { routeTarget } from "../util/route";
 
 interface Row extends ChatConversation {
 	initials: string;
@@ -668,7 +669,7 @@ export default class Chat extends BaseController {
 	}
 
 	private renderLocation(location: ChatLocation): string {
-		return `<a class="eoChatLocation" href="${encodeXML(mapUrl(location))}" target="_blank" rel="noopener noreferrer"><span class="eoChatGlyph">${glyph("map")}</span><span class="eoChatDocText"><span class="eoChatDocName">${encodeXML(location.label || "Standort")}</span><span class="eoChatDocSize">${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}, Karte öffnen</span></span></a>`;
+		return `<a class="eoChatLocation" href="${encodeXML(mapUrl(location))}" target="${routeTarget(mapUrl(location))}" rel="noopener noreferrer"><span class="eoChatGlyph">${glyph("map")}</span><span class="eoChatDocText"><span class="eoChatDocName">${encodeXML(location.label || "Standort")}</span><span class="eoChatDocSize">${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}, Karte öffnen</span></span></a>`;
 	}
 
 	private renderLog(scrollToEnd: boolean): void {

@@ -49,9 +49,9 @@ wieder, unter Android die Taste der Tastatur oder ein Tipp auf eine freie Stelle
 1. **Für wen bauen wir?**: oben wählen Sie per Kachel **Kunde suchen** oder **Neuer Kunde**. Gesucht wird nach Name,
    Nummer und Ort; ein neuer Kunde wird als **Privatperson** oder **Firma** (Kacheln) mit Name und Telefon erfasst. Gesucht wird auf dem Gerät und (mit Verbindung) auf dem Server. Die Kundennummer vergibt später das
    Büro.
-2. **Wo ist die Baustelle?**: zuerst die Adresse, dann die **Bezeichnung** des Bauvorhabens (Pflicht, z. B. „EFH Brunner,
-   Neubau“) und die **Art** (**Standard**, **Neubau**, **Sanierung** oder **Gewerbe** als Kacheln). Aus der Adresse
-   bildet die App einen Namen; **Vorschlag übernehmen** trägt ihn als Bezeichnung ein. Mit **Aktuellen
+2. **Wo ist die Baustelle?**: zuerst die Adresse, dann die **Bezeichnung** des Bauvorhabens (Pflicht) und die **Art** (**Standard**, **Neubau**, **Sanierung** oder **Gewerbe** als Kacheln). Die
+   Bezeichnung füllt die App selbst aus Nachname (bzw. Firma) und Ort, z. B. „Müller, Landshut“, und passt sie an, bis
+   Sie sie ändern; das Kreuz leert das Feld. Mit **Aktuellen
    Standort übernehmen** trägt die App die Adresse vom Standort ein (bitte kurz prüfen); **Adresse des Kunden
    übernehmen** übernimmt die Kundenanschrift. Die Adresse ist empfohlen, aber keine Pflicht.
 3. **Was wird gebaut?**: Projektart (Neubau, Sanierung, Anbau), Objektart und Estrichart per Kachel, Geschosse per Tipp, Gesamtfläche und Nenndicke mit Plus

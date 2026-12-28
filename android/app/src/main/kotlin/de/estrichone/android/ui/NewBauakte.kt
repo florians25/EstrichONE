@@ -143,7 +143,9 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     val preset = remember { NewBauaktePreset.step }
     var step by remember { mutableStateOf(preset ?: NewBauakteStep.Customer) }
     var template by remember { mutableStateOf(BauakteTemplate.Standard) }
-    var title by remember { mutableStateOf(if (preset != null) "EFH Brunner, Neubau" else "") }
+    var title by remember { mutableStateOf("") }
+    // Zuletzt automatisch eingetragene Bezeichnung; solange sie unverändert ist, folgt sie Kunde und Adresse.
+    var automaticTitle by remember { mutableStateOf("") }
     var street by remember { mutableStateOf(if (preset != null) "Birkenweg 14" else "") }
     var postalCode by remember { mutableStateOf(if (preset != null) "84036" else "") }
     var city by remember { mutableStateOf(if (preset != null) "Landshut" else "") }
@@ -198,7 +200,17 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
 
     fun shown(field: FormField): Boolean = schema?.isShown(field, values) ?: true
     fun project(): Map<String, JsonElement> = creationProject(schema, values)
-    fun hasInput(): Boolean = title.isNotBlank() || customerId != null || newCustomer || street.isNotBlank() || city.isNotBlank() ||
+    val chosenCustomer = contacts.firstOrNull { it.id == customerId }
+    val suggestion = de.estrichone.core.SiteTitle.suggest(
+        chosenCustomer?.name ?: imported?.takeIf { it.first == customerId }?.second ?: customerName.takeIf { newCustomer },
+        chosenCustomer?.isCompany ?: (newCustomer && company), street, city,
+    )
+    LaunchedEffect(suggestion) {
+        // Von Hand geändert oder geleert: bleibt, wie es ist.
+        if (title == automaticTitle) { automaticTitle = suggestion; title = suggestion }
+    }
+
+    fun hasInput(): Boolean = title != automaticTitle || customerId != null || newCustomer || street.isNotBlank() || city.isNotBlank() ||
         project().isNotEmpty() || siteNotes.isNotBlank() || description.isNotBlank() || photoDrafts.values.any { it.isNotEmpty() }
     /** Pflichtangaben bis einschließlich [upTo]: Kunde und Bezeichnung (weitere Pflichtfelder prüft der Server). */
     fun problem(upTo: NewBauakteStep): String? {
@@ -395,11 +407,11 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                 SectionCard(padding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         InputLabel("Bezeichnung *")
-                        OutlinedTextField(title, { title = it }, placeholder = { Text("z. B. EFH Müller, Neubau") }, singleLine = true,
+                        OutlinedTextField(title, { title = it }, placeholder = { Text("z. B. Müller, Landshut") }, singleLine = true,
+                            trailingIcon = if (title.isEmpty()) null else ({ IconButton(onClick = { title = "" }) { Icon(Icons.Filled.Close, "Bezeichnung leeren") } }),
                             modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
-                        val suggestion = listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
-                        if (title.isBlank() && street.isNotBlank()) {
-                            TextButton(onClick = { title = suggestion }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vorschlag übernehmen: $suggestion") }
+                        if (title.isBlank() && suggestion.isNotBlank()) {
+                            TextButton(onClick = { automaticTitle = suggestion; title = suggestion }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vorschlag übernehmen: $suggestion") }
                         }
                         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = tones.separator)
                         InputLabel("Art")

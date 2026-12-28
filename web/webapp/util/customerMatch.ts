@@ -3,6 +3,8 @@
  * Dublettenabfragen aus den Formularwerten bilden und Treffer zusammenführen, Adressen vergleichen und übernehmen,
  * Kennzahlen der Kundenakte aufbereiten.
  */
+import { surname } from "./personName";
+import { routeTo } from "./route";
 import type { ContactResponse } from "./models";
 
 export interface DuplicateCandidate {
@@ -114,10 +116,14 @@ export function siteFromCustomer(customer: Address | null | undefined): Required
 	return { street: clean(customer?.street) || null, postalCode: clean(customer?.postalCode) || null, city: clean(customer?.city) || null };
 }
 
-/** Vorschlag für den Namen des Bauvorhabens aus der Baustellenadresse: „Straße Nr., Ort“; ohne Straße kein Vorschlag. */
-export function suggestedTitle(site: Address | null | undefined): string {
-	const street = clean(site?.street);
-	return street ? [street, clean(site?.city)].filter(Boolean).join(", ") : "";
+/**
+ * Name des Bauvorhabens: Nachname des Kunden (bzw. Firma) und Ort, z. B. „Huber, Landshut“. Ohne Ort die Straße, ohne Kunde
+ * Straße und Ort. Gleiche Regel wie in den Apps (SiteTitle.swift, SiteTitle.kt).
+ */
+export function suggestedTitle(customer: { name?: string | null; isCompany?: boolean } | null | undefined, site: Address | null | undefined): string {
+	const [who, street, city] = [surname(customer?.name, customer?.isCompany), clean(site?.street), clean(site?.city)];
+	const parts = who ? [who, city || street] : street ? [street, city] : [];
+	return parts.filter(Boolean).join(", ").slice(0, 200);
 }
 
 /** Gleiche Adresse: gleiche Straße mit Hausnummer (normalisiert) und gleiche PLZ, ohne PLZ der gleiche Ort. */
@@ -138,7 +144,7 @@ export function atSameAddress<T extends Address & { id: string }>(list: T[], add
 /** Routenplanung zur Anschrift (Kartendienst im Browser bzw. in der Karten-App). */
 export function routeUrl(a: Address | null | undefined): string | null {
 	const line = addressLine(a);
-	return line ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(line)}` : null;
+	return line ? routeTo({ address: line }) : null;
 }
 
 /** Prüfungen der Kundenanlage; liefert je Feld eine Meldung. */

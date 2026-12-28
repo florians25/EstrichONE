@@ -144,9 +144,14 @@ struct TeamsRolloutNotice: View {
 struct OpenInTeamsButton: View {
     let targets: TeamsOpenTargets
     var title = "In Teams öffnen"
+    /// Runder Knopf der Kopfzeile: nur das Symbol, in der Breite eingepasst.
+    var inBar = false
 
     var body: some View {
-        Button(title, systemImage: "person.2.wave.2") { Task { await TeamsOpener.open(targets) } }
+        Button { Task { await TeamsOpener.open(targets) } } label: {
+            if inBar { BarSymbol("person.2.wave.2") } else { Label(title, systemImage: "person.2.wave.2") }
+        }
+            .accessibilityLabel(title)
             .disabled(targets.candidates.isEmpty)
             .accessibilityIdentifier("openInTeamsButton")
     }

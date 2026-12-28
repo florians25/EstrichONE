@@ -84,6 +84,8 @@ struct NewBauakteView: View {
     @SwiftUI.AppStorage("newBauakteMode") private var mode: Mode = .wizard
     @State private var step: Step = .customer
     @State private var input = NewBauakte(title: "")
+    /// Zuletzt automatisch eingetragene Bezeichnung; solange sie unverändert ist, folgt sie Kunde und Adresse.
+    @State private var automaticTitle = ""
     @State private var customer: Contact?
     @State private var newCustomer: NewCustomer?
     @State private var lexware = LexwareCheckState()
@@ -189,6 +191,7 @@ struct NewBauakteView: View {
                 errorMessage = nil
             }
             .task(id: "\(input.title)|\(input.street ?? "")|\(input.city ?? "")|\(input.latitude ?? 0)") { await findSimilar() }
+            .onChange(of: suggestion, initial: true) { fillTitle() }
             .customerChooserTasks(customerSearch, model: model, newCustomer: newCustomer, lexware: $lexware)
             .sensoryFeedback(.selection, trigger: step)
             .task {
@@ -276,7 +279,7 @@ struct NewBauakteView: View {
 
     /// Schon etwas erfasst? Dann fragt „Abbrechen“ nach.
     private var hasInput: Bool {
-        !input.title.isEmpty || newCustomer != nil || (customer != nil && customer?.id != initialCustomer?.id) || input.street != nil
+        input.title != automaticTitle || newCustomer != nil || (customer != nil && customer?.id != initialCustomer?.id) || input.street != nil
             || input.city != nil || !(input.projectData ?? [:]).isEmpty || !input.project.isEmpty || input.siteNotes != nil
             || input.description != nil || !fieldPhotos.values.allSatisfy(\.isEmpty)
     }
@@ -287,14 +290,30 @@ struct NewBauakteView: View {
         Section {
             VStack(alignment: .leading, spacing: Space.s) {
                 BasicsInputLabel(title: "Bezeichnung", required: true)
-                TextField("z. B. EFH Müller, Neubau", text: $input.title)
-                    .focused($focus, equals: .title)
-                    .submitLabel(.done)
-                    .textInputAutocapitalization(.sentences)
-                    .basicsTextInput()
-                    .accessibilityIdentifier("newTitleField")
-                if input.title.isEmpty, let suggestion {
+                HStack(spacing: Space.s) {
+                    TextField("z. B. Müller, Landshut", text: $input.title)
+                        .focused($focus, equals: .title)
+                        .submitLabel(.done)
+                        .textInputAutocapitalization(.sentences)
+                        .basicsTextInput()
+                        .accessibilityIdentifier("newTitleField")
+                    if !input.title.isEmpty {
+                        Button {
+                            input.title = ""
+                            focus = .title
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Theme.textTertiary)
+                                .frame(width: Size.minTap, height: Size.minTap)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Bezeichnung leeren")
+                        .accessibilityIdentifier("newTitleClear")
+                    }
+                }
+                if input.title.isEmpty, !suggestion.isEmpty {
                     Button {
+                        automaticTitle = suggestion
                         input.title = suggestion
                     } label: {
                         Label("Vorschlag übernehmen: \(suggestion)", systemImage: "text.badge.plus")
@@ -624,7 +643,6 @@ struct NewBauakteView: View {
         if customer == nil {
             customer = ((try? await service.contacts()) ?? []).first { !$0.isCompany }
         }
-        input.title = "EFH Brunner, Neubau"
         input.street = "Birkenweg 14"
         input.postalCode = "84036"
         input.city = "Landshut"
@@ -719,10 +737,17 @@ struct NewBauakteView: View {
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
-    /// „Straße Nr., Ort“ als Bezeichnung, sobald eine Adresse vorhanden ist (09, Abschnitt 3).
-    private var suggestion: String? {
-        guard let street = input.street, !street.isEmpty else { return nil }
-        return [street, input.city].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
+    /// Bezeichnung aus Kunde und Baustelle: „Huber, Landshut“.
+    private var suggestion: String {
+        SiteTitle.suggest(customer: customer?.name ?? newCustomer?.name, isCompany: customer?.isCompany ?? newCustomer?.isCompany ?? false,
+                          street: input.street, city: input.city)
+    }
+
+    /// Trägt die Bezeichnung ein, solange sie niemand von Hand geändert oder geleert hat.
+    private func fillTitle() {
+        guard input.title == automaticTitle else { return }
+        automaticTitle = suggestion
+        input.title = suggestion
     }
 
     private func binding(_ keyPath: WritableKeyPath<NewBauakte, String?>) -> Binding<String> {

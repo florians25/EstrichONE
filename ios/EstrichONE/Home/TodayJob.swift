@@ -52,9 +52,7 @@ struct TodayJob: Identifiable {
             let name = site?.siteContactName ?? bauakte?.siteContactName
             let number = (site?.siteContactPhone ?? bauakte?.siteContactPhone)?.trimmingCharacters(in: .whitespaces)
             let phone = ContactLink.phone(number)
-            let route = site?.navigationUrl.flatMap(URL.init(string:))
-                ?? bauakte.flatMap(MapsLink.url(for:))
-                ?? MapsLink.url(address: address)
+            let route = bauakte.flatMap(MapsLink.url(for:)) ?? MapsLink.url(address: address) ?? MapsLink.url(address: site?.address)
             return (name, phone, phone == nil ? nil : number, route)
         }
 

@@ -605,7 +605,8 @@ struct BauaktenListView: View {
     }
 }
 
-/// Navigation in der Karten-App des Systems statt eingebetteter Fremdkarte (02, Abschnitt 4).
+/// Navigation in der Karten-App des Systems statt eingebetteter Fremdkarte (02, Abschnitt 4). Nicht den Link des Servers
+/// (`navigationUrl`) öffnen: Er führt für die Weboberfläche zu OpenStreetMap in den Browser.
 enum MapsLink {
     static func url(for bauakte: Bauakte) -> URL? {
         var components = URLComponents(string: "https://maps.apple.com/")

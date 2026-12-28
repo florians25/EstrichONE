@@ -96,7 +96,7 @@ test('Büro: Telefon-Schnellerfassung mit Wiedervorlage, Anfrage erfassen und in
   await page.getByRole('button', { name: 'In Bearbeitung nehmen' }).click();
   await page.getByRole('button', { name: 'In Bauakte umwandeln' }).click();
   const convert = page.getByRole('dialog', { name: 'In Bauakte umwandeln' });
-  await expect(convert.getByRole('textbox', { name: 'Bauvorhaben' })).toHaveValue('Heizestrich Halle Süd, Landshut'); // Vorschlag aus Anliegen und Ort
+  await expect(convert.getByRole('textbox', { name: 'Bauvorhaben' })).toHaveValue(/, Landshut$/); // Name und Ort
   await convert.getByRole('textbox', { name: 'Bauvorhaben' }).fill('Heizestrich Halle Süd');
   await convert.getByRole('button', { name: 'Bauakte anlegen' }).click();
   await expect(page.getByRole('heading', { name: 'Heizestrich Halle Süd' })).toBeVisible();

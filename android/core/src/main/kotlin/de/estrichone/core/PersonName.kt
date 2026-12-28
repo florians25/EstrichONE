@@ -43,7 +43,30 @@ object PersonName {
 
     private fun squash(name: String): String = name.trim().replace(blank, " ")
 
+    /** Rechtsformen: Der Name gehört zu einer Firma, auch wenn der Kunde als Person geführt wird. */
+    private val companyWords = setOf("gmbh", "mbh", "ag", "kg", "kgaa", "ohg", "ug", "gbr", "se", "e.k.", "e.k", "ek", "e.v.", "e.v", "ev", "eg")
+
+    /** Nachname einer Person („Anna von der Heide“ wird „von der Heide“); Firmen behalten ihren Namen. */
+    fun surname(name: String, isCompany: Boolean = false): String {
+        val full = squash(name)
+        val firm = '&' in full || full.lowercase().split(' ', ',', '(', ')').any { it in companyWords }
+        if (isCompany || firm) return full
+        val parts = split(full)
+        return parts.words.drop(parts.start).joinToString(" ")
+    }
+
     private fun abbreviate(name: String): String {
+        val (words, start, note) = split(name)
+        if (words.size < 2) return name
+        // Der erste Name zählt; Doppelnamen mit Bindestrich behalten beide Anfangsbuchstaben.
+        val initial = words[0].split("-").filter { it.isNotEmpty() }.joinToString("-") { it.take(1).uppercase() + "." }
+        return if (initial.isEmpty()) name else initial + GAP + words.drop(start).joinToString(GAP) + note
+    }
+
+    /** Wörter ohne Titel in der Reihenfolge Vorname, Nachname; [start] ist der Beginn des Nachnamens. */
+    private data class Parts(val words: List<String>, val start: Int, val note: String)
+
+    private fun split(name: String): Parts {
         // Zusätze in Klammern bleiben stehen: „Max Huber (Leitung)“.
         val open = if (name.endsWith(")")) name.indexOf('(') else -1
         var core = if (open > 0) name.substring(0, open).trim() else name
@@ -52,12 +75,9 @@ object PersonName {
         if (comma.size == 2 && comma.none { it.isEmpty() }) core = "${comma[1]} ${comma[0]}"
         var words = core.split(" ").filter { it.isNotEmpty() }
         while (words.size > 1 && words[0].lowercase() in titles) words = words.drop(1)
-        if (words.size < 2) return name
-        var start = words.size - 1
+        var start = maxOf(words.size - 1, 0)
         while (start > 1 && words[start - 1].lowercase() in particles) start--
-        // Der erste Name zählt; Doppelnamen mit Bindestrich behalten beide Anfangsbuchstaben.
-        val initial = words[0].split("-").filter { it.isNotEmpty() }.joinToString("-") { it.take(1).uppercase() + "." }
-        return if (initial.isEmpty()) name else initial + GAP + words.drop(start).joinToString(GAP) + note
+        return Parts(words, start, note)
     }
 
     private fun duplicates(names: List<String>): Set<String> =

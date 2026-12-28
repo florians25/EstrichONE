@@ -16,19 +16,36 @@ const gap = "\u00a0";
 
 const squash = (name: string) => name.trim().replace(/\s+/g, " ");
 
-function abbreviate(name: string): string {
+/** Name in Einzelteilen: Wörter ohne Titel in der Reihenfolge Vorname, Nachname; `start` ist der Beginn des Nachnamens. */
+function split(name: string): { words: string[]; start: number; note: string } {
 	// Zusätze in Klammern bleiben stehen: „Max Huber (Leitung)“.
 	const [, core = name, note = ""] = /^(.*?)((?:\s*\([^)]*\))*)$/.exec(name) ?? [];
 	const comma = core.split(",").map((p) => p.trim());
 	const ordered = comma.length === 2 && comma[0] && comma[1] ? `${comma[1]} ${comma[0]}` : core;
 	const words = ordered.split(" ").filter(Boolean);
 	while (words.length > 1 && titles.has(words[0].toLowerCase())) words.shift();
-	if (words.length < 2) return name;
-	let start = words.length - 1;
+	let start = Math.max(words.length - 1, 0);
 	while (start > 1 && particles.has(words[start - 1].toLowerCase())) start--;
+	return { words, start, note };
+}
+
+function abbreviate(name: string): string {
+	const { words, start, note } = split(name);
+	if (words.length < 2) return name;
 	// Der erste Name zählt; Doppelnamen mit Bindestrich behalten beide Anfangsbuchstaben.
 	const initial = words[0].split("-").filter(Boolean).map((p) => `${[...p][0].toLocaleUpperCase("de")}.`).join("-");
 	return initial ? `${initial}${gap}${words.slice(start).join(gap)}${note}` : name;
+}
+
+/** Rechtsformen und „&“: Der Name gehört zu einer Firma, auch wenn der Kunde als Person geführt wird. */
+const companyName = /&|(^|[\s.])(gmbh|mbh|ag|kg|kgaa|ohg|ug|gbr|se|e\.\s?k\.?|ek|e\.\s?v\.?|ev|eg)(?=$|[\s,.)])/i;
+
+/** Nachname einer Person („Anna von der Heide“ wird „von der Heide“); Firmen behalten ihren Namen. */
+export function surname(name: string | null | undefined, isCompany = false): string {
+	const full = squash(name ?? "");
+	if (isCompany || companyName.test(full)) return full;
+	const { words, start } = split(full);
+	return words.slice(start).join(" ");
 }
 
 let known: string[] = [];

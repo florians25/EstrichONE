@@ -3,7 +3,7 @@
 Die Heute-Seite ist der Startpunkt für jeden Arbeitstag. Sie zeigt, wo Sie heute eingeteilt sind, was zu tun ist und
 wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit einem Tipp.
 
-![Heute](bilder/iphone-heute.jpg "Oben: Datum, Begrüßung und Wetter, Suche und Kacheln, darunter die Einsätze des Tages")
+![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, Suche und Kacheln, darunter die Einsätze des Tages")
 ![Heute weiter unten](bilder/iphone-heute-unten.jpg "Ganz unten: weitere Infos zum Tag mit allen Einsätzen")
 
 ## Aufbau der Seite
@@ -11,9 +11,7 @@ wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit e
 Die Seite ist eine Liste wie in den Apps von Apple und folgt dem Arbeitstag: oben kurz der Stand, dann die Arbeit,
 danach alles Weitere. Von oben nach unten:
 
-1. Der dunkelblaue **Kopf** mit **Begrüßung** („Guten Morgen, M. Huber“), **Datum** und **Wetter** von
-   heute an Ihrer Baustelle, sonst am Lager (Temperatur, Spanne und Regenwahrscheinlichkeit; Quelle Deutscher
-   Wetterdienst). Nur wenn der Server einen Eintrag nicht
+1. Der dunkelblaue **Kopf** mit **Begrüßung** („Guten Morgen, M. Huber“) und **Datum**. Nur wenn der Server einen Eintrag nicht
    übernehmen konnte, erscheint rechts die Kapsel **Prüfen**; ein Tipp öffnet die Synchronisation. Oben rechts stehen der **Kalender**
    (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.

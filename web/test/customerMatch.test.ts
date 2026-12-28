@@ -102,10 +102,19 @@ describe('Kundenakte', () => {
   });
 
   it('schlägt den Namen des Bauvorhabens aus der Adresse vor', () => {
-    expect(suggestedTitle({ street: ' Birkenweg 14 ', postalCode: '84036', city: 'Landshut' })).toBe('Birkenweg 14, Landshut');
-    expect(suggestedTitle({ street: 'Birkenweg 14' })).toBe('Birkenweg 14');
-    expect(suggestedTitle({ city: 'Landshut' })).toBe('');
-    expect(suggestedTitle(null)).toBe('');
+    const site = { street: ' Birkenweg 14 ', postalCode: '84036', city: 'Landshut' };
+    expect(suggestedTitle({ name: 'Markus Huber' }, site)).toBe('Huber, Landshut');
+    expect(suggestedTitle({ name: 'Frau Dr. Anna von der Heide' }, site)).toBe('von der Heide, Landshut');
+    expect(suggestedTitle({ name: 'Huber, Markus' }, site)).toBe('Huber, Landshut');
+    expect(suggestedTitle({ name: 'Familie Huber' }, site)).toBe('Huber, Landshut');
+    expect(suggestedTitle({ name: 'Wohnbau Süd', isCompany: true }, site)).toBe('Wohnbau Süd, Landshut');
+    // Als Person geführte Firma: Name bleibt ganz.
+    expect(suggestedTitle({ name: 'Wohnbau Süd GmbH' }, site)).toBe('Wohnbau Süd GmbH, Landshut');
+    expect(suggestedTitle({ name: 'Markus Huber' }, { street: 'Birkenweg 14' })).toBe('Huber, Birkenweg 14');
+    expect(suggestedTitle({ name: 'Markus Huber' }, null)).toBe('Huber');
+    expect(suggestedTitle(null, site)).toBe('Birkenweg 14, Landshut');
+    expect(suggestedTitle(null, { city: 'Landshut' })).toBe('');
+    expect(suggestedTitle(null, null)).toBe('');
   });
 
   it('ermittelt die letzte Aktivität', () => {

@@ -25,6 +25,7 @@ import { SITE_NOTES_PLACEHOLDER, type FreeTextBlock } from "../../../util/freeTe
 import { MAX_FIELD_PHOTOS, pickImages } from "../../../util/sitePhotos";
 import { uploadFile } from "../../../util/upload";
 import MessageBox from "sap/m/MessageBox";
+import { routeTo } from "../../../util/route";
 
 /** Übersicht: Objektbilder, Standort (im Büro per Klick setzen), Kennzahlen, Notizen, Aufgaben, Stammdaten, Aktivitäten. @namespace estrichone.controller.bauakte.sections */
 export default class Overview extends SectionBase {
@@ -323,7 +324,8 @@ export default class Overview extends SectionBase {
 		if (!b) return;
 		const place = [b.street, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Baustelle";
 		openMapDialog(place, this.ov().getProperty("/markers") as unknown[],
-			b.latitude !== null && b.longitude !== null ? `https://www.openstreetmap.org/directions?to=${b.latitude}%2C${b.longitude}` : null);
+			b.latitude !== null && b.longitude !== null
+				? routeTo(b, `https://www.openstreetmap.org/directions?to=${b.latitude}%2C${b.longitude}`) : null);
 	}
 
 	/** Feld mit Fotos (z. B. Mischplatz) aus dem Bindungskontext: Schlüssel in project und Bezeichnung. */

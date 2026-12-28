@@ -2,6 +2,7 @@
  * Subunternehmerportal im Browser: Profil (einmal je Sitzung), Baustellen, Upload und Nachrichten. Alle Prüfungen
  * (Freigabe, Zeitraum, Bereiche) macht der Server; hier nur Abruf und Darstellung.
  */
+import { routeTo, type Agent } from "./route";
 import { api, csrfHeaders, get, post } from "./api";
 import { contentTypeOf } from "./looseUpload";
 import type { PortalFile, PortalProfile, PortalSite, PortalSiteDetail, SubcontractorMessage } from "./subcontractors";
@@ -61,14 +62,13 @@ export function calendarUrl(siteId?: string): string {
 	return siteId ? `/api/v1/portal/sites/${encodeURIComponent(siteId)}/appointments.ics` : "/api/v1/portal/appointments.ics";
 }
 
-/** Route in der Karten-App: auf Apple-Geräten Apple Karten, sonst Google Maps (öffnet auf Android die App). */
+/** Route zur Baustelle: am Handy in der Karten-App, am Mac Apple Karten, sonst Google Maps im Browser. */
 export function mapsUrl(site: { latitude: number | null; longitude: number | null; street: string | null; postalCode: string | null; city: string | null },
-	agent = typeof navigator === "undefined" ? "" : navigator.userAgent): string | null {
-	const target = site.latitude != null && site.longitude != null ? `${site.latitude},${site.longitude}`
-		: [site.street, site.postalCode, site.city].filter(Boolean).join(" ");
-	if (!target) return null;
-	return /iPhone|iPad|Macintosh/.test(agent) ? `https://maps.apple.com/?daddr=${encodeURIComponent(target)}`
-		: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`;
+	agent: Agent = typeof navigator === "undefined" ? { userAgent: "" } : navigator): string | null {
+	const address = [site.street, site.postalCode, site.city].filter(Boolean).join(" ");
+	const target = site.latitude != null && site.longitude != null ? `${site.latitude},${site.longitude}` : address;
+	const apple = target && agent.userAgent.includes("Macintosh") ? `https://maps.apple.com/?daddr=${encodeURIComponent(target)}` : null;
+	return routeTo({ latitude: site.latitude, longitude: site.longitude, address }, apple, agent);
 }
 
 /** Hochladen mit Fortschritt (XMLHttpRequest statt fetch, damit der Fortschritt messbar ist). */

@@ -1,4 +1,5 @@
 /** Chat (docs/chat.md): Typen und Aufrufe der API. */
+import { mapsAppUrl } from "./route";
 import { api, apiUrl, del, get, post, put } from "./api";
 
 export interface ChatStatus {
@@ -298,11 +299,11 @@ export function checkFile(file: { name: string; type: string; size: number }, ma
 	return null;
 }
 
-/** Karte/Route zu einem Standort (OpenStreetMap, ohne Tracking). */
+/** Standort: am Handy in der Karten-App, sonst OpenStreetMap (ohne Tracking). */
 export function mapUrl(location: ChatLocation): string {
 	const lat = location.latitude.toFixed(6);
 	const lon = location.longitude.toFixed(6);
-	return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+	return mapsAppUrl(location) ?? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
 }
 
 /** Restzeit zum Bearbeiten (Minuten) oder 0. */

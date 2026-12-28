@@ -34,6 +34,7 @@ import {
 import {
 	downloadVoucherPdf, openCustomerLinkDialog, openDeviationDialog, openExternal, openVoucherPdf, resolveAllDeviations, type VoucherPdf,
 } from "../util/lexwareDialogs";
+import { openRoute } from "../util/route";
 
 interface DocumentListItem { file: FileResponse; bauakteNumber: string | null; bauakteTitle: string; approvalStatus: ApprovalStatus | null }
 interface Person { id: string; name: string; function: string | null; phone: string | null; email: string | null }
@@ -292,7 +293,7 @@ export default class Customer extends BaseController {
 		}
 		window.location.href = `mailto:${this.model().getProperty("/primaryEmail")}`;
 	}
-	onRoute(): void { window.open(this.model().getProperty("/routeUrl") as string, "_blank", "noopener"); }
+	onRoute(): void { openRoute(this.model().getProperty("/routeUrl") as string); }
 	onBauakte(e: Event): void { this.nav(`/bauakten/${this.obj<{ id: string }>(e).id}`); }
 	onHistory(e: Event): void { const to = this.obj<{ to?: string }>(e).to; if (to) this.nav(to); }
 

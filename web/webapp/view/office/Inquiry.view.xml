@@ -25,7 +25,7 @@
 		<f:content><grid:CSSGrid class="eoInquiry" gridTemplateColumns="minmax(0, 1fr)" gridGap="0.75rem" visible="{= !!${view>/c} }"><grid:items>
 			<VBox renderType="Bare" class="eoInquiryMain">
 				<VBox renderType="Bare" class="eoPanel eoInquiryTop">
-					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://addresses" class="eoFactIcon"/><Label text="Baustelle"/><VBox renderType="Bare"><Text text="{= ${view>/site} || 'nicht angegeben' }"/><Link text="Route öffnen" href="{view>/route}" target="_blank" visible="{= !!${view>/route} }"/></VBox></FlexBox>
+					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://addresses" class="eoFactIcon"/><Label text="Baustelle"/><VBox renderType="Bare"><Text text="{= ${view>/site} || 'nicht angegeben' }"/><Link text="Route öffnen" href="{view>/route}" target="{= (${view>/route} || '').indexOf('http') === 0 ? '_blank' : '' }" visible="{= !!${view>/route} }"/></VBox></FlexBox>
 					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://building" class="eoFactIcon"/><Label text="Estrich"/><Text text="{= ${view>/c/screedType} || 'nicht angegeben' }"/></FlexBox>
 					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://measure" class="eoFactIcon"/><Label text="Fläche"/><Text text="{= ${view>/c/areaSquareMeters} ? ${view>/areaText} : 'nicht angegeben' }"/></FlexBox>
 					<FlexBox class="eoFactRow" renderType="Bare"><core:Icon src="sap-icon://appointment-2" class="eoFactIcon"/><Label text="Wunschtermin"/><Text text="{= ${view>/wish} || 'nicht angegeben' }"/></FlexBox>

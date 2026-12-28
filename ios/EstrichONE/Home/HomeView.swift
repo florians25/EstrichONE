@@ -74,8 +74,6 @@ struct HomeView: View {
     @State private var now = Date.now
     /// Zuletzt bekannter Standort (nur wenn schon erlaubt) für die Entfernung.
     @State private var here: CLLocation?
-    /// Wetter von heute an der Baustelle bzw. am Lager (nur mit Verbindung).
-    @State private var weather: WeatherToday?
     /// Unterhaltung mit der neuesten ungelesenen Nachricht.
     @State private var unreadChat: ChatConversation?
     @Environment(\.openURL) private var openURL
@@ -415,7 +413,7 @@ struct HomeView: View {
         }
     }
 
-    /// Dunkelblauer Kopf: Gruß mit Namen, darunter Datum und Wetter; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
+    /// Dunkelblauer Kopf: Gruß mit Namen, darunter das Datum; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
     private var greetingHeader: some View {
         BrandHeader {
             if syncState.needsAttention {
@@ -432,13 +430,10 @@ struct HomeView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("todayGreeting")
-                // Neben dem Datum das Wetter; passt beides nicht nebeneinander, untereinander.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.m) { headerDate; weatherLabel }
-                    VStack(alignment: .leading, spacing: 2) { headerDate; weatherLabel }
-                }
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.85))
+                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .accessibilityIdentifier("todayDate")
                 if let planning, !planning.isCurrent {
                     Text("Planung, Stand \(planning.loadedAt.shortStamp)")
                         .font(.footnote)
@@ -448,12 +443,6 @@ struct HomeView: View {
         }
         // Sehr große Schrift: Der Kopf bleibt stehen und darf die Seite nicht füllen.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    }
-
-    private var headerDate: some View {
-        Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-            .fixedSize()
-            .accessibilityIdentifier("todayDate")
     }
 
     /// Neueste ungelesene Nachricht aus dem Chat mit „Antworten“ und „Gelesen“.
@@ -501,23 +490,6 @@ struct HomeView: View {
             await loadOnline()
         } catch {
             toast = .warning(error.serverMessage ?? error.message)
-        }
-    }
-
-    /// Wetter klein im Kopf: Symbol und Temperatur, dahinter Spanne und Regen.
-    @ViewBuilder
-    private var weatherLabel: some View {
-        if let weather {
-            HStack(spacing: Space.xs) {
-                Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
-                Text(weather.temperatureText).monospacedDigit().fontWeight(.semibold).foregroundStyle(.white)
-                if let detail = weather.detailText { Text(detail).font(.caption) }
-            }
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(["Wetter", weather.place, weather.text, weather.temperatureText, weather.detailText].compactMap { $0 }.joined(separator: ", "))
-            .accessibilityIdentifier("todayWeather")
         }
     }
 
@@ -1031,7 +1003,6 @@ struct HomeView: View {
     /// Mit Verbindung: frische Chat-Liste (letzte Nachricht je Baustelle) und offene Anträge zur Genehmigung.
     private func loadOnline() async {
         guard let active = model.active else { return }
-        weather = await active.client.weatherToday(bauakteId: focusJob(in: jobs)?.bauakteId) ?? weather
         if active.sync?.chat?.isAvailable == true, let fresh = try? await active.client.chatConversationsWithData() {
             try? await active.sync?.store.setMeta(ChatListView.cacheKey, String(decoding: fresh.data, as: UTF8.self))
             applyChats(fresh.items)

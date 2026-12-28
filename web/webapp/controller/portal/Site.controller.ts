@@ -13,6 +13,7 @@ import {
 	agendaDay, appointmentText, appointmentTime, day, matchesFile, messageTime, periodText, portalFileUrl, siteAddress,
 	type PortalContact, type PortalFile, type PortalSiteDetail,
 } from "../../util/subcontractors";
+import { openRoute } from "../../util/route";
 
 interface FileRow extends PortalFile { meta: string; icon: string; section: "plans" | "documents" | "mine" }
 
@@ -146,8 +147,7 @@ export default class Site extends PortalBase {
 	}
 
 	onRoute(): void {
-		const url = this.model().getProperty("/route") as string | null;
-		if (url) window.open(url, "_blank", "noopener");
+		openRoute(this.model().getProperty("/route") as string | null);
 	}
 
 	onCalendar(): void {

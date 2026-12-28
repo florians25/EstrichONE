@@ -57,6 +57,7 @@ import {
 	type DayPlan, type InternalEntry, type StandardRule, toSaveRule,
 	type PersonDay, type PlanAssignment, type PlanBatchResult, type PlanOperation, type PlanReleaseInfo, type SaveAssignment, type Span,
 } from "../../util/cockpitModels";
+import { routeTarget, routeTo } from "../../util/route";
 
 /** Schritt für Rückgängig/Wiederholen. */
 interface Action { label: string; redo: () => Promise<boolean>; undo: () => Promise<boolean> }
@@ -1242,7 +1243,8 @@ export default class CockpitController extends BaseController {
 			if (name) contact.addItem(new Text({ text: name }));
 			if (phone) contact.addItem(new Link({ text: phone, href: `tel:${phone.replace(/[^\d+]/g, "")}` }));
 			if (detail?.siteContactEmail) contact.addItem(new Link({ text: detail.siteContactEmail, href: `mailto:${detail.siteContactEmail}` }));
-			if (stop?.navigationUrl) address.addItem(new Link({ text: "Route planen", href: stop.navigationUrl, target: "_blank", rel: "noopener" } as never));
+			const route = stop ? routeTo(stop, stop.navigationUrl) : null;
+			if (route) address.addItem(new Link({ text: "Route planen", href: route, target: routeTarget(route), rel: "noopener" } as never));
 			if (areaText.getText() === "…") {
 				const total = Number(detail?.project?.totalArea ?? 0);
 				areaText.setText(total > 0 ? area(total) : "nicht erfasst");

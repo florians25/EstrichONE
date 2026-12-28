@@ -1,4 +1,5 @@
 /** Anfrage in eine Bauakte umwandeln: Angaben prüfen; was in der Anfrage fehlt, fragt der Dialog in einem eigenen Abschnitt ab. */
+import { suggestedTitle } from "./customerMatch";
 import { post } from "./api";
 import { openForm, type Field } from "./forms";
 import { inquiryScreeds, missingDetails, type MissingKey } from "./inquiryForms";
@@ -29,7 +30,7 @@ export async function convertInquiry(detail: InquiryDetail, match: { id: string;
 	const site = (["siteStreet", "sitePostalCode", "siteCity"] as const).filter((k) => !missing.includes(k)).map((k) => askFor[k]);
 	return openForm<ConvertInquiryResponse>({
 		title: "In Bauakte umwandeln", width: "44rem", submitText: "Bauakte anlegen",
-		initial: { title: c.subject && c.siteCity ? `${c.subject}, ${c.siteCity}` : c.subject ?? c.company ?? c.callerName ?? "", customerId: c.customerId ?? match?.id ?? null,
+		initial: { title: suggestedTitle({ name: c.company ?? c.callerName ?? c.customerName, isCompany: !!c.company }, { street: c.siteStreet, city: c.siteCity }) || (c.subject ?? ""), customerId: c.customerId ?? match?.id ?? null,
 			siteStreet: c.siteStreet, sitePostalCode: c.sitePostalCode, siteCity: c.siteCity, status: "planned", copyFiles: true, notify: true, siteAddressForCustomer: false, projectType },
 		fields: [
 			...(missing.length ? [

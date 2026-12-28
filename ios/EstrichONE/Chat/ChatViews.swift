@@ -68,7 +68,7 @@ struct ChatListView: View {
         .toolbar {
             if let teams, teams.available {
                 ToolbarItem(placement: .primaryAction) {
-                    OpenInTeamsButton(targets: teams.homeTargets)
+                    OpenInTeamsButton(targets: teams.homeTargets, inBar: true)
                 }
             }
             if !archive {

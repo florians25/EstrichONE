@@ -40,7 +40,28 @@ public enum PersonName {
         name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    /// Rechtsformen und „&“: Der Name gehört zu einer Firma, auch wenn der Kunde als Person geführt wird.
+    private static let companyWords: Set<String> = ["gmbh", "mbh", "ag", "kg", "kgaa", "ohg", "ug", "gbr", "se", "e.k.", "e.k", "ek", "e.v.", "e.v", "ev", "eg", "&"]
+
+    /// Nachname einer Person („Anna von der Heide“ wird „von der Heide“); Firmen behalten ihren Namen.
+    public static func surname(_ name: String, isCompany: Bool = false) -> String {
+        let full = squash(name)
+        let isFirm = full.contains("&") || full.lowercased().split(whereSeparator: { " ,()".contains($0) }).contains { companyWords.contains(String($0)) }
+        if isCompany || isFirm { return full }
+        let (words, start, _) = split(full)
+        return words[start...].joined(separator: " ")
+    }
+
     private static func abbreviate(_ name: String) -> String {
+        let (words, start, note) = split(name)
+        guard words.count > 1 else { return name }
+        // Der erste Name zählt; Doppelnamen mit Bindestrich behalten beide Anfangsbuchstaben.
+        let initial = words[0].split(separator: "-").map { "\($0.prefix(1).uppercased())." }.joined(separator: "-")
+        return initial.isEmpty ? name : initial + gap + words[start...].joined(separator: gap) + note
+    }
+
+    /// Wörter ohne Titel in der Reihenfolge Vorname, Nachname; `start` ist der Beginn des Nachnamens.
+    private static func split(_ name: String) -> (words: [String], start: Int, note: String) {
         // Zusätze in Klammern bleiben stehen: „Max Huber (Leitung)“.
         var core = name
         var note = ""
@@ -52,12 +73,9 @@ public enum PersonName {
         if comma.count == 2, !comma[0].isEmpty, !comma[1].isEmpty { core = "\(comma[1]) \(comma[0])" }
         var words = core.split(separator: " ").map(String.init)
         while words.count > 1, titles.contains(words[0].lowercased()) { words.removeFirst() }
-        guard words.count > 1 else { return name }
-        var start = words.count - 1
+        var start = max(words.count - 1, 0)
         while start > 1, particles.contains(words[start - 1].lowercased()) { start -= 1 }
-        // Der erste Name zählt; Doppelnamen mit Bindestrich behalten beide Anfangsbuchstaben.
-        let initial = words[0].split(separator: "-").map { "\($0.prefix(1).uppercased())." }.joined(separator: "-")
-        return initial.isEmpty ? name : initial + gap + words[start...].joined(separator: gap) + note
+        return (words, start, note)
     }
 
     private static func duplicates(_ names: [String]) -> Set<String> {

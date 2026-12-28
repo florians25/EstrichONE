@@ -2,6 +2,7 @@
  * Kalender im Raster: Detail eines Termins als Popover neben dem Termin, Schnellerfassung neben dem gewählten Zeitraum
  * und Kontextmenü (Rechtsklick) mit Löschen und Farbe. Der große Editor bleibt in `calendarDialog`.
  */
+import { routeTarget, routeTo } from "./route";
 import ResponsivePopover from "sap/m/ResponsivePopover";
 import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
@@ -111,9 +112,9 @@ function dot(color: string, className = "eoEventDot"): HTML {
 	return control;
 }
 
-/** Route zur Adresse (Kartendienst im neuen Tab). */
+/** Route zur Adresse (am Handy Karten-App, sonst Kartendienst im neuen Tab). */
 const routeLink = (address: string): Link => new Link({
-	text: "Route", href: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`, target: "_blank",
+	text: "Route", href: routeTo({ address }) ?? "", target: routeTarget(routeTo({ address })),
 	tooltip: `Route nach ${address}`,
 }).addStyleClass("eoEventRoute");
 

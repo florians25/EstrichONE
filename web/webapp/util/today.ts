@@ -2,6 +2,7 @@
  * Heute und Tagesübersicht: Einsätze eines Tages je Kolonne gruppieren, eigene Einsätze aufbereiten, Tagesbezeichnungen bilden.
  * Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
+import { routeTo } from "./route";
 import type { InternalEntry } from "./cockpitModels";
 import { addDays } from "./days";
 import { time, weekdayDate } from "./format";
@@ -169,6 +170,7 @@ export function todayRows(items: TodayAssignment[], today: string, me: string | 
 		const conflicts = a.conflicts.map((c) => c.text);
 		return {
 			...a,
+			navigationUrl: routeTo(a, a.navigationUrl),
 			timeText: timeText(a.startTime, a.endTime),
 			dayText: a.day === today ? "Heute" : `${relativeDay(a.day, today)}, ${weekdayDate(a.day)}`,
 			siteText: [a.number, a.title].filter(Boolean).join(" "),

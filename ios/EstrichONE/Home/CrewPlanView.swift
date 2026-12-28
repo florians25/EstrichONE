@@ -63,7 +63,7 @@ struct DispatchView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink(value: HomeRoute.staffing(dayText)) {
-                        Label("Tagesbesetzung", systemImage: "person.2.badge.gearshape")
+                        BarSymbol("person.2.badge.gearshape")
                     }
                     .accessibilityLabel("Tagesbesetzung planen")
                     .accessibilityIdentifier("dispatchStaffingButton")

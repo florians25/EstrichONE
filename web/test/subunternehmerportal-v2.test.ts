@@ -66,10 +66,10 @@ describe("Subunternehmerportal, Darstellung", () => {
 		expect(calendarUrl()).toBe("/api/v1/portal/appointments.ics");
 		expect(calendarUrl("a b")).toBe("/api/v1/portal/sites/a%20b/appointments.ics");
 		const site = { latitude: 48.1, longitude: 11.5, street: "Hauptstr. 1", postalCode: "80331", city: "München" };
-		expect(mapsUrl(site, "Mozilla/5.0 (iPhone)")).toBe("https://maps.apple.com/?daddr=48.1%2C11.5");
-		expect(mapsUrl(site, "Mozilla/5.0 (Linux; Android 14)")).toBe("https://www.google.com/maps/dir/?api=1&destination=48.1%2C11.5");
-		expect(mapsUrl({ ...site, latitude: null, longitude: null }, "")).toContain(encodeURIComponent("Hauptstr. 1 80331 München"));
-		expect(mapsUrl({ latitude: null, longitude: null, street: null, postalCode: null, city: null }, "")).toBeNull();
+		expect(mapsUrl(site, { userAgent: "Mozilla/5.0 (iPhone)" })).toBe("maps://?daddr=48.1%2C11.5");
+		expect(mapsUrl(site, { userAgent: "Mozilla/5.0 (Linux; Android 14)" })).toBe("geo:0,0?q=48.1%2C11.5");
+		expect(mapsUrl({ ...site, latitude: null, longitude: null }, { userAgent: "" })).toContain(encodeURIComponent("Hauptstr. 1 80331 München"));
+		expect(mapsUrl({ latitude: null, longitude: null, street: null, postalCode: null, city: null }, { userAgent: "" })).toBeNull();
 	});
 
 	it("legt Bilder als Foto und alles andere als Dokument ab", () => {

@@ -72,6 +72,24 @@ private struct HeaderEdge: ViewModifier {
     }
 }
 
+/// Symbol für Knöpfe der Kopfzeile. Breite Symbole (zwei Personen, Teams) werden eingepasst, sonst zieht das System den runden
+/// Knopf zu einer Kapsel auseinander.
+struct BarSymbol: View {
+    /// Größte Breite, bei der der Knopf ein Kreis bleibt.
+    static let maxWidth: CGFloat = 25
+    let name: String
+
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        Image(systemName: name)
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.medium)
+            .frame(width: Self.maxWidth, height: 22)
+    }
+}
+
 /// Knöpfe und Suchfeld der dunkelblauen Kopfzeile: dunkelblau getöntes Glas mit weißen Symbolen (ab iOS 26). Ohne Tönung bleibt
 /// das Glas im hellen Erscheinungsbild hellblau, weiße Symbole gingen darauf unter. SwiftUI legt Knöpfe bei Änderungen neu an oder
 /// setzt sie zurück, deshalb werden sie beobachtet und sofort wieder gefärbt.
@@ -100,6 +118,7 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
         private weak var entry: UINavigationItem?
         private var entryObservers: [NSKeyValueObservation] = []
         private var itemObservers: [NSKeyValueObservation] = []
+        private var fieldObserver: NSKeyValueObservation?
         private static let ink = UIColor(red: 0.03, green: 0.09, blue: 0.31, alpha: 1)
 
         override func viewWillAppear(_ animated: Bool) {
@@ -150,7 +169,11 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
 
         private func refresh() {
             guard #available(iOS 26, *), let entry else { return }
-            if let field = entry.searchController?.searchBar.searchTextField { field.backgroundColor = Self.ink }
+            if let field = entry.searchController?.searchBar.searchTextField {
+                Self.darken(field)
+                // SwiftUI setzt das Feld bei Änderungen zurück, wie bei den Knöpfen.
+                fieldObserver = field.observe(\.backgroundColor) { field, _ in MainActor.assumeIsolated { Self.darken(field) } }
+            }
             if isSidebar, page?.splitViewController != nil { return }
             var items: [UIBarButtonItem] = entry.leftBarButtonItems ?? []
             items += entry.rightBarButtonItems ?? []
@@ -162,6 +185,10 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
                     item.observe(\.tintColor) { item, _ in MainActor.assumeIsolated { Self.darken(item) } },
                 ]
             }
+        }
+
+        private static func darken(_ field: UISearchTextField) {
+            if field.backgroundColor != ink { field.backgroundColor = ink }
         }
 
         private static func darken(_ item: UIBarButtonItem) {
