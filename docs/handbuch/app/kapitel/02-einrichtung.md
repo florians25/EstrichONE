@@ -137,7 +137,7 @@ Person sieht nur ihre eigenen Daten; jede hat auf dem Gerät einen eigenen, vers
 
 ## Demo ohne Server
 
-![Demomodus](bilder/iphone-heute-chat.jpg "Demomodus: Kennzeichnung „Demo“ und Hinweis auf der Heute-Seite"){rechts}
+![Demomodus](bilder/iphone-heute.jpg "Demomodus: Kennzeichnung „Demo“ oben links"){rechts}
 
 Mit **Demo ohne Server starten** auf dem Willkommensbildschirm lernen Sie die App kennen, ohne einen Server zu
 brauchen. Die App läuft dann mit Beispieldaten der fiktiven „Estrichbau Muster GmbH“: sechs Bauakten in allen Ständen
@@ -146,7 +146,8 @@ Woche, „Wer fährt wohin“ mit drei Kolonnen, Chats und Meldungen an die IT.
 
 - **Es wird nichts gesendet.** Alle Änderungen bleiben auf dem Gerät. Kamera, Dokumentenscanner und Videoaufnahme
   funktionieren trotzdem.
-- Oben links steht **Demo**, auf der Heute-Seite der Hinweis „Demomodus: Beispieldaten, es wird nichts gesendet.“
+- Oben links steht **Demo**. Ein Tipp darauf öffnet das Menü mit dem Hinweis „Demomodus mit Beispieldaten. Es werden keine
+  Daten gesendet.“
 - Unter **Demo** → **Störungen vorführen** lassen sich Wartung, Server-Ausfall („Nur Ansicht“) und Ausfälle von Backup-
   und Archivserver zeigen, damit Sie wissen, wie die App dann aussieht.
 - Unter **Mehr** → **Benachrichtigungen** → **Beispiel senden** kommt nach wenigen Sekunden eine echte Mitteilung.

@@ -18,7 +18,7 @@ out="$here/bilder"
 mkdir -p "$out"
 
 iphone=(start start-adresse anmelden anmelden-code warten gesperrt sicherheit sitzung-beendet mehr mehr-zuruecksetzen
-  zuruecksetzen heute-unten heute-gross heute-chat aufgaben woche disposition dispo-zuweisen dispo-verschieben dispo-tauschen
+  zuruecksetzen heute-unten heute-gross aufgaben woche disposition dispo-zuweisen dispo-verschieben dispo-tauschen
   dispo-fahrzeug dispo-kolonnen dispo-freigabe baustellen bauakte bauakte-mitte bauakte-unten bereich-fotos bereich-aufgaben
   bereich-protokolle bereich-tagebuch bereich-raeume bereich-basisdaten bereich-kontakte bereich-notizen raum protokoll
   erstbegehung abnahme tagebuch-neu tagebuch-detail mangel-neu kontakt-neu basisdaten-neu basisdaten-bedingungen basisdaten-beteiligte basisdaten-schnell abschnitt-bemerkungen abschnitt-adresse bauakte-erfassen bauakte-einplanen bauakte-mitarbeiter besetzung-einplanen bauakte-anforderung bauakte-anforderung-suche bauakte-anforderung-zeile bauakte-anforderung-verlauf bauakte-materialliste kamera-geschoss messung-neu neu-1 neu-2 neu-3 neu-4 kunden kunden-filter kundenkarte kundenkarte-lexware kundenkarte-adresse
