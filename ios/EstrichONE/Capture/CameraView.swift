@@ -38,6 +38,7 @@ struct CameraView: View {
     @State private var lastThumbnail: UIImage?
 
     @State private var camera = CameraSession()
+    @State private var rotation = CameraRotation()
     @State private var count = 0
     @State private var cameraState: CameraState = .starting
     @State private var errorMessage: String?
@@ -64,7 +65,7 @@ struct CameraView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if cameraState == .running {
-                CameraPreview(session: camera.session).ignoresSafeArea()
+                CameraPreview(session: camera.session, rotation: rotation).ignoresSafeArea()
             } else if cameraState != .starting {
                 VStack(spacing: 12) {
                     Image(systemName: "camera.fill").font(.system(size: 44)).foregroundStyle(.white.opacity(0.7))
@@ -393,10 +394,15 @@ struct CameraView: View {
             cameraState = .denied
             return
         }
-        camera.start()
+        let photos = await camera.start()
+        guard !Task.isCancelled else { return camera.stop() }
         cameraState = .running
-        for await data in camera.photos {
-            if let data { await save(data) }
+        for await data in photos {
+            if let data {
+                await save(data)
+            } else {
+                errorMessage = "Das Foto wurde nicht aufgenommen. Bitte noch einmal auslösen."
+            }
             pending.shotSettled()
         }
     }
@@ -408,16 +414,18 @@ struct CameraView: View {
             withAnimation { flash = false }
         }
         pending.shutterPressed()
-        camera.capture()
+        camera.capture(angle: rotation.captureAngle)
     }
 
     /// Erst nach dem dauerhaften Speichern zählt das Foto (09, Abschnitt 5, Schritt 3).
-    private func save(_ data: Data) async {
+    /// `imported`: aus der Mediathek, mit Zeit und Ort des Fotos statt von jetzt und hier.
+    private func save(_ data: Data, imported: Bool = false) async {
         guard let service = model.active?.service else { return }
         do {
             let prepared = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
-            let place = storesLocation ? location : nil
-            try await service.addPhoto(prepared, to: bauakte.id, capturedAt: .now, latitude: place?.coordinate.latitude,
+            let original = imported ? PhotoOrigin(data) : nil
+            let place = !storesLocation ? nil : imported ? original?.location : location
+            try await service.addPhoto(prepared, to: bauakte.id, capturedAt: original?.date ?? .now, latitude: place?.coordinate.latitude,
                                        longitude: place?.coordinate.longitude, caption: series.caption)
             count += 1
             // Vorschau direkt aus dem JPEG, ohne das Foto in voller Größe zu dekodieren.
@@ -432,12 +440,21 @@ struct CameraView: View {
     }
 
     private func importPicked(_ items: [PhotosPickerItem]) async {
+        // Das Leeren der Auswahl meldet sich hier noch einmal.
+        guard !items.isEmpty else { return }
+        var unreadable = 0
         for item in items {
             // Aufnahmedaten (Datum, Ort) bleiben erhalten; HEIC wird zu JPEG, große Bilder auf 3000 px (PhotoCompressor).
-            guard let data = try? await item.loadTransferable(type: Data.self), UIImage(data: data) != nil else { continue }
-            await save(data)
+            if let data = try? await item.loadTransferable(type: Data.self), UIImage(data: data) != nil {
+                await save(data, imported: true)
+            } else {
+                unreadable += 1
+            }
         }
         pickerItems = []
+        if unreadable > 0 {
+            errorMessage = unreadable == 1 ? "Ein Foto konnte nicht aus der Mediathek geladen werden." : "\(unreadable) Fotos konnten nicht aus der Mediathek geladen werden."
+        }
     }
 
     /// Schließt erst, wenn alle ausgelösten Fotos gespeichert sind – sonst gingen die letzten Fotos einer Serie verloren
@@ -526,18 +543,29 @@ private struct ShutterButtonStyle: ButtonStyle {
 /// Kamerabild über `AVCaptureVideoPreviewLayer`.
 private struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    let rotation: CameraRotation
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
+        view.rotation = rotation
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill
+        rotation.attach(to: view.previewLayer)
         return view
     }
 
     func updateUIView(_ uiView: PreviewView, context: Context) {}
 
     final class PreviewView: UIView {
+        var rotation: CameraRotation?
+
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            rotation?.apply()
+        }
+
         var previewLayer: AVCaptureVideoPreviewLayer {
             layer as! AVCaptureVideoPreviewLayer
         }

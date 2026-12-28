@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -40,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
-import de.estrichone.android.support.Links
 import de.estrichone.android.support.Videos
 import de.estrichone.core.DiaryEntry
 import de.estrichone.core.FeedbackKind
@@ -65,7 +63,6 @@ fun DiaryMediaSection(bauakteId: String, attached: List<String>, onChange: (List
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableIntStateOf(0) }
-    var videoTarget by remember { mutableStateOf<Pair<java.io.File, Uri>?>(null) }
     val files = attached.mapNotNull { session.service.file(it) }
     val videos = files.count { it.isVideo }
     val current by androidx.compose.runtime.rememberUpdatedState(attached)
@@ -89,13 +86,11 @@ fun DiaryMediaSection(bauakteId: String, attached: List<String>, onChange: (List
             busy--
         }
     }
-    val recordVideo = rememberLauncherForActivityResult(CaptureLimitedVideo()) { ok ->
-        val target = videoTarget ?: return@rememberLauncherForActivityResult
-        if (!ok || target.first.length() == 0L) return@rememberLauncherForActivityResult
+    val recordVideo = rememberVideoCapture("diary") { file ->
         busy++
         session.scope.launch {
-            val id = saveVideo(context, session, bauakteId, Uri.fromFile(target.first))
-            target.first.delete()
+            val id = runCatching { saveVideo(context, session, bauakteId, Uri.fromFile(file)) }.getOrNull()
+            withContext(Dispatchers.IO) { file.delete() }
             add(id)
             busy--
         }
@@ -129,11 +124,7 @@ fun DiaryMediaSection(bauakteId: String, attached: List<String>, onChange: (List
                 Icon(Icons.Filled.PhotoCamera, null, Modifier.padding(end = 6.dp).size(18.dp))
                 Text("Foto")
             }
-            OutlinedButton(onClick = {
-                val target = Links.captureUri(context, "diary-${System.currentTimeMillis()}.mp4")
-                videoTarget = target
-                recordVideo.launch(target.second)
-            }, enabled = videos < DiaryEntry.MAX_VIDEOS) {
+            OutlinedButton(onClick = recordVideo.launch, enabled = recordVideo.available && videos < DiaryEntry.MAX_VIDEOS) {
                 Icon(Icons.Filled.Videocam, null, Modifier.padding(end = 6.dp).size(18.dp))
                 Text("Video")
             }

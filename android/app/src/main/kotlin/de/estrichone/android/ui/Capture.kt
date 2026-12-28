@@ -98,7 +98,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import de.estrichone.android.Session
 import de.estrichone.android.support.Images
-import de.estrichone.android.support.Links
 import de.estrichone.android.support.Videos
 import de.estrichone.android.support.DeviceLocation
 import de.estrichone.core.FeedbackKind
@@ -351,20 +350,26 @@ fun VideoCapture(bauakteId: String, onDone: () -> Unit) {
     val session = LocalSession.current
     val model = LocalModel.current
     val context = LocalContext.current
-    val target = remember { Links.captureUri(context, "video-${System.currentTimeMillis()}.mp4") }
-    val launcher = rememberLauncherForActivityResult(CaptureLimitedVideo()) { ok ->
-        val source = target.first
-        if (ok && source.length() > 0) {
-            model.message("Video wird für die Übertragung verkleinert …", FeedbackKind.Info)
-            session.scope.launch {
-                saveVideo(context, session, bauakteId, Uri.fromFile(source), caption = null)
-                withContext(Dispatchers.IO) { source.delete() }
-                model.message("Video gespeichert. Es wird übertragen, sobald eine Verbindung besteht.")
-            }
+    val video = rememberVideoCapture("video", onCancel = onDone) { source ->
+        model.message("Video wird für die Übertragung verkleinert …", FeedbackKind.Info)
+        session.scope.launch {
+            val id = runCatching { saveVideo(context, session, bauakteId, Uri.fromFile(source), caption = null) }.getOrNull()
+            withContext(Dispatchers.IO) { source.delete() }
+            if (id != null) model.message("Video gespeichert. Es wird übertragen, sobald eine Verbindung besteht.")
+            else model.error("Das Video konnte nicht gespeichert werden. Bitte freien Speicher prüfen.")
         }
         onDone()
     }
-    LaunchedEffect(Unit) { launcher.launch(target.second) }
+    // Nur einmal: Wird die Ansicht neu erstellt, solange die Kamera-App offen ist, darf sie nicht ein zweites Mal starten.
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (started) return@LaunchedEffect
+        started = true
+        if (video.available) video.launch() else {
+            model.error("Auf diesem Gerät ist keine Kamera verfügbar. Videos lassen sich aus der Galerie wählen.")
+            onDone()
+        }
+    }
 }
 
 /** PDF oder Bild als Dokument hochladen (Speicherzugriffsframework, Art wählen). */
@@ -398,6 +403,14 @@ fun DocumentImport(bauakteId: String, onDone: () -> Unit) {
 }
 
 // Kamera
+
+/** Zieldrehung der Aufnahme zur Lage des Geräts (Grad im Uhrzeigersinn aus dem Sensor). */
+internal fun captureRotation(degrees: Int): Int = when (degrees) {
+    in 45 until 135 -> android.view.Surface.ROTATION_270
+    in 135 until 225 -> android.view.Surface.ROTATION_180
+    in 225 until 315 -> android.view.Surface.ROTATION_90
+    else -> android.view.Surface.ROTATION_0
+}
 
 /** Lautstärketaste als Auslöser (mit Handschuhen bedienbar, docs/reengineering/08). */
 object VolumeShutter {
@@ -457,6 +470,18 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
         }
     }
     KeepScreenOn()
+
+    // Quer gehalten bei gesperrter Bildschirmdrehung: Die Oberfläche bleibt hochkant, das Foto soll trotzdem aufrecht sein.
+    DisposableEffect(Unit) {
+        val listener = object : android.view.OrientationEventListener(context) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees == ORIENTATION_UNKNOWN) return
+                capture.targetRotation = captureRotation(degrees)
+            }
+        }
+        if (listener.canDetectOrientation()) listener.enable()
+        onDispose { listener.disable() }
+    }
 
     LaunchedEffect(Unit) { if (!granted) permission.launch(Manifest.permission.CAMERA) }
 

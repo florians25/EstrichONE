@@ -17,6 +17,8 @@ struct VideoCaptureView: View {
     @State private var recording = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var source: URL?
+    /// Aus der Mediathek: Aufnahmezeit des Videos statt der Zeit der Übernahme.
+    @State private var isImported = false
     @State private var prepared: VideoCompressor.Result?
     @State private var preparing = false
     @State private var caption = ""
@@ -93,7 +95,7 @@ struct VideoCaptureView: View {
             .fullScreenCover(isPresented: $recording) {
                 VideoRecorderView { url in
                     recording = false
-                    if let url { Task { await prepare(url) } }
+                    if let url { Task { await prepare(url, imported: false) } }
                 }
                 .ignoresSafeArea()
             }
@@ -103,7 +105,7 @@ struct VideoCaptureView: View {
                     defer { pickerItem = nil }
                     do {
                         if let movie = try await item.loadTransferable(type: PickedMovie.self) {
-                            await prepare(movie.url)
+                            await prepare(movie.url, imported: true)
                         }
                     } catch {
                         errorMessage = "Das Video konnte nicht aus der Mediathek geladen werden."
@@ -114,9 +116,10 @@ struct VideoCaptureView: View {
         .interactiveDismissDisabled(saving || prepared != nil)
     }
 
-    private func prepare(_ url: URL) async {
+    private func prepare(_ url: URL, imported: Bool) async {
         errorMessage = nil
         cleanUp()
+        isImported = imported
         source = url
         preparing = true
         defer { preparing = false }
@@ -132,11 +135,15 @@ struct VideoCaptureView: View {
         saving = true
         defer { saving = false }
         do {
-            let data = try Data(contentsOf: prepared.url)
-            try await service.addVideo(data, to: bauakte.id, capturedAt: .now, contentType: "video/mp4",
+            // Bis zu 30 MB: abseits des Hauptthreads lesen, sonst steht die Oberfläche.
+            let url = prepared.url
+            let data = try await Task.detached { try Data(contentsOf: url) }.value
+            try await service.addVideo(data, to: bauakte.id, capturedAt: (isImported ? prepared.recordedAt : nil) ?? .now, contentType: "video/mp4",
                                        caption: caption.isEmpty ? nil : caption, durationSeconds: prepared.duration)
             model.active?.sync?.localChangeMade()
             finish(saved: true)
+        } catch is ReadOnlyModeError {
+            errorMessage = ReadOnlyModeError.message
         } catch {
             errorMessage = "Das Video konnte nicht gespeichert werden. Bitte freien Speicher prüfen."
         }
@@ -192,6 +199,8 @@ enum VideoCompressor {
         let duration: Double
         let size: Int64
         let wasTrimmed: Bool
+        /// Aufnahmezeit laut Datei.
+        var recordedAt: Date?
     }
 
     /// Zielgröße für die Kodierung (im gespeicherten, nicht gedrehten Bild): Seitenverhältnis bleibt, nie vergrößert,
@@ -221,18 +230,38 @@ enum VideoCompressor {
             try? FileManager.default.removeItem(at: output)
             return nil
         }
-        return Result(url: output, duration: min(duration, maxDuration), size: size, wasTrimmed: trimmed)
+        let recordedAt = try? await asset.load(.creationDate)?.load(.dateValue)
+        return Result(url: output, duration: min(duration, maxDuration), size: size, wasTrimmed: trimmed,
+                      recordedAt: recordedAt.flatMap { $0 <= .now ? $0 : nil })
     }
 
     /// Umkodieren mit fester Ziel-Bitrate (AVAssetReader → AVAssetWriter).
     private static func transcode(_ asset: AVURLAsset, range: CMTimeRange, to output: URL) async -> Bool {
         guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
-              let natural = try? await videoTrack.load(.naturalSize),
-              let transform = try? await videoTrack.load(.preferredTransform),
+              var natural = try? await videoTrack.load(.naturalSize),
+              var transform = try? await videoTrack.load(.preferredTransform),
               let reader = try? AVAssetReader(asset: asset),
               let writer = try? AVAssetWriter(outputURL: output, fileType: .mp4) else { return false }
         reader.timeRange = range
         writer.shouldOptimizeForNetworkUse = true
+
+        // HDR (Vorgabe neuerer iPhones): Farben beim Lesen auf SDR (Rec. 709) umrechnen, sonst wirkt das Video blass. Die
+        // Komposition liefert das Bild schon aufrecht.
+        let pixelFormat = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        let videoOutput: AVAssetReaderOutput
+        if (try? await videoTrack.load(.mediaCharacteristics).contains(.containsHDRVideo)) == true {
+            guard let composition = try? await AVMutableVideoComposition.videoComposition(withPropertiesOf: asset) else { return false }
+            composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+            composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+            composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+            let output = AVAssetReaderVideoCompositionOutput(videoTracks: [videoTrack], videoSettings: pixelFormat)
+            output.videoComposition = composition
+            natural = composition.renderSize
+            transform = .identity
+            videoOutput = output
+        } else {
+            videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: pixelFormat)
+        }
 
         let size = targetSize(for: natural)
         let compression: [String: Any] = [AVVideoAverageBitRateKey: videoBitrate, AVVideoMaxKeyFrameIntervalKey: 60,
@@ -243,9 +272,6 @@ enum VideoCompressor {
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         videoInput.transform = transform
         videoInput.expectsMediaDataInRealTime = false
-        let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-        ])
         videoOutput.alwaysCopiesSampleData = false
         guard reader.canAdd(videoOutput), writer.canAdd(videoInput) else { return false }
         reader.add(videoOutput)

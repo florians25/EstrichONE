@@ -12,6 +12,16 @@ struct CaptureFlowTests {
         #expect(NewBauakteView.Next.inspect.followUp == .inspection)
     }
 
+    @Test("Fotos aus der Mediathek behalten Aufnahmezeit und Zeitzone; Zukunft und Unlesbares gelten nicht")
+    func photoOrigin() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(PhotoOrigin.date("2026:06:01 09:30:00", offset: "+02:00", now: now) == Date(timeIntervalSince1970: 1_780_299_000))
+        #expect(PhotoOrigin.date("2026:06:01 09:30:00", offset: nil, now: now) != nil)
+        #expect(PhotoOrigin.date("2099:06:01 09:30:00", offset: "+02:00", now: now) == nil)
+        #expect(PhotoOrigin.date("0000:00:00 00:00:00", offset: nil, now: now) == nil)
+        #expect(PhotoOrigin(Data()).date == nil)
+    }
+
     @Test("Material anfordern: nur mit Modul Bestellungen und Recht, im Vollbild")
     func materialRequestEntry() {
         let on = AppModules.allOn

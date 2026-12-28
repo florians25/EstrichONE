@@ -84,3 +84,59 @@ fun rememberPhotoCapture(name: String, onPhoto: (ByteArray) -> Unit): PhotoCaptu
         else permission.launch(Manifest.permission.CAMERA)
     }
 }
+
+/**
+ * Ein Video mit der Kamera-App aufnehmen (höchstens 2 Minuten) und als Datei an [onVideo] geben; wer sie bekommt, löscht sie.
+ * Fragt wie [rememberPhotoCapture] zuerst nach dem Zugriff, sonst verweigert Android den Aufruf und die App stürzt ab.
+ * [onCancel]: abgebrochen, abgelehnt oder keine Kamera-App.
+ */
+@Composable
+fun rememberVideoCapture(name: String, onCancel: () -> Unit = {}, onVideo: (File) -> Unit): PhotoCapture {
+    val context = LocalContext.current
+    val model = LocalModel.current
+    val deliver by rememberUpdatedState(onVideo)
+    val cancelled by rememberUpdatedState(onCancel)
+    var target by rememberSaveable { mutableStateOf<String?>(null) }
+    val available = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+
+    val record = rememberLauncherForActivityResult(CaptureLimitedVideo()) { ok ->
+        val file = target?.let(::File)
+        target = null
+        when {
+            file == null -> cancelled()
+            !ok || file.length() == 0L -> { file.delete(); cancelled() }
+            else -> deliver(file)
+        }
+    }
+
+    fun refuse(message: String) {
+        target = null
+        model.error(message)
+        cancelled()
+    }
+
+    fun start() {
+        try {
+            val (file, uri) = Links.captureUri(context, "$name-${System.currentTimeMillis()}.mp4")
+            target = file.path
+            record.launch(uri)
+        } catch (e: ActivityNotFoundException) {
+            refuse("Auf diesem Gerät ist keine Kamera-App für Videos verfügbar. Videos lassen sich aus der Galerie wählen.")
+        } catch (e: SecurityException) {
+            refuse("Die App darf die Kamera nicht verwenden. Bitte den Zugriff in den Einstellungen erlauben.")
+        } catch (e: IllegalArgumentException) {
+            refuse("Die Kamera konnte nicht geöffnet werden. Bitte erneut versuchen.")
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) start()
+        else refuse("Ohne Zugriff auf die Kamera lassen sich keine Videos aufnehmen. Bitte den Zugriff in den Einstellungen erlauben, " +
+            "Videos aus der Galerie lassen sich weiterhin wählen.")
+    }
+
+    return PhotoCapture(available) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) start()
+        else permission.launch(Manifest.permission.CAMERA)
+    }
+}

@@ -90,16 +90,16 @@ struct DiaryMediaSection: View {
                     error = "Ein Video konnte nicht aus der Mediathek geladen werden."
                     continue
                 }
-                await store(.movie(movie.url))
+                await store(.movie(movie.url), imported: true)
             } else if let data = try? await item.loadTransferable(type: Data.self), UIImage(data: data) != nil {
-                await store(.photo(data))
+                await store(.photo(data), imported: true)
             } else {
                 error = "Ein Foto konnte nicht aus der Mediathek geladen werden."
             }
         }
     }
 
-    private func store(_ media: DiaryCameraView.Captured) async {
+    private func store(_ media: DiaryCameraView.Captured, imported: Bool = false) async {
         guard let service = model.active?.service else { return }
         busy += 1
         defer { busy -= 1 }
@@ -108,7 +108,7 @@ struct DiaryMediaSection: View {
             case .photo(let data):
                 guard photoCount < NewDiaryEntry.maxPhotos else { throw SiteRecordError.tooManyMedia }
                 let prepared = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
-                let id = try await service.addPhoto(prepared, to: bauakteId, capturedAt: .now, caption: Self.caption)
+                let id = try await service.addPhoto(prepared, to: bauakteId, capturedAt: (imported ? PhotoOrigin(data).date : nil) ?? .now, caption: Self.caption)
                 attached.append(id)
             case .movie(let url):
                 defer { try? FileManager.default.removeItem(at: url) }
@@ -118,8 +118,8 @@ struct DiaryMediaSection: View {
                     return
                 }
                 defer { try? FileManager.default.removeItem(at: small.url) }
-                let data = try Data(contentsOf: small.url)
-                let id = try await service.addVideo(data, to: bauakteId, capturedAt: .now, contentType: "video/mp4",
+                let data = try await Task.detached { try Data(contentsOf: small.url) }.value
+                let id = try await service.addVideo(data, to: bauakteId, capturedAt: (imported ? small.recordedAt : nil) ?? .now, contentType: "video/mp4",
                                                     caption: Self.caption, durationSeconds: small.duration)
                 attached.append(id)
             }
