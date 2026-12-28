@@ -458,7 +458,7 @@ public enum DailyStaffing {
             var seen = Set<UUID>()
             result.jobs[index].people = change.userIds.filter { seen.insert($0).inserted }.compactMap { names[$0] }
         }
-        let busy = Set(result.jobs.flatMap(\.people).map(\.id))
+        let busy = Set((result.jobs.flatMap(\.people) + result.internalSlots.flatMap(\.people)).map(\.id))
         let absentIds = Set(result.absent.map(\.id))
         result.free = names.values.filter { !busy.contains($0.id) && !absentIds.contains($0.id) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
