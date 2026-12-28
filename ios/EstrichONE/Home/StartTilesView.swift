@@ -161,15 +161,23 @@ struct AreaTilesGrid: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Space.s) {
-            ForEach(tiles) { tile in
-                Button(action: tile.action) { WideTileLabel(title: tile.title, symbol: tile.symbol) }
-                    .buttonStyle(StartTileStyle())
-                    .accessibilityLabel(tile.title)
-                    .accessibilityIdentifier(tile.id)
+        let perRow = typeSize.isAccessibilitySize ? 1 : 2
+        // Bleibt eine Kachel übrig, geht sie über die ganze Breite; daneben entsteht keine Lücke.
+        let paired = tiles.count - tiles.count % perRow
+        VStack(spacing: Space.s) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: perRow), spacing: Space.s) {
+                ForEach(tiles.prefix(paired)) { button($0) }
             }
+            ForEach(tiles.dropFirst(paired)) { button($0) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Bereiche")
+    }
+
+    private func button(_ tile: AreaTile) -> some View {
+        Button(action: tile.action) { WideTileLabel(title: tile.title, symbol: tile.symbol) }
+            .buttonStyle(StartTileStyle())
+            .accessibilityLabel(tile.title)
+            .accessibilityIdentifier(tile.id)
     }
 }

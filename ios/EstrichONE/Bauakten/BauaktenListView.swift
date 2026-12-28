@@ -307,9 +307,13 @@ struct BauaktenListView: View {
 
     private var ownerPicker: some View {
         Group {
-            // iPad: kurze Bezeichnungen, damit alle drei in die Listenspalte passen und keine abgeschnitten ist.
-            if rail, !typeSize.isAccessibilitySize {
-                HStack(spacing: Space.s) { ownerPills(short: true) }
+            // Alle drei passen immer ganz in die Zeile: ist sie zu schmal (Listenspalte auf dem iPad, kleine iPhones), mit kurzer
+            // Bezeichnung. Nur bei sehr großer Schrift lässt sich die Zeile schieben.
+            if !typeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.s) { ownerPills(short: false) }
+                    HStack(spacing: Space.s) { ownerPills(short: true) }
+                }
             } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: Space.s) { ownerPills(short: false) }
@@ -328,13 +332,13 @@ struct BauaktenListView: View {
     @ViewBuilder
     private func ownerPills(short: Bool) -> some View {
         ForEach(Owner.allCases) { item in
-            FilterPill(title: short ? item.shortTitle : item.title, isSelected: scope != .archive && owner == item, fills: short) {
+            FilterPill(title: short ? item.shortTitle : item.title, isSelected: scope != .archive && owner == item, fills: true) {
                 savedOwner = item.rawValue
                 if scope == .archive { resetFilter() }
             }
             .accessibilityLabel(item.title)
         }
-        FilterPill(title: "Archiv", isSelected: scope == .archive, fills: short) {
+        FilterPill(title: "Archiv", isSelected: scope == .archive, fills: true) {
             withAnimation(.snappy) {
                 phaseFilter = nil
                 scope = .archive
