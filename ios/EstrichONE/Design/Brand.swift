@@ -301,6 +301,8 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // iPad: einfarbig wie die Kopfzeilen der übrigen Bereiche.
         .background(LinearGradient(colors: [Theme.headerTop, rail ? Theme.headerTop : Theme.headerBottom], startPoint: .top, endPoint: .bottom)
+            // Überlappt die Leiste darüber: Sonst scheint an der Pixelkante der helle Hintergrund als feine Linie durch.
+            .padding(.top, -2)
             .ignoresSafeArea(edges: .horizontal))
     }
 }
