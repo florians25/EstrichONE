@@ -330,6 +330,23 @@ struct PortalSiteView: View {
 
     private var current: PortalSite { detail?.site ?? site }
 
+    private var tabPicker: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.s) {
+                ForEach(tabs) { item in
+                    FilterPill(title: label(item), isSelected: tab == item) { withAnimation(.snappy) { tab = item } }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Bereiche")
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+        .accessibilityIdentifier("portalTabs")
+    }
+
     private var tabs: [Tab] {
         var result: [Tab] = [.overview]
         if current.areas.plans || current.areas.documents || detail?.uploads.contains(where: { !$0.isPhoto }) == true { result.append(.documents) }
@@ -341,6 +358,8 @@ struct PortalSiteView: View {
 
     var body: some View {
         List {
+            // Als Zeile der Liste: In einem festen Streifen unter der Kopfzeile blieb die waagerechte Auswahl leer.
+            if tabs.count > 1 { Section { tabPicker } }
             Section { siteHeader }
             if detail != nil {
                 switch tab {
@@ -358,30 +377,6 @@ struct PortalSiteView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if tabs.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
-                        ForEach(tabs) { item in
-                            Button { withAnimation(.snappy) { tab = item } } label: {
-                                Text(label(item))
-                                    .font(Typo.subheadStrong)
-                                    .foregroundStyle(tab == item ? Theme.onAccent : Theme.textPrimary)
-                                    .padding(.horizontal, Space.m)
-                                    .frame(minHeight: 36)
-                                    .background(tab == item ? Theme.accentFill : Theme.fill, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(tab == item ? .isSelected : [])
-                        }
-                    }
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, Space.s)
-                }
-                .background(.bar)
-                .accessibilityIdentifier("portalTabs")
-            }
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if tab == .messages, current.areas.messages { composer }
         }
@@ -401,6 +396,7 @@ struct PortalSiteView: View {
             }
             await load()
         }
+        .onChange(of: startTab) { _, value in tab = value }
         .quickLookPreview($previewURL)
         .videoAudio(for: previewURL)
         .fullScreenCover(item: $gallery) { start in
