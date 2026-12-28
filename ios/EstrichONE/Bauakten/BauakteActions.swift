@@ -53,12 +53,12 @@ enum BauakteAction: String, Identifiable {
     /// Kamera, Scanner und Materialbedarf erscheinen bildschirmfüllend, alles andere als Blatt.
     var isFullScreen: Bool {
         self == .photo || self == .scan || self == .material || self == .materialList
-            // iPad: „Basisdaten erfassen“ bildschirmfüllend, damit Schrittliste und Schritt nebeneinander Platz haben.
+            // iPad: „Basisdaten erfassen“ bildschirmfüllend, damit alle Angaben zweispaltig Platz haben.
             || (isBasics && Self.isPad)
     }
 
     /// Nur aus der Oberfläche (Hauptthread) gelesen.
-    private static var isPad: Bool { MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .pad } }
+    static var isPad: Bool { MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .pad } }
 
     /// Geführte Erfassung der Basisdaten (gesamt oder ab einem Schritt).
     var isBasics: Bool { self == .project || basicsStep != nil }

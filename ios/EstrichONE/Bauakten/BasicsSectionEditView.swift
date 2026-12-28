@@ -55,7 +55,12 @@ struct BasicsSectionEditView: View {
     private var fields: [FormSchema.Field] {
         guard let schema, let guide else { return [] }
         switch section {
-        case .keyFacts: return schema.keyFields
+        case .keyFacts:
+            // Felder „nur bei Ja“ stehen direkt bei ihrer Frage (Fußbodenheizung, Art der Fußbodenheizung).
+            let keys = Set(schema.keyFields.map(\.key))
+            return schema.keyFields.flatMap { field in
+                [field] + schema.fields.filter { $0.showIf == field.key && !keys.contains($0.key) }
+            }
         case .conditions: return guide.fields(.conditions)
         case .siteNotes, .remarks: return []
         }
@@ -72,24 +77,13 @@ struct BasicsSectionEditView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if section.isText {
-                    textSection
-                } else if let schema, let guide {
-                    let shown = fields.filter { schema.isShown($0, in: values) }
-                    Section {
-                        if shown.isEmpty {
-                            Text("Für diesen Abschnitt sind im Formular Ihres Betriebs keine Felder vorgesehen.")
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                        ForEach(shown) { field in
-                            BasicsFieldInput(field: field, schema: schema, lists: lists, values: $values,
-                                             important: guide.importantKeys.contains(field.key), dictation: guide.offersDictation(field),
-                                             bauakteId: bauakte.id, onCamera: field.photoKey == nil ? nil : { capture(field) })
-                        }
-                    } footer: {
-                        Text("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")
+            Group {
+                if BauakteAction.isPad {
+                    GeometryReader { proxy in
+                        if proxy.size.width >= PadEditor.minWidth { padContent } else { form }
                     }
+                } else {
+                    form
                 }
             }
             .errorBanner($error, identifier: "sectionEditError")
@@ -130,6 +124,57 @@ struct BasicsSectionEditView: View {
         }
         .fullEditSheet()
         .interactiveDismissDisabled(hasChanges)
+    }
+
+    private var form: some View {
+        Form {
+            if section.isText {
+                textSection
+            } else if let schema, let guide {
+                let shown = fields.filter { schema.isShown($0, in: values) }
+                Section {
+                    if shown.isEmpty {
+                        Text("Für diesen Abschnitt sind im Formular Ihres Betriebs keine Felder vorgesehen.")
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    ForEach(shown) { field in
+                        BasicsFieldInput(field: field, schema: schema, lists: lists, values: $values,
+                                         important: guide.importantKeys.contains(field.key), dictation: guide.offersDictation(field),
+                                         bauakteId: bauakte.id, onCamera: field.photoKey == nil ? nil : { capture(field) })
+                    }
+                } footer: {
+                    Text("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")
+                }
+            }
+        }
+    }
+
+    /// iPad: dieselben Karten wie unter „Bauakte bearbeiten“.
+    private var padContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                if section.isText {
+                    PadCard(title: section.title, symbol: section == .siteNotes ? "exclamationmark.bubble" : "text.bubble") {
+                        if section == .remarks, let origin = bauakte.originNote { OriginNoteRow(text: origin) }
+                        PadTextInput(prompt: section == .siteNotes ? "Zufahrt, Schlüssel, Pumpenstandort, Behinderungen"
+                                                                   : "Absprachen, Besonderheiten, Hinweise für Büro und Kolonne",
+                                     label: section.title, text: $text, lines: 6...20, dictation: true,
+                                     identifier: section == .siteNotes ? "siteNotesField" : "remarksField")
+                    }
+                } else if let schema {
+                    PadCard(title: section.title, symbol: section == .conditions ? "shippingbox" : "star") {
+                        PadFieldGrid(fields: fields, schema: schema, lists: lists, values: $values, bauakteId: bauakte.id) { capture($0) }
+                    }
+                }
+                Text("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")
+                    .font(Typo.meta)
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, Space.xs)
+            }
+            .padding(PadEditor.margin)
+        }
+        .background(Theme.canvas.ignoresSafeArea())
+        .formKeyboard()
     }
 
     @ViewBuilder

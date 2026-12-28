@@ -969,7 +969,7 @@ struct BauakteDetailView: View {
                 ForEach(Array(facts.enumerated()), id: \.element.id) { index, item in
                     let field = content.canEditBauakte ? editableKeyField(at: index, of: content.bauakte) : nil
                     Button {
-                        quickField = field
+                        edit(field)
                     } label: {
                         // Antippen ändert die Angabe (Stift rechts), der Stift in der Überschrift alle zusammen.
                         FactLine(item: item, mark: field == nil ? nil : .edit)
@@ -1473,6 +1473,12 @@ struct BauakteDetailView: View {
 
     // MARK: Bauakte vor Ort
 
+    /// Angetippte Angabe ändern: auf dem iPhone nur dieses Feld, auf dem iPad alle Wichtigsten Angaben in einem Fenster.
+    private func edit(_ field: FormSchema.Field?) {
+        guard let field else { return }
+        if BauakteAction.isPad { action = .sectionKeyFacts } else { quickField = field }
+    }
+
     /// Befehle der Ansicht „Bauakte vor Ort“ mit den bestehenden Editoren, Bereichen und Blättern ausführen.
     private func onSite(_ command: BauakteOnSiteCommand) {
         switch command {
@@ -1480,7 +1486,7 @@ struct BauakteDetailView: View {
         case .area(let target): area = target
         case .preview(let file):
             if file.isVideo { playing = file } else { viewing = file }
-        case .editFact(let index): quickField = editableKeyField(at: index, of: self.content?.bauakte)
+        case .editFact(let index): edit(editableKeyField(at: index, of: self.content?.bauakte))
         case .allDetails: prefersOnSite = false
         }
     }
@@ -1586,7 +1592,7 @@ struct BauakteDetailView: View {
             case "abschnitt-bemerkungen": action = .sectionRemarks
             case "abschnitt-bedingungen": action = .sectionConditions
             case "abschnitt-adresse": action = .siteAddress
-            case "basisdaten-schnell": if quickField == nil { quickField = schema?.keyFields.first }
+            case "basisdaten-schnell": if quickField == nil, action == nil { edit(schema?.keyFields.first) }
             case "basisdaten-fbh": if quickField == nil { quickField = schema?.fields.first { $0.key == "underfloorHeating" } }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true

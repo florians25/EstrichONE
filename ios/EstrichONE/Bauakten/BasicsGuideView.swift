@@ -5,7 +5,7 @@ import SwiftUI
 /// (Objekt und Estrich, Baustellenbedingungen, Termine, Beteiligte, Freitexte), Fortschritt mit markierten Lücken, große
 /// Kacheln für Wertelisten und Ja/Nein, Plus und Minus für Zahlen, Fotos zum Mischplatz direkt im Schritt (Kamera oder
 /// Mediathek), Diktat bei Texten. Eingaben werden laufend als Entwurf gesichert; gesichert wird offline über den Abgleich.
-/// Abbrechen fragt nach, wenn etwas geändert wurde. iPad: Schritte links, der Schritt rechts in lesbarer Breite.
+/// Abbrechen fragt nach, wenn etwas geändert wurde. iPad: „Bauakte bearbeiten“ mit Registern oben, Angaben zweispaltig in Karten.
 struct BasicsGuideView: View {
     let bauakte: Bauakte
     let schema: FormSchema
@@ -43,44 +43,18 @@ struct BasicsGuideView: View {
                     baseSiteNotes: bauakte.siteNotesAndAccess ?? "", baseRemarks: bauakte.description ?? "")
     }
 
-    private var isWide: Bool { sizeClass == .regular }
+    private var isWide: Bool { sizeClass == .regular && BauakteAction.isPad }
 
     var body: some View {
         NavigationStack {
             Group {
-                if mode == .form {
-                    allOnOnePage
-                } else if isWide {
-                    HStack(spacing: 0) {
-                        stepList
-                            .frame(width: 300)
-                        Divider()
-                        stepForm(showsProgress: false)
-                    }
-                } else {
-                    stepForm(showsProgress: true)
-                }
+                if isWide { padEditor } else { phoneForm }
             }
-            .safeAreaInset(edge: .bottom) { if !isTyping { bottomBar } }
-            .formKeyboard(isTyping: $isTyping)
             .errorBanner($error, identifier: "basicsError")
-            .navigationTitle("Basisdaten erfassen")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { cancel() }
                         .accessibilityIdentifier("basicsCancel")
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Picker("Darstellung", selection: $mode) {
-                            Label("Schritt für Schritt", systemImage: "list.number").tag(NewBauakteView.Mode.wizard)
-                            Label("Alles auf einer Seite", systemImage: "list.bullet").tag(NewBauakteView.Mode.form)
-                        }
-                    } label: {
-                        Label("Darstellung", systemImage: "slider.horizontal.3")
-                    }
-                    .accessibilityIdentifier("basicsModePicker")
                 }
             }
             .confirmationDialog("Änderungen verwerfen?", isPresented: $confirmsCancel, titleVisibility: .visible) {
@@ -127,85 +101,46 @@ struct BasicsGuideView: View {
             .onChange(of: shotScene) { resetForShot() }
             .onChange(of: bauakte.projectData) { resetForShot() }
         }
+        // Bildschirmfüllend über der Bauakte: ohne den Knopf für die Liste der Baustellen.
+        .environment(\.splitState, nil)
         // Nicht versehentlich wegwischen: Schließen über „Abbrechen“ (mit Rückfrage) oder „Sichern“.
         .interactiveDismissDisabled()
     }
 
     // MARK: Aufbau
 
-    /// iPad: alle Schritte mit Stand, antippen springt dorthin.
-    private var stepList: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(bauakte.title)
-                        .font(Typo.headline)
-                        .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Schritt \(step.number) von \(BasicsStep.allCases.count)")
-                        .font(Typo.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .padding(.vertical, Space.xxs)
-            }
-            Section {
-                ForEach(BasicsStep.allCases) { item in
-                    Button {
-                        withAnimation { step = item }
-                    } label: {
-                        stepRow(item)
+    /// iPhone: ein Schritt nach dem anderen oder alles auf einer Seite, „Weiter“ und „Sichern“ unten.
+    private var phoneForm: some View {
+        Group {
+            if mode == .form { allOnOnePage } else { stepForm }
+        }
+        .safeAreaInset(edge: .bottom) { if !isTyping { bottomBar } }
+        .formKeyboard(isTyping: $isTyping)
+        .navigationTitle("Basisdaten erfassen")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Darstellung", selection: $mode) {
+                        Label("Schritt für Schritt", systemImage: "list.number").tag(NewBauakteView.Mode.wizard)
+                        Label("Alles auf einer Seite", systemImage: "list.bullet").tag(NewBauakteView.Mode.form)
                     }
-                    .buttonStyle(.plain)
-                    .listRowBackground(item == step ? Theme.accentSoft : nil)
-                    .accessibilityAddTraits(item == step ? .isSelected : [])
-                    .accessibilityIdentifier("basicsStep-\(item.rawValue)")
+                } label: {
+                    Label("Darstellung", systemImage: "slider.horizontal.3")
                 }
+                .accessibilityIdentifier("basicsModePicker")
             }
         }
-        .listStyle(.insetGrouped)
     }
 
-    private func stepRow(_ item: BasicsStep) -> some View {
-        let state = guide.state(item, values: values)
-        return HStack(spacing: Space.m) {
-            Image(systemName: item.symbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(Typo.bodyStrong)
-                    .foregroundStyle(Theme.textPrimary)
-                Text(summary(item, state: state))
-                    .font(Typo.meta)
-                    .foregroundStyle(state.isMarked ? Theme.warning : Theme.textSecondary)
-                    .lineLimit(2)
-            }
-            Spacer(minLength: Space.s)
-            if state.isMarked {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(Theme.warning)
-                    .accessibilityLabel("Angaben fehlen")
-            } else if state.total > 0, state.filled == state.total {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Theme.success)
-                    .accessibilityLabel("Vollständig")
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-
-    private func summary(_ item: BasicsStep, state: BasicsStepState) -> String {
-        switch item {
-        case .parties:
-            return parties.isEmpty ? "Noch keine Beteiligten" : (parties.count == 1 ? "1 Beteiligter" : "\(parties.count) Beteiligte")
-        case .texts:
-            let count = [siteNotes, remarks].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count + state.filled
-            return count == 0 ? "Noch keine Freitexte" : (count == 1 ? "1 Freitext" : "\(count) Freitexte")
-        default:
-            return state.openText ?? (state.total == 0 ? "Keine Felder" : "\(state.filled) von \(state.total) erfasst")
-        }
+    /// iPad: Kopf mit Bauvorhaben und „Sichern“, Register mit Stand, darunter die Angaben in Karten.
+    private var padEditor: some View {
+        PadBasicsEditor(bauakte: bauakte, schema: schema, lists: lists, parties: parties, restoredAt: restoredAt, saving: saving,
+                        step: $step, values: $values, siteNotes: $siteNotes, remarks: $remarks,
+                        discardDraft: discardDraft, editParty: { editingParty = PartyEditing(party: $0) },
+                        capture: capture, save: { Task { await save() } })
+            .formKeyboard()
+            .pageTitle("Bauakte bearbeiten", joinsHeader: true)
     }
 
     /// Fortschritt auf dem Telefon: fünf Balken, Schritte mit Lücken in Warnfarbe, antippen springt dorthin.
@@ -254,7 +189,7 @@ struct BasicsGuideView: View {
         .accessibilityIdentifier("basicsProgress")
     }
 
-    private func stepForm(showsProgress: Bool) -> some View {
+    private var stepForm: some View {
         ScrollViewReader { proxy in
             Form {
                 if let restoredAt {
@@ -262,7 +197,7 @@ struct BasicsGuideView: View {
                 }
                 Section {
                     VStack(alignment: .leading, spacing: Space.m) {
-                        if showsProgress { progress }
+                        progress
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(step.question)
                                 .font(Typo.title)
@@ -286,9 +221,6 @@ struct BasicsGuideView: View {
                 }
                 content(of: step)
             }
-            // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder.
-            .frame(maxWidth: isWide ? 760 : .infinity)
-            .frame(maxWidth: .infinity)
             .task(id: shotScene) {
                 // Screenshot-Modus: „basisdaten-heizung“ zeigt die Auswahl mit langen Werten (Art der Fußbodenheizung).
                 guard shotScene?.hasPrefix("basisdaten-heizung") == true else { return }
@@ -314,8 +246,6 @@ struct BasicsGuideView: View {
                 content(of: item)
             }
         }
-        .frame(maxWidth: isWide ? 760 : .infinity)
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -447,7 +377,6 @@ struct BasicsGuideView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .frame(maxWidth: isWide ? 760 : .infinity)
         .padding(.horizontal, Space.l)
         .padding(.top, Space.m)
         .padding(.bottom, Space.s)

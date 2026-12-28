@@ -161,4 +161,29 @@ struct BasicsGuideTests {
         await drafts.discard(kind: DraftKind.basics, scope: scope)
         #expect(await drafts.load(BasicsDraft.self, kind: DraftKind.basics, scope: scope)?.value == nil)
     }
+
+    @Test("Breite Ansicht: kurze Eingaben paarweise, Felder „nur bei Ja“ neben ihrer Frage, keine leeren Plätze vor breiten Eingaben")
+    func rows() throws {
+        let schema = try Self.schema()
+        let guide = BasicsGuide(schema: schema)
+        let lists = ValueLists([
+            ValueListItem(list: "residualSand", key: "container", label: "Container"),
+            ValueListItem(list: "residualSand", key: "bigPack", label: "BigPack"),
+            ValueListItem(list: "residualSand", key: "staysOnSite", label: "Bleibt vor Ort"),
+        ] + (1...8).map { ValueListItem(list: "screedType", key: "s\($0)", label: "Estrich \($0)") })
+        func keys(_ names: [String], _ values: [String: JSONValue] = [:]) throws -> [[String]] {
+            let fields = try names.map { name in try #require(schema.fields.first { $0.key == name }) }
+            return guide.rows(fields, values: values, lists: lists).map { $0.map(\.key) }
+        }
+        let conditions = guide.fields(.conditions).map(\.key)
+        #expect(try keys(conditions, ["waterOnSite": .bool(true)])
+            == [["buildingAccess"], ["mixingSite"], ["waterOnSite", "waterOnSiteLocation"], ["residualSand"]])
+        #expect(try keys(conditions) == [["buildingAccess"], ["mixingSite"], ["waterOnSite"], ["residualSand"]])
+        // Vor den Geschossen (ganze Breite) rückt die Nenndicke auf.
+        #expect(try keys(["screedType", "floors", "nominalThicknessMm"]) == [["screedType", "nominalThicknessMm"], ["floors"]])
+        // Eine Frage mit Zusatzfeld bleibt mit ihm zusammen.
+        #expect(try keys(["nominalThicknessMm", "waterOnSite", "waterOnSiteLocation"], ["waterOnSite": .bool(true)])
+            == [["nominalThicknessMm"], ["waterOnSite", "waterOnSiteLocation"]])
+        #expect(try keys([]).isEmpty)
+    }
 }

@@ -184,6 +184,45 @@ public struct BasicsGuide: Sendable {
         }
     }
 
+    /// Zeilen der breiten Ansicht (iPad): kurze Eingaben paarweise nebeneinander, breite allein. Ein Feld „nur bei Ja“ steht
+    /// neben seiner Frage. Bliebe vor einer breiten Eingabe ein Platz leer, rückt die nächste kurze Eingabe auf.
+    public func rows(_ fields: [FormSchema.Field], values: [String: JSONValue], lists: ValueLists) -> [[FormSchema.Field]] {
+        var rest = fields.filter { schema.isShown($0, in: values) }
+        func isWide(_ field: FormSchema.Field) -> Bool { Self.isWideInput(field, values: values, lists: lists) }
+        var rows: [[FormSchema.Field]] = []
+        while !rest.isEmpty {
+            let field = rest.removeFirst()
+            guard !isWide(field), let next = rest.first else {
+                rows.append([field])
+                continue
+            }
+            let nextLeads = rest.dropFirst().first.map { $0.showIf == next.key && !isWide($0) } ?? false
+            if !isWide(next), next.showIf == field.key || !nextLeads {
+                rows.append([field, rest.removeFirst()])
+            } else if field.type != .text, let index = rest.firstIndex(where: { candidate in
+                !isWide(candidate) && candidate.type != .text && candidate.showIf == nil && !rest.contains { $0.showIf == candidate.key }
+            }) {
+                rows.append([field, rest.remove(at: index)])
+            } else {
+                rows.append([field])
+            }
+        }
+        return rows
+    }
+
+    /// Eingaben, die in der breiten Ansicht die ganze Zeile brauchen: Kacheln, Geschosse, lange Texte und Felder mit Fotos.
+    public static func isWideInput(_ field: FormSchema.Field, values: [String: JSONValue], lists: ValueLists) -> Bool {
+        let current = FormSchema.value(field, in: values).string
+        switch input(for: field, lists: lists, current: current) {
+        case .list, .yesNo, .stepper, .date: return false
+        case .text: return field.photoKey != nil
+        case .floors, .longText: return true
+        case .tiles:
+            let labels = lists.options(field.list ?? "", keeping: current).map(\.label)
+            return !tilesAsRows(labels) && labels.count > 2
+        }
+    }
+
     /// Schrittweite für Plus und Minus: Millimeter in 5er-Schritten, Flächen in ganzen m², sonst 1.
     public static func stepSize(_ field: FormSchema.Field) -> Double {
         field.unit?.lowercased() == "mm" ? 5 : 1
