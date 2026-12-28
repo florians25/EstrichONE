@@ -150,6 +150,7 @@ struct HomeView: View {
             if isSplit {
                 NavigationSplitView(columnVisibility: $columns) {
                     sidebar
+                        .environment(\.isSidebarColumn, true)
                         .navigationSplitViewColumnWidth(min: 340, ideal: SplitColumns.listWidth, max: 460)
                 } detail: {
                     NavigationStack(path: $path) {
@@ -369,7 +370,7 @@ struct HomeView: View {
         } else {
             ContentUnavailableView("Nichts ausgewählt", systemImage: "sidebar.left",
                                    description: Text("Wählen Sie links einen Einsatz oder eine Liste."))
-                .background(Theme.canvas.ignoresSafeArea())
+                .pageTitle("")
         }
     }
 

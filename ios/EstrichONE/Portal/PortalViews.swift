@@ -65,7 +65,7 @@ struct PortalRootView: View {
             .background(Theme.canvas)
             .pageTitle("Meine Baustellen")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Baustelle, Ort oder Nummer")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Baustelle, Ort oder Nummer")
             .navigationDestination(for: PortalSite.self) { site in PortalSiteView(site: site, startTab: startTab) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { brand }

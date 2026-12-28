@@ -93,6 +93,7 @@ struct BauaktenListView: View {
                 // liegen; ist das Fenster für beide zu schmal, zeigt die App nach der Auswahl nur die Bauakte.
                 NavigationSplitView(columnVisibility: $columns) {
                     list
+                        .environment(\.isSidebarColumn, true)
                         .navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
                 } detail: {
                     NavigationStack {
@@ -101,7 +102,7 @@ struct BauaktenListView: View {
                         } else {
                             ContentUnavailableView("Baustelle wählen", systemImage: "building.2",
                                                    description: Text("Links eine Bauakte antippen oder mit ⌘N eine neue anlegen."))
-                                .background(Theme.canvas.ignoresSafeArea())
+                                .pageTitle("")
                         }
                     }
                 }

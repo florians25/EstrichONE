@@ -50,7 +50,7 @@ struct CustomerDirectoryView: View {
         Group {
             if sizeClass == .regular {
                 NavigationSplitView(columnVisibility: $columns) {
-                    list.navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
+                    list.environment(\.isSidebarColumn, true).navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
                 } detail: {
                     NavigationStack {
                         if let selection {
@@ -58,7 +58,7 @@ struct CustomerDirectoryView: View {
                         } else {
                             ContentUnavailableView("Kunde wählen", systemImage: "person.crop.rectangle.stack",
                                                    description: Text("Links einen Kunden antippen oder neu anlegen."))
-                                .background(Theme.canvas.ignoresSafeArea())
+                                .pageTitle("")
                         }
                     }
                 }
