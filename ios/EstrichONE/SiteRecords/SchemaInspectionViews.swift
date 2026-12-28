@@ -149,7 +149,7 @@ struct SchemaInspectionView: View {
                     Task { await collect(for: target.id) }
                 }
             }
-            .sheet(isPresented: $signing) {
+            .largeSheet(isPresented: $signing) {
                 SignatureView { png in
                     signing = false
                     if let png { Task { await addSignature(png) } }

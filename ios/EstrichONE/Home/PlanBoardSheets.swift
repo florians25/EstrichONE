@@ -129,7 +129,7 @@ struct PlanPeopleSheet: View {
 
     private var confirmTitle: String {
         switch selected.count {
-        case 0: "Ohne Personen übernehmen"
+        case 0: job.people.isEmpty ? "Personen auswählen" : "Alle herausnehmen"
         case 1: "1 Person übernehmen"
         default: "\(selected.count) Personen übernehmen"
         }
@@ -234,7 +234,6 @@ struct PlanPersonSheet: View {
                     .background(.bar)
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func detail(_ job: StaffingDay.Job) -> String { [job.timeText, job.crewName].compactMap { $0 }.joined(separator: ", ") }

@@ -160,7 +160,7 @@ struct HomeView: View {
                 if count > 0 { toast = count == 1 ? "Foto gespeichert" : "\(count) Fotos gespeichert" }
             }
         }
-        .sheet(isPresented: $creatingSite) {
+        .largeSheet(isPresented: $creatingSite) {
             NewBauakteView { id, next in
                 creatingSite = false
                 show(.bauakte(id))
@@ -173,19 +173,19 @@ struct HomeView: View {
                 }
             }
         }
-        .sheet(item: $inspectFor) { bauakte in
+        .largeSheet(item: $inspectFor) { bauakte in
             InspectionEntryView(bauakte: bauakte) { inspectFor = nil }
         }
-        .sheet(item: $diaryFor) { bauakte in
+        .largeSheet(item: $diaryFor) { bauakte in
             NewDiaryEntryView(bauakteId: bauakte.id) { diaryFor = nil }
         }
-        .sheet(item: $defectFor) { bauakte in
+        .largeSheet(item: $defectFor) { bauakte in
             NewWorkItemView(bauakteId: bauakte.id, initialKind: .defect) { defectFor = nil }
         }
         .fullScreenCover(item: $materialFor) { bauakte in
             MaterialRequestScreen(bauakte: bauakte) { materialFor = nil }
         }
-        .sheet(isPresented: $pickingMaterialSite) {
+        .largeSheet(isPresented: $pickingMaterialSite) {
             BauakteQuickPicker(task: .material, todayIds: materialTodayIds) { bauakte in
                 pickingMaterialSite = false
                 guard let bauakte else { return }
@@ -196,7 +196,7 @@ struct HomeView: View {
                 }
             }
         }
-        .sheet(isPresented: $quickStaffing) {
+        .largeSheet(isPresented: $quickStaffing) {
             StaffingQuickSheet { message in
                 quickStaffing = false
                 guard let message else { return }

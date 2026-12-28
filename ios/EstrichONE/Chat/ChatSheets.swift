@@ -38,7 +38,6 @@ struct BauaktePickerSheet: View {
                 loaded = true
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private var preferredBauakte: Bauakte? { preferred.flatMap { id in bauakten.first { $0.id == id } } }
@@ -119,7 +118,6 @@ struct ChatForwardSheet: View {
             }
             .task { conversations = (try? await model.active?.client.chatConversations()) ?? [] }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func forward() async {

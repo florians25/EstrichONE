@@ -76,7 +76,7 @@ struct WelcomeView: View {
         .padding(.bottom, 16)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
-        .sheet(isPresented: $isScanning) {
+        .largeSheet(isPresented: $isScanning) {
             EnrollmentScannerSheet { link in
                 isScanning = false
                 path.append(.address(link))

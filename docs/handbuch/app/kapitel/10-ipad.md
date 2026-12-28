@@ -85,9 +85,9 @@ rechts, sonst in einer Spalte. **Vor Ort** führt zurück. Die Wahl bleibt gespe
 
 ## Disposition
 
-Die **Disposition** zeigt die Einsätze des Tages auf dem iPad als Karten nebeneinander. Im Querformat steht rechts daneben
-eine Spalte mit allen Personen: **Ohne Einsatz**, **Eingeteilt** (mit Baustelle) und **Abwesend**. Im Hochformat steht
-**Ohne Einsatz** über den Karten.
+Die **Disposition** zeigt die Einsätze des Tages auf dem iPad als Karten nebeneinander. Im Querformat (auf 13 Zoll
+auch hochkant) steht rechts daneben eine Spalte mit allen Personen: **Ohne Einsatz**, **Eingeteilt** (mit Baustelle) und
+**Abwesend**. Sonst steht **Ohne Einsatz** über den Karten.
 
 Ziehen Sie eine Person auf eine Karte, um sie dort einzuteilen. Aus einem anderen Einsatz gezogen, wird sie umgesetzt.
 Antippen geht genauso wie auf dem iPhone, ebenso alle übrigen Aktionen aus Kapitel 6.

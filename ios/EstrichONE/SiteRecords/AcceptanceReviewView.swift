@@ -124,7 +124,7 @@ struct AcceptanceReviewView: View {
                 .padding(.bottom, Space.s)
                 .background(.bar)
             }
-            .sheet(item: $signing) { side in
+            .largeSheet(item: $signing) { side in
                 SignatureView(title: side == .client ? "Auftraggeber" : "Auftragnehmer",
                               signerName: side == .client ? $clientName : nil) { png in
                     signing = nil

@@ -289,7 +289,7 @@ struct CalendarQuickCreateView: View {
                     .accessibilityIdentifier("calendarQuickSave")
             }
         }
-        .sheet(isPresented: $picksBauakte) {
+        .largeSheet(isPresented: $picksBauakte) {
             BauakteQuickPicker(title: "Bauakte verknüpfen", todayIds: []) { bauakte in
                 if let bauakte {
                     draft.bauakteId = bauakte.id

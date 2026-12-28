@@ -118,11 +118,10 @@ struct ChatListView: View {
                 }
             }
         }
-        .sheet(isPresented: $startsTeamsChat) {
+        .largeSheet(isPresented: $startsTeamsChat) {
             TeamsPeopleSheet()
-                .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $startsChat) {
+        .largeSheet(isPresented: $startsChat) {
             NewChatSheet(canCreateGroups: status?.canAdmin == true) { conversation in
                 startsChat = false
                 Task {
@@ -130,9 +129,8 @@ struct ChatListView: View {
                     open = conversation
                 }
             }
-            .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showsPrivacy) {
+        .largeSheet(isPresented: $showsPrivacy) {
             ChatPrivacyNotice(retentionDays: status?.retentionDays) {
                 ChatPrivacyNotice.acknowledge(userId: model.active?.user.id, version: status?.privacyNoticeVersion ?? 1)
                 showsPrivacy = false

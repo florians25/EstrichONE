@@ -186,7 +186,7 @@ fun CaptureHub(bauakteId: String?, onDismiss: () -> Unit) {
     val title = bauakteId?.let { session.service.bauakte(it)?.title }
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
             Text("Erfassen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
             Secondary(title?.let { "für $it" } ?: "Wird auf dem Gerät gespeichert und beim nächsten Abgleich übertragen.", Modifier.padding(start = 4.dp, bottom = 12.dp))
@@ -706,7 +706,7 @@ private fun AreaSheet(current: String?, floors: FloorContext, onDismiss: () -> U
 fun CategorySheet(initialCaption: String, onDismiss: () -> Unit, onSave: (String, DocumentCategory) -> Unit) {
     var caption by remember { mutableStateOf(initialCaption) }
     var category by remember { mutableStateOf(DocumentCategory.Other) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Dokument ablegen", style = MaterialTheme.typography.headlineSmall)
             androidx.compose.material3.OutlinedTextField(caption, { caption = it }, label = { Text("Bezeichnung") }, singleLine = true, modifier = Modifier.fillMaxWidth(),

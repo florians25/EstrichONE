@@ -54,7 +54,7 @@ struct SystemStatusStrip: View {
                 }
             }
             .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: sync)
-            .sheet(item: $detail) { item in
+            .largeSheet(item: $detail) { item in
                 NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
             }
         }
@@ -94,7 +94,7 @@ struct ServerOutageSheet: ViewModifier {
             .onChange(of: problem == nil) { _, solved in
                 if solved { isPresented = false }
             }
-            .sheet(isPresented: $isPresented) {
+            .largeSheet(isPresented: $isPresented) {
                 if let problem, let sync {
                     ServerStateView(problem: problem, screen: "Abgleich", onRetry: { await sync.run() })
                         .safeAreaInset(edge: .bottom) {

@@ -110,7 +110,7 @@ struct BauaktenListView: View {
                 }
             }
         }
-        .sheet(isPresented: $creating) {
+        .largeSheet(isPresented: $creating) {
             NewBauakteView { id, next in
                 creating = false
                 open(id)
@@ -127,10 +127,10 @@ struct BauaktenListView: View {
         .fullScreenCover(item: $captureFor) { bauakte in
             CameraView(bauakte: bauakte) { _ in captureFor = nil }
         }
-        .sheet(item: $inspectFor) { bauakte in
+        .largeSheet(item: $inspectFor) { bauakte in
             InspectionEntryView(bauakte: bauakte) { inspectFor = nil }
         }
-        .sheet(item: $planFor) { bauakte in
+        .largeSheet(item: $planFor) { bauakte in
             QuickPlanSheet(target: QuickPlanSheet.Target(bauakte)) { result in
                 planFor = nil
                 guard let result else { return }

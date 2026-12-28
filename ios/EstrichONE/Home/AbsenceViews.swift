@@ -47,7 +47,7 @@ struct AbsenceOverviewView: View {
                     .accessibilityIdentifier("requestAbsenceButton")
             }
         }
-        .sheet(isPresented: $requesting) {
+        .largeSheet(isPresented: $requesting) {
             if let mine {
                 NavigationStack {
                     AbsenceRequestSheet(types: mine.requestableTypes) {
@@ -58,7 +58,7 @@ struct AbsenceOverviewView: View {
                 }
             }
         }
-        .sheet(item: $changing) { request in
+        .largeSheet(item: $changing) { request in
             if let mine {
                 NavigationStack {
                     AbsenceRequestSheet(types: mine.requestableTypes, replaces: request) {

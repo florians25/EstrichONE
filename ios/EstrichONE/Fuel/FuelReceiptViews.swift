@@ -74,7 +74,7 @@ struct FuelReceiptsView: View {
         }
         .refreshable { await load() }
         .task { await load() }
-        .sheet(isPresented: $creating) {
+        .largeSheet(isPresented: $creating) {
             NewFuelReceiptView { saved in
                 creating = false
                 if saved {
@@ -83,7 +83,7 @@ struct FuelReceiptsView: View {
                 }
             }
         }
-        .sheet(item: $opened) { receipt in
+        .largeSheet(item: $opened) { receipt in
             NavigationStack { FuelReceiptDetailView(receipt: receipt) }
         }
         .toast($toast)

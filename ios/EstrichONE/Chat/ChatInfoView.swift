@@ -52,7 +52,7 @@ struct ChatInfoView: View {
                 }
             }
         }
-        .sheet(isPresented: $addingMembers) {
+        .largeSheet(isPresented: $addingMembers) {
             ChatMemberPicker(title: "Mitglieder hinzufügen", excluded: Set(detail?.members.map(\.id) ?? [])) { added in
                 addingMembers = false
                 Task { await update(ChatGroupChange(memberIds: (detail?.members.map(\.id) ?? []) + added.map(\.id)), message: "Hinzugefügt") }
@@ -416,14 +416,14 @@ struct ChatGroupEditor: View {
         .onChange(of: crewId) { _, id in
             if title.isEmpty, let crew = crews.first(where: { $0.id == id }) { title = crew.name }
         }
-        .sheet(isPresented: $choosesBauakte) {
+        .largeSheet(isPresented: $choosesBauakte) {
             BauaktePickerSheet(title: "Bauakte wählen") { picked in
                 choosesBauakte = false
                 bauakte = picked
                 if title.isEmpty { title = picked.title }
             }
         }
-        .sheet(isPresented: $choosesMembers) {
+        .largeSheet(isPresented: $choosesMembers) {
             ChatMemberPicker(title: "Mitglieder wählen", excluded: Set(members.map(\.id))) { added in
                 choosesMembers = false
                 members += added

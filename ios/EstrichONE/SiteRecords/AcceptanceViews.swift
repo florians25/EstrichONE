@@ -166,7 +166,7 @@ struct NewAcceptanceView: View {
                     Task { await collectPhotos() }
                 }
             }
-            .sheet(item: $signing) { side in
+            .largeSheet(item: $signing) { side in
                 SignatureView(title: side.title) { png in
                     signing = nil
                     if let png {
@@ -491,8 +491,8 @@ struct AcceptanceDetailView: View {
         .pageTitle("Abnahmeprotokoll")
         .navigationBarTitleDisplayMode(.inline)
         .filePreview($previewing)
-        .sheet(item: $sharing) { file in ActivitySheet(items: [file.url]) }
-        .sheet(item: $mail) { draft in
+        .largeSheet(item: $sharing) { file in ActivitySheet(items: [file.url]) }
+        .largeSheet(item: $mail) { draft in
             MailSheet(draft: draft) { mail = nil }.ignoresSafeArea()
         }
         .task(id: model.active?.sync?.revision) { await reload() }

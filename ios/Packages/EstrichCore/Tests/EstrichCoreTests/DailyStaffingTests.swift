@@ -95,6 +95,8 @@ struct DailyStaffingTests {
         #expect(groups[0].jobs.map(\.title) == ["EFH Schneider", "Praxis Dr. Maier"])
         #expect(groups[0].people.map(\.name) == ["Max Huber", "Lukas Brandl"])
         #expect(groups[2].crewId == nil && groups[2].id == "ohne-kolonne")
+        // Disposition: nach Beginn, ohne Uhrzeit zuletzt.
+        #expect(DailyStaffing.schedule(day).map(\.title) == ["EFH Schneider", "Halle Gewerbering", "Praxis Dr. Maier", "Anbau Weber"])
         #expect(DailyStaffing.people(day).map(\.name) == ["Anna Koller", "Emre Kaya", "Jonas Wirth", "Lukas Brandl", "Max Huber", "Tobias Lang"])
         #expect(DailyStaffing.summary(day) == "4 Einsätze, 1 ohne Besetzung, 2 mit Konflikten, 2 ohne Einsatz")
         #expect(DailyStaffing.summary(StaffingDay(day: "2026-12-10", jobs: [], absent: [], free: [])) == "Nichts eingeplant")

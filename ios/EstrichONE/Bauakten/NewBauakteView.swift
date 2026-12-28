@@ -866,6 +866,17 @@ struct PageSizedSheet: ViewModifier {
 }
 
 extension View {
+    /// Fenster der App: öffnen immer groß, auf dem iPhone in voller Höhe, auf dem iPad als Seitenblatt. Statt `sheet` verwenden.
+    func largeSheet<Content: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil,
+                                   @ViewBuilder content: @escaping () -> Content) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().fullEditSheet() }
+    }
+
+    func largeSheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+                                                       @ViewBuilder content: @escaping (Item) -> Content) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { content($0).fullEditSheet() }
+    }
+
     /// Bearbeitungsfenster in der Bauakte: immer ganz geöffnet (nur volle Höhe, kein halbes Blatt), auf dem iPad als Seitenblatt.
     func fullEditSheet() -> some View {
         presentationDetents([.large])

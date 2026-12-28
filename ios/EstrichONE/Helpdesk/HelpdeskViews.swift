@@ -108,10 +108,10 @@ struct MyTicketsView: View {
                 }
             }
         }
-        .sheet(isPresented: $reporting) {
+        .largeSheet(isPresented: $reporting) {
             ReportProblemView { reporting = false; Task { await load() } }
         }
-        .sheet(isPresented: $recording) {
+        .largeSheet(isPresented: $recording) {
             RecordTicketView { created in
                 recording = false
                 Task { await load() }

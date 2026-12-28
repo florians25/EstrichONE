@@ -66,8 +66,8 @@ struct CrewPlanView: View {
         }
         .task(id: dayText) { await load() }
         .refreshable { await load() }
-        .sheet(item: $sheet) { sheet in sheetView(sheet) }
-        .sheet(isPresented: $choosingDate) {
+        .largeSheet(item: $sheet) { sheet in sheetView(sheet) }
+        .largeSheet(isPresented: $choosingDate) {
             NavigationStack {
                 DatePicker("Tag", selection: $day, displayedComponents: .date)
                     .datePickerStyle(.graphical)
@@ -76,9 +76,8 @@ struct CrewPlanView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { choosingDate = false } } }
             }
-            .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showsPending) { PendingPlanChangesView(entries: $pending, outbox: outbox) }
+        .largeSheet(isPresented: $showsPending) { PendingPlanChangesView(entries: $pending, outbox: outbox) }
         .confirmationDialog("Aus dem Plan nehmen?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
                             titleVisibility: .visible, presenting: removing) { stop in
             Button("„\(stop.title)“ entfernen", role: .destructive) {
@@ -940,6 +939,5 @@ struct PendingPlanChangesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
     }
 }

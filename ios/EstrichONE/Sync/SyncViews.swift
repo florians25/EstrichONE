@@ -57,7 +57,7 @@ struct TransferStrip: View {
                 if !Task.isCancelled { shown = candidate }
             }
         }
-        .sheet(isPresented: $showsDetails) {
+        .largeSheet(isPresented: $showsDetails) {
             NavigationStack {
                 SyncView(sync: sync)
                     .toolbar {

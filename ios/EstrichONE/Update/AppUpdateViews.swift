@@ -25,7 +25,7 @@ private struct AppUpdateModifier: ViewModifier {
                 }
             }
             .animation(.default, value: center.isBlocked)
-            .sheet(isPresented: Binding(get: { !center.whatsNew.isEmpty && !center.isBlocked }, set: { if !$0 { center.whatsNewShown() } })) {
+            .largeSheet(isPresented: Binding(get: { !center.whatsNew.isEmpty && !center.isBlocked }, set: { if !$0 { center.whatsNewShown() } })) {
                 WhatsNewSheet(notes: center.whatsNew) { center.whatsNewShown() }
             }
             .alert("Nicht alles übertragen", isPresented: Binding(get: { center.unsentBeforeLeaving != nil }, set: { if !$0 { center.unsentBeforeLeaving = nil } })) {

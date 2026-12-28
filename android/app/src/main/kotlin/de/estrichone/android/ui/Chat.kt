@@ -65,6 +65,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -343,7 +344,7 @@ private fun StartChatSheet(onDismiss: () -> Unit, onStarted: (String) -> Unit) {
     var search by remember { mutableStateOf("") }
     val peopleState = rememberLoad(Unit) { session.api.chatContacts() }
     val people by peopleState
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("Neuer Chat", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
             SearchField(search, { search = it }, "Name suchen")
@@ -531,7 +532,7 @@ private fun ConversationInfo(id: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var detail by remember { mutableStateOf<Load<de.estrichone.core.ChatConversationDetail>>(Load.Loading) }
     LaunchedEffect(id) { detail = attempt { session.api.chatConversation(id) } }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
             LoadView(detail, onRetry = { scope.launch { detail = attempt { session.api.chatConversation(id) } } }, screen = "Chat") {
                 val d = (detail as Load.Done).value

@@ -75,10 +75,10 @@ struct InspectionProtocolView: View {
                 .accessibilityIdentifier("inspectionActions")
             }
         }
-        .sheet(isPresented: $correcting) {
+        .largeSheet(isPresented: $correcting) {
             InspectionEntryView(bauakte: bauakte, correcting: inspection) { correcting = false }
         }
-        .sheet(item: $viewing) { file in
+        .largeSheet(item: $viewing) { file in
             PhotoViewer(photos: photos, selection: file.id) { Task { await loadPhotos() } }
         }
         .quickLookPreview($pdfURL)

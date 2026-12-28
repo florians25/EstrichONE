@@ -87,7 +87,7 @@ struct ServerEntryView: View {
                 }
             }
         }
-        .sheet(isPresented: $isScanning) {
+        .largeSheet(isPresented: $isScanning) {
             EnrollmentScannerSheet { link in
                 isScanning = false
                 path = [.address(link)]

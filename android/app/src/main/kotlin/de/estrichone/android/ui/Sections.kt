@@ -67,7 +67,7 @@ fun SectionEditSheet(bauakteId: String, section: BauakteSection, onDismiss: () -
     var dirty by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     val currentDirty by rememberUpdatedState(dirty)
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = !section.isText,
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true,
         confirmValueChange = { value -> value != SheetValue.Hidden || !currentDirty.also { if (it) confirmDiscard = true } })
     ModalBottomSheet(onDismissRequest = { if (dirty) confirmDiscard = true else onDismiss() }, sheetState = state, containerColor = tones.canvas) {
         SectionEditor(bauakteId, section, onChanged = { dirty = it }, onCancel = { if (dirty) confirmDiscard = true else onDismiss() }, onDone = onDismiss)

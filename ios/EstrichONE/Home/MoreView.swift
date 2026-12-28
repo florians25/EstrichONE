@@ -72,7 +72,7 @@ struct MoreView: View {
                 Text("\(unsentBeforeSignOut) Änderungen sind noch nicht übertragen. Beim Abmelden gehen sie verloren. Bitte vorher eine Verbindung herstellen und die Übertragung abwarten.")
             }
         }
-        .sheet(isPresented: $reporting) {
+        .largeSheet(isPresented: $reporting) {
             ReportProblemView { reporting = false }
         }
         .task { applyShotScene() }

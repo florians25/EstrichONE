@@ -236,7 +236,7 @@ struct InitialInspectionView: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: step)
-            .sheet(isPresented: $signing) {
+            .largeSheet(isPresented: $signing) {
                 SignatureView { png in
                     signing = false
                     if let png { Task { await addSignature(png) } }

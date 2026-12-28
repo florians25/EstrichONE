@@ -154,7 +154,7 @@ struct MaterialRequestScreen: View {
                 .toolbar { toolbar }
                 .safeAreaInset(edge: .bottom) { sendBar }
                 .task(id: model.active?.sync?.revision ?? 0) { await load() }
-                .sheet(item: $editing) { line in
+                .largeSheet(item: $editing) { line in
                     ShoppingLineEditor(line: line, bauakteId: bauakte.id, floors: floors, canRemove: access.canRequest && (line.draft || !line.locked),
                                        canEdit: access.canRequest && (line.draft || !line.locked || access.canManage),
                                        requestAgain: access.canRequest && !line.draft ? { () -> Void in Task { await requestAgain(line) } } : nil) { changed in

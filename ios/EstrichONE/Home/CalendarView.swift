@@ -87,6 +87,8 @@ struct CalendarView: View {
     @State private var editor: CalendarEditorRequest?
     /// Neuer Termin im kurzen Blatt; der Platzhalter im Raster folgt Beginn und Ende.
     @State private var quickDraft: CalendarEventDraft?
+    /// Höhe des kurzen Anlegens: öffnet groß, heruntergezogen halb.
+    @State private var quickDetent = PresentationDetent.large
     @State private var showsFilter = false
     @State private var showsMonths = false
     @State private var showsSearch = false
@@ -221,7 +223,7 @@ struct CalendarView: View {
             if phase == .active, loaded, refreshing == 0 { Task { await refresh(relevantPages) } }
         }
         .refreshable { await sync() }
-        .sheet(item: $selected, onDismiss: runAfterSheet) { chosen in
+        .largeSheet(item: $selected, onDismiss: runAfterSheet) { chosen in
             // Aktuelle Fassung nach dem Neuladen (gleiche Kennung bzw. Serie und Datum); fehlt sie, bleibt die gewählte.
             let entry = CalendarSelection.current(chosen, in: entries)
             NavigationStack {
@@ -239,7 +241,7 @@ struct CalendarView: View {
             // Antippen öffnet das Detail sofort ganz (auch Einsätze und Abwesenheiten), nicht erst halb.
             .presentationDetents([.large])
         }
-        .sheet(item: Binding(get: { dayList.map(IdentifiedDay.init) }, set: { dayList = $0?.date }), onDismiss: runAfterSheet) { day in
+        .largeSheet(item: Binding(get: { dayList.map(IdentifiedDay.init) }, set: { dayList = $0?.date }), onDismiss: runAfterSheet) { day in
             NavigationStack {
                 CalendarDayListView(day: day.date, entries: entries.filter { $0.touches(day: day.date, calendar: calendar) }, calendar: calendar) { entry in
                     afterSheet = { selected = entry }
@@ -263,12 +265,14 @@ struct CalendarView: View {
                         quickDraft = nil
                     }
                 }
-                .presentationDetents([.medium, .large])
+                // Öffnet groß; heruntergezogen bleibt das Raster dahinter sichtbar.
+                .presentationDetents([.medium, .large], selection: $quickDetent)
+                .modifier(PageSizedSheet())
                 // Raster dahinter bleibt bedienbar: Platzhalter verschieben, anderes Feld antippen.
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
         }
-        .sheet(item: $editor, onDismiss: runAfterSheet) { request in
+        .largeSheet(item: $editor, onDismiss: runAfterSheet) { request in
             NavigationStack {
                 CalendarEditorView(request: request, calendars: snapshot?.writableCalendars ?? [],
                                    categories: snapshot?.categories ?? [],
@@ -282,7 +286,7 @@ struct CalendarView: View {
             }
             .interactiveDismissDisabled()
         }
-        .sheet(item: $planAt) { start in
+        .largeSheet(item: $planAt) { start in
             // Echter Einsatz der Baustellenplanung: dieselbe Eingabe wie „Mitarbeiter einplanen“ (Outbox, offline vorgemerkt).
             StaffingQuickSheet(initialDay: start.date, initialTime: start.date, title: "Einsatz anlegen") { message in
                 planAt = nil
@@ -290,17 +294,16 @@ struct CalendarView: View {
                 Task { await sync() }
             }
         }
-        .sheet(item: $moving) { item in
+        .largeSheet(item: $moving) { item in
             NavigationStack {
                 CalendarAssignmentMoveView(item: item, calendar: calendar) { change in
                     moving = nil
                     Task { await apply(change) }
                 }
             }
-            .presentationDetents([.medium, .large])
         }
         .navigationDestination(item: $openStaffing) { DispatchView(initialDay: CalendarDay.date($0) ?? .now) }
-        .sheet(isPresented: $showsFilter) {
+        .largeSheet(isPresented: $showsFilter) {
             NavigationStack {
                 CalendarFilterView(snapshot: snapshot, mode: mode, setMode: { item in
                     setMode(item)
@@ -311,7 +314,6 @@ struct CalendarView: View {
                     Task { await setFilter(filter) }
                 }
             }
-            .presentationDetents([.medium, .large])
         }
         .navigationDestination(item: $openBauakte) { BauakteDetailView(bauakteId: $0) }
     }
@@ -932,6 +934,7 @@ struct CalendarView: View {
         var draft = CalendarEventDraft(calendarId: calendarId, start: begin, end: end, calendar: calendar)
         // Erinnerung standardmäßig 30 Minuten vorher.
         draft.reminderMinutes = [30]
+        quickDetent = .large
         quickDraft = draft
     }
 

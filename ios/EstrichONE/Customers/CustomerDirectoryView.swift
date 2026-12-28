@@ -66,7 +66,7 @@ struct CustomerDirectoryView: View {
                 }
             }
         }
-        .sheet(isPresented: $creating) {
+        .largeSheet(isPresented: $creating) {
             CustomerEditView(contact: nil) { id in
                 creating = false
                 guard let id else { return }
@@ -471,7 +471,7 @@ struct CustomerCardView: View {
                 }
             }
         }
-        .sheet(isPresented: $editing) {
+        .largeSheet(isPresented: $editing) {
             if let contact {
                 CustomerEditView(contact: contact) { _ in
                     editing = false
@@ -479,7 +479,7 @@ struct CustomerCardView: View {
                 }
             }
         }
-        .sheet(isPresented: $editingAddress) {
+        .largeSheet(isPresented: $editingAddress) {
             if let contact {
                 CustomerAddressEditView(contact: contact) { saved in
                     editingAddress = false
@@ -494,7 +494,7 @@ struct CustomerCardView: View {
             try? await Task.sleep(for: .milliseconds(500))
             editingAddress = true
         }
-        .sheet(isPresented: $creatingBauakte) {
+        .largeSheet(isPresented: $creatingBauakte) {
             NewBauakteView(initialCustomer: contact) { id, next in
                 creatingBauakte = false
                 openedBauakte = id
@@ -510,16 +510,16 @@ struct CustomerCardView: View {
         .fullScreenCover(item: $captureFor) { bauakte in
             CameraView(bauakte: bauakte) { _ in captureFor = nil }
         }
-        .sheet(item: $inspectFor) { bauakte in
+        .largeSheet(item: $inspectFor) { bauakte in
             InspectionEntryView(bauakte: bauakte) { inspectFor = nil }
         }
-        .sheet(isPresented: $exporting) {
+        .largeSheet(isPresented: $exporting) {
             if let contact {
                 SystemContactSheet(contact: contact) { exporting = false }
                     .ignoresSafeArea()
             }
         }
-        .sheet(isPresented: $removing) {
+        .largeSheet(isPresented: $removing) {
             if let contact {
                 CustomerRemovalView(contact: contact, canDelete: canDelete, canArchive: canEdit) { deleted in
                     if deleted { dismiss() } else { Task { await reload() } }

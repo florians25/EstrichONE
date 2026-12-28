@@ -52,7 +52,7 @@ struct LexwareBauakteEntry: View {
             .accessibilityHint("Öffnet die Angaben aus Lexware Office in einem eigenen Fenster")
         }
         .onAppear { if initiallyOpen { showsDetails = true } }
-        .sheet(isPresented: $showsDetails) {
+        .largeSheet(isPresented: $showsDetails) {
             LexwareBauakteSheet(bauakteId: bauakteId, data: data, plan: plan, reload: reload, initiallyAssigning: initiallyAssigning)
         }
     }
@@ -114,7 +114,6 @@ private struct LexwareBauakteSheet: View {
             }
             .onAppear { if initiallyAssigning { assigning = true } }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 

@@ -307,10 +307,10 @@ struct CameraView: View {
         } message: {
             Text("Gilt für alle folgenden Fotos dieser Serie.")
         }
-        .sheet(isPresented: $choosingRoom) {
+        .largeSheet(isPresented: $choosingRoom) {
             FloorRoomSheet(context: floorContext, location: $room) { choosingRoom = false }
         }
-        .sheet(isPresented: $choosingBauakte) {
+        .largeSheet(isPresented: $choosingBauakte) {
             BauaktePickerView(selected: bauakte.id) { chosen in
                 bauakte = chosen
                 choosingBauakte = false

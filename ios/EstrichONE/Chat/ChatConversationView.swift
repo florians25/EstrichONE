@@ -207,28 +207,27 @@ struct ChatConversationView: View {
 
     private func presenting<Content: View>(_ content: Content) -> some View {
         content
-        .sheet(isPresented: $choosesBauakteAddress) {
+        .largeSheet(isPresented: $choosesBauakteAddress) {
             BauaktePickerSheet(title: "Baustellenadresse teilen", preferred: detail?.bauakteId) { bauakte in
                 choosesBauakteAddress = false
                 Task { await shareAddress(of: bauakte) }
             }
         }
-        .sheet(item: $forwarding) { message in
+        .largeSheet(item: $forwarding) { message in
             ChatForwardSheet(message: message, excluding: conversationId) { count in
                 forwarding = nil
                 toast = count == 1 ? "Weitergeleitet" : "An \(count) Chats weitergeleitet"
             }
         }
-        .sheet(item: $saving) { target in
+        .largeSheet(item: $saving) { target in
             BauaktePickerSheet(title: target.attachment.isPhoto ? "Foto in Bauakte übernehmen" : "Dokument in Bauakte übernehmen",
                                preferred: detail?.bauakteId) { bauakte in
                 saving = nil
                 Task { await save(target, to: bauakte) }
             }
         }
-        .sheet(item: $receipts) { message in
+        .largeSheet(item: $receipts) { message in
             ChatReadReceiptsSheet(message: message, members: detail?.members ?? [], readReceipts: detail?.readReceipts ?? true, userId: userId)
-                .presentationDetents([.medium, .large])
         }
         .fullScreenCover(item: $viewing) { viewed in
             ChatAttachmentViewer(attachment: viewed.attachment, message: viewed.message,

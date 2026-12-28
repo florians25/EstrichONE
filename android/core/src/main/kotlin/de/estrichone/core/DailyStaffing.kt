@@ -187,6 +187,9 @@ object DailyStaffing {
         return if (without.isEmpty()) crews else crews + Group(null, "Ohne Kolonne", null, without)
     }
 
+    /** Einsätze nach Beginn (ohne Uhrzeit zuletzt), bei gleichem Beginn nach Kolonne: die Reihenfolge der Disposition. */
+    fun schedule(day: StaffingDay): List<StaffingDay.Job> = groups(day).flatMap { it.jobs }.sortedBy { it.startText ?: "99:99" }
+
     /** Alle bekannten Personen des Tages (eingeteilt, abwesend, frei), nach Namen. */
     fun people(day: StaffingDay): List<StaffingDay.Person> =
         (day.jobs.flatMap { it.people } + day.internalSlots.flatMap { it.people } + day.free + day.absent.map { StaffingDay.Person(it.id, it.name) })

@@ -24,7 +24,7 @@ demselben Umfang; alle Geräte ändern dieselben Einsätze wie das Planungs-Cock
   Änderungen seit der Freigabe, daneben der Knopf zum Freigeben.
 - **Ohne Einsatz** zeigt alle verfügbaren Personen, die noch nirgends eingeteilt sind. Sind es viele, zeigt **Alle
   anzeigen** auch die übrigen.
-- Jeder **Einsatz** ist eine Karte mit Uhrzeit, Kolonne, Baustelle, Tätigkeit und Adresse, darunter die eingeteilten
+- Jeder **Einsatz** ist, nach Uhrzeit sortiert, eine Karte mit Uhrzeit, Kolonne, Baustelle, Tätigkeit und Adresse, darunter die eingeteilten
   Personen. **Noch niemand eingeteilt** und Konflikte wie **bereits eingeteilt** oder **abwesend** stehen in Orange auf
   der Karte. Ein Tipp auf die Baustelle öffnet die Bauakte.
 - **Interne Bereiche** wie **VERW** (Verwaltung), Lager oder Schulung stehen darunter mit Uhrzeit und Personen, ganz
@@ -170,8 +170,8 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   Stundenhöhe, sie bleibt gespeichert. Ganztägige Einträge stehen oben in einer Leiste; bei vielen Einträgen klappt der Pfeil links sie auf.
 - **Anlegen im Raster.** Ein Tippen in freie Zeit setzt einen Entwurf auf die Viertelstunde; langes Drücken und Ziehen
   zeichnet ihn gleich in der gewünschten Länge. Den Entwurf verschieben Sie mit dem Finger (auch auf einen anderen Tag),
-  der Griff unten ändert die Länge, jeweils in 15-Minuten-Schritten mit spürbarer Rückmeldung. Darunter erscheint das
-  kurze Anlegen mit Titel, Zeit und Kalender.
+  der Griff unten ändert die Länge, jeweils in 15-Minuten-Schritten mit spürbarer Rückmeldung. Dazu öffnet sich
+  das kurze Anlegen mit Titel, Zeit und Kalender; auf iPhone und iPad ziehen Sie es herunter, um das Raster dahinter zu sehen.
 - **Verschieben.** Langes Drücken auf einen Termin hebt ihn an; ziehen Sie ihn auf eine andere Zeit oder in der Woche
   auf einen anderen Tag des Zeitraums. Danach ändert der Griff unten die Dauer. **Rückgängig** steht einige Sekunden unten bereit.
 - **Monat** zeigt so viele Wochen, wie der Monat braucht, und je Tag die Termine als kleine farbige Zeilen mit Titel,

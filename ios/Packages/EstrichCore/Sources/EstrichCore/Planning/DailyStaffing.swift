@@ -312,6 +312,13 @@ public enum DailyStaffing {
         return without.isEmpty ? crews : crews + [Group(crewId: nil, name: "Ohne Kolonne", color: nil, jobs: without)]
     }
 
+    /// Einsätze nach Beginn (ohne Uhrzeit zuletzt), bei gleichem Beginn nach Kolonne: die Reihenfolge der Disposition.
+    public static func schedule(_ day: StaffingDay) -> [StaffingDay.Job] {
+        groups(day).flatMap(\.jobs).enumerated()
+            .sorted { ($0.element.startText ?? "99:99", $0.offset) < ($1.element.startText ?? "99:99", $1.offset) }
+            .map(\.element)
+    }
+
     /// Alle bekannten Personen des Tages (eingeteilt, abwesend, frei), nach Namen.
     public static func people(_ day: StaffingDay) -> [StaffingDay.Person] {
         var seen = Set<UUID>()

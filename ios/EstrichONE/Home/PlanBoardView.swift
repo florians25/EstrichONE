@@ -125,7 +125,7 @@ struct PlanBoardView: View {
         .pageTitle("Disposition")
         .toolbar { ToolbarItem(placement: .primaryAction) { pageMenu } }
         .task(id: dayText) { await load() }
-        .sheet(item: $sheet) { sheetView($0) }
+        .largeSheet(item: $sheet) { sheetView($0) }
         .navigationDestination(isPresented: $showsCrews) { CrewPlanView(initialDay: date) }
         .onChange(of: showsCrews) { _, shown in
             // Zurück aus der Ansicht nach Kolonnen: dort Geändertes zeigen.
@@ -154,7 +154,7 @@ struct PlanBoardView: View {
                 ForEach(Array(statusLines.enumerated()), id: \.offset) { $0.element }
                 if let day {
                     if !showsPeopleColumn { freeCard(day) }
-                    let jobs = DailyStaffing.groups(day).flatMap(\.jobs)
+                    let jobs = DailyStaffing.schedule(day)
                     if jobs.isEmpty {
                         EmptyStateView(symbol: "calendar.badge.plus", title: "Noch keine Einsätze",
                                        message: "Mit „Einsatz anlegen“ planen Sie eine Baustelle und die Personen für diesen Tag.")
@@ -605,7 +605,6 @@ struct PlanBoardView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { sheet = nil } } }
             }
-            .presentationDetents([.medium, .large])
         case .pending:
             PendingPlanChangesView(entries: $pending, outbox: outbox)
         }

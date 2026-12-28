@@ -72,8 +72,8 @@ struct TimesheetDetailView: View {
             // Feld verlassen: Eingabe vereinheitlichen wie Excel nach Enter („7“ → 07:00).
             if let old { normalize(old.date) }
         }
-        .sheet(item: $editing) { row in dayEditor(row) }
-        .sheet(item: $copying) { row in
+        .largeSheet(item: $editing) { row in dayEditor(row) }
+        .largeSheet(item: $copying) { row in
             TimesheetCopySheet(row: row, last: rows.last?.date ?? row.date) { until, options in copy(from: row, until: until, options: options) }
         }
         .quickLookPreview($pdfURL)
@@ -1158,6 +1158,5 @@ struct TimesheetCopySheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }

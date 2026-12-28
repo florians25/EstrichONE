@@ -863,7 +863,7 @@ struct PortalGallery: View {
                     Text(caption).font(Typo.subhead).foregroundStyle(.white).padding(Space.m)
                 }
             }
-            .sheet(item: Binding(get: { shareItem.map(ShareURL.init) }, set: { shareItem = $0?.url })) { item in
+            .largeSheet(item: Binding(get: { shareItem.map(ShareURL.init) }, set: { shareItem = $0?.url })) { item in
                 ActivitySheet(items: [item.url])
             }
         }

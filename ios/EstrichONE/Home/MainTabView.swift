@@ -83,15 +83,15 @@ struct MainTabView: View {
                 if count > 0 { toast = count == 1 ? "Foto gespeichert" : "\(count) Fotos gespeichert" }
             }
         }
-        .sheet(item: $quickDiary) { bauakte in
+        .largeSheet(item: $quickDiary) { bauakte in
             NewDiaryEntryView(bauakteId: bauakte.id) { quickDiary = nil }
         }
-        .sheet(item: $quickDefect) { bauakte in
+        .largeSheet(item: $quickDefect) { bauakte in
             NewWorkItemView(bauakteId: bauakte.id, initialKind: .defect) {
                 quickDefect = nil
             }
         }
-        .sheet(item: $quickPick) { action in
+        .largeSheet(item: $quickPick) { action in
             BauakteQuickPicker(title: Self.pickerTitle(action), todayIds: quickTodayIds) { bauakte in
                 quickPick = nil
                 guard let bauakte else { return }
@@ -137,7 +137,7 @@ struct MainTabView: View {
             openChat(conversation)
         }
         // Übrige Benachrichtigungen: Objekt als Blatt über dem aktuellen Reiter öffnen.
-        .sheet(item: Binding(get: { sheetRoute }, set: { push.pendingRoute = $0 })) { route in
+        .largeSheet(item: Binding(get: { sheetRoute }, set: { push.pendingRoute = $0 })) { route in
             NavigationStack {
                 NotificationTargetView(route: route)
                     .toolbar {

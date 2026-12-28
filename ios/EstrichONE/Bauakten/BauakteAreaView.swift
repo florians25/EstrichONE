@@ -109,19 +109,19 @@ struct BauakteAreaView: View {
         .navigationDestination(item: $openedDiary) { id in
             DiaryEntryDetailView(entryId: id, bauakte: bauakte, names: content.names, reload: reload)
         }
-        .sheet(item: $editingDocument) { file in
+        .largeSheet(item: $editingDocument) { file in
             EditDocumentView(file: file) { editingDocument = nil }
         }
-        .sheet(isPresented: $printingDiary) {
+        .largeSheet(isPresented: $printingDiary) {
             DiaryReportView(bauakte: bauakte) { printingDiary = false }
         }
-        .sheet(isPresented: $choosingCustomer) {
+        .largeSheet(isPresented: $choosingCustomer) {
             CustomerPickerView(onSelect: { contact in
                 choosingCustomer = false
                 Task { await assign(contact) }
             })
         }
-        .sheet(item: $editingParty) { editing in
+        .largeSheet(item: $editingParty) { editing in
             PartyEditView(bauakteId: bauakte.id, party: editing.party) { message in
                 editingParty = nil
                 if let message { toast = .success(message) }
@@ -134,7 +134,7 @@ struct BauakteAreaView: View {
         } message: { _ in
             Text("Der Kontakt wird aus dieser Bauakte entfernt. Im Kundenstamm bleibt er erhalten.")
         }
-        .sheet(item: $editingRoom) { editing in
+        .largeSheet(item: $editingRoom) { editing in
             RoomEditView(bauakteId: bauakte.id, room: editing.room, defaults: RoomInput(defaults: bauakte.project), floors: floorChoices) { message in
                 editingRoom = nil
                 if let message { toast = .success(message) }

@@ -98,7 +98,7 @@ struct BasicsGuideView: View {
             } message: {
                 Text("Der Entwurf bleibt auf diesem Gerät und wird beim nächsten Öffnen angeboten, wenn Sie ihn behalten.")
             }
-            .sheet(item: $editingParty) { editing in
+            .largeSheet(item: $editingParty) { editing in
                 PartyEditView(bauakteId: bauakte.id, party: editing.party) { _ in
                     editingParty = nil
                     Task { await loadParties() }

@@ -144,7 +144,7 @@ struct SignInView: View {
             } message: {
                 Text("Ihre Administration kann das Passwort in EstrichONE zurücksetzen. Sie erhalten dann ein Einmalpasswort.")
             }
-            .sheet(isPresented: $reporting) {
+            .largeSheet(isPresented: $reporting) {
                 ReportProblemView(initialCategory: .signIn, withoutSignIn: true) { reporting = false }
             }
             .onAppear {

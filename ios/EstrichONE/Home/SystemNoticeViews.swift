@@ -62,7 +62,7 @@ struct SystemNoticesBanner: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             content(now: context.date)
         }
-        .sheet(item: $detail) { item in
+        .largeSheet(item: $detail) { item in
             NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
         }
         .onAppear { dismissals.load(user: model.active.map { "\($0.user.id)" } ?? "anon") }
@@ -299,7 +299,6 @@ struct NoticeDetailSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("noticeDetail")
     }
@@ -421,7 +420,7 @@ struct TodayNoticeCards: View {
             TodayNoticeCard(item: item, onDetails: { detail = item },
                             onDismiss: item.isDismissible ? { withAnimation(.snappy) { dismissals.dismiss(item.id) } } : nil)
                 .freeCardRow(bottom: item.id == cards.last?.id ? Space.s : Space.xs)
-                .sheet(item: item.id == cards.first?.id ? $detail : .constant(nil)) { item in
+                .largeSheet(item: item.id == cards.first?.id ? $detail : .constant(nil)) { item in
                     NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
                 }
                 .task(id: shotScene) {
@@ -523,10 +522,10 @@ struct TodayNoticesRow: View {
                 }
             }
         }
-        .sheet(isPresented: $showsList) {
+        .largeSheet(isPresented: $showsList) {
             SystemNoticesSheet(sync: sync)
         }
-        .sheet(item: $detail) { item in
+        .largeSheet(item: $detail) { item in
             NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
         }
         .onAppear { dismissals.load(user: model.active.map { "\($0.user.id)" } ?? "anon") }
@@ -581,9 +580,8 @@ struct SystemNoticesSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { close() } }
             }
         }
-        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .sheet(item: $detail) { item in
+        .largeSheet(item: $detail) { item in
             NoticeDetailSheet(item: item) { dismissals.dismiss(item.id) }
         }
         .accessibilityIdentifier("systemNoticesSheet")

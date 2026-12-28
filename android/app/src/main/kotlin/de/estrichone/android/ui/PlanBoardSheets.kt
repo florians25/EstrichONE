@@ -135,7 +135,7 @@ internal fun PlanPeopleSheet(job: StaffingDay.Job, day: StaffingDay, dayTitle: S
         Button(onClick = { onDone(DailyStaffing.setting(chosen, job.assignmentId, day, movesOthers)) }, enabled = selected != before,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).testTag("planPeopleConfirm")) {
             Text(when (selected.size) {
-                0 -> "Ohne Personen übernehmen"
+                0 -> if (before.isEmpty()) "Personen auswählen" else "Alle herausnehmen"
                 1 -> "1 Person übernehmen"
                 else -> "${selected.size} Personen übernehmen"
             }, maxLines = 1)

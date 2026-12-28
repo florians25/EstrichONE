@@ -145,7 +145,7 @@ struct BauakteDetailView: View {
                     if let message { toast = .success(message) }
                     Task { await reload() }
                 }
-                .sheet(item: $quickField) { field in
+                .largeSheet(item: $quickField) { field in
                     if let schema {
                         QuickFieldEditView(bauakte: content.bauakte, schema: schema, field: field, lists: lists) { step in
                             quickField = nil
@@ -187,10 +187,10 @@ struct BauakteDetailView: View {
                         }
                     }
                 }
-                .sheet(isPresented: $capturing) {
+                .largeSheet(isPresented: $capturing) {
                     BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
                 }
-                .sheet(item: $planning) { which in planningSheet(which, content: content) }
+                .largeSheet(item: $planning) { which in planningSheet(which, content: content) }
                 // Mailfenster im Vollbild: Platz für Empfänger, Text und Anhänge.
                 .fullScreenCover(item: $mailing) { target in
                     CustomerMailView(bauakteId: bauakteId, attachment: target.attachment) { toast = .success($0) }

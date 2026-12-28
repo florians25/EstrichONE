@@ -191,7 +191,7 @@ struct InquiryDetailView: View {
             Button("\(status.title), ohne E-Mail") { Task { await setStatus(status, notify: false) } }
             Button("Abbrechen", role: .cancel) {}
         }
-        .sheet(isPresented: $addsNote) { noteSheet }
+        .largeSheet(isPresented: $addsNote) { noteSheet }
         .quickLookPreview($preview)
         .onChange(of: preview) { _, new in if new == nil { FilePreview.removeCopies() } }
         .toast($toast)
@@ -289,7 +289,6 @@ struct InquiryDetailView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(!value.isEmpty)
     }
 

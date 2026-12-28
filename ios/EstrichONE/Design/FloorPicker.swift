@@ -195,7 +195,6 @@ struct FloorRoomSheet: View {
                 room = parts.room ?? ""
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 

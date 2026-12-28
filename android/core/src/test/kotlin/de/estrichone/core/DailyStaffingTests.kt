@@ -103,6 +103,8 @@ class DailyStaffingTests {
         assertEquals("1 Person", groups[1].peopleText)
         assertNull(groups[2].crewId)
         assertEquals("ohne-kolonne", groups[2].id)
+        // Disposition: nach Beginn, ohne Uhrzeit zuletzt.
+        assertEquals(listOf("EFH Schneider", "Halle Gewerbering", "Praxis Dr. Maier", "Anbau Weber"), DailyStaffing.schedule(day()).map { it.title })
         assertEquals(listOf("Anna Koller", "Emre Kaya", "Jonas Wirth", "Lukas Brandl", "Max Huber", "Tobias Lang"), DailyStaffing.people(day).map { it.name })
         assertEquals("4 Einsätze, 1 ohne Besetzung, 2 mit Konflikten, 2 ohne Einsatz", DailyStaffing.summary(day))
         assertEquals("Nichts eingeplant", DailyStaffing.summary(StaffingDay("2026-12-10")))

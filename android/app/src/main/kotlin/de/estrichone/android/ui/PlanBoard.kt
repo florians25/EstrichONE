@@ -324,7 +324,7 @@ private fun PlanBoardScreen(initialDay: String?, scene: String?) {
         if (scene == null || sceneShown) return@LaunchedEffect
         sceneShown = true
         delay(300)
-        val jobs = DailyStaffing.groups(current).flatMap { it.jobs }
+        val jobs = DailyStaffing.schedule(current)
         when (scene) {
             "auswahl" -> sheet = (jobs.firstOrNull { it.isUnstaffed } ?: jobs.firstOrNull())?.let { BoardSheet.People(it.assignmentId) }
             "person" -> sheet = jobs.firstOrNull { !it.isUnstaffed }?.people?.lastOrNull()?.let { BoardSheet.Person(it) }
@@ -516,7 +516,7 @@ private val PeopleColumnWidth = 316.dp
 /** Einsätze als Karten, je nach Breite in einer bis drei Spalten. */
 private fun LazyListScope.jobItems(day: StaffingDay, stops: Map<String, DayPlanStop>, columns: Int, chips: BoardChips, onOpen: (StaffingDay.Job) -> Unit,
                                    onAction: (StaffingDay.Job, JobAction) -> Unit) {
-    val jobs = DailyStaffing.groups(day).flatMap { it.jobs }
+    val jobs = DailyStaffing.schedule(day)
     if (jobs.isEmpty()) {
         item(key = "nothing") {
             SectionCard { EmptyState(Icons.Filled.EventBusy, "Noch keine Einsätze", "Mit „Einsatz anlegen“ planen Sie eine Baustelle und die Personen für diesen Tag.") }

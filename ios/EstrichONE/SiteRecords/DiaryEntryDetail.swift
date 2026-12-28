@@ -154,14 +154,14 @@ struct DiaryEntryDetailView: View {
             PhotoViewer(photos: media.filter(\.isPhoto), selection: file.id) { Task { await load() } }
         }
         .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
-        .sheet(isPresented: $editing) {
+        .largeSheet(isPresented: $editing) {
             if let entry {
                 DiaryEntryEditSheet(entry: entry) { changes in
                     await save(changes, message: "Bericht gespeichert.")
                 }
             }
         }
-        .sheet(isPresented: $amending) {
+        .largeSheet(isPresented: $amending) {
             if let entry {
                 DiaryAmendSheet(entry: entry, bauakteId: bauakte.id) { note, photos in
                     await amend(entry, note: note, photos: photos)
