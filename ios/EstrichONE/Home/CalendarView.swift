@@ -44,8 +44,6 @@ struct CalendarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.tabBarIsDark) private var tabBarIsDark
-    @State private var isOnScreen = false
     @Environment(\.scenePhase) private var scenePhase
     /// Zuletzt gewählte Ansicht (bleibt beim nächsten Öffnen).
     @SwiftUI.AppStorage("calendar.mode") private var storedMode = ""
@@ -194,15 +192,6 @@ struct CalendarView: View {
         }
         .background(Theme.canvas)
         .pageTitle("Kalender")
-        .onAppear {
-            isOnScreen = true
-            tabBarIsDark?.wrappedValue = sizeClass == .regular
-        }
-        .onChange(of: sizeClass) { _, value in if isOnScreen { tabBarIsDark?.wrappedValue = value == .regular } }
-        .onDisappear {
-            isOnScreen = false
-            tabBarIsDark?.wrappedValue = false
-        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
         .overlay(alignment: .bottomTrailing) { newButton }

@@ -24,6 +24,7 @@ struct BrandBar: ViewModifier {
     func body(content: Content) -> some View {
         let colors = Theme.header(colorScheme)
         content
+            .modifier(HeaderEdge(color: colors.top))
             .scrollContentBackground(.hidden)
             .background(Theme.canvas.ignoresSafeArea())
             // Das Glas des Zurück-Knopfs lässt sich nicht färben: eigener Knopf an derselben Stelle, Wischen vom Rand bleibt.
@@ -50,6 +51,24 @@ struct BrandBar: ViewModifier {
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .background(DarkBarButtons(canGoBack: $canGoBack, isInSplit: $isInSplit, allowsSwipe: !hidesBack, isSidebar: isSidebar).frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
+/// iPad ab iOS 26: Die Reiter liegen als Glas auf der Kopfzeile und färben sich nach dem Inhalt, der darunter durchrollt, mal hell,
+/// mal dunkel, teils mit dunkelblauer Schrift auf dunkelblau. Eine feine Linie in Kopffarbe trennt den Inhalt von der Kopfzeile:
+/// Er rollt nicht mehr darunter durch, das Glas bleibt überall dunkel mit weißer Schrift.
+private struct HeaderEdge: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
+            VStack(spacing: 0) {
+                color.frame(height: 1).accessibilityHidden(true)
+                content
+            }
+        } else {
+            content
+        }
     }
 }
 

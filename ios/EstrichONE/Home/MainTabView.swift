@@ -16,6 +16,7 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var selection: Tab = .today
     /// Meldungen mit neuer Antwort der IT (Abzeichen am Reiter „Mehr“).
     @State private var unreadTickets = 0
@@ -33,16 +34,16 @@ struct MainTabView: View {
     @State private var quickTodayIds: [UUID] = []
     @State private var toast: BannerMessage?
     @State private var showsOutage = false
-    @State private var tabBarIsDark = false
     /// Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); vor dem Laden der Rechte sichtbar.
     @State private var seesCustomers = true
 
     /// Reiter „Chat“: solange der Chat nicht abgeschaltet ist (vor dem ersten Abgleich angenommen).
     private var showsChat: Bool { model.active?.sync?.chat?.isAvailable ?? true }
 
-    /// Farbe des gewählten Reiters; der Inhalt der Reiter behält die Akzentfarbe.
+    /// Farbe des gewählten Reiters: auf dem iPad weiß auf dunklem Glas (`HeaderEdge`), sonst Akzentfarbe. Der Inhalt der
+    /// Reiter behält die Akzentfarbe.
     private var tabTint: Color {
-        guard #available(iOS 26, *), tabBarIsDark, UIDevice.current.userInterfaceIdiom == .pad else { return Theme.accent }
+        guard #available(iOS 26, *), sizeClass == .regular, UIDevice.current.userInterfaceIdiom == .pad else { return Theme.accent }
         return .white
     }
 
@@ -86,7 +87,6 @@ struct MainTabView: View {
                 .tag(Tab.more)
                 .badge(unreadTickets)
         }
-        .environment(\.tabBarIsDark, $tabBarIsDark)
         .tint(tabTint)
         .modifier(TabBarOnly())
         }
