@@ -62,11 +62,10 @@ private struct HeaderEdge: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
             VStack(spacing: 0) {
-                color.frame(height: 1).accessibilityHidden(true)
+                // Einen Punkt unter die Leiste gezogen: Dazwischen scheint der helle Hintergrund nicht durch.
+                color.frame(height: 2).padding(.top, -1).accessibilityHidden(true)
                 content
             }
-            // Zwischen Linie und Inhalt darf der helle Hintergrund nicht durchscheinen.
-            .background(alignment: .top) { color.frame(height: 3).accessibilityHidden(true) }
         } else {
             content
         }
@@ -402,7 +401,9 @@ struct FloatingAddLabel: View {
 struct FilterPill: View {
     let title: String
     let isSelected: Bool
-    /// Teilt sich die Breite gleichmäßig mit den Knöpfen daneben.
+    /// Schmaler Rand, damit mehrere Knöpfe in eine Zeile passen.
+    var compact = false
+    /// Teilt sich die Breite gleichmäßig mit den Knöpfen daneben (nur für kurze Bezeichnungen).
     var fills = false
     let action: () -> Void
 
@@ -412,7 +413,7 @@ struct FilterPill: View {
                 .font(Typo.subheadStrong)
                 .lineLimit(1)
                 .foregroundStyle(isSelected ? Theme.onAccent : Theme.accent)
-                .padding(.horizontal, fills ? Space.s : Space.l)
+                .padding(.horizontal, fills ? Space.s : compact ? Space.m : Space.l)
                 .frame(maxWidth: fills ? .infinity : nil, minHeight: 40)
                 .background(isSelected ? Theme.accentFill : Theme.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Theme.separator, lineWidth: 1))

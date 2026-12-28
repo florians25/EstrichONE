@@ -49,9 +49,10 @@ struct ChatListView: View {
         // Flache Liste wie im Messenger: Bild, Name, letzte Nachricht, rechts Zeit und Zähler.
         .listStyle(.plain)
         .overlay { if !loaded { ListSkeleton() } }
+        // Vor dem Seitentitel: Das Feld steht unter der blauen Kopfzeile, nicht zwischen ihr und ihrer Kante.
+        .listSearch(text: $search, prompt: "In allen Chats suchen", placement: .navigationBarDrawer(displayMode: .automatic))
         .pageTitle(archive ? "Chat-Archiv" : "Chat")
         .navigationBarTitleDisplayMode(.inline)
-        .listSearch(text: $search, prompt: "In allen Chats suchen", placement: .navigationBarDrawer(displayMode: .automatic))
         .task(id: search) { await runSearch() }
         .navigationDestination(item: target == nil ? $open : .constant(nil)) { conversation in
             ChatConversationView(conversationId: conversation.id, title: conversation.title, kind: conversation.chatKind)

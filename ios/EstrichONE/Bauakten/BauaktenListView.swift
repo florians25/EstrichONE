@@ -332,13 +332,13 @@ struct BauaktenListView: View {
     @ViewBuilder
     private func ownerPills(short: Bool) -> some View {
         ForEach(Owner.allCases) { item in
-            FilterPill(title: short ? item.shortTitle : item.title, isSelected: scope != .archive && owner == item, fills: true) {
+            FilterPill(title: short ? item.shortTitle : item.title, isSelected: scope != .archive && owner == item, compact: true, fills: short) {
                 savedOwner = item.rawValue
                 if scope == .archive { resetFilter() }
             }
             .accessibilityLabel(item.title)
         }
-        FilterPill(title: "Archiv", isSelected: scope == .archive, fills: true) {
+        FilterPill(title: "Archiv", isSelected: scope == .archive, compact: true, fills: short) {
             withAnimation(.snappy) {
                 phaseFilter = nil
                 scope = .archive

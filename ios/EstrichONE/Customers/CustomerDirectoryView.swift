@@ -169,9 +169,10 @@ struct CustomerDirectoryView: View {
                 }
             }
         }
+        // Vor dem Seitentitel: Das Feld steht unter der blauen Kopfzeile, nicht zwischen ihr und ihrer Kante.
+        .listSearch(text: $search, prompt: "Name, Nummer, Ort oder Telefon", placement: .navigationBarDrawer(displayMode: .always))
         .pageTitle("Kunden")
         .navigationBarTitleDisplayMode(.inline)
-        .listSearch(text: $search, prompt: "Name, Nummer, Ort oder Telefon", placement: .navigationBarDrawer(displayMode: .always))
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
