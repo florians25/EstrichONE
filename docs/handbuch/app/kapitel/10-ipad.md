@@ -37,19 +37,19 @@ Planung **Wer fährt wohin**) und **Meine Woche**.
 
 Auf dem iPad zeigt der Stundenzettel die Tage als **Tabelle** mit den Spalten der Excel-Vorlage: Tag, Anfang, Ende,
 Pause, Dauer, Art, Akkord, Arbeiter, m², Baustelle und Ausw. Sie tippen direkt in die Zellen; die Art wählen Sie im
-Menü der Zelle. Die Summenzeile steht fest am unteren Rand und bleibt beim Blättern sichtbar. Die Bedienung beschreibt
-Kapitel 9 („Stundenzettel“).
+Menü der Zelle. Auf kleineren iPads steht die Baustelle im Hochformat unter der Zeile und wird im Fenster des Tages
+geändert. Die Summenzeile steht fest am unteren Rand und bleibt beim Blättern sichtbar. Die Bedienung beschreibt Kapitel 9 („Stundenzettel“).
 
 * **Tastatur:** Die Eingabetaste und der Pfeil nach unten springen zum selben Feld am nächsten Tag, der Pfeil nach oben
   zum Vortag, die Tabulatortaste zum nächsten Feld. Befehlstaste und S speichert.
 * **Leiste über der Tastatur:** Pfeile zum Vortag und Folgetag, **Wie Vortag** und **Übernehmen** (auf folgende Tage)
   für den Tag, in dem Sie gerade tippen, sowie **Fertig**.
-* **Tag im Fenster:** Ein Tipp auf den Tag (erste Spalte) öffnet ihn in einem kleinen Fenster neben der Zeile, mit Notiz,
+* **Tag im Fenster:** Ein Tipp auf den Tag (erste Spalte) öffnet ihn in einem großen Fenster, mit Baustelle, Notiz,
   Akkordvorschlag und den Pfeilen zum Blättern (auch Befehlstaste und Pfeil nach oben bzw. unten).
 
 ![Stundenzettel auf dem iPad](bilder/ipad-stundenzettel-detail.jpg "Stundenzettel auf dem iPad: Tage als Tabelle, Feiertage rot, Krankheit orange"){ipadhoch}
 
-![Tag im Fenster](bilder/ipad-stundenzettel-tag.jpg "Ein Tag im Fenster neben der Tabelle, mit Pfeilen zum Blättern"){ipadhoch}
+![Tag im Fenster](bilder/ipad-stundenzettel-tag.jpg "Ein Tag im Fenster, mit Pfeilen zum Blättern"){ipadhoch}
 
 ## Baustellen und Bauakte
 

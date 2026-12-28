@@ -11,7 +11,7 @@ struct TimesheetCell: Hashable {
 /// Ein Stundenzettel: auf dem iPad die Tage als Tabelle mit Spalten wie im Web (Tag, Anfang, Ende, Pause, Dauer, Art, Akkord,
 /// Arbeiter, m², Baustelle, Ausw.), direkt in den Zellen bearbeitbar; auf dem iPhone als Liste, ein Tag je Blatt. Feiertage rot,
 /// Krankheit orange. Was bearbeitet werden darf, sagt der Server (Büro alles, Akkordpflege nur die Akkordspalten).
-/// Ein Tag öffnet sich auf dem iPhone als Blatt, auf dem iPad als Popover neben der Zeile; in beiden lässt sich zum vorherigen
+/// Ein Tag öffnet sich auf iPhone und iPad als großes Blatt; dort lässt sich zum vorherigen
 /// bzw. nächsten Tag blättern. Tastatur am iPad: Enter bzw. Pfeil nach unten zum gleichen Feld am nächsten Tag, Pfeil nach oben
 /// zum Vortag, Befehlstaste S speichert.
 struct TimesheetDetailView: View {
@@ -29,8 +29,6 @@ struct TimesheetDetailView: View {
     @State private var busy = false
     @State private var toast: BannerMessage?
     @State private var editing: TimesheetRow?
-    /// iPad (Tabelle): Tag, dessen Popover offen ist.
-    @State private var popoverDate: String?
     @State private var copying: TimesheetRow?
     @State private var pdfURL: URL?
     @State private var pieceworkUsers: [TimesheetPieceworkUser] = []
@@ -195,14 +193,9 @@ struct TimesheetDetailView: View {
             TimesheetGridHeader(metrics: metrics)
             ForEach($rows) { $row in
                 TimesheetGridRow(row: $row, mode: mode, metrics: metrics, focus: $focus, pieceRate: pieceRate,
-                                 openDay: { popoverDate = row.date }, move: { cell, step in move(from: cell, by: step) })
+                                 openDay: { editing = row }, move: { cell, step in move(from: cell, by: step) })
                     .listRowBackground(TimesheetRowBackground(tone: row.tone))
-                    .contextMenu { rowMenu(row, grid: true) }
-                    .popover(isPresented: Binding(get: { popoverDate == row.date }, set: { if !$0 { popoverDate = nil } }),
-                             arrowEdge: .leading) {
-                        dayEditor(row)
-                            .frame(minWidth: 400, idealWidth: 440, minHeight: 560, idealHeight: 680)
-                    }
+                    .contextMenu { rowMenu(row) }
             }
         } header: {
             Text("Tage")
@@ -239,7 +232,7 @@ struct TimesheetDetailView: View {
                             .tint(.indigo)
                     }
                 }
-                .contextMenu { rowMenu(row, grid: false) }
+                .contextMenu { rowMenu(row) }
                 .accessibilityIdentifier("timesheetDay-\(row.date)")
             }
         }
@@ -280,10 +273,10 @@ struct TimesheetDetailView: View {
     }
 
     @ViewBuilder
-    private func rowMenu(_ row: TimesheetRow, grid: Bool) -> some View {
+    private func rowMenu(_ row: TimesheetRow) -> some View {
         if mode.isEditable {
             Button("Tag bearbeiten", systemImage: "pencil") {
-                if grid { popoverDate = row.date } else { editing = row }
+                editing = row
             }
         }
         if mode == .all {
@@ -299,7 +292,7 @@ struct TimesheetDetailView: View {
         }
     }
 
-    /// Ein Tag zum Bearbeiten (Blatt bzw. Popover). Beim Blättern zum Nachbartag wird der Tag übernommen (gespeichert wird
+    /// Ein Tag zum Bearbeiten (großes Blatt). Beim Blättern zum Nachbartag wird der Tag übernommen (gespeichert wird
     /// wie gewohnt mit „Speichern“).
     private func dayEditor(_ row: TimesheetRow) -> some View {
         TimesheetDayEditor(row: row, rows: rows, mode: mode, pieceRate: pieceRate, commit: { changed in
@@ -403,15 +396,12 @@ struct TimesheetDetailView: View {
             if sheet == nil { failure = error } else { toast = .error(error.message) }
             return
         }
-        // Screenshot-Modus: einen Arbeitstag im Blatt (iPad: Popover) zeigen bzw. in der Tabelle bearbeiten.
-        if let scene = shotScene, scene.hasPrefix("stundenzettel-tag") || scene == "stundenzettel-bearbeiten", editing == nil, popoverDate == nil {
+        // Screenshot-Modus: einen Arbeitstag im Blatt zeigen bzw. in der Tabelle bearbeiten.
+        if let scene = shotScene, scene.hasPrefix("stundenzettel-tag") || scene == "stundenzettel-bearbeiten", editing == nil {
             try? await Task.sleep(for: .milliseconds(500))
             guard let day = rows.first(where: { $0.dayType == .workday && $0.hasEntry }) else { return }
-            let grid = sizeClass == .regular && !typeSize.isAccessibilitySize
             if scene == "stundenzettel-bearbeiten" {
                 focus = TimesheetCell(date: day.date, field: .end)
-            } else if grid {
-                popoverDate = day.date
             } else {
                 editing = day
             }
@@ -545,8 +535,11 @@ struct TimesheetGridMetrics {
     let area: CGFloat
     let away: CGFloat
     let spacing: CGFloat
+    /// Schmal (iPad 11 Zoll hochkant): Baustelle in einer zweiten Zeile statt in einer zu engen Spalte.
+    let stacksSite: Bool
 
     init(width: CGFloat) {
+        stacksSite = width < 880
         let wide = width >= 1000
         day = wide ? 92 : 70
         time = wide ? 64 : 54
@@ -613,7 +606,11 @@ struct TimesheetGridHeader: View {
             Text("Akkord").frame(width: metrics.piece, alignment: .trailing)
             Text("Arb.").frame(width: metrics.workers)
             Text("m²").frame(width: metrics.area, alignment: .trailing)
-            Text("Baustelle").frame(maxWidth: .infinity, alignment: .leading)
+            if metrics.stacksSite {
+                Spacer(minLength: 0)
+            } else {
+                Text("Baustelle").frame(maxWidth: .infinity, alignment: .leading)
+            }
             Text("Ausw.").frame(width: metrics.away)
         }
         .font(.caption.weight(.semibold))
@@ -630,12 +627,29 @@ struct TimesheetGridRow: View {
     let metrics: TimesheetGridMetrics
     var focus: FocusState<TimesheetCell?>.Binding
     let pieceRate: Double?
-    /// Tag im Popover öffnen.
+    /// Tag im Fenster öffnen.
     let openDay: () -> Void
     /// Fokus zum gleichen Feld am Nachbartag (−1 Vortag, +1 Folgetag).
     let move: (TimesheetCell, Int) -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            cells
+            if metrics.stacksSite, !row.site.isEmpty {
+                // Bearbeiten im Fenster des Tages.
+                Text(row.site)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.leading, metrics.day + metrics.spacing)
+            }
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("timesheetDay-\(row.date)")
+    }
+
+    private var cells: some View {
         HStack(spacing: metrics.spacing) {
             dayButton.frame(width: metrics.day, alignment: .leading)
             cell(.start, text: $row.startText, width: metrics.time)
@@ -649,12 +663,13 @@ struct TimesheetGridRow: View {
                  prompt: row.suggestion(pieceRate: pieceRate).map { TimesheetMath.number($0) })
             cell(.workers, text: $row.workersText, width: metrics.workers)
             cell(.area, text: $row.areaText, width: metrics.area, alignment: .trailing)
-            siteCell.frame(maxWidth: .infinity, alignment: .leading)
+            if metrics.stacksSite {
+                Spacer(minLength: 0)
+            } else {
+                siteCell.frame(maxWidth: .infinity, alignment: .leading)
+            }
             awayCell.frame(width: metrics.away)
         }
-        .font(.subheadline)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("timesheetDay-\(row.date)")
     }
 
     @ViewBuilder
@@ -804,20 +819,14 @@ struct TimesheetGridTotals: View {
     let totals: TimesheetRowTotals
     let metrics: TimesheetGridMetrics
 
+    private var wage: some View {
+        Text("Lohn \(TimesheetMath.money(totals.wage))").foregroundStyle(.secondary)
+    }
+
     var body: some View {
-        HStack(spacing: metrics.spacing) {
-            Text("Summe").frame(width: metrics.day, alignment: .leading)
-            Color.clear.frame(width: metrics.time * 2 + metrics.pause + metrics.spacing * 2, height: 1)
-            Text(totals.durationText).frame(width: metrics.duration, alignment: .trailing)
-            Color.clear.frame(width: metrics.kind, height: 1)
-            Text(TimesheetMath.number(totals.piece)).frame(width: metrics.piece, alignment: .trailing)
-            Color.clear.frame(width: metrics.workers, height: 1)
-            Text(TimesheetMath.number(totals.area)).frame(width: metrics.area, alignment: .trailing)
-            Text("Lohn \(TimesheetMath.money(totals.wage))")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .lineLimit(1)
-            Text("\(totals.away)").frame(width: metrics.away)
+        VStack(alignment: .leading, spacing: 4) {
+            columns
+            if metrics.stacksSite { wage.padding(.leading, metrics.day + metrics.spacing) }
         }
         .font(.subheadline.weight(.semibold))
         .monospacedDigit()
@@ -827,6 +836,24 @@ struct TimesheetGridTotals: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Summe: \(totals.durationText) Stunden, Akkord \(TimesheetMath.money(totals.piece)), \(TimesheetMath.number(totals.area)) m², Lohn \(TimesheetMath.money(totals.wage)), \(totals.away) Tage auswärts")
         .accessibilityIdentifier("timesheetGridTotals")
+    }
+
+    private var columns: some View {
+        HStack(spacing: metrics.spacing) {
+            Text("Summe").frame(width: metrics.day, alignment: .leading)
+            Color.clear.frame(width: metrics.time * 2 + metrics.pause + metrics.spacing * 2, height: 1)
+            Text(totals.durationText).frame(width: metrics.duration, alignment: .trailing)
+            Color.clear.frame(width: metrics.kind, height: 1)
+            Text(TimesheetMath.number(totals.piece)).frame(width: metrics.piece, alignment: .trailing)
+            Color.clear.frame(width: metrics.workers, height: 1)
+            Text(TimesheetMath.number(totals.area)).frame(width: metrics.area, alignment: .trailing)
+            if metrics.stacksSite {
+                Spacer(minLength: 0)
+            } else {
+                wage.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text("\(totals.away)").frame(width: metrics.away)
+        }
     }
 }
 
@@ -885,7 +912,7 @@ struct TimesheetCompactRow: View {
 
 // MARK: - Blätter
 
-/// Ein Tag zum Bearbeiten (iPhone als Blatt, iPad als Popover): Zeit, Art, Akkord, Baustelle. Oben der Tag („Dienstag,
+/// Ein Tag zum Bearbeiten (großes Blatt): Zeit, Art, Akkord, Baustelle. Oben der Tag („Dienstag,
 /// 8. Dezember“) und seine Lage („Tag 8 von 31“); unten wie in Mail Pfeile zum vorherigen bzw. nächsten Tag (auch per Wischen
 /// nach links oder rechts und mit Befehlstaste und Pfeil). Beim Blättern wird der gezeigte Tag übernommen, am Monatsanfang
 /// bzw. -ende ist der Pfeil gesperrt, bei ungültiger Eingabe ebenso. „Abbrechen“ verwirft nur die Änderungen am gezeigten Tag.

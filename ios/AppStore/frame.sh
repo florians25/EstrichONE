@@ -25,11 +25,11 @@ JPEG=(-strip -profile "$ICC" -quality 94 -sampling-factor 4:4:4 -type TrueColor)
 
 # Motive in Upload-Reihenfolge (höchstens 10). Die ersten drei sieht man in der Suche.
 SCENES=(heute bauakte bereich-fotos disposition dispo-zuweisen erstbegehung chat-verlauf kundenkarte meldung-detail)
-TITLES=("Ihr Tag im Überblick" "Die Bauakte auf dem Gerät" "Fotos und Scans in der Bauakte" "Wer fährt wohin"
+TITLES=("Ihr Tag im Überblick" "Die Bauakte auf dem Gerät" "Fotos und Scans in der Bauakte" "Der Tag auf einen Blick geplant"
         "Schnelldisposition" "Erstbegehung und Abnahme digital" "Chat mit dem Büro" "Kundendaten"
         "Hilfe direkt aus der App")
 SUBS=("Einsatz, Route und Aufgaben, auch offline" "Fotos, Bautagebuch, Mängel und Protokolle"
-      "Beschriftet, als PDF gescannt, sofort im Büro" "Kolonnen, Fahrzeuge und Baustellen in Fahrtreihenfolge"
+      "Beschriftet, als PDF gescannt, sofort im Büro" "Personen einfach auf Einsätze einteilen"
       "Zuweisen, verschieben, tauschen, mit Konfliktprüfung" "Prüfpunkte, Fotos und Unterschrift als PDF"
       "Chat mit Büro und Kolonne, nur in Ihrem Betrieb" "Anrufen, schreiben, Route starten"
       "Problem melden, Antworten im Verlauf")
