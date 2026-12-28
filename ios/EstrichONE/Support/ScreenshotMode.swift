@@ -277,6 +277,8 @@ final class ScreenshotDirector {
         // Materialbedarf: Artikel, Stand und Beispielzeilen laden nach dem Öffnen (auch im Querformat).
         if scene == "bauakte-anforderung-zeile" || scene == "bauakte-anforderung-verlauf" { return 5600 }
         if scene.hasPrefix("bauakte-anforderung") { return 4200 }
+        // Bearbeitung der Bauakte: Akte und Formular laden, dann das Fenster (quer dauert es länger).
+        if scene.hasPrefix("basisdaten-"), scene.hasSuffix("-quer") { return 5600 }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }

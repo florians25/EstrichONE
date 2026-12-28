@@ -154,7 +154,7 @@ struct BasicsSectionEditView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 if section.isText {
-                    PadCard(title: section.title, symbol: section == .siteNotes ? "exclamationmark.bubble" : "text.bubble") {
+                    PadCard(title: nil) {
                         if section == .remarks, let origin = bauakte.originNote { OriginNoteRow(text: origin) }
                         PadTextInput(prompt: section == .siteNotes ? "Zufahrt, Schlüssel, Pumpenstandort, Behinderungen"
                                                                    : "Absprachen, Besonderheiten, Hinweise für Büro und Kolonne",
@@ -162,7 +162,7 @@ struct BasicsSectionEditView: View {
                                      identifier: section == .siteNotes ? "siteNotesField" : "remarksField")
                     }
                 } else if let schema {
-                    PadCard(title: section.title, symbol: section == .conditions ? "shippingbox" : "star") {
+                    PadCard(title: nil) {
                         PadFieldGrid(fields: fields, schema: schema, lists: lists, values: $values, bauakteId: bauakte.id) { capture($0) }
                     }
                 }
@@ -171,7 +171,7 @@ struct BasicsSectionEditView: View {
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, Space.xs)
             }
-            .padding(PadEditor.margin)
+            .padding(PadEditor.edge)
         }
         .background(Theme.canvas.ignoresSafeArea())
         .formKeyboard()

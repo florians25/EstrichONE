@@ -7,6 +7,9 @@ enum PadEditor {
     static let minWidth: CGFloat = 560
     /// Ab dieser Breite (Querformat) stehen zwei Karten nebeneinander.
     static let twoCards: CGFloat = 980
+    /// Rand der Seite, bündig mit dem Kopf.
+    static let edge: CGFloat = Space.l
+    /// Innenabstand der Karten und Abstand der Felder.
     static let margin: CGFloat = 20
     /// Alle Eingaben gleich hoch.
     static let control: CGFloat = 52
@@ -41,7 +44,7 @@ struct PadBasicsEditor: View {
         VStack(spacing: 0) {
             header
             tabs
-                .padding(.horizontal, PadEditor.margin)
+                .padding(.horizontal, PadEditor.edge)
                 .padding(.vertical, Space.l)
                 .readableWidth()
             ScrollView {
@@ -50,7 +53,7 @@ struct PadBasicsEditor: View {
                     content
                     stepButtons
                 }
-                .padding(.horizontal, PadEditor.margin)
+                .padding(.horizontal, PadEditor.edge)
                 .padding(.bottom, Space.xl)
                 .readableWidth()
             }
@@ -287,7 +290,12 @@ struct PadBasicsEditor: View {
             }
             Spacer(minLength: 0)
             if let next = step.next {
-                Button { step = next } label: { Label("Weiter: \(next.title)", systemImage: "chevron.right") }
+                Button { step = next } label: {
+                    HStack(spacing: Space.s) {
+                        Text("Weiter: \(next.title)")
+                        Image(systemName: "chevron.right").imageScale(.medium).accessibilityHidden(true)
+                    }
+                }
                     .estrichButton(.secondary, size: .regular)
                     .accessibilityIdentifier("basicsNext")
             }
@@ -297,21 +305,24 @@ struct PadBasicsEditor: View {
 
 /// Karte der Bearbeitung: Symbol und Titel oben, rechts auf Wunsch eine Aktion, darunter der Inhalt.
 struct PadCard<Content: View, Trailing: View>: View {
-    let title: String
+    /// Ohne Titel (das Fenster nennt ihn schon) entfällt die Überschrift.
+    let title: String?
     let symbol: String
     @ViewBuilder let content: () -> Content
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            HStack(spacing: Space.m) {
-                IconBadge(symbol: symbol)
-                Text(title)
-                    .font(Typo.section)
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Space.s)
-                trailing()
+            if let title {
+                HStack(spacing: Space.m) {
+                    IconBadge(symbol: symbol)
+                    Text(title)
+                        .font(Typo.section)
+                        .foregroundStyle(Theme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: Space.s)
+                    trailing()
+                }
             }
             content()
         }
@@ -322,7 +333,7 @@ struct PadCard<Content: View, Trailing: View>: View {
 }
 
 extension PadCard where Trailing == EmptyView {
-    init(title: String, symbol: String, @ViewBuilder content: @escaping () -> Content) {
+    init(title: String?, symbol: String = "", @ViewBuilder content: @escaping () -> Content) {
         self.init(title: title, symbol: symbol, content: content, trailing: { EmptyView() })
     }
 }
@@ -371,6 +382,8 @@ struct PadFieldInput: View {
     let dictation: Bool
     let bauakteId: UUID
     let onCamera: () -> Void
+    /// Breite der Auswahlknöpfe; bis zur ersten Messung die eines Felds im Hochformat.
+    @State private var inputWidth: CGFloat = 640
 
     private var current: JSONValue { FormSchema.value(field, in: values) }
     private var isEmpty: Bool { FormSchema.isEmpty(current) }
@@ -439,13 +452,23 @@ struct PadFieldInput: View {
     }
 
     private func choices(_ options: [ValueListItem]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: Space.s)], spacing: Space.s) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: Self.columns(options.count, width: inputWidth)),
+                  spacing: Space.s) {
             ForEach(options) { item in
                 let isSelected = current.string == item.key
                 PadChoice(title: item.label, isSelected: isSelected) { set(isSelected ? .null : .string(item.key)) }
                     .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inputWidth = $0 }
+    }
+
+    /// Spalten, mit denen die Knöpfe die Zeile ausfüllen und sich gleichmäßig verteilen (sechs Werte: 3 und 3 statt 5 und 1).
+    private static func columns(_ count: Int, width: CGFloat) -> Int {
+        let fitting = max(1, Int((width + Space.s) / (124 + Space.s)))
+        guard count > fitting else { return max(1, count) }
+        let rows = (count + fitting - 1) / fitting
+        return (count + rows - 1) / rows
     }
 
     /// Lange Listen und lange Bezeichnungen als Auswahl, die an Ort und Stelle aufklappt.
