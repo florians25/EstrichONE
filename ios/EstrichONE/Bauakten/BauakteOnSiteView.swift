@@ -135,7 +135,7 @@ struct BauakteOnSiteView: View {
                 .fixedSize()
             }
             actions
-                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
         }
     }
 

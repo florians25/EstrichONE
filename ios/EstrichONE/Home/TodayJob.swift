@@ -462,9 +462,8 @@ struct TodayHintRow: View {
     }
 
     var body: some View {
-        LabeledContent {
-            Text(hint.value).monospacedDigit()
-        } label: {
+        // Zahl immer rechts in derselben Zeile, auch in der schmalen Spalte auf dem iPad.
+        HStack(spacing: Space.s) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(hint.title)
@@ -477,6 +476,8 @@ struct TodayHintRow: View {
             } icon: {
                 Image(systemName: hint.symbol).foregroundStyle(tint)
             }
+            Spacer(minLength: Space.s)
+            Text(hint.value).monospacedDigit().foregroundStyle(Theme.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }

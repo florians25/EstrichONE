@@ -385,9 +385,11 @@ struct CalendarView: View {
                 }
             }
             // iPhone: Die Navigationsleiste schneidet den Titel sonst links an („ezember“).
-            .padding(.horizontal, sizeClass == .regular ? 4 : 0)
             .padding(.leading, sizeClass == .regular ? 0 : 6)
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: sizeClass != .regular, vertical: false)
+            // iPad: feste Breite für den längsten Zeitraum („28. Dez. bis 3. Jan. 2027“). Die Leiste misst einen Knopf nur einmal,
+            // ein längerer Titel wäre sonst beidseitig abgeschnitten; beim Blättern bleibt die Kopfzeile außerdem ruhig.
+            .frame(width: sizeClass == .regular ? 216 : nil)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .accessibilityIdentifier("calendarTitle")

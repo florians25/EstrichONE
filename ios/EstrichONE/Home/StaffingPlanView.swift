@@ -160,7 +160,7 @@ struct StaffingPlanView: View {
         .font(.title3)
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(.bar)
+        .background(Theme.canvas)
     }
 
     private var relativeDay: String {

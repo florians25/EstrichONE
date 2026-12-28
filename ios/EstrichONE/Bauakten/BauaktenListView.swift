@@ -12,6 +12,7 @@ struct BauaktenListView: View {
         case mine, all
         var id: String { rawValue }
         var title: String { self == .mine ? "Meine Baustellen" : "Alle Baustellen" }
+        var shortTitle: String { self == .mine ? "Meine" : "Alle" }
     }
 
     enum Scope: String, CaseIterable, Identifiable {
@@ -45,6 +46,7 @@ struct BauaktenListView: View {
     }
 
     @Environment(\.hasPadRail) private var rail
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.shotScene) private var shotScene
@@ -304,29 +306,40 @@ struct BauaktenListView: View {
     }
 
     private var ownerPicker: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Space.s) {
-                ForEach(Owner.allCases) { item in
-                    FilterPill(title: item.title, isSelected: scope != .archive && owner == item) {
-                        savedOwner = item.rawValue
-                        if scope == .archive { resetFilter() }
-                    }
+        Group {
+            // iPad: kurze Bezeichnungen, damit alle drei in die Listenspalte passen und keine abgeschnitten ist.
+            if rail, !typeSize.isAccessibilitySize {
+                HStack(spacing: Space.s) { ownerPills(short: true) }
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: Space.s) { ownerPills(short: false) }
                 }
-                FilterPill(title: "Archiv", isSelected: scope == .archive) {
-                    withAnimation(.snappy) {
-                        phaseFilter = nil
-                        scope = .archive
-                    }
-                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Baustellen")
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets())
         .accessibilityIdentifier("bauakteOwner")
+    }
+
+    @ViewBuilder
+    private func ownerPills(short: Bool) -> some View {
+        ForEach(Owner.allCases) { item in
+            FilterPill(title: short ? item.shortTitle : item.title, isSelected: scope != .archive && owner == item, fills: short) {
+                savedOwner = item.rawValue
+                if scope == .archive { resetFilter() }
+            }
+            .accessibilityLabel(item.title)
+        }
+        FilterPill(title: "Archiv", isSelected: scope == .archive, fills: short) {
+            withAnimation(.snappy) {
+                phaseFilter = nil
+                scope = .archive
+            }
+        }
     }
 
     private var visible: [Bauakte] {

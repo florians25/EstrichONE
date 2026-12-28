@@ -25,7 +25,7 @@ for path in sorted(folder.glob("*.png")):
     if "-quer-" in path.name:
         # Querformat verkleinert im Hochformat aufgenommen (Support/ScreenshotMode.swift): graue Fläche darunter abschneiden.
         if image.height > image.width:
-            image = image.crop((0, 0, image.width, round(image.width * 0.72)))
+            image = image.crop((0, 0, image.width, round(image.width * 0.745)))
         width = 1180
     if image.width > width:
         image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)

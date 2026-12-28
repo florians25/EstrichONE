@@ -171,7 +171,7 @@ struct CustomerDirectoryView: View {
         }
         .pageTitle("Kunden")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kundennummer, Ort oder Telefon")
+        .listSearch(text: $search, prompt: "Name, Nummer, Ort oder Telefon", placement: .navigationBarDrawer(displayMode: .always))
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {

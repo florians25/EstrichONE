@@ -92,7 +92,7 @@ struct NotificationInboxView: View {
         .overlay { if !loaded { ListSkeleton() } }
         .animation(.snappy, value: filter)
         .animation(.snappy, value: grouping)
-        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Benachrichtigungen durchsuchen")
+        .listSearch(text: $filter.query, prompt: "Benachrichtigungen durchsuchen", placement: .navigationBarDrawer(displayMode: .automatic))
         .pageTitle("Benachrichtigungen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -168,7 +168,6 @@ struct NotificationInboxView: View {
                     filter.unreadOnly.toggle()
                 }
                 .accessibilityIdentifier("filterUnread")
-                Divider().frame(height: 22)
                 ForEach(NotificationFeed.kinds(in: items)) { kind in
                     FilterChip(title: kind.title, symbol: kind.symbol, count: counts[kind] ?? 0, tint: kind.tint, isSelected: filter.kind == kind) {
                         filter.kind = filter.kind == kind ? nil : kind

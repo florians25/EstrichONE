@@ -51,7 +51,7 @@ struct ChatListView: View {
         .overlay { if !loaded { ListSkeleton() } }
         .pageTitle(archive ? "Chat-Archiv" : "Chat")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "In allen Chats suchen")
+        .listSearch(text: $search, prompt: "In allen Chats suchen", placement: .navigationBarDrawer(displayMode: .automatic))
         .task(id: search) { await runSearch() }
         .navigationDestination(item: target == nil ? $open : .constant(nil)) { conversation in
             ChatConversationView(conversationId: conversation.id, title: conversation.title, kind: conversation.chatKind)

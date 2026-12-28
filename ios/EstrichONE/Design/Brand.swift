@@ -65,6 +65,8 @@ private struct HeaderEdge: ViewModifier {
                 color.frame(height: 1).accessibilityHidden(true)
                 content
             }
+            // Zwischen Linie und Inhalt darf der helle Hintergrund nicht durchscheinen.
+            .background(alignment: .top) { color.frame(height: 3).accessibilityHidden(true) }
         } else {
             content
         }
@@ -280,6 +282,7 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
     @ViewBuilder let detail: () -> Detail
     /// Zweite Zeile über die ganze Breite (z. B. die Suche auf dem iPhone).
     @ViewBuilder let below: () -> Below
+    @Environment(\.hasPadRail) private var rail
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -297,7 +300,8 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Theme.headerTop, Theme.headerBottom], startPoint: .top, endPoint: .bottom)
+        // iPad: einfarbig wie die Kopfzeilen der übrigen Bereiche.
+        .background(LinearGradient(colors: [Theme.headerTop, rail ? Theme.headerTop : Theme.headerBottom], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: .horizontal))
     }
 }
@@ -398,6 +402,8 @@ struct FloatingAddLabel: View {
 struct FilterPill: View {
     let title: String
     let isSelected: Bool
+    /// Teilt sich die Breite gleichmäßig mit den Knöpfen daneben.
+    var fills = false
     let action: () -> Void
 
     var body: some View {
@@ -406,8 +412,8 @@ struct FilterPill: View {
                 .font(Typo.subheadStrong)
                 .lineLimit(1)
                 .foregroundStyle(isSelected ? Theme.onAccent : Theme.accent)
-                .padding(.horizontal, Space.l)
-                .frame(minHeight: 40)
+                .padding(.horizontal, fills ? Space.s : Space.l)
+                .frame(maxWidth: fills ? .infinity : nil, minHeight: 40)
                 .background(isSelected ? Theme.accentFill : Theme.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Theme.separator, lineWidth: 1))
                 .contentShape(Capsule())
