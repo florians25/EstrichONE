@@ -6,8 +6,15 @@ import SwiftUI
 enum SplitColumns {
     /// Breite der Listenspalte.
     static let listWidth: CGFloat = 340
+    /// iPad 13 Zoll quer: etwas breitere Liste, damit Namen und Status in eine Zeile passen.
+    static let wideListWidth: CGFloat = 380
+
+    static func listWidth(for width: CGFloat) -> CGFloat { width >= 1240 ? wideListWidth : listWidth }
+
     /// Breite, die der Inhalt neben der Liste mindestens behalten soll (Bauakte mit Schnellaktionen in einer Zeile).
     static let minimumDetailWidth: CGFloat = 600
+    /// Ab dieser Breite teilt sich der Inhalt selbst in zwei Spalten (Bauakte mit Bereich, Kunde mit Bauakten).
+    static let twoColumnContent: CGFloat = 860
 
     /// Passen Liste und Inhalt nebeneinander? Unbekannte Breite (noch nicht gemessen) zählt als breit.
     static func fitsSideBySide(width: CGFloat) -> Bool {
@@ -59,9 +66,6 @@ struct PadSplit<Selection: Equatable, Master: View, Detail: View>: View {
         PadSplitLayout(showsBoth: showsList && showsDetail) {
             list()
                 .environment(\.isSidebarColumn, true)
-                .overlay(alignment: .trailing) {
-                    if showsDetail { Theme.separator.frame(width: 1).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
-                }
                 .opacity(showsList ? 1 : 0)
                 .allowsHitTesting(showsList)
                 .accessibilityHidden(!showsList)
@@ -90,7 +94,7 @@ private struct PadSplitLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 2 else { return }
         let fits = SplitColumns.fitsSideBySide(width: bounds.width)
-        let listWidth = fits ? min(SplitColumns.listWidth, bounds.width) : bounds.width
+        let listWidth = fits ? min(SplitColumns.listWidth(for: bounds.width), bounds.width) : bounds.width
         let detailX = showsBoth ? listWidth : 0
         subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: listWidth, height: bounds.height))
         subviews[1].place(at: CGPoint(x: bounds.minX + detailX, y: bounds.minY),

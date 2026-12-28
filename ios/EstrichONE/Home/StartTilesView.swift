@@ -35,7 +35,7 @@ struct StartTilesGrid: View {
 
     /// „Neue Baustelle“ steht mit in der Reihe (iPad) statt darunter über die ganze Breite.
     private var completesRow: Bool {
-        perRow != nil || (!wide && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3))
+        perRow.map { tiles.count.isMultiple(of: $0) } ?? (!wide && !typeSize.isAccessibilitySize && tiles.count.isMultiple(of: 3))
     }
 
     private func button(_ tile: StartTile, wide: Bool) -> some View {
@@ -51,39 +51,18 @@ private struct StartTileLabel: View {
     let tile: StartTile
     let wide: Bool
     @ScaledMetric(relativeTo: .title2) private var circle: CGFloat = 52
-    @ScaledMetric(relativeTo: .title3) private var smallCircle: CGFloat = 40
 
     var body: some View {
         if wide {
-            HStack(spacing: Space.s) {
-                icon(.title3, size: smallCircle)
-                Text(tile.title)
-                    // Eine Größe, in der auch „Meine Einsätze“ ungekürzt passt, damit alle Kacheln gleich aussehen.
-                    .font(Typo.subheadStrong)
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Space.m)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            WideTileLabel(title: tile.title, symbol: tile.symbol)
         } else {
             tall
         }
     }
 
-    private func icon(_ font: Font, size: CGFloat) -> some View {
-        Image(systemName: tile.symbol)
-            .font(font.weight(SymbolWeight.content))
-            .foregroundStyle(Theme.accent)
-            .frame(width: size, height: size)
-            .background(Theme.accentSoft, in: Circle())
-            .accessibilityHidden(true)
-    }
-
     private var tall: some View {
         VStack(spacing: Space.s) {
-            icon(.title2, size: circle)
+            TileIcon(symbol: tile.symbol, font: .title2, size: circle)
             Text(tile.title)
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textPrimary)
@@ -99,8 +78,46 @@ private struct StartTileLabel: View {
     }
 }
 
+/// Breite Kachel: Symbol links, Beschriftung in einer Zeile.
+struct WideTileLabel: View {
+    let title: String
+    let symbol: String
+    @ScaledMetric(relativeTo: .title3) private var circle: CGFloat = 40
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            TileIcon(symbol: symbol, font: .title3, size: circle)
+            Text(title)
+                // Eine Größe, in der auch „Neue Baustelle“ ungekürzt passt, damit alle Kacheln gleich aussehen.
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity, minHeight: 64)
+    }
+}
+
+/// Symbol der Kachel im hellblauen Kreis.
+private struct TileIcon: View {
+    let symbol: String
+    let font: Font
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(font.weight(SymbolWeight.content))
+            .foregroundStyle(Theme.accent)
+            .frame(width: size, height: size)
+            .background(Theme.accentSoft, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
 /// Kachel als Fläche auf dem Hintergrund der Liste, beim Drücken leicht dunkler und kleiner.
-private struct StartTileStyle: ButtonStyle {
+struct StartTileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
         configuration.label
@@ -127,5 +144,32 @@ extension StartTile {
         case .newSite: "plus"
         case .chat: "bubble.left.and.bubble.right"
         }
+    }
+}
+
+/// Bereich als Kachel unter „Mehr“ auf dem iPhone.
+struct AreaTile: Identifiable {
+    let id: String
+    let title: String
+    let symbol: String
+    let action: () -> Void
+}
+
+/// Zwei gleich große Kacheln je Zeile, Symbol links neben der Beschriftung (sehr große Schrift: eine je Zeile).
+struct AreaTilesGrid: View {
+    let tiles: [AreaTile]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Space.s) {
+            ForEach(tiles) { tile in
+                Button(action: tile.action) { WideTileLabel(title: tile.title, symbol: tile.symbol) }
+                    .buttonStyle(StartTileStyle())
+                    .accessibilityLabel(tile.title)
+                    .accessibilityIdentifier(tile.id)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Bereiche")
     }
 }

@@ -113,6 +113,24 @@ struct MoreView: View {
         }
     }
 
+    /// iPhone: Bereiche ohne eigenen Reiter stehen oben als Kacheln, sonst (geteilter Bildschirm) als Zeilen.
+    private var showsAreaTiles: Bool { !rail && !splits && !areaTiles.isEmpty }
+
+    /// Kalender, Planung und Anfragen als Kacheln (nur mit Modul und Recht).
+    private var areaTiles: [AreaTile] {
+        var tiles: [AreaTile] = []
+        if showsCalendar { tiles.append(AreaTile(id: "calendarRow", title: "Kalender", symbol: "calendar") { route = .calendar }) }
+        if modules.isOn(AppModules.planning) {
+            tiles.append(AreaTile(id: "dispatchRow", title: canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2") { route = .dispatch })
+            if canPlan { tiles.append(AreaTile(id: "staffingRow", title: "Besetzung", symbol: "person.2.badge.gearshape") { route = .staffing }) }
+            tiles.append(AreaTile(id: "weekRow", title: "Meine Woche", symbol: "list.bullet.clipboard") { route = .week })
+        }
+        if Inquiry.isVisible(modules: modules, permissions: granted) {
+            tiles.append(AreaTile(id: "inquiriesRow", title: "Anfragen", symbol: "envelope.open") { route = .inquiries })
+        }
+        return tiles
+    }
+
     private var list: some View {
         List {
             if let user = model.active?.user {
@@ -139,6 +157,12 @@ struct MoreView: View {
                 }
             }
 
+            if showsAreaTiles {
+                Section {
+                    AreaTilesGrid(tiles: areaTiles).freeCardRow()
+                }
+            }
+
             Section {
                 Button { route = .inbox } label: {
                     row("Benachrichtigungen", symbol: "bell", detail: push.unreadCount > 0 ? "\(push.unreadCount) neu" : pushDetail,
@@ -162,7 +186,7 @@ struct MoreView: View {
                 }
             }
 
-            if !rail, Inquiry.isVisible(modules: modules, permissions: granted) {
+            if !rail, !showsAreaTiles, Inquiry.isVisible(modules: modules, permissions: granted) {
                 Section("Büro") {
                     Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
                         .accessibilityIdentifier("inquiriesRow")
@@ -170,7 +194,7 @@ struct MoreView: View {
             }
 
             // Planung: Planer öffnen hier die Disposition (Schnelldisposition), alle anderen „Wer fährt wohin“.
-            if !rail, modules.isOn(AppModules.planning) || showsCalendar {
+            if !rail, !showsAreaTiles, modules.isOn(AppModules.planning) || showsCalendar {
                 Section("Planung") {
                     if showsCalendar {
                         Button { route = .calendar } label: { row("Kalender", symbol: "calendar.badge.clock") }

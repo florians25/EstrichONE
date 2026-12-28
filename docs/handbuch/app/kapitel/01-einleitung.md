@@ -33,7 +33,7 @@ Die Einrichtung des Servers, Benutzer, Rollen und Geräte im **IT Center** besch
 
 ## Aufbau der App
 
-Unten auf dem iPhone (auf dem iPad oben) sitzt die **Tab-Leiste** mit fünf Bereichen:
+Unten auf dem iPhone sitzt die **Tab-Leiste** mit fünf Bereichen (auf dem iPad steht links die Navigationsleiste, Kapitel 10):
 
 | Tab | Inhalt |
 |---|---|
@@ -41,7 +41,7 @@ Unten auf dem iPhone (auf dem iPad oben) sitzt die **Tab-Leiste** mit fünf Bere
 | **Baustellen** | alle Bauakten, die Sie sehen dürfen (laufende sowie abgeschlossene und stornierte), Suche, neue Bauakte; erfasst wird in der Bauakte über **Foto** und **„+“** (Erfassen) |
 | **Chat** | alle Unterhaltungen mit Zahl ungelesener Nachrichten am Tab; Dateien und Fotos tauschen Sie über Microsoft Teams aus |
 | **Kunden** | Kundenstamm mit Anrufen, Nachricht, E-Mail und Route |
-| **Mehr** | Synchronisation, Benachrichtigungen, Microsoft Teams, Urlaub, Helpdesk, Sperre und Face ID, Gerät, Server und App, Abmelden |
+| **Mehr** | Kalender, Planung und Anfragen als Kacheln, Synchronisation, Benachrichtigungen, Microsoft Teams, Urlaub, Helpdesk, Sperre und Face ID, Gerät, Server und App, Abmelden |
 
 Oben rechts auf der Heute-Seite zeigen kleine Symbole den Stand der **Synchronisation** (Wolke) und die **Glocke** mit
 neuen Benachrichtigungen.

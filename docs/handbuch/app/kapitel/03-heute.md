@@ -3,7 +3,7 @@
 Die Heute-Seite ist der Startpunkt für jeden Arbeitstag. Sie zeigt, wo Sie heute eingeteilt sind, was zu tun ist und
 wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit einem Tipp.
 
-![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, Suche und Kacheln, darunter die Einsätze des Tages")
+![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, Suche und Kacheln zum Erfassen, darunter die Einsätze des Tages")
 ![Heute weiter unten](bilder/iphone-heute-unten.jpg "Ganz unten: weitere Infos zum Tag mit allen Einsätzen")
 
 ## Aufbau der Seite
@@ -19,9 +19,10 @@ danach alles Weitere. Von oben nach unten:
    anderen (höchstens zwei); ein Tipp öffnet die Details.
    Eine ungelesene Chatnachricht
    erscheint als Karte **Neue Nachricht** mit den Knöpfen **Antworten** und **Gelesen**.
-   Es folgen das Suchfeld **Baustelle, Kunde oder Ort suchen** und die großen Kacheln **Meine Einsätze**, **Kalender**,
-   **Baustellen**, **Chat**, **Fotos erfassen**, **Tagesbericht**, **Material** und **Kunden** (je nach Modul und Recht).
-   Darunter öffnet **Neue Baustelle** direkt das geführte Anlegen einer Bauakte (nur mit dem Recht zum Anlegen).
+   Im Kopf steht auch das Suchfeld **Baustelle, Kunde oder Ort**. Darunter folgen die Kacheln zum Erfassen: **Fotos erfassen**,
+   **Tagesbericht**, **Material** und **Neue Baustelle** (je nach Modul und Recht). **Neue Baustelle** öffnet direkt das geführte
+   Anlegen einer Bauakte. Baustellen, Chat und Kunden öffnen Sie im Menü unten.
+   Android zeigt zusätzlich die Kacheln **Meine Einsätze**, **Kalender**, **Baustellen**, **Chat** und **Kunden**.
    Fotos, Tagesbericht und Material fragen zuerst nach der Baustelle; die heutigen Einsätze stehen dabei oben.
 2. **Übrige Mitteilungen** in einer Zeile: bei einer Mitteilung deren Titel, bei mehreren „3 Mitteilungen“ mit der
    wichtigsten. Ein Tipp öffnet die Liste aller Mitteilungen mit **Details**;

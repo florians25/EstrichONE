@@ -145,17 +145,11 @@ struct CalendarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-        // iPad: Kopfzeile über die volle Breite, darunter Seitenleiste und Kalender.
-        if sizeClass == .regular {
-            regularHeader
-            Divider()
-        }
         HStack(spacing: 0) {
             if showsSidebar {
                 sidebar
                     .frame(width: 280)
                     .transition(.move(edge: .leading).combined(with: .opacity))
-                Divider()
             }
             VStack(spacing: 0) {
                 if showsMonths, !showsSidebar {
@@ -194,7 +188,7 @@ struct CalendarView: View {
         .pageTitle("Kalender")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
-        .overlay(alignment: .bottomTrailing) { newButton }
+        .overlay(alignment: .bottomTrailing) { if sizeClass != .regular { newButton } }
         .overlay(alignment: .bottom) {
             if let undo {
                 CalendarUndoBar(undo: undo) {
@@ -331,8 +325,34 @@ struct CalendarView: View {
         ToolbarItem(placement: .principal) {
             Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
-        // iPad: Die Navigationsleiste teilt sich den Platz mit den Reitern; die Kopfzeile steht dort im Inhalt (regularHeader).
-        if sizeClass != .regular {
+        // iPad: alles in der blauen Kopfzeile, auch Blättern und „Neuer Termin“; über dem Kalender schwebt nichts.
+        if sizeClass == .regular {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                Button { withAnimation(.snappy) { sidebarOn.toggle() } } label: { Image(systemName: "sidebar.left") }
+                    .accessibilityLabel(sidebarOn ? "Seitenleiste ausblenden" : "Seitenleiste einblenden")
+                    .accessibilityIdentifier("calendarSidebarButton")
+            }
+            ToolbarItem(placement: .topBarLeading) { titleButton(font: .headline) }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { move(-1) } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("Zurück")
+                    .accessibilityIdentifier("calendarPrevious")
+                Button("Heute") { goToday() }
+                    .accessibilityIdentifier("calendarToday")
+                Button { move(1) } label: { Image(systemName: "chevron.right") }
+                    .accessibilityLabel("Weiter")
+                    .accessibilityIdentifier("calendarNext")
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                searchButton
+                modeMenu
+                if canAdd {
+                    Button(action: add) { Image(systemName: "plus") }
+                        .accessibilityLabel("Neuer Termin")
+                        .accessibilityIdentifier("calendarNewButton")
+                }
+            }
+        } else {
             ToolbarItem(placement: .topBarLeading) { titleButton(font: .headline) }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 searchButton
@@ -342,39 +362,6 @@ struct CalendarView: View {
                 modeMenu
             }
         }
-    }
-
-    /// Kopfzeile auf dem iPad: Seitenleiste, Zeitraum, Heute, Blättern, Suche und Ansicht in einer Zeile.
-    private var regularHeader: some View {
-        HStack(spacing: Space.m) {
-            Button { withAnimation(.snappy) { sidebarOn.toggle() } } label: {
-                Image(systemName: "sidebar.left").font(.title3)
-            }
-            .accessibilityLabel(sidebarOn ? "Seitenleiste ausblenden" : "Seitenleiste einblenden")
-            .accessibilityIdentifier("calendarSidebarButton")
-            titleButton(font: .title2.weight(.semibold))
-                .layoutPriority(1)
-            Spacer(minLength: Space.s)
-            Button("Heute") { goToday() }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("calendarToday")
-            HStack(spacing: Space.xs) {
-                Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 32, height: 32) }
-                    .accessibilityLabel("Zurück")
-                    .accessibilityIdentifier("calendarPrevious")
-                Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 32, height: 32) }
-                    .accessibilityLabel("Weiter")
-                    .accessibilityIdentifier("calendarNext")
-            }
-            .font(.title3)
-            searchButton.font(.title3)
-            modeMenu
-                .menuStyle(.button)
-                .buttonStyle(.bordered)
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.s)
-        .background(Theme.surface)
     }
 
     /// Zeitraum als Titel; antippen öffnet die Monatsübersicht (mit Seitenleiste blendet es diese ein).
@@ -398,8 +385,9 @@ struct CalendarView: View {
                 }
             }
             // iPhone: Die Navigationsleiste schneidet den Titel sonst links an („ezember“).
+            .padding(.horizontal, sizeClass == .regular ? 4 : 0)
             .padding(.leading, sizeClass == .regular ? 0 : 6)
-            .fixedSize(horizontal: sizeClass != .regular, vertical: false)
+            .fixedSize(horizontal: true, vertical: false)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .accessibilityIdentifier("calendarTitle")
@@ -428,21 +416,24 @@ struct CalendarView: View {
                 .accessibilityIdentifier("calendarFilterButton")
             }
         } label: {
-            if sizeClass == .regular {
-                Label(mode.title, systemImage: mode.symbol)
-            } else {
-                Image(systemName: mode.symbol)
-            }
+            Image(systemName: mode.symbol)
         }
         .accessibilityLabel("Ansicht, \(mode.title)")
         .accessibilityIdentifier("calendarModeMenu")
     }
 
+    /// Neuer Termin mit beschreibbarem Kalender, sonst (Planungsrecht) ein Einsatz.
+    private var canAdd: Bool { snapshot?.writableCalendars.isEmpty == false || canPlan }
+
+    private func add() {
+        if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) }
+    }
+
     /// Schwebender Knopf „Neuer Termin“.
     @ViewBuilder
     private var newButton: some View {
-        if snapshot?.writableCalendars.isEmpty == false || canPlan {
-            Button { if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) } } label: {
+        if canAdd {
+            Button(action: add) {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(Theme.onBrand)

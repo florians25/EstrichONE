@@ -110,7 +110,7 @@ legt er den Kunden in Lexware Office an, sonst steht der Kunde im Büro unter de
 
 ## Anfragen ansehen und beantworten
 
-Unter **Mehr** → **Anfragen** stehen die Anfragen aus Webformular, Telefon und E-Mail. Der Eintrag erscheint mit dem Recht
+Unter **Mehr** → **Anfragen** (iPhone: Kachel oben) stehen die Anfragen aus Webformular, Telefon und E-Mail. Der Eintrag erscheint mit dem Recht
 **Kunden sehen**, sofern **Anrufe und Anfragen** eingeschaltet ist. Anfragen sind nur mit Verbindung zum Server verfügbar.
 
 - **Wartet auf Antwort** steht an Anfragen, zu denen der Kunde zuletzt geschrieben hat. Sie stehen oben.

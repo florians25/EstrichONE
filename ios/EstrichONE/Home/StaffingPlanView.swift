@@ -64,7 +64,6 @@ struct StaffingPlanView: View {
             if isSplit {
                 HStack(spacing: 0) {
                     jobList
-                    Divider().ignoresSafeArea(edges: .bottom)
                     peopleList
                         .frame(width: 340)
                 }
@@ -162,7 +161,6 @@ struct StaffingPlanView: View {
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
         .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
     }
 
     private var relativeDay: String {

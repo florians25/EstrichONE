@@ -107,9 +107,10 @@ struct BauakteDetailView: View {
         Group {
             if let content {
                 GeometryReader { proxy in
-                    if proxy.size.width >= 740 {
+                    let onSite = proxy.size.width >= 740 && showsOnSite
+                    if onSite || proxy.size.width >= SplitColumns.twoColumnContent {
                         Group {
-                            if showsOnSite {
+                            if onSite {
                                 // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
                                 BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
                                                   statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
@@ -117,29 +118,23 @@ struct BauakteDetailView: View {
                                                   actions: AnyView(actionBar(content)),
                                                   chips: AnyView(headerChips(content)),
                                                   projectCount: projectItems(content.bauakte).count,
-                                                  width: proxy.size.width) { onSite($0) }
+                                                  width: proxy.size.width) { self.onSite($0) }
                             } else {
                                 HStack(spacing: 0) {
                                     overview(content, wide: true)
                                         .frame(width: min(460, proxy.size.width * 0.46))
-                                    Divider()
                                     BauakteAreaView(area: wideArea, content: content, schema: schema, lists: lists, embedded: true) { await reload() }
                                         .id(wideArea)
                                 }
                             }
                         }
-                        .onAppear {
-                            isWide = true
-                            applyInitialArea(wide: !showsOnSite)
-                        }
+                        .onAppear { applyInitialArea(wide: !onSite) }
                     } else {
                         overview(content, wide: false)
-                            .onAppear {
-                                isWide = false
-                                applyInitialArea(wide: false)
-                            }
+                            .onAppear { applyInitialArea(wide: false) }
                     }
                 }
+                .onGeometryChange(for: Bool.self) { $0.size.width >= 740 } action: { isWide = $0 }
                 // Unten rechts über dem Inhalt; die Listen lassen sich darüber hinaus blättern, nichts bleibt verdeckt.
                 .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
                     if !content.viewOnly {

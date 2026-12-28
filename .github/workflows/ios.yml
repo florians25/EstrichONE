@@ -143,7 +143,7 @@ jobs:
   # iPhone (hell und dunkel) und iPad (hell) laufen parallel auf eigenen Runnern – zwei Simulatoren auf einem Runner
   # brauchen wegen knappen Arbeitsspeichers ein Vielfaches. Nur bei Änderungen an der App, parallel zu den Tests.
   screenshots:
-    name: Screenshots ${{ matrix.device == 'ipad' && 'iPad' || (matrix.device == 'iphone4' && 'iPhone 4/4' || (matrix.device == 'iphone3' && 'iPhone 3/4' || (matrix.device == 'iphone2' && 'iPhone 2/4' || 'iPhone 1/4'))) }} (Simulator, Demomodus)
+    name: Screenshots ${{ matrix.device == 'ipad' && 'iPad' || matrix.device == 'ipad13large' && 'iPad 13 Zoll' || (matrix.device == 'iphone4' && 'iPhone 4/4' || (matrix.device == 'iphone3' && 'iPhone 3/4' || (matrix.device == 'iphone2' && 'iPhone 2/4' || 'iPhone 1/4'))) }} (Simulator, Demomodus)
     runs-on: macos-15
     timeout-minutes: 50
     if: github.event_name != 'pull_request'
@@ -153,7 +153,7 @@ jobs:
         # iPhone in zwei Hälften (Seiten bzw. Formulare, Einrichtung, große Schrift), damit jeder Lauf unter 15 Minuten bleibt.
         # Dritter Teil: Abläufe für den Einsatz vor Ort (Serienfotos, Diktat, Entwurf, Abnahme mit Kunde, Übertragung).
         # Vierter Teil: Baustellenliste mit Archiv, Hinweise, Bautagebuch (Liste und Bericht), Materialanforderung mit Verlauf.
-        device: [iphone, iphone2, iphone3, iphone4, ipad]
+        device: [iphone, iphone2, iphone3, iphone4, ipad, ipad13large]
     env:
       DEVICE: ${{ matrix.device }}
       IPHONE_SCENES: "heute,heute-glocke,hinweise,hinweis-detail,heute-unten,baustellen,baustellen-filter,bauakte,bauakte-angelegt,bauakte-bedingungen,bauakte-mitte,bauakte-unten,bauakte-termin,bauakte-termin-gross,basisdaten-fbh,chat,chat-verlauf,kunden,kunden-filter,kunden-gefiltert,kundenkarte,bereich-fotos,bereich-aufgaben,bereich-erstbegehung,bereich-protokolle,protokoll,erstbegehung-offen,erstbegehung-entfaellt,bereich-tagebuch,bereich-raeume,raum,bereich-basisdaten,bereich-kontakte,bereich-notizen,disposition,mehr,sync,wartung,wartung-offen,stoerung,chat-gruppe,chat-anhang,chat-diktat,abwesenheit,abwesenheit-antrag,abwesenheit-genehmigung,abwesenheit-aenderung,tankbelege,tankbeleg-neu"
@@ -164,6 +164,9 @@ jobs:
       # „mehr-zuruecksetzen“ zuletzt: dessen Rückfrage (Popover) bliebe sonst in den folgenden Szenen stehen.
       # Geteilter Bildschirm: App auf 678 pt begrenzt (iPad 13 Zoll quer zur Hälfte), Seitenleisten dürfen nichts verdecken.
       IPAD_SCENES_SCHMAL: "heute-schmal,kalender-schmal,baustellen-schmal,bauakte-schmal,bauakte-liste-schmal,kunden-schmal,stundenzettel-schmal,stundenzettel-detail-schmal,disposition-schmal,woche-schmal,chat-schmal,chat-verlauf-schmal,mehr-schmal"
+      # iPad Pro 13 Zoll: Hauptbereiche quer und hochkant, damit die große Fläche genutzt und nichts verzerrt ist.
+      IPAD13_SCENES: "heute,baustellen,bauakte,kunden,disposition,kalender-woche"
+      IPAD13_SCENES_QUER: "heute-quer,baustellen-quer,bauakte-quer,bauakte-vor-ort-quer,bauakte-anforderung-quer,tagebuch-neu-quer,kunden-quer,disposition-quer,besetzung-quer,woche-quer,kalender-quer,kalender-woche-quer,kalender-monat-quer,chat-verlauf-quer,anfrage-detail-quer,stundenzettel-detail-quer,mehr-quer"
       # Querformat: zweiter Durchlauf, die App fragt das Querformat selbst an (Support/ScreenshotMode.swift).
       IPAD_SCENES_QUER: "heute-quer,anfrage-detail-quer,baustellen-quer,bauakte-quer,bereich-fotos-quer,bereich-tagebuch-quer,tagebuch-neu-quer,basisdaten-bedingungen-quer,mangel-neu-quer,bauakte-anforderung-quer,kunden-quer,disposition-quer,chat-verlauf-quer,meldung-detail-quer,postfach-quer,mehr-quer,stundenzettel-detail-quer,rechnungsplan-quer,besetzung-quer,kalender-quer,anmelden-quer,bauakte-vor-ort-quer"
       # iPad sonst nur hell; diese Bildschirme zusätzlich dunkel.
@@ -186,7 +189,7 @@ jobs:
               run=false
             fi
           fi
-          if [ "$DEVICE" = "ipad" ] && [ "$IPAD_INPUT" = "false" ]; then run=false; fi
+          if [[ "$DEVICE" == ipad* ]] && [ "$IPAD_INPUT" = "false" ]; then run=false; fi
           # Eigene Liste beim Start von Hand: nur die erste iPhone-Hälfte nimmt sie auf.
           if { [ "$DEVICE" = "iphone2" ] || [ "$DEVICE" = "iphone3" ] || [ "$DEVICE" = "iphone4" ]; } && [ -n "$SCENES_INPUT" ]; then run=false; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
@@ -208,7 +211,9 @@ jobs:
                 | select(.devices | length > 0)]
               | sort_by(.version) | last | .devices[0].udid // empty'
           }
-          if [ "$DEVICE" = "ipad" ]; then
+          if [ "$DEVICE" = "ipad13large" ]; then
+            UDID=$(pick '^iPad Pro 13'); [ -n "$UDID" ] || UDID=$(pick '^iPad Air 13')
+          elif [ "$DEVICE" = "ipad" ]; then
             UDID=$(pick '^iPad Pro 11'); [ -n "$UDID" ] || UDID=$(pick '^iPad Air 11'); [ -n "$UDID" ] || UDID=$(pick '^iPad')
           else
             UDID=$(pick '^iPhone 17 Pro$'); [ -n "$UDID" ] || UDID=$(pick '^iPhone [0-9]+ Pro$'); [ -n "$UDID" ] || UDID=$(pick '^iPhone')
@@ -269,6 +274,14 @@ jobs:
               # XCUIDevice drehen auf dem Runner nicht).
               [ -z "$IPAD_SCENES_QUER" ] || PRE_ROTATED=1 TOTAL_TIMEOUT=780 DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES_QUER" "$RUNNER_TEMP/shots" 0
               [ -z "$IPAD_SCENES_SCHMAL" ] || TOTAL_TIMEOUT=600 DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES_SCHMAL" "$RUNNER_TEMP/shots" 0
+              ;;
+            ipad13large)
+              if [ -n "$SCENES_INPUT" ]; then
+                IPAD13_SCENES=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -v -e '-quer$' -e '-schmal$' | paste -sd, - || true)
+                IPAD13_SCENES_QUER=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -e '-quer$' | paste -sd, - || true)
+              fi
+              [ -z "$IPAD13_SCENES_QUER" ] || PRE_ROTATED=1 TOTAL_TIMEOUT=900 DARK_SCENES="heute-quer,bauakte-quer" bash ios/scripts/screenshots.sh "$UDID" ipad13 "$IPAD13_SCENES_QUER" "$RUNNER_TEMP/shots" 0
+              [ -z "$IPAD13_SCENES" ] || TOTAL_TIMEOUT=780 bash ios/scripts/screenshots.sh "$UDID" ipad13 "$IPAD13_SCENES" "$RUNNER_TEMP/shots" 0
               ;;
             iphone2) bash ios/scripts/screenshots.sh "$UDID" iphone "$IPHONE_SCENES_2" "$RUNNER_TEMP/shots" 1 ;;
             iphone3) bash ios/scripts/screenshots.sh "$UDID" iphone "$IPHONE_SCENES_3" "$RUNNER_TEMP/shots" 1 ;;

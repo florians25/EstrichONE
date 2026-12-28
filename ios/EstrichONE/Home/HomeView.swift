@@ -282,13 +282,14 @@ struct HomeView: View {
         recentSection
     }
 
-    /// Erfassen in einer Reihe. Die Bereiche selbst stehen in der Navigationsleiste und hier nicht noch einmal.
+    /// Erfassen als Kacheln. Die Bereiche selbst stehen in der Navigation und hier nicht noch einmal.
     @ViewBuilder
     private var captureRow: some View {
         let tiles = startTiles.filter { [.newSite, .photo, .diary, .material].contains($0) }
         if !tiles.isEmpty {
-            let left = boardIsWide ? boardWidth * 0.64 : boardWidth
-            StartTilesGrid(tiles: tiles, wide: true, perRow: left >= 660 ? tiles.count : 2) { openTile($0) }
+            let left = boardIsWide ? boardWidth - min(400, max(340, boardWidth * 0.36)) : boardWidth
+            // Eine Reihe nur, wenn jede Beschriftung ungekürzt passt (iPad 13 Zoll), sonst zwei je Zeile; sehr große Schrift: eine.
+            StartTilesGrid(tiles: tiles, wide: true, perRow: typeSize.isAccessibilitySize ? 1 : isPad && left >= 800 ? tiles.count : 2) { openTile($0) }
                 .freeCardRow(bottom: Space.m)
         }
     }
@@ -358,18 +359,9 @@ struct HomeView: View {
 
     // MARK: Startkacheln
 
-    /// Große Kacheln für die Hauptbereiche (nur mit Modul und Recht).
+    /// Kacheln der Startseite (nur mit Modul und Recht).
     private var startTiles: [StartTile] {
         StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
-    }
-
-    @ViewBuilder
-    private var startRow: some View {
-        let tiles = startTiles
-        if !tiles.isEmpty {
-            StartTilesGrid(tiles: tiles, wide: true) { openTile($0) }
-                .freeCardRow(bottom: Space.m)
-        }
     }
 
     private func openTile(_ tile: StartTile) {
@@ -399,19 +391,18 @@ struct HomeView: View {
     /// Ohne Mitteilungen bleibt nur der Titel (keine leere Fläche).
     private var headerSection: some View {
         Section {
-            // Wartung, Störung und Warnungen stehen groß vor allem anderen; darunter Suche und große Kacheln.
+            // Wartung, Störung und Warnungen stehen groß vor allem anderen; darunter das Erfassen, danach die Einsätze.
             if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
             statusRows
             messageRow
-            searchRow
-            startRow
+            captureRow
         }
     }
 
-    /// Dunkelblauer Kopf: Gruß mit Namen, darunter das Datum; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
+    /// Dunkelblauer Kopf: Gruß mit Namen, darunter das Datum und die Suche; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
     private var greetingHeader: some View {
         BrandHeader {
-            if isPad { boardSearch }
+            if isPad { headerSearch }
             if syncState.needsAttention {
                 SyncPill(state: syncState) { show(.sync) }
                     .disabled(model.active?.sync == nil)
@@ -436,6 +427,8 @@ struct HomeView: View {
                         .foregroundStyle(.white.opacity(0.85))
                 }
             }
+        } below: {
+            if !isPad { headerSearch }
         }
         // Sehr große Schrift: Der Kopf bleibt stehen und darf die Seite nicht füllen.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -489,37 +482,21 @@ struct HomeView: View {
         }
     }
 
-    /// Suche im Kopf auf dem iPad.
-    private var boardSearch: some View {
+    /// Suche im blauen Kopf: auf dem iPad neben der Begrüßung, auf dem iPhone darunter über die ganze Breite.
+    private var headerSearch: some View {
         Button { QuickActionCenter.shared.pending = .search } label: {
             Label("Baustelle, Kunde oder Ort", systemImage: "magnifyingglass")
-                .font(.subheadline)
+                .font(isPad ? .subheadline : .body)
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
                 .padding(.horizontal, Space.l)
-                .frame(width: 300, alignment: .leading)
-                .frame(minHeight: Size.minTap)
+                .frame(width: isPad ? 300 : nil, alignment: .leading)
+                .frame(maxWidth: isPad ? nil : .infinity, minHeight: Size.minTap, alignment: .leading)
                 .background(.white.opacity(0.14), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Baustelle, Kunde oder Ort suchen")
-        .accessibilityIdentifier("homeSearch")
-    }
-
-    /// Suchfeld der Startseite: öffnet die Suche über alle Baustellen und Kunden.
-    private var searchRow: some View {
-        Button { QuickActionCenter.shared.pending = .search } label: {
-            Label("Baustelle, Kunde oder Ort suchen", systemImage: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.horizontal, Space.m)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .freeCardRow()
         .accessibilityIdentifier("homeSearch")
     }
 

@@ -275,18 +275,23 @@ struct SyncPill: View {
 }
 
 /// Kopf unter der Navigationsleiste: Titel links, rechts der Stand der Übertragung, darunter Einzelheiten.
-struct BrandHeader<Trailing: View, Detail: View>: View {
+struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
     @ViewBuilder let trailing: () -> Trailing
     @ViewBuilder let detail: () -> Detail
+    /// Zweite Zeile über die ganze Breite (z. B. die Suche auf dem iPhone).
+    @ViewBuilder let below: () -> Below
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
                                                   : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
-        layout {
-            detail()
-                .frame(maxWidth: .infinity, alignment: .leading)
-            trailing()
+        VStack(alignment: .leading, spacing: Space.m) {
+            layout {
+                detail()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                trailing()
+            }
+            below()
         }
         .foregroundStyle(.white)
         .padding(.horizontal, Space.l)

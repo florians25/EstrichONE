@@ -150,6 +150,7 @@ private struct PadRail: View {
 private struct PadBottomBar: View {
     @Binding var selection: MainTabView.Tab
     let items: [PadRailItem]
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         HStack(spacing: 0) {
@@ -165,7 +166,7 @@ private struct PadBottomBar: View {
                             .overlay(alignment: .topTrailing) { PadBadge(count: item.badge) }
                         Text(item.title).font(.caption2.weight(.medium)).lineLimit(1)
                     }
-                    .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
+                    .foregroundStyle(isSelected ? .white : .white.opacity(0.78))
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .contentShape(Rectangle())
                 }
@@ -174,8 +175,7 @@ private struct PadBottomBar: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Theme.separator.frame(height: 1) }
+        .background(Theme.header(colorScheme).bottom.ignoresSafeArea(edges: .bottom))
     }
 }
 

@@ -47,8 +47,12 @@ final class ScreenshotDirector {
     /// nebeneinander (`SplitColumns`). Auf dem 11-Zoll-Simulator hochkant (834 pt) passt diese Breite hinein.
     nonisolated static let narrowWidth: CGFloat = 678
 
-    /// iPad 11 Zoll quer. iPadOS 26 dreht die App im Simulator nicht mehr auf Anfrage; dann erscheint sie in dieser Breite verkleinert.
-    nonisolated static let landscapeWidth: CGFloat = 1194
+    /// Breite des Geräts im Querformat (11 Zoll 1210, 13 Zoll 1376 pt). iPadOS 26 dreht die App im Simulator nicht mehr auf Anfrage;
+    /// dann erscheint sie in dieser Breite verkleinert.
+    static var landscapeWidth: CGFloat {
+        let size = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen.bounds.size ?? CGSize(width: 834, height: 1194)
+        return max(size.width, size.height)
+    }
 
     /// Zerlegt den Namen einer Szene: „…-quer“ im Querformat, „…-schmal“ in der Breite eines geteilten Bildschirms.
     nonisolated static func parse(_ scene: String) -> (base: String, landscape: Bool, narrow: Bool) {
@@ -359,7 +363,7 @@ struct ShotWidthFrame: ViewModifier {
             // Querformat ohne Drehung: Aufteilung wie auf dem gedrehten iPad (4:3), verkleinert auf die Breite des Bildschirms.
             GeometryReader { proxy in
                 content
-                    .frame(width: width, height: width * 0.7)
+                    .frame(width: width, height: width * 0.72)
                     .scaleEffect(proxy.size.width / width, anchor: .topLeading)
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             }

@@ -58,8 +58,8 @@ das Symbol oben links blendet die Liste aus und wieder ein. Im Hochformat und in
 Antippen einer Baustelle die Bauakte in voller Breite, der Pfeil oben links führt zurück zur Liste. **Kunden**, **Chat**,
 **Anfragen** und **Mehr** sind genauso aufgebaut.
 
-Oben in der Liste legt **+** eine neue Bauakte an; rechts in der Bauakte öffnet **Erfassen** Foto, Dokument,
-Bautagebuch, Mangel und weitere Einträge. So gibt es oben nur ein **+**.
+Das gelbe **+** oben in der Navigationsleiste legt eine neue Bauakte an; rechts in der Bauakte öffnet **Erfassen** Foto, Dokument,
+Bautagebuch, Mangel und weitere Einträge. So gibt es nur ein **+** je Aufgabe.
 
 ![Bauakte auf dem iPad](bilder/ipad-bauakte.jpg "Baustellenliste links, Bauakte rechts"){ipadhoch}
 
@@ -78,7 +78,8 @@ Spalten, auf großen Bildschirmen im Querformat drei:
 - **Bereiche:** ganz unten alle Bereiche der Bauakte mit Kurzinfo, z. B. Bautagebuch, Räume, Kontakte und Verlauf.
 
 Neue Fotos, Berichte und Mängel legen Sie über **Erfassen** unten rechts an. **Alle Details** zeigt die vollständige
-Bauakte mit der Übersicht links und dem gewählten Bereich rechts, **Vor Ort** führt zurück. Die Wahl bleibt gespeichert.
+Bauakte: mit genug Platz (iPad Pro 13 Zoll quer oder ausgeblendete Liste) mit der Übersicht links und dem gewählten Bereich
+rechts, sonst in einer Spalte. **Vor Ort** führt zurück. Die Wahl bleibt gespeichert.
 
 > **Hinweis:** Mit angeschlossener Tastatur legt **⌘ N** in der Baustellenliste eine neue Bauakte an.
 

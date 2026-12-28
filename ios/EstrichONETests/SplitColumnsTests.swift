@@ -25,6 +25,15 @@ struct SplitColumnsTests {
         }
     }
 
+    @Test("iPad 13 Zoll quer: breitere Liste, der Inhalt behält Platz für zwei Spalten")
+    func largeLandscape() {
+        #expect(SplitColumns.listWidth(for: 1194 - 88) == SplitColumns.listWidth)
+        #expect(SplitColumns.listWidth(for: 1366 - 88) == SplitColumns.wideListWidth)
+        #expect(1366 - 88 - SplitColumns.listWidth(for: 1366 - 88) >= SplitColumns.twoColumnContent)
+        // 11 Zoll quer neben der Liste: eine gut lesbare Spalte statt zwei gequetschter.
+        #expect(1194 - 88 - SplitColumns.listWidth(for: 1194 - 88) < SplitColumns.twoColumnContent)
+    }
+
     @Test("Noch nicht gemessen: beide Spalten, nichts wird vorab ausgeblendet")
     func unknownWidth() {
         #expect(SplitColumns.fitsSideBySide(width: 0))

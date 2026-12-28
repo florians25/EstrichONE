@@ -15,7 +15,7 @@ für Android mit demselben Umfang; beide ändern dieselben Einsätze wie das Pla
   „3 Kolonnen, freigegeben“, „2 Kolonnen, noch nicht freigegeben“ oder „3 Kolonnen, 2 Änderungen seit Freigabe“. Ein
   Tipp öffnet die Tagesansicht. Alle anderen finden **Wer fährt wohin** weiter unten auf der Heute-Seite (iPhone und
   iPad: **Planung**, Android: unter **Morgen**).
-- **Mehr**: Im Abschnitt **Planung** stehen **Disposition** (für Planer) bzw. **Wer fährt wohin** und **Meine Woche**,
+- **Mehr**: Oben als Kacheln (iPhone) bzw. im Abschnitt **Planung** (Android) stehen **Disposition** (für Planer) bzw. **Wer fährt wohin** und **Meine Woche**,
   für Planer außerdem **Tagesbesetzung** (siehe unten).
 - Eine Benachrichtigung zur Planung öffnet die Tagesansicht des betroffenen Tages.
 
@@ -194,7 +194,7 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   bei mehr Terminen **+1**, **+2** usw. Ein Tippen wählt den Tag und zeigt seine Termine unter dem Monat, ein zweites
   Tippen öffnet den Tag.
 - **Wischen** nach links oder rechts blättert in jeder Ansicht zum nächsten bzw. vorigen Zeitraum.
-- **+** unten rechts legt einen Termin an: Titel, ganztägig, Beginn und Ende, darunter **Wiederholen**, Kalender,
+- **+** unten rechts (iPad: in der Kopfzeile) legt einen Termin an: Titel, ganztägig, Beginn und Ende, darunter **Wiederholen**, Kalender,
   **Ort** und auf Wunsch **Bauakte verknüpfen** (dann steht der Termin auch in der Bauakte, der Ort wird aus der
   Baustelle übernommen). Erinnerung, Teilnehmer, Kategorie und Notizen stehen unter **Weitere Optionen**.
 - **Wiederholen** steht direkt unter Beginn und Ende, beim kurzen Anlegen wie im vollen Formular. Zur Wahl stehen

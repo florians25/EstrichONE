@@ -405,7 +405,7 @@ struct CustomerCardView: View {
     /// Breite Darstellung (iPad): Kontaktdaten links, Bauakten rechts.
     @State private var width: CGFloat = 0
     @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isWide: Bool { sizeClass == .regular && width >= 700 }
+    private var isWide: Bool { sizeClass == .regular && width >= SplitColumns.twoColumnContent }
 
     var body: some View {
         Group {
@@ -422,7 +422,6 @@ struct CustomerCardView: View {
                         .listStyle(.insetGrouped)
                         .frame(width: max(320, width * 0.42))
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
             } else {
                 ScrollViewReader { proxy in
                     List {

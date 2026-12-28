@@ -44,6 +44,7 @@ struct BauaktenListView: View {
         }
     }
 
+    @Environment(\.hasPadRail) private var rail
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.shotScene) private var shotScene
@@ -183,7 +184,14 @@ struct BauaktenListView: View {
         .navigationBarTitleDisplayMode(.inline)
         // „Neue Bauakte“ schwebt unten rechts, gut mit dem Daumen erreichbar; die Liste lässt sich darüber hinaus blättern.
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            if canCreate {
+            // iPad: „Neue Baustelle“ steht im gelben „+“ der Navigationsleiste; hier bleibt nur das Tastenkürzel.
+            if canCreate, rail {
+                Button("Neue Bauakte") { creating = true }
+                    .keyboardShortcut("n", modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            } else if canCreate {
                 Button { creating = true } label: {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
