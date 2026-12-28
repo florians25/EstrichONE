@@ -16,6 +16,19 @@ extension EnvironmentValues {
     }
 }
 
+/// Breite, auf die der Screenshot-Modus die App begrenzt (sonst `nil`). Vollbildfenster liegen über dem begrenzten Bereich und
+/// wenden sie deshalb selbst an (`shotWidthFrame()`).
+private struct ShotWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
+extension EnvironmentValues {
+    var shotWidth: CGFloat? {
+        get { self[ShotWidthKey.self] }
+        set { self[ShotWidthKey.self] = newValue }
+    }
+}
+
 /// Aufnahmen für den App Store (Launch-Argument `-EstrichAppStore YES`, nur Debug-Builds): ohne Demo-Kennzeichnung,
 /// damit die Bilder die App wie im Betrieb zeigen. In Release-Builds immer `false`.
 enum ShotOptions {
@@ -383,3 +396,15 @@ struct ShotWidthFrame: ViewModifier {
     }
 }
 
+/// Dieselbe Begrenzung für den Inhalt eines Vollbildfensters.
+private struct ShotWidthInherited: ViewModifier {
+    @Environment(\.shotWidth) private var width
+
+    func body(content: Content) -> some View {
+        content.modifier(ShotWidthFrame(width: width))
+    }
+}
+
+extension View {
+    func shotWidthFrame() -> some View { modifier(ShotWidthInherited()) }
+}

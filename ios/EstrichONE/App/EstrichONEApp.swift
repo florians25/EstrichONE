@@ -17,6 +17,7 @@ struct EstrichONEApp: App {
                     RootView()
                         .environment(session.model)
                         .environment(\.shotScene, session.shotScene)
+                        .environment(\.shotWidth, session.shotWidth)
                         .id(session.generation)
                         .modifier(ShotWidthFrame(width: session.shotWidth))
                 }

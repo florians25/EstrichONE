@@ -157,6 +157,7 @@ struct BauakteActionHost: ViewModifier {
                     MaterialRequestScreen(bauakte: bauakte, focusEntry: false) { finish(nil) }
                 case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts:
                     form(current)
+                        .shotWidthFrame()
                 case .scan:
                     ScanFlowView(bauakte: bauakte) { saved in
                         action = nil
