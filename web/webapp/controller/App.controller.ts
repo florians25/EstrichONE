@@ -575,7 +575,9 @@ export default class AppController extends BaseController {
 			}
 		}
 		// Seiten für Kunden und Subunternehmer im Carbon-Design (css/carbon.css), das Programm bleibt im Horizon-Design.
-		document.body.classList.toggle("eoCarbon", route.name.startsWith("portal") || route.view.startsWith("public."));
+		const portalPage = route.name.startsWith("portal") || route.view.startsWith("public.");
+		document.body.classList.toggle("eoCarbon", portalPage);
+		this.model().setProperty("/portalPage", portalPage);
 		const root = this.el<App>("root");
 		const containerId = route.public ? "authNav" : route.bare ? "bareNav" : "content";
 		const container = this.el<NavContainer>(containerId);

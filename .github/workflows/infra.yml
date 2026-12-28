@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      - name: Ports 80 und 443 freimachen
+        run: .github/scripts/ports-frei.sh
       - name: Images bauen
         run: |
           for image in api backup web archive backup-target; do
@@ -47,6 +49,8 @@ jobs:
       VERSION: 1.1.11-ci
     steps:
       - uses: actions/checkout@v5
+      - name: Ports 80 und 443 freimachen
+        run: .github/scripts/ports-frei.sh
       - name: Shellcheck
         run: shellcheck install.sh
       - name: Voraussetzungen auf frischem Debian und Ubuntu (ohne Docker) – verständliche Meldungen statt Abbruch mitten drin
@@ -229,6 +233,8 @@ jobs:
       VERSION: 1.1.11-ci
     steps:
       - uses: actions/checkout@v5
+      - name: Ports 80 und 443 freimachen
+        run: .github/scripts/ports-frei.sh
       - name: Images dieser Version lokal bauen (Namen wie in der Registry)
         run: |
           # Android-Paket wie im Release (release.yml): APK-Ersatz mit android.json, damit die API es ausliefert.

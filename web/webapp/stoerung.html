@@ -21,58 +21,119 @@
   Keine technischen Einzelheiten und kein Firmenname (die Seite kennt ihn nicht).
 -->
 <style>
-/* Gestaltung wie Kundenportal und Freigabeseiten (Carbon Design System, Blautöne aus css/carbon.css). */
+/* EstrichONE selbst: Farben und Formen wie die Oberfläche des Programms (OpenUI5). */
 :root {
-  --bg: #f2f4f7; --card: #ffffff; --text: #12233d; --muted: #4a5b73; --line: #dce2ea; --brand: #0f62fe; --link: #0f62fe;
+  --bg: #f7f7f7; --card: #ffffff; --text: #32363a; --muted: #6a6d70; --line: #e5e5e5; --brand: #0a6ed1; --brand-text: #ffffff;
+  --brand-soft: #eaf3fc; --warn: #e9730c; --warn-soft: #fef7f1; --bad: #bb0000; --bad-soft: #ffebeb; --mark: #061536; --mark-dot: #0062cc;
+  --shadow: 0 0 0.125rem rgba(0,0,0,.1), 0 0.5rem 1.5rem rgba(0,0,0,.08);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; --brand: #0f62fe; --link: #78a9ff;
+    --bg: #1c2228; --card: #29313a; --text: #fafafa; --muted: #c6c8ca; --line: #3a4552; --brand: #91c8f6; --brand-text: #1c2228;
+    --brand-soft: #23303d; --warn: #ffab40; --warn-soft: #3a3024; --bad: #ff8888; --bad-soft: #3d2626; --mark: #ffffff; --mark-dot: #91c8f6;
+    --shadow: 0 0 0.125rem rgba(0,0,0,.4), 0 0.5rem 1.5rem rgba(0,0,0,.35);
   }
 }
 :root[data-theme="dark"] {
-    --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; --brand: #0f62fe; --link: #78a9ff;
+  --bg: #1c2228; --card: #29313a; --text: #fafafa; --muted: #c6c8ca; --line: #3a4552; --brand: #91c8f6; --brand-text: #1c2228;
+  --brand-soft: #23303d; --warn: #ffab40; --warn-soft: #3a3024; --bad: #ff8888; --bad-soft: #3d2626; --mark: #ffffff; --mark-dot: #91c8f6;
+  --shadow: 0 0 0.125rem rgba(0,0,0,.4), 0 0.5rem 1.5rem rgba(0,0,0,.35);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
-  font: 400 1rem/1.5 "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg); color: var(--text);
+  font: 400 1rem/1.5 "72", "72full", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  -webkit-font-smoothing: antialiased;
 }
-body { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 100vh; padding: 1.5rem 1rem; }
-.card { width: 100%; max-width: 32.5rem; background: var(--card); border: 1px solid var(--line); padding: 2rem 2.5rem 2.5rem; }
-.name { margin: 0 -2.5rem 2rem; padding: 0 2.5rem 1.5rem; border-bottom: 1px solid var(--line); font-weight: 600; line-height: 1.4; }
-h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 .75rem; font-weight: 600; }
+main { width: 100%; max-width: 34rem; }
+.brand { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-bottom: 1.25rem; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
+.brand svg { width: 2.25rem; height: 2.25rem; }
+.brand span b { color: var(--mark-dot); font-weight: 700; }
+.card { background: var(--card); border-radius: .25rem; box-shadow: var(--shadow); padding: 2rem 1.75rem 1.5rem; text-align: center; }
+.icon { width: 4rem; height: 4rem; margin: 0 auto 1rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.icon svg { width: 2rem; height: 2rem; }
+.icon[data-tone="warn"] { background: var(--warn-soft); color: var(--warn); }
+.icon[data-tone="bad"] { background: var(--bad-soft); color: var(--bad); }
+h1 { font-size: 1.375rem; line-height: 1.3; margin: 0 0 .5rem; font-weight: 700; }
 p { margin: 0 0 .75rem; }
 .text { color: var(--text); }
-.hint { color: var(--muted); font-size: .875rem; }
-.phase { margin: 0 0 .25rem; color: var(--muted); font-size: .875rem; }
+.hint { color: var(--muted); font-size: .9375rem; }
+.phase { display: inline-block; margin: 0 0 .75rem; padding: .125rem .625rem; border-radius: 1rem; background: var(--brand-soft); color: var(--brand); font-size: .875rem; font-weight: 600; }
 .phase:empty { display: none; }
-.steps { list-style: none; padding: 0; margin: 1rem 0 0; border-top: 1px solid var(--line); }
-.steps li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
-.status { margin: 1.5rem 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+.steps { list-style: none; padding: 0; margin: 1rem 0 0; text-align: left; border-top: 1px solid var(--line); }
+.steps li { padding: .625rem 0 .625rem 1.75rem; border-bottom: 1px solid var(--line); position: relative; font-size: .9375rem; }
+.steps li::before { content: ""; position: absolute; left: .25rem; top: 1rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--brand); }
+.status { margin: 1.25rem 0 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
 button {
-  font: inherit; color: #fff; background: var(--brand); border: 0; border-radius: 0; padding: 0 1rem; min-height: 3rem; cursor: pointer;
+  font: inherit; font-weight: 600; font-size: .9375rem; color: var(--brand-text); background: var(--brand); border: 0; border-radius: .25rem;
+  padding: .625rem 1.25rem; min-height: 2.75rem; min-width: 12rem; cursor: pointer;
 }
-button:hover { background: #0050e6; }
-button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 button[disabled] { opacity: .65; cursor: default; }
-.small { color: var(--muted); font-size: .875rem; }
+.small { color: var(--muted); font-size: .8125rem; }
 .spinner { display: inline-block; width: .75rem; height: .75rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: .375rem; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+footer { margin-top: 1rem; text-align: center; }
+@media (max-width: 30rem) {
+  .card { padding: 1.5rem 1.125rem 1.25rem; }
+  h1 { font-size: 1.25rem; }
+  button { width: 100%; }
+}
+.name { display: none; }
+/* Seiten für Kunden und Subunternehmer: Gestaltung wie Kundenportal und Freigabeseiten (css/carbon.css). */
+:root[data-look="portal"] :is(.brand, .icon) { display: none; }
+:root[data-look="portal"] .name { display: block; }
+:root[data-look="portal"] main { max-width: 32.5rem; }
+:root[data-look="portal"] .card { border-radius: 0; box-shadow: none; text-align: left; }
+:root[data-look="portal"] .phase { padding: 0; border-radius: 0; background: none; font-weight: 400; display: block; }
+:root[data-look="portal"] .steps li::before { content: none; }
+:root[data-look="portal"] .status { align-items: flex-start; }
+:root[data-look="portal"] { --bg: #f2f4f7; --card: #ffffff; --text: #12233d; --muted: #4a5b73; --line: #dce2ea; --brand: #0f62fe; --link: #0f62fe; }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="portal"]:not([data-theme="light"]) { --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; --brand: #0f62fe; --link: #78a9ff; }
+}
+:root[data-look="portal"][data-theme="dark"] { --bg: #0d1726; --card: #16243a; --text: #eef3fa; --muted: #b9c6d8; --line: #33486a; --brand: #0f62fe; --link: #78a9ff; }
+:root[data-look="portal"] body { margin: 0; min-height: 100%; }
+:root[data-look="portal"] body { background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; font: 400 1rem/1.5 "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
+:root[data-look="portal"] body { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 100vh; padding: 1.5rem 1rem; }
+:root[data-look="portal"] .card { width: 100%; max-width: 32.5rem; background: var(--card); border: 1px solid var(--line); padding: 2rem 2.5rem 2.5rem; }
+:root[data-look="portal"] .name { margin: 0 -2.5rem 2rem; padding: 0 2.5rem 1.5rem; border-bottom: 1px solid var(--line); font-weight: 600; line-height: 1.4; }
+:root[data-look="portal"] h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 .75rem; font-weight: 600; }
+:root[data-look="portal"] p { margin: 0 0 .75rem; }
+:root[data-look="portal"] .text { color: var(--text); }
+:root[data-look="portal"] .hint { color: var(--muted); font-size: .875rem; }
+:root[data-look="portal"] .phase { margin: 0 0 .25rem; color: var(--muted); font-size: .875rem; }
+:root[data-look="portal"] .phase:empty { display: none; }
+:root[data-look="portal"] .steps { list-style: none; padding: 0; margin: 1rem 0 0; border-top: 1px solid var(--line); }
+:root[data-look="portal"] .steps li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+:root[data-look="portal"] .status { margin: 1.5rem 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+:root[data-look="portal"] button { font: inherit; color: #fff; background: var(--brand); border: 0; border-radius: 0; padding: 0 1rem; min-height: 3rem; cursor: pointer; }
+:root[data-look="portal"] button:hover { background: #0050e6; }
+:root[data-look="portal"] button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+:root[data-look="portal"] button[disabled] { opacity: .65; cursor: default; }
+:root[data-look="portal"] .small { color: var(--muted); font-size: .875rem; }
 @media (max-width: 35rem) {
-  body { padding: 0; place-items: stretch; background: var(--card); }
-  .card { max-width: none; border: 0; padding: 1.5rem 1rem; }
-  .name { margin: 0 -1rem 1.5rem; padding: 0 1rem 1.25rem; }
-  h1 { font-size: 1.375rem; }
-  button { width: 100%; text-align: left; }
+  :root[data-look="portal"] body { padding: 0; place-items: stretch; background: var(--card); }
+  :root[data-look="portal"] .card { max-width: none; border: 0; padding: 1.5rem 1rem; }
+  :root[data-look="portal"] .name { margin: 0 -1rem 1.5rem; padding: 0 1rem 1.25rem; }
+  :root[data-look="portal"] h1 { font-size: 1.375rem; }
+  :root[data-look="portal"] button { width: 100%; text-align: left; }
 }
 </style>
 </head>
 <body>
-  <main class="card" id="card" data-mode="outage" aria-live="polite">
+<main>
+  <div class="brand" aria-hidden="true">
+    <svg viewBox="0 0 100 100"><path d="M34.76 25.68Q37 24 39.8 24L75.5 24Q79 24 79 27.5L79 32.5Q79 36 75.5 36L51.5 36Q50 36 50 37.5L50 62.5Q50 64 51.5 64L75.5 64Q79 64 79 67.5L79 72.5Q79 76 75.5 76L40.5 76Q37 76 37 72.5L37 40.5Q37 39 35.8 39.9L29.88 44.34Q28.2 45.6 26.94 43.92L22.26 37.68Q21 36 22.68 34.74Z" fill="var(--mark)"/><path d="M62 44H73A6 6 0 0 1 79 50A6 6 0 0 1 73 56H62A6 6 0 0 1 56 50A6 6 0 0 1 62 44Z" fill="var(--mark-dot)"/></svg>
+    <span>Estrich<b>ONE</b></span>
+  </div>
+  <section class="card" id="card" data-mode="outage" aria-live="polite">
     <div class="name">EstrichONE</div>
+    <div class="icon" id="icon" data-tone="info" aria-hidden="true"></div>
     <div class="phase" id="phase"></div>
     <h1 id="title">EstrichONE ist gerade nicht erreichbar</h1>
     <p class="text" id="text">Der Server antwortet im Moment nicht, zum Beispiel wegen eines Neustarts. Gespeicherte Daten sind davon nicht betroffen.</p>
@@ -82,11 +143,19 @@ button[disabled] { opacity: .65; cursor: default; }
       <button type="button" id="retry">Jetzt erneut versuchen</button>
       <span class="small" id="next" role="status">Automatischer Neuversuch in 15 s</span>
     </div>
-  </main>
+  </section>
+</main>
 <script>
 (function () {
   "use strict";
   var OUTAGE_SECONDS = 15, BUSY_SECONDS = 10;
+  var ICONS = {
+    outage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>',
+    offline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg>',
+    update: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5"/></svg>',
+    maintenance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>',
+    failed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>'
+  };
   var root = document.documentElement;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -102,6 +171,9 @@ button[disabled] { opacity: .65; cursor: default; }
   var wanted = params.get("zurueck");
   var back = location.pathname === "/stoerung.html" ? "/" : location.pathname + location.search;
   if (wanted && wanted.charAt(0) === "/" && wanted.charAt(1) !== "/" && wanted.charAt(1) !== "\\") back = wanted;
+
+  // Seiten für Kunden und Subunternehmer (Adresse oder Domain des Kundenportals) im Design des Portals.
+  if (/^\/(formular|anfrage|kunde|abnahme|bestaetigen|portal|__portal)(\/|$)/.test(back.split("?")[0]) || /^[^.]+-kd\./.test(location.hostname)) root.setAttribute("data-look", "portal");
 
   var time = function (d) { return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); };
   var day = function (d) {
@@ -127,6 +199,9 @@ button[disabled] { opacity: .65; cursor: default; }
   function show(v) {
     view = v;
     $("card").setAttribute("data-mode", v.mode);
+    var failed = /nicht abgeschlossen/.test(v.title);
+    $("icon").innerHTML = ICONS[failed ? "failed" : v.mode] || ICONS.outage;
+    $("icon").setAttribute("data-tone", failed ? "bad" : v.mode === "outage" || v.mode === "offline" ? "warn" : "info");
     $("title").textContent = v.title;
     $("text").textContent = v.text;
     $("hint").textContent = v.hint;

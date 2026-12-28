@@ -78251,6 +78251,17 @@
               "null",
               "string"
             ]
+          },
+          "replaceExisting": {
+            "type": "boolean",
+            "default": false
+          },
+          "replacesRuleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

@@ -27,6 +27,13 @@ describe('Störungsseite', () => {
     expect(html).toMatch(/OUTAGE_SECONDS = 1[0-5]/);
   });
 
+  it('Programm in der eigenen Oberfläche, Kundenseiten im Design des Portals', () => {
+    const paths = new RegExp(/if \(\/(.+?)\/\.test\(back/.exec(html)![1]!);
+    for (const path of ['/kunde', '/kunde/anmelden', '/formular/x', '/anfrage/x', '/portal/anmelden', '/abnahme/x', '/bestaetigen/x']) expect(paths.test(path)).toBe(true);
+    for (const path of ['/', '/start', '/kunden/x', '/anfragen', '/anfragen/formulare', '/bauakten']) expect(paths.test(path)).toBe(false);
+    expect(html).toContain('data-look');
+  });
+
   it('nennt keine technischen Einzelheiten und keine Firma', () => {
     expect(html).not.toMatch(/stack|exception|traceId|docker compose/i);
     expect(html).not.toContain(' – ');

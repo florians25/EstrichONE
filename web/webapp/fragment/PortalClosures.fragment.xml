@@ -1,0 +1,62 @@
+<!-- Seiten für Kunden und Subunternehmer (Freigabelinks, Subunternehmerportal): Wartung, Update, Störung und Sperre im Design des
+     Kundenportals (css/carbon.css, eoMaintPortal). Das Programm selbst zeigt dieselben Zustände in App.view mit Standard-Controls von OpenUI5. -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox visible="{= ${view>/portalPage} &amp;&amp; ${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoMaintPortal" renderType="Bare">
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="EstrichONE" class="eoMaintName"/>
+			<Title text="Wartungsarbeiten" level="H1" wrapping="true"/>
+			<Text text="{notices>/pageText}"/>
+			<Text text="{notices>/pageEnd}" visible="{= !!${notices>/pageEnd} }" class="eoMaintFact"/>
+			<FlexBox renderType="Bare" class="eoMaintActions">
+				<Button text="Erneut prüfen" type="Emphasized" press=".onMaintenanceRecheck" busy="{notices>/checking}"/>
+				<Button text="Als Administrator anmelden" press=".onMaintenanceAdmin" visible="{notices>/canBypass}"/>
+			</FlexBox>
+			<Text text="Die Seite prüft automatisch alle 30 Sekunden und arbeitet danach weiter." class="eoMaintHint"/>
+		</VBox>
+	</VBox>
+	<VBox visible="{= ${view>/portalPage} &amp;&amp; ${notices>/upd/page} }" class="eoMaintenance eoMaintPortal" renderType="Bare">
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="EstrichONE" class="eoMaintName"/>
+			<ObjectStatus text="{notices>/upd/phaseText}" inverted="true" state="{= ${notices>/upd/failed} ? 'Error' : 'Information' }"/>
+			<Title text="{notices>/upd/title}" level="H1" wrapping="true"/>
+			<Text text="{notices>/upd/text}"/>
+			<HBox renderType="Bare" class="eoMaintFacts">
+				<VBox renderType="Bare" visible="{= !!${notices>/upd/version} }"><Text text="Zielversion {notices>/upd/version}"/></VBox>
+				<VBox renderType="Bare" visible="{= !!${notices>/upd/countdown} }">
+					<Label text="{notices>/upd/countdownLabel}"/>
+					<Title text="{notices>/upd/countdown}" level="H2"/>
+				</VBox>
+			</HBox>
+			<ProgressIndicator percentValue="{notices>/upd/percent}" displayValue="{notices>/upd/phaseText}" showValue="false"
+				state="{= ${notices>/upd/failed} ? 'Error' : 'None' }" width="100%"/>
+			<Text text="{= ${notices>/updateOffline} ? 'Der Server wird gerade getauscht. Die Seite wartet automatisch.' : 'Die Seite prüft alle 5 Sekunden und lädt nach der Freigabe automatisch neu.' }"
+				class="eoMaintHint"/>
+		</VBox>
+	</VBox>
+	<VBox visible="{= ${view>/portalPage} &amp;&amp; ${notices>/outage} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoMaintPortal" renderType="Bare">
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="EstrichONE" class="eoMaintName"/>
+			<Title text="{notices>/outageTitle}" level="H1" wrapping="true"/>
+			<Text text="{notices>/outageText}"/>
+			<Text text="{notices>/outageSince}" class="eoMaintFact"/>
+			<FlexBox renderType="Bare" class="eoMaintActions">
+				<Button text="Jetzt erneut versuchen" type="Emphasized" press=".onOutageRetry" busy="{notices>/checking}"/>
+			</FlexBox>
+			<Text text="{notices>/outageNext}" class="eoMaintHint"/>
+		</VBox>
+	</VBox>
+	<!-- Kundenportal gesperrt (System, Hinweise und Wartung): Freigabelinks und Subunternehmerportal -->
+	<VBox id="closedOverlay" visible="{= !!${notices>/closed/page} &amp;&amp; !${notices>/page} &amp;&amp; !${notices>/upd/page} }" class="eoMaintenance eoMaintPortal" renderType="Bare">
+		<VBox renderType="Bare" class="eoMaintTile">
+			<Text text="{= ${notices>/closed/contact/name} || 'EstrichONE' }" class="eoMaintName"/>
+			<Title text="{notices>/closed/title}" level="H1" wrapping="true"/>
+			<Text text="{notices>/closed/text}" renderWhitespace="true"/>
+			<Text text="{notices>/closed/until}" visible="{= !!${notices>/closed/until} }" class="eoMaintFact"/>
+			<Link text="{notices>/closed/contact/phone}" href="{notices>/closed/contact/phoneHref}" visible="{= !!${notices>/closed/contact/phone} }"/>
+			<Link text="{notices>/closed/contact/email}" href="{notices>/closed/contact/emailHref}" visible="{= !!${notices>/closed/contact/email} }" wrapping="true"/>
+			<FlexBox renderType="Bare" class="eoMaintActions">
+				<Button text="Erneut prüfen" type="Emphasized" press=".onReload"/>
+			</FlexBox>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

@@ -120,6 +120,16 @@ test('Störungsseite: geplante Wartung, Update läuft und fehlgeschlagenes Updat
   await expect(page.locator('#text')).toHaveText('Der Server wird auf neue Hardware umgezogen.');
   await expect(page.locator('#details')).toContainText('Voraussichtlich bis');
   await shot(page, 'wartung');
+  // Kunden sehen dieselbe Seite im Design des Portals, das Programm bleibt in seiner Oberfläche.
+  await expect(page.locator('html')).not.toHaveAttribute('data-look', 'portal');
+  await expect(page.locator('.brand')).toBeVisible();
+  await page.goto('/stoerung.html?zurueck=%2Fportal%2Fanmelden');
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'portal');
+  await expect(page.locator('.brand')).toBeHidden();
+  await expect(page.locator('#title')).toHaveText('Wartungsarbeiten');
+  await shot(page, 'wartung-kundenseite');
+  await page.goto('/stoerung.html');
+  await expect(page.locator('#title')).toHaveText('Wartungsarbeiten');
   await page.unroute('**/wartung-status.json');
 
   let migration = { phase: 'running', pending: 2, startedAt: new Date().toISOString() } as Record<string, unknown>;
