@@ -654,7 +654,7 @@ struct BauakteDetailView: View {
             }
         case .staff:
             StaffingQuickSheet(target: QuickPlanSheet.Target(content.bauakte),
-                               initialDay: nextPlanned.flatMap { CalendarDay.date($0.day) } ?? .now) { message in
+                               initialDay: nextPlanned.flatMap { CalendarDay.date($0.day) } ?? .now, title: "Mitarbeiter einplanen") { message in
                 planning = nil
                 guard let message else { return }
                 toast = message

@@ -61,6 +61,31 @@ struct StaffingQuickPlanTests {
         #expect(stored == change)
     }
 
+    @Test("Einsatz für eine Kolonne, auch ohne Personen; früher Vorgemerktes ohne Kolonne bleibt lesbar")
+    func crewAndEmpty() throws {
+        let site = UUID(uuidString: "01a00000-0000-7000-8000-000000000099")!
+        let crew = UUID(uuidString: DailyStaffingTests.huber)!
+        let change = try #require(StaffingQuickPlan.change(bauakteId: site, title: "Anbau Weber", day: "2026-12-10", staffing: nil, people: [],
+                                                           activity: "", startTime: nil, endTime: nil, crewId: crew, allowsEmpty: true))
+        #expect(change.summary.hasPrefix("Anbau Weber einplanen"))
+        let assignment = try #require(change.batchOperations?.first?["assignment"])
+        #expect(assignment["crewId"] == JSONValue(crew) && assignment["staffUserIds"] == JSONValue.array([]))
+        // Besteht der Einsatz schon, ist ohne Personen nichts zu tun.
+        let day = try DailyStaffingTests.day()
+        #expect(StaffingQuickPlan.change(bauakteId: UUID(uuidString: DailyStaffingTests.efh)!, title: "EFH", day: day.day, staffing: day, people: [],
+                                         activity: "", startTime: nil, endTime: nil, allowsEmpty: true) == nil)
+        #expect(StaffingQuickPlan.confirmation(people: 0, days: 1) == "Einsatz ohne Besetzung angelegt")
+        #expect(StaffingQuickPlan.confirmation(people: 0, days: 2) == "2 Einsätze ohne Besetzung angelegt")
+        // Ältere Warteschlange: ohne Feld crewId.
+        let old = #"{"staffNew":{"id":"\#(site.uuidString)","bauakteId":"\#(site.uuidString)","title":"Anbau Weber","day":"2026-12-10","activity":"Estrich","userIds":[],"text":"alt"}}"#
+        let decoded = try JSONCoding.decoder.decode(PlanChange.self, from: Data(old.utf8))
+        guard case let .staffNew(_, _, _, _, _, _, _, _, text, crewId) = decoded else {
+            Issue.record("Erwartet: neuer Einsatz")
+            return
+        }
+        #expect(text == "alt" && crewId == nil)
+    }
+
     @Test("Hinweise: abwesend, Termin, schon bei einer anderen Baustelle; Texte für Personen und Bestätigung")
     func hints() throws {
         let day = try DailyStaffingTests.day()

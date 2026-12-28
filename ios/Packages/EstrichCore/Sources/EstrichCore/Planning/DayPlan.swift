@@ -250,8 +250,9 @@ public enum PlanChange: Codable, Equatable, Sendable {
     /// Tagesbesetzung von Einsätzen vollständig setzen (Person einteilen, herausnehmen, umsetzen), alles in einem Schritt
     /// (`POST /planning/batch`, `move` mit `staffUserIds`).
     case staff(day: String, assignments: [StaffAssignment], text: String)
-    /// Neuer Einsatz einer Baustelle ohne Kolonne mit Tagesbesetzung („Mitarbeiter einplanen“, `upsert` mit `staffUserIds`).
-    case staffNew(id: UUID, bauakteId: UUID, title: String, day: String, activity: String, startTime: String?, endTime: String?, userIds: [UUID], text: String)
+    /// Neuer Einsatz einer Baustelle mit Tagesbesetzung („Einsatz anlegen“, `upsert` mit `staffUserIds`), auf Wunsch für eine Kolonne.
+    case staffNew(id: UUID, bauakteId: UUID, title: String, day: String, activity: String, startTime: String?, endTime: String?, userIds: [UUID], text: String,
+                  crewId: UUID? = nil)
 
     /// Vollständige Tagesbesetzung eines Einsatzes.
     public struct StaffAssignment: Codable, Equatable, Hashable, Sendable {
@@ -277,7 +278,7 @@ public enum PlanChange: Codable, Equatable, Sendable {
         case let .nextFreeDay(_, title): "\(title) auf den nächsten freien Tag legen"
         case let .swapCrews(_, _, _, text): text
         case let .staff(_, _, text): text
-        case let .staffNew(_, _, _, _, _, _, _, _, text): text
+        case let .staffNew(_, _, _, _, _, _, _, _, text, _): text
         }
     }
 
@@ -292,7 +293,7 @@ public enum PlanChange: Codable, Equatable, Sendable {
         case .nextFreeDay: nil
         case let .swapCrews(day, _, _, _): day
         case let .staff(day, _, _): day
-        case let .staffNew(_, _, _, day, _, _, _, _, _): day
+        case let .staffNew(_, _, _, day, _, _, _, _, _, _): day
         }
     }
 
@@ -480,10 +481,10 @@ extension PlanChange {
             return [.object(op)]
         case let .remove(id, _):
             return [["op": "delete", "id": JSONValue(id)]]
-        case let .staffNew(id, bauakteId, _, day, activity, startTime, endTime, userIds, _):
+        case let .staffNew(id, bauakteId, _, day, activity, startTime, endTime, userIds, _, crewId):
             let assignment: JSONValue = [
                 "bauakteId": JSONValue(bauakteId), "day": .string(day), "startTime": JSONValue(startTime), "endTime": JSONValue(endTime),
-                "activity": .string(activity), "crewId": .null, "staffUserIds": .array(userIds.map { JSONValue($0) }), "resourceIds": .null,
+                "activity": .string(activity), "crewId": JSONValue(crewId), "staffUserIds": .array(userIds.map { JSONValue($0) }), "resourceIds": .null,
                 "notes": .null,
             ]
             return [["op": "upsert", "id": JSONValue(id), "assignment": assignment]]

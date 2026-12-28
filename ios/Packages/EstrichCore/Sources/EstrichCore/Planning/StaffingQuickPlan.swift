@@ -1,8 +1,8 @@
 import Foundation
 
-/// „Mitarbeiter einplanen“ in wenigen Tipps (Bauakte, Heute, Disposition): Baustelle, Tag oder mehrere Tage, Personen,
-/// Uhrzeit und Tätigkeit. Je Tag wird der vorhandene Einsatz der Baustelle um die gewählten Personen ergänzt
-/// (`PlanChange.staff`), sonst ein neuer Einsatz ohne Kolonne mit dieser Besetzung angelegt (`PlanChange.staffNew`).
+/// „Einsatz anlegen“ in wenigen Tipps (Bauakte, Heute, Disposition): Baustelle, Tag oder mehrere Tage, Kolonne auf Wunsch,
+/// Personen, Uhrzeit und Tätigkeit. Je Tag wird der vorhandene Einsatz der Baustelle um die gewählten Personen ergänzt
+/// (`PlanChange.staff`), sonst ein neuer Einsatz mit dieser Besetzung angelegt (`PlanChange.staffNew`).
 /// Gesendet wird über dieselben Endpunkte wie die Tagesbesetzung; ohne Verbindung vorgemerkt.
 public enum StaffingQuickPlan {
     /// Höchstens so viele Tage in einem Schritt.
@@ -28,10 +28,12 @@ public enum StaffingQuickPlan {
         staffing?.jobs.filter { $0.bauakteId == bauakteId }.min { $0.order < $1.order }
     }
 
-    /// Änderung für einen Tag; `nil`, wenn alle gewählten Personen dort schon eingeteilt sind oder niemand gewählt ist.
+    /// Änderung für einen Tag; `nil`, wenn alle gewählten Personen dort schon eingeteilt sind oder niemand gewählt ist. Mit
+    /// `allowsEmpty` entsteht auch ohne Personen ein Einsatz (Besetzung folgt später).
     public static func change(bauakteId: UUID, title: String, day: String, staffing: StaffingDay?, people: [StaffingDay.Person],
-                              activity: String, startTime: String?, endTime: String?, newId: UUID = UUID.v7()) -> PlanChange? {
-        guard !people.isEmpty else { return nil }
+                              activity: String, startTime: String?, endTime: String?, crewId: UUID? = nil, allowsEmpty: Bool = false,
+                              newId: UUID = UUID.v7()) -> PlanChange? {
+        guard !people.isEmpty || allowsEmpty else { return nil }
         let names = peopleText(people)
         if let job = existingJob(of: bauakteId, in: staffing) {
             let added = people.filter { !job.contains($0.id) }
@@ -44,7 +46,9 @@ public enum StaffingQuickPlan {
         let trimmed = activity.trimmingCharacters(in: .whitespacesAndNewlines)
         return .staffNew(id: newId, bauakteId: bauakteId, title: title, day: day, activity: trimmed.isEmpty ? QuickPlan.activities[0] : trimmed,
                          startTime: startTime, endTime: endTime, userIds: ids,
-                         text: "\(names) bei \(title) einplanen (\(PlanChange.dayText(day)))")
+                         text: people.isEmpty ? "\(title) einplanen (\(PlanChange.dayText(day)))"
+                             : "\(names) bei \(title) einplanen (\(PlanChange.dayText(day)))",
+                         crewId: crewId)
     }
 
     /// „Max Huber“, „Max Huber und Anna Koller“, „3 Personen“.
@@ -87,6 +91,7 @@ public enum StaffingQuickPlan {
 
     /// Bestätigung: „2 Personen für 3 Tage eingeplant“, „Max Huber eingeplant“.
     public static func confirmation(people: Int, days: Int) -> String {
+        if people == 0 { return days > 1 ? "\(days) Einsätze ohne Besetzung angelegt" : "Einsatz ohne Besetzung angelegt" }
         let who = people == 1 ? "1 Person" : "\(people) Personen"
         return days > 1 ? "\(who) für \(days) Tage eingeplant" : "\(who) eingeplant"
     }

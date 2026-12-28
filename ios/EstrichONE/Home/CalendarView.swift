@@ -284,7 +284,7 @@ struct CalendarView: View {
         }
         .sheet(item: $planAt) { start in
             // Echter Einsatz der Baustellenplanung: dieselbe Eingabe wie „Mitarbeiter einplanen“ (Outbox, offline vorgemerkt).
-            StaffingQuickSheet(initialDay: start.date, initialTime: start.date, title: "Einsatz planen") { message in
+            StaffingQuickSheet(initialDay: start.date, initialTime: start.date, title: "Einsatz anlegen") { message in
                 planAt = nil
                 if let message { toast = message }
                 Task { await sync() }
@@ -299,7 +299,7 @@ struct CalendarView: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .navigationDestination(item: $openStaffing) { StaffingPlanView(initialDay: $0) }
+        .navigationDestination(item: $openStaffing) { DispatchView(initialDay: CalendarDay.date($0) ?? .now) }
         .sheet(isPresented: $showsFilter) {
             NavigationStack {
                 CalendarFilterView(snapshot: snapshot, mode: mode, setMode: { item in
@@ -831,7 +831,7 @@ struct CalendarView: View {
             }
             let known = Set(list.compactMap { $0.overlayItem?.id })
             for entry in planned where entry.error == nil {
-                guard case let .staffNew(id, _, title, day, activity, startTime, endTime, _, _) = entry.change, !known.contains(id),
+                guard case let .staffNew(id, _, title, day, activity, startTime, endTime, _, _, _) = entry.change, !known.contains(id),
                       var item = CalendarPlannedEntry.entry(id: id, title: title, day: day, activity: activity, startTime: startTime,
                                                             endTime: endTime, calendar: calendar) else { continue }
                 item.pending = true

@@ -5,7 +5,7 @@ import SwiftUI
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, staffing, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets, inquiries
+        case sync, tasks, dispatch, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets, inquiries
         var id: String { rawValue }
     }
 
@@ -98,7 +98,6 @@ struct MoreView: View {
         case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
         case .tasks: MyTasksView()
         case .dispatch: DispatchView()
-        case .staffing: StaffingPlanView()
         case .week: MyWeekView()
         case .calendar: CalendarView()
         case .absences: AbsenceOverviewView()
@@ -122,7 +121,6 @@ struct MoreView: View {
         if showsCalendar { tiles.append(AreaTile(id: "calendarRow", title: "Kalender", symbol: "calendar") { route = .calendar }) }
         if modules.isOn(AppModules.planning) {
             tiles.append(AreaTile(id: "dispatchRow", title: canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2") { route = .dispatch })
-            if canPlan { tiles.append(AreaTile(id: "staffingRow", title: "Besetzung", symbol: "person.2.badge.gearshape") { route = .staffing }) }
             tiles.append(AreaTile(id: "weekRow", title: "Meine Woche", symbol: "list.bullet.clipboard") { route = .week })
         }
         if Inquiry.isVisible(modules: modules, permissions: granted) {
@@ -205,10 +203,6 @@ struct MoreView: View {
                             row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
                         }
                         .accessibilityIdentifier("dispatchRow")
-                        if canPlan {
-                            Button { route = .staffing } label: { row("Tagesbesetzung", symbol: "person.2.badge.gearshape") }
-                                .accessibilityIdentifier("staffingRow")
-                        }
                         Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
                             .accessibilityIdentifier("weekRow")
                     }
@@ -327,8 +321,7 @@ struct MoreView: View {
         case "sicherheit": route = .security
         case "mehr-zuruecksetzen", "mehr-speicher": route = .device
         case let scene? where scene.hasPrefix("postfach"): route = .inbox
-        case "disposition": route = .dispatch
-        case let scene? where scene.hasPrefix("besetzung"): route = .staffing
+        case let scene? where scene.hasPrefix("dispo") || scene.hasPrefix("besetzung"): route = .dispatch
         case "tankbelege", "tankbeleg-neu": route = .fuel
         case "aufgaben": route = .tasks
         case "anfragen", "anfrage-detail": route = .inquiries
@@ -337,7 +330,6 @@ struct MoreView: View {
         case let scene? where scene.hasPrefix("kalender"): route = .calendar
         case "abwesenheit", "abwesenheit-antrag", "abwesenheit-genehmigung", "abwesenheit-aenderung": route = .absences
         case "meldung", "meldung-detail", "meldung-bearbeitung", "meldung-bewertung", "meldung-it", "meldung-aufnehmen", "meldung-anleitung", "meldung-support": route = .tickets
-        case "dispo-zuweisen", "dispo-verschieben", "dispo-tauschen", "dispo-fahrzeug", "dispo-kolonnen", "dispo-freigabe", "dispo-meldung": route = .dispatch
         default: break
         }
     }

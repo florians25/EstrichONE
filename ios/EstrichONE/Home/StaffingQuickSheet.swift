@@ -1,19 +1,21 @@
 import EstrichCore
 import SwiftUI
 
-/// „Mitarbeiter einplanen“ (Recht `planning.manage`): Baustelle, Tag oder mehrere Tage, Personen in einer Mehrfachauswahl
-/// mit Status (frei, eingeteilt, abwesend), Uhrzeit und Tätigkeit. Aus der Bauakte ist die Baustelle vorbelegt, aus Heute,
-/// der Tagesbesetzung und der Disposition wird sie gewählt (am Tag geplante Baustellen zuerst). Je Tag ergänzt die App
-/// den vorhandenen Einsatz der Baustelle um die gewählten Personen, sonst legt sie einen Einsatz ohne Kolonne mit dieser
-/// Besetzung an (`StaffingQuickPlan`). Dieselben Endpunkte wie die Tagesbesetzung; ohne Verbindung vorgemerkt.
+/// „Einsatz anlegen“ (Recht `planning.manage`): Baustelle, Tag oder mehrere Tage, Kolonne auf Wunsch, Personen in einer
+/// Mehrfachauswahl mit Status (frei, eingeteilt, abwesend), Uhrzeit und Tätigkeit. Aus der Bauakte ist die Baustelle vorbelegt,
+/// aus Heute und der Disposition wird sie gewählt (am Tag geplante Baustellen zuerst). Eine Kolonne wählt ihre verfügbaren
+/// Mitarbeiter gleich mit aus. Je Tag ergänzt die App den vorhandenen Einsatz der Baustelle um die gewählten Personen, sonst
+/// legt sie einen Einsatz mit dieser Besetzung an (`StaffingQuickPlan`). Ohne Verbindung vorgemerkt.
 struct StaffingQuickSheet: View {
     /// Vorbelegte Baustelle; ohne Angabe wird sie im Blatt gewählt.
     var target: QuickPlanSheet.Target?
     var initialDay: Date = .now
     /// Vorbelegte Uhrzeit (z. B. aus dem Kalender: Tippen ins Raster); ohne Angabe die Tagesarbeitszeit der Firma.
     var initialTime: Date? = nil
-    /// Titel des Blatts (aus dem Kalender: „Einsatz planen“).
-    var title = "Mitarbeiter einplanen"
+    /// Vorgewählte Personen (aus der Disposition: Person auf eine weitere Baustelle planen).
+    var initialPeople: Set<UUID> = []
+    /// Titel des Blatts (aus der Bauakte: „Mitarbeiter einplanen“).
+    var title = "Einsatz anlegen"
     /// Ergebnis als Meldung; `nil` = abgebrochen.
     let done: (BannerMessage?) -> Void
 
@@ -36,6 +38,9 @@ struct StaffingQuickSheet: View {
     @State private var startTime = PlanTime.date(PlanningWorkday.start)
     @State private var hasEnd = true
     @State private var endTime = PlanTime.date(PlanningWorkday.end)
+    /// Kolonnen des ersten Tages mit ihren verfügbaren Mitarbeitern.
+    @State private var crews: [DayPlan.Crew] = []
+    @State private var crewId: UUID?
     @State private var saving = false
     @State private var prepared = false
 
@@ -74,6 +79,7 @@ struct StaffingQuickSheet: View {
             Form {
                 siteSection
                 daySection
+                crewSection
                 peopleSection
                 if area != nil { areaTimeSection } else { jobSection }
             }
@@ -97,8 +103,16 @@ struct StaffingQuickSheet: View {
                 hasEnd = PlanTime.text(initialTime) < PlanningWorkday.end
             }
             activity = QuickPlan.defaultActivity(for: target?.status)
+            selected = initialPeople
         }
         .task(id: startText) { await loadStaffing() }
+        .task(id: startText) {
+            let requested = startText
+            let plan = await DayPlanStore.load(day: requested, model: model)
+            guard requested == startText, !Task.isCancelled else { return }
+            crews = plan?.crews ?? []
+            if let crewId, !crews.contains(where: { $0.id == crewId }) { self.crewId = nil }
+        }
     }
 
     // MARK: Abschnitte
@@ -171,6 +185,32 @@ struct StaffingQuickSheet: View {
         }
     }
 
+    /// Kolonne auf Wunsch (Farbe im Plan, Fahrzeuge); besteht der Einsatz schon, behält er seine Kolonne.
+    @ViewBuilder
+    private var crewSection: some View {
+        if area == nil, existingJob == nil, !crews.isEmpty {
+            Section {
+                Picker("Kolonne", selection: Binding(get: { crewId }, set: { chooseCrew($0) })) {
+                    Text("Ohne Kolonne").tag(UUID?.none)
+                    ForEach(crews) { crew in Text(crew.name).tag(UUID?.some(crew.id)) }
+                }
+                .accessibilityIdentifier("staffingQuickCrew")
+            } footer: {
+                if crewId != nil {
+                    Text("Die verfügbaren Mitarbeiter der Kolonne sind unten ausgewählt und lassen sich ändern.")
+                }
+            }
+        }
+    }
+
+    /// Kolonne wählen: ihre verfügbaren Mitarbeiter ersetzen die Auswahl der bisherigen Kolonne, einzeln Gewählte bleiben.
+    private func chooseCrew(_ id: UUID?) {
+        let before = Set(crews.first { $0.id == crewId }?.available.map(\.id) ?? [])
+        let known = Set(people.map(\.id))
+        crewId = id
+        selected = selected.subtracting(before).union(crews.first { $0.id == id }?.available.map(\.id).filter(known.contains) ?? [])
+    }
+
     @ViewBuilder
     private var peopleSection: some View {
         Section {
@@ -188,7 +228,7 @@ struct StaffingQuickSheet: View {
                     Text("Mitarbeiter werden geladen …").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                 }
             } else {
-                Text("Ohne Verbindung ist die Tagesbesetzung dieses Tages nicht bekannt. Öffnen Sie den Tag einmal mit Verbindung, dann bleibt er auf dem Gerät.")
+                Text("Ohne Verbindung ist die Besetzung dieses Tages nicht bekannt. Öffnen Sie den Tag einmal mit Verbindung, dann bleibt er auf dem Gerät.")
                     .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
             }
         } header: {
@@ -272,7 +312,9 @@ struct StaffingQuickSheet: View {
         } header: {
             Text("Einsatz")
         } footer: {
-            Text("Gilt für Tage ohne Einsatz dieser Baustelle. Vorhandene Einsätze behalten Uhrzeit, Tätigkeit und Kolonne.")
+            if existingJob != nil || dayCount > 1 {
+                Text("Vorhandene Einsätze dieser Baustelle behalten Uhrzeit, Tätigkeit und Kolonne.")
+            }
         }
     }
 
@@ -299,17 +341,20 @@ struct StaffingQuickSheet: View {
         Button {
             Task { await submit() }
         } label: {
-            Text(selected.isEmpty ? "Einplanen" : "\(StaffingQuickPlan.peopleText(chosenPeople)) einplanen")
+            Text(selected.isEmpty ? (allowsEmpty ? "Ohne Personen anlegen" : "Einplanen") : "\(StaffingQuickPlan.peopleText(chosenPeople)) einplanen")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
         }
         .estrichButton(.primary, size: .regular, fullWidth: true)
-        .disabled((current == nil && area == nil) || selected.isEmpty || saving)
+        .disabled((current == nil && area == nil) || (selected.isEmpty && !allowsEmpty) || saving)
         .accessibilityIdentifier("staffingQuickConfirm")
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
         .background(.bar)
     }
+
+    /// Neuer Einsatz ohne Personen: Die Besetzung folgt später in der Disposition.
+    private var allowsEmpty: Bool { area == nil && current != nil && existingJob == nil }
 
     // MARK: Laden und Senden
 
@@ -346,7 +391,7 @@ struct StaffingQuickSheet: View {
             await submit(area: area)
             return
         }
-        guard let current, let active = model.active, !selected.isEmpty else { return }
+        guard let current, let active = model.active, !selected.isEmpty || allowsEmpty else { return }
         if active.sync?.isReadOnly == true {
             done(.warning("Nur Ansicht: Planen ist gerade gesperrt."))
             return
@@ -360,12 +405,12 @@ struct StaffingQuickSheet: View {
         for day in days {
             let dayStaffing = day == startText ? staffing : await Self.staffing(for: day, model: model).0
             if let change = StaffingQuickPlan.change(bauakteId: current.id, title: current.title, day: day, staffing: dayStaffing, people: team,
-                                                     activity: activity, startTime: begin, endTime: end) {
+                                                     activity: activity, startTime: begin, endTime: end, crewId: crewId, allowsEmpty: allowsEmpty) {
                 changes.append(change)
             }
         }
         guard !changes.isEmpty else {
-            done(.info("Die gewählten Personen sind dort bereits eingeteilt."))
+            done(.info(team.isEmpty ? "Der Einsatz besteht bereits." : "Die gewählten Personen sind dort bereits eingeteilt."))
             return
         }
         var queued = 0
@@ -393,7 +438,7 @@ struct StaffingQuickSheet: View {
         }
         let text = StaffingQuickPlan.confirmation(people: team.count, days: changes.count)
         if offline {
-            done(.info(queued > 0 ? "Keine Verbindung. \(text), vorgemerkt. Versand beim Öffnen der Tagesbesetzung."
+            done(.info(queued > 0 ? "Keine Verbindung. \(text), vorgemerkt. Versand beim Öffnen der Disposition."
                                   : "Keine Verbindung. Die Änderung konnte nicht vorgemerkt werden."))
         } else {
             done(.success(text + (warnings.first.map { ". Hinweis: \($0)" } ?? "")))

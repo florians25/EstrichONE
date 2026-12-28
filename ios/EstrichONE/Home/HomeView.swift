@@ -920,21 +920,16 @@ struct HomeView: View {
         }
     }
 
-    /// Mitarbeiter einplanen (Schnellblatt) und Personen je Tag den Einsätzen zuteilen (Tagesbesetzung).
+    /// Einsatz mit Personen anlegen (Schnellblatt); die Disposition steht als eigene Zeile oben.
     @ViewBuilder
     private var staffingLink: some View {
         Button { quickStaffing = true } label: {
-            Label("Mitarbeiter einplanen", systemImage: "person.badge.plus")
+            Label("Einsatz anlegen", systemImage: "calendar.badge.plus")
                 .font(Typo.bodyStrong)
                 .foregroundStyle(Theme.accent)
         }
-        .accessibilityHint("Mitarbeiter auf eine Baustelle planen, auch für mehrere Tage")
+        .accessibilityHint("Baustelle und Personen planen, auch für mehrere Tage")
         .accessibilityIdentifier("staffingQuickTile")
-        NavigationLink(value: HomeRoute.staffing(CalendarDay.string(.now))) {
-            Label("Besetzung planen", systemImage: "person.2.badge.gearshape")
-        }
-        .accessibilityHint("Personen den Einsätzen eines Tages zuteilen")
-        .accessibilityIdentifier("staffingPlanTile")
     }
 
     @ViewBuilder

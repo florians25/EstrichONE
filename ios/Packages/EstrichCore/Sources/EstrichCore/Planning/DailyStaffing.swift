@@ -412,6 +412,41 @@ public enum DailyStaffing {
         return result
     }
 
+    /// Besetzung eines Einsatzes in einem Schritt setzen (Mehrfachauswahl): Wer schon eingeteilt ist, behält seinen Platz, neue
+    /// Personen folgen. Mit `movingOthers` werden neue Personen aus Einsätzen anderer Kolonnen herausgenommen (Einsätze derselben
+    /// Kolonne bleiben, das ist die Tour des Tages).
+    public static func setting(_ people: [UUID], on jobId: UUID, in day: StaffingDay, movingOthers: Bool) -> [PlanChange.StaffAssignment] {
+        guard let job = day.job(jobId) else { return [] }
+        let before = job.people.map(\.id)
+        var seen = Set<UUID>()
+        let wanted = people.filter { seen.insert($0).inserted }
+        let ids = before.filter(seen.contains) + wanted.filter { !before.contains($0) }
+        guard ids != before else { return [] }
+        var result: [PlanChange.StaffAssignment] = []
+        if movingOthers {
+            let added = Set(ids).subtracting(before)
+            for other in day.jobs where other.assignmentId != jobId && !(other.crewId != nil && other.crewId == job.crewId) {
+                let rest = other.people.map(\.id).filter { !added.contains($0) }
+                if rest.count < other.people.count { result.append(PlanChange.StaffAssignment(id: other.assignmentId, userIds: rest)) }
+            }
+        }
+        return result + [PlanChange.StaffAssignment(id: jobId, userIds: ids)]
+    }
+
+    /// Einsätze anderer Kolonnen, aus denen `setting(…, movingOthers: true)` die neu gewählten Personen herausnimmt, je Person.
+    public static func elsewhere(_ people: [UUID], besides jobId: UUID, in day: StaffingDay) -> [StaffingConflict] {
+        let before = Set(day.job(jobId)?.people.map(\.id) ?? [])
+        let known = Dictionary(self.people(day).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return people.filter { !before.contains($0) }.compactMap { known[$0] }
+            .flatMap { hints(adding: $0, to: jobId, in: day) }.filter { $0.kind == .double }
+    }
+
+    /// Kurze Namen aller Personen des Tages („M. Huber“); gleiche Kurzformen stehen ausgeschrieben.
+    public static func shortNames(_ day: StaffingDay) -> [UUID: String] {
+        let list = people(day)
+        return Dictionary(zip(list.map(\.id), PersonName.short(list.map(\.name))), uniquingKeysWith: { first, _ in first })
+    }
+
     /// Änderungen sofort im angezeigten Stand: Besetzung setzen, „Ohne Einsatz“ und Konflikte neu bestimmen. Namen kommen
     /// aus dem Stand selbst (unbekannte Personen fallen weg).
     public static func applying(_ changes: [PlanChange.StaffAssignment], to day: StaffingDay) -> StaffingDay {

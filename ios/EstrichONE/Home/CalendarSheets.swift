@@ -227,7 +227,7 @@ struct CalendarEntryDetailView: View {
                         .accessibilityIdentifier("calendarMoveAssignment")
                 }
                 if let onStaffing {
-                    Button { onStaffing(item.day) } label: { Label("Tagesbesetzung bearbeiten", systemImage: "person.2.badge.gearshape") }
+                    Button { onStaffing(item.day) } label: { Label("Personen einteilen", systemImage: "person.badge.plus") }
                         .accessibilityIdentifier("calendarAssignmentStaffing")
                 }
             }

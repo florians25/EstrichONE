@@ -1,14 +1,14 @@
 import EstrichCore
 import SwiftUI
 
-/// „Wer fährt wohin“ je Kolonne (`GET /planning/day/{day}`): Tag wählen, je Kolonne Besetzung, Fahrzeuge und die
+/// „Wer fährt wohin“ je Kolonne (`GET /planning/day/{day}`), für Planer als „Kolonnen und Fahrzeuge“ aus der Disposition: Tag wählen, je Kolonne Besetzung, Fahrzeuge und die
 /// Baustellen in Fahrtreihenfolge mit Uhrzeit, Adresse (Route), Ansprechpartner (Anruf) und Notizen. Meine Kolonne steht
 /// oben und ist hervorgehoben; Freigabestand und Änderungen seit der Freigabe sind markiert.
 ///
 /// Schnelldisposition (Recht zur Planung): Baustelle zuweisen, verschieben (Tag/Kolonne/Uhrzeit), entfernen,
 /// Reihenfolge ziehen, Mitarbeiter oder Fahrzeug tauschen – über dieselben Endpunkte wie das Cockpit im Web. Ohne
 /// Verbindung werden Änderungen vorgemerkt und beim nächsten Laden gesendet.
-struct DispatchView: View {
+struct CrewPlanView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -29,13 +29,11 @@ struct DispatchView: View {
     @State private var releasing = false
     /// Verfügbare Breite: ab etwa iPad-Hochformat Kolonnen als Karten nebeneinander.
     @State private var width: CGFloat = 0
-    /// „Mitarbeiter einplanen“: Personen in wenigen Tipps auf eine Baustelle planen.
-    @State private var quickStaffing = false
 
     /// Breite Darstellung (iPad): Kolonnen als Raster; zum Sortieren wieder die Liste (Ziehen nur dort).
     private var usesBoard: Bool { sizeClass == .regular && width >= 680 && !editMode.isEditing && plan != nil }
 
-    init(initialDay: Date = Calendar.current.startOfDay(for: .now)) {
+    init(initialDay: Date = .now) {
         _day = State(initialValue: Calendar.current.startOfDay(for: initialDay))
     }
 
@@ -52,23 +50,9 @@ struct DispatchView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Theme.canvas)
         .overlay { if loading && plan == nil { ListSkeleton() } }
-        .pageTitle(plan?.canPlan == true ? "Disposition" : "Wer fährt wohin")
+        .pageTitle(plan?.canPlan == true ? "Kolonnen und Fahrzeuge" : "Wer fährt wohin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if plan?.canPlan == true {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { quickStaffing = true } label: { Label("Einplanen", systemImage: "person.badge.plus") }
-                        .accessibilityLabel("Mitarbeiter einplanen")
-                        .accessibilityIdentifier("dispatchQuickStaffButton")
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(value: HomeRoute.staffing(dayText)) {
-                        BarSymbol("person.2.badge.gearshape")
-                    }
-                    .accessibilityLabel("Tagesbesetzung planen")
-                    .accessibilityIdentifier("dispatchStaffingButton")
-                }
-            }
             if plan?.canPlan == true, plan?.crews.contains(where: { $0.stops.count > 1 }) == true {
                 ToolbarItem(placement: .primaryAction) {
                     // Als Symbol wie die Nachbarn: Der Text passte auf dem iPad nicht neben die Reiter.
@@ -95,14 +79,6 @@ struct DispatchView: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showsPending) { PendingPlanChangesView(entries: $pending, outbox: outbox) }
-        .sheet(isPresented: $quickStaffing) {
-            StaffingQuickSheet(initialDay: day) { message in
-                quickStaffing = false
-                guard let message else { return }
-                toast = message
-                Task { await load() }
-            }
-        }
         .confirmationDialog("Aus dem Plan nehmen?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
                             titleVisibility: .visible, presenting: removing) { stop in
             Button("„\(stop.title)“ entfernen", role: .destructive) {

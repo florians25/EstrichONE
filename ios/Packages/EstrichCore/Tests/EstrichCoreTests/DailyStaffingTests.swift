@@ -186,6 +186,37 @@ struct DailyStaffingTests {
         #expect(!absent.free.contains { $0.id == Self.tobias })
     }
 
+    @Test("Mehrfachauswahl: Besetzung in einem Schritt, Eingeteilte behalten den Platz, Neue auf Wunsch aus anderen Kolonnen herausnehmen")
+    func setting() throws {
+        let day = try Self.day()
+        let efh = UUID(uuidString: Self.efh)!
+        let praxis = UUID(uuidString: Self.praxis)!
+        let halle = UUID(uuidString: Self.halle)!
+        let single = UUID(uuidString: Self.single)!
+        // Unverändert (auch in anderer Reihenfolge): nichts zu senden.
+        #expect(DailyStaffing.setting([Self.lukas, Self.max], on: efh, in: day, movingOthers: true).isEmpty)
+        // Max bleibt vorn, Lukas fällt weg, Jonas kommt dazu; Jonas ist frei, also nur dieser Einsatz.
+        #expect(DailyStaffing.setting([Self.jonas, Self.max, Self.jonas], on: efh, in: day, movingOthers: true)
+                == [PlanChange.StaffAssignment(id: efh, userIds: [Self.max, Self.jonas])])
+        // Lukas zum Einsatz ohne Kolonne: aus beiden bisherigen Einsätzen herausnehmen, der gewählte Einsatz steht zuletzt.
+        let moved = DailyStaffing.setting([Self.lukas], on: single, in: day, movingOthers: true)
+        #expect(moved == [PlanChange.StaffAssignment(id: efh, userIds: [Self.max]), PlanChange.StaffAssignment(id: halle, userIds: []),
+                          PlanChange.StaffAssignment(id: single, userIds: [Self.lukas])])
+        #expect(DailyStaffing.setting([Self.lukas], on: single, in: day, movingOthers: false).map(\.id) == [single])
+        // Tour derselben Kolonne: Lukas zur Praxis nimmt ihn nur aus der Halle, nicht aus dem EFH.
+        #expect(DailyStaffing.setting([Self.max, Self.lukas], on: praxis, in: day, movingOthers: true).map(\.id) == [halle, praxis])
+        #expect(DailyStaffing.elsewhere([Self.max, Self.lukas], besides: praxis, in: day).map(\.otherAssignmentId) == [halle])
+        #expect(DailyStaffing.elsewhere([Self.jonas], besides: praxis, in: day).isEmpty)
+        // Alle herausnehmen; unbekannter Einsatz.
+        #expect(DailyStaffing.setting([], on: efh, in: day, movingOthers: true) == [PlanChange.StaffAssignment(id: efh, userIds: [])])
+        #expect(DailyStaffing.setting([Self.max], on: UUID(), in: day, movingOthers: true).isEmpty)
+        // Kurze Namen des Tages; gleiche Kurzformen stehen ausgeschrieben.
+        #expect(DailyStaffing.shortNames(day)[Self.jonas] == "J.\u{00A0}Wirth")
+        let twins = StaffingDay(day: "2026-12-09", jobs: [], absent: [], free: [StaffingDay.Person(id: Self.max, name: "Max Muster"),
+                                                                              StaffingDay.Person(id: Self.lukas, name: "Moritz Muster")])
+        #expect(DailyStaffing.shortNames(twins)[Self.max] == "Max Muster")
+    }
+
     @Test("Vorgemerkte Änderungen (ohne Verbindung) erscheinen im Stand des Tages; andere Tage bleiben unberührt")
     func pending() throws {
         let day = try Self.day()

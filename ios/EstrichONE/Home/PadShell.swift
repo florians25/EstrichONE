@@ -202,10 +202,10 @@ private struct PadBadge: View {
     }
 }
 
-/// Bereich „Planung“ auf dem iPad: Disposition, Tagesbesetzung und Meine Woche unter einem Dach, Wechsel in der Kopfzeile.
+/// Bereich „Planung“ auf dem iPad: Disposition und Meine Woche unter einem Dach, Wechsel in der Kopfzeile.
 struct PadPlanningView: View {
     enum Mode: Hashable {
-        case dispatch, staffing, week
+        case dispatch, week
     }
 
     let canPlan: Bool
@@ -214,8 +214,7 @@ struct PadPlanningView: View {
 
     private var mode: Mode {
         if let chosen { return chosen }
-        guard let shotScene else { return .dispatch }
-        return shotScene.hasPrefix("besetzung") ? .staffing : shotScene == "woche" ? .week : .dispatch
+        return shotScene == "woche" ? .week : .dispatch
     }
 
     var body: some View {
@@ -223,7 +222,6 @@ struct PadPlanningView: View {
             Group {
                 switch mode {
                 case .dispatch: DispatchView()
-                case .staffing: StaffingPlanView()
                 case .week: MyWeekView()
                 }
             }
@@ -231,11 +229,10 @@ struct PadPlanningView: View {
                 ToolbarItem(placement: .principal) {
                     Picker("Planung", selection: Binding(get: { mode }, set: { chosen = $0 })) {
                         Text(canPlan ? "Disposition" : "Wer fährt wohin").tag(Mode.dispatch)
-                        if canPlan || mode == .staffing { Text("Besetzung").tag(Mode.staffing) }
                         Text("Meine Woche").tag(Mode.week)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 380)
+                    .frame(width: 300)
                     .accessibilityIdentifier("planningMode")
                 }
             }
@@ -306,7 +303,6 @@ struct HomeRoutePage: View {
         case .chat: ChatListView()
         case .approvals: AbsenceOverviewView(opensApprovals: true)
         case .timesheets: TimesheetListView()
-        case let .staffing(day): StaffingPlanView(initialDay: day)
         case .calendar: CalendarView()
         }
     }

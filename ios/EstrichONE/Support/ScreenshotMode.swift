@@ -285,10 +285,12 @@ final class ScreenshotDirector {
         // Bauakte: Inhalt, Formular und Planung laden nacheinander (sonst stand teils noch der Platzhalter im Bild).
         // Blatt „Einplanen“: Kolonnen und Auslastung des Tages laden nach dem Öffnen.
         if scene == "bauakte-einplanen" || scene == "bauakte-mitarbeiter" || scene.hasPrefix("bauakte-termin") { return 4200 }
-        // Blatt „Mitarbeiter einplanen“ aus der Tagesbesetzung: Tag laden, Blatt öffnen, Tagesbesetzung im Blatt laden.
+        // Blatt „Einsatz anlegen“ aus der Disposition: Tag laden, Blatt öffnen, Personen und Kolonnen im Blatt laden.
         if scene == "besetzung-einplanen" { return 4400 }
         // Dasselbe Blatt mit internem Bereich (VERW): zusätzlich die Bereiche laden.
         if scene == "besetzung-verw" { return 5600 }
+        // Personen eines Einsatzes bzw. Einsatz einer Person: Tag laden, dann das Blatt.
+        if scene.hasPrefix("besetzung-") { return 3600 }
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
         if scene.hasPrefix("bauakte-anforderung") || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
         // Rechnungsplan: Bauakte, dann Lexware Office und Plan online, dann die Seite.
