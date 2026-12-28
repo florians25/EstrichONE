@@ -46,7 +46,6 @@ struct PadBasicsEditor: View {
             tabs
                 .padding(.horizontal, PadEditor.edge)
                 .padding(.vertical, Space.l)
-                .readableWidth()
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     if let restoredAt { DraftRestoredNotice(savedAt: restoredAt, discard: discardDraft) }
@@ -55,7 +54,6 @@ struct PadBasicsEditor: View {
                 }
                 .padding(.horizontal, PadEditor.edge)
                 .padding(.bottom, Space.xl)
-                .readableWidth()
             }
             // Jedes Register beginnt oben.
             .id(step)
@@ -465,7 +463,7 @@ struct PadFieldInput: View {
 
     /// Spalten, mit denen die Knöpfe die Zeile ausfüllen und sich gleichmäßig verteilen (sechs Werte: 3 und 3 statt 5 und 1).
     private static func columns(_ count: Int, width: CGFloat) -> Int {
-        let fitting = max(1, Int((width + Space.s) / (124 + Space.s)))
+        let fitting = max(1, Int((width + Space.s) / (136 + Space.s)))
         guard count > fitting else { return max(1, count) }
         let rows = (count + fitting - 1) / fitting
         return (count + rows - 1) / rows
@@ -539,7 +537,8 @@ struct FieldMenu: View {
                 Text(selected?.label ?? "Bitte wählen")
                     .font(Typo.body)
                     .foregroundStyle(selected == nil ? Theme.textSecondary : Theme.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: Space.s)
                 Image(systemName: "chevron.up.chevron.down")
