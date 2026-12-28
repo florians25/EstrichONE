@@ -21,6 +21,8 @@ struct CustomerFields: View {
                 .accessibilityIdentifier("customerKindCompany")
         }
         .padding(.vertical, Space.xxs)
+        // Trennstrich über die ganze Breite; ohne Angabe beginnt er am zentrierten Text der ersten Kachel.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("customerKindPicker")
         TextField(customer.isCompany ? "Firmenname *" : "Vor- und Nachname *", text: $customer.name)

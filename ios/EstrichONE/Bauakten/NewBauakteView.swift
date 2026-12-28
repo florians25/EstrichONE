@@ -637,6 +637,13 @@ struct NewBauakteView: View {
 
     /// Screenshot-Modus: Schritt „neu-2“ … „neu-6“ mit Beispieleingaben zeigen.
     private func applyShotScene() async {
+        // Kundenschritt mit den Feldern für einen neuen Kunden.
+        if shotScene == "neu-kunde" {
+            mode = .wizard
+            step = .customer
+            newCustomer = NewCustomer(name: "")
+            return
+        }
         guard let scene = shotScene, scene.hasPrefix("neu-"), let number = Int(scene.dropFirst(4)), number > 1,
               let service = model.active?.service else { return }
         mode = .wizard
