@@ -27,6 +27,9 @@ extension EnvironmentValues {
     @Entry var splitColumns: Binding<NavigationSplitViewVisibility>?
     /// Die Ansicht steht in der Listenspalte der Split-Ansicht.
     @Entry var isSidebarColumn = false
+    /// iPad: Der Kalender hat oben keinen rollenden Inhalt, das Glas der Reiterleiste wird dort dunkel. Er meldet das hier,
+    /// damit der gewählte Reiter weiß statt dunkelblau auf dunkelblau erscheint.
+    @Entry var tabBarIsDark: Binding<Bool>?
 }
 
 extension View {

@@ -15,12 +15,6 @@ struct BrandBar: ViewModifier {
     @Environment(\.isSidebarColumn) private var isSidebar
     @State private var canGoBack = false
     @State private var isInSplit = false
-    @Environment(\.horizontalSizeClass) private var widthClass
-
-    private var tabsOnHeader: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad && (widthClass == .regular || isSidebar)
-    }
-
     /// Eigene Seitenleisten-Taste (die des Systems lässt sich nicht färben): in der Liste zum Ausblenden, sonst zum Einblenden.
     private var showsSidebarToggle: Bool {
         guard isInSplit, let splitColumns else { return false }
@@ -55,8 +49,6 @@ struct BrandBar: ViewModifier {
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            // iPad: Reiter liegen auf der dunkelblauen Kopfzeile, sonst ist der gewählte Reiter dunkelblau auf dunkelblau.
-            .toolbarColorScheme(tabsOnHeader ? .dark : nil, for: .tabBar)
             .background(DarkBarButtons(canGoBack: $canGoBack, isInSplit: $isInSplit, allowsSwipe: !hidesBack, isSidebar: isSidebar).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }

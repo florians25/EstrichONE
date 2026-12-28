@@ -33,11 +33,18 @@ struct MainTabView: View {
     @State private var quickTodayIds: [UUID] = []
     @State private var toast: BannerMessage?
     @State private var showsOutage = false
+    @State private var tabBarIsDark = false
     /// Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); vor dem Laden der Rechte sichtbar.
     @State private var seesCustomers = true
 
     /// Reiter „Chat“: solange der Chat nicht abgeschaltet ist (vor dem ersten Abgleich angenommen).
     private var showsChat: Bool { model.active?.sync?.chat?.isAvailable ?? true }
+
+    /// Farbe des gewählten Reiters; der Inhalt der Reiter behält die Akzentfarbe.
+    private var tabTint: Color {
+        guard #available(iOS 26, *), tabBarIsDark, UIDevice.current.userInterfaceIdiom == .pad else { return Theme.accent }
+        return .white
+    }
 
     private var chatUnread: Int {
         guard let chat = model.active?.sync?.chat, chat.isAvailable, !chat.readOnly else { return 0 }
@@ -52,13 +59,16 @@ struct MainTabView: View {
         if let sync = model.active?.sync { TransferStrip(sync: sync) }
         TabView(selection: $selection) {
             HomeView(openChat: { conversation in openChat(conversation) }, openTab: { selection = $0 })
+                .tint(Theme.accent)
                 .tabItem { Label("Heute", systemImage: "sun.max") }
                 .tag(Tab.today)
             BauaktenListView()
+                .tint(Theme.accent)
                 .tabItem { Label("Baustellen", systemImage: "building.2") }
                 .tag(Tab.bauakten)
             if showsChat {
                 ChatTabView()
+                    .tint(Theme.accent)
                     .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
                     .tag(Tab.chat)
                     .badge(chatUnread)
@@ -66,14 +76,18 @@ struct MainTabView: View {
             }
             if seesCustomers {
                 CustomerDirectoryView()
+                    .tint(Theme.accent)
                     .tabItem { Label("Kunden", systemImage: "person.2") }
                     .tag(Tab.customers)
             }
             MoreView()
+                .tint(Theme.accent)
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
                 .tag(Tab.more)
                 .badge(unreadTickets)
         }
+        .environment(\.tabBarIsDark, $tabBarIsDark)
+        .tint(tabTint)
         .modifier(TabBarOnly())
         }
         // Hinter der Statusleiste bleibt es dunkelblau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
