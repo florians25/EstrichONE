@@ -36,18 +36,22 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   const areas = await apiCall<{ id: string; code: string }[]>(page, 'GET', '/api/v1/planning/areas?all=true');
   const verw = areas.json.find((a) => a.code === 'VERW')!;
 
-  // Regel im Cockpit anlegen: Mehr › Standard-Arbeitsplan › Regel hinzufügen (Vorgabe Mo und Mi, Tagesarbeitszeit).
+  // Regel im Cockpit anlegen: Mehr › Dauereinsätze › Dauereinsatz anlegen (Wochentage antippen, Vorgabe Mo bis Fr und Tagesarbeitszeit).
   await page.goto(`/planung/cockpit?ansicht=week&datum=${monday()}`);
   await expect(page.locator('.eoCkPageTitle')).toHaveText('Planungs-Cockpit');
-  await cockpitMenu(page, 'Standard-Arbeitsplan');
-  const list = page.getByRole('dialog', { name: 'Standard-Arbeitsplan' });
-  await list.getByRole('button', { name: 'Regel hinzufügen' }).click();
-  const form = page.getByRole('dialog', { name: 'Regel hinzufügen' });
-  await choose(page, form.getByLabel('Person', { exact: true }), 'Svenja Standard');
+  await cockpitMenu(page, 'Dauereinsätze (z. B. Verwaltung)');
+  const list = page.getByRole('dialog', { name: 'Dauereinsätze' });
+  await list.getByRole('button', { name: 'Dauereinsatz anlegen' }).click();
+  const form = page.getByRole('dialog', { name: 'Dauereinsatz anlegen' });
   await choose(page, form.getByLabel('Bereich', { exact: true }), /VERW/);
-  await expect(form.getByLabel('Von', { exact: true })).toHaveValue('06:30');
-  await form.getByRole('button', { name: 'Speichern' }).click();
-  await expect(toast(page)).toContainText('Standard-Arbeitsplan gespeichert');
+  await form.getByPlaceholder('Personen wählen').fill('Svenja');
+  await page.locator('.sapMMultiComboBoxList, .sapMPopover').getByText('Svenja Standard', { exact: true }).last().click();
+  await form.locator('.sapMDialogTitle, .sapMTitle').first().click();
+  for (const d of ['Di', 'Do', 'Fr']) await form.getByRole('button', { name: d, exact: true }).click();
+  await expect(form.getByPlaceholder('23:59').first()).toHaveValue('06:30');
+  await page.screenshot({ path: `${process.env['SCREENSHOT_DIR'] ?? 'test-results'}/dauereinsatz-anlegen.png` });
+  await form.getByRole('button', { name: 'Einplanen' }).click();
+  await expect(toast(page)).toContainText('Dauereinsatz gespeichert');
   await expect(list).toContainText('Svenja Standard');
   await expect(list).toContainText('Mo, Mi 06:30 bis 15:00 Uhr, VERW');
   await list.getByRole('button', { name: 'Schließen' }).click();
@@ -64,7 +68,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   expect(entries.every((e) => e.areaCode === 'VERW' && e.standardRuleId === rules.json[0].id)).toBe(true);
   const day = entries[0].day;
 
-  // Tagesansicht mit großen Karten: Bereich mit Kennzeichnung „Standard“, Entplanen fragt „Nur dieser Tag“ oder „Regel beenden“.
+  // Tagesansicht mit großen Karten: Bereich mit Kennzeichnung „Standard“, Entplanen fragt „Nur dieser Tag“ oder „Dauerhaft beenden“.
   await page.evaluate(() => window.localStorage.setItem('eo.cockpit.bigCards', '1'));
   await page.goto(`/planung/cockpit?ansicht=day&datum=${day}`);
   const area = page.locator('.eoCkBoardArea').filter({ has: page.locator('.eoCkAreaCode', { hasText: 'VERW' }) });
@@ -72,7 +76,7 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   await expect(area.locator('.eoCkStdTag')).toBeVisible();
   await area.locator('.eoCkChip', { hasText: 'S. Standard' }).locator('.eoCkChipX').click();
   const box = page.locator('.sapMMessageBox');
-  await expect(box).toContainText('Standard-Arbeitsplan');
+  await expect(box).toContainText('Dauereinsatz');
   await box.getByRole('button', { name: 'Nur dieser Tag' }).click();
   await expect(toast(page)).toContainText('nur dieser Tag', { timeout: 30_000 });
   plan = await range();
@@ -133,7 +137,30 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   await expect(dialog).toContainText('Auch an diesen Tagen');
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
 
+  // Zeiten im Cockpit ändern und „Ab jetzt immer“ wählen: Alle folgenden Tage übernehmen die neue Zeit, auch der Wochenplan.
+  const later = mine(plan).find((e) => e.day > day)!;
+  await page.goto(`/planung/cockpit?ansicht=day&datum=${later.day}`);
+  await area.locator('.eoCkBCard, .eoCkStd', { hasText: 'S. Standard' }).first().getByText('VERW').click();
+  const change = page.getByRole('dialog', { name: 'VERW bearbeiten' });
+  await change.getByPlaceholder('23:59').first().fill('08:15');
+  await page.keyboard.press('Tab');
+  await change.getByRole('button', { name: 'Speichern' }).click();
+  await box.getByRole('button', { name: 'Ab jetzt immer' }).click();
+  await expect(toast(page)).toContainText('geändert', { timeout: 30_000 });
+  const times = async () => (await apiCall<{ internal: (Internal & { startTime: string })[] }>(page, 'GET', `/api/v1/planning/range?from=${plus(later.day, 7)}&to=${plus(later.day, 13)}`))
+    .json.internal.filter((i) => i.people.some((p) => p.id === svenja)).map((i) => i.startTime);
+  await expect.poll(async () => { const t = await times(); return t.length > 0 && t.every((x) => x === '08:15:00'); }).toBe(true);
+
+  // „Alle offenen“ steht direkt über der Baustellenliste; die geplante Baustelle erscheint nur dort.
+  if (!(await page.locator('.eoCkPool').isVisible())) await page.locator('.eoCkPoolOpen').click();
+  const pool = page.locator('.eoCkPool');
+  await expect(pool.getByText('Halle Tafeltest')).toHaveCount(0);
+  await pool.getByRole('option', { name: /^Alle offenen/ }).click();
+  await expect(pool.getByText('Halle Tafeltest')).toBeVisible();
+  await page.screenshot({ path: `${process.env['SCREENSHOT_DIR'] ?? 'test-results'}/cockpit-alle-offenen.png` });
+
   // Aufräumen: Regel löschen, danach keine Einträge mehr.
-  expect((await apiCall(page, 'DELETE', `/api/v1/planning/standard/${rules.json[0].id}`)).status).toBe(204);
+  const all = await apiCall<{ id: string }[]>(page, 'GET', `/api/v1/planning/standard?userId=${svenja}&all=true`);
+  for (const r of all.json) expect((await apiCall(page, 'DELETE', `/api/v1/planning/standard/${r.id}`)).status).toBe(204);
   expect(mine(await range())).toHaveLength(0);
 });

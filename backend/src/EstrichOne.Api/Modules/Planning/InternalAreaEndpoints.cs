@@ -168,6 +168,18 @@ internal static class InternalAreaEndpoints
             var existing = await db.Set<InternalAssignment>()
                 .Where(a => a.AreaId == request.AreaId && days.Contains(a.Day) && a.StartTime == request.StartTime && a.EndTime == request.EndTime)
                 .ToListAsync(cancellationToken);
+            if (request.StartTime is not null)
+            {
+                // Neue Uhrzeit für schon eingeplante Personen: ersetzt die bisherige zur selben Zeit, statt einen zweiten Eintrag daneben zu legen.
+                var span = (request.StartTime.Value, request.EndTime ?? TimeOnly.MaxValue);
+                var others = (await db.Set<InternalAssignment>().Where(a => a.AreaId == request.AreaId && days.Contains(a.Day)).ToListAsync(cancellationToken))
+                    .Where(a => !existing.Contains(a) && a.UserIds.Any(userIds.Contains) && PlanningService.SpansOverlap(a.Span(), span));
+                foreach (var other in others)
+                {
+                    RemovePeople(db, other, userIds);
+                }
+            }
+
             foreach (var day in days)
             {
                 var entry = existing.FirstOrDefault(a => a.Day == day);
@@ -210,6 +222,20 @@ internal static class InternalAreaEndpoints
         {
             await transaction.RollbackAsync(cancellationToken);
             return Validation(exception.Message);
+        }
+    }
+
+    /// <summary>Personen aus einem Eintrag nehmen; ohne weitere Personen entfällt er (ohne Speichern).</summary>
+    internal static void RemovePeople(EstrichOneDbContext db, InternalAssignment entry, IReadOnlyCollection<Guid> userIds)
+    {
+        var rest = entry.UserIds.Where(id => !userIds.Contains(id)).ToList();
+        if (rest.Count == 0)
+        {
+            db.Remove(entry);
+        }
+        else
+        {
+            entry.Update(entry.AreaId, entry.Day, entry.StartTime, entry.EndTime, rest, entry.Notes);
         }
     }
 

@@ -46,7 +46,8 @@ import type { AbsenceView, BacklogItem, BauakteDetail, CrewResponse, DirectoryUs
 import type Cockpit from "../../control/Cockpit";
 import type { CockpitMode, CockpitPayload, CockpitRender, MenuItem, PersonOrigin } from "../../control/Cockpit";
 import { openAreaPlan } from "../../util/areaPlanDialog";
-import { openStandardPlan } from "../../util/standardPlanDialog";
+import { type NewStandardRules, openStandardPlan, saveStandardRules } from "../../util/standardPlanDialog";
+import { daysOf } from "../../util/weekdays";
 import { pickPeople } from "../../util/personPicker";
 import { pickSite } from "../../util/sitePicker";
 import { pickDays } from "../../util/daysDialog";
@@ -91,7 +92,7 @@ export default class CockpitController extends BaseController {
 		this.local({
 			mode: "day", anchor: isoDay(new Date()), period: "", filterCount: 0, compact: false, weekend: false, canPlan: false, busy: false, error: "", render: null,
 			filter: { crews: [], region: "", status: "", search: "" }, crewOptions: [], regionOptions: [], statusOptions: [],
-			pool: { mode: "free", search: "", sort: "urgency", urgency: [] }, poolItems: [], poolCount: 0, poolOpen: true,
+			pool: { mode: "free", search: "", sort: "urgency", urgency: [] }, poolItems: [], poolCount: 0, poolAll: 0, poolOpen: true,
 			poolTab: "sites", poolSearch: "", poolFilterCount: 0, peopleItems: [], peopleFree: 0, picked: null, pickedText: "",
 			kpi: { conflicts: 0, changed: 0 },
 			undoText: "", redoText: "", selectedCount: 0, dayStyle: "timeline",
@@ -101,6 +102,7 @@ export default class CockpitController extends BaseController {
 			// Seitenliste eingeklappt, wenn so gewählt, oder ohne eigene Wahl bei schmalem Fenster, damit der Plan ohne Bildlauf passt.
 			const pool = window.localStorage.getItem("eo.cockpit.pool");
 			if (pool === "0" || (pool === null && window.innerWidth < 1100)) this.model().setProperty("/poolOpen", false);
+			if (window.localStorage.getItem("eo.cockpit.poolMode") === "all") this.model().setProperty("/pool/mode", "all");
 			if (window.localStorage.getItem("eo.cockpit.compact") === "1") this.model().setProperty("/compact", true);
 			if (window.localStorage.getItem("eo.cockpit.bigCards") === "1") this.model().setProperty("/dayStyle", "board");
 		} catch { /* Speicher nicht verfügbar */ }
@@ -340,8 +342,6 @@ export default class CockpitController extends BaseController {
 	onPoolOptions(e: Event): void {
 		const m = this.model();
 		const pool = m.getProperty("/pool") as { mode: string; sort: string; urgency: Urgency[] };
-		const mode = new Select({ width: "100%", selectedKey: pool.mode, items: [new Item({ key: "free", text: "Nur noch nicht geplante" }), new Item({ key: "all", text: "Alle offenen" })],
-			change: () => { m.setProperty("/pool/mode", mode.getSelectedKey()); this.renderPool(); } });
 		const due = new Select({ width: "100%", selectedKey: pool.urgency[0] ?? "",
 			items: [["", "Alle"], ["overdue", "Beginn überfällig"], ["soon", "Beginn in den nächsten 7 Tagen"], ["later", "Später"], ["none", "Ohne Termin"]].map(([key, text]) => new Item({ key, text })),
 			change: () => { m.setProperty("/pool/urgency", due.getSelectedKey() ? [due.getSelectedKey()] : []); this.renderPool(); } });
@@ -350,7 +350,7 @@ export default class CockpitController extends BaseController {
 			change: () => { m.setProperty("/pool/sort", sort.getSelectedKey()); this.renderPool(); } });
 		const popover = new Popover({
 			title: "Liste anpassen", placement: "Bottom", contentWidth: "18rem",
-			content: [new VBox({ items: [new Label({ text: "Anzeigen", labelFor: mode }), mode, new Label({ text: "Termin", labelFor: due }).addStyleClass("sapUiSmallMarginTop"), due,
+			content: [new VBox({ items: [new Label({ text: "Termin", labelFor: due }), due,
 				new Label({ text: "Sortieren nach", labelFor: sort }).addStyleClass("sapUiSmallMarginTop"), sort] }).addStyleClass("sapUiSmallMargin")],
 			afterClose: () => popover.destroy(),
 		});
@@ -499,12 +499,18 @@ export default class CockpitController extends BaseController {
 		try { window.localStorage.setItem("eo.cockpit.pool", open ? "1" : "0"); } catch { /* egal */ }
 	}
 
+	/** „Ungeplant“ oder „Alle offenen“, die Wahl bleibt gespeichert. */
+	onPoolMode(): void {
+		try { window.localStorage.setItem("eo.cockpit.poolMode", String(this.model().getProperty("/pool/mode"))); } catch { /* egal */ }
+		this.renderPool();
+	}
+
 	private renderPool(): void {
 		const m = this.model();
 		const pool = m.getProperty("/pool") as { mode: string; sort: string; urgency: Urgency[] };
 		const wanted = new Set(pool.urgency ?? []);
 		const q = String(m.getProperty("/poolSearch") ?? "").trim().toLowerCase();
-		m.setProperty("/poolFilterCount", (pool.mode === "all" ? 1 : 0) + (wanted.size ? 1 : 0) + (pool.sort !== "urgency" ? 1 : 0));
+		m.setProperty("/poolFilterCount", (wanted.size ? 1 : 0) + (pool.sort !== "urgency" ? 1 : 0));
 		const region = String(m.getProperty("/filter/region") ?? "");
 		const today = isoDay(new Date());
 		const rank = { overdue: 0, soon: 1, later: 2, none: 3 };
@@ -531,6 +537,7 @@ export default class CockpitController extends BaseController {
 		}));
 		const free = this.backlog.filter((b) => b.upcomingAssignments === 0);
 		m.setProperty("/poolCount", free.length);
+		m.setProperty("/poolAll", this.backlog.length);
 	}
 
 	onPoolPlan(e: Event): void {
@@ -719,10 +726,18 @@ export default class CockpitController extends BaseController {
 	}
 
 	/** Schritt ausführen, auf den Rückgängig-Stapel legen und als Meldung mit „Rückgängig“ zeigen. */
+	/** Laufende Speicherung; Druckpläne warten darauf, damit die letzte Änderung schon in der PDF steht. */
+	private saving: Promise<unknown> = Promise.resolve();
+
+	private tracked<T>(run: Promise<T>): Promise<T> {
+		this.saving = Promise.allSettled([this.saving, run]);
+		return run;
+	}
+
 	private async runAction(label: string, redo: () => Promise<boolean>, undo: () => Promise<boolean>): Promise<void> {
 		const guarded = (run: () => Promise<boolean>) => async () => {
 			try {
-				const ok = await run();
+				const ok = await this.tracked(run());
 				void this.load(false);
 				return ok;
 			} catch (error) {
@@ -751,8 +766,9 @@ export default class CockpitController extends BaseController {
 		const area = this.board?.areas?.find((a) => a.id === areaId);
 		const ids = days.map(() => uuidv7());
 		const names = userIds.map((id) => this.people.find((p) => p.id === id)?.displayName ?? "Person");
-		const before = (this.board?.internal ?? []).filter((i) => i.areaId === areaId && days.includes(i.day) && (i.startTime ?? null) === time.start
-			&& (i.endTime ?? null) === time.end);
+		// Auch Einträge derselben Personen: Eine neue Uhrzeit ersetzt die bisherige.
+		const before = (this.board?.internal ?? []).filter((i) => !i.standardRuleId && i.areaId === areaId && days.includes(i.day)
+			&& (((i.startTime ?? null) === time.start && (i.endTime ?? null) === time.end) || i.people.some((p) => userIds.includes(p.id))));
 		const label = `${names.length === 1 ? names[0] : `${names.length} Personen`} auf ${area?.code ?? "Bereich"}: ${days.length === 1 ? short(days[0]) : `${days.length} Tage`}`;
 		let warnings: string[] = [];
 		await this.runAction(label,
@@ -810,7 +826,19 @@ export default class CockpitController extends BaseController {
 				async () => { if (rule) await unskip(); else await put(`planning/internal/${entry.id}`, toSaveInternal(entry)); return true; });
 			return;
 		}
+		if (result.kind === "weekly") {
+			await this.planWeekly(result);
+			return;
+		}
 		if (result.kind === "save" && entry) {
+			if (rule) {
+				const scope = await this.askStandardScope(entry);
+				if (!scope) return;
+				if (scope === "always") {
+					await this.changeStandard(rule, entry, result);
+					return;
+				}
+			}
 			const next = { areaId: result.areaId, day: result.days[0], startTime: result.start, endTime: result.end, userIds: result.userIds, notes: result.notes };
 			await this.runAction(`${entry.areaCode} am ${short(entry.day)} geändert${rule ? " (nur dieser Tag)" : ""}`,
 				async () => { await put(`planning/internal/${entry.id}`, next); return true; },
@@ -822,6 +850,50 @@ export default class CockpitController extends BaseController {
 			return;
 		}
 		if (result.kind === "save") await this.planArea(result.areaId, result.userIds, result.days, { start: result.start, end: result.end }, result.notes);
+	}
+
+	/** Dauereinsatz: je Person eine Regel, rückgängig machbar. */
+	private async planWeekly(value: NewStandardRules): Promise<void> {
+		const ids = value.userIds.map(() => uuidv7());
+		const names = value.userIds.map((id) => this.people.find((p) => p.id === id)?.displayName ?? "Person");
+		const code = this.board?.areas?.find((a) => a.id === value.areaId)?.code ?? "Bereich";
+		await this.runAction(`Dauereinsatz ${code} für ${names.length === 1 ? names[0] : `${names.length} Personen`}: ${daysOf(value.weekdays).join(", ")}`,
+			async () => { await saveStandardRules(value, ids); return true; },
+			async () => { for (const id of ids) await del(`planning/standard/${id}`).catch(() => undefined); return true; });
+	}
+
+	/** Zeiten eines Dauereinsatzes geändert: nur an diesem Tag oder ab diesem Tag an allen Wochentagen des Einsatzes. */
+	private askStandardScope(entry: InternalEntry): Promise<"day" | "always" | null> {
+		return new Promise((resolve) => {
+			MessageBox.show(`Dieser Eintrag gehört zu einem Dauereinsatz in ${entry.areaCode}. Soll die Änderung ab ${longDay(entry.day)} immer gelten oder nur an diesem Tag?`, {
+				title: "Dauereinsatz ändern", icon: MessageBox.Icon.QUESTION, actions: ["Ab jetzt immer", "Nur dieser Tag", MessageBox.Action.CANCEL], emphasizedAction: "Ab jetzt immer",
+				onClose: (action: string) => resolve(action === "Ab jetzt immer" ? "always" : action === "Nur dieser Tag" ? "day" : null),
+			});
+		});
+	}
+
+	/** Dauereinsatz ab einem Tag ändern: Die bisherige Regel endet am Vortag, frühere Tage bleiben wie sie waren. */
+	private async changeStandard(rule: string, entry: InternalEntry, value: { areaId: string; userIds: string[]; start: string | null; end: string | null; notes: string | null }): Promise<void> {
+		let old: StandardRule | undefined;
+		try {
+			old = (await get<StandardRule[]>("planning/standard", { userId: entry.people[0]?.id ?? null, all: true })).find((r) => r.id === rule);
+		} catch (error) {
+			this.showError(error);
+			return;
+		}
+		if (!old) return;
+		const saved = old;
+		const ids = value.userIds.map(() => uuidv7());
+		await this.runAction(`Dauereinsatz ${entry.areaCode} ab ${short(entry.day)} geändert`,
+			async () => {
+				await saveStandardRules({ ...value, weekdays: saved.weekdays, validFrom: entry.day, validTo: saved.validTo }, ids, rule);
+				return true;
+			},
+			async () => {
+				for (const id of ids) await del(`planning/standard/${id}`).catch(() => undefined);
+				await put(`planning/standard/${rule}`, toSaveRule(saved));
+				return true;
+			});
 	}
 
 	/** Tagesbesetzung übernehmen: vom vorherigen Arbeitstag auf den gewählten Tag oder aus der Vorwoche auf die Woche. */
@@ -896,7 +968,7 @@ export default class CockpitController extends BaseController {
 	private async send(ops: PlanOperation[], views: PlanAssignment[] = []): Promise<PlanBatchResult | null> {
 		this.applyLocal(ops, views);
 		try {
-			const result = await post<PlanBatchResult>("planning/batch", { operations: ops });
+			const result = await this.tracked(post<PlanBatchResult>("planning/batch", { operations: ops }));
 			void this.load(false);
 			return result;
 		} catch (error) {
@@ -1273,7 +1345,7 @@ export default class CockpitController extends BaseController {
 				${sw("background:var(--sapCriticalElementColor);border-radius:50%;width:.5rem;height:.5rem", "Abwesenheit")}
 				${sw("background:var(--sapSelectedColor);border-radius:50%", "heute")}
 				${sw("background:color-mix(in srgb, var(--sapNeutralBackgroundColor, var(--sapList_AlternatingBackground)) 55%, transparent);box-shadow:inset 0 0 0 1px var(--sapList_BorderColor)", "Wochenende / Feiertag")}
-				${sw("box-shadow:inset 0 0 0 1px var(--sapContent_ForegroundBorderColor);border:1px dashed var(--sapContent_ForegroundBorderColor)", "Standard-Arbeitsplan (wiederkehrend)")}
+				${sw("box-shadow:inset 0 0 0 1px var(--sapContent_ForegroundBorderColor);border:1px dashed var(--sapContent_ForegroundBorderColor)", "Dauereinsatz (wiederkehrend)")}
 				${sw("box-shadow:inset 0 0 0 2px var(--sapContent_FocusColor)", "Ablageziel beim Ziehen")}
 				${sw("background:var(--sapPositiveElementColor)", "Kopieren (Strg beim Ziehen)")}</div>
 			<div class="eoCkLegendTitle">Freigabe (Tageskopf)</div><div class="eoCkLegendGrid">
@@ -1716,9 +1788,9 @@ export default class CockpitController extends BaseController {
 		const rule = entry.standardRuleId;
 		if (!rule) return;
 		const scope = then ? "day" : await new Promise<"day" | "end" | null>((resolve) => {
-			MessageBox.show(`${name} ist laut Standard-Arbeitsplan am ${longDay(entry.day)} in ${entry.areaCode} eingeplant. Nur diesen Tag austragen oder die Regel ab diesem Tag beenden?`, {
-				title: "Standard-Arbeitsplan", icon: MessageBox.Icon.QUESTION, actions: ["Nur dieser Tag", "Regel beenden", MessageBox.Action.CANCEL], emphasizedAction: "Nur dieser Tag",
-				onClose: (action: string) => resolve(action === "Nur dieser Tag" ? "day" : action === "Regel beenden" ? "end" : null),
+			MessageBox.show(`${name} ist laut Dauereinsatz am ${longDay(entry.day)} in ${entry.areaCode} eingeplant. Nur diesen Tag austragen oder den Dauereinsatz ab diesem Tag beenden?`, {
+				title: "Dauereinsatz", icon: MessageBox.Icon.QUESTION, actions: ["Nur dieser Tag", "Dauerhaft beenden", MessageBox.Action.CANCEL], emphasizedAction: "Nur dieser Tag",
+				onClose: (action: string) => resolve(action === "Nur dieser Tag" ? "day" : action === "Dauerhaft beenden" ? "end" : null),
 			});
 		});
 		if (!scope) return;
@@ -1737,7 +1809,7 @@ export default class CockpitController extends BaseController {
 		}
 		if (!before) return;
 		const saved = before;
-		await this.runAction(`Standard-Arbeitsplan beendet: ${name}, ${entry.areaCode} ab ${short(entry.day)}`,
+		await this.runAction(`Dauereinsatz beendet: ${name}, ${entry.areaCode} ab ${short(entry.day)}`,
 			async () => { await post(`planning/standard/${rule}/end`, { day: entry.day }); return true; },
 			async () => { await put(`planning/standard/${rule}`, toSaveRule(saved)); return true; });
 	}
@@ -2000,6 +2072,16 @@ export default class CockpitController extends BaseController {
 
 	// ---- Druck ------------------------------------------------------------------------------------------------------------
 
+	/** PDF erst abrufen, wenn alle Änderungen gespeichert sind. */
+	private async print(url: string): Promise<void> {
+		try {
+			await this.saving;
+			await download(url);
+		} catch (error) {
+			this.showError(error);
+		}
+	}
+
 	private pdfDay(): string {
 		const days = this.days();
 		const today = isoDay(new Date());
@@ -2008,7 +2090,7 @@ export default class CockpitController extends BaseController {
 
 	/** Plantafel der Woche (Kolonnen bzw. Mitarbeiter als Zeilen, A4 oder A3 quer); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist. */
 	private pdfWeek(rows: "crews" | "people", format: "a4" | "a3"): void {
-		download(`/api/v1/planning/print.pdf?mode=week&from=${mondayOf(this.days()[0])}&rows=${rows}&format=${format}&weekend=${this.showWeekend()}`).catch((error: unknown) => this.showError(error));
+		void this.print(`/api/v1/planning/print.pdf?mode=week&from=${mondayOf(this.days()[0])}&rows=${rows}&format=${format}&weekend=${this.showWeekend()}`);
 	}
 
 	onPdfWeek(): void {
@@ -2027,7 +2109,7 @@ export default class CockpitController extends BaseController {
 	private pdfTimeline(week: boolean, format: "a4" | "a3"): void {
 		const from = week ? mondayOf(this.days()[0]) : this.pdfDay();
 		const days = week ? (this.showWeekend() ? 7 : 5) : 1;
-		download(`/api/v1/planning/timeline.pdf?from=${from}&days=${days}&format=${format}`).catch((error: unknown) => this.showError(error));
+		void this.print(`/api/v1/planning/timeline.pdf?from=${from}&days=${days}&format=${format}`);
 	}
 
 	onPdfTimelineDay(): void {
@@ -2043,6 +2125,6 @@ export default class CockpitController extends BaseController {
 	}
 
 	onPdfDay(): void {
-		download(`/api/v1/planning/print.pdf?mode=day&from=${this.pdfDay()}&rows=crews&weekend=${this.showWeekend()}`).catch((error: unknown) => this.showError(error));
+		void this.print(`/api/v1/planning/print.pdf?mode=day&from=${this.pdfDay()}&rows=crews&weekend=${this.showWeekend()}`);
 	}
 }

@@ -74,7 +74,7 @@ internal static class PlanBoardPdf
     private static readonly Color RosterColor = Color.FromRgb(0xB0, 0xB7, 0xBD);
     private static readonly Color Tint = PdfErp.Zebra;
     private static readonly Color HolidayShade = Color.FromRgb(0xD6, 0xD6, 0xD6);
-    private static readonly Color AbsenceShade = Color.FromRgb(0xEC, 0xEC, 0xEC);
+    private static readonly Color AbsenceShade = Color.FromRgb(0xBD, 0xBD, 0xBD);
     private static readonly Color Alert = Color.FromRgb(0xAA, 0x08, 0x08);
 
     private const double CardSize = 7;

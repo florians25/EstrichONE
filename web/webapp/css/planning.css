@@ -941,3 +941,8 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 /* Kurzmeldungen im Cockpit unten rechts, damit sie Ansichtsumschalter und Werkzeugleiste nicht verdecken */
 body.eoCkActive .eoToasts { top: auto !important; bottom: 1rem; flex-direction: column-reverse; padding-top: 0; }
 .eoLinesStrip .sapMMsgStripMessage, .eoLinesStrip .sapMText { white-space: pre-line; }
+
+/* Wochentage im Dialog „Intern einplanen“: gleich breit in einer Zeile */
+.eoWeekdayRow { gap: 0.25rem; }
+.eoWeekdayRow > .sapMBtn { flex: 1 1 0; min-width: 0; }
+.eoCkPoolHead .eoSegFill > .sapMSegBBtn { padding-inline: 0.125rem; }

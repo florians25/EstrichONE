@@ -77,12 +77,14 @@ Einträge behandeln können.
 
 Vorrang (der Eintrag entfällt an diesem Tag): Ausnahme, Feiertag des Bundeslandes, jede Abwesenheit (auch halbtags), ein
 Einsatz auf einer Baustelle mit der Person, ein eigener Eintrag der Person auf einem Bereich zur überlappenden Zeit.
-Inaktive Benutzer und Bereiche erzeugen keine Einträge.
+Überschneiden sich zwei Regeln einer Person im selben Bereich, gilt die zuletzt geänderte. Inaktive Benutzer und Bereiche
+erzeugen keine Einträge. `POST /internal` mit Uhrzeit ersetzt überlappende Einträge derselben Personen im Bereich.
+Die Druckpläne (`print.pdf`, `work-plan.pdf`, `timeline.pdf`) tragen `Cache-Control: private, no-store`.
 
 | Methode | Pfad (`/api/v1/planning/standard`) | Recht | Zweck |
 |---|---|---|---|
 | GET | `?userId&all` | `planning.read` | Regeln (ohne `all` nur noch gültige), mit `summary` wie „Mo, Mi 09:00 bis 15:00 Uhr, VERW“ |
-| PUT | `/{id}` (`SaveStandardPlanRule`) | `planning.manage` | Regel anlegen oder ändern; 404 `AREA_NOT_FOUND`, 422 bei ungültigen Angaben oder Wechsel der Person |
+| PUT | `/{id}` (`SaveStandardPlanRule`) | `planning.manage` | Regel anlegen oder ändern; `replaceExisting` ersetzt eigene Einträge der Person im Bereich ab heute (geänderte Tage der Regel, überlappende Zeiten), `replacesRuleId` löst eine bisherige Regel ab `validFrom` ab (sie endet am Vortag, ihre Ausnahmen gehen über); 404 `AREA_NOT_FOUND`, 422 bei ungültigen Angaben oder Wechsel der Person |
 | DELETE | `/{id}` | `planning.manage` | Regel samt Ausnahmen löschen |
 | POST | `/{id}/skip` `{ day }` | `planning.manage` | Ausnahme: an diesem Tag nicht |
 | DELETE | `/{id}/skip/{day}` | `planning.manage` | Ausnahme aufheben (Rückgängig) |

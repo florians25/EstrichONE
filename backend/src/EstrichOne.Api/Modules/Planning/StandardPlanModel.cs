@@ -151,14 +151,16 @@ public static class StandardPlan
 
     /// <summary>
     /// Einträge der Regeln im Zeitraum. Vorrang haben Ausnahmen, Feiertage, Abwesenheiten, Baustellen und eigene Einplanungen zur selben
-    /// Zeit. Je Regel und Tag ein Eintrag mit der Person (<see cref="VirtualId"/>).
+    /// Zeit. Überschneiden sich zwei Regeln einer Person im selben Bereich, gilt die zuletzt geänderte. Je Regel und Tag ein Eintrag mit der
+    /// Person (<see cref="VirtualId"/>).
     /// </summary>
     public static List<(InternalAssignment Entry, Guid RuleId)> Expand(IEnumerable<StandardPlanRule> rules, IEnumerable<StandardPlanSkip> skips,
         DateOnly from, DateOnly to, IReadOnlySet<DateOnly> holidays, Func<Guid, DateOnly, DayFacts> facts)
     {
         var skipped = skips.Select(s => (s.RuleId, s.Day)).ToHashSet();
         var result = new List<(InternalAssignment, Guid)>();
-        foreach (var rule in rules.Where(r => !r.IsEmpty))
+        var taken = new Dictionary<(Guid User, Guid Area, DateOnly Day), List<(TimeOnly From, TimeOnly To)>>();
+        foreach (var rule in rules.Where(r => !r.IsEmpty).OrderByDescending(r => r.UpdatedAt).ThenByDescending(r => r.Id))
         {
             var start = rule.ValidFrom is { } vf && vf > from ? vf : from;
             var end = rule.ValidTo is { } vt && vt < to ? vt : to;
@@ -176,6 +178,18 @@ public static class StandardPlan
                     continue;
                 }
 
+                var key = (rule.UserId, rule.AreaId, day);
+                if (!taken.TryGetValue(key, out var spans))
+                {
+                    taken[key] = spans = [];
+                }
+
+                if (spans.Any(other => PlanningService.SpansOverlap(other, span)))
+                {
+                    continue;
+                }
+
+                spans.Add(span);
                 var entry = InternalAssignment.Create(VirtualId(rule.Id, day));
                 entry.Update(rule.AreaId, day, rule.StartTime, rule.EndTime, [rule.UserId], rule.Notes);
                 result.Add((entry, rule.Id));

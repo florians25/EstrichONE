@@ -1,5 +1,5 @@
 /**
- * Standard-Arbeitsplan pflegen: wiederkehrende Einplanungen einzelner Personen auf interne Bereiche, z. B. „Martina Keller arbeitet montags
+ * Dauereinsätze (Standard-Arbeitsplan) pflegen: wiederkehrende Einplanungen einzelner Personen auf interne Bereiche, z. B. „Martina Keller arbeitet montags
  * und mittwochs von 09:00 bis 15:00 Uhr in der Verwaltung“. Die Einträge erscheinen ohne weiteres Planen in Cockpit, Wochenplan, Arbeitsplan
  * und Apps; Abwesenheiten und Baustellen gehen vor (siehe docs/planung-api.md, „Standard-Arbeitsplan“).
  */
@@ -12,19 +12,16 @@ import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
 import MessageBox from "sap/m/MessageBox";
 import type Event from "sap/ui/base/Event";
-import { del, get, problemMessage, put } from "./api";
+import { del, get, post, problemMessage, put } from "./api";
 import { openForm } from "./forms";
 import { uuidv7 } from "./ids";
 import { session } from "./session";
 import { showToast } from "./toast";
 import { planningChanged } from "./assignmentDialog";
+import { openAreaPlan } from "./areaPlanDialog";
+import { isoDay } from "./days";
+import { daysOf, maskOf, WEEKDAYS } from "./weekdays";
 import type { PlanArea, StandardRule } from "./cockpitModels";
-
-export const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] as const;
-
-/** Wochentage als Bitmaske (Mo = 1 … So = 64) aus Kürzeln. */
-export const maskOf = (days: string[]): number => days.reduce((m, d) => m | (1 << WEEKDAYS.indexOf(d as (typeof WEEKDAYS)[number])), 0);
-export const daysOf = (mask: number): string[] => WEEKDAYS.filter((_, i) => (mask & (1 << i)) !== 0);
 
 const date = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : "");
 
@@ -45,20 +42,57 @@ export interface StandardPlanOptions {
 	areaId?: string;
 }
 
-/** Regel anlegen oder bearbeiten; liefert die gespeicherte Regel oder null. */
-export async function editStandardRule(options: StandardPlanOptions, rule: StandardRule | null): Promise<StandardRule | null> {
+export interface NewStandardRules {
+	areaId: string; userIds: string[]; weekdays: number; start: string | null; end: string | null; validFrom: string | null; validTo: string | null; notes: string | null;
+}
+
+/** Dauereinsatz für mehrere Personen speichern, je Person eine Regel; bisherige Einträge zur selben Zeit weichen den neuen Zeiten. */
+export async function saveStandardRules(value: NewStandardRules, ids: string[] = value.userIds.map(() => uuidv7()), replacesRuleId?: string): Promise<StandardRule[]> {
+	const saved: StandardRule[] = [];
+	for (const [i, userId] of value.userIds.entries()) {
+		saved.push(await put<StandardRule>(`planning/standard/${ids[i]}`, {
+			userId, areaId: value.areaId, weekdays: value.weekdays, startTime: value.start, endTime: value.end, validFrom: value.validFrom, validTo: value.validTo,
+			notes: value.notes, replaceExisting: true, replacesRuleId,
+		}));
+	}
+	planningChanged();
+	return saved;
+}
+
+/** Dauereinsatz anlegen: Personen, Wochentage und Uhrzeit in einem Dialog; false bei Abbruch. */
+async function addStandardRules(options: StandardPlanOptions): Promise<boolean> {
+	const result = await openAreaPlan({
+		areas: options.areas, people: options.people, areaId: options.areaId ?? options.areas[0]?.id ?? "", day: isoDay(new Date()), entry: null, status: () => [],
+		showWeekend: true, weekly: true,
+	});
+	if (!result || result.kind === "delete") return false;
+	try {
+		if (result.kind === "weekly") {
+			const saved = await saveStandardRules(result);
+			showToast(saved.length === 1 ? `Dauereinsatz gespeichert: ${saved[0].userName}, ${saved[0].summary}` : `Dauereinsatz für ${saved.length} Personen gespeichert: ${saved[0].summary}`);
+		} else {
+			await post("planning/internal", { areaId: result.areaId, userIds: result.userIds, days: result.days, startTime: result.start, endTime: result.end, notes: result.notes });
+			planningChanged();
+			showToast("Einplanung gespeichert");
+		}
+		return true;
+	} catch (error) {
+		MessageBox.error(problemMessage(error));
+		return true;
+	}
+}
+
+/** Dauereinsatz bearbeiten; liefert die gespeicherte Regel oder null. */
+async function editStandardRule(options: StandardPlanOptions, rule: StandardRule): Promise<StandardRule | null> {
 	const workday = session.workday();
-	const id = rule?.id ?? uuidv7();
 	let saved: StandardRule | null = null;
 	await openForm({
-		title: rule ? "Regel bearbeiten" : "Regel hinzufügen",
+		title: "Dauereinsatz bearbeiten",
 		width: "34rem",
 		intro: "Die Person erscheint an diesen Tagen automatisch im Plan. Urlaub, Krankheit und Einsätze auf Baustellen gehen vor.",
 		initial: {
-			userId: rule?.userId ?? options.userId ?? null, areaId: rule?.areaId ?? options.areaId ?? options.areas[0]?.id ?? null,
-			days: rule ? daysOf(rule.weekdays) : ["Mo", "Mi"], timed: rule ? !!rule.startTime : true,
-			startTime: rule?.startTime ?? workday.start, endTime: rule?.endTime ?? workday.end, validFrom: rule?.validFrom ?? null, validTo: rule?.validTo ?? null,
-			notes: rule?.notes ?? "",
+			userId: rule.userId, areaId: rule.areaId, days: daysOf(rule.weekdays), timed: !!rule.startTime, startTime: rule.startTime ?? workday.start,
+			endTime: rule.endTime ?? workday.end, validFrom: rule.validFrom, validTo: rule.validTo, notes: rule.notes ?? "", replace: true,
 		},
 		fields: [
 			{ key: "userId", label: "Person", type: "select", required: true, options: options.people.map((p) => ({ key: p.id, text: p.name })) },
@@ -73,15 +107,16 @@ export async function editStandardRule(options: StandardPlanOptions, rule: Stand
 			{ key: "validTo", label: "Gültig bis (optional)", type: "date",
 				validate: (v, all) => (v && all.validFrom && String(v) < String(all.validFrom) ? "„Gültig bis“ liegt vor „Gültig ab“." : null) },
 			{ key: "notes", label: "Hinweis", type: "textarea", rows: 2, maxLength: 500, placeholder: "z. B. Angebote und Rechnungen" },
+			{ key: "replace", label: "Einzeln geänderte Tage anpassen", type: "switch", help: "Ein: Die neuen Zeiten gelten ab heute auch an Tagen, die von Hand geändert wurden." },
 		],
 		submitText: "Speichern",
 		submit: async (v) => {
-			saved = await put<StandardRule>(`planning/standard/${id}`, {
+			saved = await put<StandardRule>(`planning/standard/${rule.id}`, {
 				userId: v.userId, areaId: v.areaId, weekdays: maskOf((v.days as string[]) ?? []), startTime: v.timed ? v.startTime || null : null,
-				endTime: v.timed ? v.endTime || null : null, validFrom: v.validFrom || null, validTo: v.validTo || null, notes: v.notes || null,
+				endTime: v.timed ? v.endTime || null : null, validFrom: v.validFrom || null, validTo: v.validTo || null, notes: v.notes || null, replaceExisting: !!v.replace,
 			});
 			planningChanged();
-			showToast(`Standard-Arbeitsplan gespeichert: ${saved.userName}, ${saved.summary}`);
+			showToast(`Dauereinsatz gespeichert: ${saved.userName}, ${saved.summary}`);
 			return true;
 		},
 	});
@@ -92,7 +127,7 @@ export async function editStandardRule(options: StandardPlanOptions, rule: Stand
 export async function openStandardPlan(options: StandardPlanOptions): Promise<void> {
 	const canEdit = session.has("planning.manage");
 	let rules: StandardRule[] = [];
-	const list = new List({ mode: canEdit ? "Delete" : "None", noDataText: "Noch kein Standard-Arbeitsplan. Mit „Regel hinzufügen“ anlegen.", growing: true });
+	const list = new List({ mode: canEdit ? "Delete" : "None", noDataText: "Noch keine Dauereinsätze. Mit „Dauereinsatz anlegen“ beginnen.", growing: true });
 	list.addStyleClass("eoStdList");
 	const search = new SearchField({ placeholder: "Person oder Bereich", width: "100%", liveChange: () => fill() });
 	const fill = () => {
@@ -121,14 +156,14 @@ export async function openStandardPlan(options: StandardPlanOptions): Promise<vo
 		const item = e.getParameter("listItem" as never) as unknown as StandardListItem;
 		const rule = rules.find((r) => r.id === item.data("rule"));
 		if (!rule) return;
-		MessageBox.confirm(`Regel „${rule.summary}“ für ${rule.userName} löschen? Bereits vergangene Tage bleiben im Plan unverändert sichtbar, solange die Regel besteht; nach dem Löschen entfällt sie ganz. Zum Beenden ab einem Tag stattdessen „Gültig bis“ setzen.`, {
-			title: "Regel löschen", actions: ["Löschen", MessageBox.Action.CANCEL], emphasizedAction: "Löschen",
+		MessageBox.confirm(`Dauereinsatz „${rule.summary}“ für ${rule.userName} löschen? Bereits vergangene Tage bleiben im Plan unverändert sichtbar, solange der Dauereinsatz besteht; nach dem Löschen entfallen sie ganz. Zum Beenden ab einem Tag stattdessen „Gültig bis“ setzen.`, {
+			title: "Dauereinsatz löschen", actions: ["Löschen", MessageBox.Action.CANCEL], emphasizedAction: "Löschen",
 			onClose: async (action: string) => {
 				if (action !== "Löschen") return;
 				try {
 					await del(`planning/standard/${rule.id}`);
 					planningChanged();
-					showToast(`Regel gelöscht: ${rule.userName}, ${rule.summary}`);
+					showToast(`Dauereinsatz gelöscht: ${rule.userName}, ${rule.summary}`);
 					await reload();
 				} catch (error) {
 					MessageBox.error(problemMessage(error));
@@ -137,13 +172,13 @@ export async function openStandardPlan(options: StandardPlanOptions): Promise<vo
 		});
 	});
 	const dialog = new Dialog({
-		title: "Standard-Arbeitsplan", contentWidth: "40rem", contentHeight: "28rem", resizable: true,
+		title: "Dauereinsätze", contentWidth: "40rem", contentHeight: "28rem", resizable: true,
 		content: [new VBox({ items: [
-			new Text({ text: "Wiederkehrende Einplanungen auf interne Bereiche, z. B. Bürozeiten. Sie erscheinen automatisch in Cockpit, Wochenplan, Arbeitsplan und Apps. Abwesenheiten und Einsätze auf Baustellen gehen vor; im Cockpit lässt sich ein einzelner Tag entplanen." }).addStyleClass("eoMuted sapUiSmallMarginBottom"),
+			new Text({ text: "Feste Zeiten an gewählten Wochentagen, z. B. Bürozeiten der Verwaltung. Sie erscheinen automatisch in Cockpit, Wochenplan, Arbeitsplan und Apps. Abwesenheiten und Einsätze auf Baustellen gehen vor; im Cockpit lässt sich ein einzelner Tag entplanen." }).addStyleClass("eoMuted sapUiSmallMarginBottom"),
 			search, list,
 		] }).addStyleClass("sapUiSmallMargin")],
 		buttons: [
-			...(canEdit ? [new Button({ text: "Regel hinzufügen", icon: "sap-icon://add", type: "Emphasized", press: async () => { if (await editStandardRule(options, null)) await reload(); } })] : []),
+			...(canEdit ? [new Button({ text: "Dauereinsatz anlegen", icon: "sap-icon://add", type: "Emphasized", press: async () => { if (await addStandardRules(options)) await reload(); } })] : []),
 			new Button({ text: "Schließen", press: () => dialog.close() }),
 		],
 		afterClose: () => dialog.destroy(),

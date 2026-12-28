@@ -21,7 +21,8 @@ EstrichONE bietet mehrere Ansichten auf dieselben Daten:
 
 ![Planungs-Cockpit](bilder/cockpit.png "Das Planungs-Cockpit mit der Zeitachse des Tages (erfundene Beispieldaten)")
 
-1. **Baustellen**: alles, was noch keinen Termin hat, nach Dringlichkeit sortiert. Daneben schaltet **Personen** auf
+1. **Baustellen**: **Ungeplant** zeigt alles ohne kommenden Einsatz, **Alle offenen** daneben auch schon geplante Baustellen,
+   nach Dringlichkeit sortiert. Die Auswahl bleibt gespeichert. Daneben schaltet **Personen** auf
    die Mitarbeiterliste um. Das Suchfeld gilt für die angezeigte Liste, das Filtersymbol wählt Anzeige, Termin und
    Sortierung.
 2. **Wochentage**: ein Klick öffnet den Tag. Rechts daneben steht, ob der Tag freigegeben ist.
@@ -32,7 +33,7 @@ EstrichONE bietet mehrere Ansichten auf dieselben Daten:
 In der Kopfzeile stehen außerdem **Heute** und die Pfeile zum Blättern, die Ansichten **Tag**, **Woche**, **2 Wochen**
 und **Monat** sowie **Einsatz planen**. **Konflikte** sowie **Rückgängig** und **Wiederholen** erscheinen nur, wenn es
 etwas zu zeigen oder zurückzunehmen gibt. Unter **Mehr** finden Sie die seltener gebrauchten Funktionen: **Besetzung
-übernehmen**, **Drucken**, **Karte und Fahrtreihenfolge**, **Intern einplanen**, **Standard-Arbeitsplan**, **Suchen und
+übernehmen**, **Drucken**, **Karte und Fahrtreihenfolge**, **Intern einplanen**, **Dauereinsätze**, **Suchen und
 filtern**, **Darstellung**, **Legende**, **Bedienung** und **Neu laden**.
 
 ### In der Zeitachse planen
@@ -104,22 +105,27 @@ Neue Einsätze ohne eigene Uhrzeit beginnen und enden zur **Tagesarbeitszeit** d
 den Apps. Die Zeit stellen Sie unter **Verwaltung** → **Firma** → **Planung** ein (Kapitel 9). Die Pausenregel bleibt das
 gesetzliche Minimum nach § 4 ArbZG.
 
-### Standard-Arbeitsplan (wiederkehrende Einplanung)
+### Dauereinsätze (feste Zeiten der Verwaltung)
 
 Für Mitarbeitende mit festen Tagen, etwa „arbeitet montags und mittwochs von 09:00 bis 15:00 Uhr in der Verwaltung“,
-legen Sie einen **Standard-Arbeitsplan** an: **Mehr** → **Standard-Arbeitsplan**.
+legen Sie einen **Dauereinsatz** an. Er gilt jede Woche, bis Sie ihn ändern oder beenden.
 
-- Eine Regel besteht aus Person, Bereich (z. B. VERW, LAGER), Wochentagen, Uhrzeit von bis oder ganztägig und optional
-  einem Zeitraum **gültig ab** und **gültig bis**.
+- **Anlegen**: **Mehr** → **Dauereinsätze** → **Dauereinsatz anlegen**. Oder in jedem Dialog **Intern einplanen** (**+ Person**
+  in der Zeile des Bereichs) unter **Wiederholung** auf **Jede Woche** stellen. Personen wählen, Wochentage antippen,
+  Uhrzeit eintragen, fertig. Mehrere Personen gehen in einem Schritt. **Gültig bis** bleibt leer, wenn der Einsatz
+  unbefristet gilt.
+- **Zeiten ändern**: Eintrag im Cockpit anklicken, Uhrzeit ändern, speichern. EstrichONE fragt **Ab jetzt immer** oder **Nur
+  dieser Tag**. **Ab jetzt immer** ändert alle folgenden Wochen, frühere Tage bleiben, wie sie waren.
+- Neue Zeiten ersetzen die bisherigen, auch an Tagen, die vorher von Hand geändert wurden. Der nächste Wochenplan (PDF)
+  zeigt sofort den neuen Stand.
 - Die Einträge erscheinen ohne weiteres Planen im Cockpit (mit der Kennzeichnung **Standard**), im Wochenplan, in der
   Tageseinteilung, im Arbeitsplan, unter Heute und in den Apps.
 - **Vorrang**: Urlaub, Krankheit und andere Abwesenheiten, Feiertage sowie Einsätze auf Baustellen gehen vor. Wer an einem
-  Regeltag auf eine Baustelle eingeplant wird, erscheint an dem Tag nur dort, ohne Konflikt.
-- Entplanen Sie einen Standard-Eintrag (x, Entf, Ziehen), fragt EstrichONE **Nur dieser Tag** oder **Regel beenden**.
-  **Nur dieser Tag** legt eine Ausnahme an, **Regel beenden** lässt die Regel am Vortag enden. Beides lässt sich mit
-  **Rückgängig** zurücknehmen. Ändern Sie einen Standard-Eintrag über den Dialog, gilt die Änderung nur für diesen Tag.
+  dieser Tage auf eine Baustelle eingeplant wird, erscheint an dem Tag nur dort, ohne Konflikt.
+- Entplanen Sie einen Eintrag (x, Entf, Ziehen), fragt EstrichONE **Nur dieser Tag** oder **Dauerhaft beenden**. Beides lässt
+  sich mit **Rückgängig** zurücknehmen.
 
-![Standard-Arbeitsplan](bilder/standardplan.png "Standard-Arbeitsplan pflegen: Regeln je Person und Bereich (erfundene Beispieldaten)")
+![Dauereinsätze](bilder/standardplan.png "Dauereinsätze pflegen: feste Tage und Zeiten je Person und Bereich (erfundene Beispieldaten)")
 
 ### Personen einteilen
 
@@ -320,7 +326,7 @@ Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schw
   Ein Einsatz ohne Uhrzeit wird als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
 - **Interne Bereiche** (z. B. Bürozeit auf VERW) erscheinen als eigenes, leicht grau hinterlegtes Kästchen mit dem
   Kürzel fett und der Bezeichnung, z. B. „07:00 **VERW** Verwaltung 15:30“; sie zählen wie Einsätze zu den Stunden.
-- **Abwesenheiten** erscheinen als hellgrauer Balken über das ganze Stundenraster mit **Abwesend**, für alle Arten
+- **Abwesenheiten** erscheinen als grauer Balken über das ganze Stundenraster mit **Abwesend**, für alle Arten
   gleich und ohne Grund.
 - **Pause** (Spalte **Pa.**) wird automatisch nach § 4 Arbeitszeitgesetz berechnet: bei mehr als 6 bis 9 Stunden
   Arbeitszeit mindestens 0:30, bei mehr als 9 Stunden mindestens 0:45, bis 6 Stunden keine. Maßgeblich ist die

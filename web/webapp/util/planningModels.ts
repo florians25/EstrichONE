@@ -268,10 +268,11 @@ export function navQuery(values: Record<string, string | null | undefined>): voi
  * mit dem Dateinamen des Servers; Fehler kommen als verständliche Meldung statt als gespeicherte Fehlerseite.
  */
 export async function download(url: string): Promise<void> {
-	let response = await fetch(url, { credentials: "same-origin" });
+	// Immer frisch vom Server: Druckpläne zeigen den Stand beim Klick.
+	let response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
 	if (response.status === 401) {
 		await api("auth/me", { quiet: true }).catch(() => undefined);
-		response = await fetch(url, { credentials: "same-origin" });
+		response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
 	}
 	if (!response.ok) {
 		let message = `Download fehlgeschlagen (Status ${response.status}).`;

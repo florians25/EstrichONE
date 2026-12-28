@@ -19,8 +19,14 @@ namespace EstrichOne.Api.Modules.Planning;
 /// </summary>
 internal static class PlanningPrint
 {
-    public static void Map(RouteGroupBuilder planning)
+    public static void Map(RouteGroupBuilder routes)
     {
+        // Jede PDF entsteht beim Abruf aus dem aktuellen Stand und darf nirgends zwischengespeichert werden.
+        var planning = routes.MapGroup(string.Empty).AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "private, no-store";
+            return await next(context);
+        });
         planning.MapGet("/print.pdf", CreateAsync).WithName("PlanningPdf")
             .WithSummary("Plantafel als PDF: mode=week|day (day: Tageseinteilung als Formular), from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); "
                 + "Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)")

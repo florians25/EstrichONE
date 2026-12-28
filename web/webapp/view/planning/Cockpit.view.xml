@@ -54,7 +54,7 @@
 								</MenuItem>
 								<MenuItem text="Karte und Fahrtreihenfolge" icon="sap-icon://map-2" press=".onMap"/>
 								<MenuItem text="Intern einplanen (z. B. Büro)" icon="sap-icon://building" press=".onPlanInternal" visible="{view>/canPlan}"/>
-								<MenuItem text="Standard-Arbeitsplan" icon="sap-icon://date-time" press=".onStandardPlan"/>
+								<MenuItem text="Dauereinsätze (z. B. Verwaltung)" icon="sap-icon://date-time" press=".onStandardPlan"/>
 								<MenuItem text="Suchen und filtern" icon="sap-icon://filter" press=".onFilterOpen" startsSection="true"/>
 								<MenuItem text="Darstellung" icon="sap-icon://action-settings" press=".onViewOptions"/>
 								<MenuItem text="Legende" icon="sap-icon://palette" press=".onLegendMenu" startsSection="true"/>
@@ -73,15 +73,23 @@
 					<HBox class="eoCkPoolHead" renderType="Bare" alignItems="Center">
 						<SegmentedButton id="ckPoolTab" selectedKey="{view>/poolTab}" selectionChange=".onPoolTab" width="100%" class="eoSegFill">
 							<items>
-								<SegmentedButtonItem key="sites" text="{= 'Baustellen (' + ${view>/poolCount} + ')' }" tooltip="Baustellen, die noch nicht geplant sind"/>
+								<SegmentedButtonItem key="sites" text="Baustellen" tooltip="Baustellen zum Einplanen"/>
 								<SegmentedButtonItem key="people" text="{= 'Personen (' + ${view>/peopleFree} + ')' }" tooltip="Personen, die an diesem Tag noch frei sind"/>
 							</items>
 						</SegmentedButton>
 					</HBox>
 					<HBox class="eoCkPoolHead" renderType="Bare" alignItems="Center">
 						<SearchField value="{view>/poolSearch}" liveChange=".onPoolFilter" placeholder="{= ${view>/poolTab} === 'people' ? 'Name' : 'Name, Ort, Kunde' }" width="100%"/>
-						<Button icon="sap-icon://filter" type="{= ${view>/poolFilterCount} > 0 ? 'Attention' : 'Transparent' }" tooltip="Liste anpassen: alle offenen, Termin, Sortierung" press=".onPoolOptions" visible="{= ${view>/poolTab} !== 'people' }"/>
+						<Button icon="sap-icon://filter" type="{= ${view>/poolFilterCount} > 0 ? 'Attention' : 'Transparent' }" tooltip="Liste anpassen: Termin, Sortierung" press=".onPoolOptions" visible="{= ${view>/poolTab} !== 'people' }"/>
 						<Button icon="sap-icon://close-command-field" type="Transparent" tooltip="Liste ausblenden" press=".onTogglePool"/>
+					</HBox>
+					<HBox class="eoCkPoolHead" renderType="Bare" alignItems="Center" visible="{= ${view>/poolTab} !== 'people' }">
+						<SegmentedButton id="ckPoolMode" selectedKey="{view>/pool/mode}" selectionChange=".onPoolMode" width="100%" class="eoSegFill">
+							<items>
+								<SegmentedButtonItem key="free" text="{= 'Ungeplant (' + ${view>/poolCount} + ')' }" tooltip="Offene Baustellen ohne kommenden Einsatz"/>
+								<SegmentedButtonItem key="all" text="{= 'Alle offenen (' + ${view>/poolAll} + ')' }" tooltip="Alle offenen Baustellen, auch schon geplante"/>
+							</items>
+						</SegmentedButton>
 					</HBox>
 					<VBox renderType="Bare" visible="{= ${view>/poolTab} === 'people' }" class="eoCkPeopleBox">
 						<Text text="{view>/peopleHint}" class="eoCkPeopleHint" visible="{= !!${view>/peopleHint} }"/>

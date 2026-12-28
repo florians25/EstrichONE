@@ -1206,7 +1206,7 @@ export default class Cockpit extends Control {
 		const tools = el("div", "eoCkBoardTools");
 		if (data.canPlan) {
 			tools.append(this.button("Person hinzufügen", "sap-icon://add-employee", () => this.act("areaPerson", { areaId: area.id, day: day.day }), "eoCkBtnGhost"));
-			tools.append(this.button("Standard-Arbeitsplan", "sap-icon://date-time", () => this.act("standard", { areaId: area.id, day: day.day }), "eoCkBtnGhost",
+			tools.append(this.button("Dauereinsätze", "sap-icon://date-time", () => this.act("standard", { areaId: area.id, day: day.day }), "eoCkBtnGhost",
 				"Wiederkehrende Einplanungen auf diesen Bereich pflegen"));
 		}
 		head.append(tools);
@@ -1296,7 +1296,7 @@ export default class Cockpit extends Control {
 		head.append(el("span", "eoCkAreaCode", entry.areaCode), el("span", "eoCkTime", time));
 		if (entry.standardRuleId) {
 			const tag = el("span", "eoCkStdTag", "Standard");
-			tag.title = "Aus dem Standard-Arbeitsplan (wiederkehrend). Entplanen fragt: nur dieser Tag oder Regel beenden.";
+			tag.title = "Dauereinsatz (wiederkehrend). Entplanen fragt: nur dieser Tag oder dauerhaft beenden.";
 			head.append(tag);
 			box.classList.add("eoCkStd");
 		}
@@ -1305,7 +1305,7 @@ export default class Cockpit extends Control {
 			w.title = entry.warnings.join("\n");
 			head.append(w);
 		}
-		head.title = [`${entry.areaCode} ${entry.areaName}, ${time}`, entry.standardRuleId ? "Standard-Arbeitsplan" : "", entry.notes ?? "", ...entry.warnings.map((w) => `Hinweis: ${w}`),
+		head.title = [`${entry.areaCode} ${entry.areaName}, ${time}`, entry.standardRuleId ? "Dauereinsatz" : "", entry.notes ?? "", ...entry.warnings.map((w) => `Hinweis: ${w}`),
 			data.canPlan ? "Klick: bearbeiten" : ""].filter(Boolean).join("\n");
 		head.setAttribute("aria-label", `${entry.areaCode} ${entry.areaName}, ${time}${entry.warnings.length ? `, ${entry.warnings.length} Hinweise` : ""}`);
 		head.addEventListener("click", (e) => { e.stopPropagation(); if (data.canPlan) this.fireEvent("areaOpen", { entryId: entry.id }); });

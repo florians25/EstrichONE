@@ -12,9 +12,14 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <summary>Regel des Standard-Arbeitsplans anlegen oder ändern.</summary>
 /// <param name="Weekdays">Bitmaske: Montag = 1, Dienstag = 2, Mittwoch = 4, Donnerstag = 8, Freitag = 16, Samstag = 32, Sonntag = 64.</param>
 /// <param name="StartTime">Leer = ganztägig.</param>
+/// <param name="ReplaceExisting">
+/// Von Hand angelegte oder geänderte Einträge der Person in diesem Bereich ab heute durch die Regel ersetzen, damit die neuen Zeiten überall gelten.
+/// </param>
+/// <param name="ReplacesRuleId">Bisherige Regel, die diese ab <paramref name="ValidFrom"/> ablöst: Sie endet am Vortag, ihre Ausnahmen gehen über.</param>
 public sealed record SaveStandardPlanRuleRequest(
     Guid UserId, Guid AreaId, [property: Range(1, 127)] int Weekdays, TimeOnly? StartTime = null, TimeOnly? EndTime = null, DateOnly? ValidFrom = null,
-    DateOnly? ValidTo = null, [property: MaxLength(500)] string? Notes = null);
+    DateOnly? ValidTo = null, [property: MaxLength(500)] string? Notes = null, bool ReplaceExisting = false,
+    Guid? ReplacesRuleId = null);
 
 /// <summary>Tag einer Regel (Ausnahme anlegen bzw. Regel ab diesem Tag beenden).</summary>
 public sealed record StandardPlanDayRequest(DateOnly Day);
@@ -120,8 +125,52 @@ internal static class StandardPlanEndpoints
             db.Add(rule);
         }
 
+        if (request.ReplaceExisting)
+        {
+            await ReplaceEntriesAsync(db, rule, request.ReplacesRuleId, cancellationToken);
+        }
+
+        if (created && request.ReplacesRuleId is { } oldId && request.ValidFrom is { } start
+            && await db.Set<StandardPlanRule>().SingleOrDefaultAsync(r => r.Id == oldId, cancellationToken) is { } old)
+        {
+            if (old.UserId == rule.UserId)
+            {
+                // Vom Nachverfolger lesen: Ausnahmen geänderter Tage sind oben schon entfernt.
+                var skips = await db.Set<StandardPlanSkip>().Where(s => s.RuleId == oldId && s.Day >= start).ToListAsync(cancellationToken);
+                db.AddRange(skips.Where(s => db.Entry(s).State != EntityState.Deleted).Select(s => StandardPlanSkip.Create(rule.Id, s.Day)));
+            }
+
+            old.EndBefore(start);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok((await ViewsAsync(db, [rule], cancellationToken)).Single());
+    }
+
+    /// <summary>
+    /// Eigene Einträge der Person ab heute an den Tagen der Regel entfernen: geänderte Tage dieser Regel (samt Ausnahme) und Einträge im selben
+    /// Bereich zur selben Zeit. Bewusst entplante Tage bleiben frei.
+    /// </summary>
+    private static async Task ReplaceEntriesAsync(EstrichOneDbContext db, StandardPlanRule rule, Guid? replacedId, CancellationToken cancellationToken)
+    {
+        var from = DateOnly.FromDateTime(DateTime.Now);
+        var span = rule.StartTime is { } s ? (s, rule.EndTime ?? TimeOnly.MaxValue) : (TimeOnly.MinValue, TimeOnly.MaxValue);
+        var entries = await db.Set<InternalAssignment>().Where(a => a.Day >= from && a.AreaId == rule.AreaId).ToListAsync(cancellationToken);
+        foreach (var entry in entries.Where(a => a.UserIds.Contains(rule.UserId) && rule.AppliesTo(a.Day)))
+        {
+            var own = entry.Id == StandardPlan.VirtualId(rule.Id, entry.Day) ? rule.Id
+                : replacedId is { } old && entry.Id == StandardPlan.VirtualId(old, entry.Day) ? old : (Guid?)null;
+            if (own is null && !PlanningService.SpansOverlap(entry.Span(), span))
+            {
+                continue;
+            }
+
+            InternalAreaEndpoints.RemovePeople(db, entry, [rule.UserId]);
+            if (own is { } ruleId && await db.Set<StandardPlanSkip>().SingleOrDefaultAsync(x => x.RuleId == ruleId && x.Day == entry.Day, cancellationToken) is { } skip)
+            {
+                db.Remove(skip);
+            }
+        }
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(Guid id, EstrichOneDbContext db, CancellationToken cancellationToken)

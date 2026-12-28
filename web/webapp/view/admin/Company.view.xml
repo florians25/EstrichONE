@@ -235,8 +235,8 @@
 							<Label text=""/><Text text="Wird beim Einplanen im Planungs-Cockpit, in der Kolonnenplanung und in den Apps automatisch eingetragen, sofern keine andere Zeit angegeben ist. Vorgabe: 06:30 bis 15:00 Uhr." class="eoMuted"/>
 							<Label text="Pausenregel"/>
 							<Text text="Gesetzliches Minimum (§ 4 ArbZG): über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten" id="setBreakRule"/>
-							<core:Title text="Standard-Arbeitsplan"/>
-							<Label text=""/><Text text="Wiederkehrende Einplanungen einzelner Personen (z. B. montags und mittwochs 09:00 bis 15:00 Uhr in der Verwaltung) pflegen Sie im Planungs-Cockpit unter „Weitere Aktionen“, „Standard-Arbeitsplan“." class="eoMuted"/>
+							<core:Title text="Dauereinsätze"/>
+							<Label text=""/><Text text="Wiederkehrende Einplanungen einzelner Personen (z. B. montags und mittwochs 09:00 bis 15:00 Uhr in der Verwaltung) pflegen Sie im Planungs-Cockpit unter „Mehr“, „Dauereinsätze“." class="eoMuted"/>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="sitzungen" text="Anmeldung">

@@ -10,7 +10,7 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <summary>Balken im Zeitstrahl: Einsatz (Bauvorhaben und Tätigkeit) oder interner Bereich (z. B. VERW).</summary>
 /// <param name="Estimated">Uhrzeit nicht (vollständig) geplant: ganztags 07:00 bis 15:30, ohne Ende bis 16:00; Rahmen durchgezogen, keine Kursivschrift.</param>
 /// <param name="Code">Kennung der Art (z. B. EST) bzw. Kürzel des Bereichs, erscheint in der Mitte des Balkens, wenn keine Bezeichnung vorliegt.</param>
-/// <param name="Internal">Interner Bereich ohne Baustelle: Kürzel fett, Kästchen hell getönt.</param>
+/// <param name="Internal">Interner Bereich ohne Baustelle: Kürzel fett, Kästchen weiß wie bei Einsätzen.</param>
 internal sealed record TimelineBar(TimeOnly From, TimeOnly To, string Label, string? Code, bool Estimated = false, AssignmentKind Kind = AssignmentKind.Screed,
     bool Internal = false);
 
@@ -64,7 +64,7 @@ internal readonly record struct TimelineFigures(TimeOnly? Begin, TimeOnly? End, 
 /// Pa., Std. und den Stunden (Standard 06 bis 22 Uhr) mittig über den Stundenlinien. Jede Person eine Zeile, auch ohne Einsatz
 /// (00:00 00:00 0:00 0:00), von und bis in einem gemeinsamen Feld. Das Stundenraster beginnt eine halbe Stunde vor der ersten Stunde, die
 /// letzte Stundenlinie ist die rechte Tabellenkante. Jeder Einsatz ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und
-/// Ende rechts; Lücken zwischen Einsätzen bleiben leer, Abwesenheiten als hellgrauer Balken über das ganze Raster mit
+/// Ende rechts; Lücken zwischen Einsätzen bleiben leer, Abwesenheiten als grauer Balken über das ganze Raster mit
 /// „Abwesend“ (die Art nur mit <see cref="TimelinePlan.ShowAbsenceReason"/>). Unter der letzten Zeile die Summen des Tages, nach dem letzten gedruckten Tag einer Woche zusätzlich die der
 /// Woche (Soll nur mit Arbeitszeitmodell). Pause und Stunden in den Spalten Pa. und Std. rechnet
 /// <see cref="BreakRules"/> nach § 4 Arbeitszeitgesetz.
@@ -112,11 +112,8 @@ internal static class PlanTimelinePdf
     private const double BarRule = 0.6;
     private static readonly Color Ink = Colors.Black;
 
-    /// <summary>Hellgrau der Abwesenheit wie in der Plantafel.</summary>
-    private static readonly Color AbsenceShade = Color.FromRgb(0xEC, 0xEC, 0xEC);
-
-    /// <summary>Sehr helles Grau für interne Bereiche (z. B. VERW), vom Weiß der Baustellen und vom Grau der Abwesenheit unterscheidbar.</summary>
-    private static readonly Color InternalShade = Color.FromRgb(0xF5, 0xF5, 0xF5);
+    /// <summary>Kräftiges Grau der Abwesenheit wie in der Plantafel; nur Abwesenheiten sind grau, Einsätze und interne Bereiche weiß.</summary>
+    private static readonly Color AbsenceShade = Color.FromRgb(0xBD, 0xBD, 0xBD);
 
     public static byte[] Render(TimelinePlan plan, PdfCompany company)
     {
@@ -468,7 +465,7 @@ internal static class PlanTimelinePdf
 
         if (entry.Absence is { } absence)
         {
-            // Abwesenheit als hellgrauer Balken über das ganze Raster wie die Abwesenheit in der Plantafel, mittig „Abwesend“ bzw. mit Art.
+            // Abwesenheit als grauer Balken über das ganze Raster wie die Abwesenheit in der Plantafel, mittig „Abwesend“ bzw. mit Art.
             var row = rows[entry.Bars.Count > 0 ? count - 1 : 0];
             var total = hours * Slots;
             Box(row.Cells[Column(first, 0)], total, slot, null, AbsenceText(absence, entry.HalfAbsence, false), null, false, AbsenceShade);
@@ -518,7 +515,7 @@ internal static class PlanTimelinePdf
 
             var center = string.IsNullOrWhiteSpace(bar.Label) ? bar.Code : bar.Label;
             Box(row.Cells[Column(first, from)], to - from, slot, Short(bar.From), center, Short(bar.To), bar.Estimated,
-                bar.Internal ? InternalShade : null, bar.Internal && bar.Code is { } code && center?.StartsWith(code, StringComparison.Ordinal) == true ? code.Length : 0);
+                null, bar.Internal && bar.Code is { } code && center?.StartsWith(code, StringComparison.Ordinal) == true ? code.Length : 0);
             used = to;
         }
     }

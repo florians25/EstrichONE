@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using EstrichOne.Api.Infrastructure.Calendar;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Bauakten;
@@ -170,6 +171,76 @@ public sealed class StandardPlanTests(PostgresFixture postgres) : IAsyncLifetime
             userId = anna.Id, areaId = StandardInternalAreas.Administration, weekdays = 2,
         }, HttpStatusCode.Forbidden);
         await SendAsync(admin, HttpMethod.Delete, $"/api/v1/planning/standard/{ruleId}", null, HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task NewTimes_ReplaceOldOnes_EverywhereAtOnce()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+        var anna = await UserAsync("a.zeit", "Anna Zeit");
+        var bernd = await UserAsync("b.zeit", "Bernd Zeit");
+        // Nächster Montag nach heute: Ersetzt werden nur Einträge ab heute. Feiertage überspringen.
+        var monday = DateOnly.FromDateTime(DateTime.Now);
+        do
+        {
+            monday = monday.AddDays(1);
+        }
+        while (monday.DayOfWeek != DayOfWeek.Monday || Enumerable.Range(0, 5).Any(i => GermanHolidays.For(monday.AddDays(i).Year, "NW").Any(h => h.Date == monday.AddDays(i))));
+
+        async Task PlanAsync(string start, string end, params Guid[] users) => await SendAsync<InternalPlanResult>(admin, HttpMethod.Post, "/api/v1/planning/internal",
+            new { areaId = StandardInternalAreas.Administration, userIds = users, days = new[] { monday }, startTime = start, endTime = end });
+
+        // Erneut mit anderer Uhrzeit einplanen: Anna bekommt die neue Zeit, Bernd behält seine.
+        await PlanAsync("08:00:00", "16:00:00", anna.Id, bernd.Id);
+        await PlanAsync("09:00:00", "14:00:00", anna.Id);
+        var planned = await InternalAsync(admin, monday, monday);
+        planned.Where(i => i.People.Any(p => p.Id == anna.Id)).ShouldHaveSingleItem().StartTime.ShouldBe(new TimeOnly(9, 0));
+        planned.Where(i => i.People.Any(p => p.Id == bernd.Id)).ShouldHaveSingleItem().StartTime.ShouldBe(new TimeOnly(8, 0));
+        // Geteilter Tag ohne Überschneidung bleibt möglich.
+        await PlanAsync("15:00:00", "17:00:00", anna.Id);
+        (await InternalAsync(admin, monday, monday)).Count(i => i.People.Any(p => p.Id == anna.Id)).ShouldBe(2);
+
+        // Dauereinsatz mit „ersetzen“: gilt sofort auch am von Hand geplanten Montag, der Nachmittag bleibt.
+        var ruleId = Guid.CreateVersion7();
+        async Task RuleAsync(Guid id, string start, string end, bool replace) => await SendAsync<StandardPlanRuleView>(admin, HttpMethod.Put, $"/api/v1/planning/standard/{id}",
+            new { userId = anna.Id, areaId = StandardInternalAreas.Administration, weekdays = 1 | 2 | 4, startTime = start, endTime = end, replaceExisting = replace });
+        await RuleAsync(ruleId, "07:00:00", "12:00:00", true);
+        var mine = (await InternalAsync(admin, monday, monday.AddDays(4))).Where(i => i.People.Any(p => p.Id == anna.Id)).ToList();
+        mine.Count(i => i.StandardRuleId == ruleId && i.StartTime == new TimeOnly(7, 0)).ShouldBe(3);
+        mine.Count(i => i.StandardRuleId is null).ShouldBe(1);
+
+        // Ein einzelner geänderter Tag weicht der neuen Zeit, ein bewusst entplanter Tag bleibt frei.
+        var tuesday = mine.Single(i => i.Day == monday.AddDays(1));
+        await SendAsync<InternalAssignmentView>(admin, HttpMethod.Put, $"/api/v1/planning/internal/{tuesday.Id}", new
+        {
+            areaId = StandardInternalAreas.Administration, day = tuesday.Day, startTime = "13:00:00", endTime = "15:00:00", userIds = new[] { anna.Id },
+        });
+        await SendAsync(admin, HttpMethod.Post, $"/api/v1/planning/standard/{ruleId}/skip", new { day = monday.AddDays(2) }, HttpStatusCode.NoContent);
+        await RuleAsync(ruleId, "06:00:00", "11:00:00", true);
+        (await InternalAsync(admin, monday.AddDays(1), monday.AddDays(1))).ShouldHaveSingleItem().StartTime.ShouldBe(new TimeOnly(6, 0));
+        (await InternalAsync(admin, monday.AddDays(2), monday.AddDays(2))).ShouldBeEmpty();
+
+        // Neue Zeiten erst ab nächster Woche: Die bisherige Regel endet am Vortag, entplante Tage bleiben auch danach frei.
+        var next = monday.AddDays(7);
+        await SendAsync(admin, HttpMethod.Post, $"/api/v1/planning/standard/{ruleId}/skip", new { day = next.AddDays(2) }, HttpStatusCode.NoContent);
+        var follow = Guid.CreateVersion7();
+        await SendAsync<StandardPlanRuleView>(admin, HttpMethod.Put, $"/api/v1/planning/standard/{follow}", new
+        {
+            userId = anna.Id, areaId = StandardInternalAreas.Administration, weekdays = 1 | 2 | 4, startTime = "10:00:00", endTime = "15:00:00", validFrom = next,
+            replaceExisting = true, replacesRuleId = ruleId,
+        });
+        (await InternalAsync(admin, monday.AddDays(1), monday.AddDays(1))).ShouldHaveSingleItem().StartTime.ShouldBe(new TimeOnly(6, 0));
+        (await InternalAsync(admin, next.AddDays(2), next.AddDays(2))).ShouldBeEmpty();
+        (await InternalAsync(admin, next, next.AddDays(4))).ShouldAllBe(i => i.StandardRuleId == follow && i.StartTime == new TimeOnly(10, 0));
+
+        // Zweite Regel zur selben Zeit: die zuletzt gespeicherte gilt, kein doppelter Balken.
+        await RuleAsync(Guid.CreateVersion7(), "08:00:00", "13:00:00", false);
+        (await InternalAsync(admin, monday.AddDays(1), monday.AddDays(1))).ShouldHaveSingleItem().StartTime.ShouldBe(new TimeOnly(8, 0));
+
+        // Der Wochenplan darf nirgends zwischengespeichert werden.
+        using var pdf = await admin.GetAsync($"/api/v1/planning/timeline.pdf?from={monday:yyyy-MM-dd}&days=5", Ct);
+        pdf.StatusCode.ShouldBe(HttpStatusCode.OK);
+        pdf.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
     }
 
     [Fact]

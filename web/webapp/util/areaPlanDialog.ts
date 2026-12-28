@@ -10,9 +10,13 @@ import TextArea from "sap/m/TextArea";
 import VBox from "sap/m/VBox";
 import HBox from "sap/m/HBox";
 import MessageStrip from "sap/m/MessageStrip";
+import SegmentedButton from "sap/m/SegmentedButton";
+import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
+import ToggleButton from "sap/m/ToggleButton";
 import Item from "sap/ui/core/Item";
 import { addDays, parseDay } from "./days";
 import { session } from "./session";
+import { maskOf, WEEKDAYS } from "./weekdays";
 import type { InternalEntry, PersonDay, PlanArea } from "./cockpitModels";
 
 export interface AreaPlanOptions {
@@ -25,10 +29,13 @@ export interface AreaPlanOptions {
 	/** Tagesstatus der Personen (abwesend, schon eingeplant) für Hinweise in der Auswahl. */
 	status: (day: string) => PersonDay[];
 	showWeekend: boolean;
+	/** Gleich als Dauereinsatz öffnen (jede Woche an gewählten Wochentagen). */
+	weekly?: boolean;
 }
 
 export type AreaPlanResult =
 	| { kind: "save"; areaId: string; userIds: string[]; days: string[]; start: string | null; end: string | null; notes: string | null }
+	| { kind: "weekly"; areaId: string; userIds: string[]; weekdays: number; start: string | null; end: string | null; validFrom: string; validTo: string | null; notes: string | null }
 	| { kind: "delete" };
 
 /** Tage von bis (einschließlich), ohne Samstag und Sonntag, wenn das Wochenende ausgeblendet ist. */
@@ -41,7 +48,7 @@ export function areaDays(from: string, to: string, showWeekend: boolean): string
 	return days;
 }
 
-/** Dialog „Intern einplanen“: Personen auf einen internen Bereich (z. B. VERW) für einen Tag oder Zeitraum, ganztägig oder mit Uhrzeit. */
+/** Dialog „Intern einplanen“: Personen auf einen internen Bereich (z. B. VERW) für einen Tag, einen Zeitraum oder dauerhaft an gewählten Wochentagen, ganztägig oder mit Uhrzeit. */
 export function openAreaPlan(options: AreaPlanOptions): Promise<AreaPlanResult | null> {
 	const { entry } = options;
 	return new Promise((resolve) => {
@@ -57,10 +64,17 @@ export function openAreaPlan(options: AreaPlanOptions): Promise<AreaPlanResult |
 		}
 		const from = new DatePicker({ value: entry?.day ?? options.day, valueFormat: "yyyy-MM-dd", displayFormat: "EEE, dd.MM.yyyy", width: "100%" });
 		const to = new DatePicker({ value: entry?.day ?? options.day, valueFormat: "yyyy-MM-dd", displayFormat: "EEE, dd.MM.yyyy", width: "100%", enabled: !entry });
-		const allDay = new Switch({ state: !entry?.startTime, customTextOn: "Ja", customTextOff: "Nein" });
+		let weekly = !entry && !!options.weekly;
+		const repeat = new SegmentedButton({
+			selectedKey: weekly ? "weekly" : "once", width: "100%",
+			items: [new SegmentedButtonItem({ key: "once", text: "Einmalig" }), new SegmentedButtonItem({ key: "weekly", text: "Jede Woche" })],
+		}).addStyleClass("eoSegFill");
+		const weekdays = WEEKDAYS.map((d, i) => new ToggleButton({ text: d, pressed: i < 5, tooltip: d }));
+		const weekdayBox = new HBox({ items: weekdays, renderType: "Bare", width: "100%" }).addStyleClass("eoWeekdayRow");
+		const allDay = new Switch({ state: !weekly && !entry?.startTime, customTextOn: "Ja", customTextOff: "Nein" });
 		const start = new TimePicker({ value: entry?.startTime ?? session.workday().start, valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
 		const end = new TimePicker({ value: entry?.endTime ?? session.workday().end, valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
-		const times = new HBox({ items: [start, end], renderType: "Bare", width: "100%", visible: !!entry?.startTime }).addStyleClass("eoDateTimePair");
+		const times = new HBox({ items: [start, end], renderType: "Bare", width: "100%", visible: weekly || !!entry?.startTime }).addStyleClass("eoDateTimePair");
 		allDay.attachChange(() => times.setVisible(!allDay.getState()));
 		const notes = new TextArea({ value: entry?.notes ?? "", rows: 2, width: "100%", maxLength: 500, placeholder: "z. B. Angebote, Schulung, Lager aufräumen" });
 		const error = new MessageStrip({ type: "Error", visible: false, showIcon: true });
@@ -69,23 +83,54 @@ export function openAreaPlan(options: AreaPlanOptions): Promise<AreaPlanResult |
 		const save = () => {
 			const userIds = people.getSelectedKeys();
 			if (!userIds.length) return fail("Bitte mindestens eine Person wählen.");
+			const timed = !allDay.getState();
+			if (timed && (!start.getValue() || !end.getValue() || end.getValue() <= start.getValue())) return fail("Die Endzeit muss nach der Startzeit liegen.");
+			if (weekly) {
+				const days = WEEKDAYS.filter((_, i) => weekdays[i].getPressed());
+				if (!days.length) return fail("Bitte mindestens einen Wochentag wählen.");
+				if (!from.getValue() || (to.getValue() && to.getValue() < from.getValue())) return fail("Bitte einen gültigen Zeitraum wählen.");
+				result = {
+					kind: "weekly", areaId: area.getSelectedKey(), userIds, weekdays: maskOf([...days]), start: timed ? start.getValue() : null, end: timed ? end.getValue() : null,
+					validFrom: from.getValue(), validTo: to.getValue() || null, notes: notes.getValue().trim() || null,
+				};
+				dialog.close();
+				return;
+			}
 			const first = from.getValue();
 			const last = entry ? first : to.getValue() || first;
 			if (!first || last < first) return fail("Bitte einen gültigen Zeitraum wählen.");
 			const days = entry ? [first] : areaDays(first, last, options.showWeekend);
 			if (!days.length) return fail("Im Zeitraum liegt kein Arbeitstag.");
-			const timed = !allDay.getState();
-			if (timed && (!start.getValue() || !end.getValue() || end.getValue() <= start.getValue())) return fail("Die Endzeit muss nach der Startzeit liegen.");
 			result = {
 				kind: "save", areaId: area.getSelectedKey(), userIds, days, start: timed ? start.getValue() : null, end: timed ? end.getValue() : null,
 				notes: notes.getValue().trim() || null,
 			};
 			dialog.close();
 		};
-		const field = (text: string, control: Select | MultiComboBox | DatePicker | Switch | TextArea | HBox, required = false) =>
+		const field = (text: string, control: Select | MultiComboBox | DatePicker | Switch | TextArea | HBox | SegmentedButton, required = false) =>
 			new VBox({ items: [new Label({ text, required, labelFor: control as never, wrapping: true }), control], renderType: "Bare" }).addStyleClass("sapUiSmallMarginBottom");
+		const fromField = field(entry ? "Tag" : "Von", from, true);
+		const toField = field("Bis", to);
+		const daysField = field("Wochentage", weekdayBox, true);
+		const label = (box: VBox, text: string) => (box.getItems()[0] as Label).setText(text);
+		const applyMode = () => {
+			daysField.setVisible(weekly);
+			if (entry) return;
+			label(fromField, weekly ? "Gültig ab" : "Von");
+			label(toField, weekly ? "Gültig bis (leer: unbefristet)" : "Bis");
+		};
+		repeat.attachSelectionChange(() => {
+			weekly = repeat.getSelectedKey() === "weekly";
+			// Dauereinsatz: unbefristet und mit Uhrzeit vorbelegt.
+			to.setValue(weekly ? "" : from.getValue());
+			allDay.setState(!weekly);
+			times.setVisible(weekly);
+			applyMode();
+		});
+		if (weekly) to.setValue("");
+		applyMode();
 		const dialog = new Dialog({
-			title: entry ? `${entry.areaCode} bearbeiten` : "Intern einplanen",
+			title: entry ? `${entry.areaCode} bearbeiten` : options.weekly ? "Dauereinsatz anlegen" : "Intern einplanen",
 			contentWidth: "28rem",
 			content: [
 				new VBox({
@@ -93,8 +138,10 @@ export function openAreaPlan(options: AreaPlanOptions): Promise<AreaPlanResult |
 						error,
 						field("Bereich", area, true),
 						field("Personen", people, true),
-						field(entry ? "Tag" : "Von", from, true),
-						...(entry ? [] : [field("Bis", to)]),
+						...(entry ? [] : [field("Wiederholung", repeat)]),
+						daysField,
+						fromField,
+						...(entry ? [] : [toField]),
 						field("Ganztägig", allDay),
 						field("Uhrzeit von bis", times),
 						field("Hinweis", notes),
