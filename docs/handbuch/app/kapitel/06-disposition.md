@@ -1,87 +1,126 @@
 # Disposition unterwegs
 
-Unter **Wer fährt wohin** sieht jeder, welche Kolonne mit welchen Fahrzeugen zu welchen Baustellen fährt. Wer in
-EstrichONE das Recht zur **Planung** hat (Recht „Einsätze planen“, z. B. Disposition und Bauleitung), kann den Plan
-direkt in der App ändern: Baustellen zuweisen und verschieben, Personen, Fahrzeuge oder ganze Kolonnen tauschen und den
-Plan freigeben. Für Planer heißt die Seite **Disposition**. Ohne dieses Recht ist die Seite nur zum Ansehen; die
-Schaltflächen zum Ändern erscheinen dann nicht. Die Disposition gibt es in der App für iPhone und iPad und in der App
-für Android mit demselben Umfang; beide ändern dieselben Einsätze wie das Planungs-Cockpit im Web.
+Wer in EstrichONE das Recht zur **Planung** hat (Recht „Einsätze planen“, z. B. Disposition und Bauleitung), plant in
+der App den ganzen Tag auf einer Seite: Einsätze anlegen und verschieben, Personen einteilen und den Plan freigeben. Die
+Seite heißt **Disposition**. Alle anderen sehen an derselben Stelle **Wer fährt wohin**: welche Kolonne mit welchen
+Fahrzeugen zu welchen Baustellen fährt, nur zum Ansehen. Die Disposition gibt es auf iPhone, iPad und Android mit
+demselben Umfang; alle Geräte ändern dieselben Einsätze wie das Planungs-Cockpit im Web.
 
-![Wer fährt wohin](bilder/iphone-disposition.jpg "Wer fährt wohin: Tagesleiste, Freigabestand und Kolonnen"){rechts}
+![Disposition](bilder/iphone-disposition.jpg "Disposition: oben der Tag, darunter Personen ohne Einsatz und die Einsätze"){rechts}
 
 ## Die Disposition öffnen
 
-- **Heute**: Planer sehen direkt unter den Mitteilungen die Zeile **Disposition heute** mit dem Stand des Tages, z. B.
+- **Heute**: Planer sehen unter **Weiteres zum Tag** die Zeile **Disposition heute** mit dem Stand des Tages, z. B.
   „3 Kolonnen, freigegeben“, „2 Kolonnen, noch nicht freigegeben“ oder „3 Kolonnen, 2 Änderungen seit Freigabe“. Ein
-  Tipp öffnet die Tagesansicht. Alle anderen finden **Wer fährt wohin** weiter unten auf der Heute-Seite (iPhone und
-  iPad: **Planung**, Android: unter **Morgen**).
-- **Mehr**: Oben als Kacheln (iPhone) bzw. im Abschnitt **Planung** (Android) stehen **Disposition** (für Planer) bzw. **Wer fährt wohin** und **Meine Woche**,
-  für Planer außerdem **Tagesbesetzung** (siehe unten).
-- Eine Benachrichtigung zur Planung öffnet die Tagesansicht des betroffenen Tages.
+  Tipp öffnet die Disposition. Alle anderen finden **Wer fährt wohin** weiter unten auf der Heute-Seite.
+- **Mehr** (iPad: **Planung**): **Disposition** bzw. **Wer fährt wohin** und **Meine Woche**.
+- Eine Benachrichtigung zur Planung öffnet den betroffenen Tag.
 
-## Die Tagesansicht
+## Der Tag auf einen Blick
 
-- Die **Tagesleiste** oben wechselt den Tag; das Kalendersymbol wählt ein beliebiges Datum.
-- Darunter steht der **Freigabestand** des Tages, z. B. „Freigegeben 27. Okt., 06:30, 2 Änderungen seit Freigabe“
-  oder **Noch nicht freigegeben**.
-- Je **Kolonne** eine Karte mit Besetzung (Leitung zuerst), Fahrzeugen und Geräten und den **Einsätzen in
-  Fahrtreihenfolge**, mit Uhrzeit, Bauvorhaben, Tätigkeit, Adresse, Ansprechpartner und Hinweis. Neue und geänderte
-  Einsätze seit der Freigabe sind mit **Neu** bzw. **Geändert** gekennzeichnet.
-- Unten unter **Mitarbeiter** stehen, wer an dem Tag **frei** (keiner Kolonne zugeteilt) und wer **abwesend** ist.
+- Die **Tagesleiste** oben wechselt den Tag; das Kalendersymbol wählt ein beliebiges Datum. Alles darunter gilt nur für
+  diesen Tag.
+- Darunter steht der **Freigabestand**: **Entwurf** bzw. **Noch nicht freigegeben**, **Freigegeben** oder die Zahl der
+  Änderungen seit der Freigabe, daneben der Knopf zum Freigeben.
+- **Ohne Einsatz** zeigt alle verfügbaren Personen, die noch nirgends eingeteilt sind. Sind es viele, zeigt **Alle
+  anzeigen** auch die übrigen.
+- Jeder **Einsatz** ist eine Karte mit Uhrzeit, Kolonne, Baustelle, Tätigkeit und Adresse, darunter die eingeteilten
+  Personen. **Noch niemand eingeteilt** und Konflikte wie **bereits eingeteilt** oder **abwesend** stehen in Orange auf
+  der Karte. Ein Tipp auf die Baustelle öffnet die Bauakte.
+- **Interne Bereiche** wie **VERW** (Verwaltung), Lager oder Schulung stehen darunter mit Uhrzeit und Personen, ganz
+  unten **Abwesend**.
 
-Ein Tipp auf die Adresse startet die Route, ein Tipp auf den Ansprechpartner ruft an, ein Tipp auf den Einsatz öffnet
-die Bauakte. Nach unten ziehen lädt den Tag neu.
+Nach unten ziehen lädt den Tag neu.
 
-> **Hinweis:** Die Planung eines Tages wird vom Server geladen. Ohne Verbindung ist ein Tag, der noch nicht auf dem
-> Gerät liegt, nicht verfügbar; Ihr eigener Einsatz steht trotzdem auf der Heute-Seite.
+## Personen für den Tag einteilen
 
-## Baustelle zuweisen (Schnelldisposition)
+Personen gehören nicht fest zu einer Kolonne. Wer an einem Tag wo arbeitet, legen Sie hier je Tag fest (Tagesbesetzung);
+die Mitglieder einer Kolonne sind nur der Vorschlag. Es gibt zwei Wege, nehmen Sie den, der gerade passt.
 
-![Baustelle zuweisen](bilder/iphone-dispo-zuweisen.jpg "Baustelle zuweisen: Bauvorhaben wählen")
-![Verschieben](bilder/iphone-dispo-verschieben.jpg "Einsatz verschieben: Tag, Kolonne, Uhrzeit")
+![Personen wählen](bilder/iphone-besetzung-auswahl.jpg "Am Einsatz: alle Personen auf einmal wählen")
+![Person einteilen](bilder/iphone-besetzung-person.jpg "An der Person: Einsatz antippen, umsetzen oder herausnehmen")
 
-1. Tippen Sie bei einer Kolonne auf **Anpassen** → **Baustelle zuweisen**.
-2. Suchen Sie das **Bauvorhaben** (Nummer, Name, Ort). Ungeplante Bauvorhaben sind mit **Ungeplant** markiert.
-3. Es öffnet sich das kompakte Blatt **Einplanen**; Tag und Kolonne sind vorbelegt und lassen sich ändern. Unter
-   jeder Kolonne steht die Auslastung des Tages. Wählen Sie die **Tätigkeit**, z. B. **Estrich einbringen**,
-   **Randdämmung und Folie**, **Erstbegehung**, **CM-Messung und Belegreife**, **Nacharbeiten**, **Schleifen und
-   Grundieren**, und bei Bedarf eine **Uhrzeit**. Ein Ende setzen Sie danach über **Uhrzeit ändern**.
-4. Unter **Prüfung** zeigt die App, ob es **Konflikte** gibt (z. B. Kolonne oder Fahrzeug doppelt belegt, Person
-   abwesend). Die Konfliktprüfung braucht eine Verbindung.
-5. Tippen Sie auf **Einplanen**.
+**Vom Einsatz aus, mehrere auf einmal:**
 
-Dasselbe Blatt öffnen Sie auch direkt aus der Bauakte und aus der Liste **Baustellen**; dort ist das Bauvorhaben
-vorbelegt (Kapitel 4, „Aus der Bauakte einplanen“).
+1. Tippen Sie auf der Karte auf **Personen einteilen** (bei besetzten Einsätzen **Personen**).
+2. Haken Sie an, wer dort arbeitet. Oben stehen die schon Eingeteilten, dann wer **frei** ist, wer **bei einem anderen
+   Einsatz** steht und wer **abwesend** ist. Die Suche findet Namen auch bei vielen Personen.
+3. Steht jemand schon woanders, ist **Aus dem bisherigen Einsatz herausnehmen** eingeschaltet. Schalten Sie es aus, wenn
+   die Person an beiden Stellen arbeitet.
+4. Tippen Sie unten auf **… Personen übernehmen**.
+
+**Von der Person aus:**
+
+1. Tippen Sie auf den Namen, unter **Ohne Einsatz** oder auf einer Karte.
+2. Tippen Sie auf den Einsatz, bei dem die Person arbeiten soll. Ist sie schon eingeteilt, wird sie dorthin umgesetzt; mit
+   **Bisherigen Einsatz behalten** arbeitet sie an beiden Stellen.
+3. **Herausnehmen** nimmt sie aus dem Einsatz oder dem internen Bereich. **Andere Baustelle oder Bereich** legt gleich
+   einen neuen Einsatz mit dieser Person an.
+
+Auf iPad und Android-Tablet ziehen Sie eine Person auch einfach auf eine Karte (Kapitel 10).
+
+Einsätze derselben Kolonne am Tag gelten als Tour und nicht als Doppelbelegung. Der Server prüft jede Änderung; seine
+Hinweise erscheinen oben auf der Seite, die Einteilung bleibt trotzdem bestehen (die Planung entscheidet).
+
+**Besetzung übernehmen** im Menü der Seite (**…** bzw. **⋮** oben rechts) übernimmt wie im Web die Besetzung **vom
+vorherigen Arbeitstag** auf den gewählten Tag oder **aus der Vorwoche** auf die ganze Woche. **Nur leere** lässt bereits
+besetzte Einsätze unverändert, **Alle ersetzen** überschreibt sie. Kolonnen bekommen die Besetzung des Quelltages, Einsätze
+ohne Kolonne die Besetzung derselben Baustelle. Das geht nur mit Verbindung.
+
+## Einsatz anlegen
+
+![Einsatz anlegen](bilder/iphone-besetzung-einplanen.jpg "Einsatz anlegen: Baustelle, Tag, Kolonne, Personen, Uhrzeit und Tätigkeit"){rechts}
+
+**Einsatz anlegen** unten rechts plant eine Baustelle für den gewählten Tag:
+
+1. Wählen Sie die **Baustelle** oder einen internen Bereich; die Suche findet Nummer, Name und Ort.
+2. Prüfen Sie den **Tag**. Auf iPhone und iPad geht das auch für mehrere **Tage** am Stück, auf Wunsch ohne Wochenende.
+3. Wählen Sie auf Wunsch eine **Kolonne**. Ihre verfügbaren Mitarbeiter sind dann schon angehakt und lassen sich ändern.
+4. Haken Sie die **Mitarbeiter** an. Ohne Auswahl entsteht der Einsatz ohne Personen, die Sie später einteilen.
+5. Passen Sie **Tätigkeit** und **Uhrzeit** an und tippen Sie auf den Knopf unten.
+
+Hat die Baustelle an dem Tag schon einen Einsatz, ergänzt die App dort die gewählten Personen; Uhrzeit, Tätigkeit und
+Kolonne bleiben.
+
+Dasselbe Blatt gibt es auf **Heute** unter **Alle Einsätze heute** (iPhone und iPad) und in der Bauakte unter **Nächster
+Termin** mit **Mitarbeiter** (Titel **Mitarbeiter einplanen**, die Baustelle ist schon gewählt).
+
+**Interne Bereiche.** Mit einem Bereich wie **VERW** statt einer Baustelle planen Sie Zeit ohne Bauakte, **Ganztägig** oder
+**von** bis **bis** Uhr. Die Personen erscheinen im Wochenplan, im Kalender und auf der Heute-Seite mit dem Code des
+Bereichs. Interne Einteilungen brauchen eine Verbindung.
 
 ## Einsätze ändern
 
-Planer sehen rechts neben jedem Einsatz ein **Menü** (iPhone und iPad: **…** im Kreis, auch durch langes Drücken;
-Android: **⋮**). Es bietet:
+Das **Menü** oben rechts auf jeder Karte (iPhone und iPad **…**, Android **⋮**) bietet:
 
 | Aktion | Wirkung |
 |---|---|
+| **Personen wählen** | öffnet die Mehrfachauswahl wie oben |
 | **Verschieben** | auf einen anderen **Tag** (Schnellwahl **Morgen**, **Übermorgen**, **+1 Woche** oder Datum) und/oder zu einer anderen **Kolonne**; optional mit neuer Uhrzeit |
 | **Uhrzeit ändern** | Beginn und Ende anpassen |
 | **Auf nächsten freien Tag** | legt den Einsatz auf den nächsten Tag, an dem die Kolonne frei ist |
+| **Route starten**, **anrufen** | Navigation zur Baustelle bzw. Anruf beim Ansprechpartner |
 | **Aus dem Plan nehmen** | entfernt den Einsatz (mit Rückfrage); die Bauakte bleibt unverändert |
 
-**Uhrzeit ändern** öffnet nur Beginn und Ende; **Verschieben** zusätzlich Tag und Kolonne. Auf dem iPhone geht
-**Morgen** auch per Wischen nach rechts, **Verschieben**, **Freier Tag** und **Entfernen** per Wischen nach links.
+![Verschieben](bilder/iphone-dispo-verschieben.jpg "Einsatz verschieben: Tag, Kolonne, Uhrzeit")
 
-Die **Reihenfolge** der Baustellen einer Kolonne (Fahrtreihenfolge) ändern Sie auf dem iPhone und iPad über
-die **zwei Pfeile** oben rechts: Einsätze an den Griffen an die gewünschte Stelle ziehen und mit dem **Häkchen** abschließen. Auf
-Android wählen Sie bei der Kolonne **Anpassen** → **Reihenfolge ändern**, ziehen die Baustellen am Griff und tippen auf
-**Sichern**. Die Uhrzeiten bleiben in ihrer Reihenfolge, die Baustellen tauschen die Plätze. Die App bestätigt
-„Reihenfolge gesichert“.
+## Kolonnen und Fahrzeuge
 
-## Mitarbeiter, Fahrzeuge oder Kolonnen tauschen
+Im Menü der Seite öffnet **Kolonnen und Fahrzeuge** die Ansicht nach Kolonnen, dieselbe, die alle anderen als **Wer fährt
+wohin** sehen: je Kolonne eine Karte mit Besetzung (Leitung zuerst), Fahrzeugen und Geräten und den **Einsätzen in
+Fahrtreihenfolge** mit Uhrzeit, Bauvorhaben, Tätigkeit, Adresse, Ansprechpartner und Hinweis. Neue und geänderte Einsätze
+seit der Freigabe sind mit **Neu** bzw. **Geändert** gekennzeichnet. Ein Tipp auf die Adresse startet die Route, ein Tipp auf
+den Ansprechpartner ruft an.
 
-![Mitarbeiter tauschen](bilder/iphone-dispo-tauschen.jpg "Mitarbeiter tauschen: Wer fällt aus, wer kommt dafür")
-![Fahrzeug tauschen](bilder/iphone-dispo-fahrzeug.jpg "Fahrzeug tauschen")
-![Kolonnen tauschen](bilder/iphone-dispo-kolonnen.jpg "Kolonnen tauschen")
+![Kolonnen und Fahrzeuge](bilder/iphone-disposition-kolonnen.jpg "Kolonnen und Fahrzeuge: je Kolonne Besetzung, Fahrzeuge und Einsätze")
+![Baustelle zuweisen](bilder/iphone-dispo-zuweisen.jpg "Baustelle zuweisen: Bauvorhaben wählen")
 
 Über **Anpassen** einer Kolonne:
 
+- **Baustelle zuweisen**: Bauvorhaben suchen (ungeplante sind mit **Ungeplant** markiert), dann Tag, Kolonne, Tätigkeit und
+  Uhrzeit prüfen und **Einplanen** tippen. Unter **Prüfung** zeigt die App Konflikte, z. B. ein doppelt belegtes Fahrzeug;
+  das braucht eine Verbindung. Dasselbe Blatt öffnen Sie auch aus der Bauakte und aus der Liste **Baustellen** (Kapitel 4,
+  „Aus der Bauakte einplanen“).
 - **Mitarbeiter tauschen**: **Wer fällt aus?** und **Wer kommt dafür?** Zur Auswahl stehen freie Mitarbeiter und
   Mitarbeiter anderer Kolonnen. Ist die Person in einer anderen Kolonne, wechselt die ausfallende Person im Gegenzug
   dorthin. Mit **Niemand (zusätzlich)** bzw. ohne Ausfall kommt jemand nur hinzu.
@@ -90,75 +129,20 @@ Android wählen Sie bei der Kolonne **Anpassen** → **Reihenfolge ändern**, zi
 - **Kolonnen tauschen**: die Baustellen beider Kolonnen wechseln für diesen Tag die Kolonne; Besetzung und Fahrzeuge
   bleiben.
 
+![Mitarbeiter tauschen](bilder/iphone-dispo-tauschen.jpg "Mitarbeiter tauschen: Wer fällt aus, wer kommt dafür")
+![Fahrzeug tauschen](bilder/iphone-dispo-fahrzeug.jpg "Fahrzeug tauschen")
+![Kolonnen tauschen](bilder/iphone-dispo-kolonnen.jpg "Kolonnen tauschen")
+
 Alle Tauschaktionen **gelten nur für den gewählten Tag**. Konflikte, die sich daraus ergeben, zeigt die Kolonne danach in
 ihrer Karte an.
 
-## Tagesbesetzung planen
+Die **Reihenfolge** der Baustellen einer Kolonne ändern Sie auf iPhone und iPad über die **zwei Pfeile** oben rechts:
+Einsätze an den Griffen an die gewünschte Stelle ziehen und mit dem **Häkchen** abschließen. Auf Android wählen Sie bei der
+Kolonne **Anpassen** → **Reihenfolge ändern**, ziehen die Baustellen am Griff und tippen auf **Sichern**. Die Uhrzeiten
+bleiben in ihrer Reihenfolge, die Baustellen tauschen die Plätze.
 
-Personen gehören nicht fest zu einer Kolonne. Wer an einem Tag bei welchem Einsatz arbeitet, legt die **Tagesbesetzung**
-fest; die Mitglieder einer Kolonne sind nur der Vorschlag (Stammbesetzung). Auf dem iPhone und iPad (Android siehe
-Anhang A3) planen Sie die
-Tagesbesetzung auf einer eigenen Seite, mit denselben Daten wie das Planungs-Cockpit im Web.
-
-**Öffnen:** auf der Heute-Seite unter **Alle Einsätze heute** mit **Besetzung planen**, unter **Mehr** → **Planung** →
-**Tagesbesetzung** oder in der Disposition über das Personensymbol oben rechts (öffnet den dort gewählten Tag).
-
-- Oben wechseln die Pfeile zum **Vortag** bzw. **Folgetag**; ein Tipp auf das Datum öffnet den Kalender.
-- Die Einsätze des Tages stehen **nach Kolonne** gruppiert (Einsätze ohne Kolonne zuletzt), jeweils mit Uhrzeit,
-  Bauvorhaben, Tätigkeit und den eingeteilten Personen. **Niemand eingeteilt** und Konflikte wie **bereits eingeteilt**,
-  **abwesend** oder **Termin** stehen in Orange direkt bei der Person.
-- **Person einteilen** öffnet eine Auswahl mit Suche. Sie zeigt zuerst, wer **frei** ist, dann wer **bei einem anderen
-  Einsatz** ist und zuletzt, wer **abwesend** ist, jeweils mit Hinweis. Ist die Person schon bei einer anderen Kolonne
-  eingeteilt, fragt die App, ob Sie sie **zusätzlich einteilen** oder **hierher umsetzen** möchten. Einsätze derselben
-  Kolonne am Tag gelten als Tour und nicht als Doppelbelegung.
-- **Herausnehmen**: auf der Person nach links wischen. **Umsetzen**: lange drücken → **Umsetzen nach** und den Einsatz
-  wählen.
-- Unter **Intern** stehen Einteilungen auf interne Bereiche wie **VERW** (Verwaltung), Lager oder Schulung mit Code,
-  Uhrzeit und Personen. Auch hier nimmt Wischen nach links (Android: das Kreuz) eine Person heraus; war sie die letzte,
-  entfällt der Eintrag.
-- Unter **Ohne Einsatz** stehen alle verfügbaren Personen ohne Einsatz an dem Tag, darunter die abwesenden. Das Plus
-  neben einer Person teilt sie einem Einsatz zu.
-- **Besetzung übernehmen** (Symbol oben rechts) übernimmt wie im Web die Besetzung **vom vorherigen Arbeitstag** auf den
-  gewählten Tag oder **aus der Vorwoche** auf die ganze Woche. **Nur leere** lässt bereits besetzte Einsätze unverändert,
-  **Alle ersetzen** überschreibt sie. Kolonnen bekommen die Besetzung des Quelltages, Einsätze ohne Kolonne die Besetzung
-  derselben Baustelle.
-
-Der Server prüft jede Änderung; seine Hinweise erscheinen oben in der Liste, die Einteilung bleibt trotzdem bestehen (die
-Planung entscheidet). Ohne Verbindung zeigt die Seite den zuletzt geladenen Stand des Tages; Ein- und Umteilungen werden
-vorgemerkt und beim nächsten Laden gesendet. **Besetzung übernehmen** geht nur mit Verbindung.
-
-Die App für Android bietet die Tagesbesetzung mit demselben Umfang (Anhang A3, „Tagesbesetzung planen“).
-
-### Mitarbeiter einplanen
-
-![Mitarbeiter einplanen](bilder/iphone-besetzung-einplanen.jpg "Mitarbeiter einplanen: Baustelle, Tage, Mitarbeiter mit Status, Uhrzeit und Tätigkeit"){rechts}
-
-Am schnellsten planen Sie Personen mit **Mitarbeiter einplanen** auf eine Baustelle, auch für mehrere Tage am Stück.
-Sie erreichen das Blatt auf der Heute-Seite unter **Alle Einsätze heute** (**Mitarbeiter einplanen**), in der
-Tagesbesetzung und in der Disposition über **Einplanen** oben rechts sowie in der Bauakte unter **Nächster Termin**
-mit **Mitarbeiter** (auch unter **Weitere Aktionen**). Aus der Bauakte ist die Baustelle schon gewählt.
-
-1. Wählen Sie die **Baustelle** oder einen internen Bereich. Oben stehen die Baustellen, die an dem Tag schon geplant sind, darunter alle Bauakten
-   auf dem Gerät mit Suche.
-2. Wählen Sie den **Tag** und bei Bedarf die Zahl der **Tage**. Das Wochenende lässt die App auf Wunsch aus.
-3. Kreuzen Sie die **Mitarbeiter** an. Freie stehen oben, darunter eingeteilte und abwesende, jeweils mit ihrem Stand.
-   Wer schon bei dieser Baustelle eingeteilt ist, ist bereits angehakt. Hinweise wie abwesend oder bei einer anderen
-   Baustelle erscheinen in Orange unter der Liste.
-4. **Tätigkeit** und **Uhrzeit** gelten für Tage, an denen die Baustelle noch keinen Einsatz hat.
-5. Tippen Sie auf **Einplanen**.
-
-**Interne Bereiche.** Unter **Baustelle oder Bereich** stehen nach den Baustellen die **Internen Bereiche** der Firma,
-zum Beispiel **VERW** für Büro und Verwaltung. Ist ein Bereich gewählt, entfallen Tätigkeit und Baustelle; stattdessen
-legen Sie fest, ob die Zeit **Ganztägig** gilt oder **von** bis **bis** Uhr. Die Personen erscheinen dann im
-Wochenplan, im Kalender und auf der Heute-Seite mit dem Code des Bereichs, aber ohne Bauakte. Konflikte wie abwesend
-oder schon auf einer Baustelle zeigt die App wie bei Baustellen in Orange. Interne Einteilungen brauchen eine
-Verbindung.
-
-Hat die Baustelle an einem Tag schon einen Einsatz, ergänzt die App dort die gewählten Personen; Uhrzeit, Tätigkeit und
-Kolonne bleiben. Sonst legt sie einen Einsatz ohne Kolonne mit dieser Besetzung an, den Sie in der Disposition einer
-Kolonne zuweisen können. Ohne Verbindung merkt die App die Änderungen vor und sendet sie beim nächsten Öffnen der
-Tagesbesetzung bzw. Disposition. Auf dem iPad ziehen Sie Personen in der Tagesbesetzung außerdem direkt auf einen
-Einsatz (Kapitel 10).
+> **Hinweis:** Die Planung eines Tages wird vom Server geladen. Ohne Verbindung ist ein Tag, der noch nicht auf dem
+> Gerät liegt, nicht verfügbar; Ihr eigener Einsatz steht trotzdem auf der Heute-Seite.
 
 ## Kalender auf dem Handy
 
@@ -235,11 +219,10 @@ geladenen Stand und aktualisiert sich im Hintergrund. Planer (Recht „Einsätze
 1. **+** unten rechts (oder ein Tippen ins Zeitraster), dann neben den Terminarten **Einsatz (Baustelle)**.
 2. **Einsatz planen**: Baustelle wählen, Tag (aus dem Kalender vorbelegt), Mitarbeiter mit Status des Tages,
    Tätigkeit und Uhrzeit. Auf Android wählen Sie zuerst die Baustelle, dann Tag, Tätigkeit und Mitarbeiter.
-3. **Einplanen**. Der Einsatz steht sofort in der Bauakte, in der Disposition, in der Tagesbesetzung und im Kalender
-   (Web und Apps).
+3. **Einplanen**. Der Einsatz steht sofort in der Bauakte, in der Disposition und im Kalender (Web und Apps).
 
 Ein Tippen auf einen Einsatz im Kalender zeigt **Verschieben** (anderer Tag, andere Uhrzeit; Kolonne, Mitarbeiter und
-Tätigkeit bleiben) und **Tagesbesetzung bearbeiten**. Ohne Verbindung werden Einsatz und Verschieben vorgemerkt, im
+Tätigkeit bleiben) und **Personen einteilen** (öffnet die Disposition des Tages). Ohne Verbindung werden Einsatz und Verschieben vorgemerkt, im
 Kalender als **wird übertragen** angezeigt und beim nächsten Laden gesendet, wie in der Disposition.
 
 **Termin ansehen.** Ein Tippen auf einen Termin zeigt Zeit und Wiederholung, Kalender, Kategorie, Ort, Erinnerungen,
@@ -276,7 +259,7 @@ Weboberfläche (**Termine importieren**); eine laufende Verbindung zu externen K
 Solange ein Tag nicht freigegeben ist, sehen die Mitarbeiter den Plan als **vorläufig**. Mit der **Freigabe** wird er
 verbindlich und die Mitarbeiter erhalten eine Benachrichtigung.
 
-1. Tippen Sie oben bei der Tagesangabe auf **Freigabe**.
+1. Tippen Sie in der Zeile mit dem Freigabestand auf **Freigeben** bzw. **Freigabe**.
 2. Wählen Sie **Freigeben bis**. Damit geben Sie auf Wunsch gleich mehrere Tage frei.
 3. Schreiben Sie optional einen **Hinweis an die Mitarbeiter**.
 4. Tippen Sie auf **Freigeben**.

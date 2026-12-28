@@ -28,8 +28,8 @@ zurück.
 
 ## Planung
 
-**Planung** fasst drei Ansichten zusammen, zwischen denen Sie oben in der Mitte wechseln: **Disposition** (ohne Recht zur
-Planung **Wer fährt wohin**), **Besetzung** und **Meine Woche**.
+**Planung** fasst zwei Ansichten zusammen, zwischen denen Sie oben in der Mitte wechseln: **Disposition** (ohne Recht zur
+Planung **Wer fährt wohin**) und **Meine Woche**.
 
 ![Heute auf dem iPad](bilder/ipad-heute.jpg "Heute auf dem iPad (hochkant)"){ipadhoch}
 
@@ -83,21 +83,26 @@ rechts, sonst in einer Spalte. **Vor Ort** führt zurück. Die Wahl bleibt gespe
 
 > **Hinweis:** Mit angeschlossener Tastatur legt **⌘ N** in der Baustellenliste eine neue Bauakte an.
 
-## Wer fährt wohin
+## Disposition
 
-Auf dem iPad zeigt **Wer fährt wohin** die Kolonnen als **Tafel** nebeneinander, mit Besetzung, Fahrzeugen und
-Einsätzen, darunter die freien und abwesenden Mitarbeiter. Alle Aktionen aus Kapitel 6 (zuweisen, verschieben,
-tauschen, freigeben) sind wie auf dem iPhone verfügbar. Zum Ändern der **Reihenfolge** wechselt die Ansicht in die Liste.
+Die **Disposition** zeigt die Einsätze des Tages auf dem iPad als Karten nebeneinander. Im Querformat steht rechts daneben
+eine Spalte mit allen Personen: **Ohne Einsatz**, **Eingeteilt** (mit Baustelle) und **Abwesend**. Im Hochformat steht
+**Ohne Einsatz** über den Karten.
 
-![Disposition auf dem iPad](bilder/ipad-disposition.jpg "Wer fährt wohin als Tafel mit allen Kolonnen"){ipadhoch}
+Ziehen Sie eine Person auf eine Karte, um sie dort einzuteilen. Aus einem anderen Einsatz gezogen, wird sie umgesetzt.
+Antippen geht genauso wie auf dem iPhone, ebenso alle übrigen Aktionen aus Kapitel 6.
 
-## Tagesbesetzung
+![Disposition quer](bilder/ipad-disposition-quer.jpg "Disposition im Querformat: Einsätze als Karten, rechts alle Personen zum Ziehen"){ipad}
 
-Die **Tagesbesetzung** ist auf dem iPad zweispaltig: links die Einsätze des Tages nach Kolonne mit ihrer Besetzung,
-rechts die Personen (**Ohne Einsatz**, **Eingeteilt**, **Abwesend**). Ziehen Sie eine Person aus der rechten Spalte auf
-einen Einsatz, um sie einzuteilen; eine Person aus einem Einsatz auf einen anderen gezogen wird umgesetzt. Alle
-übrigen Aktionen aus Kapitel 6 („Tagesbesetzung planen“) stehen wie auf dem iPhone zur Verfügung, ebenso
-**Einplanen** oben rechts für **Mitarbeiter einplanen** (Baustelle, Tage und mehrere Personen auf einmal).
+![Disposition auf dem iPad](bilder/ipad-disposition.jpg "Disposition im Hochformat"){ipadhoch}
+
+## Kolonnen und Fahrzeuge
+
+**Kolonnen und Fahrzeuge** (für alle ohne Recht zur Planung **Wer fährt wohin**) zeigt die Kolonnen auf dem iPad als
+**Tafel** nebeneinander, mit Besetzung, Fahrzeugen und Einsätzen, darunter die freien und abwesenden Mitarbeiter. Zum
+Ändern der **Reihenfolge** wechselt die Ansicht in die Liste.
+
+![Kolonnen und Fahrzeuge](bilder/ipad-disposition-kolonnen.jpg "Kolonnen und Fahrzeuge als Tafel mit allen Kolonnen"){ipadhoch}
 
 ## Kunden und Chat
 

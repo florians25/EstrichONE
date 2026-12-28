@@ -19,14 +19,13 @@ im Menü **⋮** der Einsatzkarte; sie öffnen die Bauakte und erfassen dort, **
 | Bereich | Funktionen |
 |---|---|
 | **Einrichtung** | Serveradresse, Anmeldung mit Anmeldename oder E-Mail und Passwort, optional **Einrichtungscode**, Zwei-Faktor-Anmeldung, persönliches Gerät oder Poolgerät mit PIN |
-| **Heute** | Kopfzeile mit Datum, Kalender, Abgleich (Wolkensymbol) und Benachrichtigungen; Mitteilungen der Verwaltung als eine Zeile (Störungen rot, antippen klappt die Liste auf); für Planer **Disposition heute**; **Meine Einsätze heute** aus der Tagesbesetzung: der laufende bzw. nächste Einsatz als Hauptkarte mit **Route**, **Anrufen**, **Chat** und **Bauakte** und den Mitarbeitenden im Einsatz, weitere Einsätze kompakt; **Nächste Einsätze** mit **Meine Woche** und (ohne Recht zur Planung) **Wer fährt wohin**; für Planer **Alle Einsätze heute** mit Besetzung und **Besetzung planen**; **Offene Aufgaben** bzw. **Aufgaben und Freigaben**; Zuletzt geöffnet |
+| **Heute** | Kopfzeile mit Datum, Kalender, Abgleich (Wolkensymbol) und Benachrichtigungen; Mitteilungen der Verwaltung als eine Zeile (Störungen rot, antippen klappt die Liste auf); für Planer **Disposition heute**; **Meine Einsätze heute** aus der Tagesbesetzung: der laufende bzw. nächste Einsatz als Hauptkarte mit **Route**, **Anrufen**, **Chat** und **Bauakte** und den Mitarbeitenden im Einsatz, weitere Einsätze kompakt; **Nächste Einsätze** mit **Meine Woche** und (ohne Recht zur Planung) **Wer fährt wohin**; für Planer **Alle Einsätze heute** mit Besetzung und **Personen einteilen** (öffnet die Disposition); **Offene Aufgaben** bzw. **Aufgaben und Freigaben**; Zuletzt geöffnet |
 | **Baustellen** | Suche nach Nummer, Bauvorhaben, Ort und Kunde, Filter **Heute**, **Laufend**, je Status (nur Status mit Bauakten, z. B. **Beauftragt**, **In Ausführung**, **Zur Abschlussprüfung**), **Archiv** und **Alle** mit Anzahl; heute eingeplante Baustellen zuerst, dann nach Status und nächstem Termin; je Zeile Nummer, Status, Bauvorhaben, Ort, Kunde und nächster Termin; **Neue Bauakte** (auch offline) |
 | **Bauakte** | Aufbau nach dem Arbeitsablauf (siehe unten), unten rechts **Erfassen** |
 | **Chat** | Liste wie im Messenger (Bild, Name, letzte Nachricht mit „Sie:“, Häkchen und Symbol, Zeit, runder Zähler), Suche, **Neuer Chat** unten rechts; Verlauf mit Sprechblasen, Datums-Trennern und gruppierten Nachrichten; Text, Diktat über das runde Mikrofon, **Standort teilen** über die Büroklammer (eigener Standort oder Baustellenadresse), Antworten, Reaktionen; Hinweis „Dateien und Fotos tauschen Sie über Microsoft Teams aus.“ mit **In Teams öffnen** |
 | **Kunden** | Kundenliste mit Suche, Kundenakte mit **Anrufen**, **E-Mail**, **Route**, **Anschrift bearbeiten** (mit dem Recht **Kunden bearbeiten**) und Bauakten |
-| **Mehr** | Benachrichtigungen, Microsoft Teams, **Planung** (**Disposition** bzw. **Wer fährt wohin**, für Planer **Tagesbesetzung**, **Meine Woche**), Urlaub, Tankbelege, IT-Service/Helpdesk, Problem melden, Synchronisation, Einstellungen |
-| **Disposition** | Für Planer wie auf dem iPhone: Tagesleiste mit Kalender, Freigabestand, Kolonnen mit Einsätzen in Fahrtreihenfolge, Menü **⋮** je Einsatz, **Anpassen** je Kolonne (Baustelle zuweisen, Reihenfolge ändern, Mitarbeiter, Fahrzeug oder Kolonnen tauschen), **Freigabe**; oben rechts **Tagesbesetzung planen** für den gewählten Tag; ohne Verbindung vorgemerkt (Kapitel 6) |
-| **Tagesbesetzung** | Für Planer: Personen je Tag den Einsätzen zuteilen, mit Vortag und Folgetag, Einsätzen nach Kolonne, Auswahl mit Suche und Status, **Besetzung übernehmen**, **Ohne Einsatz** und **Intern einplanen** (Symbol Gebäude: Bereich wie VERW, Personen, ganztägig oder Uhrzeit; Kreuz nimmt heraus); auf Tablets zweispaltig mit Ziehen und Ablegen (siehe unten) |
+| **Mehr** | Benachrichtigungen, Microsoft Teams, **Planung** (**Disposition** bzw. **Wer fährt wohin**, **Meine Woche**), Urlaub, Tankbelege, IT-Service/Helpdesk, Problem melden, Synchronisation, Einstellungen |
+| **Disposition** | Für Planer wie auf dem iPhone: Tagesleiste mit Kalender, Freigabestand, **Ohne Einsatz**, Einsätze als Karten mit ihren Personen, Menü **⋮** je Einsatz, **Einsatz anlegen**; im Menü der Seite **Freigabe**, **Kolonnen und Fahrzeuge** und **Besetzung übernehmen**; auf Tablets Personenspalte und Ziehen; ohne Verbindung vorgemerkt (Kapitel 6) |
 
 Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie, indem Sie die Seite nach unten ziehen.
 
@@ -74,42 +73,23 @@ dem Stand der Bauakte vorgeschlagen) und auf Wunsch die **Uhrzeit**. Konflikte p
 verhindern das Einplanen nicht. Nach **Einplanen** bestätigt die App den Tag und **Nächster Termin** zeigt den Einsatz.
 **Verschieben** setzt den nächsten Einsatz auf einen anderen Tag, eine andere Kolonne oder eine andere Uhrzeit. Ohne
 Verbindung gilt der zuletzt geladene Tagesplan und die Änderung wird vorgemerkt; liegt für den Tag kein Plan auf dem
-Gerät, sagt das Blatt das. **Baustelle zuweisen** in der Disposition nutzt dasselbe Blatt, Kolonne und Tag sind dort
+Gerät, sagt das Blatt das. **Baustelle zuweisen** unter **Kolonnen und Fahrzeuge** nutzt dasselbe Blatt, Kolonne und Tag sind dort
 vorbelegt.
 
-**Tagesbesetzung planen.** Personen gehören nicht fest zu einer Kolonne; wer an einem Tag bei welchem Einsatz arbeitet,
-legt die Tagesbesetzung fest (Kapitel 6, „Tagesbesetzung planen“). Planer öffnen sie auf **Heute** unter **Alle Einsätze
-heute** mit **Besetzung planen**, unter **Mehr** → **Planung** → **Tagesbesetzung** oder in der Disposition über das
-Personensymbol oben rechts (dort mit dem gewählten Tag).
+**Disposition.** Der Ablauf ist derselbe wie auf dem iPhone (Kapitel 6). Android unterscheidet sich nur in Kleinigkeiten:
 
-- Oben wechseln die Pfeile zum **Vortag** bzw. **Folgetag**, ein Tipp auf das Datum öffnet den Kalender.
-- Die Einsätze stehen **nach Kolonne** gruppiert (Einsätze ohne Kolonne zuletzt), je mit Uhrzeit, Bauvorhaben,
-  Tätigkeit und den eingeteilten Personen. **Niemand eingeteilt** steht in Rot, Konflikte wie **bereits eingeteilt**,
-  **abwesend** oder **Termin** in Orange direkt bei der Person.
-- **Person einteilen** öffnet ein Auswahlblatt mit Suche: zuerst **Frei**, dann **Bei anderem Einsatz**, zuletzt
-  **Abwesend**, jeweils mit Hinweis. Ist die Person schon bei einer anderen Kolonne eingeteilt, fragt die App, ob Sie sie
-  **zusätzlich einteilen** oder **hierher umsetzen** möchten. Einsätze derselben Kolonne am Tag gelten als Tour und nicht
-  als Doppelbelegung.
-- Das Menü **⋮** neben einer Person bietet **Umsetzen nach** (anderer Einsatz) und **Herausnehmen**.
-- Unter **Ohne Einsatz** stehen alle verfügbaren Personen ohne Einsatz, darunter die abwesenden. Das Plus neben einer
-  Person teilt sie einem Einsatz zu.
-- **Besetzung übernehmen** (Symbol oben rechts) übernimmt wie im Web die Besetzung **vom vorherigen Arbeitstag** oder
-  **aus der Vorwoche auf diese Woche**. **Nur leere** lässt bereits besetzte Einsätze unverändert, **Alle ersetzen**
-  überschreibt sie.
-- **Tablet:** Die Seite ist zweispaltig, links die Einsätze, rechts die Personen (**Ohne Einsatz**, **Eingeteilt**,
-  **Abwesend**). Lange drücken und auf einen Einsatz ziehen teilt eine Person ein; eine Person aus einem Einsatz auf einen
-  anderen gezogen wird umgesetzt. Der Einsatz unter dem Finger ist umrandet.
-
-Der Server prüft jede Änderung; seine Hinweise erscheinen oben in der Liste, die Einteilung bleibt trotzdem bestehen.
-Ohne Verbindung zeigt die Seite den zuletzt geladenen Stand des Tages; Einteilen, Umsetzen und Herausnehmen werden vorgemerkt und
-beim nächsten Laden gesendet (Zeile **… vorgemerkt**, **Anzeigen** listet sie). **Besetzung übernehmen** geht nur mit
-Verbindung.
+- Das Menü der Seite und das Menü jeder Karte öffnen Sie über **⋮**.
+- **Einsatz anlegen** fragt zuerst nach der Baustelle (oder **Interner Bereich**), danach nach Tag, Tätigkeit, Kolonne,
+  Uhrzeit und Mitarbeitern. Der Knopf unten heißt ohne Auswahl **Ohne Personen anlegen**.
+- **Tablet:** Die Einsätze stehen als Karten nebeneinander, bei genug Breite rechts daneben alle Personen (**Ohne Einsatz**,
+  **Eingeteilt**, **Abwesend**). Lange drücken und auf eine Karte ziehen teilt eine Person ein bzw. setzt sie um. Die Karte
+  unter dem Finger ist umrandet.
 
 **Mitarbeiter einplanen** aus der Bauakte: Planer finden im Menü **⋮** der Bauakte **Mitarbeiter einplanen**. Das Blatt
 bietet **Heute**, **Morgen**, **Übermorgen** und den Tag des nächsten Einsatzes, darunter alle Mitarbeiter zum Ankreuzen
 (frei zuerst, mit Stand und Hinweisen). Hat die Baustelle an dem Tag schon einen Einsatz, ergänzt **Einplanen** dort die
-Personen; sonst entsteht ein Einsatz ohne Kolonne ab 7:00 Uhr mit der Tätigkeit nach dem Stand der Bauakte. Mehrere Tage
-und die Auswahl der Baustelle aus Heute oder der Disposition gibt es bisher nur auf iPhone und iPad.
+Personen; sonst entsteht ein Einsatz ohne Kolonne zur Arbeitszeit des Betriebs mit der Tätigkeit nach dem Stand der
+Bauakte. Mehrere Tage auf einmal gibt es bisher nur auf iPhone und iPad.
 
 **Freitexte in der Bauakte.** **Hinweise und Zugang** (farbig markiert), Beschreibung und eigene mehrzeilige Felder
 Ihres Betriebs stehen als eigene Karten mit Überschrift. Zeilenumbrüche bleiben erhalten, Links,

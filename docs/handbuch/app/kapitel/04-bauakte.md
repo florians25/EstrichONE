@@ -173,7 +173,7 @@ die Änderung vor und sendet sie beim nächsten Öffnen der **Disposition**.
 **Mitarbeiter** neben **Einplanen** (auch unter **Weitere Aktionen**: **Mitarbeiter einplanen**) plant Personen direkt
 auf diese Baustelle: Tag und Zahl der Tage wählen, Mitarbeiter ankreuzen, Uhrzeit und Tätigkeit prüfen, **Einplanen**.
 Hat die Baustelle an dem Tag schon einen Einsatz, werden die Personen dort ergänzt, sonst entsteht ein Einsatz mit
-dieser Besetzung (Kapitel 6, „Mitarbeiter einplanen“).
+dieser Besetzung (Kapitel 6, „Einsatz anlegen“).
 
 Bearbeitungsfenster der Bauakte (Abschnitte der Basisdaten, Adressen, Kontakte, Räume, Notizen und alle Erfassungen)
 öffnen immer in voller Höhe, auf dem iPad als großes Blatt.
