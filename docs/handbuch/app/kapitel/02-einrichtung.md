@@ -155,5 +155,5 @@ Woche, „Wer fährt wohin“ mit drei Kolonnen, Chats und Meldungen an die IT.
   die Anmeldeseite nennt dann die Demozugänge: `m.huber`, oder mit Zwei-Faktor-Anmeldung `s.berger`, jeweils
   Passwort `demo`, Code `246810`.
 
-**Beenden** (auf der Heute-Seite), **Demo** → **Demo beenden** oder **Mehr** → **Demo beenden** löscht alle Demodaten und
+**Demo** → **Demo beenden** löscht alle Demodaten und
 führt zurück zur Einrichtung.
