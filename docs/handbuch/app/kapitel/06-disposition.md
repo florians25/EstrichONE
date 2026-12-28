@@ -69,7 +69,7 @@ Android: **⋮**). Es bietet:
 **Morgen** auch per Wischen nach rechts, **Verschieben**, **Freier Tag** und **Entfernen** per Wischen nach links.
 
 Die **Reihenfolge** der Baustellen einer Kolonne (Fahrtreihenfolge) ändern Sie auf dem iPhone und iPad über
-**Reihenfolge** oben rechts: Einsätze an den Griffen an die gewünschte Stelle ziehen und mit **Fertig** abschließen. Auf
+die **zwei Pfeile** oben rechts: Einsätze an den Griffen an die gewünschte Stelle ziehen und mit dem **Häkchen** abschließen. Auf
 Android wählen Sie bei der Kolonne **Anpassen** → **Reihenfolge ändern**, ziehen die Baustellen am Griff und tippen auf
 **Sichern**. Die Uhrzeiten bleiben in ihrer Reihenfolge, die Baustellen tauschen die Plätze. Die App bestätigt
 „Reihenfolge gesichert“.

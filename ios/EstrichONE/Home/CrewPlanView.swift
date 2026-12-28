@@ -71,9 +71,11 @@ struct DispatchView: View {
             }
             if plan?.canPlan == true, plan?.crews.contains(where: { $0.stops.count > 1 }) == true {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(editMode.isEditing ? "Fertig" : "Reihenfolge") {
-                        withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                    // Als Symbol wie die Nachbarn: Der Text passte auf dem iPad nicht neben die Reiter.
+                    Button { withAnimation { editMode = editMode.isEditing ? .inactive : .active } } label: {
+                        Image(systemName: editMode.isEditing ? "checkmark" : "arrow.up.arrow.down")
                     }
+                    .accessibilityLabel(editMode.isEditing ? "Reihenfolge fertig" : "Reihenfolge ändern")
                     .accessibilityIdentifier("reorderButton")
                 }
             }

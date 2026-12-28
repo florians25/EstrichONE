@@ -175,7 +175,7 @@ struct CameraView: View {
                         Text(count == 0 && pending.count == 0 ? "Schließen" : "Fertig (\(count + pending.count))")
                     }
                 }
-                .estrichButton(count == 0 && pending.count == 0 ? .secondary : .accent)
+                .modifier(CameraDoneStyle(isEmpty: count == 0 && pending.count == 0))
                 .disabled(pending.isClosing)
                 .accessibilityIdentifier("cameraDoneButton")
 
@@ -540,6 +540,19 @@ private struct CameraPreview: UIViewRepresentable {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var previewLayer: AVCaptureVideoPreviewLayer {
             layer as! AVCaptureVideoPreviewLayer
+        }
+    }
+}
+
+/// „Schließen“ wie die übrigen Knöpfe über dem Kamerabild (weiße Schrift, sonst dunkelblau auf schwarz), „Fertig (3)“ gefüllt.
+private struct CameraDoneStyle: ViewModifier {
+    let isEmpty: Bool
+
+    func body(content: Content) -> some View {
+        if isEmpty {
+            content.overlayControlStyle().tint(.white)
+        } else {
+            content.estrichButton(.accent)
         }
     }
 }

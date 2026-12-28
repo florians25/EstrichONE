@@ -192,6 +192,7 @@ struct PhotoViewer: View {
                     Button { withAnimation { presenting = true } } label: {
                         Label("Kundenansicht", systemImage: "person.crop.rectangle")
                     }
+                    .tint(.white)
                     .accessibilityHint("Zeigt nur die Fotos, ohne interne Angaben")
                     .accessibilityIdentifier("customerViewButton")
                 }

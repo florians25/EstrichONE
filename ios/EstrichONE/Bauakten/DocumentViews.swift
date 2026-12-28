@@ -283,6 +283,7 @@ struct VideoPreview: View {
                         ShareLink(item: url, preview: SharePreview(file.displayName, image: Image(systemName: "video"))) {
                             Label("Video teilen", systemImage: "square.and.arrow.up")
                         }
+                        .tint(.white)
                         .accessibilityIdentifier("shareVideoButton")
                     }
                 }

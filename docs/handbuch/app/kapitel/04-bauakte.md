@@ -742,8 +742,8 @@ dem iPhone klein und die Daten für unterwegs vollständig.
 
 ![Erfassen](bilder/iphone-bauakte-erfassen.jpg "Erfassen in der Bauakte: alle Erfassungen an einer Stelle"){rechts}
 
-Erfasst wird immer in der Bauakte, so landet nichts in der falschen Baustelle. Tippen Sie oben rechts in der Bauakte
-auf **„+“** (oder **Weitere Aktionen** → **Erfassen**) und wählen Sie einen Eintrag:
+Erfasst wird immer in der Bauakte, so landet nichts in der falschen Baustelle. Tippen Sie in der Bauakte
+auf den gelben Knopf **Erfassen** unten rechts und wählen Sie einen Eintrag:
 
 - unter **Fotos und Dokumente**: **Foto aufnehmen** (Serie mit Beschriftung), **Video aufnehmen** (kurze Aufnahme) und
   **Dokument scannen** (Lieferschein, Plan, Aufmaß),

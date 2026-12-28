@@ -25,6 +25,8 @@ struct BauakteDetailView: View {
     /// Aktivierte Status (Statuskonfiguration); `nil`: alle.
     @State private var enabledPhases: Set<String>?
     @State private var schema: FormSchema?
+    /// Formular geladen oder nicht verfügbar (älterer Server).
+    @State private var schemaTried = false
     @State private var lists = ValueLists([])
     @State private var action: BauakteAction?
     /// Eine der Wichtigsten Angaben schnell ändern (Tippen auf die Zeile).
@@ -929,6 +931,8 @@ struct BauakteDetailView: View {
     /// Wichtigste Angaben: die vom Büro gewählten Felder (Verwaltung › Stammdaten, bis zu zehn) in fester Reihenfolge,
     /// auch ohne Wert; ältere Server ohne Auswahl: Vorgabe. Ohne Schema die ersten Kennwerte.
     private func keyFacts(_ bauakte: Bauakte) -> [InfoItem] {
+        // Solange das Formular lädt, nichts zeigen: Ohne Formular stünden dort kurz die gespeicherten Kürzel („ct“).
+        guard schemaTried else { return [] }
         guard let schema else { return Array(projectItems(bauakte).prefix(FormSchema.maxKeyFields)) }
         let project = bauakte.projectData
         return shownKeyFields(schema, bauakte).map { field in
@@ -1554,6 +1558,7 @@ struct BauakteDetailView: View {
         guard let service = model.active?.service else { return }
         if schema == nil { schema = await service.formSchema(using: model.active?.client) }
         lists = await service.valueLists()
+        schemaTried = true
         applyShotScene()
     }
 

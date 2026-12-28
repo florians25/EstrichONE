@@ -94,9 +94,12 @@ function markdown(src, chapter) {
       // Bildzeilen direkt untereinander (ohne Leerzeile) stehen nebeneinander in einer Reihe.
       flush();
       const row = [];
+      const single = !image.test(lines[i + 1] ?? "");
       while (i < lines.length && (m = image.exec(lines[i]))) {
         figure++;
-        const cls = m[4] ? ` class="${m[4]}"` : "";
+        // Ein einzelnes iPhone-Bild ohne Angabe steht in Telefonbreite, nicht über die ganze Seite.
+        const kind = m[4] ?? (single && /\/iphone-/.test(m[2]) ? "phone" : "");
+        const cls = kind ? ` class="${kind}"` : "";
         row.push(`<figure${cls}><img src="${m[2]}" alt="${esc(m[1])}"><figcaption><span>Abb. ${figure}</span> ${inline(m[3] ?? m[1])}</figcaption></figure>`);
         i++;
       }
