@@ -80,7 +80,7 @@ struct StaffingRow: View {
     private var stacked: some View {
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
-        layout {
+        return layout {
             if large {
                 Text(row.timeText)
                     .font(.subheadline.monospacedDigit())
