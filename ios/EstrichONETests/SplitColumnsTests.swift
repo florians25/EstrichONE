@@ -7,8 +7,8 @@ struct SplitColumnsTests {
     @Test("Querformat und breite Fenster: Liste und Inhalt bleiben nebeneinander")
     func wideKeepsBothColumns() {
         // iPad 11 Zoll quer (1194 pt), iPad 13 Zoll hochkant (1032 pt) und quer (1366 pt).
-        // Links steht zusätzlich die Navigationsleiste (88 pt).
-        for width: CGFloat in [1194 - 88, 1032 - 88, 1366 - 88] {
+        // Links steht zusätzlich die Navigationsleiste (104 pt).
+        for width: CGFloat in [1194 - SplitColumns.railWidth, 1032 - SplitColumns.railWidth, 1366 - SplitColumns.railWidth] {
             #expect(SplitColumns.fitsSideBySide(width: width))
             #expect(SplitColumns.visibility(width: width, hasSelection: true) == .all)
             #expect(SplitColumns.visibility(width: width, hasSelection: false) == .all)
@@ -18,7 +18,7 @@ struct SplitColumnsTests {
     @Test("Hochkant und geteilter Bildschirm: nach der Auswahl nur der Inhalt, ohne Auswahl die Liste")
     func narrowShowsDetailAfterSelection() {
         // iPad 11 Zoll hochkant (834 pt), iPad mini hochkant (744 pt), 13 Zoll quer zur Hälfte geteilt (678 pt).
-        for width: CGFloat in [834 - 88, 744 - 88, SplitColumns.listWidth + SplitColumns.minimumDetailWidth - 1, ScreenshotDirector.narrowWidth] {
+        for width: CGFloat in [834 - SplitColumns.railWidth, 744 - SplitColumns.railWidth, SplitColumns.listWidth + SplitColumns.minimumDetailWidth - 1, ScreenshotDirector.narrowWidth] {
             #expect(!SplitColumns.fitsSideBySide(width: width))
             #expect(SplitColumns.visibility(width: width, hasSelection: true) == .detailOnly)
             #expect(SplitColumns.visibility(width: width, hasSelection: false) == .all)
@@ -27,11 +27,17 @@ struct SplitColumnsTests {
 
     @Test("iPad 13 Zoll quer: breitere Liste, der Inhalt behält Platz für zwei Spalten")
     func largeLandscape() {
-        #expect(SplitColumns.listWidth(for: 1194 - 88) == SplitColumns.listWidth)
-        #expect(SplitColumns.listWidth(for: 1366 - 88) == SplitColumns.wideListWidth)
-        #expect(1366 - 88 - SplitColumns.listWidth(for: 1366 - 88) >= SplitColumns.twoColumnContent)
+        #expect(SplitColumns.listWidth(for: 1194 - SplitColumns.railWidth) == SplitColumns.listWidth)
+        #expect(SplitColumns.listWidth(for: 1366 - SplitColumns.railWidth) == SplitColumns.wideListWidth)
+        #expect(1366 - SplitColumns.railWidth - SplitColumns.listWidth(for: 1366 - SplitColumns.railWidth) >= SplitColumns.twoColumnContent)
         // 11 Zoll quer neben der Liste: eine gut lesbare Spalte statt zwei gequetschter.
-        #expect(1194 - 88 - SplitColumns.listWidth(for: 1194 - 88) < SplitColumns.twoColumnContent)
+        #expect(1194 - SplitColumns.railWidth - SplitColumns.listWidth(for: 1194 - SplitColumns.railWidth) < SplitColumns.twoColumnContent)
+    }
+
+    @Test("iPad 11 Zoll hochkant: Vor-Ort-Ansicht der Bauakte bleibt neben der größeren Navigationsleiste erhalten")
+    func onSitePortrait() {
+        #expect(834 - SplitColumns.railWidth >= SplitColumns.onSiteContent)
+        #expect(1194 - SplitColumns.railWidth - SplitColumns.listWidth >= SplitColumns.onSiteContent)
     }
 
     @Test("Noch nicht gemessen: beide Spalten, nichts wird vorab ausgeblendet")

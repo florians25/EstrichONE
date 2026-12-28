@@ -107,7 +107,7 @@ struct BauakteDetailView: View {
         Group {
             if let content {
                 GeometryReader { proxy in
-                    let onSite = proxy.size.width >= 740 && showsOnSite
+                    let onSite = proxy.size.width >= SplitColumns.onSiteContent && showsOnSite
                     if onSite || proxy.size.width >= SplitColumns.twoColumnContent {
                         Group {
                             if onSite {
@@ -134,7 +134,7 @@ struct BauakteDetailView: View {
                             .onAppear { applyInitialArea(wide: false) }
                     }
                 }
-                .onGeometryChange(for: Bool.self) { $0.size.width >= 740 } action: { isWide = $0 }
+                .onGeometryChange(for: Bool.self) { $0.size.width >= SplitColumns.onSiteContent } action: { isWide = $0 }
                 // Unten rechts über dem Inhalt; die Listen lassen sich darüber hinaus blättern, nichts bleibt verdeckt.
                 .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
                     if !content.viewOnly {

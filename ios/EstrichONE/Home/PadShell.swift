@@ -63,12 +63,15 @@ struct PadShell<Page: View>: View {
 
 /// Dunkelblaue Leiste links: oben „Neu“, darunter die Bereiche mit Symbol und Beschriftung, unten „Mehr“.
 private struct PadRail: View {
-    static let width: CGFloat = 88
     @Binding var selection: MainTabView.Tab
     let items: [PadRailItem]
     let creates: [StartTile]
     let create: (StartTile) -> Void
     @Environment(\.colorScheme) private var colorScheme
+    /// Kleine iPads quer: etwas flachere Knöpfe, damit alle Bereiche ohne Blättern zu sehen sind.
+    @State private var isLow = false
+
+    private var buttonWidth: CGFloat { SplitColumns.railWidth - 2 * Space.s }
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -80,9 +83,9 @@ private struct PadRail: View {
                     }
                 } label: {
                     Image(systemName: "plus")
-                        .font(.title2.weight(.semibold))
+                        .font(.title.weight(.semibold))
                         .foregroundStyle(Theme.onBrand)
-                        .frame(width: 52, height: 52)
+                        .frame(width: isLow ? 54 : 62, height: isLow ? 54 : 62)
                         .background(Theme.brand, in: Circle())
                         .contentShape(Circle())
                 }
@@ -103,8 +106,9 @@ private struct PadRail: View {
             ForEach(items.filter { $0.tab == .more }) { button($0) }
                 .padding(.bottom, Space.s)
         }
-        .frame(width: Self.width)
+        .frame(width: SplitColumns.railWidth)
         .frame(maxHeight: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.height < 770 } action: { isLow = $0 }
         .background(Theme.header(colorScheme).bottom.ignoresSafeArea())
         // Die Beschriftungen haben eine feste Breite; sehr große Schrift bricht sonst Wörter um.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -124,18 +128,19 @@ private struct PadRail: View {
             VStack(spacing: Space.xs) {
                 Image(systemName: item.symbol)
                     .symbolVariant(isSelected ? .fill : .none)
-                    .font(.title3.weight(.medium))
-                    .frame(width: 56, height: 32)
-                    .background(isSelected ? Color.white.opacity(0.18) : .clear, in: Capsule())
+                    .font(.system(size: isLow ? 23 : 26, weight: .medium))
+                    .frame(width: 60, height: isLow ? 30 : 36)
                     .overlay(alignment: .topTrailing) { PadBadge(count: item.badge) }
                 Text(item.title)
-                    .font(.caption.weight(isSelected ? .semibold : .medium))
+                    .font((isLow ? Font.footnote : .subheadline).weight(isSelected ? .bold : .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? .white : .white.opacity(0.78))
-            .frame(width: PadRail.width - Space.s, height: 62)
-            .contentShape(Rectangle())
+            .foregroundStyle(isSelected ? .white : .white.opacity(0.88))
+            .frame(width: buttonWidth, height: isLow ? 62 : 74)
+            // Gewählter Bereich: die ganze Kachel hinterlegt, auf einen Blick zu sehen.
+            .background(isSelected ? Color.white.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)

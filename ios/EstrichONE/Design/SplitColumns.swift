@@ -4,6 +4,8 @@ import SwiftUI
 /// Ist das Fenster zu schmal für beide Spalten (hochkant, geteilter Bildschirm), steht zuerst die Liste über die ganze Breite,
 /// nach der Auswahl nur der Inhalt mit „Zurück“ zur Liste. Im Querformat bleiben beide stehen; die Liste lässt sich ausblenden.
 enum SplitColumns {
+    /// Breite der Navigationsleiste links daneben (`PadRail`).
+    static let railWidth: CGFloat = 104
     /// Breite der Listenspalte.
     static let listWidth: CGFloat = 340
     /// iPad 13 Zoll quer: etwas breitere Liste, damit Namen und Status in eine Zeile passen.
@@ -12,7 +14,9 @@ enum SplitColumns {
     static func listWidth(for width: CGFloat) -> CGFloat { width >= 1240 ? wideListWidth : listWidth }
 
     /// Breite, die der Inhalt neben der Liste mindestens behalten soll (Bauakte mit Schnellaktionen in einer Zeile).
-    static let minimumDetailWidth: CGFloat = 600
+    static let minimumDetailWidth: CGFloat = 580
+    /// Ansicht „Vor Ort“ der Bauakte ab dieser Breite (iPad 11 Zoll hochkant neben der Navigationsleiste).
+    static let onSiteContent: CGFloat = 720
     /// Ab dieser Breite teilt sich der Inhalt selbst in zwei Spalten (Bauakte mit Bereich, Kunde mit Bauakten).
     static let twoColumnContent: CGFloat = 860
 
