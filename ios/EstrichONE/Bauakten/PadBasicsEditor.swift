@@ -473,33 +473,7 @@ struct PadFieldInput: View {
 
     /// Lange Listen und lange Bezeichnungen als Auswahl, die an Ort und Stelle aufklappt.
     private func menu(_ options: [ValueListItem]) -> some View {
-        let selected = options.first { $0.key == current.string }
-        return Menu {
-            Picker(field.label, selection: Binding { current.string ?? "" } set: { set($0.isEmpty ? .null : .string($0)) }) {
-                Text("Keine Angabe").tag("")
-                ForEach(options) { item in
-                    Text(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)").tag(item.key)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: Space.s) {
-                Text(selected?.label ?? "Bitte wählen")
-                    .font(Typo.body)
-                    .foregroundStyle(selected == nil ? Theme.textSecondary : Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: Space.s)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(Typo.metaStrong)
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-            }
-            .padControl()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(field.label), \(selected?.label ?? "Keine Angabe")")
-        .accessibilityIdentifier("basicsList-\(field.key)")
+        FieldMenu(field: field, options: options, selection: current.string) { set($0.map { JSONValue.string($0) } ?? .null) }
     }
 
     @ViewBuilder
@@ -540,6 +514,44 @@ struct PadFieldInput: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("basicsDate-\(field.key)")
         }
+    }
+}
+
+/// Auswahlliste eines Felds, klappt an Ort und Stelle auf (iPhone und iPad).
+struct FieldMenu: View {
+    let field: FormSchema.Field
+    let options: [ValueListItem]
+    let selection: String?
+    let onSelect: (String?) -> Void
+
+    var body: some View {
+        let selected = options.first { $0.key == selection }
+        Menu {
+            Picker(field.label, selection: Binding { selection ?? "" } set: { onSelect($0.isEmpty ? nil : $0) }) {
+                Text("Keine Angabe").tag("")
+                ForEach(options) { item in
+                    Text(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)").tag(item.key)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: Space.s) {
+                Text(selected?.label ?? "Bitte wählen")
+                    .font(Typo.body)
+                    .foregroundStyle(selected == nil ? Theme.textSecondary : Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: Space.s)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(Typo.metaStrong)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .padControl()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(field.label), \(selected?.label ?? "Keine Angabe")")
+        .accessibilityIdentifier("basicsList-\(field.key)")
     }
 }
 

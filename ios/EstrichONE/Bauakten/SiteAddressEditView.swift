@@ -100,6 +100,7 @@ struct SiteAddressEditView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    .fullRowSeparator()
                     .padding(.vertical, Space.xs)
                     AddressInputs(street: $street, postalCode: $postalCode, city: $city, identifier: "siteAddress")
                 } header: {

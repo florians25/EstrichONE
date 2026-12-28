@@ -155,7 +155,7 @@ struct BasicsGuideView: View {
                     .font(Typo.meta)
                     .foregroundStyle(Theme.textSecondary)
             }
-            HStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 4) {
                 ForEach(BasicsStep.allCases) { item in
                     let marked = guide.state(item, values: values).isMarked
                     Button {
@@ -165,11 +165,12 @@ struct BasicsGuideView: View {
                             Capsule()
                                 .fill(item == step ? Theme.accent : (marked ? Theme.warning : (item.number < step.number ? Theme.accent.opacity(0.45) : Theme.fillStrong)))
                                 .frame(height: item == step ? 6 : 4)
+                                .frame(height: 6)
                             Image(systemName: marked ? "exclamationmark.circle.fill" : "circle.fill")
                                 .font(.system(size: marked ? 11 : 4))
                                 .foregroundStyle(marked ? Theme.warning : .clear)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .top)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -221,6 +222,7 @@ struct BasicsGuideView: View {
                 }
                 content(of: step)
             }
+            .contentMargins(.top, Space.s, for: .scrollContent)
             .task(id: shotScene) {
                 // Screenshot-Modus: „basisdaten-heizung“ zeigt die Auswahl mit langen Werten (Art der Fußbodenheizung).
                 guard shotScene?.hasPrefix("basisdaten-heizung") == true else { return }
@@ -339,6 +341,7 @@ struct BasicsGuideView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .fullRowSeparator()
                 .accessibilityIdentifier("basicsParty")
             }
             Button {
@@ -364,7 +367,12 @@ struct BasicsGuideView: View {
                     .accessibilityIdentifier("basicsBack")
             }
             if mode == .wizard, let next = step.next {
-                Button { withAnimation { step = next } } label: { Label("Weiter", systemImage: "chevron.right") }
+                Button { withAnimation { step = next } } label: {
+                    HStack(spacing: Space.s) {
+                        Text("Weiter")
+                        Image(systemName: "chevron.right").imageScale(.medium).accessibilityHidden(true)
+                    }
+                }
                     .estrichButton(.primary, size: .regular, fullWidth: true)
                     .accessibilityIdentifier("basicsNext")
             }
@@ -534,14 +542,7 @@ struct BasicsFieldInput: View {
             }
             input
             if field.photoKey != nil, let bauakteId {
-                FieldPhotosEditor(bauakteId: bauakteId, field: field, values: $values)
-                if let onCamera {
-                    Button(action: onCamera) {
-                        Label("Foto aufnehmen", systemImage: "camera")
-                    }
-                    .estrichButton(.secondary, size: .regular, fullWidth: true)
-                    .accessibilityIdentifier("basicsCamera-\(field.key)")
-                }
+                FieldPhotosEditor(bauakteId: bauakteId, field: field, values: $values, onCamera: onCamera)
             }
             if let help = field.help, field.type != .text, field.type != .textarea {
                 Text(help)
@@ -551,6 +552,7 @@ struct BasicsFieldInput: View {
             }
         }
         .padding(.vertical, Space.xs)
+        .fullRowSeparator()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("basicsField-\(field.key)")
     }
@@ -600,22 +602,11 @@ struct BasicsFieldInput: View {
         }
     }
 
+    /// Lange Listen klappen am Feld auf, der gewählte Wert steht im Feld.
     private var listPicker: some View {
-        Picker(selection: Binding<String> {
-            current.string ?? ""
-        } set: { set($0.isEmpty ? .null : .string($0)) }) {
-            Text("Keine Angabe").tag("")
-            ForEach(lists.options(field.list ?? "", keeping: current.string)) { item in
-                Text(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)").tag(item.key)
-            }
-        } label: {
-            // Der gewählte Wert steht rechts (Picker), links nur die Aufforderung: nichts doppelt.
-            Text("Auswahl")
-                .foregroundStyle(Theme.textSecondary)
+        FieldMenu(field: field, options: lists.options(field.list ?? "", keeping: current.string), selection: current.string) {
+            set($0.map { JSONValue.string($0) } ?? .null)
         }
-        .pickerStyle(.navigationLink)
-        .frame(minHeight: Size.minTap)
-        .accessibilityIdentifier("basicsList-\(field.key)")
     }
 
     private var yesNo: some View {
@@ -657,29 +648,28 @@ struct BasicsFieldInput: View {
         }
     }
 
-    @ViewBuilder
     private func textInput(lines: ClosedRange<Int>) -> some View {
         let text = Binding<String> {
             current.string ?? ""
         } set: { set($0.isEmpty ? .null : .string($0)) }
-        TextField(field.help ?? "Keine Angabe", text: text, axis: .vertical)
-            .lineLimit(lines)
-            .basicsTextInput()
-            .accessibilityLabel(field.label)
-            .accessibilityIdentifier("schemaField-\(field.key)")
-        if dictation {
-            DictationRow(text: text, identifier: "dictate-\(field.key)")
-        }
+        // Das Mikrofon sitzt im Feld, eine eigene Zeile zum Diktieren entfällt.
+        return PadTextInput(prompt: field.help ?? "Keine Angabe", label: field.label, text: text, lines: lines, dictation: dictation,
+                            identifier: "schemaField-\(field.key)")
     }
 }
 
 extension View {
+    /// Trennlinie der Liste über die ganze Breite statt eingerückt am ersten Text neben einem Symbol.
+    func fullRowSeparator() -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    }
+
     /// Großes, hinterlegtes Textfeld der geführten Erfassung (Basisdaten, Anlage, Abschnitte der Bauakte).
     func basicsTextInput() -> some View {
         font(Typo.body)
             .padding(Space.m)
             .frame(minHeight: Size.minTap)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
     }
 }
 

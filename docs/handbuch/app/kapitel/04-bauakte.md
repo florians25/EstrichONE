@@ -522,7 +522,7 @@ Feldern steht „Noch offen: …“. Am Feld selbst steht **Pflicht** bzw. **Wic
 Die Eingaben sind für die Baustelle gemacht: Wertelisten mit wenigen Einträgen (z. B. Estrichart, Restsand) als große
 Kacheln, Ja/Nein als **Ja**, **Nein** und **Keine Angabe**, Zahlen mit großen Tasten **Minus** und **Plus** (Millimeter in
 Fünferschritten) oder über den Ziffernblock, Termine im Kalender, Geschosse per Tipp. Texte der Baustellenbedingungen und
-die Freitexte lassen sich **diktieren**. Fotos zum **Mischplatz** nehmen Sie direkt im Schritt mit **Foto aufnehmen** auf
+die Freitexte lassen sich **diktieren**. Fotos zum **Mischplatz** nehmen Sie direkt im Schritt über **Kamera** auf
 oder wählen sie aus der Mediathek.
 
 **Zurück** und **Weiter** wechseln den Schritt, **Sichern** speichert aus jedem Schritt. Fehlt eine Pflichtangabe,

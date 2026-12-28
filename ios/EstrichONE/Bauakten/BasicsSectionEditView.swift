@@ -90,6 +90,14 @@ struct BasicsSectionEditView: View {
             .navigationTitle(section.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Titel ganz lesbar: bei Bedarf etwas kleiner statt abgeschnitten.
+                ToolbarItem(placement: .principal) {
+                    Text(section.title)
+                        .font(Typo.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { if hasChanges { confirmsCancel = true } else { onDone(nil) } }
                         .accessibilityIdentifier("sectionEditCancel")
@@ -147,6 +155,7 @@ struct BasicsSectionEditView: View {
                 }
             }
         }
+        .contentMargins(.top, Space.m, for: .scrollContent)
     }
 
     /// iPad: dieselben Karten wie unter „Bauakte bearbeiten“.

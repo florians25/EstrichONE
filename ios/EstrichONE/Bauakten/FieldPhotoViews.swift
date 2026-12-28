@@ -161,7 +161,7 @@ struct FieldPhotosEditor: View {
     let bauakteId: UUID
     let field: FormSchema.Field
     @Binding var values: [String: JSONValue]
-    /// Breite Ansicht (iPad): Kamera und Mediathek als zwei gleich große Knöpfe nebeneinander.
+    /// Breite Ansicht (iPad): Knöpfe mit ausgeschriebenen Namen.
     var isWide = false
     var onCamera: (() -> Void)?
     @Environment(AppModel.self) private var model
@@ -187,19 +187,19 @@ struct FieldPhotosEditor: View {
                     }
                 }
             }
-            if isWide {
-                HStack(spacing: Space.s) {
-                    if let onCamera {
-                        Button(action: onCamera) { Label("Foto aufnehmen", systemImage: "camera") }
-                            .estrichButton(.secondary, size: .regular, fullWidth: true)
-                            .accessibilityIdentifier("basicsCamera-\(field.key)")
-                    }
-                    picker(title: saving ? "Wird gespeichert" : "Aus der Mediathek")
+            // Kamera und Mediathek als zwei gleich große Knöpfe, auf dem iPhone mit kurzen Namen.
+            HStack(spacing: Space.s) {
+                if let onCamera {
+                    Button(action: onCamera) { Label(isWide ? "Foto aufnehmen" : "Kamera", systemImage: "camera") }
                         .estrichButton(.secondary, size: .regular, fullWidth: true)
+                        .accessibilityLabel("Foto aufnehmen")
+                        .accessibilityIdentifier("basicsCamera-\(field.key)")
                 }
-            } else {
-                picker(title: "Fotos zum \(field.label) hinzufügen")
+                picker(title: saving ? "Speichert" : isWide || onCamera == nil ? "Aus der Mediathek" : "Mediathek")
+                    .estrichButton(.secondary, size: .regular, fullWidth: true)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
         .task(id: ids) { await load() }
         .onChange(of: picked) { _, items in
@@ -209,15 +209,8 @@ struct FieldPhotosEditor: View {
     }
 
     private func picker(title: String) -> some View {
-        let isSaving = saving && !isWide
-        return PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - ids.count), matching: .images) {
-            HStack {
-                Label(title, systemImage: "photo.badge.plus")
-                if isSaving {
-                    Spacer()
-                    ProgressView()
-                }
-            }
+        PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - ids.count), matching: .images) {
+            Label(title, systemImage: "photo.badge.plus")
         }
         .disabled(saving || ids.count >= FieldPhotos.max)
         .accessibilityIdentifier("fieldPhotosAdd")

@@ -451,6 +451,7 @@ struct NewBauakteView: View {
                             }
                         }
                     }
+                    .fullRowSeparator()
                 }
             } header: {
                 Text(group.label)
