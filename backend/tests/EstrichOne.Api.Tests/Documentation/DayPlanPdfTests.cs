@@ -6,8 +6,8 @@ using UglyToad.PdfPig;
 namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
-/// Tageseinteilung als Formular mit erfundenen Daten: genau fünf Spalten (Bauvorhaben, Adresse, Zeit, Personen, was gemacht wird), eine Zeile
-/// je Einsatz, Personen untereinander, keine Baustellenbedingungen, Formularschrift.
+/// Tageseinteilung als Formular mit erfundenen Daten: nach Kolonnen gegliedert, fünf Spalten (Zeit, Bauvorhaben, Adresse, Personen, was
+/// gemacht wird), eine Zeile je Einsatz, Personen als „M. Nachname“ untereinander, keine Baustellenbedingungen, Formularschrift.
 /// </summary>
 public sealed class DayPlanPdfTests
 {
@@ -15,28 +15,34 @@ public sealed class DayPlanPdfTests
         "buero@estrichbau-beispiel.example", "www.estrichbau-beispiel.example");
 
     [Fact]
-    public void Day_HasFiveColumns_OneRowPerAssignment()
+    public void Day_IsGroupedByCrew_OneRowPerAssignment()
     {
         var rows = new List<DaySheetRow>
         {
-            new("2026-014", "EFH Muster", "Ahornweg 3, 84028 Landshut", new TimeOnly(7, 0), new TimeOnly(16, 0), ["Anton Ahorn", "Bruno Birke", "Carla Eiche"],
-                "Estrich: Zementestrich EG einbringen"),
-            new("2026-021", "MFH Lindenstraße", "Lindenstraße 12, 84030 Ergolding", new TimeOnly(9, 30), null, ["Dirk Esche"], "Abnahme: Abnahme OG\nHinweis: Bauleitung vor Ort"),
-            new(null, "Lagerarbeiten", null, null, null, [], "Sonstiges: Lager aufräumen"),
+            new("2026-014", "EFH Muster", "Ahornweg 3, 84028 Landshut", new TimeOnly(7, 0), new TimeOnly(16, 0),
+                [new("Anton Ahorn"), new("Bruno Birke"), new("Carla Eiche", "Kolonne 2")], "Estrich: Zementestrich EG einbringen", "Kolonne 1"),
+            new("2026-018", "Anbau Musterhof mit Werkstatt und Büro", "Straße am alten Mühlbach 128a, 84034 Landshut", new TimeOnly(13, 0), null,
+                [new("Anton Ahorn")], "Dämmung: Dämmung verlegen", "Kolonne 1"),
+            new("2026-021", "MFH Lindenstraße", "Lindenstraße 12, 84030 Ergolding", new TimeOnly(9, 30), null, [new("Dirk Esche")],
+                "Abnahme: Abnahme OG\nHinweis: Bauleitung vor Ort", "Kolonne 2"),
+            new(null, "Lagerarbeiten", null, null, null, [], "Sonstiges: Lager aufräumen", "Ohne Kolonne"),
+            new("VERW", "Verwaltung", null, new TimeOnly(8, 0), new TimeOnly(12, 0), [new("Eva Fichte")], string.Empty, "Interne Bereiche"),
         };
         var pdf = DayPlanPdf.Render(new DaySheet(new DateOnly(2026, 12, 15), null, rows, new DateTimeOffset(2026, 12, 14, 15, 0, 0, TimeSpan.Zero), "Max Beispiel"),
             Company);
-        var text = PdfText.Of(pdf, "r137-tageseinteilung");
+        var text = PdfText.Of(pdf, "r190-tageseinteilung").Replace('\u00A0', ' ');
         foreach (var expected in new[]
         {
             "Tageseinteilung", "Dienstag, 15.12.2026", "Bauvorhaben", "Adresse", "Zeit", "Personen", "Was wird gemacht", "2026-014", "EFH Muster",
-            "Ahornweg 3", "84028 Landshut", "07:00 bis 16:00", "ab 09:30", "ganztags", "B. Birke", "nicht besetzt", "Zementestrich",
-            "Hinweis: Bauleitung vor Ort",
+            "Ahornweg 3", "84028 Landshut", "07:00 bis", "ab 09:30", "ganztags", "B. Birke", "nicht besetzt", "Zementestrich",
+            "Hinweis: Bauleitung vor Ort", "Kolonne 1", "3 Personen", "aus Kolonne 2", "Ohne Kolonne", "Interne Bereiche",
         })
         {
             text.ShouldContain(expected);
         }
 
+        text.IndexOf("Kolonne 1", StringComparison.Ordinal).ShouldBeLessThan(text.IndexOf("Ohne Kolonne", StringComparison.Ordinal));
+        text.ShouldNotContain("0 Personen");
         text.ShouldNotContain("Wasser");
         text.ShouldNotContain("Sattelzug");
         text.ShouldNotContain("–");

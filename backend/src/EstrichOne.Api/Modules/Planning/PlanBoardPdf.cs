@@ -7,7 +7,7 @@ using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
 namespace EstrichOne.Api.Modules.Planning;
 
 /// <summary>Einsatz als Karte der Plantafel (oder Vorbesetzung einer Kolonne ohne Einsatz, <see cref="Roster"/>).</summary>
-/// <param name="Staff">Tagesbesetzung als Kürzel (Kolonnenansicht) bzw. leer (Mitarbeiteransicht).</param>
+/// <param name="Staff">Tagesbesetzung als „M. Nachname“ (Kolonnenansicht) bzw. leer (Mitarbeiteransicht).</param>
 /// <param name="StaffNames">Tagesbesetzung in Kurzform (Tagesansicht).</param>
 /// <param name="Crew">Kolonne (Mitarbeiteransicht).</param>
 /// <param name="Hints">Hinweise wie Doppelbelegung oder Abwesenheit; in der Karte als „!“, in der Tagesansicht ausgeschrieben.</param>
@@ -30,12 +30,11 @@ internal sealed record PlanBoardAbsence(DateOnly From, DateOnly To, string Name,
 /// <param name="Subject">Zeitraum unter dem Titel.</param>
 /// <param name="LaneCaption">Kopf der ersten Spalte („Kolonne“ oder „Mitarbeiter“).</param>
 /// <param name="Absences">Abwesenheiten als Fußzeile je Tag (nur Kolonnenansicht; in der Mitarbeiteransicht in der Zeile).</param>
-/// <param name="People">Personenkürzel für die Legende (Kürzel, Name).</param>
 /// <param name="Info">Angaben im Kopf (Bezeichnung, Wert).</param>
 /// <param name="ShowAbsenceReasons">Legende mit allen Abwesenheitsarten; ohne Recht „Abwesenheitsgründe sehen“ nur „A abwesend“ (Datenschutz).</param>
 internal sealed record PlanBoard(
     string Title, string Subject, string LaneCaption, IReadOnlyList<DateOnly> Days, IReadOnlyList<PlanBoardLane> Lanes,
-    IReadOnlyDictionary<DateOnly, string> Holidays, IReadOnlyList<PlanBoardAbsence>? Absences, IReadOnlyList<(string Code, string Name)> People,
+    IReadOnlyDictionary<DateOnly, string> Holidays, IReadOnlyList<PlanBoardAbsence>? Absences,
     IReadOnlyList<(string Label, string? Value)> Info, DateTimeOffset PrintedAt, bool A3 = false, bool AllDays = false, bool ShowAbsenceReasons = true);
 
 /// <summary>
@@ -100,7 +99,6 @@ internal static class PlanBoardPdf
         // Höchste Zeile in Punkt: Seite ohne Kopf, Fuß und Rasterkopf, mit Reserve. Mehr Karten werden als „+n weitere“ gezählt.
         var maxRow = Unit.FromCentimeter(pageHeight - section.PageSetup.TopMargin.Centimeter - section.PageSetup.BottomMargin.Centimeter).Point - 60;
 
-        var codes = false;
         var weeks = board.Days.GroupBy(d => d.AddDays(-(((int)d.DayOfWeek + 6) % 7))).ToList();
         foreach (var week in weeks)
         {
@@ -117,10 +115,10 @@ internal static class PlanBoardPdf
                 heading.Format.SpaceBefore = Unit.FromPoint(week.Key == weeks[0].Key ? 2 : 10);
             }
 
-            codes |= Grid(section, board, days, usable, maxRow);
+            Grid(section, board, days, usable, maxRow);
         }
 
-        Legend(section, board, usable, codes);
+        Legend(section, board, usable);
         PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
@@ -129,8 +127,8 @@ internal static class PlanBoardPdf
     private static bool Used(PlanBoard board, DateOnly day) =>
         board.Lanes.Any(l => l.Cards.Any(c => c.Day == day && !c.Roster) || l.Absences.ContainsKey(day));
 
-    /// <summary>Raster einer Woche; Ergebnis: schmale Karten mit Personenkürzeln (Legende der Kürzel nötig).</summary>
-    private static bool Grid(Section section, PlanBoard board, List<DateOnly> days, double usable, double maxRow)
+    /// <summary>Raster einer Woche.</summary>
+    private static void Grid(Section section, PlanBoard board, List<DateOnly> days, double usable, double maxRow)
     {
         var dayWidth = (usable - LaneWidthCm) / days.Count;
         var wide = dayWidth >= WideFrom;
@@ -216,7 +214,7 @@ internal static class PlanBoardPdf
                 var cards = lane.Cards.Where(c => c.Day == days[i]).ToList();
                 for (var c = 0; c < cards.Count; c++)
                 {
-                    var height = wide ? WideHeight(cards[c], dayWidth) : NarrowHeight(cards[c]);
+                    var height = wide ? WideHeight(cards[c], dayWidth) : NarrowHeight(cards[c], dayWidth);
                     // Letzte Zeile „+n weitere“ freihalten, wenn danach noch Karten kommen.
                     if (height + (c < cards.Count - 1 ? LineHeight + 2 : 0) > budget)
                     {
@@ -273,7 +271,6 @@ internal static class PlanBoardPdf
 
         // Abstand nach dem Raster.
         section.AddParagraph().Format.SpaceAfter = Unit.FromPoint(4);
-        return !wide;
     }
 
     /// <summary>Nutzbare Textbreite einer Tageszelle in Punkt (ohne Zellenabstand, Farbbalken und Reserve).</summary>
@@ -305,7 +302,7 @@ internal static class PlanBoardPdf
             lines.Add(("VB Vorbesetzung", true, false, true));
             if (card.Staff.Count > 0)
             {
-                lines.Add((People(card.Staff, width), false, false, false));
+                lines.AddRange(People(card.Staff, width).Select(l => (l, false, false, false)));
             }
 
             if (card.Crew is not null)
@@ -336,7 +333,7 @@ internal static class PlanBoardPdf
 
         if (card.Staff.Count > 0)
         {
-            lines.Add((People(card.Staff, width), true, false, false));
+            lines.AddRange(People(card.Staff, width).Select(l => (l, true, false, false)));
         }
 
         if (card.Resources.Count > 0)
@@ -354,7 +351,7 @@ internal static class PlanBoardPdf
 
     /// <summary>
     /// Baustellenbedingungen kurz für das Wochenraster: Anlieferung (Sattelzug), Wasser und Strom mit „ja“ oder „nein“; nicht erfasste Angaben
-    /// entfallen, ausgeschrieben stehen sie in der Tageseinteilung.
+    /// entfallen, ausgeschrieben stehen sie im Arbeitsplan eines Tages.
     /// </summary>
     internal static string ShortConditions(PlanBoardCard card)
     {
@@ -384,22 +381,27 @@ internal static class PlanBoardPdf
         return string.Join(", ", parts);
     }
 
-    /// <summary>Kürzel nebeneinander, bis die Zeile voll ist; der Rest als „+n“.</summary>
-    private static string People(IReadOnlyList<string> codes, double width)
+    /// <summary>Namen nebeneinander, ein Name wird nie über zwei Zeilen getrennt; so viele Zeilen wie nötig.</summary>
+    private static List<string> People(IReadOnlyList<string> names, double width)
     {
-        for (var shown = codes.Count; shown > 0; shown--)
+        var lines = new List<string>();
+        for (var i = 0; i < names.Count; i++)
         {
-            var text = string.Join(' ', codes.Take(shown)) + (shown < codes.Count ? $" +{codes.Count - shown}" : string.Empty);
-            if (Measure(text, PdfErp.Font, CardSize, bold: true) <= width)
+            var name = i < names.Count - 1 ? names[i] + "," : names[i];
+            if (lines.Count > 0 && Measure($"{lines[^1]} {name}", PdfErp.Font, CardSize, bold: true) <= width)
             {
-                return text;
+                lines[^1] += $" {name}";
+            }
+            else
+            {
+                lines.Add(Ellipsis(name, width, bold: true));
             }
         }
 
-        return Ellipsis($"+{codes.Count}", width, bold: true);
+        return lines;
     }
 
-    private static double NarrowHeight(PlanBoardCard card) => 9 + 4 + (NarrowLines(card, 1000).Count * LineHeight);
+    private static double NarrowHeight(PlanBoardCard card, double widthCm) => 9 + 4 + (NarrowLines(card, CardText(widthCm)).Count * LineHeight);
 
     /// <summary>Schmale Karte: Absatz mit Farbbalken links (Art) und feinem Rahmen, Zeilen ohne Umbruch.</summary>
     private static void NarrowCard(Cell cell, PlanBoardCard card, double widthCm)
@@ -621,8 +623,8 @@ internal static class PlanBoardPdf
         }
     }
 
-    /// <summary>Legende: Farben und Kürzel der Arten, Zeichen und Abwesenheiten, Personenkürzel.</summary>
-    private static void Legend(Section section, PlanBoard board, double usable, bool codes)
+    /// <summary>Legende: Farben und Kürzel der Arten, Zeichen und Abwesenheiten.</summary>
+    private static void Legend(Section section, PlanBoard board, double usable)
     {
         var heading = section.AddParagraph("Legende");
         heading.Style = "Label";
@@ -679,59 +681,17 @@ internal static class PlanBoardPdf
         var signs = Wide();
         signs.AddFormattedText("Zeichen: ", TextFormat.Bold);
         signs.AddText("! Hinweis (Doppelbelegung, Abwesenheit, Termin oder noch niemand eingeteilt), +n weitere Einsätze bzw. Personen, "
-            + "… gekürzt (vollständig in der Tageseinteilung), grau hinterlegt: Feiertag bzw. abwesend, letzte Zeile kursiv: Sattelzug, Wasser und Strom "
-            + "der Baustelle (alle Baustellenbedingungen in der Tageseinteilung). ");
+            + "… gekürzt, grau hinterlegt: Feiertag bzw. abwesend, letzte Zeile grau: Sattelzug, Wasser und Strom "
+            + "der Baustelle (vollständig im Arbeitsplan eines Tages). ");
         signs.AddFormattedText("Abwesenheiten: ", TextFormat.Bold);
         // Druckpläne nennen nie den Abwesenheitsgrund (nur „A abwesend“).
         IEnumerable<(string Code, string Name)> absenceCodes = [AbsenceCodes[AbsenceKind.Other]];
         signs.AddText(string.Join(", ", absenceCodes.DistinctBy(a => a.Code).Select(a => $"{a.Code} {a.Name}")) + ", ½ halber Tag.");
 
-        if (codes && board.People.Count > 0)
-        {
-            var people = Wide();
-            people.AddFormattedText("Personen: ", TextFormat.Bold);
-            people.AddText(string.Join(", ", board.People.Select(p => $"{p.Code} {p.Name}")));
-        }
-
         for (var r = 0; r < table.Rows.Count; r++)
         {
             table.Rows[r].KeepWith = table.Rows.Count - 1 - r;
         }
-    }
-
-    /// <summary>
-    /// Eindeutige Kürzel aus Vor- und Nachname (z. B. „AA“ für Anton Ahorn); bei Gleichstand weitere Buchstaben des Nachnamens, zuletzt eine Ziffer.
-    /// </summary>
-    internal static Dictionary<Guid, string> Codes(IEnumerable<(Guid Id, string Name)> people)
-    {
-        var result = new Dictionary<Guid, string>();
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (id, name) in people.DistinctBy(p => p.Id).OrderBy(p => p.Name, StringComparer.CurrentCulture))
-        {
-            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var first = parts.Length > 0 ? parts[0] : "?";
-            var last = parts.Length > 1 ? parts[^1] : first.Length > 1 ? first[1..] : "?";
-            string code;
-            var take = 1;
-            do
-            {
-                code = (char.ToUpperInvariant(first[0]) + last[..Math.Min(take, last.Length)]).ToUpperInvariant();
-                code = code.Length > 1 ? code[..2] + code[2..].ToLowerInvariant() : code;
-                take++;
-            }
-            while (used.Contains(code) && take <= last.Length);
-
-            var number = 2;
-            var unique = code;
-            while (!used.Add(unique))
-            {
-                unique = $"{code}{number++}";
-            }
-
-            result[id] = unique;
-        }
-
-        return result;
     }
 
     /// <summary>Anzeigename als „Nachname, Vorname“ (Zeilen der Mitarbeiteransicht).</summary>

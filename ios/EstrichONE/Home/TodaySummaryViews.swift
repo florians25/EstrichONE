@@ -41,7 +41,9 @@ struct StaffingRow: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.l) {
                 Text(row.timeText)
                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .frame(width: 104, alignment: .leading)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 128, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.headline)
                     if let address = row.address {

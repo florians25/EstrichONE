@@ -148,6 +148,7 @@ struct DispatchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 DayStrip(day: $day) { choosingDate = true }
+                    .padding(.top, Space.s)
                 let lines = statusLines
                 ForEach(lines.indices, id: \.self) { index in lines[index] }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: Space.l, alignment: .top)],

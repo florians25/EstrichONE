@@ -21,11 +21,11 @@ public sealed class PlanBoardPdfTests
 
     private static readonly DateOnly Monday = new(2026, 12, 21);
 
-    private static readonly string[] Codes = ["AA", "BB", "CE", "DE", "EF", "FL", "GP", "HU", "IW"];
+    private static readonly string[] Names = ["A. Ahorn", "B. Birke", "C. Eiche", "D. Esche", "E. Fichte", "F. Linde", "G. Pappel", "H. Ulme", "I. Weide"];
 
     private static PlanBoardCard Card(DateOnly day, int i, string? site = null, AssignmentKind kind = AssignmentKind.Screed) => new(
         day, new TimeOnly(7 + (i % 8), 0), null, $"2026-{100 + i:000}", site ?? $"Bauvorhaben Beispiel {i}", "Musterstadt", kind, "Zementestrich EG einbringen",
-        Codes[..(2 + (i % 7))], ["Anton Ahorn", "Bruno Birke"], i % 2 == 0 ? ["Mischpumpe 1"] : [],
+        Names[..(2 + (i % 7))], ["Anton Ahorn", "Bruno Birke"], i % 2 == 0 ? ["Mischpumpe 1"] : [],
         null, i % 5 == 0 ? ["Anton Ahorn ist an diesem Tag mehrfach eingeplant."] : [], "Zufahrt über den Hof.", "Musterweg 1, 12345 Musterstadt",
         Conditions: i % 2 == 0 ? Conditions : null);
 
@@ -39,7 +39,7 @@ public sealed class PlanBoardPdfTests
         "Plantafel KW 52", "21.12. bis 25.12.2026", "Kolonne", [.. Enumerable.Range(0, days).Select(Monday.AddDays)], lanes,
         new Dictionary<DateOnly, string> { [new DateOnly(2026, 12, 24)] = "Heiligabend (halber Arbeitstag)", [new DateOnly(2026, 12, 25)] = "1. Weihnachtstag" },
         [new PlanBoardAbsence(Monday, Monday.AddDays(4), "C. Eiche", "U"), new PlanBoardAbsence(Monday.AddDays(1), Monday.AddDays(1), "N. Tanne", "A")],
-        [("AA", "Anton Ahorn"), ("BB", "Bruno Birke")], [("Zeilen", "Kolonnen")], new DateTimeOffset(2026, 12, 18, 14, 5, 0, TimeSpan.Zero), a3);
+        [("Zeilen", "Kolonnen")], new DateTimeOffset(2026, 12, 18, 14, 5, 0, TimeSpan.Zero), a3);
 
     [Fact]
     public void Ellipsis_ShortensOnlyWhatDoesNotFit()
@@ -55,16 +55,7 @@ public sealed class PlanBoardPdfTests
     }
 
     [Fact]
-    public void Codes_AreUniqueAndShort()
-    {
-        var ids = Enumerable.Range(0, 4).Select(_ => Guid.CreateVersion7()).ToList();
-        var codes = PlanBoardPdf.Codes([(ids[0], "Anna Ahorn"), (ids[1], "Anton Ahorn"), (ids[2], "Bruno Birke"), (ids[3], "Anton Ahorn")]);
-        codes[ids[0]].ShouldBe("AA");
-        codes[ids[1]].ShouldNotBe("AA");
-        codes[ids[2]].ShouldBe("BB");
-        codes.Values.Distinct().Count().ShouldBe(4);
-        PlanBoardPdf.LastFirst("Anton Ahorn").ShouldBe("Ahorn, Anton");
-    }
+    public void LastFirst_PutsLastNameInFront() => PlanBoardPdf.LastFirst("Anton Ahorn").ShouldBe("Ahorn, Anton");
 
     /// <summary>Mehr Karten, als in eine Zeile passen: die Zelle zeigt „+n weitere“ statt die Zeile abzuschneiden.</summary>
     [Fact]
@@ -82,6 +73,8 @@ public sealed class PlanBoardPdfTests
         text.ShouldContain("Heiligabend");
         text.ShouldContain("kein Sattelzug, Wasser ja");
         text.ShouldContain("Legende");
+        text.Replace('\u00A0', ' ').ShouldContain("A. Ahorn, B. Birke");
+        text.ShouldNotContain("Personen:");
         text.ShouldContain("Stand");
         PlanBoardAssert.Grid(pdf, "r117-plantafel-volle-zelle", "Kolonne", ["Mo", "21.12."]);
     }

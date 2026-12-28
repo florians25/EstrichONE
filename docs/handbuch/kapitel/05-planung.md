@@ -263,7 +263,7 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Arbeitsplan) haben dasselbe Ra
   Feiertage sind grau hinterlegt und tragen ihren Namen im Kopf. Mehrere Wochen (Arbeitsplan) stehen untereinander, je
   Woche mit Überschrift „KW“.
 - Jede **Karte** zeigt Uhrzeit und Bauvorhaben-Nummer, den Namen der Baustelle, den Ort, die Art mit Kürzel und die
-  Tätigkeit sowie die **Tagesbesetzung** als Personenkürzel (z. B. „AA BB CE“), darunter die Geräte und kurz die
+  Tätigkeit sowie die **Tagesbesetzung** mit Namen (z. B. „A. Ahorn, B. Birke“), darunter die Geräte und kurz die
   Baustellenbedingungen (z. B. „kein Sattelzug, Wasser ja, Strom nein“). Der farbige Balken
   links zeigt die Art (z. B. EST Estrich, CM CM-Messung, ABN Abnahme). Eine Kolonne ohne Einsatz, aber mit eingeteilten
   Personen, zeigt eine graue Karte **VB Vorbesetzung**. Interne Bereiche (z. B. **VERW Verwaltung**) stehen nach
@@ -271,15 +271,15 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Arbeitsplan) haben dasselbe Ra
 - Ein rotes **!** weist auf einen Konflikt hin (Doppelbelegung, Abwesenheit, Termin oder noch niemand eingeteilt). Lange
   Angaben werden mit „…“ gekürzt, nie abgeschnitten; passen nicht alle Karten in eine Zeile, steht dort **+n weitere**.
   Der Arbeitsplan eines einzelnen Tages zeigt die Einsätze ausführlich mit Adresse, allen Baustellenbedingungen (Zugang
-  zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand), Besetzung mit vollen Namen, Geräten, Hinweisen und
+  zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand), Besetzung, Geräten, Hinweisen und
   Konflikttexten.
 - **Abwesenheiten** stehen nach Kolonnen in der Fußzeile **Abwesend** je Tag (z. B. „C. Eiche A“), nach Mitarbeitern
   direkt in der Zeile der Person (grau hinterlegt, „Abwesend“). Gedruckte Pläne hängen aus: Sie nennen nie den Grund
   (Urlaub, Krankheit, Schule, Gleitzeit), auch nicht als Kürzel oder Farbe, sondern nur neutral **Abwesend**. Alle
   Planausdrucke kommen ohne Kursivschrift und ohne gestrichelte Rahmen aus.
 - Der Kopf jeder Seite wiederholt die Tagesspalten; die laufende Kopfzeile ab Seite 2 nennt Titel, Zeitraum und
-  **Stand** (Datum und Uhrzeit des Ausdrucks). Am Ende erklärt die **Legende** Farben, Zeichen, Abwesenheitskürzel und
-  die Personenkürzel.
+  **Stand** (Datum und Uhrzeit des Ausdrucks). Am Ende erklärt die **Legende** Farben, Zeichen und
+  Abwesenheitskürzel.
 - Format: A4 quer; im Cockpit zusätzlich **A3 quer** für den Aushang. Die Plantafel folgt dem ERP-Formularstil
   (Formularschrift Liberation Sans, Belegkopf mit Firmenname, Zeitraum grau hinterlegt, Rasterkopf grau, dünne Linien);
   Firmendaten in der Fußzeile aus **Verwaltung** → **Systemeinstellungen** → **Firma**.
@@ -289,18 +289,19 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Arbeitsplan) haben dasselbe Ra
 ### Tageseinteilung drucken
 
 **Drucken** → **Tageseinteilung** im Cockpit (bzw. **Tages-PDF** in der Kolonnenplanung) gibt einen Tag als
-schlichtes Formular im Format A4 hoch aus. Die Tabelle hat genau fünf Spalten, eine Zeile je Einsatz, sortiert nach
-Beginn:
+schlichtes Formular im Format A4 hoch aus. Die Einsätze stehen nach **Kolonnen** gegliedert: je Kolonne ein grauer
+Zwischentitel mit der Zahl der Personen, darunter eine Zeile je Einsatz, sortiert nach Beginn:
 
 | Spalte | Inhalt |
 |---|---|
-| Bauvorhaben | Bauvorhaben-Nummer (fett) und Bezeichnung |
-| Adresse | Straße und Ort der Baustelle, zeilenweise |
 | Zeit | z. B. „07:00 bis 16:00“, „ab 07:00“ oder „ganztags“ |
-| Personen | eingeteilte Personen untereinander, ohne Einteilung „nicht besetzt“ |
+| Bauvorhaben | Bezeichnung (fett), darunter die Bauvorhaben-Nummer |
+| Adresse | Straße mit Hausnummer, darunter Postleitzahl und Ort |
+| Personen | eingeteilte Personen untereinander als „M. Huber“, ohne Einteilung „nicht besetzt“; hilft jemand aus einer anderen Kolonne aus, steht „aus Kolonne …“ darunter |
 | Was wird gemacht | Art und Tätigkeit, eine Notiz zum Einsatz gekürzt als „Hinweis“ |
 
-Interne Bereiche (z. B. VERW) stehen als eigene Zeile mit Kürzel, Bezeichnung, Zeit und Personen.
+Ist beim Einsatz keine Kolonne eingetragen, zählt die gemeinsame Stammkolonne der Eingeteilten. Gibt es keine, steht der
+Einsatz unter **Ohne Kolonne**. Interne Bereiche (z. B. VERW) folgen am Ende unter **Interne Bereiche**.
 
 Der Kopf nennt den Tag (grau hinterlegt), Erstellungsdatum, Ersteller und die Zahl der Einsätze und Personen.
 Baustellenbedingungen, Geräte und Konflikte stehen bewusst nicht in der Tageseinteilung, sondern im Arbeitsplan und in
