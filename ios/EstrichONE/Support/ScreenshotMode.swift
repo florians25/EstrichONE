@@ -275,6 +275,8 @@ final class ScreenshotDirector {
         if scene.hasPrefix("bauakte-anforderung") { return 4200 }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
+        // iPad hochkant: Das Glas der Reiterleiste passt sich nach dem Blättern ans Ende erst mit Verzug an.
+        if scene == "chat-verlauf", UIDevice.current.userInterfaceIdiom == .pad { return 9000 }
         if scene.hasPrefix("chat-verlauf") { return 4200 }
         // Bereiche öffnen sich nach dem Laden der Bauakte per Navigation – die Animation braucht etwas länger.
         if scene.hasPrefix("bereich-") || scene == "protokoll" || scene == "tagesberichte-liste" || scene.hasPrefix("chat") { return 2800 }
