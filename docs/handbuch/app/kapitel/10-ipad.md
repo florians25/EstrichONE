@@ -70,8 +70,8 @@ Spalten, auf großen Bildschirmen im Querformat drei:
 
 - **Kopf:** Nummer, Bauvorhaben und Adresse, rechts der **Status** (antippen zum Ändern) und **Alle Details**. Darunter
   **Route**, **Anrufen**, **Chat**, **Foto** und **Material**, je nach Rechten und eingeschalteten Modulen.
-- **Wichtigste Angaben:** Estrichart, Nenndicke, Fläche und die übrigen Kennwerte nebeneinander. Mit Berechtigung ändert
-  ein Tipp auf die Angabe nur diese, der Stift in der Überschrift alle zusammen.
+- **Wichtigste Angaben:** Estrichart, Nenndicke, Fläche und die übrigen Kennwerte nebeneinander. Mit Berechtigung öffnet
+  ein Tipp auf eine Angabe alle wichtigsten Angaben in einem Fenster zum Ändern.
 - **Was vor Ort gilt:** heutiger Einsatz, **Hinweise und Zugang**, Hinweise der Disposition und
   **Baustellenbedingungen**. Daneben **Standort** mit Karte (antippen startet die Route), **Fotos und Videos**, offene
   **Aufgaben und Mängel**, **Ansprechpartner** (der Hörer ruft an) und **Bemerkungen**. Leere Abschnitte entfallen.

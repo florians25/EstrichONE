@@ -563,10 +563,12 @@ Basisdaten: **Wichtigste Angaben**, **Baustellenbedingungen** (mit Fotos zum Mis
 derselben großen Eingabe. **Sichern** speichert sofort; von dort führt **… Schritt für Schritt** in den passenden Schritt
 der geführten Erfassung.
 
-**iPad:** Die Erfassung öffnet bildschirmfüllend, links die Schritte mit Stand („3 von 5 erfasst“ bzw. „Noch offen:
-…“), rechts der Schritt in gut lesbarer Breite.
+**iPad:** Statt der Schritte öffnet sich **Bauakte bearbeiten** bildschirmfüllend. Oben stehen Bauvorhaben und **Sichern**,
+darunter fünf Register: **Objekt**, **Bedingungen**, **Termine**, **Beteiligte** und **Freitexte**. Jedes zeigt seinen Stand
+(„8 von 9“ oder „1 offen“). Die Angaben stehen zweispaltig in Karten, das Mikrofon im Textfeld diktiert hinein, **Adresse
+ändern** öffnet die Baustellenadresse. **Weiter** am Ende führt zum nächsten Register.
 
-![iPad: Basisdaten erfassen](bilder/ipad-basisdaten-bedingungen-quer.jpg "iPad quer: Schritte links, Baustellenbedingungen rechts"){ipad}
+![iPad: Bauakte bearbeiten](bilder/ipad-basisdaten-neu.jpg "iPad: Bauakte bearbeiten mit Registern oben"){ipadhoch}
 
 ## Kontakte der Bauakte
 
