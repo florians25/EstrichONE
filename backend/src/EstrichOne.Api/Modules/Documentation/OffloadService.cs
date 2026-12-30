@@ -921,7 +921,30 @@ public class OffloadCache(LocalFileStorage storage)
 
     private string PathOf(Guid objectId) => Path.Combine(Dir, objectId.ToString("N"));
 
-    public long SizeBytes() => Directory.Exists(Dir) ? new DirectoryInfo(Dir).EnumerateFiles().Where(f => f.Extension != ".tmp").Sum(f => f.Length) : 0;
+    public long SizeBytes()
+    {
+        try
+        {
+            return Directory.Exists(Dir) ? new DirectoryInfo(Dir).EnumerateFiles().Where(f => f.Extension != ".tmp").Sum(LengthOrZero) : 0;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>Größe der Datei, 0 wenn sie seit dem Auflisten entfernt wurde (der Zwischenspeicher wird im Hintergrund aufgeräumt).</summary>
+    internal static long LengthOrZero(FileInfo file)
+    {
+        try
+        {
+            return file.Length;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+    }
 
     public void Remove(Guid objectId)
     {
@@ -1003,7 +1026,7 @@ public class OffloadCache(LocalFileStorage storage)
     private void Evict(long limitBytes, string keep)
     {
         var files = new DirectoryInfo(Dir).EnumerateFiles().Where(f => f.Extension != ".tmp").OrderBy(f => f.LastWriteTimeUtc).ToList();
-        var total = files.Sum(f => f.Length);
+        var total = files.Sum(LengthOrZero);
         foreach (var file in files)
         {
             if (total <= limitBytes)
@@ -1016,7 +1039,7 @@ public class OffloadCache(LocalFileStorage storage)
                 continue;
             }
 
-            total -= file.Length;
+            total -= LengthOrZero(file);
             try
             {
                 file.Delete();

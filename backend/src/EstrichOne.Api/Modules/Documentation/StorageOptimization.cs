@@ -281,7 +281,7 @@ internal static class StorageEndpoints
     {
         try
         {
-            return Directory.Exists(path) ? new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
+            return Directory.Exists(path) ? new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(OffloadCache.LengthOrZero) : 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

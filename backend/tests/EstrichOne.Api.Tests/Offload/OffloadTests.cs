@@ -198,6 +198,31 @@ public sealed class OffloadTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CacheSize_WhileFilesDisappear_DoesNotFail()
+    {
+        // Der Hintergrunddienst räumt den Zwischenspeicher auf, während die Übersicht seine Größe abfragt.
+        var cache = _factory.Services.GetRequiredService<OffloadCache>();
+        var dir = Path.Combine(_factory.Services.GetRequiredService<LocalFileStorage>().RootPath, ".offload-cache");
+        Directory.CreateDirectory(dir);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var churn = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                var files = Enumerable.Range(0, 40).Select(_ => Path.Combine(dir, Guid.NewGuid().ToString("N"))).ToList();
+                files.ForEach(f => File.WriteAllBytes(f, [1, 2, 3]));
+                files.ForEach(File.Delete);
+            }
+        }, CancellationToken.None);
+        while (!stop.IsCancellationRequested)
+        {
+            cache.SizeBytes().ShouldBeGreaterThanOrEqualTo(0);
+        }
+
+        await churn;
+    }
+
+    [Fact]
     public async Task StorageDown_GivesClearMessage_AndAdminOnlyBanner_NothingLost()
     {
         var (fileId, content) = await OffloadOneAsync();
