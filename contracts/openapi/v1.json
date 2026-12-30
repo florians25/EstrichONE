@@ -22173,7 +22173,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Je Position: aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert",
+        "summary": "Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert",
         "operationId": "DecideMaterialRequestLines",
         "requestBody": {
           "content": {
