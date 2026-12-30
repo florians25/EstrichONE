@@ -142,6 +142,30 @@ test('Urlaub: beantragen, genehmigen, Urlaubsplan mit Feiertagen und PDF, Krankm
   await expect(page.getByText(/Führerschein C1E läuft ab/)).toBeVisible();
 });
 
+test('Urlaub: Registerwechsel während des Ladens springt nicht zurück', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/personal/urlaub?reiter=antraege');
+  const pending = page.getByRole('tab', { name: /Urlaubsanträge/ });
+  const mine = page.getByRole('tab', { name: 'Mein Urlaub' });
+  await expect(pending).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Warten auf Genehmigung')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/hr/absence-types?*', async (route) => { await held; await route.continue(); });
+  const reload = page.waitForRequest('**/api/v1/hr/absence-types?*');
+  await page.getByRole('button', { name: 'Neu laden' }).click();
+  await reload;
+  await mine.click();
+  await expect(mine).toHaveAttribute('aria-selected', 'true');
+  const loaded = page.waitForResponse('**/api/v1/hr/absence-requests?scope=pending');
+  release();
+  await loaded;
+  await expect(mine).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('row', { name: /Genehmigt/ }).first()).toBeVisible();
+});
+
 test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kalender ausblenden, ein Vorkommen löschen', async ({ page }) => {
   await onWeekday(page);
   await signIn(page, 'admin', adminPassword);

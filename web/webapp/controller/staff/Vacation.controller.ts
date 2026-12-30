@@ -102,7 +102,9 @@ export default class Vacation extends BaseController {
 	}
 
 	onTab(e: Event): void {
-		this.setQuery({ reiter: String(e.getParameter("key" as never)) });
+		// Merken, sonst springt ein noch laufendes Laden auf das vorige Register zurück (applyTab).
+		this.requestedTab = String(e.getParameter("key" as never));
+		this.setQuery({ reiter: this.requestedTab });
 	}
 
 	onRefresh(): void { void this.load(); }
