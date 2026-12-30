@@ -84,7 +84,7 @@ test('Unberechtigt: Büro sieht nur „Abwesend“ (grau), auch im Ausdruck und 
 
   await page.goto(`/planung?ansicht=woche&datum=${iso(start)}`);
   const absences = page.locator('.eoPlanAbsences');
-  await expect(absences.locator('.eoAbs-masked').first()).toHaveText(`${worker.name}, Abwesend`);
+  await expect(absences.locator('.eoAbs-masked').filter({ hasText: worker.name }).first()).toHaveText(`${worker.name}, Abwesend`);
   await expect(absences).not.toContainText('Sonderurlaub');
   await shot(page, 'abwesend-plantafel-unberechtigt');
 

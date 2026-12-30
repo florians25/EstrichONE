@@ -70,7 +70,7 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
     await request.locator('tbody tr.sapMLIB').nth(row).locator('.sapMInputBaseIconContainer').first().click();
     const picker = page.getByRole('dialog', { name: 'Artikel wählen' });
     await picker.getByRole('searchbox').fill(search);
-    await picker.getByRole('listitem').or(picker.getByRole('option')).filter({ hasText: name }).first().click();
+    await picker.getByRole('listitem').or(picker.getByRole('option')).filter({ hasText: name }).filter({ hasText: search }).first().click();
     await expect(picker).toBeHidden();
     await expect(material(row)).toHaveValue(name);
   };
