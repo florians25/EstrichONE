@@ -9,7 +9,7 @@ import { isoDay } from "../../util/days";
 import type { MaterialRequestLineView, MaterialRequestStatus } from "../../util/models";
 import { day } from "../../util/orders";
 import { decideLines, markLines, openMaterialList, orderLines } from "../../util/requestDialogs";
-import { historyLines, photoUrl } from "../../util/materialLines";
+import { decisionLines, photoUrl } from "../../util/materialLines";
 
 /**
  * Disposition der Materialanforderungen (List Report über alle Bauakten): Positionen je Bauakte gruppiert, filterbar nach Status,
@@ -42,11 +42,11 @@ export default class Requests extends BaseController {
 			m.setProperty("/items", lines.map((v) => ({
 				...v, bauakteText: `${v.bauakteNumber ?? "ohne Nummer"}, ${v.bauakteTitle ?? ""}${v.bauakteAddress ? ` (${v.bauakteAddress})` : ""}`,
 				quantityText: quantity(v.line.quantity), neededText: v.neededBy ? day(v.neededBy) : "ohne Termin",
-				requestedText: dateTime(v.requestedAt),
+				requestedText: [v.requestedByName, dateTime(v.requestedAt)].filter(Boolean).join(", "),
 				meta: [v.line.articleNumber ? `Art.-Nr. ${v.line.articleNumber}` : null, v.line.notes, v.requestNotes].filter(Boolean).join(", "),
 				// In einer Bestellung beim Lieferanten: Stand ändert sich nur dort.
 				open: v.line.status === "requested", reopens: v.line.status !== "requested" && !v.line.orderId,
-				pickup: v.line.deliveryMode === "pickup", photoUrl: photoUrl(v.line), historyText: historyLines(v.line).join("\n"),
+				pickup: v.line.deliveryMode === "pickup", photoUrl: photoUrl(v.line), historyText: decisionLines(v.line).join("\n"),
 				overdue: !!v.neededBy && v.neededBy < today && v.line.status === "requested",
 			})));
 			(this.byId("requestTable") as Table | undefined)?.removeSelections(true);

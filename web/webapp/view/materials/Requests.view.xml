@@ -60,8 +60,7 @@
 					<Column><Text text="Material" wrapping="false"/></Column>
 					<Column width="8rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
 					<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Benötigt bis" wrapping="false"/></Column>
-					<Column width="11rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Angefordert von" wrapping="false"/></Column>
-					<Column width="16rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Status" wrapping="false"/></Column>
+					<Column width="17rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Status" wrapping="false"/></Column>
 					<Column width="16rem" visible="{view>/canManage}"><Text text="Erledigen" wrapping="false"/></Column>
 				</columns>
 				<items>
@@ -77,11 +76,8 @@
 						<ObjectNumber number="{view>quantityText}" unit="{view>line/unit}"/>
 						<Text text="{view>neededText}" class="eoTabular"/>
 						<VBox>
-							<Text text="{view>requestedByName}"/>
-							<Text text="{view>requestedText}" class="eoMuted"/>
-						</VBox>
-						<VBox>
 							<ObjectStatus text="{path: 'view>line/status', formatter: 'fmt.requestStatusText'}" state="{path: 'view>line/status', formatter: 'fmt.requestStatusState'}" class="eoTableStatus"/>
+							<Text text="{view>requestedText}" class="eoMuted"/>
 							<Link text="Bestellung {view>line/orderNumber}" href="/bestellungen/{view>line/orderId}" visible="{= !!${view>line/orderId} }"/>
 							<Text text="{view>line/decisionNote}" class="eoMuted" visible="{= !!${view>line/decisionNote} }"/>
 							<Text text="{view>historyText}" class="eoMuted" visible="{= !!${view>historyText} }" renderWhitespace="true"/>

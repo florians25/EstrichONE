@@ -90,5 +90,5 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
   const item = table.getByRole('row').filter({ hasText: 'Fugenband 10 cm' }).first();
   await expect(item).toContainText('Abholung im Lager');
   await expect(item.getByRole('link', { name: 'Foto ansehen' })).toBeVisible();
-  await expect(item).toContainText('Angefordert (');
+  await expect(item).toContainText(/Angefordert[\s\S]*\d{2}:\d{2}/);
 });

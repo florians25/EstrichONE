@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryModeText, historyLines, photoUrl } from '../webapp/util/materialLines';
+import { decisionLines, deliveryModeText, historyLines, photoUrl } from '../webapp/util/materialLines';
 
 describe('Materialanforderung: Lieferart, Verlauf, Foto', () => {
   it('nennt die Lieferart, Standard ist die Lieferung auf die Baustelle', () => {
@@ -17,6 +17,7 @@ describe('Materialanforderung: Lieferart, Verlauf, Foto', () => {
     expect(lines[0]).toMatch(/^21\.12\.2026, \d{2}:42: Angefordert \(Lukas Bauer\)$/);
     expect(lines[1]).toMatch(/Bestellt, Bestellung B-2026-0012$/);
     expect(historyLines({ history: null })).toEqual([]);
+    expect(decisionLines({ history: null })).toEqual([]);
   });
 
   it('liefert die Vorschau des Fotos nur mit Foto', () => {

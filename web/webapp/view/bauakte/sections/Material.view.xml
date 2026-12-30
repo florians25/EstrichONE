@@ -25,7 +25,6 @@
 					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit" wrapping="false"/></Column>
 					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis" wrapping="false"/></Column>
 					<Column width="12.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferart" wrapping="false"/></Column>
-					<Column width="7.5rem" minScreenWidth="1300px" demandPopin="true"><Text text="Foto" wrapping="false"/></Column>
 					<Column width="3rem"/>
 				</columns>
 				<items>
@@ -45,8 +44,17 @@
 						</VBox>
 						<VBox>
 							<Input value="{mt>description}" editable="{mt>editable}" change=".onLineChange" ariaLabelledBy="shopColMaterial" valueLiveUpdate="false"/>
-							<Input value="{mt>notes}" editable="{mt>editable}" change=".onLineChange" placeholder="Bemerkung (optional)" ariaLabelledBy="shopColNotes"
-								class="sapUiTinyMarginTop" visible="{= ${mt>editable} || !!${mt>notes} }"/>
+							<HBox alignItems="Center" class="sapUiTinyMarginTop" visible="{= ${mt>editable} || !!${mt>notes} || !!${mt>photoUrl} }">
+								<Input value="{mt>notes}" editable="{mt>editable}" change=".onLineChange" placeholder="Bemerkung (optional)" ariaLabelledBy="shopColNotes"
+									visible="{= ${mt>editable} || !!${mt>notes} }">
+									<layoutData><FlexItemData growFactor="1"/></layoutData>
+								</Input>
+								<Button icon="sap-icon://add-photo" type="Transparent" tooltip="Foto hinzufügen" press=".onPhoto"
+									visible="{= ${mt>editable} &amp;&amp; !${mt>photoUrl} }"/>
+								<Link text="Foto ansehen" href="{mt>photoUrl}" target="_blank" visible="{= !!${mt>photoUrl} }" class="eoShopPhoto sapUiTinyMarginBegin"/>
+								<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto entfernen" press=".onRemovePhoto"
+									visible="{= ${mt>editable} &amp;&amp; !!${mt>photoUrl} }"/>
+							</HBox>
 							<Text text="{mt>meta}" class="eoMuted" visible="{= !!${mt>meta} }"/>
 							<ObjectStatus text="{mt>lockText}" icon="sap-icon://locked" state="Information" visible="{= !!${mt>lockText} }"/>
 						</VBox>
@@ -62,18 +70,11 @@
 							change=".onLineChange" width="100%" ariaLabelledBy="shopColDelivery" class="eoShopDelivery">
 							<core:Item key="{mt>key}" text="{mt>text}"/>
 						</Select>
-						<HBox alignItems="Center">
-							<Link text="Foto ansehen" href="{mt>photoUrl}" target="_blank" visible="{= !!${mt>photoUrl} }" class="eoShopPhoto sapUiTinyMarginEnd"/>
-							<Button icon="sap-icon://add-photo" type="Transparent" tooltip="Foto hinzufügen" press=".onPhoto"
-								visible="{= ${mt>editable} &amp;&amp; !${mt>photoUrl} }"/>
-							<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto entfernen" press=".onRemovePhoto"
-								visible="{= ${mt>editable} &amp;&amp; !!${mt>photoUrl} }"/>
-						</HBox>
 						<Button icon="sap-icon://delete" type="Transparent" tooltip="Zeile entfernen" press=".onRemove" visible="{mt>canDelete}"/>
 					</ColumnListItem>
 				</items>
 			</Table>
-			<Text text="Jeder mit dem Recht „Material anfordern“ ergänzt die Liste. Ist eine Zeile in einer Bestellung, ändert sie nur noch das Büro." class="eoHelpText sapUiTinyMarginTop"/>
+			<Text text="Jeder mit dem Recht „Material anfordern“ ergänzt die Liste. Hat das Büro entschieden, ändert nur noch das Büro die Zeile." class="eoHelpText sapUiTinyMarginTop"/>
 		</VBox>
 		<VBox class="sapUiMediumMarginTop">
 			<layoutData><l:GridData span="XL5 L5 M12 S12"/></layoutData>

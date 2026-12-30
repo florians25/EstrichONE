@@ -22,6 +22,11 @@ export function historyLines(line: Pick<MaterialRequestLine, "history">): string
 	});
 }
 
+/** Verlauf ab der Entscheidung des Büros; die Anforderung selbst steht schon mit Name und Zeit in der Zeile. */
+export function decisionLines(line: Pick<MaterialRequestLine, "history">): string[] {
+	return historyLines({ history: (line.history ?? []).slice(1) });
+}
+
 /** Vorschau des Fotos (Anzeigegröße) bzw. leer. */
 export function photoUrl(line: Pick<MaterialRequestLine, "photoFileId">): string {
 	return line.photoFileId ? `/api/v1/files/${line.photoFileId}/content?variant=display` : "";
