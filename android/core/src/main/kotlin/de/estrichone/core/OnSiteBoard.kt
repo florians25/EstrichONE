@@ -20,7 +20,7 @@ object OnSiteBoard {
      * Route starten (Karten-App), Ansprechpartner anrufen (bei mehreren mit Auswahl), Tagesbericht (einfaches Formular
      * wie auf dem Telefon). Der Status steht als Kennzeichen im Kopf; keine Zeiterfassung, kein Abschluss des Einsatzes.
      */
-    enum class StepKind { Route, Call, Report }
+    enum class StepKind { Route, Call, Report, Material }
 
     data class Step(val kind: StepKind, val title: String, val detail: String, val state: State)
 
@@ -39,6 +39,8 @@ object OnSiteBoard {
         val diaryOn: Boolean = true,
         val tasksOn: Boolean = true,
         val openWork: List<WorkPoint> = emptyList(),
+        /** Materialbedarf sichtbar (Modul „Bestellungen“ und Recht). */
+        val materialOn: Boolean = false,
         /** Nur ansehen (nicht zugeteilt): nichts zu bearbeiten. */
         val viewOnly: Boolean = false,
     )
@@ -54,7 +56,7 @@ object OnSiteBoard {
 
     /**
      * Schnellaktionen oben: Route starten (nur mit Adresse oder Standort), Ansprechpartner anrufen (nur mit Nummer),
-     * Tagesbericht (nur mit Bautagebuch, nicht beim reinen Ansehen). Was fehlt, wird ausgeblendet, nicht deaktiviert.
+     * Tagesbericht (nur mit Bautagebuch, nicht beim reinen Ansehen), Material (nur mit Modul und Recht). Was fehlt, wird ausgeblendet, nicht deaktiviert.
      */
     fun steps(input: Input): List<Step> {
         val list = mutableListOf<Step>()
@@ -67,6 +69,7 @@ object OnSiteBoard {
             val done = hasReport(input)
             list += Step(StepKind.Report, "Tagesbericht", if (done) "Heute erfasst" else "Noch offen", if (done) State.Done else State.Open)
         }
+        if (input.materialOn) list += Step(StepKind.Material, "Material", "Bedarf und Stand", State.Open)
         return list
     }
 

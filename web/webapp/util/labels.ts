@@ -212,7 +212,7 @@ export const orderStatus: Record<OrderStatus, { text: string; tone: Tone }> = {
 /** Stand einer angeforderten Position (Materialanforderung). */
 export const requestStatus: Record<MaterialRequestStatus, { text: string; tone: Tone }> = {
 	requested: { text: "Angefordert", tone: "Information" }, fromStock: { text: "Aus Lager bereitgestellt", tone: "Success" },
-	ordered: { text: "Bestellt", tone: "Warning" }, delivered: { text: "Geliefert", tone: "Success" }, done: { text: "Erledigt", tone: "None" },
+	ordered: { text: "Bestellt", tone: "Success" }, delivered: { text: "Geliefert", tone: "Success" }, done: { text: "Erledigt", tone: "None" },
 	rejected: { text: "Abgelehnt", tone: "Error" },
 };
 /** Lieferziel einer Bestellung. */

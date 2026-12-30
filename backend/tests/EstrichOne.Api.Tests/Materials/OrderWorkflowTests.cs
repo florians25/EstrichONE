@@ -424,6 +424,28 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task MarkOrdered_WithOneCall_LeavesOpenList_AndCanBeTakenBack()
+    {
+        var bauakte = await BauakteAsync();
+        var line = Guid.CreateVersion7();
+        await SendAsync<MaterialRequestLineResponse>(_admin, HttpMethod.Put, $"/api/v1/material-requests/lines/{line}",
+            new { bauakteId = bauakte, description = "Randdämmstreifen", quantity = 10, unit = "Rolle" });
+
+        async Task<List<MaterialRequestLineView>> ListAsync(string status) =>
+            (await SendAsync<List<MaterialRequestLineView>>(_admin, HttpMethod.Get, $"/api/v1/material-requests/lines?status={status}&bauakteId={bauakte}"))!;
+        await SendAsync<int>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/decide", new { lineIds = new[] { line }, decision = "ordered" });
+        (await ListAsync("open")).ShouldBeEmpty();
+        var ordered = (await ListAsync("ordered")).ShouldHaveSingleItem().Line;
+        ordered.Status.ShouldBe(MaterialRequestStatus.Ordered);
+        ordered.OrderId.ShouldBeNull();
+
+        await SendAsync<int>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/decide", new { lineIds = new[] { line }, decision = "requested" });
+        (await ListAsync("open")).ShouldHaveSingleItem().Line.Status.ShouldBe(MaterialRequestStatus.Requested);
+        var history = (await _admin.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{bauakte}/history", TestJson.Options, Ct))!;
+        history.ShouldContain(h => h.Action == "bauakte.material_decided" && h.Text.Contains("als bestellt vermerkt: 10 Rolle Randdämmstreifen"));
+    }
+
+    [Fact]
     public async Task ShoppingList_AddEditTickDelete_LockedAfterOrder_AlsoOfflineFromApp()
     {
         var supplier = await SupplierAsync();

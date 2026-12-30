@@ -163,12 +163,17 @@ fun MoreScreen() {
                     RowItem("Benachrichtigungen", icon = Icons.Outlined.Inbox, showChevron = true, onClick = { nav.push(Route.Inbox) }, trailing = { CountBadge(unread) })
                 }
             }
-            if (de.estrichone.core.Inquiry.visible(modules, permissions)) {
+            val inquiries = de.estrichone.core.Inquiry.visible(modules, permissions)
+            val material = de.estrichone.core.MaterialOverview.visible(modules, permissions)
+            if (inquiries || material) {
                 item { GroupLabel("Büro") }
                 item {
                     SectionCard {
-                        RowItem("Anfragen", icon = Icons.Outlined.MarkEmailRead, subtitle = "Kundenanfragen ansehen und beantworten", showChevron = true,
+                        if (inquiries) RowItem("Anfragen", icon = Icons.Outlined.MarkEmailRead, subtitle = "Kundenanfragen ansehen und beantworten", showChevron = true,
                             onClick = { nav.push(Route.Inquiries) })
+                        if (inquiries && material) RowDivider()
+                        if (material) RowItem("Materialanforderungen", icon = Icons.Outlined.Inventory2, subtitle = "Angefordertes Material aller Baustellen",
+                            showChevron = true, onClick = { nav.push(Route.MaterialOverview) }, modifier = Modifier.testTag("moreMaterialOverview"))
                     }
                 }
             }

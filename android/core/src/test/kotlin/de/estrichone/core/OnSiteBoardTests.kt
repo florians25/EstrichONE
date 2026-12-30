@@ -21,6 +21,7 @@ class OnSiteBoardTests {
         assertEquals(OnSiteBoard.State.Open, all[2].state)
         assertTrue(all.none { it.detail.contains("Uhr") })
 
+        assertEquals(listOf("Material"), OnSiteBoard.steps(OnSiteBoard.Input(today, materialOn = true)).filter { it.kind == OnSiteBoard.StepKind.Material }.map { it.title })
         val several = OnSiteBoard.steps(OnSiteBoard.Input(today, hasRoute = true, callNames = listOf("Max Muster", "Erika Beispiel")))
         assertEquals("2 Kontakte zur Auswahl", several[1].detail)
 

@@ -1,7 +1,8 @@
 /**
- * Material anfordern im eigenen Fenster (Bauakte: Knopf im Kopf und im Abschnitt Material): mehrere Positionen auf einmal, Artikel
- * suchen oder frei eintragen (Enter öffnet die nächste Zeile), Menge, Einheit, Bemerkung und Foto je Position; Termin und Lieferart
- * gelten für die ganze Anforderung. Jede Position wird mit fester ID gespeichert, ein erneuter Versuch nach einem Fehler legt nichts doppelt an.
+ * Material anfordern im eigenen Fenster (Bauakte: Knopf im Kopf und im Abschnitt Material): Material einfach hinschreiben, „10 Rollen
+ * Randdämmstreifen, 5 Sack Zement“ ergibt zwei Positionen mit Menge und Einheit; Enter öffnet die nächste Zeile. Bemerkung und Foto je
+ * Position, Termin und Lieferart für die ganze Anforderung. Artikel aus dem Stamm nur auf Wunsch über das Symbol im Feld.
+ * Jede Position wird mit fester ID gespeichert, ein erneuter Versuch nach einem Fehler legt nichts doppelt an.
  */
 import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
@@ -13,7 +14,8 @@ import Label from "sap/m/Label";
 import MessageStrip from "sap/m/MessageStrip";
 import Select from "sap/m/Select";
 import StepInput from "sap/m/StepInput";
-import SuggestionItem from "sap/m/SuggestionItem";
+import SelectDialog from "sap/m/SelectDialog";
+import StandardListItem from "sap/m/StandardListItem";
 import Table from "sap/m/Table";
 import Column from "sap/m/Column";
 import ColumnListItem from "sap/m/ColumnListItem";
@@ -27,6 +29,7 @@ import { put, problemMessage } from "./api";
 import { largeDialogSize } from "./dialogSize";
 import { uuidv7 } from "./ids";
 import { units } from "./labels";
+import { parseEntries } from "./materialEntry";
 import { deliveryModes, matchArticles, requestLines, type RequestDraft } from "./materialLines";
 import type { MaterialRequestLine, OrderArticle } from "./models";
 import { loadOrderCatalog } from "./orderDialogs";
@@ -54,7 +57,6 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 
 	const strip = new MessageStrip("matReqError", { type: "Error", showIcon: true, visible: false }).addStyleClass("sapUiSmallMarginBottom");
 
-
 	const focusRow = (index: number) => setTimeout(() => {
 		((table.getItems()[index] as ColumnListItem | undefined)?.getCells()[0] as Input | undefined)?.focus();
 	}, 100);
@@ -63,30 +65,61 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 		focusRow(rows().length - 1);
 	};
 
-	const material = new Input({
-		value: "{mr>text}", width: "100%", maxLength: 300, placeholder: "Artikel suchen oder frei eintragen", autocomplete: false,
-		showSuggestion: true, filterSuggests: false, startSuggestion: 2, maxSuggestionWidth: "36rem",
-		liveChange: () => { strip.setVisible(false); },
-		suggest: (event) => {
-			const input = event.getSource();
-			input.destroySuggestionItems();
-			for (const a of matchArticles(articles, event.getParameter("suggestValue") ?? "")) {
-				input.addSuggestionItem(new SuggestionItem({ key: a.id, text: a.name,
-					description: [a.articleNumber ? `Art.-Nr. ${a.articleNumber}` : null, `je ${a.unit}`, a.supplierName].filter(Boolean).join(", ") }));
+	/** Aufgeteilte Zeile und die letzte daraus entstandene (Enter springt dahinter). */
+	const splitEnd = new Map<Row, Row>();
+
+	/** Menge und Einheit aus dem Text übernehmen; mehrere Positionen in einem Satz werden eigene Zeilen. */
+	const readText = (row: Row): void => {
+		if (row.article?.name === row.text.trim()) return;
+		const entries = parseEntries(row.text);
+		const [first, ...more] = entries;
+		if (!first || (!more.length && first.quantity === 1 && !first.unit)) return;
+		Object.assign(row, { text: first.name, article: null, quantity: first.quantity, unit: first.unit ?? row.unit });
+		const added = more.map((e) => ({ ...emptyRow(), text: e.name, quantity: e.quantity, unit: e.unit ?? "Stk" }));
+		const list = [...rows()];
+		list.splice(list.indexOf(row) + 1, 0, ...added);
+		model.setProperty("/rows", list);
+		model.refresh(true);
+		const end = added[added.length - 1];
+		if (end) splitEnd.set(row, end);
+	};
+
+	/** Auswahl aus Materialstamm bzw. Lexware Office (nachrangig, über das Symbol im Feld). */
+	const pickArticle = (row: Row) => {
+		const show = (text: string) => {
+			picker.destroyItems();
+			for (const a of matchArticles(articles, text, 100)) {
+				picker.addItem(new StandardListItem({ title: a.name, type: "Active",
+					description: [a.articleNumber ? `Art.-Nr. ${a.articleNumber}` : null, `je ${a.unit}`, a.supplierName].filter(Boolean).join(", ") }).data("article", a.id));
 			}
-		},
-		suggestionItemSelected: (event) => {
-			const key = (event.getParameter("selectedItem") as SuggestionItem | null)?.getKey();
-			const article = articles.find((a) => a.id === key);
-			if (!article) return;
-			const row = rowOf(event);
-			Object.assign(row, { article, text: article.name, unit: article.unit });
-			model.refresh(true);
-		},
+		};
+		const picker = new SelectDialog({
+			title: "Artikel wählen", noDataText: "Kein Artikel gefunden.", contentWidth: "40rem", growing: false,
+			search: (e) => show(e.getParameter("value") ?? ""), liveChange: (e) => show(e.getParameter("value") ?? ""),
+			confirm: (e) => {
+				const article = articles.find((a) => a.id === e.getParameter("selectedItem")?.data("article"));
+				if (article) Object.assign(row, { article, text: article.name, unit: article.unit });
+				model.refresh(true);
+				picker.destroy();
+			},
+			cancel: () => picker.destroy(),
+		});
+		show("");
+		picker.open("");
+	};
+
+	const material = new Input({
+		value: "{mr>text}", width: "100%", maxLength: 1000, placeholder: "z. B. 10 Rollen Randdämmstreifen", autocomplete: false,
+		showValueHelp: true, valueHelpIconSrc: "sap-icon://search",
+		valueHelpRequest: (event) => pickArticle(rowOf(event)),
+		liveChange: () => { strip.setVisible(false); },
+		change: (event) => { readText(rowOf(event)); },
 		submit: (event) => {
 			const row = rowOf(event);
 			if (!row.text.trim()) return;
-			const index = rows().indexOf(row);
+			readText(row);
+			const index = rows().indexOf(splitEnd.get(row) ?? row);
+			splitEnd.delete(row);
 			if (index === rows().length - 1) addRow();
 			else focusRow(index + 1);
 		},
@@ -154,6 +187,7 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 		};
 		const submit = async () => {
 			strip.setVisible(false);
+			for (const row of [...rows()]) readText(row);
 			const filled = rows().filter((r) => r.text.trim());
 			if (!filled.length) return fail("Bitte mindestens eine Position eintragen.");
 			if (filled.some((r) => !(Number(r.quantity) > 0))) return fail("Bitte bei jeder Position eine Menge größer als 0 angeben.");
@@ -184,12 +218,12 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 			resizable: true, draggable: true, stretch: window.innerWidth < 760,
 			content: [new VBox({ items: [
 				strip,
+				table,
+				new Button("matReqAdd", { text: "Weitere Position", icon: "sap-icon://add", type: "Transparent", press: addRow }).addStyleClass("sapUiTinyMarginTop"),
 				new HBox({ wrap: "Wrap", items: [
 					new VBox({ items: [new Label({ text: "Benötigt bis", labelFor: needed }), needed] }).addStyleClass("sapUiMediumMarginEnd sapUiSmallMarginBottom"),
 					new VBox({ items: [new Label({ text: "Lieferart", labelFor: mode }), mode] }).addStyleClass("sapUiSmallMarginBottom"),
-				] }),
-				table,
-				new Button("matReqAdd", { text: "Weitere Position", icon: "sap-icon://add", type: "Transparent", press: addRow }).addStyleClass("sapUiTinyMarginTop"),
+				] }).addStyleClass("sapUiSmallMarginTop"),
 			] }).addStyleClass("sapUiSmallMargin")],
 			beginButton: new Button("matReqSubmit", { text: "Anfordern", type: "Emphasized", press: () => void submit() }),
 			endButton: new Button({ text: "Abbrechen", press: () => guard.cancel() }),

@@ -57,7 +57,7 @@ interface ShopRow {
 const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: number }> = {
 	requested: { text: "Angefordert", icon: "sap-icon://request", order: 0 },
 	ordered: { text: "Bestellt", icon: "sap-icon://cart", order: 1 },
-	fromStock: { text: "Auf Lager", icon: "sap-icon://retail-store", order: 2 },
+	fromStock: { text: "Aus Lager", icon: "sap-icon://retail-store", order: 2 },
 	delivered: { text: "Erhalten", icon: "sap-icon://complete", order: 3 },
 	done: { text: "Erledigt", icon: "sap-icon://accept", order: 4 },
 	rejected: { text: "Abgelehnt", icon: "sap-icon://decline", order: 5 },
@@ -65,7 +65,7 @@ const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: n
 
 /**
  * Material der Baustelle als Materialbedarf: Material im eigenen Fenster anfordern, Mengen und
- * Bemerkungen direkt in der Liste ändern, abhaken (Auf Lager, Bestellt, Erhalten, Erledigt), entfernen; Anzeige nach Stand gruppiert.
+ * Bemerkungen direkt in der Liste ändern, im Büro mit „Bestellt“ oder „Aus Lager“ erledigen, entfernen; Anzeige nach Stand gruppiert.
  * Zeilen in einer Bestellung ändert nur das Büro. Dazu Bedarf aus Räumen und Flächen, Materialliste als PDF, Bestellungen der Bauakte.
  * @namespace estrichone.controller.bauakte.sections
  */
@@ -118,11 +118,10 @@ export default class Material extends SectionBase {
 			id: l.id, catalogItemId: l.catalogItemId, materialId: l.materialId, articleNumber: l.articleNumber, description: l.description, quantity: l.quantity,
 			unit: l.unit, notes: l.notes ?? "", neededBy, deliveryMode: l.deliveryMode ?? "site", photoFileId: l.photoFileId ?? null, photoUrl: photoUrl(l),
 			historyText: historyLines(l).join("\n"), status: l.status, statusText: tick[l.status].text, statusIcon: tick[l.status].icon,
-			groupKey: `${tick[l.status].order}`, done: ["fromStock", "delivered", "done"].includes(l.status), editable,
-			canTick: this.canRequest() && (!linked || manage), canDelete: this.canRequest() && !linked && (manage || l.status !== "rejected"),
+			groupKey: `${tick[l.status].order}`, done: ["fromStock", "ordered", "delivered", "done"].includes(l.status), editable,
+			canTick: this.canRequest() && manage && !linked, canDelete: this.canRequest() && !linked && (manage || l.status !== "rejected"),
 			lockText: linked ? `In Bestellung ${l.orderNumber ?? ""}${l.deliveryDate ? `, Lieferung ${day(l.deliveryDate)}` : ""}${manage ? "" : ". Änderungen nur durch das Büro."}` : "",
-			meta: [l.articleNumber ? `Art.-Nr. ${l.articleNumber}` : null, l.source === "lexware" ? "Lexware Office" : l.source === "material" ? "Materialstamm" : null,
-				l.status === "fromStock" && l.decisionNote ? `Lager: ${l.decisionNote}` : l.decisionNote, l.createdByName ?? r?.requestedByName].filter(Boolean).join(", "),
+			meta: [l.articleNumber ? `Art.-Nr. ${l.articleNumber}` : null, l.status === "fromStock" && l.decisionNote ? `Lager: ${l.decisionNote}` : l.decisionNote, l.createdByName ?? r?.requestedByName].filter(Boolean).join(", "),
 			highlight: !!neededBy && neededBy < today && l.status === "requested" ? "Error" : "None",
 			precision: l.quantity % 1 === 0 ? 0 : 2,
 		};

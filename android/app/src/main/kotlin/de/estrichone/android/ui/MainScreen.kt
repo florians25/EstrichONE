@@ -102,6 +102,8 @@ sealed interface Route {
     data class Camera(val bauakteId: String, val scan: Boolean = false) : Route
     /** Materialbedarf der Bauakte im Vollbild; [focus]: Eingabe sofort bereit (Material anfordern), sonst nur die Liste (Alle anzeigen). */
     data class Material(val bauakteId: String, val focus: Boolean = true) : Route
+    /** Angeforderte Positionen aller Baustellen (Recht „Material sehen“). */
+    data object MaterialOverview : Route
     data object ChatList : Route
     data object Inbox : Route
     data class NotificationDetail(val item: de.estrichone.core.InboxNotification) : Route
@@ -483,6 +485,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         is Route.Acceptance -> AcceptanceScreen(route.bauakteId, route.id)
         is Route.Camera -> CameraScreen(route.bauakteId, route.scan)
         is Route.Material -> MaterialScreen(route.bauakteId, route.focus)
+        Route.MaterialOverview -> MaterialOverviewScreen()
         Route.ChatList -> ChatListScreen()
         Route.Inbox -> InboxScreen()
         is Route.NotificationDetail -> NotificationDetailScreen(route.item)

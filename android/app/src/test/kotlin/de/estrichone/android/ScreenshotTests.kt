@@ -943,29 +943,18 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
-    /** Bauakte: Abschnitt Materialbedarf kompakt (offene Zeilen, „Material anfordern“). */
+    /** Mehr › Materialanforderungen: offene Positionen aller Baustellen. */
     @Test
-    fun bauakteMaterial() {
-        de.estrichone.android.ui.ShoppingPreset.filled = true
+    fun materialUebersicht() = main("material-uebersicht", Tab.More, listOf(Route.MaterialOverview))
+
+    /** Material anfordern: mehrere Positionen in einem Satz, noch nicht übernommen. */
+    @Test
+    fun materialEingabe() {
+        de.estrichone.android.ui.ShoppingPreset.text = "10 Rollen Randdämmstreifen, 5 Sack Zement und 2 Paletten EPS 40 mm"
         try {
-            val model = demo()
-            val session = model.session.value!!
-            val bauakte = session.service.bauakte(DemoData.EFH)!!
-            shot("bauakte-material") {
-                val nav = remember { Nav(Tab.Bauakten) }
-                androidx.compose.runtime.CompositionLocalProvider(
-                    de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
-                    de.estrichone.android.ui.LocalModel provides model,
-                ) {
-                    androidx.compose.foundation.layout.Column(
-                        androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas).padding(16.dp),
-                    ) {
-                        de.estrichone.android.ui.ShoppingListSection(session, bauakte)
-                    }
-                }
-            }
+            main("material-eingabe", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH)))
         } finally {
-            de.estrichone.android.ui.ShoppingPreset.filled = false
+            de.estrichone.android.ui.ShoppingPreset.text = ""
         }
     }
 

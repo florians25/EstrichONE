@@ -133,7 +133,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "access/me/permissions" && siteWorker -> 200 to SITE_WORKER_PERMISSIONS
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "diary.write", "notes.write", "files.upload", "work.edit",
                 "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage", "calendar.read", "calendar.edit",
-                "invoices.read", "invoices.assign", "lexware.open", "materials.request", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
+                "invoices.read", "invoices.assign", "lexware.open", "materials.request", "materials.read", "materials.manage", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
@@ -208,6 +208,8 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path.startsWith("hr/") -> absences.handle(method, path, query, body)
             path == "material-orders/catalog" -> 200 to requests.catalog()
             path == "material-requests" -> 200 to requests.list(query["bauakteId"])
+            path == "material-requests/lines" -> 200 to requests.overview(query["status"])
+            path == "material-requests/lines/decide" -> 200 to requests.decide(body)
             path == "material-requests/list.pdf" -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
             path == "fuel-receipts/options" -> 200 to fuel.options()
             path == "fuel-receipts/mine" -> 200 to fuel.mine()
@@ -784,6 +786,7 @@ private class DemoRequests {
     private fun id(number: Int) = "0193a1b2-de00-7000-8000-0000000d%04d".format(number)
     private val added = mutableListOf<JsonObject>()
     private val deleted = mutableSetOf<String>()
+    private val decided = mutableMapOf<String, String>()
 
     private fun line(n: Int, position: Int, description: String, number: String?, quantity: Double, unit: String, status: String, order: String? = null,
                      delivery: String? = null, note: String? = null, id: String = id(n), notes: String? = null) = json(
@@ -820,11 +823,42 @@ private class DemoRequests {
         val seed = seed(id)
         val changed = added.mapNotNull { it.str("id") }.toSet()
         val lines = (seed.arr("lines")?.mapNotNull { it as? JsonObject }.orEmpty().filter { it.str("id") !in changed } + added).filter { it.str("id") !in deleted }
-        return listOf(seed.merged(mapOf("lines" to kotlinx.serialization.json.JsonArray(lines))))
+        return listOf(seed.merged(mapOf("lines" to kotlinx.serialization.json.JsonArray(lines.map(::current)))))
+    }
+
+    /** Zeile mit dem zuletzt gesetzten Stand. */
+    private fun current(line: JsonObject): JsonObject =
+        decided[line.str("id")]?.let { line.merged(mapOf("status" to JsonPrimitive(it), "decisionNote" to JsonNull)) } ?: line
+
+    /** „Bestellt“, „Aus Lager“ bzw. wieder offen. */
+    fun decide(body: JsonObject?): Int {
+        val ids = body?.arr("lineIds").orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
+        ids.forEach { decided[it] = body?.str("decision") ?: "requested" }
+        return ids.size
+    }
+
+    /** Liste aller Baustellen: die Beispielanforderung am Einfamilienhaus und Positionen einer zweiten Baustelle. */
+    fun overview(status: String?): List<JsonObject> {
+        val today = LocalDate.now(Dates.zone)
+        fun view(line: JsonObject, bauakte: String, number: String, title: String, address: String, by: String, needed: LocalDate) = json(
+            "line" to line, "requestId" to id(101), "bauakteId" to bauakte, "bauakteNumber" to number, "bauakteTitle" to title, "bauakteAddress" to address,
+            "requestedByName" to by, "requestedAt" to ApiDate.format(Instant.now().minusSeconds(86_400)), "neededBy" to needed.toString())
+        val first = list(DemoData.EFH).flatMap { it.arr("lines").orEmpty() }.mapNotNull { it as? JsonObject }
+            .map { view(it, DemoData.EFH, "2026-041", "EFH Schneider, Neubau", "Ahornweg 3, 84028 Landshut", "Max Huber", today.plusDays(2)) }
+        val second = listOf(
+            line(211, 1, "Trennlage PE 0,2 mm", null, 6.0, "Rolle", "requested", notes = "4 m breit"),
+            line(212, 2, "Bewegungsfugenprofil 10 mm", null, 24.0, "Stk", "requested"),
+            line(213, 3, "Haftgrund", null, 3.0, "Eimer", "ordered"),
+        ).map { view(current(it), DemoData.HALLE, "2026-042", "Halle Gewerbering", "Gewerbering 3, 84030 Ergolding", "Lukas Bauer", today.minusDays(1)) }
+        return (second + first).filter { row ->
+            val value = (row["line"] as? JsonObject)?.str("status")
+            when (status) { "all" -> true; null, "", "open" -> value == "requested"; else -> value == status }
+        }
     }
 
     fun apply(type: String, id: String, payload: JsonObject) {
         added.removeAll { it.str("id") == id }
+        decided -= id
         if (type.endsWith(".delete")) {
             deleted += id
             return

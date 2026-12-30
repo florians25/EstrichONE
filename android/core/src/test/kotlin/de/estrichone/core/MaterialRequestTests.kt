@@ -33,7 +33,7 @@ class MaterialRequestTests {
         assertEquals(1.0, line.step(-5.0).quantity)
         line = line.copy(status = MaterialRequestStatus.FromStock)
         assertFalse(line.isChecked, "Im Lager bereitgestellt ist noch nicht auf der Baustelle")
-        assertEquals("In Bearbeitung", line.statusText)
+        assertEquals("Aus Lager", line.statusText)
         assertEquals(ShoppingGroup.InProgress, line.group)
         val payload = line.payload("b1")
         assertEquals("fromStock", payload.str("status"))
@@ -204,13 +204,11 @@ class MaterialRequestTests {
             ShoppingLine(description = "Folie", status = MaterialRequestStatus.Done),
             ShoppingLine(description = "Abgelehnt", status = MaterialRequestStatus.Rejected),
         )
-        assertEquals(listOf("Estrichzusatz", "Kantenschutz"), ShoppingOverview.open(lines).map { it.description })
         assertEquals("1 offen, 1 bestellt, 1 geliefert, 1 abgelehnt", ShoppingOverview.summary(lines))
         assertEquals("1 bestellt", ShoppingOverview.summary(lines.take(1)))
-        assertEquals("1 in Bearbeitung", ShoppingOverview.summary(listOf(ShoppingLine(description = "Folie", status = MaterialRequestStatus.FromStock))))
+        assertEquals("1 aus Lager", ShoppingOverview.summary(listOf(ShoppingLine(description = "Folie", status = MaterialRequestStatus.FromStock))))
         val draft = ShoppingLine(description = "Folie", draft = true)
         assertEquals("1 noch nicht angefordert, 1 offen, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
-        assertTrue(ShoppingOverview.open(listOf(draft) + lines).first().draft)
         assertEquals(1, ShoppingOverview.draftCount(listOf(draft) + lines))
     }
 
@@ -237,7 +235,7 @@ class MaterialRequestTests {
         val withDrafts = ShoppingOverview.sections(drafts + lines)
         assertEquals("Noch nicht angefordert (2)", withDrafts.first().title)
         assertEquals(listOf("Zement", "Abdeckband"), withDrafts.first().lines.map { it.description })
-        assertEquals(listOf("Noch nicht angefordert", "Offen", "In Bearbeitung", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
+        assertEquals(listOf("Noch nicht angefordert", "Offen", "Aus Lager", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
         assertTrue(ShoppingOverview.sections(emptyList()).isEmpty())
 
         assertEquals("2,5 Eimer", lines[1].quantityText)
@@ -245,11 +243,12 @@ class MaterialRequestTests {
         assertEquals("Art.-Nr. ZE-2540, Bestellung B-2026-0012", lines[2].metaText)
         assertEquals("8 mm, wird übertragen", lines[4].metaText)
 
-        assertEquals(MaterialRequestStatus.Delivered, lines[0].toggled().status)
+        assertEquals(MaterialRequestStatus.Ordered, lines[0].toggled().status, "Bestellt ist erledigt")
+        assertTrue(lines[0].toggled().isChecked)
         assertEquals(MaterialRequestStatus.Requested, lines[0].toggled().toggled().status)
-        assertEquals(MaterialRequestStatus.Delivered, lines[2].toggled().status)
-        assertEquals(MaterialRequestStatus.Ordered, lines[2].toggled().toggled().status)
-        assertEquals(MaterialRequestStatus.Delivered, lines[3].toggled().status, "Aus dem Lager abgeholt")
+        assertEquals(lines[2], lines[2].toggled(), "In einer Bestellung beim Lieferanten")
+        assertEquals(MaterialRequestStatus.Ordered, lines[3].toggled().status)
+        assertEquals(MaterialRequestStatus.Requested, lines[4].toggled().status)
         assertEquals(MaterialRequestStatus.Requested, lines[5].toggled().status)
     }
 
@@ -267,7 +266,7 @@ class MaterialRequestTests {
         assertTrue(line.metaText!!.contains("Abholung im Lager"))
         assertTrue(line.metaText!!.contains("mit Foto"))
         val steps = line.timeline
-        assertEquals(listOf("Offen", "In Bearbeitung", "Bestellt"), steps.map { it.title })
+        assertEquals(listOf("Offen", "Aus Lager", "Bestellt"), steps.map { it.title })
         assertEquals("Büro, Regal 4", steps[1].detail)
         assertTrue(steps.all { it.at != null })
         assertFalse(line.canWithdraw)

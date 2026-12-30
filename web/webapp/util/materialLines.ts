@@ -27,10 +27,10 @@ export function photoUrl(line: Pick<MaterialRequestLine, "photoFileId">): string
 	return line.photoFileId ? `/api/v1/files/${line.photoFileId}/content?variant=display` : "";
 }
 
-/** Artikelsuche: jedes Wort muss in Bezeichnung, Artikelnummer oder Lieferant vorkommen; höchstens 15 Treffer. */
-export function matchArticles<T extends Pick<OrderArticle, "name" | "articleNumber" | "supplierName">>(articles: T[], text: string): T[] {
+/** Artikelsuche: jedes Wort muss in Bezeichnung, Artikelnummer oder Lieferant vorkommen; höchstens limit Treffer. */
+export function matchArticles<T extends Pick<OrderArticle, "name" | "articleNumber" | "supplierName">>(articles: T[], text: string, limit = 15): T[] {
 	const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-	return articles.filter((a) => words.every((w) => `${a.name} ${a.articleNumber ?? ""} ${a.supplierName ?? ""}`.toLowerCase().includes(w))).slice(0, 15);
+	return articles.filter((a) => words.every((w) => `${a.name} ${a.articleNumber ?? ""} ${a.supplierName ?? ""}`.toLowerCase().includes(w))).slice(0, limit);
 }
 
 /** Eine Zeile im Fenster „Material anfordern“. */

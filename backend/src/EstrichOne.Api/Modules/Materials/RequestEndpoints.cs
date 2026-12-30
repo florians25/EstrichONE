@@ -39,7 +39,7 @@ internal static class RequestEndpoints
             .WithSummary("Disposition: angeforderte Positionen aller Bauakten; status=open (Vorgabe: angefordert), all oder ein Status; bauakteId, search, neededTo")
             .RequirePermission(Permissions.MaterialsRead);
         requests.MapPost("/lines/decide", DecideAsync).WithName("DecideMaterialRequestLines")
-            .WithSummary("Je Position: aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert")
+            .WithSummary("Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.MaterialsManage);
         requests.MapPost("/lines/order", OrderAsync).WithName("OrderMaterialRequestLines")

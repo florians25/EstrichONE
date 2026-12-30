@@ -32,14 +32,12 @@
 					<ColumnListItem highlight="{mt>highlight}" vAlign="Top">
 						<VBox>
 							<MenuButton text="{mt>statusText}" icon="{mt>statusIcon}" enabled="{mt>canTick}" type="{= ${mt>done} ? 'Accept' : 'Default' }"
-								tooltip="Abhaken: Auf Lager, Bestellt, Erhalten oder Erledigt">
+								tooltip="Stand ändern: Bestellt oder Aus Lager">
 								<menu>
 									<Menu itemSelected=".onTick">
+										<MenuItem text="Bestellt" icon="sap-icon://accept" key="ordered"/>
+										<MenuItem text="Aus Lager" icon="sap-icon://retail-store" key="fromStock"/>
 										<MenuItem text="Angefordert" icon="sap-icon://request" key="requested"/>
-										<MenuItem text="Auf Lager" icon="sap-icon://retail-store" key="fromStock"/>
-										<MenuItem text="Bestellt" icon="sap-icon://cart" key="ordered"/>
-										<MenuItem text="Erhalten" icon="sap-icon://complete" key="delivered"/>
-										<MenuItem text="Erledigt" icon="sap-icon://accept" key="done"/>
 									</Menu>
 								</menu>
 							</MenuButton>

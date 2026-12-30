@@ -37,6 +37,14 @@ const decisionTexts: Partial<Record<MaterialRequestStatus, { title: string; acti
 	requested: { title: "Zurück auf angefordert", action: "Zurücksetzen", placeholder: "optional", toast: "wieder angefordert" },
 };
 
+/** Ohne Rückfrage: Positionen als bestellt vermerken (damit erledigt) bzw. wieder öffnen. */
+export async function markLines(lines: MaterialRequestLineView[], status: "ordered" | "requested"): Promise<void> {
+	await post(`material-requests/lines/decide`, { lineIds: lines.map((l) => l.line.id), decision: status, note: null });
+	const what = lines.length === 1 ? lines[0]!.line.description : `${lines.length} Positionen`;
+	showToast(status === "ordered" ? `${what}: bestellt` : `${what}: wieder offen`);
+	requestsChanged();
+}
+
 /** Entscheidung für die gewählten Positionen mit optionalem Vermerk (Lagerentnahme, Grund). */
 export function decideLines(lines: MaterialRequestLineView[], decision: MaterialRequestStatus): Promise<boolean> {
 	const text = decisionTexts[decision]!;

@@ -13,90 +13,12 @@ enum MaterialPermissions {
     }
 }
 
-/// Materialbedarf in der Bauakte, kompakt: Stand, die offenen Zeilen und „Material anfordern“ bzw. „Alle anzeigen“. Beides öffnet
-/// die Vollbild-Ansicht `MaterialRequestScreen` („Material anfordern“ mit Eingabe, „Alle anzeigen“ ohne Tastatur). Nur mit Modul
-/// „Bestellungen“ und Recht; mit Leserecht allein nur zum Ansehen. Die Rechte kommen von der Bauakte (`access`): Ein leerer Abschnitt
-/// in einer Liste lädt sonst nie nach.
-struct MaterialSummarySection: View {
-    let bauakte: Bauakte
-    let access: MaterialAccess
-    let request: () -> Void
-    let showAll: () -> Void
-
-    @Environment(AppModel.self) private var model
-    @State private var lines: [ShoppingLine] = []
-
-    var body: some View {
-        if access.canSee {
-            Section {
-                Button(action: access.offersRequest ? request : showAll) {
-                    HStack(spacing: Space.m) {
-                        Image(systemName: "shippingbox")
-                            .font(.body.weight(SymbolWeight.content))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 28)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(access.offersRequest ? "Material anfordern" : "Materialbedarf ansehen")
-                                .font(Typo.body).foregroundStyle(Theme.accent)
-                            Text(ShoppingOverview.summary(lines)).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Chevron()
-                    }
-                    .frame(minHeight: Size.minTap)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("materialRequestOpen")
-                // Laden nur an dieser Zeile: am Abschnitt liefe es für jede Zeile erneut.
-                .task(id: model.active?.sync?.revision ?? 0) { await load() }
-                ForEach(ShoppingOverview.open(lines).prefix(3)) { line in
-                    Button(action: showAll) {
-                        HStack(spacing: Space.m) {
-                            ShoppingStatusIcon(line: line, font: .body)
-                                .frame(width: 28)
-                            Text(line.description).font(Typo.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                            Spacer(minLength: Space.s)
-                            Text(line.quantityText).font(Typo.subhead.monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                        }
-                        .frame(minHeight: Size.minTap)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                HStack {
-                    Text("Materialbedarf")
-                    Spacer()
-                    if !lines.isEmpty {
-                        Button("Alle anzeigen", action: showAll)
-                            .font(Typo.subhead)
-                            .textCase(nil)
-                            .accessibilityIdentifier("materialShowAll")
-                    }
-                }
-            }
-            .id("materialSection")
-        }
-    }
-
-    private func load() async {
-        guard let store = model.active?.sync?.store else { return }
-        let service = ShoppingListService(store: store)
-        lines = await service.lines(bauakteId: bauakte.id)
-        guard access.canSee, let client = model.active?.client, let fresh = try? await client.materialRequests(bauakteId: bauakte.id) else { return }
-        await service.remember(fresh, bauakteId: bauakte.id)
-        lines = await service.lines(bauakteId: bauakte.id, server: fresh)
-    }
-}
-
 /// Vollbild-Ansicht „Material“ einer Bauakte (aus „Heute“, „Erfassen“ und der Bauakte) mit zwei Reitern.
-/// „Anfordern“: häufig gebrauchtes Material als Kacheln (ein Tipp legt es auf die Liste, jeder weitere erhöht die Menge), darüber die Suche
-/// für alles andere, darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große
-/// Knopf „Anfordern“ (Outbox, auch ohne Verbindung). „Letzte Anforderung übernehmen“ füllt die Liste mit den Positionen vom letzten Mal.
-/// „Stand“: angeforderte Positionen nach Stand, mit „Erhalten“ in der Zeile. Antippen öffnet die Bearbeitung, wischen und langes Drücken
-/// bieten die übrigen Aktionen. Lager oder Bestellung entscheidet das Büro; mit Leserecht allein nur der Stand.
+/// „Anfordern“: Material einfach hinschreiben oder diktieren, auch mehrere Positionen in einem Satz („10 Rollen Folie und 5 Sack Zement“);
+/// darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große Knopf „Anfordern“
+/// (Outbox, auch ohne Verbindung). Nachrangig: „Letzte Anforderung übernehmen“ und „Aus Artikeln wählen“ mit der Suche im Stamm.
+/// „Stand“: angeforderte Positionen nach Stand; das Büro erledigt sie mit „Bestellt“ oder „Aus Lager“. Antippen öffnet die Bearbeitung,
+/// wischen und langes Drücken bieten die übrigen Aktionen. Mit Leserecht allein nur der Stand.
 struct MaterialRequestScreen: View {
     let bauakte: Bauakte
     var focusEntry = true
@@ -112,8 +34,8 @@ struct MaterialRequestScreen: View {
     @State private var lines: [ShoppingLine] = []
     @State private var catalog: OrderCatalog?
     @State private var recents: [ShoppingSuggestion] = []
-    @State private var query = ""
-    @State private var searching = false
+    @State private var entryText = ""
+    @State private var pickingArticles = false
     @State private var floor = ""
     @State private var floors: [String] = FloorChoice.standard
     @State private var editing: ShoppingLine?
@@ -148,7 +70,6 @@ struct MaterialRequestScreen: View {
             list
                 .contentMargins(.horizontal, sideMargin > 0 ? sideMargin : nil, for: .scrollContent)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .modifier(MaterialSearch(enabled: access.canRequest, query: $query, isPresented: $searching, submit: submitSearch) { suggestions })
                 .navigationTitle("Material")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
@@ -164,6 +85,11 @@ struct MaterialRequestScreen: View {
                     }
                     .fullEditSheet()
                     .presentationDragIndicator(.visible)
+                }
+                .largeSheet(isPresented: $pickingArticles) {
+                    MaterialArticlePicker(catalog: catalog, recents: recents, lines: lines, floor: floor) { suggestion in
+                        Task { await add(suggestion) }
+                    }
                 }
                 .confirmationDialog("Noch nicht angefordert", isPresented: $confirmClose, titleVisibility: .visible) {
                     Button(drafts == 1 ? "1 Position anfordern" : "\(drafts) Positionen anfordern") {
@@ -212,9 +138,10 @@ struct MaterialRequestScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 120)
                         .listRowBackground(Color.clear)
                 } else if shownTab == .request {
-                    quickSection
+                    entrySection
                     draftSection
                     optionsSection
+                    moreSection
                 } else {
                     statusSections
                 }
@@ -234,36 +161,52 @@ struct MaterialRequestScreen: View {
 
     private var requestedCount: Int { lines.count - drafts }
 
-    /// Die acht naheliegendsten Artikel: häufig auf dieser Baustelle, zuletzt verwendet, dann der Materialstamm.
-    private var quickItems: [ShoppingSuggestion] {
-        ShoppingSuggestions.list(query: "", catalog: catalog, recents: recents, frequent: ShoppingSuggestions.frequent(lines), limit: 8)
+    /// Höchstens vier zuletzt verwendete Materialien, die noch nicht auf der Liste stehen.
+    private var recentItems: [ShoppingSuggestion] {
+        let drafts = draftLines
+        let items = ShoppingSuggestions.list(query: "", catalog: nil, recents: recents, frequent: ShoppingSuggestions.frequent(lines), limit: 10)
+        return Array(items.filter { item in !drafts.contains { item.matches($0) } }.prefix(4))
     }
 
-    @ViewBuilder
-    private var quickSection: some View {
-        let items = quickItems
-        let last = draftLines.isEmpty ? ShoppingOverview.lastRequest(lines) : []
+    private var entrySection: some View {
         Section {
-            if !items.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.s)], spacing: Space.s) {
-                    ForEach(items) { quickTile($0) }
+            VStack(alignment: .leading, spacing: Space.m) {
+                MaterialEntryField(text: $entryText) { Task { await addEntries() } }
+                let items = recentItems
+                if !items.isEmpty {
+                    FlowLayout(spacing: Space.s) {
+                        ForEach(items) { item in
+                            Button { Task { await add(item) } } label: {
+                                Label(item.tileName, systemImage: "plus").font(Typo.subhead).lineLimit(1)
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .accessibilityLabel("\(item.name) hinzufügen")
+                            .accessibilityIdentifier("materialRecent")
+                        }
+                    }
                 }
-                .listRowBackground(Color.clear)
-                // Die Liste schneidet die Ecken des Abschnitts rund ab: Kacheln mit gleicher Rundung und etwas Abstand, damit
-                // Rand und Ecken der äußeren Kacheln ganz bleiben.
-                .listRowInsets(EdgeInsets(top: 3, leading: 3, bottom: 3, trailing: 3))
-                .listRowSeparator(.hidden)
-            } else {
-                Button { searching = true } label: {
-                    Label("Material suchen oder eingeben", systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
-                }
-                .accessibilityIdentifier("shoppingEmptyAdd")
             }
+            .padding(.vertical, Space.xs)
+            Picker(selection: $floor) {
+                Text("Ohne Angabe").tag("")
+                ForEach(floors, id: \.self) { Text($0).tag($0) }
+            } label: {
+                Label("Geschoss", systemImage: "square.3.layers.3d")
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("shoppingFloor")
         } header: {
             Text("Was wird gebraucht?")
+        } footer: {
+            Text("Mehrere Positionen auf einmal sprechen oder schreiben: „10 Rollen Folie und 5 Sack Zement“. Das Geschoss gilt für neue Positionen.")
         }
-        Section {
+    }
+
+    /// Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Anforderung.
+    private var moreSection: some View {
+        let last = draftLines.isEmpty ? ShoppingOverview.lastRequest(lines) : []
+        return Section {
             if !last.isEmpty {
                 Button { Task { await repeatLast(last) } } label: {
                     Label {
@@ -280,60 +223,25 @@ struct MaterialRequestScreen: View {
                 }
                 .accessibilityIdentifier("shoppingRepeatLast")
             }
-            Picker(selection: $floor) {
-                Text("Ohne Angabe").tag("")
-                ForEach(floors, id: \.self) { Text($0).tag($0) }
-            } label: {
-                Label("Geschoss", systemImage: "square.3.layers.3d")
+            Button { pickingArticles = true } label: {
+                Label("Aus Artikeln wählen", systemImage: "magnifyingglass")
+                    .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("shoppingFloor")
-        } footer: {
-            Text("Das Geschoss gilt für neue Positionen.")
+            .accessibilityIdentifier("materialArticles")
         }
     }
 
-    /// Kachel: Bezeichnung und Einheit; auf der Liste mit Menge und grünem Rand.
-    private func quickTile(_ item: ShoppingSuggestion) -> some View {
-        let wanted = FloorChoice.normalize(floor)
-        let present = lines.first { $0.draft && item.matches($0) && $0.unit == item.unit && $0.floor == wanted }
-        let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
-        return Button {
-            Task { await add(item) }
-        } label: {
-            // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.tileName)
-                    .font(Typo.subheadStrong)
-                    .foregroundStyle(Theme.textPrimary)
-                    // Eine Schriftgröße für alle Kacheln; lange Namen bekommen eine dritte Zeile.
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: Space.xs)
-                HStack(spacing: Space.s) {
-                    Text(present?.quantityText ?? "je \(item.unit)")
-                        .font(present == nil ? Typo.meta : Typo.meta.bold())
-                        .foregroundStyle(present == nil ? Theme.textSecondary : Theme.success)
-                        .contentTransition(.numericText())
-                    Spacer(minLength: 0)
-                    Image(systemName: present == nil ? "plus.circle.fill" : "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(present == nil ? Theme.accent : Theme.success)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .leading)
-            .background(Theme.surface, in: shape)
-            .overlay(shape.strokeBorder(present == nil ? Theme.separator : Theme.success, lineWidth: 1))
-            .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(item.name) hinzufügen")
-        .accessibilityValue(present.map { "auf der Liste, \($0.quantityText)" } ?? "")
-        .accessibilityIdentifier("shoppingQuick")
+    /// Text aus dem Eingabefeld als Positionen auf die Liste; das Feld ist danach leer für die nächsten.
+    private func addEntries() async {
+        let entries = MaterialEntryParser.parse(entryText)
+        guard !entries.isEmpty else { return }
+        entryText = ""
+        let known = ShoppingSuggestions.known(catalog: catalog, recents: recents)
+        await updateAll { $0.add(entries, floor: floor.isEmpty ? nil : floor, known: known) }
+        for entry in entries { await service?.rememberRecent(entry.suggestion(known: known)) }
+        recents = await service?.recents() ?? recents
+        added += 1
+        if entries.count > 1 { toast = BannerMessage(kind: .success, text: "\(entries.count) Positionen auf die Liste gesetzt.") }
     }
 
     @ViewBuilder
@@ -381,7 +289,7 @@ struct MaterialRequestScreen: View {
     /// Großer Knopf unten, sobald etwas auf der Liste steht.
     @ViewBuilder
     private var sendBar: some View {
-        if access.canRequest, shownTab == .request, drafts > 0, !searching {
+        if access.canRequest, shownTab == .request, drafts > 0 {
             Button {
                 Task { if await requestAll() { withAnimation(.snappy) { tab = .status } } }
             } label: {
@@ -474,17 +382,22 @@ struct MaterialRequestScreen: View {
 
     private func row(_ line: ShoppingLine) -> some View {
         let editable = access.canRequest && (!line.locked || access.canManage)
-        return ShoppingLineRow(line: line, canTick: editable) {
-            Task { await save(line.toggled()) }
-        } edit: {
+        // „Bestellt“ und „Aus Lager“ setzt das Büro; was in einer Bestellung beim Lieferanten steht, ändert sich nur dort.
+        let decides = access.canManage && !line.locked
+        let decide: (MaterialRequestStatus) -> Void = { status in
+            var changed = line
+            changed.status = status
+            Task { await save(changed) }
+        }
+        return ShoppingLineRow(line: line, decide: decides ? decide : nil) {
             editing = line
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if editable {
+            if decides {
                 Button {
-                    Task { await save(line.toggled()) }
+                    decide(line.toggled().status)
                 } label: {
-                    Label(line.isChecked ? "Öffnen" : "Erhalten", systemImage: line.isChecked ? "arrow.uturn.backward" : "checkmark")
+                    Label(line.isChecked ? "Wieder öffnen" : "Bestellt", systemImage: line.isChecked ? "arrow.uturn.backward" : "checkmark")
                 }
                 .tint(line.isChecked ? Theme.textTertiary : Theme.success)
             }
@@ -499,16 +412,14 @@ struct MaterialRequestScreen: View {
             }
         }
         .contextMenu {
-            if editable {
-                Picker("Stand", selection: Binding(get: { line.status }, set: { status in
-                    var changed = line
-                    changed.status = status
-                    Task { await save(changed) }
-                })) {
-                    ForEach([MaterialRequestStatus.requested, .fromStock, .ordered, .delivered, .done], id: \.self) { status in
-                        Label(ShoppingLineRow.title(status), systemImage: ShoppingLineRow.symbol(status)).tag(status)
+            if decides {
+                Picker("Stand", selection: Binding(get: { line.status }, set: { decide($0) })) {
+                    ForEach([MaterialRequestStatus.requested, .ordered, .fromStock], id: \.self) { status in
+                        Label(status.siteTitle, systemImage: ShoppingLineRow.symbol(status)).tag(status)
                     }
                 }
+            }
+            if editable {
                 Button("Bearbeiten", systemImage: "pencil") { editing = line }
             }
             if access.canRequest {
@@ -548,77 +459,6 @@ struct MaterialRequestScreen: View {
         }
     }
 
-    // MARK: Suche
-
-    @ViewBuilder
-    private var suggestions: some View {
-        let items = ShoppingSuggestions.list(query: query, catalog: catalog, recents: recents, frequent: ShoppingSuggestions.frequent(lines))
-        let frequent = items.filter(\.isFrequent)
-        let recent = items.filter { $0.recent && !$0.isFrequent }
-        let others = items.filter { !$0.recent && !$0.isFrequent }
-        if !frequent.isEmpty {
-            Section("Häufig auf dieser Baustelle") {
-                ForEach(frequent) { suggestionRow($0) }
-            }
-        }
-        if !recent.isEmpty {
-            Section("Zuletzt verwendet") {
-                ForEach(recent) { suggestionRow($0) }
-            }
-        }
-        if !others.isEmpty {
-            Section(query.trimmingCharacters(in: .whitespaces).isEmpty ? "Artikel" : "Vorschläge") {
-                ForEach(others) { suggestionRow($0) }
-            }
-        }
-    }
-
-    private func suggestionRow(_ suggestion: ShoppingSuggestion) -> some View {
-        let wanted = FloorChoice.normalize(floor)
-        let present = lines.first { $0.draft && suggestion.matches($0) && $0.unit == suggestion.unit && $0.floor == wanted }
-        return Button {
-            Task { await add(suggestion) }
-        } label: {
-            HStack(spacing: Space.m) {
-                Image(systemName: suggestion.isFrequent ? "star" : (suggestion.isFree ? "character.cursor.ibeam" : (suggestion.recent ? "clock.arrow.circlepath" : "shippingbox")))
-                    .font(.body)
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(suggestion.isFree && !suggestion.recent ? "„\(suggestion.name)“" : suggestion.name)
-                        .font(Typo.body)
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(2)
-                    Text(suggestion.detail).font(Typo.meta).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                }
-                Spacer(minLength: Space.s)
-                if let present {
-                    Text(present.quantityText)
-                        .font(Typo.subheadStrong.monospacedDigit())
-                        .foregroundStyle(Theme.success)
-                        .contentTransition(.numericText())
-                }
-                Image(systemName: present == nil ? "plus.circle.fill" : "checkmark.circle.fill")
-                    .font(.title3)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(present == nil ? Theme.accent : Theme.success)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: Size.minTap)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(suggestion.name) hinzufügen")
-        .accessibilityValue(present.map { "auf der Liste, \($0.quantityText)" } ?? "")
-        .accessibilityIdentifier("shoppingSuggestion")
-    }
-
-    private func submitSearch() {
-        guard let suggestion = ShoppingSuggestions.best(query: query, catalog: catalog, recents: recents) else { return }
-        Task { await add(suggestion) }
-    }
-
     // MARK: Laden und Speichern
 
     private func load() async {
@@ -631,12 +471,6 @@ struct MaterialRequestScreen: View {
             floors = await FloorContext.load(model, bauakteId: bauakte.id).choices
             // „Alle anzeigen“ beginnt mit dem Stand, solange nichts Offenes auf der Liste steht.
             if !focusEntry, drafts == 0, !lines.isEmpty { tab = .status }
-            // Die Suche öffnet nicht mehr von selbst; sie erscheint erst beim Tippen auf das Suchfeld oder „Material hinzufügen“.
-            // Nur die Screenshot-Szene zeigt sie geöffnet.
-            if access.canRequest, focusEntry, shotScene == "bauakte-anforderung-suche" {
-                try? await Task.sleep(for: .milliseconds(350))
-                searching = true
-            }
         }
         if access.canSee, let client = model.active?.client, let fresh = try? await client.materialRequests(bauakteId: bauakte.id) {
             await service.remember(fresh, bauakteId: bauakte.id)
@@ -646,6 +480,7 @@ struct MaterialRequestScreen: View {
             catalog = await OrderCatalogStore(store: store).load(using: model.active?.client)
         }
         await fillShotSample(service)
+        if access.canRequest, shotScene == "bauakte-anforderung-suche", !pickingArticles { pickingArticles = true }
     }
 
     /// Screenshot-Modus: typische offene und angeforderte Positionen, zuletzt verwendetes Material.
@@ -675,6 +510,7 @@ struct MaterialRequestScreen: View {
             lines = await service.lines(bauakteId: bauakte.id)
             recents = await service.recents()
         }
+        if scene == "bauakte-anforderung-eingabe" { entryText = "10 Rollen Randdämmstreifen, 5 Sack Zement und 2 Paletten EPS 40 mm" }
         if scene == "bauakte-anforderung-zeile", editing == nil {
             try? await Task.sleep(for: .milliseconds(400))
             if var line = lines.first(where: { $0.draft && $0.floor == "OG" }) ?? lines.first(where: \.draft) {
@@ -697,7 +533,7 @@ struct MaterialRequestScreen: View {
         }
     }
 
-    /// Vorschlag übernehmen: neue offene Position bzw. Menge plus 1; eine offene Suche bleibt für die nächste Position aktiv.
+    /// Vorschlag übernehmen: neue offene Position bzw. Menge plus 1.
     private func add(_ suggestion: ShoppingSuggestion) async {
         guard let service else { return }
         var basket = await service.basket(bauakteId: bauakte.id)
@@ -711,7 +547,6 @@ struct MaterialRequestScreen: View {
         await service.rememberRecent(suggestion)
         recents = await service.recents()
         lines = await service.lines(bauakteId: bauakte.id)
-        query = ""
         added += 1
     }
 
@@ -816,25 +651,166 @@ struct MaterialRequestScreen: View {
     }
 }
 
-/// Suche „Material suchen oder eingeben“ mit Vorschlägen; nur wer anfordern darf.
-private struct MaterialSearch<Suggestions: View>: ViewModifier {
-    let enabled: Bool
-    @Binding var query: String
-    @Binding var isPresented: Bool
-    let submit: () -> Void
-    @ViewBuilder let suggestions: () -> Suggestions
+/// Freie Eingabe für den Materialbedarf: Text mit Mikrofon, darunter „Auf die Liste“. Eingabetaste und Ende des Diktats übernehmen ebenso.
+/// Tonaufnahmen werden nie gespeichert.
+private struct MaterialEntryField: View {
+    @Binding var text: String
+    let commit: () -> Void
 
-    func body(content: Content) -> some View {
-        if enabled {
-            content
-                .searchable(text: $query, isPresented: $isPresented, placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: "Material suchen oder eingeben")
-                .searchSuggestions { suggestions() }
-                .onSubmit(of: .search, submit)
-                .autocorrectionDisabled()
-        } else {
-            content
+    @State private var speech = Dictation()
+    @State private var base = ""
+
+    private var count: Int { MaterialEntryParser.parse(text).count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .top, spacing: Space.xs) {
+                TextField("z. B. 10 Rollen Randdämmstreifen", text: $text, axis: .vertical)
+                    .lineLimit(2...5)
+                    .font(Typo.body)
+                    .submitLabel(.done)
+                    .padding(.vertical, Space.m)
+                    .accessibilityLabel("Material eingeben")
+                    .accessibilityIdentifier("materialEntry")
+                if speech.isSupported {
+                    Button(action: toggle) {
+                        Image(systemName: speech.isActive ? "stop.circle.fill" : "mic.fill")
+                            .font(.title3.weight(SymbolWeight.control))
+                            .foregroundStyle(speech.isActive ? Theme.danger : Theme.accent)
+                            .frame(width: Size.minTap, height: Size.minTap)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(speech.isActive ? "Diktat beenden" : "Material diktieren")
+                    .accessibilityIdentifier("materialDictate")
+                }
+            }
+            .padding(.leading, Space.l)
+            .padding(.trailing, Space.xs)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            if let note {
+                Text(note)
+                    .font(Typo.meta)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button(action: finish) {
+                Label(count > 1 ? "\(count) Positionen auf die Liste" : "Auf die Liste", systemImage: "plus")
+            }
+            .estrichButton(.secondary, size: .regular, fullWidth: true)
+            .disabled(count == 0)
+            .accessibilityIdentifier("materialEntryAdd")
         }
+        .onAppear { speech.onTranscript = { transcript in text = base + transcript } }
+        .onDisappear { if speech.isActive { speech.stop() } }
+        .onChange(of: text) { old, new in
+            // Eingabetaste: übernehmen statt Zeilenumbruch; eingefügte Listen mit mehreren Zeilen bleiben stehen.
+            if new == old + "\n" { text = old; commit() }
+        }
+        .onChange(of: speech.isActive) { was, active in
+            // Ende des Diktats: die Positionen stehen gleich auf der Liste.
+            if was, !active, !speech.transcript.isEmpty { commit() }
+        }
+    }
+
+    private var note: String? {
+        guard speech.isActive else { return speech.problem }
+        return speech.onDevice ? "Bitte sprechen. Die Erkennung läuft auf dem Gerät, es wird nichts aufgezeichnet."
+                               : "Bitte sprechen. Es wird nichts aufgezeichnet."
+    }
+
+    private func finish() {
+        if speech.isActive { speech.stop() } else { commit() }
+    }
+
+    private func toggle() {
+        if speech.isActive {
+            speech.stop()
+            return
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        base = trimmed.isEmpty ? "" : trimmed + ", "
+        Keyboard.dismiss()
+        speech.toggle()
+    }
+}
+
+/// Artikel aus Materialstamm bzw. Lexware Office mit Suche; ein Tipp legt den Artikel auf die Liste, jeder weitere erhöht die Menge.
+private struct MaterialArticlePicker: View {
+    let catalog: OrderCatalog?
+    let recents: [ShoppingSuggestion]
+    let lines: [ShoppingLine]
+    let floor: String
+    let add: (ShoppingSuggestion) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var items: [ShoppingSuggestion] {
+        ShoppingSuggestions.list(query: query, catalog: catalog, recents: recents, limit: 100).filter { !$0.isFree }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if items.isEmpty {
+                    ContentUnavailableView(query.isEmpty ? "Keine Artikel" : "Kein Artikel gefunden", systemImage: "magnifyingglass",
+                                           description: Text("Material ohne Artikel können Sie direkt hinschreiben oder diktieren."))
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(items) { suggestionRow($0) }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Bezeichnung oder Artikelnummer")
+            .autocorrectionDisabled()
+            .navigationTitle("Artikel wählen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }.accessibilityIdentifier("materialArticlesDone")
+                }
+            }
+        }
+    }
+
+    private func suggestionRow(_ suggestion: ShoppingSuggestion) -> some View {
+        let wanted = FloorChoice.normalize(floor)
+        let present = lines.first { $0.draft && suggestion.matches($0) && $0.unit == suggestion.unit && $0.floor == wanted }
+        return Button {
+            add(suggestion)
+        } label: {
+            HStack(spacing: Space.m) {
+                Image(systemName: suggestion.isFrequent ? "star" : (suggestion.isFree ? "character.cursor.ibeam" : (suggestion.recent ? "clock.arrow.circlepath" : "shippingbox")))
+                    .font(.body)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(suggestion.isFree && !suggestion.recent ? "„\(suggestion.name)“" : suggestion.name)
+                        .font(Typo.body)
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(2)
+                    Text(suggestion.detail).font(Typo.meta).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: Space.s)
+                if let present {
+                    Text(present.quantityText)
+                        .font(Typo.subheadStrong.monospacedDigit())
+                        .foregroundStyle(Theme.success)
+                        .contentTransition(.numericText())
+                }
+                Image(systemName: present == nil ? "plus.circle.fill" : "checkmark.circle.fill")
+                    .font(.title3)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(present == nil ? Theme.accent : Theme.success)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Size.minTap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(suggestion.name) hinzufügen")
+        .accessibilityValue(present.map { "auf der Liste, \($0.quantityText)" } ?? "")
+        .accessibilityIdentifier("shoppingSuggestion")
     }
 }
 
@@ -945,8 +921,8 @@ struct DraftLineRow: View {
     }
 }
 
-/// Stand als Symbol: gestrichelter Kreis (offen, noch nicht angefordert), leerer Kreis (angefordert), Wagen (bestellt), grüner Haken
-/// (geliefert), rotes Kreuz (abgelehnt).
+/// Stand als Symbol: gestrichelter Kreis (noch nicht angefordert), leerer Kreis (offen), Kiste (aus Lager), grüner Haken (bestellt),
+/// rotes Kreuz (abgelehnt).
 struct ShoppingStatusIcon: View {
     let line: ShoppingLine
     var font: Font = .title2
@@ -964,8 +940,7 @@ struct ShoppingStatusIcon: View {
         case .open: "circle.dashed"
         case .requested: "circle"
         case .inProgress: "shippingbox.circle"
-        case .ordered: "cart.circle"
-        case .delivered: "checkmark.circle.fill"
+        case .ordered, .delivered: "checkmark.circle.fill"
         case .rejected: "xmark.circle"
         }
     }
@@ -975,22 +950,19 @@ struct ShoppingStatusIcon: View {
         case .open: Theme.accent
         case .requested: Theme.textTertiary
         case .inProgress: Theme.accent
-        case .ordered: Theme.warning
-        case .delivered: Theme.success
+        case .ordered, .delivered: Theme.success
         case .rejected: Theme.danger
         }
     }
 }
 
-/// Angeforderte Position: Symbol des Stands, Material und Zusatz, rechts die Menge; „Erhalten“ als Knopf in der Zeile, sobald man sie
-/// abhaken darf. Antippen öffnet die Bearbeitung.
+/// Angeforderte Position: Symbol des Stands, Material und Zusatz, rechts die Menge; im Büro darunter „Bestellt“ und „Aus Lager“.
+/// Antippen öffnet die Bearbeitung.
 struct ShoppingLineRow: View {
     let line: ShoppingLine
-    let canTick: Bool
-    let toggle: () -> Void
+    /// Stand setzen; `nil` ohne das Recht dazu.
+    let decide: ((MaterialRequestStatus) -> Void)?
     let edit: () -> Void
-
-    private var offersReceipt: Bool { canTick && !line.isChecked && line.status != .rejected }
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.m) {
@@ -1022,14 +994,9 @@ struct ShoppingLineRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(line.statusText)
-                if offersReceipt {
-                    Button("Erhalten", systemImage: "checkmark", action: toggle)
-                        .buttonStyle(.bordered)
-                        .tint(Theme.success)
-                        .font(Typo.subheadStrong)
+                if let decide {
+                    MaterialDecisionButtons(name: line.description, status: line.status, decide: decide)
                         .padding(.bottom, Space.s)
-                        .accessibilityLabel("\(line.description) erhalten")
-                        .accessibilityIdentifier("shoppingReceived")
                 }
             }
             .sensoryFeedback(.success, trigger: line.isChecked) { _, checked in checked }
@@ -1044,19 +1011,49 @@ struct ShoppingLineRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    static func title(_ status: MaterialRequestStatus) -> String {
-        ShoppingLine(description: "", status: status).statusText
-    }
-
     static func symbol(_ status: MaterialRequestStatus) -> String {
         switch status {
         case .requested: "circle"
         case .fromStock: "shippingbox"
-        case .ordered: "cart"
+        case .ordered: "checkmark"
         case .delivered: "checkmark.circle"
         case .done: "checkmark"
         case .rejected: "xmark"
         }
+    }
+}
+
+/// Büro: offene Position mit einem Tipp erledigen („Bestellt“, ausnahmsweise „Aus Lager“), sonst wieder öffnen.
+struct MaterialDecisionButtons: View {
+    let name: String
+    let status: MaterialRequestStatus
+    let decide: (MaterialRequestStatus) -> Void
+
+    var body: some View {
+        if status == .requested {
+            HStack(spacing: Space.s) {
+                button("Bestellt", tint: Theme.success, identifier: "materialOrdered") { decide(.ordered) }
+                button("Aus Lager", tint: Theme.accent, identifier: "materialFromStock") { decide(.fromStock) }
+            }
+            .frame(maxWidth: 360)
+        } else {
+            Button("Wieder öffnen") { decide(.requested) }
+                .buttonStyle(.borderless)
+                .font(Typo.subhead)
+                .frame(minHeight: Size.minTap)
+                .accessibilityLabel("\(name) wieder öffnen")
+                .accessibilityIdentifier("materialReopen")
+        }
+    }
+
+    private func button(_ title: String, tint: Color, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(Typo.subheadStrong).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30)
+        }
+        .buttonStyle(.bordered)
+        .tint(tint)
+        .accessibilityLabel("\(name): \(title)")
+        .accessibilityIdentifier(identifier)
     }
 }
 

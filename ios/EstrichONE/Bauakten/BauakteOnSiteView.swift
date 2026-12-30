@@ -29,8 +29,6 @@ struct BauakteOnSiteView: View {
     var lists = ValueLists([])
     /// Inhalt des bestehenden Statusmenüs; `nil`: Status nur anzeigen (nicht berechtigt bzw. nur ansehen).
     let statusMenu: AnyView?
-    /// Materialbedarf sichtbar (Modul „Bestellungen“ und Recht).
-    let showsMaterial: Bool
     /// Schnellaktionen (Route, Anrufen, Chat, Foto, Material) und Kennzeichen im Kopf, wie auf dem iPhone.
     let actions: AnyView
     let chips: AnyView
@@ -200,11 +198,6 @@ struct BauakteOnSiteView: View {
                     let summary = area.summary(content, projectCount: area == .project ? projectCount : 0)
                     areaTile(area.title, detail: summary.text.prefix(1).uppercased() + summary.text.dropFirst(), symbol: area.symbol,
                              warns: summary.isMissing, identifier: "onSiteArea-\(area.rawValue)") { perform(.area(area)) }
-                }
-                if showsMaterial {
-                    areaTile("Materialbedarf", detail: "Anforderungen ansehen", symbol: "shippingbox", warns: false, identifier: "onSiteMaterial") {
-                        perform(.capture(.materialList))
-                    }
                 }
             }
         }

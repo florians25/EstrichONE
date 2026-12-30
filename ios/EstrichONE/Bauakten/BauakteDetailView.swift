@@ -114,7 +114,6 @@ struct BauakteDetailView: View {
                                 // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
                                 BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
                                                   statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
-                                                  showsMaterial: material.canSee,
                                                   actions: AnyView(actionBar(content)),
                                                   chips: AnyView(headerChips(content)),
                                                   projectCount: projectItems(content.bauakte).count,
@@ -264,7 +263,7 @@ struct BauakteDetailView: View {
     /// Reihenfolge nach Vorrang: 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben (Bezeichnung links, Wert rechts),
     /// Hinweise (Storno, Prüfung, Warnungen), 3. Standort (kleine Karte), 4. Hinweise und Zugang (Hinweisblock in Warnfarbe),
     /// 5. Baustellenbedingungen (Bezeichnung über der Angabe), 6. Bemerkungen, 7. Fotos und Videos (Vorschauleiste), danach weitere Hinweise, Kontakte und der Rest: heute bzw. nächster Termin, Lexware Office, Bautagebuch und
-    /// Prüfungen, offene Aufgaben und Mängel, Materialbedarf, Verlauf, Eingangsbelege. Leere Abschnitte entfallen. Erfasst wird über „Erfassen“ unten rechts.
+    /// Prüfungen, offene Aufgaben und Mängel, Verlauf, Eingangsbelege. Leere Abschnitte entfallen. Erfasst wird über „Erfassen“ unten rechts.
     private func overview(_ content: BauakteContent, wide: Bool) -> some View {
         ScrollViewReader { proxy in
             List {
@@ -291,10 +290,6 @@ struct BauakteDetailView: View {
                 }
                 records(content, wide: wide)
                 openPoints(content, wide: wide)
-                // Materialbedarf kompakt (offene Zeilen); „Material anfordern“ öffnet die Vollbild-Ansicht.
-                if modules.isOn(AppModules.orders) {
-                    MaterialSummarySection(bauakte: content.bauakte, access: material, request: { action = .material }, showAll: { action = .materialList })
-                }
                 history(content, wide: wide)
                 if modules.purchasesUploadOn, permissions.contains("purchases.edit") {
                     PurchaseUploadSection(bauakteId: bauakteId)
@@ -309,11 +304,10 @@ struct BauakteDetailView: View {
                 // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen, Angelegt und geändert (unter Wichtigste Angaben)
                 // bzw. unten (Kontakte, Aufgaben, Verlauf), „bauakte-termin“ der Nächste Termin mit den Knöpfen der Planung.
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
-                    : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "condition-water"
+                    : shotScene == "bauakte-bedingungen" ? "condition-water"
                     : shotScene == "bauakte-angelegt" ? "roomsRow" : shotScene == "bauakte-termin-gross" ? "planButtons"
                     : shotScene == "bauakte-termin" ? "appointment" : nil else { return }
-                // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
-                try? await Task.sleep(for: .milliseconds(target == "materialSection" || target == "appointment" || target == "planButtons" ? 1500 : 300))
+                try? await Task.sleep(for: .milliseconds(target == "appointment" || target == "planButtons" ? 1500 : 300))
                 // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
                 proxy.scrollTo(target, anchor: .top)
                 guard target == "siteConditions" || target == "condition-water" || target == "media" || target == "contactsSection" || target == "roomsRow" || target == "appointment" || target == "planButtons" else { return }
@@ -464,8 +458,9 @@ struct BauakteDetailView: View {
         let route = MapsLink.url(for: content.bauakte)
         let chatOn = model.active?.sync?.chat?.isAvailable == true
         let teams = teamsLink != nil || teamChat != nil
+        // Ohne Recht zum Anfordern öffnet der Knopf den Stand.
         let requestsMaterial = !content.viewOnly && material.offersRequest
-        let count = 2 + (chatOn ? 1 : 0) + (teams ? 1 : 0) + (requestsMaterial ? 1 : 0)
+        let count = 2 + (chatOn ? 1 : 0) + (teams ? 1 : 0) + (material.canSee ? 1 : 0)
         let columns = typeSize.isAccessibilitySize ? 2 : (count <= 5 ? count : 3)
         // Oben groß das Häufigste, darunter die übrigen Aktionen als Kacheln.
         let main = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.s))
@@ -524,10 +519,10 @@ struct BauakteDetailView: View {
                     .accessibilityLabel("Chat der Baustelle")
                     .accessibilityIdentifier("bauakteChatButton")
             }
-            if requestsMaterial {
-                Button { action = .material } label: { Label("Material", systemImage: "shippingbox.fill") }
+            if material.canSee {
+                Button { action = requestsMaterial ? .material : .materialList } label: { Label("Material", systemImage: "shippingbox.fill") }
                     .buttonStyle(ActionTileStyle())
-                    .accessibilityLabel("Material anfordern")
+                    .accessibilityLabel(requestsMaterial ? "Material anfordern" : "Material ansehen")
                     .accessibilityIdentifier("bauakteMaterialButton")
             }
             if teams {
@@ -1596,7 +1591,7 @@ struct BauakteDetailView: View {
             case "basisdaten-fbh": if quickField == nil { quickField = schema?.fields.first { $0.key == "underfloorHeating" } }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
-            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile", "bauakte-anforderung-verlauf", "bauakte-anforderung-bauarbeiter": action = .material
+            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-eingabe", "bauakte-anforderung-zeile", "bauakte-anforderung-verlauf", "bauakte-anforderung-bauarbeiter": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "bauakte-mitarbeiter": if planning == nil { planning = .staff }

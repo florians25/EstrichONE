@@ -146,6 +146,7 @@ internal static class BauakteHistoryEndpoints
             "bauakte.material_decided" => Detail("status") switch
             {
                 "FromStock" => $"{actor} hat Material aus dem Lager bereitgestellt: {Detail("items")}.",
+                "Ordered" => $"{actor} hat angefordertes Material als bestellt vermerkt: {Detail("items")}.",
                 "Done" => $"{actor} hat angefordertes Material als erledigt vermerkt: {Detail("items")}.",
                 "Rejected" => $"{actor} hat angefordertes Material abgelehnt: {Detail("items")}.",
                 _ => $"{actor} hat angefordertes Material wieder auf „Angefordert“ gesetzt: {Detail("items")}.",

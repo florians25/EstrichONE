@@ -90,7 +90,7 @@ struct MaterialRequestTests {
         #expect(!line.isChecked)
         line.status = .fromStock
         #expect(!line.isChecked, "Im Lager bereitgestellt ist noch nicht auf der Baustelle")
-        #expect(line.statusText == "In Bearbeitung")
+        #expect(line.statusText == "Aus Lager")
         #expect(line.group == .inProgress)
         let free = ShoppingLine(article: nil, text: "  Kantenschutz ")
         #expect(free.description == "Kantenschutz")
@@ -282,13 +282,11 @@ struct MaterialRequestTests {
             ShoppingLine(description: "Folie", status: .done),
             ShoppingLine(description: "Abgelehnt", status: .rejected),
         ]
-        #expect(ShoppingOverview.open(lines).map(\.description) == ["Estrichzusatz", "Kantenschutz"])
         #expect(ShoppingOverview.summary(lines) == "1 offen, 1 bestellt, 1 geliefert, 1 abgelehnt")
         #expect(ShoppingOverview.summary(Array(lines.prefix(1))) == "1 bestellt")
-        #expect(ShoppingOverview.summary([ShoppingLine(description: "Folie", status: .fromStock)]) == "1 in Bearbeitung")
+        #expect(ShoppingOverview.summary([ShoppingLine(description: "Folie", status: .fromStock)]) == "1 aus Lager")
         let draft = ShoppingLine(description: "Folie", draft: true)
         #expect(ShoppingOverview.summary([draft] + lines.prefix(2)) == "1 noch nicht angefordert, 1 offen, 1 bestellt")
-        #expect(ShoppingOverview.open([draft] + lines).first?.draft == true)
         #expect(ShoppingOverview.draftCount([draft] + lines) == 1)
     }
 
@@ -314,7 +312,7 @@ struct MaterialRequestTests {
         let withDrafts = ShoppingOverview.sections(drafts + lines)
         #expect(withDrafts.first?.title == "Noch nicht angefordert (2)")
         #expect(withDrafts.first?.lines.map(\.description) == ["Zement", "Abdeckband"], "Offene in der Reihenfolge der Erfassung")
-        #expect(ShoppingGroup.allCases.map(\.title) == ["Noch nicht angefordert", "Offen", "In Bearbeitung", "Bestellt", "Geliefert", "Abgelehnt"])
+        #expect(ShoppingGroup.allCases.map(\.title) == ["Noch nicht angefordert", "Offen", "Aus Lager", "Bestellt", "Geliefert", "Abgelehnt"])
         #expect(ShoppingOverview.sections([]).isEmpty)
 
         #expect(lines[1].quantityText == "2,5 Eimer")
@@ -322,11 +320,12 @@ struct MaterialRequestTests {
         #expect(lines[2].metaText == "Art.-Nr. ZE-2540, Bestellung B-2026-0012")
         #expect(lines[4].metaText == "8 mm, wird übertragen")
 
-        #expect(lines[0].toggled().status == .delivered)
+        #expect(lines[0].toggled().status == .ordered, "Bestellt ist erledigt")
+        #expect(lines[0].toggled().isChecked)
         #expect(lines[0].toggled().toggled().status == .requested)
-        #expect(lines[2].toggled().status == .delivered)
-        #expect(lines[2].toggled().toggled().status == .ordered)
-        #expect(lines[3].toggled().status == .delivered, "Aus dem Lager abgeholt")
+        #expect(lines[2].toggled() == lines[2], "In einer Bestellung beim Lieferanten")
+        #expect(lines[3].toggled().status == .ordered)
+        #expect(lines[4].toggled().status == .requested)
         #expect(lines[5].toggled().status == .requested)
     }
 
@@ -348,7 +347,7 @@ struct MaterialRequestTests {
         #expect(line.metaText?.contains("Abholung im Lager") == true)
         #expect(line.metaText?.contains("mit Foto") == true)
         let steps = line.timeline
-        #expect(steps.map(\.title) == ["Offen", "In Bearbeitung", "Bestellt"])
+        #expect(steps.map(\.title) == ["Offen", "Aus Lager", "Bestellt"])
         #expect(steps[1].detail == "Büro, Regal 4")
         #expect(steps[2].detail == "Bestellung B-2026-0013")
         #expect(steps.allSatisfy { $0.date != nil })

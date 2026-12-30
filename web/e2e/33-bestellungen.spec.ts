@@ -55,16 +55,31 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   const amount = (row: number) => request.locator('tbody tr.sapMLIB').nth(row).getByRole('spinbutton');
   await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
   await expect(request).toContainText('Bitte mindestens eine Position eintragen.');
-  await material(0).fill('ZE-25');
+  // Freie Eingabe: Menge und Einheit werden erkannt, zwei Positionen in einem Satz werden zwei Zeilen.
+  await material(0).fill('10 Rollen Folie, 2 Eimer Haftgrund');
   await expect(request).not.toContainText('Bitte mindestens eine Position eintragen.');
-  await page.getByRole('option', { name: /Zementestrich CT-C25-F4/ }).click();
-  await expect(material(0)).toHaveValue(/Zementestrich CT-C25-F4/);
+  await material(0).press('Enter');
+  await expect(material(2)).toBeFocused();
+  await expect(material(0)).toHaveValue('Folie');
+  await expect(amount(0)).toHaveValue('10');
+  await expect(material(1)).toHaveValue('Haftgrund');
+  if (shots) await page.screenshot({ path: `${shots}/material-freie-eingabe.png` });
+  for (let i = 0; i < 3; i++) await request.getByRole('button', { name: 'Position entfernen' }).first().click();
+  // Artikel nachrangig über das Symbol im Feld.
+  const pick = async (row: number, search: string, name: RegExp) => {
+    await request.locator('tbody tr.sapMLIB').nth(row).locator('.sapMInputBaseIconContainer').first().click();
+    const picker = page.getByRole('dialog', { name: 'Artikel wählen' });
+    await picker.getByRole('searchbox').fill(search);
+    await picker.getByRole('listitem').or(picker.getByRole('option')).filter({ hasText: name }).first().click();
+    await expect(picker).toBeHidden();
+    await expect(material(row)).toHaveValue(name);
+  };
+  await pick(0, 'ZE-25', /Zementestrich CT-C25-F4/);
   await amount(0).fill('60');
   await material(0).press('Enter');
   await expect(material(1)).toBeFocused();
   // Suche über die Artikelnummer: gleichnamige Artikel (z. B. aus Lexware Office) bleiben außen vor.
-  await material(1).fill('RD-10');
-  await page.getByRole('option', { name: /Randdämmstreifen 10 mm/ }).click();
+  await pick(1, 'RD-10', /Randdämmstreifen 10 mm/);
   await amount(1).fill('8');
   await request.getByRole('button', { name: 'Weitere Position' }).click();
   await expect(material(2)).toBeFocused();
@@ -86,9 +101,9 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   await edge.getByRole('spinbutton').press('Tab');
   expect((await quantitySaved).status()).toBe(200);
   await edge.getByRole('button', { name: /Angefordert/ }).click();
-  await page.getByRole('menuitem', { name: 'Auf Lager' }).click();
-  await expect(toast(page)).toContainText('Kantenschutz: Auf Lager');
-  await expect(shop).toContainText('Auf Lager');
+  await page.getByRole('menuitem', { name: 'Aus Lager' }).click();
+  await expect(toast(page)).toContainText('Kantenschutz: Aus Lager');
+  await expect(shop).toContainText('Aus Lager');
   if (shots) await page.screenshot({ path: `${shots}/einkaufsliste-web.png` });
 
   // Materialliste als PDF: enthält alle eingetragenen Positionen, auch eine eben geänderte Bemerkung (Speichern wird abgewartet).
@@ -129,8 +144,25 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   // Ansicht „offen“: die bereitgestellte Position verschwindet nach dem Neuladen.
   await expect(table).not.toContainText('Randdämmstreifen 10 mm');
   await page.waitForTimeout(500);
-  await table.getByRole('row').filter({ hasText: 'Zementestrich' }).getByRole('checkbox').click();
-  await page.locator('[data-sap-ui$="--requestOrder"]').click();
+  // „Bestellt“ erledigt mit einem Klick und lässt sich zurücknehmen.
+  const status = async (name: string) => {
+    await page.locator('[data-sap-ui$="--requestStatus"]').click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+  const cement = table.getByRole('row').filter({ hasText: 'Zementestrich' });
+  await cement.getByRole('button', { name: 'Bestellt', exact: true }).click();
+  await expect(toast(page)).toContainText('bestellt');
+  await expect(cement).toHaveCount(0);
+  await status('Bestellt');
+  await expect(cement).toHaveCount(1);
+  if (shots) await page.screenshot({ path: `${shots}/disposition-bestellt.png` });
+  await cement.getByRole('button', { name: 'Wieder öffnen' }).click();
+  await expect(cement).toHaveCount(0);
+  await status('Offen');
+  await expect(cement).toHaveCount(1);
+  await cement.getByRole('checkbox').click();
+  await page.locator('[data-sap-ui$="--requestMore"]').getByRole('button').or(page.locator('button[data-sap-ui*="requestMore"]')).first().click();
+  await page.getByRole('menuitem', { name: 'Bestellung beim Lieferanten anlegen' }).click();
   const convert = page.getByRole('dialog', { name: /In Bestellung umwandeln/ });
   await convert.locator('.sapMSlt').first().click();
   await page.getByRole('option', { name: 'Baustoffhandel Isartal KG' }).click();
@@ -175,7 +207,7 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   // Bauakte: Stand je Position und Verlauf.
   await page.goto(`/bauakten/${bauakteId}?abschnitt=material`);
   await expect(shop.getByRole('row').filter({ has: page.locator('input[value^="Zementestrich"]') })).toContainText('In Bestellung B-');
-  await expect(shop.getByRole('row').filter({ has: page.locator('input[value^="Randdämmstreifen"]') })).toContainText('Auf Lager');
+  await expect(shop.getByRole('row').filter({ has: page.locator('input[value^="Randdämmstreifen"]') })).toContainText('Aus Lager');
   if (shots) await page.screenshot({ path: `${shots}/bauakte-material.png` });
   const history = await apiCall<{ action: string }[]>(page, 'GET', `/api/v1/bauakten/${bauakteId}/history`);
   for (const action of ['bauakte.material_requested', 'bauakte.material_decided', 'bauakte.material_ordered', 'bauakte.order_sent']) {

@@ -110,7 +110,7 @@ fun rememberOnSitePreference(session: Session): Pair<Boolean, (Boolean) -> Unit>
 /**
  * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): im Kopf oben rechts der Status als farbiges Kennzeichen vor
  * „Alle Details“ (Antippen öffnet den Statuswechsel, falls berechtigt), darunter große Schnellaktionen „Route starten“,
- * „Ansprechpartner anrufen“ (bei mehreren mit Auswahl) und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon);
+ * „Ansprechpartner anrufen“ (bei mehreren mit Auswahl), „Material“ und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon);
  * Erfassen über den Knopf „Erfassen“ unten. Darunter „Zur Information“ (nur lesen; links Kenndaten, Hinweise und Zugang sowie
  * Baustellenbedingungen, rechts Standort, Bemerkungen, Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“
  * (nur Aufgaben und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Große Trefferflächen für die Bedienung mit Handschuhen. Alles aus der lokalen Ablage (offline),
@@ -142,6 +142,7 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
         customer?.phone?.takeIf { it.isNotBlank() && none { t -> t.third == it } }?.let { add(Triple(customer?.name ?: it, "Kunde", it)) }
     }
     var choosingCall by remember { mutableStateOf(false) }
+    val material = MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled)
     val input = OnSiteBoard.Input(
         today = day,
         hasRoute = b.addressLine != null || b.hasLocation,
@@ -151,9 +152,9 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
         tasksOn = modules.anyOn(AppModules.TASKS, AppModules.DEFECTS),
         openWork = tasks.filter { it.status != WorkItemStatus.Done }
             .map { OnSiteBoard.WorkPoint(it.id, it.title, it.kind == WorkItemKind.Defect, it.dueDate?.toString()) },
+        materialOn = material.canSee,
         viewOnly = viewOnly,
     )
-    val material = MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled)
     val area: (AreaKind) -> Unit = { kind -> nav.push(Route.Area(b.id, kind)) }
 
     // Schnellaktionen oben: Route in der Karten-App, Anrufen (bei mehreren mit Auswahl), Tagesbericht mit demselben
@@ -163,6 +164,7 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
             OnSiteBoard.StepKind.Route -> Links.route(context, b.addressLine, b.latitude, b.longitude)
             OnSiteBoard.StepKind.Call -> if (callTargets.size == 1) Links.call(context, callTargets.first().third) else choosingCall = true
             OnSiteBoard.StepKind.Report -> nav.captureTask = CaptureRequest(SiteTask.Diary, b.id)
+            OnSiteBoard.StepKind.Material -> nav.push(Route.Material(b.id, focus = material.offersRequest && !viewOnly))
         }
         Unit
     }
@@ -199,7 +201,7 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
                 onAll = { area(AreaKind.Photos) }, onCapture = { nav.push(Route.Camera(b.id)) })
         }
         val work: @Composable () -> Unit = {
-            WorkColumn(OnSiteBoard.todos(input), material.canSee, openTodo, onAllDetails) { nav.push(Route.Material(b.id, focus = false)) }
+            WorkColumn(OnSiteBoard.todos(input), openTodo, onAllDetails)
         }
         val captured: @Composable () -> Unit = {
             val items = buildList {
@@ -322,6 +324,7 @@ private fun stepIcon(kind: OnSiteBoard.StepKind): ImageVector = when (kind) {
     OnSiteBoard.StepKind.Route -> Icons.Filled.Directions
     OnSiteBoard.StepKind.Call -> Icons.Filled.Phone
     OnSiteBoard.StepKind.Report -> Icons.AutoMirrored.Outlined.MenuBook
+    OnSiteBoard.StepKind.Material -> Icons.Outlined.Inventory2
 }
 
 @Composable
@@ -480,8 +483,7 @@ private fun ContactLine(name: String, role: String, phone: String?) {
 
 /** Spalte „Zur Bearbeitung“: nur offene Aufgaben und Mängel mit Stand, darunter Materialbedarf und „Alle Bereiche der Bauakte“ (Alle Details). */
 @Composable
-private fun WorkColumn(todos: List<OnSiteBoard.Todo>, showsMaterial: Boolean, onTodo: (OnSiteBoard.Todo) -> Unit, onAllAreas: () -> Unit,
-                       onMaterial: () -> Unit) {
+private fun WorkColumn(todos: List<OnSiteBoard.Todo>, onTodo: (OnSiteBoard.Todo) -> Unit, onAllAreas: () -> Unit) {
     Column {
         ColumnTitle(if (todos.isEmpty()) "Zur Bearbeitung" else "Zur Bearbeitung (${todos.size})")
         SectionCard(Modifier.testTag("onSiteTodos")) {
@@ -510,12 +512,8 @@ private fun WorkColumn(todos: List<OnSiteBoard.Todo>, showsMaterial: Boolean, on
                 }
             }
         }
-        // Weniger ist mehr: Materialbedarf direkt, alle übrigen Bereiche gesammelt unter „Alle Details“.
+        // Weniger ist mehr: alle übrigen Bereiche gesammelt unter „Alle Details“.
         SectionCard(Modifier.padding(top = Space.m)) {
-            if (showsMaterial) {
-                RowItem("Materialbedarf", icon = Icons.Outlined.Inventory2, showChevron = true, onClick = onMaterial, modifier = Modifier.testTag("onSiteMaterial"))
-                RowDivider(64.dp)
-            }
             RowItem("Alle Bereiche der Bauakte", icon = Icons.Outlined.Description, showChevron = true, onClick = onAllAreas,
                 modifier = Modifier.testTag("onSiteAllAreas"))
         }

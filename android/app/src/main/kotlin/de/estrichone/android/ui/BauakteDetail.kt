@@ -384,13 +384,11 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
             // 12. Dokumente und weitere Bereiche (Bautagebuch, Notizen, Protokolle, Erstbegehung, Räume)
             item(key = "docs") { Documentation(session, b) }
-            // 13. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)
-            item(key = "material") { ShoppingListSection(session, b) }
-            // 14. Verlauf
+            // 13. Verlauf
             item(key = "history") { History(session, b) }
-            // 15. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
+            // 14. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
             item(key = "lexware") { LexwareEntry(session, b, lexware, onChanged = { lexwareReloads++ }) }
-            // 16. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
+            // 15. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
             item(key = "purchases") { PurchaseUploadSection(session, b) }
         }
         }
@@ -648,7 +646,8 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
     var calling by remember { mutableStateOf(false) }
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
-    val material = !LocalViewOnly.current && MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled).offersRequest
+    val material = MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled)
+    val requests = material.offersRequest && !LocalViewOnly.current
     SectionCard(Modifier.padding(top = Space.s), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
         QuickActionRow {
             // Route mit Koordinaten (auch aus der Adresse ermittelt), sonst mit der Adresse.
@@ -679,8 +678,10 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
                 }
             }
             if (onPlan != null) QuickAction(Icons.Filled.EventAvailable, "Einplanen", Modifier.weight(1f).testTag("bauaktePlan"), onClick = onPlan)
-            // Material anfordern: Materialbedarf der Baustelle im Vollbild (Modul „Bestellungen“, mit Recht).
-            if (material) QuickAction(Icons.Outlined.Inventory2, "Material", Modifier.weight(1f).testTag("bauakteMaterial")) { nav.push(Route.Material(b.id)) }
+            // Materialbedarf der Baustelle im Vollbild (Modul „Bestellungen“): mit Recht zum Anfordern die Eingabe, sonst der Stand.
+            if (material.canSee) QuickAction(Icons.Outlined.Inventory2, "Material", Modifier.weight(1f).testTag("bauakteMaterial")) {
+                nav.push(Route.Material(b.id, focus = requests))
+            }
             if (teamsLink != null) {
                 QuickAction(Icons.Outlined.Groups, "Teams", Modifier.weight(1f)) {
                     if (!Links.teams(context, teamsLink.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")

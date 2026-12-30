@@ -7,6 +7,12 @@ final class DemoRequests {
     private static func id(_ number: Int) -> String { String(format: "0193a1b2-de00-7000-8000-0000000d%04d", number) }
 
     private var requests: [[String: Any]]
+    /// Positionen einer zweiten Baustelle für die Liste aller Materialanforderungen.
+    private var second: [[String: Any]] = [
+        DemoRequests.line(211, 1, "Trennlage PE 0,2 mm", nil, 6, "Rolle", "requested", "Angefordert"),
+        DemoRequests.line(212, 2, "Bewegungsfugenprofil 10 mm", nil, 24, "Stk", "requested", "Angefordert"),
+        DemoRequests.line(213, 3, "Haftgrund", nil, 3, "Eimer", "ordered", "Bestellt"),
+    ]
 
     init() {
         let calendar = Calendar.current
@@ -55,6 +61,50 @@ final class DemoRequests {
         guard let bauakteId, var seed = requests.first else { return [] }
         seed["bauakteId"] = bauakteId.lowercased()
         return [seed]
+    }
+
+    /// Liste aller Baustellen (`GET material-requests/lines`): nächster Termin zuerst.
+    func overview(status: String?) -> [[String: Any]] {
+        func views(_ lines: [[String: Any]], bauakte: String, number: String, title: String, address: String, by: String, inDays: Int) -> [[String: Any]] {
+            let day = CalendarDay.string(Calendar.current.date(byAdding: .day, value: inDays, to: Date()) ?? Date())
+            return lines.map { line in
+                ["line": line, "requestId": Self.id(101), "bauakteId": bauakte, "bauakteNumber": number, "bauakteTitle": title, "bauakteAddress": address,
+                 "requestedByName": by, "requestedAt": APIDate.format(Date().addingTimeInterval(-86_400)), "neededBy": day, "requestNotes": NSNull()]
+            }
+        }
+        let first = requests.first?["lines"] as? [[String: Any]] ?? []
+        let all = views(second, bauakte: DemoContent.halle, number: "2026-042", title: "Halle Gewerbering", address: "Gewerbering 3, 84030 Ergolding",
+                        by: "Lukas Bauer", inDays: -1)
+            + views(first, bauakte: DemoContent.efh, number: "2026-041", title: "EFH Schneider, Neubau", address: "Ahornweg 3, 84028 Landshut",
+                    by: "Max Huber", inDays: 2)
+        return all.filter { view in
+            let value = (view["line"] as? [String: Any])?["status"] as? String
+            return switch status {
+            case "all": true
+            case nil, "open": value == "requested"
+            default: value == status
+            }
+        }
+    }
+
+    /// „Bestellt“, „Aus Lager“ bzw. wieder offen (`POST material-requests/lines/decide`); Ergebnis: Anzahl der Positionen.
+    func decide(_ body: Data?) -> Int {
+        guard let body, let payload = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let ids = payload["lineIds"] as? [String], let decision = payload["decision"] as? String else { return 0 }
+        let keys = Set(ids.map { $0.lowercased() })
+        func changed(_ line: [String: Any]) -> [String: Any] {
+            guard let id = line["id"] as? String, keys.contains(id.lowercased()) else { return line }
+            var line = line
+            line["status"] = decision
+            line["decisionNote"] = NSNull()
+            return line
+        }
+        second = second.map(changed)
+        if var request = requests.first {
+            request["lines"] = (request["lines"] as? [[String: Any]] ?? []).map(changed)
+            requests[0] = request
+        }
+        return keys.count
     }
 
     /// Einkaufsliste aus der App (Outbox): Zeile speichern oder entfernen; Stand wie beim Server.

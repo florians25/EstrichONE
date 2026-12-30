@@ -414,7 +414,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             if DemoSwitches.shared.siteWorker { return json(200, DemoRoles.siteWorker) }
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "diary.write", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
-                              "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
+                              "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request", "materials.read", "materials.manage",
                               "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
@@ -740,9 +740,11 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             return (lock.withLock { requests.pdf(bauakteId: bauakte ?? "") }, response)
         }
         let payload: Any = lock.withLock { () -> Any in
-            path.hasSuffix("/catalog") ? requests.catalog() : requests.list(bauakteId: bauakte)
+            if path.hasSuffix("/lines/decide") { return requests.decide(request.httpBody) }
+            if path.hasSuffix("/lines") { return requests.overview(status: query.first { $0.name == "status" }?.value) }
+            return path.hasSuffix("/catalog") ? requests.catalog() : requests.list(bauakteId: bauakte)
         }
-        return ((try? JSONSerialization.data(withJSONObject: payload)) ?? Data("[]".utf8), response)
+        return ((try? JSONSerialization.data(withJSONObject: payload, options: .fragmentsAllowed)) ?? Data("[]".utf8), response)
     }
 
     /// „Per E-Mail senden“ in der Demo: Kunde, Beteiligte, Vorlagen und Anhänge wie vom Server (Beispieldaten).

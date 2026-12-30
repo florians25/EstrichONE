@@ -287,6 +287,8 @@ final class ScreenshotDirector {
         if scene == "bereich-tagebuch" { return 4400 }
         // Baustellenliste bis zum Knopf „Archiv“ rollen.
         if scene == "baustellen-archiv" { return 3200 }
+        // Liste aller Materialanforderungen lädt online.
+        if scene.hasPrefix("material-") { return 3600 }
         // Materialbedarf: Artikel, Stand und Beispielzeilen laden nach dem Öffnen (auch im Querformat).
         if scene == "bauakte-anforderung-zeile" || scene == "bauakte-anforderung-verlauf" { return 5600 }
         if scene.hasPrefix("bauakte-anforderung") { return 4200 }
@@ -308,7 +310,7 @@ final class ScreenshotDirector {
         // Personen eines Einsatzes bzw. Einsatz einer Person: Tag laden, dann das Blatt.
         if scene.hasPrefix("besetzung-") { return 3600 }
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
-        if scene.hasPrefix("bauakte-anforderung") || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
+        if scene.hasPrefix("bauakte-anforderung") || scene == "bauakte-materialliste" { return 4200 }
         // Rechnungsplan: Bauakte, dann Lexware Office und Plan online, dann die Seite.
         if scene.hasPrefix("rechnungsplan") { return 4400 }
         // Beleg zuordnen: Bauakte, Lexware Office, Blatt und Vorschläge laden nacheinander.

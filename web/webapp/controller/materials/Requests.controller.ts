@@ -1,17 +1,20 @@
 import BaseController from "../BaseController";
 import EventBus from "sap/ui/core/EventBus";
 import type Table from "sap/m/Table";
+import type Event from "sap/ui/base/Event";
+import type Control from "sap/ui/core/Control";
 import { get } from "../../util/api";
 import { dateTime, quantity } from "../../util/format";
 import { isoDay } from "../../util/days";
 import type { MaterialRequestLineView, MaterialRequestStatus } from "../../util/models";
 import { day } from "../../util/orders";
-import { decideLines, openMaterialList, orderLines } from "../../util/requestDialogs";
+import { decideLines, markLines, openMaterialList, orderLines } from "../../util/requestDialogs";
 import { historyLines, photoUrl } from "../../util/materialLines";
 
 /**
  * Disposition der Materialanforderungen (List Report über alle Bauakten): Positionen je Bauakte gruppiert, filterbar nach Status,
- * Bedarfstermin und Suche; aus dem Lager bereitstellen, bestellen (auch über mehrere Bauakten), erledigt, ablehnen; Kommissionierliste als PDF.
+ * Bedarfstermin und Suche. „Bestellt“ erledigt eine Position mit einem Klick, „Aus Lager“ ist die Ausnahme; seltene Schritte
+ * (Bestellung beim Lieferanten, ablehnen) unter „Weitere“. Kommissionierliste als PDF.
  * @namespace estrichone.controller.materials
  */
 export default class Requests extends BaseController {
@@ -40,8 +43,9 @@ export default class Requests extends BaseController {
 				...v, bauakteText: `${v.bauakteNumber ?? "ohne Nummer"}, ${v.bauakteTitle ?? ""}${v.bauakteAddress ? ` (${v.bauakteAddress})` : ""}`,
 				quantityText: quantity(v.line.quantity), neededText: v.neededBy ? day(v.neededBy) : "ohne Termin",
 				requestedText: dateTime(v.requestedAt),
-				meta: [v.line.articleNumber ? `Art.-Nr. ${v.line.articleNumber}` : null, v.line.source === "lexware" ? "Lexware Office" : v.line.source === "material" ? "Materialstamm" : "Freier Artikel",
-					v.line.notes, v.requestNotes].filter(Boolean).join(", "),
+				meta: [v.line.articleNumber ? `Art.-Nr. ${v.line.articleNumber}` : null, v.line.notes, v.requestNotes].filter(Boolean).join(", "),
+				// In einer Bestellung beim Lieferanten: Stand ändert sich nur dort.
+				open: v.line.status === "requested", reopens: v.line.status !== "requested" && !v.line.orderId,
 				pickup: v.line.deliveryMode === "pickup", photoUrl: photoUrl(v.line), historyText: historyLines(v.line).join("\n"),
 				overdue: !!v.neededBy && v.neededBy < today && v.line.status === "requested",
 			})));
@@ -68,10 +72,27 @@ export default class Requests extends BaseController {
 		if (lines.length) await decideLines(lines, status);
 	}
 
+	/** Position der angetippten Zeile. */
+	private lineOf(event: Event): MaterialRequestLineView {
+		return (event.getSource() as Control).getBindingContext("view")!.getObject() as MaterialRequestLineView;
+	}
+
+	private async mark(lines: MaterialRequestLineView[], status: "ordered" | "requested"): Promise<void> {
+		if (!lines.length) return;
+		try {
+			await markLines(lines, status);
+		} catch (error) {
+			this.showError(error);
+		}
+	}
+
+	onRowOrdered(event: Event): Promise<void> { return this.mark([this.lineOf(event)], "ordered"); }
+	onRowReopen(event: Event): Promise<void> { return this.mark([this.lineOf(event)], "requested"); }
+	async onRowStock(event: Event): Promise<void> { await decideLines([this.lineOf(event)], "fromStock"); }
+	onOrdered(): Promise<void> { return this.mark(this.selection(), "ordered"); }
 	onStock(): Promise<void> { return this.decide("fromStock"); }
-	onDone(): Promise<void> { return this.decide("done"); }
 	onReject(): Promise<void> { return this.decide("rejected"); }
-	onReset(): Promise<void> { return this.decide("requested"); }
+	onReset(): Promise<void> { return this.mark(this.selection(), "requested"); }
 
 	async onOrder(): Promise<void> {
 		const lines = this.selection();

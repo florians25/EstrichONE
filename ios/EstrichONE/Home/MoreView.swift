@@ -5,7 +5,7 @@ import SwiftUI
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets, inquiries
+        case sync, tasks, dispatch, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets, inquiries, material
         var id: String { rawValue }
     }
 
@@ -38,6 +38,9 @@ struct MoreView: View {
 
     /// Stundenzettel: Modul an und ein Recht zum Bearbeiten, Freigeben oder Akkord pflegen.
     private var showsTimesheets: Bool { TimesheetAccess(modules: modules, permissions: granted).isVisible }
+
+    /// Materialanforderungen aller Baustellen: Modul „Bestellungen“ und Recht „Material sehen“.
+    private var showsMaterial: Bool { MaterialOverview.isVisible(modules: modules, permissions: granted) }
 
     private var splits: Bool { sizeClass == .regular }
     /// iPad: rechts gezeigte Seite; ohne Wahl die Benachrichtigungen.
@@ -108,6 +111,7 @@ struct MoreView: View {
         case .device: DeviceAndAppView()
         case .fuel: FuelReceiptsView()
         case .inquiries: InquiryListView()
+        case .material: MaterialOverviewView()
         case .timesheets: TimesheetListView()
         }
     }
@@ -125,6 +129,9 @@ struct MoreView: View {
         }
         if Inquiry.isVisible(modules: modules, permissions: granted) {
             tiles.append(AreaTile(id: "inquiriesRow", title: "Anfragen", symbol: "envelope.open") { route = .inquiries })
+        }
+        if showsMaterial {
+            tiles.append(AreaTile(id: "materialRow", title: "Material", symbol: "shippingbox") { route = .material })
         }
         return tiles
     }
@@ -184,10 +191,18 @@ struct MoreView: View {
                 }
             }
 
-            if !rail, !showsAreaTiles, Inquiry.isVisible(modules: modules, permissions: granted) {
+            let showsInquiries = !rail && Inquiry.isVisible(modules: modules, permissions: granted)
+            if !showsAreaTiles, showsInquiries || showsMaterial {
                 Section("Büro") {
-                    Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
-                        .accessibilityIdentifier("inquiriesRow")
+                    if showsInquiries {
+                        Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
+                            .accessibilityIdentifier("inquiriesRow")
+                    }
+                    if showsMaterial {
+                        Button { route = .material } label: { row("Materialanforderungen", symbol: "shippingbox") }
+                            .accessibilityIdentifier("materialRow")
+                            .selectedRow(shownRoute == .material)
+                    }
                 }
             }
 
@@ -325,6 +340,7 @@ struct MoreView: View {
         case "tankbelege", "tankbeleg-neu": route = .fuel
         case "aufgaben": route = .tasks
         case "anfragen", "anfrage-detail": route = .inquiries
+        case let scene? where scene.hasPrefix("material-"): route = .material
         case let scene? where scene.hasPrefix("stundenzettel"): route = .timesheets
         case "woche": route = .week
         case let scene? where scene.hasPrefix("kalender"): route = .calendar

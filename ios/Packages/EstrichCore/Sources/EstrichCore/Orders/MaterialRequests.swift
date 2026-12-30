@@ -15,14 +15,14 @@ public enum MaterialRequestStatus: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Noch offen auf der Baustelle (angefordert, bestellt).
-    public var isOpen: Bool { self == .requested || self == .ordered }
+    /// Noch offen: angefordert, vom Büro weder bestellt noch aus dem Lager bereitgestellt.
+    public var isOpen: Bool { self == .requested }
 
-    /// Stand in der Sprache der Baustelle: offen, in Bearbeitung, bestellt, geliefert.
+    /// Stand in der Sprache der Baustelle: offen, bestellt (damit erledigt) oder aus dem Lager.
     public var siteTitle: String {
         switch self {
         case .requested: "Offen"
-        case .fromStock: "In Bearbeitung"
+        case .fromStock: "Aus Lager"
         case .ordered: "Bestellt"
         case .delivered: "Geliefert"
         case .done: "Erledigt"
@@ -306,14 +306,14 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
                   createdByName: line.createdByName)
     }
 
-    /// Kurze Bezeichnung des Stands: offen, in Bearbeitung, bestellt, geliefert.
+    /// Kurze Bezeichnung des Stands: offen, bestellt, aus Lager.
     public var statusText: String { status.siteTitle }
 
     /// Lieferart mit Standard (Lieferung auf die Baustelle).
     public var delivery: MaterialDeliveryMode { deliveryMode ?? .site }
 
-    /// Abgehakt (geliefert, erledigt).
-    public var isChecked: Bool { status == .delivered || status == .done }
+    /// Erledigt: bestellt (bei früheren Anforderungen auch geliefert).
+    public var isChecked: Bool { !draft && [.ordered, .delivered, .done].contains(status) }
 
     /// Zurückziehen, solange das Büro noch nichts entschieden hat.
     public var canWithdraw: Bool { !draft && status == .requested && !locked }
@@ -385,18 +385,12 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
         return items.isEmpty ? nil : items.joined(separator: ", ")
     }
 
-    /// Kreis antippen bzw. wischen: offene Zeile abhaken (erhalten), abgehakte wieder öffnen (bestellt, wenn sie in einer Bestellung steht,
-    /// sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert. Noch nicht angeforderte Zeilen bleiben, wie sie sind.
+    /// „Bestellt“ (Knopf bzw. Wischen, nur im Büro): offene Zeile ist damit erledigt, eine erledigte wird wieder geöffnet, eine abgelehnte
+    /// erneut angefordert. Noch nicht angeforderte Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
     public func toggled() -> ShoppingLine {
         var line = self
-        if draft { return line }
-        if isChecked {
-            line.status = orderNumber != nil ? .ordered : .requested
-        } else if status == .rejected {
-            line.status = .requested
-        } else {
-            line.status = .delivered
-        }
+        if draft || locked { return line }
+        line.status = isChecked || status == .rejected ? .requested : .ordered
         return line
     }
 
@@ -802,6 +796,11 @@ public enum ShoppingSuggestions {
         return result
     }
 
+    /// Bekanntes Material zum Verknüpfen einer frei eingegebenen Bezeichnung: Artikel und zuletzt Verwendetes.
+    public static func known(catalog: OrderCatalog?, recents: [ShoppingSuggestion]) -> [ShoppingSuggestion] {
+        (catalog?.articles ?? []).map(ShoppingSuggestion.init(article:)) + recents
+    }
+
     /// Eingabetaste: gleichnamiger Vorschlag, sonst der einzige passende Artikel, sonst der Suchtext als freie Position.
     public static func best(query: String, catalog: OrderCatalog?, recents: [ShoppingSuggestion]) -> ShoppingSuggestion? {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -913,7 +912,7 @@ public enum ShoppingGroup: String, CaseIterable, Sendable {
         switch self {
         case .open: "Noch nicht angefordert"
         case .requested: "Offen"
-        case .inProgress: "In Bearbeitung"
+        case .inProgress: "Aus Lager"
         case .ordered: "Bestellt"
         case .delivered: "Geliefert"
         case .rejected: "Abgelehnt"
@@ -924,7 +923,7 @@ public enum ShoppingGroup: String, CaseIterable, Sendable {
     public var hint: String? {
         switch self {
         case .open: "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."
-        case .requested: "Lager oder Bestellung entscheidet das Büro. Solange offen, können Sie zurückziehen."
+        case .requested: "Das Büro bestellt das Material. Solange offen, können Sie zurückziehen."
         case .inProgress: "Das Büro stellt das Material im Lager bereit."
         default: nil
         }
@@ -944,13 +943,7 @@ public struct ShoppingSection: Equatable, Identifiable, Sendable {
 
 /// Kurzfassung für die Bauakte und Abschnitte der Liste.
 public enum ShoppingOverview {
-    /// Noch nicht erledigt: offen, angefordert, bestellt.
-    public static func open(_ lines: [ShoppingLine]) -> [ShoppingLine] {
-        lines.filter { $0.draft || $0.status == .requested || $0.status == .fromStock || $0.status == .ordered }
-            .sorted { ($0.sortRank, $0.description) < ($1.sortRank, $1.description) }
-    }
-
-    /// „2 noch nicht angefordert, 3 offen, 1 geliefert“ bzw. „Noch nichts angefordert“.
+    /// „2 noch nicht angefordert, 3 offen, 1 bestellt“ bzw. „Noch nichts angefordert“.
     public static func summary(_ lines: [ShoppingLine]) -> String {
         guard !lines.isEmpty else { return "Noch nichts angefordert" }
         return sections(lines).map { "\($0.lines.count) \($0.group.title.prefix(1).lowercased())\($0.group.title.dropFirst())" }.joined(separator: ", ")
@@ -970,7 +963,7 @@ public enum ShoppingOverview {
     /// Anzahl der noch nicht angeforderten Positionen.
     public static func draftCount(_ lines: [ShoppingLine]) -> Int { lines.filter(\.draft).count }
 
-    /// Zeilen nach Stand gruppiert (noch nicht angefordert, offen, in Bearbeitung, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
+    /// Zeilen nach Stand gruppiert (noch nicht angefordert, offen, aus Lager, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
     public static func sections(_ lines: [ShoppingLine]) -> [ShoppingSection] {
         ShoppingGroup.allCases.compactMap { group in
             var members = lines.filter { $0.group == group }

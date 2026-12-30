@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -18,9 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -47,7 +43,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Description
@@ -58,7 +53,6 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.AssistChip
@@ -72,6 +66,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -95,6 +90,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import de.estrichone.core.MaterialEntryParser
+import de.estrichone.core.MaterialEntry
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -146,12 +147,14 @@ import kotlinx.coroutines.withContext
 object ShoppingPreset {
     var filled: Boolean = false
     var scene: String? = null
+    /** Vorbelegter Text im Eingabefeld. */
+    var text: String = ""
 }
 
 /** Ziffern gleich breit (Mengen untereinander). */
 private val tabular = "tnum"
 
-/** Materialbedarf einer Bauakte (gemeinsam für den Abschnitt der Bauakte und die Vollbild-Ansicht): Zeilen, Artikel, Speichern. */
+/** Materialbedarf einer Bauakte: Zeilen, Artikel, Speichern. */
 private class ShoppingList(val session: de.estrichone.android.Session, val bauakteId: String) {
     val recorder = ShoppingListRecorder(session.store)
     var catalog by mutableStateOf(recorder.cachedCatalog())
@@ -203,6 +206,15 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
     fun add(suggestion: ShoppingSuggestion, floor: String?) {
         recorder.setBasket(recorder.basket(bauakteId).added(suggestion, floor), bauakteId)
         recorder.rememberRecent(suggestion)
+        recents = recorder.recents()
+        revision++
+    }
+
+    /** Erkannte Positionen aus Text oder Diktat auf die Liste setzen. */
+    fun add(entries: List<MaterialEntry>, floor: String?) {
+        val known = recents + catalog?.articles.orEmpty().map { ShoppingSuggestion.of(it) }
+        recorder.setBasket(recorder.basket(bauakteId).added(entries, floor, known), bauakteId)
+        entries.forEach { recorder.rememberRecent(it.suggestion(known)) }
         recents = recorder.recents()
         revision++
     }
@@ -262,40 +274,10 @@ private fun materialAccess(session: de.estrichone.android.Session, b: Bauakte): 
 }
 
 /**
- * Materialbedarf in der Bauakte, kompakt: Stand, die offenen Zeilen und „Material anfordern“ bzw. „Alle anzeigen“ (Vollbild-Ansicht
- * [MaterialScreen]; „Alle anzeigen“ ohne Tastatur). Nur mit Modul „Bestellungen“ und Recht; mit Leserecht allein nur zum Ansehen.
- */
-@Composable
-fun ShoppingListSection(session: de.estrichone.android.Session, b: Bauakte) {
-    val access = materialAccess(session, b)
-    if (!access.canSee) return
-    val nav = LocalNav.current
-    val (_, lines) = rememberShoppingList(session, b, access.copy(canRequest = false))
-    val open = ShoppingOverview.open(lines)
-    val showAll = { nav.push(Route.Material(b.id, focus = false)) }
-    SectionHeader("Materialbedarf", action = if (lines.isEmpty()) null else "Alle anzeigen", onAction = showAll)
-    SectionCard(Modifier.testTag("shoppingList")) {
-        RowItem(if (access.offersRequest) "Material anfordern" else "Materialbedarf ansehen", icon = Icons.Outlined.Inventory2,
-            subtitle = ShoppingOverview.summary(lines), showChevron = true, titleColor = MaterialTheme.colorScheme.primary,
-            onClick = if (access.offersRequest) ({ nav.push(Route.Material(b.id)) }) else showAll, modifier = Modifier.testTag("materialRequestOpen"))
-        open.take(3).forEach { line ->
-            RowDivider(52.dp)
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = showAll).padding(horizontal = Space.l, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(36.dp), contentAlignment = Alignment.CenterStart) { ShoppingStatusIcon(line, Modifier.size(20.dp)) }
-                Text(line.description, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(line.quantityText, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = tabular), color = tones.textSecondary,
-                    modifier = Modifier.padding(start = 8.dp))
-            }
-        }
-    }
-}
-
-/**
- * Vollbild-Ansicht „Material“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte) mit zwei Reitern. „Anfordern“: oben die Suche,
- * darunter häufig gebrauchtes Material als Kacheln (ein Tipp legt es auf die Liste, jeder weitere erhöht die Menge), „Ihre Liste“ mit
- * Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große Knopf „Anfordern“ (Outbox, auch ohne
- * Verbindung). „Letzte Anforderung übernehmen“ füllt die Liste mit den Positionen vom letzten Mal. „Stand“: angeforderte Positionen
+ * Vollbild-Ansicht „Material“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte) mit zwei Reitern. „Anfordern“: oben die freie
+ * Eingabe mit Diktat, darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große
+ * Knopf „Anfordern“ (Outbox, auch ohne Verbindung). Artikel aus dem Stamm und „Letzte Anforderung übernehmen“ stehen nachrangig darunter.
+ * „Stand“: angeforderte Positionen
  * nach Stand mit „Erhalten“ in der Zeile. Antippen öffnet die Bearbeitung, wischen und langes Drücken bieten die übrigen Aktionen. Auf
  * breiten Bildschirmen stehen beide Reiter nebeneinander. Mit Leserecht allein nur der Stand.
  */
@@ -362,6 +344,11 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         query = ""
     }
+    val addEntries = { entries: List<MaterialEntry> ->
+        list.add(entries, floor)
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        if (entries.size > 1) model.message("${entries.size} Positionen auf die Liste gesetzt.")
+    }
     ScreenScaffold("Material", subtitle = "${b.numberText} ${b.title}", actions = {
         if (lines.any { !it.draft }) IconButton(onClick = {
             scope.launch {
@@ -398,7 +385,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                                     if (line.draft) DraftRow(line, onChange = { list.save(it, model) }, onEdit = { editing = line }, onDelete = { list.delete(line, model) })
                                     else {
                                         val editable = access.canRequest && (!line.locked || access.canManage)
-                                        ShoppingRow(line, editable = editable, deletable = access.canRequest && !line.locked,
+                                        ShoppingRow(line, editable = editable, decides = access.canManage && !line.locked, deletable = access.canRequest && !line.locked,
                                             onChange = {
                                                 if (it.isChecked && !line.isChecked) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                                 list.save(it, model)
@@ -417,9 +404,10 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
             val requested = sections.filter { it.group != ShoppingGroup.Open }
             val open = sections.filter { it.group == ShoppingGroup.Open }
             val entry: LazyListScope.() -> Unit = {
-                item(key = "quick") { QuickMaterial(list, lines, floor, floors, { floor = it }, add) }
+                item(key = "entry") { MaterialEntryCard(list, lines, floor, floors, { floor = it }, addEntries, add) }
                 rows(open)
                 if (drafts > 0) item(key = "options") { BasketOptions(lines.filter { it.draft }, list) }
+                item(key = "more") { MoreMaterial(list, lines) { searching = true } }
             }
             val state: LazyListScope.() -> Unit = {
                 if (requested.isEmpty()) item(key = "empty") { EmptyMaterial() }
@@ -435,8 +423,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
             } else if (wide) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        search()
-                        LazyColumn(contentPadding = listPadding, modifier = Modifier.fillMaxWidth()) { entry() }
+                        if (searching) search() else LazyColumn(contentPadding = listPadding, modifier = Modifier.fillMaxWidth()) { entry() }
                     }
                     LazyColumn(contentPadding = listPadding, modifier = Modifier.weight(1f)) { state() }
                 }
@@ -449,8 +436,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                                 modifier = Modifier.heightIn(min = 48.dp)) { Text(title, maxLines = 1) }
                         }
                     }
-                    if (tab == MaterialTab.Request) search()
-                    LazyColumn(contentPadding = listPadding, modifier = Modifier.fillMaxWidth()) {
+                    if (searching) search() else LazyColumn(contentPadding = listPadding, modifier = Modifier.fillMaxWidth()) {
                         if (tab == MaterialTab.Request) entry() else state()
                     }
                 }
@@ -492,61 +478,66 @@ private fun SendBar(count: Int, onClick: () -> Unit) {
 }
 
 /**
- * „Was wird gebraucht?“: die acht naheliegendsten Artikel als Kacheln (häufig auf dieser Baustelle, zuletzt verwendet, Materialstamm), dazu
- * „Letzte Anforderung übernehmen“, solange die Liste leer ist, und das Geschoss für neue Positionen.
+ * „Was wird gebraucht?“: ein Feld für alles, getippt oder diktiert. Die Eingabetaste, „Auf die Liste“ oder das Ende des Diktats legen
+ * die erkannten Positionen mit Menge und Einheit sofort auf die Liste. Darunter Vorschläge aus zuletzt verwendetem Material und das
+ * Geschoss für neue Positionen.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuickMaterial(list: ShoppingList, lines: List<ShoppingLine>, floor: String?, floors: List<String>, onFloor: (String?) -> Unit,
-                          add: (ShoppingSuggestion) -> Unit) {
-    val items = ShoppingSuggestions.list("", list.catalog, list.recents, frequent = ShoppingSuggestions.frequent(lines), limit = 8)
-    val last = if (lines.any { it.draft }) emptyList() else ShoppingOverview.lastRequest(lines)
-    val wanted = Floors.normalize(floor)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Was wird gebraucht?")
-        if (items.isEmpty()) Secondary("Suchen Sie oben nach Material oder geben Sie es frei ein.", Modifier.padding(horizontal = 4.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = (maxWidth / 160.dp).toInt().coerceIn(1, 3)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items.chunked(columns).forEach { group ->
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        group.forEach { item ->
-                            val present = lines.firstOrNull { it.draft && item.matches(it) && it.unit == item.unit && it.floor == wanted }
-                            QuickTile(item, present, Modifier.weight(1f).fillMaxHeight()) { add(item) }
-                        }
-                        repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
-                    }
+private fun MaterialEntryCard(list: ShoppingList, lines: List<ShoppingLine>, floor: String?, floors: List<String>, onFloor: (String?) -> Unit,
+                              onEntries: (List<MaterialEntry>) -> Unit, add: (ShoppingSuggestion) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(ShoppingPreset.text) }
+    val entries = MaterialEntryParser.parse(text)
+    val commit = { input: String ->
+        val found = MaterialEntryParser.parse(input)
+        if (found.isNotEmpty()) {
+            onEntries(found)
+            text = ""
+        }
+    }
+    val onList = lines.filter { it.draft }
+    val recent = ShoppingSuggestions.list("", null, list.recents, frequent = ShoppingSuggestions.frequent(lines), limit = 10)
+        .filter { item -> onList.none { item.matches(it) } }.take(4)
+    SectionHeader("Was wird gebraucht?")
+    SectionCard(padding = PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(text, { value -> if (value.endsWith("\n")) commit(value) else text = value.take(2000) }, maxLines = 5,
+                placeholder = { Text("z. B. 10 Rollen Randdämmstreifen") }, textStyle = MaterialTheme.typography.bodyLarge,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                trailingIcon = { DictationButton { spoken -> commit(appendDictation(text, spoken)) } },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Material eingeben" }.testTag("materialEntry"))
+            Button(onClick = { commit(text) }, enabled = entries.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("materialEntryAdd")) {
+                Icon(Icons.Filled.Add, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (entries.size > 1) "${entries.size} Positionen auf die Liste" else "Auf die Liste", style = MaterialTheme.typography.titleMedium)
+            }
+            Secondary("Mehrere Positionen auf einmal sprechen oder schreiben: „10 Rollen Folie und 5 Sack Zement“.")
+            if (recent.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("materialRecent")) {
+                recent.forEach { item ->
+                    AssistChip(onClick = { add(item) }, label = { Text(item.tileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 40.dp).semantics {
+                            contentDescription = "${item.name} hinzufügen"
+                        })
                 }
             }
+            FloorChoice(floors, floor, onFloor)
         }
-        if (last.isNotEmpty()) OutlinedButton(onClick = { list.change { basket -> last.fold(basket) { all, line -> all.appended(line.copyForRequest()) } } },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("shoppingRepeatLast")) {
-            Icon(Icons.Outlined.Replay, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (last.size == 1) "Letzte Anforderung übernehmen (1 Position)" else "Letzte Anforderung übernehmen (${last.size} Positionen)")
-        }
-        FloorChoice(floors, floor, onFloor)
     }
 }
 
-/** Kachel: Bezeichnung und Einheit; auf der Liste mit Menge und grünem Rand. */
+/** Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Anforderung. */
 @Composable
-private fun QuickTile(item: ShoppingSuggestion, present: ShoppingLine?, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(CardRadius), color = tones.card, border = BorderStroke(1.dp, if (present != null) tones.success else tones.separator),
-        modifier = modifier.heightIn(min = 88.dp).semantics {
-            contentDescription = "${item.name} hinzufügen"
-            if (present != null) stateDescription = "auf der Liste, ${present.quantityText}"
-        }.testTag("shoppingQuick")) {
-        // Bezeichnung über die ganze Breite, damit lange Wörter („Randdämmstreifen“) nicht getrennt werden.
-        Column(Modifier.fillMaxHeight().heightIn(min = 88.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(item.tileName, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(present?.quantityText ?: "je ${item.unit}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabular), maxLines = 1,
-                    color = if (present != null) tones.success else tones.textSecondary, fontWeight = if (present != null) FontWeight.Bold else null,
-                    modifier = Modifier.weight(1f))
-                Icon(if (present != null) Icons.Filled.CheckCircle else Icons.Filled.AddCircle, null, Modifier.size(24.dp),
-                    tint = if (present != null) tones.success else MaterialTheme.colorScheme.primary)
-            }
+private fun MoreMaterial(list: ShoppingList, lines: List<ShoppingLine>, onArticles: () -> Unit) {
+    val last = if (lines.any { it.draft }) emptyList() else ShoppingOverview.lastRequest(lines)
+    SectionCard(Modifier.padding(top = 16.dp)) {
+        if (last.isNotEmpty()) {
+            RowItem("Letzte Anforderung übernehmen", icon = Icons.Outlined.Replay, subtitle = if (last.size == 1) "1 Position" else "${last.size} Positionen",
+                onClick = { list.change { basket -> last.fold(basket) { all, line -> all.appended(line.copyForRequest()) } } },
+                modifier = Modifier.testTag("shoppingRepeatLast"))
+            RowDivider()
         }
+        RowItem("Aus Artikeln wählen", icon = Icons.Filled.Search, showChevron = true, onClick = onArticles, modifier = Modifier.testTag("materialArticles"))
     }
 }
 
@@ -574,7 +565,7 @@ private fun BasketOptions(drafts: List<ShoppingLine>, list: ShoppingList) {
 }
 
 /**
- * Suchleiste (Material 3, angedockt): Vorschläge aus dem Materialstamm bzw. Lexware Office, zuletzt verwendetes Material oben, der
+ * Artikelsuche (Material 3, angedockt; über „Aus Artikeln wählen“): Vorschläge aus dem Materialstamm bzw. Lexware Office, zuletzt verwendetes Material oben, der
  * Suchtext als freie Position. Ein Tipp übernimmt, die Leiste bleibt offen; schon übernommene Vorschläge zeigen die Menge.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -591,7 +582,7 @@ private fun MaterialSearch(
                 query = query, onQueryChange = onQuery,
                 onSearch = { text -> ShoppingSuggestions.best(text, list.catalog, list.recents)?.let(add) },
                 expanded = expanded, onExpandedChange = onExpanded,
-                placeholder = { Text("Material suchen oder eingeben") },
+                placeholder = { Text("Artikel suchen") },
                 leadingIcon = {
                     if (expanded) IconButton(onClick = { onExpanded(false) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Suche schließen") }
                     else Icon(Icons.Filled.Search, null)
@@ -675,18 +666,33 @@ private fun FloorChoice(floors: List<String>, floor: String?, onSelect: (String?
     }
 }
 
-/** Stand als Symbol: Kreis in Akzentfarbe (offen), Uhr (angefordert), Wagen (bestellt), grüner Haken (geliefert), Kreuz (abgelehnt). */
+/** Stand als Symbol: Kreis in Akzentfarbe (noch nicht angefordert), Uhr (offen), Kiste (aus Lager), grüner Haken (bestellt), Kreuz (abgelehnt). */
 @Composable
-private fun ShoppingStatusIcon(line: ShoppingLine, modifier: Modifier = Modifier) {
+internal fun ShoppingStatusIcon(line: ShoppingLine, modifier: Modifier = Modifier) {
     val (icon, tint) = when (line.group) {
         ShoppingGroup.Open -> Icons.Outlined.Circle to MaterialTheme.colorScheme.primary
         ShoppingGroup.Requested -> Icons.Outlined.Schedule to tones.textTertiary
-        ShoppingGroup.InProgress -> Icons.Outlined.Autorenew to MaterialTheme.colorScheme.primary
-        ShoppingGroup.Ordered -> Icons.Outlined.ShoppingCart to tones.warning
-        ShoppingGroup.Delivered -> Icons.Filled.CheckCircle to tones.success
+        ShoppingGroup.InProgress -> Icons.Outlined.Inventory2 to MaterialTheme.colorScheme.primary
+        ShoppingGroup.Ordered, ShoppingGroup.Delivered -> Icons.Filled.CheckCircle to tones.success
         ShoppingGroup.Rejected -> Icons.Outlined.Cancel to tones.danger
     }
     Icon(icon, null, tint = tint, modifier = modifier)
+}
+
+/** Büro: offene Position mit einem Tipp erledigen („Bestellt“, ausnahmsweise „Aus Lager“), sonst wieder öffnen. */
+@Composable
+internal fun MaterialDecision(status: MaterialRequestStatus, enabled: Boolean = true, onDecide: (MaterialRequestStatus) -> Unit) {
+    if (status != MaterialRequestStatus.Requested) {
+        TextButton(onClick = { onDecide(MaterialRequestStatus.Requested) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 0.dp),
+            modifier = Modifier.heightIn(min = 44.dp).testTag("materialReopen")) { Text("Wieder öffnen") }
+        return
+    }
+    Row(Modifier.fillMaxWidth().widthIn(max = 360.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { onDecide(MaterialRequestStatus.Ordered) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("materialOrdered")) { Text("Bestellt", maxLines = 1) }
+        OutlinedButton(onClick = { onDecide(MaterialRequestStatus.FromStock) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("materialFromStock")) { Text("Aus Lager", maxLines = 1) }
+    }
 }
 
 /** Roter Hintergrund beim Wischen nach links (Entfernen). */
@@ -757,15 +763,14 @@ private fun DraftRow(line: ShoppingLine, onChange: (ShoppingLine) -> Unit, onEdi
 }
 
 /**
- * Angeforderte Position: links das Symbol des Stands, daneben Material und Zusatz, rechts die Menge; „Erhalten“ als Knopf in der Zeile,
- * sobald man sie abhaken darf. Nach rechts wischen hakt ab bzw. öffnet wieder, nach links wischen entfernt; Antippen öffnet die
- * Bearbeitung, langes Drücken bietet jeden Stand.
+ * Angeforderte Position: links das Symbol des Stands, daneben Material und Zusatz, rechts die Menge. Das Büro ([decides]) erledigt sie in der
+ * Zeile mit „Bestellt“ oder „Aus Lager“, auch durch Wischen nach rechts; nach links wischen entfernt. Antippen öffnet die Bearbeitung,
+ * langes Drücken bietet dieselben Schritte.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolean, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+private fun ShoppingRow(line: ShoppingLine, editable: Boolean, decides: Boolean, deletable: Boolean, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
                         onRequestAgain: (() -> Unit)? = null) {
-    val offersReceipt = editable && !line.isChecked && line.status != MaterialRequestStatus.Rejected
     var menu by remember { mutableStateOf(false) }
     // Der Zustand des Wischens bleibt erhalten; Zeile und Aktionen immer im neuesten Stand verwenden.
     val latest by rememberUpdatedState(line)
@@ -778,14 +783,14 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolea
             SwipeToDismissBoxValue.Settled -> false
         }
     })
-    SwipeToDismissBox(state, enableDismissFromStartToEnd = editable, enableDismissFromEndToStart = deletable, backgroundContent = {
+    SwipeToDismissBox(state, enableDismissFromStartToEnd = decides, enableDismissFromEndToStart = deletable, backgroundContent = {
         if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) DeleteBackground()
         else Box(Modifier.fillMaxSize().background(if (line.isChecked) tones.textTertiary else tones.success).padding(horizontal = 24.dp),
             contentAlignment = Alignment.CenterStart) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (line.isChecked) Icons.AutoMirrored.Filled.Undo else Icons.Filled.Check, null, tint = Color.White)
                 Spacer(Modifier.width(8.dp))
-                Text(if (line.isChecked) "Öffnen" else "Erhalten", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (line.isChecked) "Wieder öffnen" else "Bestellt", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }) {
@@ -794,15 +799,10 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolea
                 headlineContent = {
                     Text(line.description, color = if (line.isChecked) tones.textSecondary else MaterialTheme.colorScheme.onSurface)
                 },
-                supportingContent = if (line.metaText != null || offersReceipt) ({
+                supportingContent = if (line.metaText != null || decides) ({
                     Column {
                         line.metaText?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                        if (offersReceipt) FilledTonalButton(onClick = { onChange(line.toggled()) }, contentPadding = PaddingValues(horizontal = 16.dp),
-                            modifier = Modifier.padding(top = 4.dp).heightIn(min = 44.dp).testTag("shoppingReceived")) {
-                            Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Erhalten")
-                        }
+                        if (decides) MaterialDecision(line.status) { onChange(line.copy(status = it)) }
                     }
                 }) else null,
                 leadingContent = { ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText }) },
@@ -818,10 +818,9 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, deletable: Boolea
                 modifier = Modifier.combinedClickable(onClick = onEdit, onLongClickLabel = "Stand ändern", onLongClick = { menu = true }),
             )
             DropdownMenu(menu, { menu = false }) {
-                if (editable) {
-                    listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.FromStock, MaterialRequestStatus.Ordered, MaterialRequestStatus.Delivered,
-                        MaterialRequestStatus.Done).forEach { status ->
-                        DropdownMenuItem(text = { Text(line.copy(status = status).statusText) }, onClick = { menu = false; onChange(line.copy(status = status)) },
+                if (decides) {
+                    listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock).forEach { status ->
+                        DropdownMenuItem(text = { Text(status.siteTitle) }, onClick = { menu = false; onChange(line.copy(status = status)) },
                             leadingIcon = if (status == line.status) ({ Icon(Icons.Filled.Check, null) }) else null)
                     }
                     HorizontalDivider()
