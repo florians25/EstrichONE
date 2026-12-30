@@ -39,9 +39,9 @@ Ansprechpartner, Telefon, E-Mail, Anschrift und **Bestellhinweisen** wie Bestell
 
 ## Materialanforderungen
 
-Auf der Baustelle steht oft nicht fest, ob Material im Lager liegt und wer es bestellt. Deshalb wird in der Bauakte
-nicht direkt bestellt, sondern **Material angefordert**. Das Büro entscheidet danach je Position: **aus dem Lager**
-bereitstellen oder **bestellen**.
+Auf der Baustelle steht oft nicht fest, wer Material bestellt. Deshalb wird in der Bauakte **Material angefordert**. Das
+Büro bestellt wie gewohnt und setzt die Position mit einem Klick auf **Bestellt**; damit ist sie erledigt. Liegt etwas im
+Lager, gibt es dafür **Aus Lager**. Lieferant und Wareneingang müssen dafür nicht erfasst werden.
 
 ### Materialbedarf der Bauakte (Web und Apps)
 
@@ -50,14 +50,16 @@ der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 
 ![Materialbedarf](bilder/einkaufsliste.png "Materialbedarf der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
-- **Anfordern**: Im Fenster je Zeile das Material eintippen. Passende Artikel (Bezeichnung, Artikelnummer, Lieferant)
-  erscheinen zur Auswahl; ohne Auswahl wird der Text als freie Zeile übernommen. Dazu Menge, Einheit, Bemerkung und auf
-  Wunsch ein Foto. **Enter** oder **Weitere Position** öffnet die nächste Zeile. **Benötigt bis** und **Lieferart** gelten
-  für alle Positionen, **Anfordern** speichert sie gemeinsam. Ist **Material ausschließlich aus Lexware Office**
-  eingeschaltet, stehen nur die mit Lexware Office abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn erlaubt).
+- **Anfordern**: Im Fenster das Material einfach hinschreiben, z. B. „10 Rollen Randdämmstreifen“. EstrichONE erkennt Menge
+  und Einheit. Mehrere Positionen in einer Zeile („10 Rollen Folie, 5 Sack Zement“) werden zu eigenen Zeilen. **Enter** oder
+  **Weitere Position** öffnet die nächste Zeile. Bemerkung und Foto gibt es je Zeile, **Benötigt bis** und **Lieferart**
+  darunter gelten für alle. **Anfordern** speichert die Positionen gemeinsam.
+- **Artikel wählen** (bei Bedarf): Die Lupe im Feld öffnet die Suche in Materialstamm und Lexware Office. Ist **Material
+  ausschließlich aus Lexware Office** eingeschaltet, stehen nur die abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn
+  erlaubt).
 - **Ändern**: Bezeichnung, **Menge** (Plus und Minus), **Einheit**, **Benötigt bis** und **Bemerkung** direkt in der Zeile.
-- **Abhaken**: Über den Stand links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
-  **Angefordert**.
+- **Stand** (Recht **Material verwalten**): links **Bestellt** oder **Aus Lager** wählen, zurück auf **Angefordert** geht
+  jederzeit.
 - **Entfernen**: Papierkorb am Zeilenende.
 - **Anzeige**: **Nach Stand** gruppiert (offene oben) oder **In Reihenfolge** der Erfassung.
 
@@ -80,24 +82,24 @@ Bauakte noch keinen Materialbedarf, erhalten Sie ein leeres Formular mit den Ang
 Vorschau öffnet sich in einem Dialog mit **Herunterladen** und **In neuem Tab öffnen**. Eine eben geänderte Zeile wird vorher
 gespeichert, damit sie im PDF steht.
 
-In den Apps (iOS und Android) steht der Materialbedarf in der Bauakte unter **Materialbedarf**: Eingabezeile mit Return,
-Lupe für die Artikelsuche, Mengen mit Plus und Minus, Kreis links zum Abhaken, Antippen der Zeile zum Bearbeiten,
-Wischen (iOS) bzw. Menü (Android) zum Entfernen. Alles funktioniert auch ohne Verbindung und wird übertragen, sobald
-das Netz wieder da ist.
+In den Apps (iOS und Android) öffnet **Material** oben in der Bauakte die Erfassung: hinschreiben oder diktieren, Mengen mit
+Plus und Minus anpassen, **Anfordern**. Das funktioniert auch ohne Verbindung. Die Liste aller Baustellen steht in den Apps
+unter **Mehr** (App-Handbuch, Kapitel 9).
 
 ### Disposition im Büro
 
 **Material** → **Materialanforderungen** zeigt die angeforderten Positionen aller Bauakten, gruppiert nach Bauakte und
-sortiert nach dem Bedarfstermin. Filtern Sie nach **Status**, **Benötigt bis** und Suche (Artikel, Artikelnummer,
-Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
+sortiert nach dem Bedarfstermin. Filtern Sie nach **Status** (**Offen**, **Bestellt**, **Aus Lager**, **Abgelehnt**, **Alle**),
+**Benötigt bis** und Suche (Material oder Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
 
 ![Materialanforderungen](bilder/materialanforderungen.png "Disposition der Materialanforderungen über alle Bauakten")
 
-- **Aus Lager**: Die gewählten Positionen werden bereitgestellt; optional vermerken Sie die Lagerentnahme.
-- **Bestellen**: Die gewählten Positionen, auch aus verschiedenen Bauakten, werden zu einer **Bestellung** bei einem
-  Lieferanten. Lieferung auf die **Baustelle** (nur bei Positionen einer Bauakte), ins **Lager** oder an eine **andere
-  Adresse**. Es entsteht ein Entwurf, der mit den Anforderungen verknüpft bleibt.
-- **Weitere**: **Erledigt**, **Ablehnen** oder **Zurück auf angefordert**.
+- **Bestellt**: Ein Klick in der Zeile erledigt die Position, sie verschwindet aus **Offen**. Für mehrere Positionen haken Sie
+  sie an und wählen **Bestellt** über der Liste. **Wieder öffnen** nimmt den Schritt zurück.
+- **Aus Lager**: Die Position wird im Lager bereitgestellt; optional vermerken Sie die Lagerentnahme.
+- **Weitere**: **Wieder öffnen**, **Ablehnen** und **Bestellung beim Lieferanten anlegen**. Letzteres macht aus den gewählten
+  Positionen, auch aus verschiedenen Bauakten, den Entwurf einer Bestellung mit PDF und E-Mail an den Lieferanten. Lieferung
+  auf die **Baustelle** (nur bei Positionen einer Bauakte), ins **Lager** oder an eine **andere Adresse**.
 - **Kommissionierliste (PDF)**: die gefilterten Positionen zum schnellen Zusammensuchen im Lager. Das Blatt enthält nur, was
   dafür nötig ist; Anschriften, Ansprechpartner und Preise stehen auf Materialliste, Bestellung und Lieferschein.
   - **Kopf**: Titel, rechts der Firmenname fett, darunter **Liefer- / Abholtermin** (frühester Termin der Positionen), **Lager**

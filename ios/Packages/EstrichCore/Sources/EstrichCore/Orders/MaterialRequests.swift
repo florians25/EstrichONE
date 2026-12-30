@@ -318,6 +318,12 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     /// Zurückziehen, solange das Büro noch nichts entschieden hat.
     public var canWithdraw: Bool { !draft && status == .requested && !locked }
 
+    /// Ändern: Was das Büro bestellt oder bereitgestellt hat, ändert nur noch das Büro.
+    public func canChange(manages: Bool) -> Bool { draft || manages || (!locked && status == .requested) }
+
+    /// Entfernen bzw. zurückziehen; in einer Bestellung beim Lieferanten nie.
+    public func canRemove(manages: Bool) -> Bool { draft || (!locked && (manages || status == .requested)) }
+
     /// „Erneut anfordern“: gleiche Position als neue, noch nicht angeforderte Zeile (ohne Foto und Verlauf).
     public func copyForRequest() -> ShoppingLine {
         ShoppingLine(catalogItemId: catalogItemId, materialId: materialId, articleNumber: articleNumber, description: description, quantity: quantity,

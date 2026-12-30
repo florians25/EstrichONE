@@ -92,7 +92,7 @@ Direkt unter dem Einsatz liegen vier gleich breite Schaltflächen, gut mit Hands
 Eine Zeiterfassung am Einsatz gibt es hier nicht: Was gemacht wurde, halten Sie im **Tagesbericht** fest (über **Mehr**
 oder in der Bauakte).
 
-**Material anfordern** öffnet den Materialbedarf der Baustelle im Vollbild (Kapitel 4, Abschnitt „Materialbedarf“); für
+**Material anfordern** öffnet die Erfassung im Vollbild (Kapitel 4, Abschnitt „Material“); für
 eine andere Baustelle wählen Sie oben rechts **Weitere Aktionen** → **Material anfordern** und dann die Baustelle.
 Bei jedem Einsatz geht es auch ohne Zielen: **langes Drücken** zeigt alle Handgriffe, **Wischen nach rechts** bietet
 **Foto** und **Mangel**, **Wischen nach links** **Route** und **Anrufen**.

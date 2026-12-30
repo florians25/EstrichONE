@@ -111,7 +111,7 @@ export default class Material extends SectionBase {
 	private row(l: MaterialRequestLine, r?: MaterialRequest): ShopRow {
 		const manage = session.has("materials.manage");
 		const linked = !!l.orderId;
-		const editable = this.canRequest() && (manage || (!linked && l.status !== "rejected"));
+		const editable = this.canRequest() && (manage || (!linked && l.status === "requested"));
 		const neededBy = l.neededBy ?? r?.neededBy ?? "";
 		const today = isoDay(new Date());
 		return {
@@ -119,7 +119,7 @@ export default class Material extends SectionBase {
 			unit: l.unit, notes: l.notes ?? "", neededBy, deliveryMode: l.deliveryMode ?? "site", photoFileId: l.photoFileId ?? null, photoUrl: photoUrl(l),
 			historyText: historyLines(l).join("\n"), status: l.status, statusText: tick[l.status].text, statusIcon: tick[l.status].icon,
 			groupKey: `${tick[l.status].order}`, done: ["fromStock", "ordered", "delivered", "done"].includes(l.status), editable,
-			canTick: this.canRequest() && manage && !linked, canDelete: this.canRequest() && !linked && (manage || l.status !== "rejected"),
+			canTick: this.canRequest() && manage && !linked, canDelete: this.canRequest() && !linked && (manage || l.status === "requested"),
 			lockText: linked ? `In Bestellung ${l.orderNumber ?? ""}${l.deliveryDate ? `, Lieferung ${day(l.deliveryDate)}` : ""}${manage ? "" : ". Änderungen nur durch das Büro."}` : "",
 			meta: [l.articleNumber ? `Art.-Nr. ${l.articleNumber}` : null, l.status === "fromStock" && l.decisionNote ? `Lager: ${l.decisionNote}` : l.decisionNote, l.createdByName ?? r?.requestedByName].filter(Boolean).join(", "),
 			highlight: !!neededBy && neededBy < today && l.status === "requested" ? "Error" : "None",

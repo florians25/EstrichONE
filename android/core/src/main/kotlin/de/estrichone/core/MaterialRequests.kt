@@ -193,6 +193,12 @@ data class ShoppingLine(
     /** Zurückziehen, solange das Büro noch nichts entschieden hat. */
     val canWithdraw: Boolean get() = !draft && status == MaterialRequestStatus.Requested && !locked
 
+    /** Ändern: Was das Büro bestellt oder bereitgestellt hat, ändert nur noch das Büro. */
+    fun canChange(manages: Boolean): Boolean = draft || manages || (!locked && status == MaterialRequestStatus.Requested)
+
+    /** Entfernen bzw. zurückziehen; in einer Bestellung beim Lieferanten nie. */
+    fun canRemove(manages: Boolean): Boolean = draft || (!locked && (manages || status == MaterialRequestStatus.Requested))
+
     /** „Erneut anfordern“: gleiche Position als neue, noch nicht angeforderte Zeile (ohne Foto und Verlauf). */
     fun copyForRequest(): ShoppingLine = ShoppingLine(catalogItemId = catalogItemId, materialId = materialId, articleNumber = articleNumber,
         description = description, quantity = quantity, unit = unit, notes = notes, draft = true, deliveryMode = deliveryMode)

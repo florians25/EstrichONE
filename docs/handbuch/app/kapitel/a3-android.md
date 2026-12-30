@@ -157,9 +157,10 @@ allen Angaben, Fotos und Videos, Kurzfragen und Unterschrift. Dort stehen **Erg�
 **Bearbeiten** (eigener Eintrag am selben Tag) und **PDF** (Bericht des Tages teilen). **Wie im letzten Bericht**
 übernimmt im neuen Eintrag Personal und Stunden des letzten Berichts.
 
-**Materialanforderung.** Wie auf dem iPhone mit den Reitern **Anfordern** und **Stand**, Kacheln für häufiges Material, Lieferart (Lieferung
-Baustelle oder Abholung Lager), Wunschtermin, Bemerkung und optionalem Foto im Blatt der Position, dazu der Verlauf
-des Stands. Langes Drücken bietet **Erneut anfordern** und, solange das Büro noch nicht entschieden hat,
+**Materialanforderung.** Wie auf dem iPhone mit den Reitern **Anfordern** und **Stand**: Material hinschreiben oder mit dem Mikrofon
+diktieren, Lieferart, Wunschtermin, Bemerkung und optionales Foto im Blatt der Position, dazu der Verlauf. Mit dem Recht zum
+Verwalten erledigen Sie Positionen mit **Bestellt** oder **Aus Lager**. Unter **Mehr** → **Materialanforderungen** steht die
+Liste aller Baustellen. Langes Drücken bietet **Erneut anfordern** und, solange das Büro noch nicht entschieden hat,
 **Zurückziehen**.
 
 **Fotos und Videos im Bautagebuch.** Im Eintrag nehmen Sie mit **Foto** und **Video** direkt auf oder wählen über

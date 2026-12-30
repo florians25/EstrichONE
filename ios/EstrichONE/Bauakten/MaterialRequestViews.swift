@@ -76,8 +76,8 @@ struct MaterialRequestScreen: View {
                 .safeAreaInset(edge: .bottom) { sendBar }
                 .task(id: model.active?.sync?.revision ?? 0) { await load() }
                 .largeSheet(item: $editing) { line in
-                    ShoppingLineEditor(line: line, bauakteId: bauakte.id, floors: floors, canRemove: access.canRequest && (line.draft || !line.locked),
-                                       canEdit: access.canRequest && (line.draft || !line.locked || access.canManage),
+                    ShoppingLineEditor(line: line, bauakteId: bauakte.id, floors: floors, canRemove: access.canRequest && line.canRemove(manages: access.canManage),
+                                       canEdit: access.canRequest && line.canChange(manages: access.canManage),
                                        requestAgain: access.canRequest && !line.draft ? { () -> Void in Task { await requestAgain(line) } } : nil) { changed in
                         Task { await save(changed) }
                     } remove: {
@@ -381,7 +381,8 @@ struct MaterialRequestScreen: View {
     }
 
     private func row(_ line: ShoppingLine) -> some View {
-        let editable = access.canRequest && (!line.locked || access.canManage)
+        let editable = access.canRequest && line.canChange(manages: access.canManage)
+        let removable = access.canRequest && line.canRemove(manages: access.canManage)
         // „Bestellt“ und „Aus Lager“ setzt das Büro; was in einer Bestellung beim Lieferanten steht, ändert sich nur dort.
         let decides = access.canManage && !line.locked
         let decide: (MaterialRequestStatus) -> Void = { status in
@@ -403,7 +404,7 @@ struct MaterialRequestScreen: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            if access.canRequest, !line.locked {
+            if removable {
                 Button(role: .destructive) {
                     Task { await remove(line) }
                 } label: {
@@ -425,7 +426,7 @@ struct MaterialRequestScreen: View {
             if access.canRequest {
                 Button("Erneut anfordern", systemImage: "arrow.clockwise") { Task { await requestAgain(line) } }
             }
-            if access.canRequest, !line.locked {
+            if removable {
                 Button(line.canWithdraw ? "Anforderung zurückziehen" : "Entfernen", systemImage: line.canWithdraw ? "arrow.uturn.backward" : "trash",
                        role: .destructive) { Task { await remove(line) } }
             }

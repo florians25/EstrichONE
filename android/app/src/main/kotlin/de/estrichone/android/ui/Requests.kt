@@ -384,8 +384,8 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                                 key(line.id) {
                                     if (line.draft) DraftRow(line, onChange = { list.save(it, model) }, onEdit = { editing = line }, onDelete = { list.delete(line, model) })
                                     else {
-                                        val editable = access.canRequest && (!line.locked || access.canManage)
-                                        ShoppingRow(line, editable = editable, decides = access.canManage && !line.locked, deletable = access.canRequest && !line.locked,
+                                        val editable = access.canRequest && line.canChange(access.canManage)
+                                        ShoppingRow(line, editable = editable, decides = access.canManage && !line.locked, deletable = access.canRequest && line.canRemove(access.canManage),
                                             onChange = {
                                                 if (it.isChecked && !line.isChecked) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                                 list.save(it, model)
@@ -444,8 +444,8 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
         }
     }
     editing?.let { line ->
-        ShoppingLineSheet(line, floors, canRemove = access.canRequest && (line.draft || !line.locked),
-            canEdit = access.canRequest && (line.draft || !line.locked || access.canManage),
+        ShoppingLineSheet(line, floors, canRemove = access.canRequest && line.canRemove(access.canManage),
+            canEdit = access.canRequest && line.canChange(access.canManage),
             onSave = { list.save(it, model); editing = null }, onRemove = { list.delete(line, model); editing = null },
             onRequestAgain = if (access.canRequest && !line.draft) ({ list.requestAgain(line, model); editing = null; tab = MaterialTab.Request }) else null,
             onPhoto = { bytes, current -> list.addPhoto(bytes, current) }) { editing = null }

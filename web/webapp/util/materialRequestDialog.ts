@@ -14,6 +14,7 @@ import Label from "sap/m/Label";
 import MessageStrip from "sap/m/MessageStrip";
 import Select from "sap/m/Select";
 import StepInput from "sap/m/StepInput";
+import type ListItemBase from "sap/m/ListItemBase";
 import SelectDialog from "sap/m/SelectDialog";
 import StandardListItem from "sap/m/StandardListItem";
 import Table from "sap/m/Table";
@@ -24,6 +25,7 @@ import VBox from "sap/m/VBox";
 import Item from "sap/ui/core/Item";
 import type Control from "sap/ui/core/Control";
 import type Event from "sap/ui/base/Event";
+import Filter from "sap/ui/model/Filter";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import { put, problemMessage } from "./api";
 import { largeDialogSize } from "./dialogSize";
@@ -86,25 +88,33 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 
 	/** Auswahl aus Materialstamm bzw. Lexware Office (nachrangig, über das Symbol im Feld). */
 	const pickArticle = (row: Row) => {
-		const show = (text: string) => {
-			picker.destroyItems();
-			for (const a of matchArticles(articles, text, 100)) {
-				picker.addItem(new StandardListItem({ title: a.name, type: "Active",
-					description: [a.articleNumber ? `Art.-Nr. ${a.articleNumber}` : null, `je ${a.unit}`, a.supplierName].filter(Boolean).join(", ") }).data("article", a.id));
-			}
+		const list = new JSONModel({ items: articles.map((a) => ({
+			...a, info: [a.articleNumber ? `Art.-Nr. ${a.articleNumber}` : null, `je ${a.unit}`, a.supplierName].filter(Boolean).join(", "),
+		})) });
+		list.setSizeLimit(5000);
+		const search = (event: { getParameter(name: "value"): string | undefined }) => {
+			const text = (event.getParameter("value") ?? "").trim();
+			const found = new Set(matchArticles(articles, text, articles.length).map((a) => a.id));
+			(picker.getBinding("items") as unknown as { filter: (f: Filter[]) => void })
+				.filter(text ? [new Filter({ path: "id", test: (id: string) => found.has(id) })] : []);
 		};
+		const idOf = (item?: ListItemBase | null) => (item?.getBindingContext()?.getObject() as OrderArticle | undefined)?.id;
+		// Sofort merken: Die Suche filtert verzögert nach und kann die Auswahl vor dem Schließen aufheben.
+		let chosen: string | undefined;
 		const picker = new SelectDialog({
-			title: "Artikel wählen", noDataText: "Kein Artikel gefunden.", contentWidth: "40rem", growing: false,
-			search: (e) => show(e.getParameter("value") ?? ""), liveChange: (e) => show(e.getParameter("value") ?? ""),
-			confirm: (e) => {
-				const article = articles.find((a) => a.id === e.getParameter("selectedItem")?.data("article"));
+			selectionChange: (event) => { chosen = idOf(event.getParameter("listItem")); },
+			title: "Artikel wählen", noDataText: "Kein Artikel gefunden.", contentWidth: "40rem", growing: true, growingThreshold: 100,
+			rememberSelections: false, search, liveChange: search,
+			confirm: (event) => {
+				const article = articles.find((a) => a.id === (chosen ?? idOf(event.getParameter("selectedItem"))));
 				if (article) Object.assign(row, { article, text: article.name, unit: article.unit });
 				model.refresh(true);
 				picker.destroy();
 			},
 			cancel: () => picker.destroy(),
 		});
-		show("");
+		picker.setModel(list);
+		picker.bindAggregation("items", { path: "/items", template: new StandardListItem({ title: "{name}", description: "{info}" }) });
 		picker.open("");
 	};
 

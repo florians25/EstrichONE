@@ -250,6 +250,10 @@ class MaterialRequestTests {
         assertEquals(MaterialRequestStatus.Ordered, lines[3].toggled().status)
         assertEquals(MaterialRequestStatus.Requested, lines[4].toggled().status)
         assertEquals(MaterialRequestStatus.Requested, lines[5].toggled().status)
+        // Nach der Entscheidung ändert nur noch das Büro.
+        assertEquals(listOf(true, true, false, false, false, false), lines.map { it.canChange(manages = false) })
+        assertEquals(listOf(true, true, false, false, false, false), lines.map { it.canRemove(manages = false) })
+        assertEquals(listOf(true, true, false, true, true, true), lines.map { it.canRemove(manages = true) })
     }
 
     @Test

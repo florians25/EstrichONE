@@ -102,7 +102,7 @@ nach unten:
    zum Ändern, Abschnitt 4.16), darunter Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute
    im Einsatz**, eine hohe Priorität und der Wunschtermin, sofern er nicht bei den Wichtigsten Angaben steht. Darunter die **Aktionsleiste**: **Route**, **Anrufen** (bei
    mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
-   im Tab **Chat**), **Foto**, **Material** (Material anfordern, Abschnitt „Materialbedarf“) und, wenn verknüpft,
+   im Tab **Chat**), **Foto**, **Material** (Abschnitt „Material“) und, wenn verknüpft,
    **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse.
 2. **Wichtigste Angaben**: die Kennwerte kompakt, je Zeile Symbol, Bezeichnung und darunter der Wert. Es sind die bis zu zehn Felder, die
    Ihr Büro in der Verwaltung festlegt (ab Werk **Projektart**, **Estrichart**, **Konstruktion**, **Nenndicke**, **Gesamtfläche**,
@@ -139,9 +139,7 @@ nach unten:
 11. **Lexware Office**: Kontakt, Abgleich und die zugeordneten Belege (nur mit Verbindung und verknüpftem Kunden).
 12. **Bautagebuch und Prüfungen**: **Bautagebuch**, **Erstbegehung** und **Abnahme und Messungen** mit Kurzinfo.
 13. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
-14. **Materialbedarf**: Stand („2 offen, 1 erledigt“) und die offenen Zeilen; **Material anfordern** bzw. **Alle
-    anzeigen** öffnet den Materialbedarf im Vollbild.
-15. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
+14. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
 
 Fehlen Bemerkungen, Hinweise und Zugang oder Baustellenbedingungen noch, erfassen Sie sie über **Weitere Aktionen**
 (Kreis mit drei Punkten) mit **Bemerkungen hinzufügen**, **Hinweise und Zugang erfassen** bzw. **Baustellenbedingungen
@@ -614,76 +612,70 @@ Die Zeile **Rechnungsplan** zeigt den Stand der Abrechnung in Kurzform, z. B. �
 Langes Drücken auf einen Beleg (oder nach links wischen) öffnet ihn in Lexware Office oder teilt den Link. Der Plan ist
 nur lesend; Abschläge und Schlussrechnung erstellt das Büro.
 
-## Materialbedarf
+## Material
 
-![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Material anfordern: Kacheln, Ihre Liste und der Knopf unten"){rechts}
+![Material anfordern](bilder/iphone-bauakte-anforderung-eingabe.jpg "Material hinschreiben oder diktieren, auch mehrere Positionen auf einmal"){rechts}
 
-Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). Der
-**Materialbedarf** ist eine fortlaufende Liste je Baustelle und öffnet sich im Vollbild. So kommen Sie hin:
+Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). So
+kommen Sie hin:
 
-- in der Bauakte über **Material** in der Aktionsleiste oben,
+- in der Bauakte über **Material** oben,
 - über **„+“** (Erfassen) → **Material anfordern**,
-- im Abschnitt **Materialbedarf** der Bauakte über **Material anfordern** oder **Alle anzeigen**,
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
 Die Ansicht hat zwei Reiter: **Anfordern** und **Stand** (mit der Anzahl der angeforderten Positionen).
 
-![Material suchen](bilder/iphone-bauakte-anforderung-suche.jpg "Vorschläge: zuletzt verwendet oben, darunter die Artikel"){rechts}
-
-Lieferant, Preise und Lager sehen Sie hier nicht; das entscheidet das Büro.
-
-1. **Material antippen.** Unter **Was wird gebraucht?** stehen bis zu acht Kacheln: häufig auf dieser Baustelle
-   angeforderte, zuletzt verwendete und weitere Artikel. Ein Tipp legt das Material auf **Ihre Liste**, jeder weitere
-   erhöht die Menge um 1. Die Kachel zeigt dann die Menge mit grünem Haken.
-2. **Anderes Material**: Feld **Material suchen oder eingeben**. Die App sucht in Bezeichnung, Artikelnummer und
-   Lieferant; was Sie tippen, lässt sich auch als freie Position übernehmen (in Anführungszeichen). Die Suche bleibt für
-   die nächste Position offen.
-3. **Letzte Anforderung übernehmen** (solange Ihre Liste leer ist) füllt die Liste mit allen Positionen vom letzten Mal.
+1. **Material hinschreiben oder diktieren.** Unter **Was wird gebraucht?** tippen Sie einfach ein, was fehlt, zum Beispiel
+   „10 Rollen Randdämmstreifen“. Oder Sie tippen auf das **Mikrofon** und sprechen. Mehrere Positionen auf einmal gehen
+   auch: „10 Rollen Folie, fünf Sack Zement und 2 Paletten EPS 40 mm“ ergibt drei Positionen mit Menge und Einheit. Maße
+   wie „40 mm“ bleiben in der Bezeichnung.
+2. **Auf die Liste** (oder die Eingabetaste) übernimmt die Positionen. Am Ende des Diktats geschieht das von selbst.
+3. Darunter stehen bis zu vier **zuletzt verwendete** Materialien; ein Tipp legt sie auf die Liste.
 4. **Geschoss** (z. B. EG oder OG) gilt für alle Positionen, die Sie danach hinzufügen.
-5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü (Stk, Sack, Eimer, Rolle,
-   Palette, kg, t, l, m, m², m³). Unter **Für alle Positionen** wählen Sie einmal **Lieferart** und **Benötigt bis**.
+5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü. Unter **Für alle
+   Positionen** wählen Sie einmal **Lieferart** und den Termin.
 6. Unten **Anfordern** tippen, z. B. **3 Positionen anfordern**. Alle Positionen gehen ans Büro, auch ohne Verbindung
    („wird übertragen“). Danach zeigt die App den Reiter **Stand**.
 
-Noch nicht angeforderte Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie den
-Materialbedarf mit solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. In der
-Bauakte zeigt der Abschnitt **Materialbedarf** die Anzahl (z. B. „3 offen, 1 erledigt“). Auch die Materialliste (PDF)
+Ganz unten stehen zwei weitere Wege: **Letzte Anforderung übernehmen** füllt die leere Liste mit den Positionen vom letzten
+Mal, **Aus Artikeln wählen** öffnet die Suche in den Artikeln des Betriebs.
+
+Noch nicht angeforderte Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie die Ansicht mit
+solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. Auch die Materialliste (PDF)
 enthält erst angeforderte Positionen.
 
+![Stand der Anforderungen](bilder/iphone-bauakte-materialliste.jpg "Stand: offen, aus Lager, bestellt"){rechts}
+
+Der Reiter **Stand** gruppiert die angeforderten Positionen: **Offen** (beim Büro, noch nicht bearbeitet), **Aus Lager**
+(wird im Lager bereitgestellt), **Bestellt** und **Abgelehnt**. Jede Zeile zeigt das Material, darunter Geschoss, Lieferart,
+Wunschtermin und Bemerkung, rechts die Menge.
+
+- **Bestellt** und **Aus Lager** (nur mit dem Recht, Material und Bestellungen zu verwalten): Ein Tipp in der Zeile genügt.
+  **Bestellt** erledigt die Position, ohne dass ein Lieferant oder Wareneingang erfasst wird. Nach rechts wischen setzt
+  ebenfalls **Bestellt**. **Wieder öffnen** nimmt den Schritt zurück.
+- **Bearbeiten**: die Zeile antippen. Ein Blatt zeigt Material, Menge, Einheit, Geschoss, **Lieferart** (**Lieferung
+  Baustelle** oder **Abholung Lager**), **Benötigt bis**, eine **Bemerkung** und ein **Foto** (z. B. vom Etikett). Hat das
+  Büro entschieden, ändert nur noch das Büro.
+- **Verlauf**: im Blatt angeforderter Positionen steht, wann angefordert und bestellt wurde, mit Datum und Uhrzeit.
+- **Zurückziehen**: solange die Position **Offen** ist, die Zeile nach links wischen, lange drücken oder im Blatt
+  **Anforderung zurückziehen** wählen. Noch nicht angeforderte Positionen werden so entfernt.
+- **Erneut anfordern**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder auf **Ihrer Liste**.
+
 ![Position bearbeiten](bilder/iphone-bauakte-anforderung-zeile.jpg "Position bearbeiten: Menge, Lieferart, Termin, Bemerkung, Foto"){rechts}
-
-Der Reiter **Stand** gruppiert die angeforderten Positionen: **Offen** (beim Büro, noch nicht
-bearbeitet), **In Bearbeitung**, **Bestellt**, **Geliefert** (auch erledigt) und **Abgelehnt**. Jede Zeile zeigt das
-Material, darunter dezent Geschoss, Lieferart, Wunschtermin, Bestellung und Bemerkung, rechts die Menge.
-
-- **Bearbeiten**: die Zeile antippen. Ein kompaktes Blatt zeigt Material, Menge (eintippen, auch mit Komma, oder mit Plus
-  und Minus), Einheit, Geschoss, **Lieferart** (**Lieferung Baustelle** oder **Abholung Lager**), **Benötigt bis**, eine
-  optionale **Bemerkung** und ein optionales **Foto** (aufnehmen oder aus der Mediathek, z. B. vom Etikett oder der
-  fehlenden Stelle).
-- **Verlauf**: im Blatt angeforderter Positionen steht, wann angefordert, in Bearbeitung genommen, bestellt und geliefert
-  wurde, jeweils mit Datum und Uhrzeit.
-- **Zurückziehen**: solange das Büro noch nicht entschieden hat (Stand **Offen**), die Zeile nach links wischen, lange
-  drücken oder im Blatt **Anforderung zurückziehen** wählen. Noch nicht angeforderte Positionen werden so entfernt.
-- **Erneut anfordern**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder auf **Ihrer
-  Liste**, Menge und Lieferart lassen sich vor dem Anfordern anpassen.
-- **Erhalten**: Ist das Material da, in der Zeile **Erhalten** tippen oder die Zeile nach rechts wischen (mit dem Recht,
-  den Stand zu ändern). Die Position wandert nach **Geliefert**.
-
-![Stand und Verlauf](bilder/iphone-bauakte-anforderung-verlauf.jpg "Angeforderte Position mit Verlauf"){rechts}
 
 Das Geschoss steht in der Bemerkung der Position vorn (z. B. „OG: 4 m breit“). So sehen es auch das Büro und die
 Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links
 Anfordern, rechts der Stand).
 
-Zeilen, die das Büro bestellt hat, sind mit einem
-Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
+Zeilen in einer Bestellung beim Lieferanten sind mit einem
+Schloss markiert; ihr Stand folgt der Bestellung. Alles funktioniert ohne Verbindung („wird übertragen“).
 
 Ist das Modul „Bestellungen“ ausgeschaltet oder fehlt das Recht, erscheint **Material anfordern** nirgends. Mit dem Recht
-**Material, Lieferanten und Bestellungen sehen** allein sehen Sie den Materialbedarf ohne Eingabe (**Materialbedarf ansehen**). In einer stornierten
+**Material, Lieferanten und Bestellungen sehen** allein öffnet **Material** nur den Stand. In einer stornierten
 Bauakte wird nichts mehr angefordert.
 
-**Materialliste (PDF)** (Symbol oben in der Leiste) öffnet den Materialbedarf als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
+**Materialliste (PDF)** (Symbol oben in der Leiste) öffnet die angeforderten Positionen als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
 Zuerst überträgt die App die eben eingetragenen Zeilen, damit sie im PDF stehen. Ohne Verbindung weist ein Hinweis darauf hin,
 dass noch nicht übertragene Zeilen fehlen.
 
@@ -753,7 +745,7 @@ auf den gelben Knopf **Erfassen** unten rechts und wählen Sie einen Eintrag:
   (für Sie oder andere) und **Notiz schreiben** (für alle in der Bauakte),
 - unter **Prüfen**: **Erstbegehung** (Prüfpunkte vor Ort), **CM-Messung** (Belegreife prüfen) und **Abnahme** (mit
   Unterschrift),
-- unter **Material**: **Material anfordern** (Materialbedarf der Baustelle im Vollbild, Abschnitt „Materialbedarf“).
+- unter **Material**: **Material anfordern** (Material der Baustelle im Vollbild, Abschnitt „Material“).
 
 Einträge abgeschalteter Module erscheinen nicht, ebenso Einträge, für die Ihre Rolle kein Recht hat. Nach dem Speichern
 bestätigt die App kurz, z. B. „Foto gespeichert“.

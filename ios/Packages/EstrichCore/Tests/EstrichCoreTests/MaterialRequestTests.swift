@@ -327,6 +327,10 @@ struct MaterialRequestTests {
         #expect(lines[3].toggled().status == .ordered)
         #expect(lines[4].toggled().status == .requested)
         #expect(lines[5].toggled().status == .requested)
+        // Nach der Entscheidung ändert nur noch das Büro.
+        #expect(lines.map { $0.canChange(manages: false) } == [true, true, false, false, false, false])
+        #expect(lines.map { $0.canRemove(manages: false) } == [true, true, false, false, false, false])
+        #expect(lines.map { $0.canRemove(manages: true) } == [true, true, false, true, true, true])
     }
 
     @Test("Lieferart, Foto, Verlauf, Zurückziehen und erneut anfordern")
