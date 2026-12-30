@@ -662,7 +662,7 @@ private fun FloorChoice(floors: List<String>, floor: String?, onSelect: (String?
                 }
             }
         }
-        Secondary("gilt für neue Positionen", Modifier.padding(start = 12.dp), maxLines = 1)
+        Secondary("gilt für neue Positionen", Modifier.padding(start = 12.dp), maxLines = 2)
     }
 }
 

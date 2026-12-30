@@ -119,7 +119,7 @@ private fun OverviewRow(item: MaterialOverviewLine, today: LocalDate, enabled: B
                         onClick: () -> Unit) {
     val line = remember(item) { ShoppingLine.of(item.line) }
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClickLabel = "Materialbedarf öffnen", onClick = onClick)
-        .padding(horizontal = 16.dp, vertical = 10.dp).testTag("materialOverviewRow"), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 16.dp, vertical = 10.dp).testTag("materialOverviewRow"), verticalAlignment = Alignment.Top) {
         // Offen mit „Bestellt“ und „Aus Lager“ in der Zeile: Das Symbol wäre doppelt.
         if (onDecide == null || line.status != MaterialRequestStatus.Requested) {
             ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText })

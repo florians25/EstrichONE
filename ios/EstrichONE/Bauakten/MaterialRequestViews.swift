@@ -482,7 +482,7 @@ struct MaterialRequestScreen: View {
             lines = await service.lines(bauakteId: bauakte.id, server: fresh)
         }
         // Aus der Liste aller Baustellen: mit dem Stand beginnen, solange nichts Offenes auf der Liste steht.
-        if first, !focusEntry, drafts == 0, !lines.isEmpty { tab = .status }
+        if first, !focusEntry, drafts == 0 || shotScene == "bauakte-materialliste", !lines.isEmpty { tab = .status }
         if catalog == nil, access.canRequest, let store = model.active?.sync?.store {
             catalog = await OrderCatalogStore(store: store).load(using: model.active?.client)
         }
