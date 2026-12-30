@@ -87,7 +87,7 @@ struct MaterialRequestScreen: View {
                     .presentationDragIndicator(.visible)
                 }
                 .largeSheet(isPresented: $pickingArticles) {
-                    MaterialArticlePicker(catalog: catalog, recents: recents, lines: lines, floor: floor) { suggestion in
+                    MaterialArticlePicker(catalog: $catalog, recents: recents, lines: lines, floor: floor) { suggestion in
                         Task { await add(suggestion) }
                     }
                 }
@@ -177,7 +177,12 @@ struct MaterialRequestScreen: View {
                     FlowLayout(spacing: Space.s) {
                         ForEach(items) { item in
                             Button { Task { await add(item) } } label: {
-                                Label(item.tileName, systemImage: "plus").font(Typo.subhead).lineLimit(1)
+                                // Kein Label: In einer Liste bliebe davon nur das Symbol übrig.
+                                HStack(spacing: Space.xs) {
+                                    Image(systemName: "plus").accessibilityHidden(true)
+                                    Text(item.tileName).lineLimit(1)
+                                }
+                                .font(Typo.subhead)
                             }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
@@ -467,16 +472,17 @@ struct MaterialRequestScreen: View {
         permissions = await MaterialPermissions.load(model)
         lines = await service.lines(bauakteId: bauakte.id)
         recents = await service.recents()
-        if !loaded {
+        let first = !loaded
+        if first {
             loaded = true
             floors = await FloorContext.load(model, bauakteId: bauakte.id).choices
-            // „Alle anzeigen“ beginnt mit dem Stand, solange nichts Offenes auf der Liste steht.
-            if !focusEntry, drafts == 0, !lines.isEmpty { tab = .status }
         }
         if access.canSee, let client = model.active?.client, let fresh = try? await client.materialRequests(bauakteId: bauakte.id) {
             await service.remember(fresh, bauakteId: bauakte.id)
             lines = await service.lines(bauakteId: bauakte.id, server: fresh)
         }
+        // Aus der Liste aller Baustellen: mit dem Stand beginnen, solange nichts Offenes auf der Liste steht.
+        if first, !focusEntry, drafts == 0, !lines.isEmpty { tab = .status }
         if catalog == nil, access.canRequest, let store = model.active?.sync?.store {
             catalog = await OrderCatalogStore(store: store).load(using: model.active?.client)
         }
@@ -486,7 +492,7 @@ struct MaterialRequestScreen: View {
 
     /// Screenshot-Modus: typische offene und angeforderte Positionen, zuletzt verwendetes Material.
     private func fillShotSample(_ service: ShoppingListService) async {
-        guard let scene = shotScene, scene.hasPrefix("bauakte-anforderung") || scene == "bauakte-materialliste", access.canRequest else { return }
+        guard let scene = shotScene, scene.hasPrefix("bauakte-anforderung"), access.canRequest else { return }
         if await service.basket(bauakteId: bauakte.id).isEmpty, !lines.contains(where: \.draft) {
             var basket = ShoppingBasket()
             let samples: [(ShoppingSuggestion, String?, Double, String)] = [
@@ -738,7 +744,8 @@ private struct MaterialEntryField: View {
 
 /// Artikel aus Materialstamm bzw. Lexware Office mit Suche; ein Tipp legt den Artikel auf die Liste, jeder weitere erhöht die Menge.
 private struct MaterialArticlePicker: View {
-    let catalog: OrderCatalog?
+    /// Als Bindung: Der Katalog wird im Hintergrund geladen, das Fenster zeigt ihn dann sofort.
+    @Binding var catalog: OrderCatalog?
     let recents: [ShoppingSuggestion]
     let lines: [ShoppingLine]
     let floor: String
@@ -967,8 +974,11 @@ struct ShoppingLineRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.m) {
-            ShoppingStatusIcon(line: line, font: .title3)
-                .frame(width: 26)
+            // Offen mit „Bestellt“ und „Aus Lager“ in der Zeile: Das Symbol wäre doppelt.
+            if decide == nil || line.status != .requested {
+                ShoppingStatusIcon(line: line, font: .title3)
+                    .frame(width: 26)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: edit) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {

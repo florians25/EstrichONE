@@ -102,7 +102,7 @@ fun MaterialOverviewScreen() {
                     group.address?.let { Secondary(it, Modifier.padding(start = 4.dp, bottom = 8.dp)) }
                     SectionCard {
                         group.lines.forEachIndexed { index, item ->
-                            if (index > 0) RowDivider(56.dp)
+                            if (index > 0) RowDivider(16.dp)
                             OverviewRow(item, today, busy == null, decide.takeIf { manages && item.line.orderId == null }) {
                                 nav.push(Route.Material(group.bauakteId, focus = false))
                             }
@@ -120,8 +120,11 @@ private fun OverviewRow(item: MaterialOverviewLine, today: LocalDate, enabled: B
     val line = remember(item) { ShoppingLine.of(item.line) }
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClickLabel = "Materialbedarf öffnen", onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp).testTag("materialOverviewRow"), verticalAlignment = Alignment.CenterVertically) {
-        ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText })
-        Spacer(Modifier.width(16.dp))
+        // Offen mit „Bestellt“ und „Aus Lager“ in der Zeile: Das Symbol wäre doppelt.
+        if (onDecide == null || line.status != MaterialRequestStatus.Requested) {
+            ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText })
+            Spacer(Modifier.width(16.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(line.description, style = MaterialTheme.typography.bodyLarge)
             item.neededText(today)?.let {

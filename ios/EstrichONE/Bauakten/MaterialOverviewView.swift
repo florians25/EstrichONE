@@ -71,9 +71,12 @@ struct MaterialOverviewView: View {
         let line = item.shoppingLine
         let today = CalendarDay.string(.now)
         return HStack(alignment: .top, spacing: Space.m) {
-            ShoppingStatusIcon(line: line, font: .title3)
-                .frame(width: 26)
-                .padding(.top, 2)
+            // Offen mit „Bestellt“ und „Aus Lager“ in der Zeile: Das Symbol wäre doppelt.
+            if !(manages && line.status == .requested && !line.locked) {
+                ShoppingStatusIcon(line: line, font: .title3)
+                    .frame(width: 26)
+                    .padding(.top, 2)
+            }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Button { Task { await open(item) } } label: {
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {

@@ -805,7 +805,10 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, decides: Boolean,
                         if (decides) MaterialDecision(line.status) { onChange(line.copy(status = it)) }
                     }
                 }) else null,
-                leadingContent = { ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText }) },
+                // Offen mit „Bestellt“ und „Aus Lager“ in der Zeile: Das Symbol wäre doppelt.
+                leadingContent = if (decides && line.status == MaterialRequestStatus.Requested) null else ({
+                    ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText })
+                }),
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(line.quantityText, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = tabular), color = tones.textSecondary,
