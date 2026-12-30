@@ -109,10 +109,19 @@ export default class Vacation extends BaseController {
 
 	onRefresh(): void { void this.load(); }
 
+	private async loadTypes(): Promise<void> {
+		this.types = await get<AbsenceTypeView[]>("hr/absence-types", { all: true }).catch(() => this.types);
+	}
+
+	/** Vor jedem Formular: Wird es geöffnet, bevor die Seite fertig geladen ist, wäre die Auswahl „Art“ sonst leer. */
+	private async ensureTypes(): Promise<void> {
+		if (!this.types.length) await this.run(() => this.loadTypes());
+	}
+
 	private async load(): Promise<void> {
 		const m = this.model();
 		m.setProperty("/busy", true);
-		this.types = await get<AbsenceTypeView[]>("hr/absence-types", { all: true }).catch(() => []);
+		await this.loadTypes();
 		await this.loadMine();
 		const can = m.getProperty("/can") as { approve: boolean; hrRead: boolean; hrManage: boolean };
 		this.applyTab();
@@ -434,6 +443,7 @@ export default class Vacation extends BaseController {
 	private async request(o: { userId: string | null; day?: string; existing?: RequestView; replaces?: RequestView }): Promise<void> {
 		const base = o.existing ?? o.replaces;
 		const forOthers = o.userId !== null && !base;
+		await this.ensureTypes();
 		const people = (await session.people()).filter((p) => p.isActive);
 		const types = this.requestTypes(forOthers);
 		const vacationId = types.find((t) => t.key === "vacation")?.id ?? types[0]?.id;
@@ -567,6 +577,7 @@ export default class Vacation extends BaseController {
 
 	/** Krankmeldung erfassen, bearbeiten oder Folgebescheinigung (eigener Eintrag im selben Fall). */
 	private async sickNoteForm(o: { existing?: SickNote; followUpOf?: SickNote }): Promise<void> {
+		await this.ensureTypes();
 		const people = (await session.people()).filter((p) => p.isActive);
 		const base = o.existing ?? o.followUpOf;
 		const next = o.followUpOf ? isoNext(o.followUpOf.to) : undefined;
@@ -721,6 +732,7 @@ export default class Vacation extends BaseController {
 	onEditClosure(e: Event): void { void this.closureForm(this.row<ClosureView>(e)); }
 
 	private async closureForm(c: ClosureView | null): Promise<void> {
+		await this.ensureTypes();
 		const types = this.types.filter((t) => !t.isSickness && (t.isActive || t.id === c?.typeId));
 		const saved = await openForm<ClosureView>({
 			title: c ? "Betriebsferien bearbeiten" : "Betriebsferien oder Brückentag eintragen", width: "32rem",

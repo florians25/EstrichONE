@@ -142,6 +142,17 @@ test('Urlaub: beantragen, genehmigen, Urlaubsplan mit Feiertagen und PDF, Krankm
   await expect(page.getByText(/Führerschein C1E läuft ab/)).toBeVisible();
 });
 
+test('Urlaub: Antrag gleich nach dem Öffnen der Seite hat die Art schon vorbelegt', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  // Langsame Verbindung: Die Arten kommen erst, nachdem der Knopf gedrückt wurde.
+  await page.route('**/api/v1/hr/absence-types?*', async (route) => { await page.waitForTimeout(1500); await route.continue(); });
+  await page.goto('/personal/urlaub?reiter=mein');
+  await page.getByRole('button', { name: 'Urlaub beantragen' }).click();
+  const form = await dialog(page, 'Urlaub beantragen');
+  await expect(form.getByRole('combobox', { name: 'Art', exact: true })).toContainText('Urlaub');
+  await form.getByRole('button', { name: 'Abbrechen' }).click();
+});
+
 test('Urlaub: Registerwechsel während des Ladens springt nicht zurück', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.goto('/personal/urlaub?reiter=antraege');
