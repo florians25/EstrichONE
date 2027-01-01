@@ -18,6 +18,18 @@ struct FuelReceiptsView: View {
     var body: some View {
         List {
             let unsent = pending.filter { $0.state != .synced || $0.number == nil }
+            if let receipts, !receipts.isEmpty {
+                let month = Self.month(receipts)
+                Section {
+                    MetricBar(items: [(FuelText.money(month.amount), "Dieser Monat"), (FuelText.liters(month.liters), "Getankt"), ("\(month.count)", "Belege")])
+                        .rowInsets(EdgeInsets())
+                    Button { creating = true } label: { ActionLabel("Beleg fotografieren", systemImage: "camera") }
+                        .primaryActionStyle()
+                        .controlSize(.large)
+                        .freeCardRow()
+                        .accessibilityIdentifier("scanFuelReceipt")
+                }
+            }
             if !unsent.isEmpty {
                 Section {
                     ForEach(unsent) { receipt in
@@ -53,10 +65,12 @@ struct FuelReceiptsView: View {
                                        actionTitle: "Beleg erfassen", actionSymbol: "camera") { creating = true }
                     }
                 } else if !receipts.isEmpty {
-                    Section("Meine Tankbelege") {
-                        ForEach(receipts) { receipt in
-                            Button { opened = receipt } label: { FuelReceiptRow(receipt: receipt) }
-                                .foregroundStyle(Theme.textPrimary)
+                    ForEach(Self.months(receipts), id: \.title) { month in
+                        Section(month.title) {
+                            ForEach(month.receipts) { receipt in
+                                Button { opened = receipt } label: { FuelReceiptRow(receipt: receipt) }
+                                    .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
@@ -89,6 +103,19 @@ struct FuelReceiptsView: View {
         .toast($toast)
     }
 
+    private static func month(_ receipts: [FuelReceipt]) -> (amount: Double, liters: Double, count: Int) {
+        let current = receipts.filter { $0.date.prefix(7) == CalendarDay.string(.now).prefix(7) && $0.status != .rejected }
+        return (current.reduce(0) { $0 + $1.amountGross }, current.reduce(0) { $0 + $1.liters }, current.count)
+    }
+
+    /// Belege je Monat, der neueste zuerst.
+    private static func months(_ receipts: [FuelReceipt]) -> [(title: String, receipts: [FuelReceipt])] {
+        Dictionary(grouping: receipts) { String($0.date.prefix(7)) }.sorted { $0.key > $1.key }.map { key, list -> (title: String, receipts: [FuelReceipt]) in
+            let title = CalendarDay.date("\(key)-01")?.formatted(.dateTime.month(.wide).year()) ?? key
+            return (title: title, receipts: list.sorted { ($0.date, $0.time ?? "") > ($1.date, $1.time ?? "") })
+        }
+    }
+
     private func load() async {
         if let active = model.active, let sync = active.sync {
             pending = (try? await FuelReceiptService(store: sync.store, files: sync.files, userId: active.user.id).localReceipts()) ?? []
@@ -109,22 +136,25 @@ private struct FuelReceiptRow: View {
     let receipt: FuelReceipt
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(FuelText.money(receipt.amountGross)), \(receipt.itemsText)").font(Typo.body)
-                Text("\(FuelText.day(receipt.date))\(receipt.time.map { ", \($0.prefix(5))" } ?? ""), \(receipt.vehicleText)")
-                    .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+        HStack(spacing: Space.m) {
+            IconBadge(symbol: "fuelpump", size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(FuelText.day(receipt.date)).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                Text("\(receipt.vehicleText), \(receipt.itemsText)")
                 if let reason = receipt.rejectionReason, receipt.status == .rejected {
-                    Text(reason).font(Typo.meta).foregroundStyle(Theme.danger)
+                    Text(reason).foregroundStyle(Theme.danger)
                 }
             }
-            Spacer(minLength: Space.s)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(receipt.statusText).font(Typo.subheadStrong).foregroundStyle(FuelText.tint(receipt.status))
-                Text(receipt.number).font(Typo.meta.monospacedDigit()).foregroundStyle(Theme.textTertiary)
+            .font(Typo.meta)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(FuelText.money(receipt.amountGross)).font(Typo.subheadStrong.monospacedDigit()).foregroundStyle(Theme.textPrimary)
+                Text(receipt.statusText).font(Typo.metaStrong).foregroundStyle(FuelText.tint(receipt.status))
             }
+            .fixedSize()
         }
-        .padding(.vertical, 2)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

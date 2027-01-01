@@ -150,6 +150,7 @@ struct NewAcceptanceView: View {
                 .padding(.top, Space.m)
                 .padding(.bottom, Space.s)
                 .background(Theme.surface.ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { Theme.separator.frame(height: 1) }
             }
             .fullScreenCover(isPresented: $capturing) {
                 CameraView(bauakte: bauakte, allowsChangingBauakte: false, caption: "Abnahme") { _ in
@@ -322,33 +323,23 @@ struct AcceptanceRow: View {
     let acceptance: Acceptance
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            IconBadge(symbol: "signature", tint: acceptance.result.tint, background: acceptance.result.soft)
+        HStack(spacing: Space.m) {
+            IconBadge(symbol: "signature", size: 36)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text("Abnahme").font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
-                    AcceptanceResultChip(result: acceptance.result)
-                    Spacer(minLength: Space.s)
-                    SyncStateBadge(state: acceptance.syncState)
-                }
-                Text(acceptance.syncState == .synced ? acceptance.state.title : "Wird übertragen")
-                    .font(Typo.subhead)
-                    .foregroundStyle(Theme.textSecondary)
+                Text("Abnahme").font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                let date = acceptance.performedAt?.formatted(.dateTime.day().month(.abbreviated).year().hour().minute())
+                Text([date, acceptance.syncState == .synced ? acceptance.state.title : "Wird übertragen"].compactMap { $0 }.joined(separator: ", "))
                 if !acceptance.defectWorkItemIds.isEmpty {
                     let count = acceptance.defectWorkItemIds.count
-                    Label("\(count) \(count == 1 ? "Mangel" : "Mängel") mit Frist", systemImage: "exclamationmark.triangle.fill")
-                        .labelStyle(TightLabelStyle())
-                        .font(Typo.subheadStrong)
-                        .foregroundStyle(Theme.warning)
+                    Text("\(count) \(count == 1 ? "Mangel" : "Mängel") mit Frist").font(Typo.metaStrong).foregroundStyle(Theme.warning)
                 }
-                if let date = acceptance.performedAt {
-                    Text(date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()))
-                        .font(Typo.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                }
+                SyncStateBadge(state: acceptance.syncState)
             }
+            .font(Typo.meta)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            AcceptanceResultChip(result: acceptance.result)
         }
-        .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
     }
 }

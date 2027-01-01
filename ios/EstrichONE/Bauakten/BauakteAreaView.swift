@@ -41,10 +41,14 @@ struct BauakteAreaView: View {
     @State private var permissions: Set<String> = []
     /// Bautagebuch-Bericht bzw. Behinderungsprotokoll drucken oder teilen.
     @State private var printingDiary = false
+    @State private var mediaKind: MediaKind = .photos
+    @State private var diarySearch = ""
     /// Bautagebuch (iPhone): Filter nach Verfasser und Zeitraum.
     @State private var diaryFilter = DiaryDetail.Filter()
     /// Screenshot-Modus „tagebuch-detail“: neuester Bericht geöffnet.
     @State private var openedDiary: UUID?
+
+    private enum MediaKind { case photos, videos, documents }
 
     private var bauakte: Bauakte { content.bauakte }
     private var offlineCenter: OfflineCenter? { model.active?.sync?.offline }
@@ -287,21 +291,55 @@ struct BauakteAreaView: View {
 
     @ViewBuilder
     private var media: some View {
+        let photos = content.photos.filter(\.isPhoto)
+        let videos = content.photos.filter(\.isVideo)
         Section {
-            if content.photos.isEmpty {
-                EmptyStateView(symbol: "camera", title: "Noch keine Fotos",
-                               message: "Fotos dokumentieren den Stand vor Ort, z. B. Randdämmung, Heizung und Untergrund.",
-                               actionTitle: "Foto aufnehmen", actionSymbol: "camera") { action = .photo }
-            } else {
-                PhotoGrid(photos: content.photos) { file in
+            SegmentPicker("Anzeigen", selection: $mediaKind) {
+                Text(photos.isEmpty ? "Fotos" : "Fotos \(photos.count)").tag(MediaKind.photos)
+                Text(videos.isEmpty ? "Videos" : "Videos \(videos.count)").tag(MediaKind.videos)
+                Text(content.documents.isEmpty ? "Dokumente" : "Dokumente \(content.documents.count)").tag(MediaKind.documents)
+            }
+            .accessibilityIdentifier("mediaKind")
+        }
+        .freeCardRow()
+        switch mediaKind {
+        case .photos:
+            if photos.isEmpty {
+                Section {
+                    EmptyStateView(symbol: "camera", title: "Noch keine Fotos",
+                                   message: "Fotos dokumentieren den Stand vor Ort, z. B. Randdämmung, Heizung und Untergrund.",
+                                   actionTitle: "Foto aufnehmen", actionSymbol: "camera") { action = .photo }
+                }
+            }
+            mediaDays(photos)
+        case .videos:
+            if videos.isEmpty {
+                Section {
+                    EmptyStateView(symbol: "video", title: "Noch keine Videos", message: "Kurze Videos zeigen Zufahrt, Zustand und Abläufe.",
+                                   actionTitle: "Video aufnehmen", actionSymbol: "video") { action = .video }
+                }
+            }
+            mediaDays(videos)
+        case .documents:
+            documents
+        }
+    }
+
+    /// Aufnahmen nach Tagen, neueste zuerst, drei je Zeile.
+    private func mediaDays(_ files: [FileItem]) -> some View {
+        let days = Dictionary(grouping: files) { ($0.capturedAt ?? $0.createdAt).map { CalendarDay.string($0) } ?? "" }.sorted { $0.key > $1.key }
+        return ForEach(days, id: \.key) { day, items in
+            Section(day.isEmpty ? "Ohne Datum" : DiaryRow.dayTitle(day)) {
+                PhotoGrid(photos: items.sorted { ($0.capturedAt ?? $0.createdAt ?? .distantPast) > ($1.capturedAt ?? $1.createdAt ?? .distantPast) },
+                          spacing: Space.s) { file in
                     if file.isVideo { playing = file } else { viewing = file }
                 }
-                // Abstand zum Zeilenrand, damit die Rundung der Fotos zur Rundung der Gruppe passt (nichts wirkt abgeschnitten).
-                .rowInsets(EdgeInsets(top: Space.m, leading: Space.m, bottom: Space.m, trailing: Space.m))
+                .freeCardRow()
             }
-        } header: {
-            Text("Fotos und Videos (\(content.photos.count))")
         }
+    }
+
+    private var documents: some View {
         Section {
             if content.documents.isEmpty {
                 EmptyStateView(symbol: "doc.viewfinder", title: "Noch keine Dokumente",
@@ -342,8 +380,6 @@ struct BauakteAreaView: View {
                         .tint(Theme.accentFill)
                 }
             }
-        } header: {
-            Text("Dokumente (\(content.documents.count))")
         }
     }
 
@@ -403,19 +439,6 @@ struct BauakteAreaView: View {
                                actionTitle: "Ersten Eintrag schreiben", actionSymbol: "square.and.pencil") { action = .diary }
             }
         }
-        if !content.diary.isEmpty {
-            Section {
-                Button {
-                    printingDiary = true
-                } label: {
-                    Label("Bericht drucken oder teilen", systemImage: "printer")
-                        .frame(minHeight: Size.minTap)
-                }
-                .accessibilityIdentifier("diaryReportButton")
-            } footer: {
-                Text("Bautagebuch für einen Tag, einen Zeitraum oder die ganze Bauakte, auch nur Personal und Leistungen oder als Behinderungsprotokoll.")
-            }
-        }
         // iPad: Tagesberichte als Liste mit Spalten, Antippen klappt den Bericht auf (DiaryReportTable).
         if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular, !content.diary.isEmpty {
             DiaryReportTable(content: content, expandsNewest: shotScene == "tagesberichte-liste") { file in
@@ -423,19 +446,25 @@ struct BauakteAreaView: View {
             }
         } else if !content.diary.isEmpty {
             // iPhone: Vorschau je Bericht, Antippen zeigt den ganzen Bericht. Filter nach Verfasser und Zeitraum.
-            let shown = diaryFilter.apply(content.diary)
+            let shown = searchedDiary
             Section {
+                PageSearchField(text: $diarySearch, prompt: "In Berichten suchen")
                 DiaryFilterBar(filter: $diaryFilter, authors: DiaryDetail.authors(content.diary, names: content.names),
                                myId: model.active?.service?.userId, count: shown.count, total: content.diary.count)
+                    .padding(.horizontal, Space.xs)
             }
+            .freeCardRow()
             if shown.isEmpty {
                 Section {
-                    Text("Keine Berichte für diesen Filter.").foregroundStyle(Theme.textSecondary)
-                    Button("Filter zurücksetzen") { diaryFilter = DiaryDetail.Filter() }
+                    Text("Kein Bericht gefunden.").foregroundStyle(Theme.textSecondary)
+                    Button("Filter zurücksetzen") {
+                        diaryFilter = DiaryDetail.Filter()
+                        diarySearch = ""
+                    }
                 }
             }
-            ForEach(Self.diaryDays(shown)) { group in
-                Section {
+            ForEach(Self.diaryMonths(shown)) { group in
+                Section(CalendarDay.date("\(group.day)-01")?.formatted(.dateTime.month(.wide).year()) ?? group.day) {
                     ForEach(group.entries) { entry in
                         let linked = Set(entry.photoFileIds + entry.videoFileIds)
                         NavigationLink {
@@ -445,28 +474,43 @@ struct BauakteAreaView: View {
                                             media: content.photos.filter { linked.contains($0.id) })
                         }
                     }
-                } header: {
-                    Text(DiaryRow.dayTitle(group.day))
                 }
+            }
+        }
+        if !content.diary.isEmpty {
+            Section {
+                Button { printingDiary = true } label: { ActionLabel("Bericht drucken oder teilen", systemImage: "printer") }
+                    .estrichButton(.secondary, size: .regular, fullWidth: true)
+                    .freeCardRow()
+                    .accessibilityIdentifier("diaryReportButton")
+            } footer: {
+                Text("Für einen Tag, einen Zeitraum oder die ganze Bauakte, auch nur Personal und Leistungen oder als Behinderungsprotokoll.")
             }
         }
     }
 
-    /// Berichte nach Tag gruppiert (mehrere Verfasser am selben Tag stehen unter einem Kopf), neuester Tag zuerst.
+    /// Gefilterte Berichte, in denen alle Suchwörter vorkommen.
+    private var searchedDiary: [DiaryEntry] {
+        let entries = diaryFilter.apply(content.diary)
+        let words = diarySearch.lowercased().split(separator: " ")
+        guard !words.isEmpty else { return entries }
+        return entries.filter { entry in
+            let text = ([DiaryRow.dayTitle(entry.day), entry.authorUserId.flatMap { content.names[$0] } ?? ""] + DiaryDetail.blocks(entry).map(\.text))
+                .joined(separator: " ").lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+    }
+
+    /// Berichte je Monat („2027-01“), in der Reihenfolge der Liste.
+    static func diaryMonths(_ entries: [DiaryEntry]) -> [DiaryDay] {
+        Dictionary(grouping: entries) { String($0.day.prefix(7)) }.sorted { $0.key > $1.key }.map { DiaryDay(day: $0.key, entries: $0.value) }
+    }
+
+    /// Berichte eines Monats.
     struct DiaryDay: Identifiable {
         let day: String
         let entries: [DiaryEntry]
         var id: String { day }
-    }
-
-    static func diaryDays(_ entries: [DiaryEntry]) -> [DiaryDay] {
-        var order: [String] = []
-        var byDay: [String: [DiaryEntry]] = [:]
-        for entry in entries {
-            if byDay[entry.day] == nil { order.append(entry.day) }
-            byDay[entry.day, default: []].append(entry)
-        }
-        return order.map { DiaryDay(day: $0, entries: byDay[$0] ?? []) }
     }
 
     // MARK: Räume und Flächen
@@ -497,7 +541,7 @@ struct BauakteAreaView: View {
                     HStack {
                         Text(group.name)
                         Spacer()
-                        Text("\(RoomTotals(group.rooms).area.formatted(.number.precision(.fractionLength(0...1)))) m²").monospacedDigit()
+                        Text("\(RoomTotals(group.rooms).area.formatted(.number.precision(.fractionLength(0...1)))) m²").monospacedDigit().foregroundStyle(Theme.accent)
                     }
                 }
             }

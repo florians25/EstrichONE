@@ -229,9 +229,17 @@ struct CustomerDirectoryView: View {
         ForEach(groups, id: \.letter) { group in
             Section {
                 ForEach(group.contacts) { contact in
-                    MasterRow(id: contact.id, selection: $selection, selects: sizeClass == .regular) {
-                        CustomerRow(contact: contact, running: running[contact.id] ?? 0)
+                    HStack(spacing: Space.s) {
+                        MasterRow(id: contact.id, selection: $selection, selects: sizeClass == .regular) {
+                            CustomerRow(contact: contact, running: running[contact.id] ?? 0)
+                        }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        if let url = ContactLink.phone(CustomerCardView.preferredPhone(contact)) {
+                            RoundAction(kind: .call) { openURL(url) }
+                                .accessibilityLabel("\(contact.name) anrufen")
+                        }
                     }
+                    .selectedRow(sizeClass == .regular && selection == contact.id)
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         if let url = ContactLink.phone(CustomerCardView.preferredPhone(contact)) {
                             Button { openURL(url) } label: { Label("Anrufen", systemImage: "phone.fill") }.tint(Theme.accentFill)
@@ -317,19 +325,18 @@ struct CustomerRow: View {
             Avatar(name: contact.name, isCompany: contact.isCompany, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(contact.name)
-                    .font(Typo.headline)
+                    .font(Typo.subheadStrong)
                     .foregroundStyle(selected ? Color.white : Theme.textPrimary)
                     .lineLimit(2)
                 let details = [contact.isArchived ? "Archiviert" : nil, contact.isCompany ? "Firma" : nil, contact.city, contact.customerNumber]
                     .compactMap { $0?.isEmpty == false ? $0 : nil }
                 Text(details.isEmpty ? "Keine weiteren Angaben" : details.joined(separator: ", "))
-                    .font(Typo.subhead)
+                    .font(Typo.meta)
                     .foregroundStyle(selected ? Color.white.opacity(0.85) : Theme.textSecondary)
                     .lineLimit(1)
                 // Laufende Baustellen unter dem Namen statt als Kapsel daneben – so wird in schmalen Spalten nichts abgeschnitten.
                 if running > 0 {
-                    Label(running == 1 ? "1 laufende Baustelle" : "\(running) laufende Baustellen", systemImage: "building.2")
-                        .labelStyle(TightLabelStyle())
+                    Text(running == 1 ? "1 laufende Baustelle" : "\(running) laufende Baustellen")
                         .font(Typo.metaStrong)
                         .foregroundStyle(selected ? Color.white : Theme.accent)
                         .lineLimit(1)
@@ -360,7 +367,7 @@ private struct LetterIndex: View {
             }
         }
         .padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
     }
 }
 
@@ -446,7 +453,7 @@ struct CustomerCardView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .pageTitle(contact?.name ?? "Kunde")
+        .pageTitle("Kunde")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let contact {
@@ -564,10 +571,8 @@ struct CustomerCardView: View {
     @ViewBuilder
     private func contactSections(_ contact: Contact) -> some View {
         Section {
-            header(contact)
+            header(contact).rowInsets(EdgeInsets())
         }
-        .freeRow()
-        .rowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.m, trailing: 0))
         if !contact.phones.isEmpty {
             Section("Telefon") {
                 ForEach(contact.phones) { phone in
@@ -642,43 +647,45 @@ struct CustomerCardView: View {
         }
     }
 
+    /// Kopf wie in der Bauakte: Name und Kundennummer, darunter die Schnellzugriffe in einer Zeile.
     private func header(_ contact: Contact) -> some View {
-        VStack(spacing: Space.m) {
-            Avatar(name: contact.name, isCompany: contact.isCompany, size: 84)
-            VStack(spacing: Space.xs) {
-                let prefix = [contact.salutation, contact.title].compactMap { $0 }.joined(separator: " ")
-                if !prefix.isEmpty, prefix != contact.name.split(separator: " ").first.map(String.init) {
-                    Text(prefix).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+        VStack(spacing: 0) {
+            HStack(spacing: Space.m) {
+                Avatar(name: contact.name, isCompany: contact.isCompany, size: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(contact.name)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("customerCardName")
+                    let prefix = [contact.salutation, contact.title].compactMap { $0 }.joined(separator: " ")
+                    let shows = !prefix.isEmpty && prefix != contact.name.split(separator: " ").first.map(String.init)
+                    Text([shows ? prefix : nil, contact.isCompany ? "Firma" : "Privat", contact.customerNumber ?? "noch ohne Kundennummer"]
+                        .compactMap { $0 }.joined(separator: ", "))
+                    if let channel = contact.preferredChannel { Text("Bevorzugt: \(channel.title)") }
+                    SyncStateBadge(state: contact.syncState)
                 }
-                Text(contact.name)
-                    .font(Typo.title)
-                    .foregroundStyle(Theme.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("customerCardName")
-                Text([contact.isCompany ? "Firma" : "Privat", contact.customerNumber.map { "Kd.-Nr. \($0)" } ?? "noch ohne Kundennummer"]
-                    .joined(separator: ", "))
-                    .font(Typo.subhead)
-                    .foregroundStyle(Theme.textSecondary)
-                if let channel = contact.preferredChannel {
-                    Chip(text: "Bevorzugt: \(channel.title)", symbol: "star.fill", tone: .accent)
-                        .padding(.top, 2)
-                }
+                .font(Typo.meta)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(spacing: Space.s) {
-                quickAction("Anrufen", .call, ContactLink.phone(Self.preferredPhone(contact)))
-                quickAction("Nachricht", .message, CustomerDirectoryView.messageURL(contact))
-                quickAction("E-Mail", .mail, ContactLink.email(contact.email))
-                quickAction("Route", .route, MapsLink.url(address: contact.addressLine))
+            .padding(.horizontal, 15)
+            .padding(.vertical, Space.m)
+            Theme.separator.frame(height: 1)
+            HeadActionRow {
+                quickAction("Anrufen", "phone", tone: .green, ContactLink.phone(Self.preferredPhone(contact)))
+                quickAction("Route", "location", isFilled: true, MapsLink.url(address: contact.addressLine))
+                quickAction("Nachricht", "bubble.left", CustomerDirectoryView.messageURL(contact))
+                quickAction("E-Mail", "envelope", ContactLink.email(contact.email))
+                HeadAction(title: "Bauakte", symbol: "folder.badge.plus", tone: .amber) { creatingBauakte = true }
+                    .accessibilityLabel("Neue Bauakte für \(contact.name)")
             }
-            SyncStateBadge(state: contact.syncState)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, Space.s)
     }
 
-    /// Schnellaktion wie in der Kontakte-App; ohne Ziel ausgegraut.
-    private func quickAction(_ title: String, _ kind: RoundAction.Kind, _ url: URL?) -> some View {
-        RoundActionTile(title: title, kind: kind) {
+    /// Schnellaktion; ohne Ziel ausgegraut.
+    private func quickAction(_ title: String, _ symbol: String, tone: Tone? = nil, isFilled: Bool = false, _ url: URL?) -> some View {
+        HeadAction(title: title, symbol: symbol, tone: tone, isFilled: isFilled) {
             if let url { openURL(url) }
         }
         .disabled(url == nil)

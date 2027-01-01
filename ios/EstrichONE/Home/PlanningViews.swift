@@ -97,7 +97,7 @@ struct MyWeekView: View {
     }
 }
 
-/// Meine Aufgaben: offen, mir zugewiesen oder von mir ohne Zuständigen angelegt – Mängel zuerst; abhaken per Kreis
+/// Meine Aufgaben: offen, mir zugewiesen oder von mir ohne Zuständigen angelegt, nach Fälligkeit; abhaken per Kästchen
 /// oder Wischen, antippen öffnet die Bauakte.
 struct MyTasksView: View {
     @Environment(AppModel.self) private var model
@@ -127,13 +127,8 @@ struct MyTasksView: View {
                 ContentUnavailableView.search(text: search)
                     .freeRow()
             }
-            let defects = shown.filter { $0.kind == .defect }
-            let tasks = shown.filter { $0.kind != .defect }
-            if !defects.isEmpty {
-                Section("Mängel (\(defects.count))") { rows(defects) }
-            }
-            if !tasks.isEmpty {
-                Section("Aufgaben (\(tasks.count))") { rows(tasks) }
+            ForEach(Self.groups(shown), id: \.title) { group in
+                Section("\(group.title) (\(group.items.count))") { rows(group.items) }
             }
         }
         .listStyle(.insetGrouped)
@@ -142,6 +137,22 @@ struct MyTasksView: View {
         .navigationDestination(item: $opened) { BauakteDetailView(bauakteId: $0, initialArea: .work) }
         .task(id: model.active?.sync?.revision) { await reload() }
         .refreshable { await model.active?.sync?.run() }
+    }
+
+    /// Nach Fälligkeit: überfällig, bis Sonntag, später, ohne Termin; Mängel jeweils zuerst.
+    static func groups(_ items: [WorkItem], now: Date = .now) -> [(title: String, items: [WorkItem])] {
+        let calendar = Calendar(identifier: .iso8601)
+        let today = calendar.startOfDay(for: now)
+        func group(_ item: WorkItem) -> Int {
+            guard let due = item.dueDate.flatMap({ CalendarDay.date($0) }) else { return 3 }
+            if due < today { return 0 }
+            return calendar.isDate(due, equalTo: now, toGranularity: .weekOfYear) ? 1 : 2
+        }
+        return ["Überfällig", "Diese Woche", "Später", "Ohne Termin"].enumerated().compactMap { index, title -> (title: String, items: [WorkItem])? in
+            let part = items.filter { group($0) == index }
+            let sorted = part.filter { $0.kind == .defect } + part.filter { $0.kind != .defect }
+            return sorted.isEmpty ? nil : (title: title, items: sorted)
+        }
     }
 
     private func rows(_ list: [WorkItem]) -> some View {

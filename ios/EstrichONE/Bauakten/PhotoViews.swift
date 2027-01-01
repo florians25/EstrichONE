@@ -5,10 +5,11 @@ import SwiftUI
 struct PhotoGrid: View {
     let photos: [FileItem]
     var minimum: CGFloat = 96
+    var spacing: CGFloat = 4
     let onSelect: (FileItem) -> Void
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 4)], spacing: 4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: spacing)], spacing: spacing) {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 Button {
                     onSelect(photo)

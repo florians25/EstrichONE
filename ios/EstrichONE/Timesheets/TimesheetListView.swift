@@ -97,7 +97,7 @@ struct TimesheetListView: View {
             Button { opened = id } label: {
                 TimesheetListRow(item: item)
             }
-            .foregroundStyle(.primary)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("timesheet-\(item.employeeName)")
         } else {
             TimesheetListRow(item: item)
@@ -153,22 +153,23 @@ struct TimesheetListRow: View {
     let item: TimesheetListItem
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.employeeName)
-                    .font(.body)
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
+        HStack(spacing: Space.m) {
+            Avatar(name: item.employeeName, size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.employeeName).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                Text(detail).font(Typo.meta).foregroundStyle(Theme.textSecondary)
             }
-            Spacer(minLength: 8)
-            if let status = item.status, item.timesheetId != nil {
-                Image(systemName: status.symbol)
-                    .foregroundStyle(status.tint)
-                    .accessibilityLabel(item.statusText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if item.timesheetId != nil {
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(TimesheetMath.hours(item.hours)).font(Typo.subheadStrong.monospacedDigit()).foregroundStyle(Theme.textPrimary)
+                    if let status = item.status {
+                        Text(item.statusText).font(Typo.metaStrong).foregroundStyle(status.tint)
+                    }
+                }
+                .fixedSize()
             }
         }
-        .padding(.vertical, 2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -177,10 +178,10 @@ struct TimesheetListRow: View {
         guard item.timesheetId != nil else {
             return [item.personnelNumber.map { "Pers.-Nr. \($0)" }, "Noch kein Stundenzettel"].compactMap { $0 }.joined(separator: ", ")
         }
-        var parts = [item.personnelNumber.map { "Pers.-Nr. \($0)" }, TimesheetMath.hours(item.hours)].compactMap { $0 }
+        var parts = [item.personnelNumber.map { "Pers.-Nr. \($0)" }].compactMap { $0 }
         if item.piece != 0 { parts.append("Akkord \(TimesheetMath.money(item.piece))") }
         if item.status == .piecework, let name = item.pieceworkUserName { parts.append("bei \(name)") }
-        return parts.joined(separator: ", ")
+        return parts.isEmpty ? "Ohne Personalnummer" : parts.joined(separator: ", ")
     }
 }
 

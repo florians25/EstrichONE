@@ -91,9 +91,10 @@ struct SignInView: View {
                             Task { await signIn() }
                         } label: {
                             ActionLabel(isWorking ? (twoFactor ? "Wird geprüft …" : "Anmeldung läuft …") : (twoFactor ? "Bestätigen" : "Anmelden"),
-                                        systemImage: twoFactor ? "checkmark.shield" : "arrow.right.circle", isBusy: isWorking)
+                                        isBusy: isWorking)
                         }
                         .primaryActionStyle()
+                        .controlSize(.large)
                         .disabled(isWorking)
                         .accessibilityIdentifier("signInButton")
 
@@ -105,8 +106,6 @@ struct SignInView: View {
                             quietButton("Passwort vergessen?") { showsPasswordHelp = true }
                         }
                     }
-                    .padding(Space.l + 4)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
 
                     if model.isDemo, !twoFactor {
                         Text("Demo: „m.huber“ oder mit Zwei-Faktor-Anmeldung „s.berger“, Passwort „demo“, Code 246810.")
@@ -126,6 +125,7 @@ struct SignInView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.canvas.ignoresSafeArea())
+            .pageTitle(twoFactor ? "Bestätigen" : "Anmelden")
             .messageBanner($error, identifier: "signInError")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -164,16 +164,16 @@ struct SignInView: View {
     /// Bildmarke, Titel und Betrieb: Man sieht sofort, wo man sich anmeldet.
     private var header: some View {
         VStack(spacing: Space.s) {
-            BrandTile(size: 72)
+            BrandTile(size: 84)
                 .padding(.bottom, Space.xs)
                 .accessibilityHidden(true)
-            Text(twoFactor ? "Code eingeben" : "Anmelden")
-                .font(Typo.display)
+            Text(twoFactor ? "Code eingeben" : "EstrichONE")
+                .font(.title2.weight(.bold))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if let server = model.server {
                 Text(server.info.serverName)
-                    .font(Typo.subheadStrong)
+                    .font(Typo.subhead)
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -185,7 +185,7 @@ struct SignInView: View {
 
     private var credentials: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            field("Anmeldename oder E-Mail", systemImage: "person") {
+            field("Anmeldename oder E-Mail", isFocused: focus == .login) {
                 TextField("", text: $login)
                     .textContentType(Self.loginContentType)
                     .textInputAutocapitalization(.never)
@@ -197,7 +197,7 @@ struct SignInView: View {
                     .accessibilityIdentifier("loginField")
             }
 
-            field("Passwort", systemImage: "lock") {
+            field("Passwort", isFocused: focus == .password) {
                 Group {
                     if showsPassword {
                         TextField("", text: $password)
@@ -219,7 +219,7 @@ struct SignInView: View {
                     focus = .password
                 } label: {
                     Image(systemName: showsPassword ? "eye.slash" : "eye")
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -287,7 +287,7 @@ struct SignInView: View {
                 .accessibilityIdentifier("twoFactorHint")
         }
 
-        field(usesRecoveryCode ? "Wiederherstellungscode" : "Bestätigungscode", systemImage: "lock.shield") {
+        field(usesRecoveryCode ? "Wiederherstellungscode" : "Bestätigungscode", isFocused: focus == .code) {
             TextField(usesRecoveryCode ? "abcde-12345" : "123456", text: $code)
                 .textContentType(usesRecoveryCode ? nil : Self.codeContentType)
                 .keyboardType(usesRecoveryCode ? .asciiCapable : .numberPad)
@@ -331,25 +331,15 @@ struct SignInView: View {
         focus = .password
     }
 
-    private func field(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
+    private func field(_ title: LocalizedStringKey, isFocused: Bool, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Space.s - 2) {
             Text(title)
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textSecondary)
-            HStack(spacing: Space.m) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(Theme.textTertiary)
-                    .frame(width: 22)
-                    .accessibilityHidden(true)
-                content()
-                    .font(Typo.body)
-            }
-                .padding(.horizontal, Space.m + 2)
-                .frame(minHeight: 52)
-                .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1)
-                }
+            HStack(spacing: Space.m) { content().font(Typo.body) }
+                .padding(.horizontal, Space.l)
+                .frame(minHeight: 50)
+                .fieldFrame(isFocused: isFocused)
                 .disabled(isWorking)
         }
     }

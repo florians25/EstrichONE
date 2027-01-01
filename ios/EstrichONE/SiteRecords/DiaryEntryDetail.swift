@@ -15,56 +15,29 @@ struct DiaryPreviewRow: View {
         text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    private var facts: String {
+        let photos = media.isEmpty ? nil : DiaryReportList.mediaText(photos: media.filter(\.isPhoto).count, videos: media.filter(\.isVideo).count)
+        return [authorName ?? DiaryReportList.unknownAuthor, DiaryDetail.previewFacts(entry), photos].compactMap { $0 }.joined(separator: ", ")
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(spacing: Space.s) {
-                    Text(authorName ?? DiaryReportList.unknownAuthor)
-                        .font(Typo.subheadStrong)
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                    if entry.hasHindrance {
-                        Chip(text: "Behinderung", symbol: "exclamationmark.triangle.fill", tone: .warning)
-                    }
-                    Spacer(minLength: 0)
-                    SyncStateBadge(state: entry.syncState)
-                }
-                Text(DiaryDetail.activity(entry) ?? "Ohne Text")
-                    .font(Typo.body)
-                    .foregroundStyle(DiaryDetail.activity(entry) == nil ? Theme.textSecondary : Theme.textPrimary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let facts = DiaryDetail.previewFacts(entry) {
-                    Label(facts, systemImage: "person.2")
-                        .font(Typo.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                        .labelStyle(TightLabelStyle())
-                }
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(DiaryRow.dayTitle(entry.day)).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                Text(DiaryDetail.activity(entry) ?? "Ohne Text").lineLimit(2)
+                Text(facts)
                 if let open = DiaryJournal.clean(entry.journal.openTasks) {
                     Text("Noch zu tun: \(Self.oneLine(FreeText.withoutBullets(open)))")
-                        .font(Typo.meta)
                         .foregroundStyle(Theme.warning)
                         .lineLimit(2)
                 }
+                SyncStateBadge(state: entry.syncState)
             }
-            if let first = media.first(where: \.isPhoto) ?? media.first {
-                PhotoThumbnail(file: first, showsCaption: false)
-                    .frame(width: 56, height: 56)
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
-                    .overlay(alignment: .bottomTrailing) {
-                        if media.count > 1 {
-                            Text("+\(media.count - 1)")
-                                .font(Typo.labelStrong)
-                                .padding(.horizontal, 4)
-                                .background(.black.opacity(0.55), in: Capsule())
-                                .foregroundStyle(.white)
-                                .padding(2)
-                        }
-                    }
-                    .accessibilityHidden(true)
-            }
+            .font(Typo.meta)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if entry.hasHindrance { Chip(text: "Behinderung", tone: .warning) }
         }
-        .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("diaryPreviewRow")
     }
@@ -146,7 +119,7 @@ struct DiaryEntryDetailView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .pageTitle(entry.map { DiaryReportTable.dayText($0.day) } ?? "Tagesbericht")
+        .pageTitle("Tagesbericht")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task(id: model.active?.sync?.revision ?? 0) { await load() }
@@ -195,7 +168,8 @@ struct DiaryEntryDetailView: View {
     private func content(_ entry: DiaryEntry) -> some View {
         Section {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(DiaryRow.dayTitle(entry.day)).font(Typo.section)
+                Text(bauakte.title).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                Text(DiaryRow.dayTitle(entry.day)).font(.title3.weight(.bold)).foregroundStyle(Theme.textPrimary)
                 let author = entry.authorUserId.flatMap { names[$0] } ?? DiaryReportList.unknownAuthor
                 let created = entry.createdAt.map { ", erfasst \($0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour().minute()))" } ?? ""
                 Text("\(author)\(created)").font(Typo.meta).foregroundStyle(Theme.textSecondary)
@@ -225,6 +199,7 @@ struct DiaryEntryDetailView: View {
                     .foregroundStyle(block.isWarning && block.key != "openTasks" ? Theme.warning : Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
+                    .modifier(HintRow(isHint: block.key == "openTasks"))
             }
         }
         let answers = DiaryReportList.answers(entry.journal.values, questions: questions)
@@ -237,7 +212,7 @@ struct DiaryEntryDetailView: View {
         }
         if !media.isEmpty {
             Section(DiaryReportList.mediaText(photos: media.filter(\.isPhoto).count, videos: media.filter(\.isVideo).count)) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Space.xs)], spacing: Space.xs) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Space.s)], spacing: Space.s) {
                     ForEach(media) { file in
                         Button { if file.isVideo { playing = file } else { viewing = file } } label: {
                             PhotoThumbnail(file: file, showsCaption: false)
@@ -248,7 +223,7 @@ struct DiaryEntryDetailView: View {
                         .accessibilityLabel(file.isVideo ? "Video abspielen" : "Foto im Vollbild")
                     }
                 }
-                .padding(.vertical, Space.xs)
+                .freeCardRow()
                 .accessibilityIdentifier("diaryDetailMedia")
             }
         }
@@ -475,5 +450,15 @@ struct DiaryAmendSheet: View {
             if let id = try? await service.addPhoto(data, to: bauakteId, capturedAt: .now, caption: "Tagesbericht \(entry.day)") { ids.append(id) }
         }
         if await save(note, ids) { dismiss() }
+    }
+}
+
+/// Bernsteinfarbene Zeile für Hinweise („Noch zu tun“).
+private struct HintRow: ViewModifier {
+    let isHint: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isHint { content.rowFill(Theme.hint, border: Theme.hintBorder) } else { content }
     }
 }

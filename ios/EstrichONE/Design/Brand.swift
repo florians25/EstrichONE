@@ -449,36 +449,6 @@ struct RoundAction: View {
     }
 }
 
-/// Knopf mit Beschriftung darunter, mehrere nebeneinander gleich breit (Kundenkarte); ohne Ziel ausgegraut.
-struct RoundActionTile: View {
-    let title: String
-    let kind: RoundAction.Kind
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: Space.xs) {
-                Image(systemName: kind.symbol)
-                    .font(.title3.weight(SymbolWeight.control))
-                    .foregroundStyle(kind.ink)
-                    .frame(width: 52, height: 52)
-                    .background(kind.fill, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
-                Text(title)
-                    .font(Typo.metaStrong)
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .opacity(isEnabled ? 1 : 0.4)
-        .accessibilityLabel(title)
-    }
-}
-
 /// Umschalter über einer Liste (z. B. Meine, Alle, Archiv): eine Leiste mit gleich breiten Feldern, das gewählte markenblau.
 struct SegmentBar<Value: Hashable>: View {
     struct Item: Identifiable {

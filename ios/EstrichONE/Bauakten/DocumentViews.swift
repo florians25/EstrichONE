@@ -13,19 +13,15 @@ struct DocumentRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: file.category?.symbol ?? (file.isPDF ? "doc.richtext" : "doc"))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 34, height: 40)
-                .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            IconBadge(symbol: file.category?.symbol ?? (file.isPDF ? "doc.richtext" : "doc"), tone: .blue, size: 36)
                 .overlay(alignment: .bottomTrailing) {
                     if file.isArchived { ArchiveBadge().offset(x: 5, y: 5) }
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.displayName)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                 Text(details)
                     .font(.caption)
@@ -48,10 +44,7 @@ struct DocumentRow: View {
             if isLoading {
                 ProgressView()
             } else {
-                Image(systemName: "eye")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                Chevron()
             }
         }
         .contentShape(Rectangle())

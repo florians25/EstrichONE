@@ -11,12 +11,10 @@ struct WorkItemRow: View {
     let onToggle: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.xs) {
+        HStack(alignment: .center, spacing: Space.xs) {
             Button(action: onToggle) {
-                Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title2.weight(.regular))
-                    .foregroundStyle(item.isDone ? Theme.success : (item.kind == .defect ? Theme.warning : Theme.textTertiary))
-                    .frame(width: 48, height: 48)
+                CheckSquare(isOn: item.isDone)
+                    .frame(width: 44, height: 48, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -50,38 +48,32 @@ struct WorkItemRow: View {
         return ("bis \(date)", false)
     }
 
-    /// Titel, darunter Art und Fälligkeit (überfällig rot), danach Bezug und Zuständige – streng linksbündig.
+    /// Titel, darunter Baustelle und Fälligkeit (überfällig rot); ein Mangel trägt rechts sein Kennzeichen.
     private var details: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(item.title)
-                .font(Typo.body)
-                .strikethrough(item.isDone)
-                .foregroundStyle(item.isDone ? Theme.textSecondary : Theme.textPrimary)
-                .lineLimit(3)
-            let due = item.dueDate.flatMap { CalendarDay.date($0) }
-            if item.kind == .defect || due != nil {
-                HStack(spacing: Space.s) {
-                    if item.kind == .defect {
-                        Chip(text: "Mangel", symbol: "exclamationmark.triangle.fill", tone: .warning)
-                    }
-                    if let due {
-                        let label = Self.dueText(due, done: item.isDone)
-                        Label(label.text, systemImage: "calendar")
-                            .labelStyle(TightLabelStyle())
-                            .font(Typo.metaStrong.monospacedDigit())
-                            .foregroundStyle(label.urgent ? Theme.danger : Theme.textSecondary)
-                    }
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(Typo.subheadStrong)
+                    .strikethrough(item.isDone)
+                    .foregroundStyle(item.isDone ? Theme.textSecondary : Theme.textPrimary)
+                    .lineLimit(3)
+                let context = [item.number, showsBauakte, assigneeName].compactMap { $0 }.joined(separator: ", ")
+                if !context.isEmpty {
+                    Text(context).font(Typo.meta).foregroundStyle(Theme.textSecondary).lineLimit(2)
                 }
+                if let due = item.dueDate.flatMap({ CalendarDay.date($0) }) {
+                    let label = Self.dueText(due, done: item.isDone)
+                    Text(label.text)
+                        .font(label.urgent ? Typo.metaStrong : Typo.meta)
+                        .foregroundStyle(label.urgent ? Theme.danger : Theme.textSecondary)
+                }
+                SyncStateBadge(state: item.syncState)
             }
-            let context = [item.number, showsBauakte, assigneeName].compactMap { $0 }.joined(separator: ", ")
-            if !context.isEmpty {
-                Text(context).font(Typo.meta).foregroundStyle(Theme.textSecondary).lineLimit(2)
-            }
-            SyncStateBadge(state: item.syncState)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if item.kind == .defect { Chip(text: "Mangel", tone: .danger) }
         }
         .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Space.m)
+        .padding(.vertical, Space.s)
         .accessibilityElement(children: .combine)
     }
 }

@@ -1172,7 +1172,7 @@ struct BauakteDetailView: View {
                         WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }) {
                             Task { await toggle(item) }
                         }
-                        .rowInsets(EdgeInsets(top: 0, leading: Space.s, bottom: 0, trailing: Space.l))
+                        .rowInsets(EdgeInsets(top: 2, leading: 15, bottom: 2, trailing: 15))
                         .id(index == 0 ? "openPoints" : item.id.uuidString)
                     }
                     if open.count > 3 {
@@ -1633,8 +1633,8 @@ struct BauakteDetailView: View {
     }
 
     private func reload() async {
-        await loadOpenMaterial()
         if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).cached() }
+        await loadOpenMaterial()
         // Screenshot-Modus: Blatt „Per E-Mail senden“ mit dem Bauakte-PDF als Anhang.
         if shotScene == "bauakte-email", mailing == nil, permissions.contains(CustomerMailDraft.permission) {
             mailing = CustomerMailTarget(attachment: "report:bauakte")

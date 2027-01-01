@@ -54,6 +54,32 @@ struct InquiryTests {
         #expect(try detail(statusUrl: "\"x\"", canMail: false).replyHint.contains("nur im Kundenportal"))
     }
 
+    @Test("Reiter, Gruppen nach Eingang und Zeile der Liste")
+    func groups() throws {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-05T12:00:00Z"))
+        let json = "[\(inquiry(1, at: "2026-11-01T08:00:00Z")),\(inquiry(2, at: "2026-12-05T08:00:00Z")),\(inquiry(3, at: "2026-12-01T08:00:00Z"))]"
+        let items = try JSONCoding.decoder.decode([Inquiry].self, from: Data(json.utf8))
+        let groups = Inquiry.grouped(items, now: now, calendar: calendar)
+        #expect(groups.map(\.title) == ["Heute", "Diese Woche", "Früher"])
+        #expect(groups.flatMap { $0.items.map(\.number) } == ["A-2026-0002", "A-2026-0003", "A-2026-0001"])
+        #expect(items[0].wish == "Heizestrich, 142,5 m², 84034 Landshut")
+        #expect(InquiryFilter.inProgress.contains(items[0].inquiryStatus) && !InquiryFilter.open.contains(items[0].inquiryStatus))
+    }
+
+    @Test("Bauakte anlegen: Angaben vorbelegt, ungültige E-Mail verhindert das Anlegen")
+    func conversion() throws {
+        var input = InquiryConversion(try detail(statusUrl: "null", canMail: true))
+        #expect(input.title == "Lang, Landshut" && input.siteStreet == "Birkenweg 4" && input.notifyCustomer)
+        #expect(input.isValid)
+        input.email = "ohne Adresse"
+        #expect(!input.isValid)
+        input.email = ""
+        input.title = " "
+        #expect(!input.isValid)
+    }
+
     @Test("Sichtbar nur mit Modul und Recht; Benachrichtigung öffnet die Anfrage")
     func access() throws {
         #expect(Inquiry.isVisible(modules: .allOn, permissions: ["contacts.read"]))

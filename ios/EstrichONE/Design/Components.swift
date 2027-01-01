@@ -216,21 +216,20 @@ struct Chip: View {
     }
 
     let text: String
+    /// Nur für Vorlesen und Farbwahl der Aufrufer; Kennzeichen zeigen kein Symbol.
     var symbol: String?
     var dot: Color?
     var tone: Tone = .neutral
 
     var body: some View {
-        HStack(spacing: 5) {
-            if let dot { StatusDot(color: dot, size: 7) }
-            if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
-            Text(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(Typo.labelStrong)
-        .foregroundStyle(foreground)
-        .padding(.horizontal, tone == .warning || tone == .danger ? 9 : 0)
-        .frame(minHeight: 26)
-        .background(background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        Text(text)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .font(Typo.labelStrong)
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(background, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
     }
 
     private var foreground: Color {
@@ -243,13 +242,102 @@ struct Chip: View {
         }
     }
 
-    /// Ruhig: nur Warnung und Fehler bekommen eine getönte Kapsel, alles andere ist schlichter Text.
     private var background: Color {
         switch tone {
-        case .neutral, .accent, .success: .clear
+        case .neutral: Theme.fill
+        case .accent: Theme.accentSoft
+        case .success: Theme.successSoft
         case .warning: Theme.warningSoft
         case .danger: Theme.dangerSoft
         }
+    }
+}
+
+/// Angaben im Raster: je zwei kurze nebeneinander (Bezeichnung klein, darunter der Wert), lange über die ganze Breite.
+struct FactGrid: View {
+    struct Item: Identifiable {
+        let id: Int
+        let label: String
+        let value: String
+    }
+
+    let items: [Item]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ items: [(label: String, value: String)]) {
+        self.items = items.enumerated().map { Item(id: $0.offset, label: $0.element.label, value: $0.element.value) }
+    }
+
+    private var rows: [[Item]] {
+        var rows: [[Item]] = []
+        var waiting: Item?
+        for item in items {
+            if typeSize.isAccessibilitySize || item.value.count > 22 || item.label.count > 24 {
+                if let open = waiting { rows.append([open]) }
+                waiting = nil
+                rows.append([item])
+            } else if let open = waiting {
+                rows.append([open, item])
+                waiting = nil
+            } else {
+                waiting = item
+            }
+        }
+        if let waiting { rows.append([waiting]) }
+        return rows
+    }
+
+    var body: some View {
+        let rows = rows
+        VStack(spacing: 0) {
+            ForEach(rows.indices, id: \.self) { index in
+                if index > 0 { Theme.separator.frame(height: 1) }
+                HStack(spacing: 0) {
+                    ForEach(rows[index]) { item in
+                        if item.id != rows[index].first?.id { Theme.separator.frame(width: 1) }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                            Text(FreeTextLinks.attributed(item.value)).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                        }
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// Kennzahlen nebeneinander in einer Karte (Stunden, Betrag, Fläche): Zahl groß, darunter die Bezeichnung.
+struct MetricBar: View {
+    let items: [(value: String, label: String)]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items.indices, id: \.self) { index in
+                if index > 0 { Theme.separator.frame(width: 1) }
+                VStack(spacing: 2) {
+                    Text(items[index].value)
+                        .font(.headline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(items[index].label)
+                        .font(Typo.meta)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .padding(.horizontal, Space.xs)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

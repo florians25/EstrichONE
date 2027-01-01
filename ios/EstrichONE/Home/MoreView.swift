@@ -78,7 +78,7 @@ struct MoreView: View {
             if let user = model.active?.user {
                 Section {
                     HStack(spacing: Space.m) {
-                        Avatar(name: user.displayName, size: 56)
+                        Avatar(name: user.displayName, size: 46)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(user.displayName)
                                 .font(Typo.headline)
@@ -89,23 +89,23 @@ struct MoreView: View {
                         }
                     }
                     .padding(.vertical, Space.xs)
-                    if let sync = model.active?.sync {
-                        Button { route = .sync } label: {
-                            row("Synchronisation", symbol: "arrow.triangle.2.circlepath", detail: syncDetail(sync), detailTint: syncTint(sync))
-                        }
-                        .accessibilityIdentifier("syncLink")
-                        .selectedRow(shownRoute == .sync)
-                    }
                 }
             }
 
-            Section {
+            Section("App") {
                 Button { route = .inbox } label: {
-                    row("Benachrichtigungen", symbol: "bell", detail: push.unreadCount > 0 ? "\(push.unreadCount) neu" : pushDetail,
+                    row("Mitteilungen", symbol: "bell", detail: push.unreadCount > 0 ? "\(push.unreadCount) neu" : pushDetail,
                         detailTint: push.unreadCount > 0 ? Theme.accent : Theme.textSecondary)
                 }
                 .accessibilityIdentifier("inboxRow")
                 .selectedRow(shownRoute == .inbox)
+                if let registration = model.deviceRegistration, registration.kind == .personal, model.active != nil {
+                    Button { route = .security } label: {
+                        row(securityTitle, symbol: securitySymbol, detail: model.lockPreferences.delay.title)
+                    }
+                    .accessibilityIdentifier("lockSettingsRow")
+                    .selectedRow(shownRoute == .security)
+                }
                 // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
                 if let teams = model.active?.sync?.teams, teams.available {
                     Button { Task { await TeamsOpener.open(teams.homeTargets) } } label: {
@@ -121,26 +121,26 @@ struct MoreView: View {
                 }
             }
 
-            if modules.isOn(AppModules.helpdesk) {
-                Section {
-                    Button { reporting = true } label: { row("Problem melden", symbol: "exclamationmark.bubble", chevron: false) }
-                        .accessibilityIdentifier("reportProblemButton")
-                }
-            }
-
-            Section {
-                if let registration = model.deviceRegistration, registration.kind == .personal, model.active != nil {
-                    Button { route = .security } label: {
-                        row(securityTitle, symbol: securitySymbol, detail: model.lockPreferences.delay.title)
+            Section("Daten") {
+                if let sync = model.active?.sync {
+                    Button { route = .sync } label: {
+                        row("Abgleich", symbol: "arrow.triangle.2.circlepath", detail: syncDetail(sync), detailTint: syncTint(sync), tone: .green)
                     }
-                    .accessibilityIdentifier("lockSettingsRow")
-                    .selectedRow(shownRoute == .security)
+                    .accessibilityIdentifier("syncLink")
+                    .selectedRow(shownRoute == .sync)
                 }
                 Button { route = .device } label: {
                     row("Gerät, Server und App", symbol: "iphone", detail: model.updates.showsBanner ? "Update" : nil, detailTint: Theme.accent)
                 }
                 .accessibilityIdentifier("deviceRow")
                 .selectedRow(shownRoute == .device)
+            }
+
+            if modules.isOn(AppModules.helpdesk) {
+                Section("Hilfe") {
+                    Button { reporting = true } label: { row("Problem melden", symbol: "exclamationmark.bubble", chevron: false) }
+                        .accessibilityIdentifier("reportProblemButton")
+                }
             }
 
             Section {
@@ -171,28 +171,28 @@ struct MoreView: View {
         .rootToolbar()
     }
 
+    /// Zeile wie überall: Symbolkachel, Titel, darunter der aktuelle Stand.
     private func row(_ title: String, symbol: String, detail: String? = nil, detailTint: Color = Theme.textSecondary,
-                     tint: Color? = nil, titleColor: Color = Theme.textPrimary, chevron: Bool = true) -> some View {
+                     tint: Color? = nil, tone: Tone? = nil, titleColor: Color = Theme.textPrimary, chevron: Bool = true) -> some View {
         HStack(spacing: Space.m) {
-            IconBadge(symbol: symbol, tint: tint)
-            Text(title).font(Typo.body).foregroundStyle(titleColor).lineLimit(2).minimumScaleFactor(0.85)
-            Spacer(minLength: Space.s)
-            if let detail {
-                Text(detail).font(Typo.subhead).foregroundStyle(detailTint).lineLimit(1)
+            IconBadge(symbol: symbol, tint: tint, tone: tone, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Typo.subheadStrong).foregroundStyle(titleColor)
+                if let detail { Text(detail).font(Typo.meta).foregroundStyle(detailTint).lineLimit(1) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if chevron { Chevron() }
         }
-        .frame(minHeight: 36)
         .contentShape(Rectangle())
     }
 
     private func syncDetail(_ sync: SyncController) -> String {
-        if sync.isRunning { return "läuft …" }
+        if sync.isRunning { return "Läuft …" }
         if sync.maintenanceMessage != nil { return "Wartung" }
-        if sync.isOffline { return "offline" }
-        if sync.summary?.hasProblems == true { return "bitte prüfen" }
+        if sync.isOffline { return "Offline" }
+        if sync.summary?.hasProblems == true { return "Bitte prüfen" }
         if let summary = sync.summary, !summary.isSettled { return "\(summary.pendingOperations + summary.pendingUploads) ausstehend" }
-        return "aktuell"
+        return "Alles übertragen"
     }
 
     private func syncTint(_ sync: SyncController) -> Color {
@@ -221,8 +221,8 @@ struct MoreView: View {
 
     private var pushDetail: String? {
         switch push.permission {
-        case .allowed: "Push an"
-        case .denied: "Push aus"
+        case .allowed: "Push eingeschaltet"
+        case .denied: "Push ausgeschaltet"
         default: nil
         }
     }

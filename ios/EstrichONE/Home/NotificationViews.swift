@@ -40,10 +40,17 @@ struct NotificationInboxView: View {
                     .freeCardRow()
             }
             if loaded, !items.isEmpty {
-                Section { filterBar }
-                    .rowInsets(EdgeInsets())
-                    .freeRow()
-                    .freeRow()
+                Section {
+                    SegmentPicker("Anzeige", selection: $filter.unreadOnly) {
+                        Text("Alle").tag(false)
+                        Text(unreadTotal > 0 ? "Ungelesen \(unreadTotal)" : "Ungelesen").tag(true)
+                    }
+                    .accessibilityIdentifier("filterUnread")
+                    if let kind = filter.kind {
+                        ListFilterCaption(text: kind.title) { filter.kind = nil }
+                    }
+                }
+                .freeCardRow()
             }
             if loaded, visible.isEmpty {
                 Section { emptyState }
@@ -71,8 +78,8 @@ struct NotificationInboxView: View {
                 Section {
                     Button { showsPreferences = true } label: {
                         HStack(spacing: Space.m) {
-                            IconBadge(symbol: "slider.horizontal.3", tint: Theme.textSecondary, background: Theme.fill, size: 30)
-                            Text("Mitteilungseinstellungen").font(Typo.body).foregroundStyle(Theme.textPrimary)
+                            IconBadge(symbol: "slider.horizontal.3", size: 36)
+                            Text("Mitteilungseinstellungen").font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
                             Spacer(minLength: Space.s)
                             Chevron()
                         }
@@ -92,8 +99,8 @@ struct NotificationInboxView: View {
         .overlay { if !loaded { ListSkeleton() } }
         .animation(.snappy, value: filter)
         .animation(.snappy, value: grouping)
-        .listSearch(text: $filter.query, prompt: "Benachrichtigungen durchsuchen")
-        .pageTitle("Benachrichtigungen")
+        .listSearch(text: $filter.query, prompt: "Mitteilungen durchsuchen")
+        .pageTitle("Mitteilungen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if unreadTotal > 0 {
@@ -130,6 +137,14 @@ struct NotificationInboxView: View {
 
     private var optionsMenu: some View {
         Menu {
+            Menu("Art", systemImage: "line.3.horizontal.decrease.circle") {
+                Picker("Art", selection: $filter.kind) {
+                    Text("Alle Arten").tag(NotificationKind?.none)
+                    ForEach(NotificationFeed.kinds(in: items)) { kind in
+                        Label(kind.title, systemImage: kind.symbol).tag(NotificationKind?.some(kind))
+                    }
+                }
+            }
             Picker("Gruppieren", selection: $grouping) {
                 ForEach(NotificationGrouping.allCases) { option in
                     Label(option.title, systemImage: option == .time ? "clock" : "square.grid.2x2").tag(option)
@@ -153,34 +168,6 @@ struct NotificationInboxView: View {
             Label { Text("Optionen") } icon: { Image.moreVertical }
         }
         .accessibilityIdentifier("inboxOptions")
-    }
-
-    /// Filter-Chips: Alle, Ungelesen (mit Zahl) und je vorhandener Art (mit Zahl der ungelesenen).
-    private var filterBar: some View {
-        let counts = NotificationFeed.unreadCounts(items)
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                FilterChip(title: "Alle", symbol: "tray", count: 0, isSelected: !filter.unreadOnly && filter.kind == nil) {
-                    filter.unreadOnly = false
-                    filter.kind = nil
-                }
-                FilterChip(title: "Ungelesen", symbol: "circle.fill", count: unreadTotal, isSelected: filter.unreadOnly) {
-                    filter.unreadOnly.toggle()
-                }
-                .accessibilityIdentifier("filterUnread")
-                ForEach(NotificationFeed.kinds(in: items)) { kind in
-                    FilterChip(title: kind.title, symbol: kind.symbol, count: counts[kind] ?? 0, tint: kind.tint, isSelected: filter.kind == kind) {
-                        filter.kind = filter.kind == kind ? nil : kind
-                    }
-                    .accessibilityIdentifier("filter-\(kind.rawValue)")
-                }
-            }
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.xxs)
-        }
-        .scrollClipDisabled()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Filter")
     }
 
     private func sectionHeader(_ section: NotificationSection) -> some View {
@@ -372,46 +359,10 @@ struct NotificationInboxView: View {
 }
 
 /// Filter-Chip im Postfach: Symbol, Name und – falls vorhanden – Zahl der ungelesenen.
-private struct FilterChip: View {
-    let title: String
-    let symbol: String
-    let count: Int
-    var tint: Color = Theme.accent
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .imageScale(.small)
-                    .foregroundStyle(isSelected ? Theme.onAccent : tint)
-                    .accessibilityHidden(true)
-                Text(title).lineLimit(1)
-                if count > 0 {
-                    Text(UnreadBadge.text(count) ?? "")
-                        .font(Typo.labelStrong.monospacedDigit())
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(isSelected ? Color.white.opacity(0.25) : Theme.fillStrong, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
-                }
-            }
-            .font(Typo.subheadStrong)
-            .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
-            .padding(.horizontal, Space.m)
-            .frame(minHeight: 36)
-            .background(isSelected ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.surface), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.separator, lineWidth: isSelected ? 0 : 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .frame(minHeight: Size.minTap)
-        .accessibilityLabel(count > 0 ? "\(title), \(count) ungelesen" : title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
 extension NotificationKind {
+    /// Farbton der Kachel in der Liste.
+    var tone: Tone { Tone.of(symbol: symbol) }
+
     /// Farbe der Art (Symbol in der Zeile, Chip) – Systemfarben, hell und dunkel passend.
     var tint: Color {
         switch self {
@@ -434,60 +385,24 @@ struct NotificationRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.s) {
-            Circle()
-                .fill(item.isRead ? Color.clear : Theme.accentFill)
-                .frame(width: 8, height: 8)
-                .padding(.top, 13)
-                .accessibilityHidden(true)
-            IconBadge(symbol: NotificationKind.symbol(for: item.category), tint: item.isUrgent ? Theme.warning : item.kind.tint,
-                      background: (item.isUrgent ? Theme.warning : item.kind.tint).opacity(0.14), size: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(item.title)
-                        .font(item.isRead ? Typo.body : Typo.bodyStrong)
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
-                    Spacer(minLength: Space.xs)
-                    Text(NotificationFeed.timeText(item.createdAt))
-                        .font(Typo.meta)
-                        .foregroundStyle(item.isRead ? Theme.textTertiary : Theme.accent)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
+        HStack(spacing: Space.m) {
+            IconBadge(symbol: NotificationKind.symbol(for: item.category), tone: item.isUrgent ? .coral : item.kind.tone, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 if let body = item.body, !body.isEmpty {
-                    Text(body)
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                    Text(body).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 }
-                HStack(spacing: Space.s) {
-                    Text(item.senderName.map { "\(item.kind.title), \($0)" } ?? item.kind.title)
-                        .font(Typo.label)
-                        .foregroundStyle(item.kind.tint)
-                        .lineLimit(1)
-                    if item.isUrgent {
-                        HStack(spacing: 3) {
-                            Image(systemName: "exclamationmark.circle.fill").imageScale(.small)
-                            Text("Dringend")
-                        }
-                        .font(Typo.labelStrong)
-                        .foregroundStyle(Theme.warning)
-                    }
-                    Spacer(minLength: 0)
-                    if item.hasTarget {
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Theme.textTertiary)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .padding(.top, 1)
+                Text([NotificationFeed.timeText(item.createdAt), item.senderName].compactMap { $0 }.joined(separator: ", "))
             }
+            .font(Typo.meta)
+            .foregroundStyle(Theme.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
+            if item.isUrgent { Chip(text: "Dringend", tone: .danger) }
+            if !item.isRead { StatusDot(color: Theme.accent, size: 8) }
         }
-        .padding(.vertical, 3)
-        .padding(.leading, -Space.xs)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityValue([item.isRead ? nil : "ungelesen", item.isUrgent ? "dringend" : nil].compactMap { $0 }.joined(separator: ", "))

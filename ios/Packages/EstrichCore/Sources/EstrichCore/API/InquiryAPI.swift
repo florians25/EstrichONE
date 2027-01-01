@@ -20,10 +20,33 @@ public enum InquiryStatus: String, Codable, Sendable, CaseIterable, Identifiable
     }
 }
 
+/// Reiter der Anfragenliste.
+public enum InquiryFilter: String, CaseIterable, Sendable, Identifiable {
+    case open, inProgress, done
+
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .open: "Offen"
+        case .inProgress: "In Arbeit"
+        case .done: "Erledigt"
+        }
+    }
+
+    public func contains(_ status: InquiryStatus) -> Bool {
+        switch self {
+        case .open: status == .open
+        case .inProgress: status == .inProgress
+        case .done: status == .converted || status == .cancelled
+        }
+    }
+}
+
 /// Anfrage aus Webformular, Telefon oder E-Mail (`GET calls?kind=inquiry`).
 public struct Inquiry: Decodable, Sendable, Equatable, Identifiable {
     public static let readPermission = "contacts.read"
     public static let editPermission = "contacts.edit"
+    public static let convertPermission = "bauakten.create"
 
     public let id: UUID
     public let number: String?
@@ -32,6 +55,7 @@ public struct Inquiry: Decodable, Sendable, Equatable, Identifiable {
     public let callerPhone: String?
     public let callerEmail: String?
     public let company: String?
+    public let customerId: UUID?
     public let subject: String?
     public let notes: String?
     public let inquiryStatus: InquiryStatus
@@ -70,6 +94,18 @@ public struct Inquiry: Decodable, Sendable, Equatable, Identifiable {
     /// Zweite Zeile der Liste: Betreff, Ort und Fläche.
     public var summary: String { [Self.filled(subject), Self.filled(siteCity), area].compactMap { $0 }.joined(separator: ", ") }
 
+    /// Zeile der Liste: Gewünschtes, Fläche und Ort.
+    public var wish: String {
+        let town = Self.filled([sitePostalCode, siteCity].compactMap(Self.filled).joined(separator: " "))
+        return [Self.filled(subject) ?? Self.filled(screedType), area, town].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// „Wunschtermin ab 18. Januar“.
+    public var wishedStart: String? {
+        guard let desiredStart, let day = CalendarDay.date(String(desiredStart.prefix(10))) else { return nil }
+        return "Wunschtermin ab " + day.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "de_DE")))
+    }
+
     public var sourceTitle: String {
         switch source {
         case "website": formName.map { "Webformular \($0)" } ?? "Webformular"
@@ -88,6 +124,30 @@ public struct Inquiry: Decodable, Sendable, Equatable, Identifiable {
                 text.isEmpty || [item.number, item.callerName, item.company, item.subject, item.siteCity].contains { $0?.lowercased().contains(text) == true }
             }
             .sorted { $0.awaitingReply != $1.awaitingReply ? $0.awaitingReply : $0.calledAt > $1.calledAt }
+    }
+
+    /// Nach Eingang gegliedert: Heute, Diese Woche, Früher; leere Gruppen entfallen.
+    public static func grouped(_ items: [Inquiry], now: Date = .now, calendar: Calendar = .current) -> [(title: String, items: [Inquiry])] {
+        func group(_ item: Inquiry) -> Int {
+            if calendar.isDate(item.calledAt, inSameDayAs: now) { return 0 }
+            return calendar.isDate(item.calledAt, equalTo: now, toGranularity: .weekOfYear) ? 1 : 2
+        }
+        return ["Heute", "Diese Woche", "Früher"].enumerated().compactMap { index, title in
+            let part = items.filter { group($0) == index }
+            return part.isEmpty ? nil : (title, part)
+        }
+    }
+
+    /// Angabe ohne Leerzeichen am Rand; `nil`, wenn leer.
+    public static func text(_ value: String?) -> String? { filled(value) }
+
+    /// Gleicher Kunde: gleiche Telefonnummer, E-Mail-Adresse oder gleicher Name.
+    public func matches(_ contact: Contact) -> Bool {
+        func digits(_ text: String?) -> String { String((text ?? "").filter(\.isNumber).suffix(8)) }
+        let phone = digits(callerPhone)
+        if phone.count >= 6, contact.phones.contains(where: { digits($0.number) == phone }) || digits(contact.phone) == phone { return true }
+        if let mail = Self.filled(callerEmail)?.lowercased(), contact.email?.lowercased() == mail { return true }
+        return contact.name.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
     static func filled(_ text: String?) -> String? {
@@ -163,6 +223,51 @@ public struct InquiryDetail: Decodable, Sendable, Equatable {
     }
 }
 
+/// Anfrage in eine Bauakte umwandeln (`POST calls/{id}/convert`). Leere Angaben lässt der Server unverändert.
+public struct InquiryConversion: Codable, Sendable, Equatable {
+    public var title: String
+    /// Vorhandener Kunde; ohne Auswahl legt der Server den Anfragenden als neuen Kunden an.
+    public var customerId: UUID?
+    public var createCustomer = true
+    public var siteStreet: String
+    public var sitePostalCode: String
+    public var siteCity: String
+    public var callerName: String
+    public var phone: String
+    public var email: String
+    /// `planned` (beauftragt) oder `inquiry` (noch kein Auftrag).
+    public var status = "planned"
+    public var copyFiles = true
+    public var notifyCustomer: Bool
+
+    public init(_ detail: InquiryDetail) {
+        let item = detail.inquiry
+        func text(_ value: String?) -> String { Inquiry.filled(value) ?? "" }
+        let name = text(item.company).isEmpty ? text(item.callerName) : text(item.company)
+        let suggested = SiteTitle.suggest(customer: name, isCompany: !text(item.company).isEmpty, street: item.siteStreet, city: item.siteCity)
+        title = suggested.isEmpty ? text(item.subject) : suggested
+        customerId = item.customerId
+        siteStreet = text(item.siteStreet)
+        sitePostalCode = text(item.sitePostalCode)
+        siteCity = text(item.siteCity)
+        callerName = text(item.callerName)
+        phone = text(item.callerPhone)
+        email = text(item.callerEmail)
+        notifyCustomer = detail.notifiesCustomer
+    }
+
+    public var isValid: Bool {
+        let mail = email.trimmingCharacters(in: .whitespaces)
+        return !title.trimmingCharacters(in: .whitespaces).isEmpty && title.count <= 200 && (mail.isEmpty || (mail.contains("@") && mail.contains(".")))
+    }
+}
+
+public struct InquiryConversionResult: Decodable, Sendable, Equatable {
+    public let bauakteId: UUID
+    public let bauakteNumber: String?
+    public let filesFailed: Int?
+}
+
 private struct InquiryMessageBody: Encodable, Sendable { let text: String; let byMail: Bool }
 private struct InquiryNoteBody: Encodable, Sendable { let text: String }
 private struct InquiryStatusBody: Encodable, Sendable { let status: InquiryStatus; let notifyCustomer: Bool }
@@ -185,6 +290,10 @@ extension AuthorizedClient {
 
     public func addInquiryNote(_ id: UUID, text: String) async throws(APIError) -> InquiryDetail {
         try await post("inquiries/\(id.key)/notes", body: InquiryNoteBody(text: text))
+    }
+
+    public func convertInquiry(_ id: UUID, _ input: InquiryConversion) async throws(APIError) -> InquiryConversionResult {
+        try await post("calls/\(id.key)/convert", body: input)
     }
 
     /// Stand setzen; die E-Mail an den Kunden geht nur hinaus, wenn der Betrieb sie freigegeben hat.

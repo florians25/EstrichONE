@@ -59,6 +59,10 @@ final class DemoInquiries {
             items[index].entries.append(Self.entry("messageToCustomer", text: text, user: userName, at: .now))
         case "notes":
             items[index].entries.append(Self.entry("note", text: text, user: userName, at: .now))
+        case "convert":
+            items[index].status = "converted"
+            items[index].entries.append(Self.entry("converted", user: userName, at: .now))
+            return ["inquiry": summary(items[index]), "bauakteId": UUID().uuidString.lowercased(), "filesFailed": 0] as [String: Any]
         case "status":
             items[index].status = body["status"] as? String ?? items[index].status
             items[index].entries.append(Self.entry("statusChanged", status: items[index].status, user: userName, at: .now))

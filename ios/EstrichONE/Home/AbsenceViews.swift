@@ -97,8 +97,14 @@ struct AbsenceOverviewView: View {
             }
             if let mine {
                 if let account = mine.vacation {
-                    Section("Urlaubskonto \(String(account.year))") {
+                    Section {
                         AbsenceAccountCard(account: account)
+                        Button { requesting = true } label: { ActionLabel("Abwesenheit beantragen", systemImage: "plus") }
+                            .primaryActionStyle()
+                            .controlSize(.large)
+                            .disabled(showsCached)
+                            .freeCardRow()
+                            .accessibilityIdentifier("requestAbsenceMain")
                     }
                 } else {
                     Section {
@@ -130,7 +136,8 @@ struct AbsenceOverviewView: View {
                     Section {
                         Button { approvals = true } label: {
                             HStack {
-                                Label("Anträge genehmigen", systemImage: "checkmark.seal")
+                                IconBadge(symbol: "checkmark.seal", size: 36)
+                                Text("Anträge genehmigen").font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
                                 Spacer()
                                 if !pending.isEmpty { Chip(text: "\(pending.count) offen", tone: .accent) }
                                 Chevron()
@@ -308,37 +315,47 @@ struct AbsenceOverviewView: View {
 struct AbsenceAccountCard: View {
     let account: VacationAccount
 
+    /// Verfügbar insgesamt: Anspruch, Übertrag und Korrektur abzüglich Verfallenem.
+    private var total: Decimal { account.entitlement + account.carryOver + account.adjustment - account.carryOverExpired }
+    private var share: Double {
+        guard total > 0 else { return 0 }
+        return min(1, max(0, NSDecimalNumber(decimal: account.remaining / total).doubleValue))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Verbleibend").font(Typo.label).foregroundStyle(Theme.textSecondary)
-                    Text("\(AbsenceText.days(account.remaining)) Tage")
-                        .font(Typo.metric)
-                        .foregroundStyle(account.remaining < 0 ? Theme.danger : Theme.textPrimary)
-                }
-                Spacer()
-                if account.requested > 0 {
-                    Text("nach Anträgen \(AbsenceText.days(account.remainingAfterRequests))").font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                }
+                Text("Resturlaub \(String(account.year))").font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                Spacer(minLength: Space.s)
+                Text("\(AbsenceText.days(account.remaining)) von \(AbsenceText.days(total)) Tagen")
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+                    .foregroundStyle(account.remaining < 0 ? Theme.danger : Theme.accent)
             }
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Theme.accentSoft)
+                .frame(height: 8)
+                .overlay(alignment: .leading) {
+                    GeometryReader { box in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.brand).frame(width: box.size.width * share)
+                    }
+                }
+                .accessibilityHidden(true)
             Grid(alignment: .leading, horizontalSpacing: Space.l, verticalSpacing: Space.xs) {
                 fact("Anspruch", account.entitlement, note: account.entitlement != account.annualEntitlement ? "anteilig" : nil)
-                fact("Übertrag Vorjahr", account.carryOver)
+                if account.carryOver != 0 { fact("Übertrag Vorjahr", account.carryOver) }
                 if account.adjustment != 0 { fact("Korrektur", account.adjustment) }
                 if account.carryOverExpired > 0 { fact("Verfallen", -account.carryOverExpired) }
                 fact("Genommen", account.taken)
-                fact("Geplant", account.planned)
-                fact("Beantragt", account.requested)
+                if account.planned != 0 { fact("Geplant", account.planned) }
+                if account.requested > 0 { fact("Beantragt", account.requested, note: "Rest danach \(AbsenceText.days(account.remainingAfterRequests))") }
             }
             if account.carryOverExpiring > 0, let expires = account.carryOverExpiresOn {
-                Label("\(AbsenceText.days(account.carryOverExpiring)) Tage Resturlaub verfallen nach dem \(AbsenceText.range(from: expires, to: expires)), wenn sie bis dahin nicht genommen oder geplant sind.",
-                      systemImage: "exclamationmark.triangle")
+                Text("\(AbsenceText.days(account.carryOverExpiring)) Tage Resturlaub verfallen nach dem \(AbsenceText.range(from: expires, to: expires)), wenn sie bis dahin nicht genommen oder geplant sind.")
                     .font(Typo.meta)
                     .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, Space.xs)
         .accessibilityIdentifier("vacationAccount")
     }
 
@@ -359,18 +376,13 @@ struct AbsenceRequestRow: View {
     var changePending = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.s) {
-            StatusDot(color: Color(hexString: request.typeColor) ?? Theme.accent, size: 9).padding(.top, 6)
+        HStack(spacing: Space.m) {
+            IconBadge(symbol: "calendar", size: 36)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(showsName ? request.userName : request.typeName ?? "Abwesenheit").font(Typo.bodyStrong).lineLimit(1)
-                    Spacer(minLength: Space.s)
-                    Chip(text: request.statusText, tone: tone)
-                }
-                Text([showsName ? request.typeName : nil, request.rangeText].compactMap { $0 }.joined(separator: ", "))
-                    .font(Typo.subhead).foregroundStyle(Theme.textPrimary)
-                Text("\(AbsenceText.days(request.workingDays)) Arbeitstage")
-                    .font(Typo.subhead.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                Text(showsName ? request.userName : request.rangeText).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                let days = "\(AbsenceText.days(request.workingDays)) \(request.workingDays == 1 ? "Arbeitstag" : "Arbeitstage")"
+                Text([request.typeName ?? "Abwesenheit", showsName ? request.rangeText : nil, days].compactMap { $0 }.joined(separator: ", "))
+                    .font(Typo.meta).foregroundStyle(Theme.textSecondary)
                 if request.replacesRequestId != nil {
                     Label("Änderungsantrag", systemImage: "calendar.badge.clock").labelStyle(TightLabelStyle())
                         .font(Typo.metaStrong).foregroundStyle(Theme.accent)
@@ -391,8 +403,9 @@ struct AbsenceRequestRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Chip(text: request.statusText, tone: tone)
         }
-        .padding(.vertical, Space.xxs)
         .accessibilityElement(children: .combine)
     }
 

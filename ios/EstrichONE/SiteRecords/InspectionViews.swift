@@ -42,6 +42,16 @@ struct NewCmMeasurementView: View {
                     }
                 }
                 Section {
+                    let limit = binder.limit(heated: heated).formatted(.number.precision(.fractionLength(1)))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Belegreif bis \(limit) CM-%").font(Typo.subheadStrong)
+                        Text("\(binder.title) \(heated ? "beheizt" : "unbeheizt"), Grenzwert nach den gängigen Merkblättern").font(Typo.subhead)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                        .rowFill(Theme.hint, border: Theme.hintBorder)
+                }
+                Section {
                     FloorRoomPicker(context: floorContext,
                                     floor: Binding { floor } set: { floor = $0; applyFloor() },
                                     room: Binding { room } set: { room = $0; applyFloor() })
@@ -53,13 +63,9 @@ struct NewCmMeasurementView: View {
                 }
                 Section {
                     FormNumberField(title: "Messwert", text: $measuredText, unit: "CM-%", prompt: "0,0", required: true, identifier: "cmValueField")
-                    let limit = binder.limit(heated: heated)
-                    LabeledContent("Grenzwert", value: "\(limit.formatted(.number.precision(.fractionLength(1)))) CM-%")
                     if let measured {
-                        ReadinessLabel(isReady: measured <= limit)
+                        ReadinessLabel(isReady: measured <= binder.limit(heated: heated))
                     }
-                } footer: {
-                    Text("Grenzwerte nach den gängigen Merkblättern.")
                 }
                 Section {
                     FieldBox("Estrich") {
@@ -487,29 +493,23 @@ struct InspectionRow: View {
     var performerName: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            IconBadge(symbol: inspection.kind == .cmMeasurement ? "drop.fill" : "checklist", tint: result.tint, background: result.background)
+        HStack(spacing: Space.m) {
+            IconBadge(symbol: inspection.kind == .cmMeasurement ? "drop" : "checklist", tint: result.tint, background: result.background, size: 36)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(title).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
-                    if inspection.correctsInspectionId != nil { Chip(text: "Korrektur") }
-                    Spacer(minLength: Space.s)
-                    SyncStateBadge(state: inspection.syncState)
-                }
-                Label(result.text, systemImage: result.symbol)
-                    .labelStyle(TightLabelStyle())
-                    .font(Typo.subheadStrong)
+                Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                Text(result.text)
+                    .font(Typo.metaStrong)
                     .foregroundStyle(result.tint)
                     .accessibilityIdentifier(inspection.kind == .cmMeasurement ? "readinessLabel" : "inspectionResult")
-                if let remarks = inspection.remarks?.compactText {
-                    Text(remarks).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
-                }
-                if !meta.isEmpty {
-                    Text(meta).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                }
+                if let remarks = inspection.remarks?.compactText { Text(remarks).lineLimit(2) }
+                if !meta.isEmpty { Text(meta) }
+                SyncStateBadge(state: inspection.syncState)
             }
+            .font(Typo.meta)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if inspection.correctsInspectionId != nil { Chip(text: "Korrektur") }
         }
-        .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
     }
 

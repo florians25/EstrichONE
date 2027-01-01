@@ -574,7 +574,7 @@ struct SystemNoticesSheet: View {
                 }
             }
             .background(Theme.canvas)
-            .pageTitle("Mitteilungen")
+            .pageTitle("Ankündigungen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { close() } }

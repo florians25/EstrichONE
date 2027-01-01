@@ -74,6 +74,8 @@ struct SyncView: View {
 
     @State private var operations: [OutboxOperation] = []
     @State private var uploads: [PendingUpload] = []
+    /// Zahl der Datensätze auf dem Gerät.
+    @State private var stored: [(title: String, count: Int)] = []
     /// Was eine wartende Datei ist und zu welcher Baustelle sie gehört.
     @State private var fileInfo: [UUID: (title: String, site: String?)] = [:]
     @State private var conflicts: [(entityType: EntityType, entityId: UUID, conflict: FieldConflict)] = []
@@ -82,6 +84,16 @@ struct SyncView: View {
         List {
             Section {
                 statusCard
+                Button {
+                    Task { await sync.run(includeScope: true) }
+                } label: {
+                    ActionLabel("Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath", isBusy: sync.isRunning)
+                }
+                .primaryActionStyle()
+                .controlSize(.large)
+                .disabled(sync.isRunning)
+                .freeCardRow()
+                .accessibilityIdentifier("syncNowButton")
             }
             let rejected = operations.filter { $0.state == .rejected }
             if !rejected.isEmpty {
@@ -190,9 +202,16 @@ struct SyncView: View {
                     Text("Die Übertragung läuft automatisch weiter.")
                 }
             }
+            if !stored.isEmpty {
+                Section("Auf dem Gerät") {
+                    ForEach(stored, id: \.title) { item in
+                        LabeledContent(item.title, value: item.count.formatted()).monospacedDigit()
+                    }
+                }
+            }
         }
         .listStyle(.insetGrouped)
-        .pageTitle("Synchronisation")
+        .pageTitle("Abgleich")
         .task(id: sync.revision) { await reload() }
         .refreshable { await sync.run(includeScope: true) }
     }
@@ -227,13 +246,13 @@ struct SyncView: View {
 
     private var statusCard: some View {
         let current = state
-        return VStack(alignment: .leading, spacing: Space.l) {
+        return VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.m) {
-                IconBadge(symbol: current.symbol, tint: current.tint, background: current.tint.opacity(0.12), size: 52)
+                IconBadge(symbol: current.symbol, tint: current.tint, background: current.tint.opacity(0.12), size: 36)
                     .symbolEffect(.pulse, isActive: sync.isRunning)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(current.title).font(Typo.headline).foregroundStyle(Theme.textPrimary)
-                    Text(current.detail).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                    Text(current.title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                    Text(current.detail).font(Typo.meta).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -244,16 +263,7 @@ struct SyncView: View {
                         .font(Typo.meta).foregroundStyle(Theme.textSecondary)
                 }
             }
-            Button {
-                Task { await sync.run(includeScope: true) }
-            } label: {
-                ActionLabel("Jetzt synchronisieren", systemImage: "arrow.triangle.2.circlepath", isBusy: sync.isRunning)
-            }
-            .primaryActionStyle()
-            .disabled(sync.isRunning)
-            .accessibilityIdentifier("syncNowButton")
         }
-        .padding(.vertical, Space.s)
     }
 
     /// Datei in der Warteschlange: was es ist und zu welcher Baustelle, Fortschritt bzw. verständlicher Fehler.
@@ -321,6 +331,12 @@ struct SyncView: View {
         }
         fileInfo = info
         conflicts = (try? await sync.store.conflicts()) ?? []
+        var counts: [(title: String, count: Int)] = []
+        let kinds: [(String, EntityType)] = [("Bauakten", .bauakte), ("Kunden", .contact), ("Fotos und Dokumente", .file), ("Tagesberichte", .diaryEntry)]
+        for (title, type) in kinds {
+            counts.append((title: title, count: ((try? await sync.store.entities(type)) ?? []).count))
+        }
+        stored = counts
         await sync.refreshSummary()
     }
 
