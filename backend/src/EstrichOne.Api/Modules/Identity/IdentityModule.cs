@@ -26,6 +26,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<ISessionDevices, SessionDevices>();
         services.AddScoped<ISessionTermination, SessionTermination>();
+        services.AddScoped<IUserActivity, UserActivityReader>();
         services.AddSingleton<IAuthorizationHandler, DeviceApprovedHandler>();
 
         services.AddAuthentication(TokenAuthenticationHandler.SchemeName)

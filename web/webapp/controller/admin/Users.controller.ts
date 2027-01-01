@@ -10,6 +10,7 @@ import MessageBox from "sap/m/MessageBox";
 import { openForm } from "../../util/forms";
 import type { RoleResponse, UserListItem, UserWithPassword } from "../../util/models";
 import { accountRisks, accountRiskTexts } from "../../util/accountRisks";
+import { clientText, lastSeenText, onlineSummary } from "../../util/userActivity";
 import { isLocked, lockedSummary, lockedUntilText, lockReasonText, userState, type UserState } from "../../util/userLock";
 import MessageStrip from "sap/m/MessageStrip";
 import Button from "sap/m/Button";
@@ -22,14 +23,34 @@ const SUBCONTRACTOR_ROLE = "01a00000-0000-7000-8000-000000000005";
 export default class Users extends BaseController {
 	private roles: RoleResponse[] = [];
 	private query = "";
+	private timer: ReturnType<typeof setInterval> | undefined;
 
 	onInit(): void {
-		this.local({ items: [], busy: false, oneTime: null, stateFilter: "all" });
+		this.local({ items: [], busy: false, onlineText: "", oneTime: null, stateFilter: "all" });
 	}
 
 	onRouteMatched(): void {
 		void this.load();
+		// „Jetzt online“ bleibt aktuell, solange die Liste offen ist.
+		clearInterval(this.timer);
+		this.timer = setInterval(() => { if (this.getView()?.getDomRef()) void this.refreshActivity(); else clearInterval(this.timer); }, 60_000);
 		void get("chat/admin/settings").then(() => this.model().setProperty("/chatAdmin", true)).catch(() => this.model().setProperty("/chatAdmin", false));
+	}
+
+	onExit(): void { clearInterval(this.timer); }
+
+	/** Nur die Spalte „Zuletzt online“ nachführen: Markierung, Suche und Scrollstand bleiben, Fehler stören nicht. */
+	private async refreshActivity(): Promise<void> {
+		const users = await get<UserListItem[]>("users").catch(() => null);
+		if (!users) return;
+		const byId = new Map(users.map((u) => [u.id, u]));
+		const items = (this.model().getProperty("/items") ?? []) as UserListItem[];
+		this.model().setProperty("/items", items.map((i) => ({ ...i, ...this.activity(byId.get(i.id) ?? i) })));
+		this.model().setProperty("/onlineText", onlineSummary(users));
+	}
+
+	private activity(u: UserListItem) {
+		return { isOnline: u.isOnline, lastSeenAt: u.lastSeenAt, seenText: lastSeenText(u), clientText: clientText(u) };
 	}
 
 	private async load(): Promise<void> {
@@ -44,13 +65,14 @@ export default class Users extends BaseController {
 		this.model().setProperty("/items", (users ?? []).map((u) => {
 			const locked = isLocked(u, now);
 			return {
-				...u, roleText: u.roleIds.map(name).join(", ") || "–", state: userState(u, now), locked,
+				...u, ...this.activity(u), roleText: u.roleIds.map(name).join(", ") || "–", state: userState(u, now), locked,
 				lockText: locked ? lockedUntilText(u.lockedUntil!, now) : "", lockReasonText: locked ? lockReasonText(u) : "",
 			};
 		}));
 		this.model().setProperty("/busy", false);
 		this.applyFilters();
 		const list = users ?? [];
+		this.model().setProperty("/onlineText", onlineSummary(list));
 		const active = list.filter((u) => u.isActive).length;
 		const inactive = list.length - active;
 		const locked = list.filter((u) => isLocked(u, now)).length;
@@ -61,15 +83,16 @@ export default class Users extends BaseController {
 		], `${active} ${active === 1 ? "aktives Konto" : "aktive Konten"}, ${list.filter((u) => u.twoFactorEnabled).length} mit Zwei-Faktor-Anmeldung`);
 	}
 
-	/** Suche und Statusfilter (Alle, Aktiv, Gesperrt, Deaktiviert) gemeinsam anwenden. */
+	/** Suche und Statusfilter (Alle, Jetzt online, Aktiv, Gesperrt, Deaktiviert) gemeinsam anwenden. */
 	private applyFilters(): void {
 		const binding = (this.byId("table") as Table | undefined)?.getBinding("items") as ListBinding | undefined;
 		if (!binding) return;
 		const filters: Filter[] = [];
 		const q = this.query;
 		if (q) filters.push(new Filter({ filters: ["displayName", "userName", "email"].map((p) => new Filter(p, FilterOperator.Contains, q)), and: false }));
-		const state = String(this.model().getProperty("/stateFilter") ?? "all") as UserState | "all";
-		if (state !== "all") filters.push(new Filter("state", FilterOperator.EQ, state));
+		const state = String(this.model().getProperty("/stateFilter") ?? "all") as UserState | "all" | "online";
+		if (state === "online") filters.push(new Filter("isOnline", FilterOperator.EQ, true));
+		else if (state !== "all") filters.push(new Filter("state", FilterOperator.EQ, state));
 		binding.filter(filters.length ? [new Filter({ filters, and: true })] : []);
 	}
 

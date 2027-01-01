@@ -85932,6 +85932,23 @@
           "isPortalUser": {
             "type": "boolean",
             "default": false
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isOnline": {
+            "type": "boolean",
+            "default": false
+          },
+          "lastClient": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

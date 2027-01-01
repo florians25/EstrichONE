@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.users}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Konten, Rollen und Zugänge"/></f:expandedContent>
+				<f:expandedContent><Text text="Konten, Rollen, Zugänge und wer gerade online ist"/></f:expandedContent>
 				<f:actions><Button text="Benutzer anlegen" icon="sap-icon://add-employee" type="Emphasized" press=".onNew"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
@@ -30,13 +30,14 @@
 					<SegmentedButton id="stateFilter" selectedKey="{view>/stateFilter}" selectionChange=".onStateFilter">
 						<items>
 							<SegmentedButtonItem key="all" text="Alle"/>
+							<SegmentedButtonItem key="online" text="Jetzt online"/>
 							<SegmentedButtonItem key="active" text="Aktiv"/>
 							<SegmentedButtonItem key="locked" text="Gesperrt"/>
 							<SegmentedButtonItem key="inactive" text="Deaktiviert"/>
 						</items>
 					</SegmentedButton>
 					<ToolbarSpacer/>
-					<Text text="{= ${view>/items}.length + ' Benutzer' }"/>
+					<Text text="{= ${view>/items}.length + ' Benutzer, ' + ${view>/onlineText} }"/>
 				</Toolbar>
 				<Table contextualWidth="Auto" id="table" items="{path: 'view>/items', sorter: {path: 'displayName'}}" busy="{view>/busy}" noDataText="Keine Benutzer." popinLayout="GridSmall">
 					<columns>
@@ -44,7 +45,7 @@
 						<Column width="9rem" minScreenWidth="48rem" demandPopin="true"><Text text="Anmeldename"/></Column>
 						<Column width="12rem" minScreenWidth="56rem" demandPopin="true"><Text text="Rollen"/></Column>
 						<Column width="16rem"><Text text="Status"/></Column>
-						<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Letzte Anmeldung"/></Column>
+						<Column width="12rem" minScreenWidth="48rem" demandPopin="true"><Text text="Zuletzt online"/></Column>
 						<Column width="16rem" hAlign="End"><Text text="Aktionen"/></Column>
 					</columns>
 					<items>
@@ -69,7 +70,12 @@
 								</Button>
 								<ObjectStatus text="2FA" icon="sap-icon://shield" state="Success" visible="{= ${view>twoFactorEnabled} === true }" tooltip="Zwei-Faktor-Anmeldung eingeschaltet"/>
 							</VBox>
-							<Text text="{path: 'view>lastLoginAt', formatter: 'fmt.dateTime'}" class="eoTabular"/>
+							<VBox>
+								<customData><core:CustomData key="testid" value="user-last-seen" writeToDom="true"/></customData>
+								<ObjectStatus text="Jetzt online" state="Success" icon="sap-icon://circle-task-2" visible="{= ${view>isOnline} === true }"/>
+								<Text text="{view>seenText}" visible="{= ${view>isOnline} !== true }" class="eoTabular"/>
+								<Text text="{view>clientText}" class="eoMuted" visible="{= !!${view>clientText} }"/>
+							</VBox>
 							<HBox class="eoActions">
 								<Button text="Bearbeiten" type="Transparent" press=".onEdit"/>
 								<Button icon="sap-icon://key" tooltip="Passwort zurücksetzen" type="Transparent" press=".onReset"/>

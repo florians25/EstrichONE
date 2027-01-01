@@ -19,11 +19,13 @@ describe("Kontosicherheit", () => {
 			user("Bernd", { roleIds: ["admin"], twoFactorEnabled: true }),
 			user("Clara", { roleIds: ["admin"], isActive: false }),
 			user("Dirk", { lastLoginAt: "2025-10-01T06:00:00Z" }),
+			// Dauerhaft angemeldet, lange keine neue Anmeldung: nicht unbenutzt.
+			user("Gerd", { lastLoginAt: "2025-10-01T06:00:00Z", lastSeenAt: "2026-05-31T06:00:00Z" }),
 			user("Eva", { lastLoginAt: null }),
 			user("Fremdfirma", { lastLoginAt: "2025-01-01T06:00:00Z", isPortalUser: true }),
 		], roles, now);
 		expect(risks).toEqual({ adminsWithoutSecondFactor: ["Anna"], unused: ["Dirk"] });
-		expect(accountRiskTexts(risks)).toEqual(["Verwaltungsrechte ohne Zwei-Faktor-Anmeldung: Anna", "seit über 180 Tagen nicht angemeldet: Dirk"]);
+		expect(accountRiskTexts(risks)).toEqual(["Verwaltungsrechte ohne Zwei-Faktor-Anmeldung: Anna", "seit über 180 Tagen nicht online: Dirk"]);
 	});
 
 	it("bleibt ohne Befund still und kürzt lange Listen", () => {

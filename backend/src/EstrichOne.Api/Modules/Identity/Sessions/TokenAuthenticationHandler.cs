@@ -27,7 +27,8 @@ public sealed class TokenAuthenticationHandler(
 {
     public const string SchemeName = "EstrichOneToken";
     public const string SessionClaim = "sid";
-    private static readonly TimeSpan LastSeenResolution = TimeSpan.FromMinutes(5);
+    /// <summary>Kürzer als <see cref="IUserActivity.OnlineWindow"/>, sonst wirkt ein aktives Konto zwischendurch abwesend.</summary>
+    private static readonly TimeSpan LastSeenResolution = TimeSpan.FromMinutes(2);
     private const string FailureCodeItem = "EstrichOne.AuthFailureCode";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()

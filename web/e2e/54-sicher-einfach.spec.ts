@@ -71,3 +71,17 @@ test('Neue Anmeldung in fremdem Browser: Hinweis an die Person; Verwaltung nennt
   await expect(page.getByText('Verwaltungsrechte ohne Zwei-Faktor-Anmeldung').first()).toBeVisible();
   await shot(page, 'verwaltung-sicherheit');
 });
+
+test('Benutzerverwaltung: wer ist gerade online, wer war zuletzt da', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/verwaltung/benutzer');
+  const online = page.getByRole('row').filter({ hasText: 'Jetzt online' });
+  await expect(online.first()).toBeVisible();
+  await expect(online.first()).toContainText('Browser');
+  await expect(page.getByText(/\d+ Benutzer, [1-9]\d* gerade online/)).toBeVisible();
+  await page.getByRole('option', { name: 'Jetzt online' }).click();
+  const rows = page.locator('tbody tr').filter({ has: page.locator('[data-testid="user-last-seen"]') });
+  await expect(rows.first()).toBeVisible();
+  await expect.poll(async () => (await rows.count()) === (await rows.filter({ hasText: 'Jetzt online' }).count())).toBe(true);
+  await shot(page, 'verwaltung-zuletzt-online');
+});

@@ -27,7 +27,7 @@ Suchfeld findet Bereiche auch über Stichwörter: „Logo“ führt zu den Syste
 Pushnachrichten, „Passwort“ zu den Benutzern. Mit <kbd>Enter</kbd> öffnet sich der Bereich, wenn genau einer passt.
 Auch die Suche oben in der Kopfzeile schlägt passende Verwaltungsbereiche vor. Steht bei **Benutzer** „Sicherheit
 prüfen“, nennt die Benutzerverwaltung oben die Konten mit Verwaltungsrechten ohne Zwei-Faktor-Anmeldung und Konten, die
-seit über 180 Tagen nicht angemeldet waren.
+seit über 180 Tagen nicht online waren.
 
 ![Verwaltung](bilder/verwaltung.png "Verwaltungsübersicht mit Suche, Gruppen und Zustand je Bereich")
 
@@ -73,6 +73,16 @@ Beim ersten Anmelden muss der Benutzer ein eigenes Passwort festlegen.
 
 Das Schild **2FA** zeigt, wer die Zwei-Faktor-Anmeldung eingeschaltet hat. Benutzer werden nicht gelöscht, sondern
 deaktiviert. So bleiben Verlauf und Protokoll nachvollziehbar.
+
+### Wer ist online {#zuletzt-online}
+
+Die Spalte **Zuletzt online** zeigt je Benutzer, ob er gerade aktiv ist (**Jetzt online**) oder wann er zuletzt in
+EstrichONE war, z. B. „vor 12 Minuten“ oder „gestern, 16:02 Uhr“. Darunter steht, womit: Browser, Windows-Programm, iPhone oder
+iPad, Android. Der Filter **Jetzt online** zeigt nur die aktiven Benutzer, ihre Anzahl steht rechts über der Liste. Die Angaben
+aktualisieren sich jede Minute.
+
+Als online gilt, wer in den letzten fünf Minuten auf EstrichONE zugegriffen hat. Gespeichert wird nur der letzte Zeitpunkt,
+kein Verlauf; zur Erfassung oder Kontrolle der Arbeitszeit ist die Angabe nicht gedacht. Sehen können sie nur Personen mit dem Recht, Benutzer zu verwalten.
 
 ### Gesperrte und deaktivierte Benutzer
 

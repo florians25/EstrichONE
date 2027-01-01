@@ -11,10 +11,13 @@ namespace EstrichOne.Api.Modules.Access;
 /// <param name="FailedLoginCount">Fehlgeschlagene Anmeldungen im laufenden Zeitfenster.</param>
 /// <param name="LockedUntil">Automatische Sperre nach zu vielen Fehlversuchen bis zu diesem Zeitpunkt (unabhängig von <c>IsActive</c>).</param>
 /// <param name="LockReason">Grund der automatischen Sperre (Text für die Anzeige), sonst leer.</param>
+/// <param name="LastSeenAt">Zuletzt online, auf wenige Minuten genau; leer, solange sich niemand angemeldet hat.</param>
+/// <param name="IsOnline">Gerade aktiv (Zugriff in den letzten fünf Minuten).</param>
+/// <param name="LastClient">Zuletzt benutztes Programm: web, desktop, ios, android oder other.</param>
 public sealed record UserListItem(
     Guid Id, string DisplayName, string UserName, string? Email, string? Phone, bool IsActive, DateTimeOffset? LastLoginAt,
     IReadOnlyList<Guid> RoleIds, long Version, bool TwoFactorEnabled = false, int FailedLoginCount = 0, DateTimeOffset? LockedUntil = null,
-    string? LockReason = null, bool IsPortalUser = false);
+    string? LockReason = null, bool IsPortalUser = false, DateTimeOffset? LastSeenAt = null, bool IsOnline = false, string? LastClient = null);
 
 public sealed record CreateUserRequest(
     [property: Required, MaxLength(User.MaxNameLength)] string DisplayName,
@@ -248,7 +251,7 @@ internal static class UserAdministrationEndpoints
 }
 
 internal sealed class UserAdministration(EstrichOneDbContext db, IUserAccounts accounts, ICurrentUser current, IAuditLog audit,
-    PrivilegeGuard guard, ITwoFactorState twoFactor)
+    PrivilegeGuard guard, ITwoFactorState twoFactor, IUserActivity activity)
 {
     public async Task<List<UserListItem>> ListAsync(Guid? onlyId, CancellationToken cancellationToken)
     {
@@ -261,12 +264,15 @@ internal sealed class UserAdministration(EstrichOneDbContext db, IUserAccounts a
             .ToLookup(r => r.UserId, r => r.RoleId);
         var withTwoFactor = await twoFactor.EnabledUsersAsync(cancellationToken);
         var lockouts = await accounts.GetLoginLockoutsAsync(users, cancellationToken);
+        var lastSeen = await activity.GetAsync(ids, cancellationToken);
         return users.Select(u =>
         {
+            var seen = lastSeen.GetValueOrDefault(u.Id);
             var lockout = lockouts.GetValueOrDefault(u.Id);
             return new UserListItem(u.Id, u.DisplayName, u.UserName, u.Email, u.Phone, u.IsActive, u.LastLoginAt,
                 roles[u.Id].ToList(), u.Version, withTwoFactor.Contains(u.Id), lockout?.FailedAttempts ?? 0, lockout?.LockedUntil,
-                lockout?.LockedUntil is null ? null : $"Zu viele Fehlversuche ({lockout.FailedAttempts} falsche Anmeldungen)", u.IsPortalUser);
+                lockout?.LockedUntil is null ? null : $"Zu viele Fehlversuche ({lockout.FailedAttempts} falsche Anmeldungen)", u.IsPortalUser,
+                seen?.LastSeenAt, seen?.Online ?? false, seen?.Client);
         }).ToList();
     }
 

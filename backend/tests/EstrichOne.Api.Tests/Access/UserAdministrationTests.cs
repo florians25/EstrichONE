@@ -87,6 +87,42 @@ public sealed class UserAdministrationTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task List_ShowsWhoIsOnline_AndWhenSomeoneWasLastSeen()
+    {
+        async Task<UserListItem> RowAsync(Guid id) =>
+            (await _admin.GetFromJsonAsync<List<UserListItem>>("/api/v1/users", TestJson.Options, Ct))!.Single(u => u.Id == id);
+
+        var created = await CreateAsync("l.online", StandardRoles.SiteWorkerId);
+        var fresh = await RowAsync(created.User.Id);
+        fresh.LastSeenAt.ShouldBeNull();
+        fresh.IsOnline.ShouldBeFalse();
+
+        using var client = _factory.CreateClient();
+        await client.LoginOkAsync("l.online", created.OneTimePassword);
+        var online = await RowAsync(created.User.Id);
+        online.IsOnline.ShouldBeTrue();
+        online.LastClient.ShouldNotBeNullOrEmpty();
+        var seen = online.LastSeenAt.ShouldNotBeNull();
+
+        // Ohne weiteren Zugriff nach kurzer Zeit nicht mehr online, der Zeitpunkt bleibt stehen.
+        _factory.Clock.Advance(TimeSpan.FromMinutes(6));
+        var away = await RowAsync(created.User.Id);
+        away.IsOnline.ShouldBeFalse();
+        away.LastSeenAt.ShouldBe(seen);
+
+        // Wer die Liste abruft, ist selbst aktiv, auch nach langer Pause.
+        (await _admin.GetFromJsonAsync<List<UserListItem>>("/api/v1/users", TestJson.Options, Ct))!.Single(u => u.UserName == "chef").IsOnline.ShouldBeTrue();
+
+        // Deaktivieren beendet die Sitzungen sofort: nicht mehr online, der letzte Zeitpunkt bleibt.
+        await client.LoginOkAsync("l.online", created.OneTimePassword);
+        (await RowAsync(created.User.Id)).IsOnline.ShouldBeTrue();
+        (await _admin.PostAsync(new Uri($"/api/v1/users/{created.User.Id}/deactivate", UriKind.Relative), null, Ct)).EnsureSuccessStatusCode();
+        var ended = await RowAsync(created.User.Id);
+        ended.IsOnline.ShouldBeFalse();
+        ended.LastSeenAt.ShouldNotBeNull().ShouldBeGreaterThan(seen);
+    }
+
+    [Fact]
     public async Task AccessLetter_IsAPdf_OnlyWithTheCurrentOneTimePassword()
     {
         var created = await CreateAsync("k.letter", StandardRoles.SiteWorkerId);

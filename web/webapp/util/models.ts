@@ -203,6 +203,12 @@ export interface UserListItem {
   /** Automatische Sperre nach zu vielen Fehlversuchen bis zu diesem Zeitpunkt (nicht dasselbe wie deaktiviert). */
   lockedUntil?: string | null;
   lockReason?: string | null;
+  /** Zuletzt online (auf wenige Minuten genau); leer bei nie angemeldeten Konten. */
+  lastSeenAt?: string | null;
+  /** Gerade aktiv. */
+  isOnline?: boolean;
+  /** Zuletzt benutztes Programm: web, desktop, ios, android, other. */
+  lastClient?: string | null;
 }
 
 export interface UserWithPassword {

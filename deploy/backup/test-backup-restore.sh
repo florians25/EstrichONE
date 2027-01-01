@@ -14,6 +14,8 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 export ESTRICHONE_VERSION="${ESTRICHONE_VERSION:-dev}"
+# Nur lokal erreichbar: Der Test spricht mit localhost, und auf manchen Testrechnern belegt ein Systemdienst 127.0.0.2:443.
+export ESTRICHONE_BIND="${ESTRICHONE_BIND:-127.0.0.1:}"
 PASSWORD="Estrich trocknet langsam 7"
 CA="$(mktemp)"
 CURL=(curl -sS --fail-with-body --noproxy localhost --cacert "$CA")
