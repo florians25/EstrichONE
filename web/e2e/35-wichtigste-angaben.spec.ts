@@ -60,6 +60,8 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
 
   for (const label of ['Projektart', 'Ausgleich Bodenplatte', 'Konstruktion', 'Art der Fußbodenheizung', 'Festigkeitsklasse', 'Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
     await table.getByRole('button', { name: `${label} entfernen` }).click();
+    // Die Tabelle zeichnet die Zeilen neu: erst danach weiter, sonst trifft der nächste Klick die Nachbarzeile.
+    await expect(table.getByRole('button', { name: `${label} entfernen`, exact: true })).toHaveCount(0);
   }
   await expect(table.getByRole('row')).toHaveCount(3);
   await pane.locator('[id$="keyFieldAdd"]').click();
