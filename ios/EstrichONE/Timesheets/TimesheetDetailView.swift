@@ -375,7 +375,7 @@ struct TimesheetDetailView: View {
             if busy {
                 ProgressView()
             } else {
-                Label("Aktionen", systemImage: "ellipsis.circle")
+                Label { Text("Aktionen") } icon: { Image.moreVertical }
             }
         }
         .disabled(sheet == nil || busy)

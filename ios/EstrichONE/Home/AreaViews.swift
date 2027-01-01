@@ -20,19 +20,20 @@ struct PadPlanningView: View {
         NavigationStack {
             Group {
                 switch mode {
-                case .dispatch: DispatchView()
+                case .dispatch: DispatchView(isPadRoot: canPlan)
                 case .week: MyWeekView()
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .principal) {
+                // Wer plant, findet „Meine Woche“ als Kachel auf der Startseite.
+                if !canPlan { ToolbarItem(placement: .principal) {
                     SegmentPicker("Planung", selection: Binding(get: { mode }, set: { chosen = $0 })) {
                         Text(canPlan ? "Disposition" : "Wer fährt wohin").tag(Mode.dispatch)
                         Text("Meine Woche").tag(Mode.week)
                     }
                     .frame(width: 300)
                     .accessibilityIdentifier("planningMode")
-                }
+                } }
             }
             .navigationDestination(for: HomeRoute.self) { HomeRoutePage(route: $0) }
         }

@@ -5,6 +5,8 @@ import SwiftUI
 /// „Wer fährt wohin“ nach Kolonnen, nur zum Lesen (`CrewPlanView`).
 struct DispatchView: View {
     var initialDay: Date = .now
+    /// Erste Seite des Bereichs auf dem iPad: Knöpfe stehen in der Kopfzeile der App.
+    var isPadRoot = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
@@ -18,7 +20,7 @@ struct DispatchView: View {
             if let shotScene, Self.crewScenes.contains(shotScene) {
                 CrewPlanView(initialDay: initialDay)
             } else if let canPlan {
-                if canPlan { PlanBoardView(initialDay: initialDay) } else { CrewPlanView(initialDay: initialDay) }
+                if canPlan { PlanBoardView(initialDay: initialDay, isPadRoot: isPadRoot) } else { CrewPlanView(initialDay: initialDay) }
             } else {
                 ListSkeleton().pageTitle("Planung")
             }
@@ -55,6 +57,7 @@ struct PlanBoardView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
+    @Environment(\.hasPadBar) private var padBar
 
     @State private var date: Date
     /// Einsätze und Personen des Tages; vorgemerkte Änderungen sind eingerechnet.
@@ -74,9 +77,14 @@ struct PlanBoardView: View {
     @State private var copyScope: StaffingCopy.Scope?
     @State private var showsCrews = false
     @State private var showsAllFree = false
+    /// Suche in der Personenspalte (iPad).
+    @State private var peopleSearch = ""
     @State private var width: CGFloat = 0
 
-    init(initialDay: Date = .now) {
+    private let isPadRoot: Bool
+
+    init(initialDay: Date = .now, isPadRoot: Bool = false) {
+        self.isPadRoot = isPadRoot
         _date = State(initialValue: Calendar.current.startOfDay(for: initialDay))
     }
 
@@ -112,7 +120,7 @@ struct PlanBoardView: View {
     private var allowsDragging: Bool { sizeClass == .regular }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        HStack(spacing: 0) {
             board
             if showsPeopleColumn, let day {
                 peopleColumn(day).frame(width: 300)
@@ -124,8 +132,9 @@ struct PlanBoardView: View {
         .pageTitle("Disposition")
         .appBarAdd("Einsatz anlegen", isActive: day != nil) { sheet = .create(nil) }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { pageMenu }
+            if !usesPadBar { ToolbarItem(placement: .primaryAction) { pageMenu() } }
         }
+        .padBarPage(isActive: usesPadBar) { pageMenu(inPadBar: true) }
         .task(id: dayText) { await load() }
         .largeSheet(item: $sheet) { sheetView($0) }
         .navigationDestination(isPresented: $showsCrews) { CrewPlanView(initialDay: date) }
@@ -152,7 +161,20 @@ struct PlanBoardView: View {
     private var board: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.m) {
-                DayStrip(day: $date) { sheet = .calendar }
+                if isWide {
+                    Text("Disposition, \(dayTitle)")
+                        .font(Typo.title)
+                        .foregroundStyle(Theme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .top, spacing: Space.m) {
+                        DayStrip(day: $date)
+                        releaseCard(fillsHeight: true)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    DayStrip(day: $date)
+                    releaseCard(fillsHeight: false)
+                }
                 ForEach(Array(statusLines.enumerated()), id: \.offset) { $0.element }
                 if let day {
                     if !showsPeopleColumn { freeCard(day) }
@@ -160,18 +182,23 @@ struct PlanBoardView: View {
                     if jobs.isEmpty {
                         EmptyStateView(symbol: "calendar.badge.plus", title: "Noch keine Einsätze",
                                        message: "Mit „Einsatz anlegen“ planen Sie eine Baustelle und die Personen für diesen Tag.")
-                            .background(Theme.surface, in: cardShape)
+                            .card()
                     } else {
-                        SectionHeading(jobs.count == 1 ? "1 Einsatz" : "\(jobs.count) Einsätze")
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: Space.m) {
-                            ForEach(jobs) { job in jobCard(job, in: day) }
+                        heading(jobs.count == 1 ? "1 Einsatz" : "\(jobs.count) Einsätze")
+                        ForEach(rows(of: jobs), id: \.first?.id) { row in
+                            // Nebeneinander gleich hoch.
+                            HStack(alignment: .top, spacing: Space.m) {
+                                ForEach(row) { job in jobCard(job, in: day) }
+                                if row.count < columnCount { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     internalCard(day)
                     if !showsPeopleColumn { absentCard(day) }
                 } else if !loading, let message {
                     EmptyStateView(symbol: "calendar.badge.exclamationmark", title: "Keine Planung", message: message)
-                        .background(Theme.surface, in: cardShape)
+                        .card()
                 }
             }
             .padding(.horizontal, Space.l)
@@ -182,17 +209,21 @@ struct PlanBoardView: View {
         .accessibilityIdentifier("planBoard")
     }
 
-    /// iPhone eine Spalte, iPad je nach Breite zwei oder drei.
-    private var columns: [GridItem] {
-        sizeClass == .regular && !typeSize.isAccessibilitySize
-            ? [GridItem(.adaptive(minimum: 300), spacing: Space.m, alignment: .top)]
-            : [GridItem(.flexible(), alignment: .top)]
+    /// iPad mit Platz für zwei Karten nebeneinander.
+    private var isWide: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize && width >= 680 }
+    private var columnCount: Int { isWide ? 2 : 1 }
+
+    private func rows(of jobs: [StaffingDay.Job]) -> [[StaffingDay.Job]] {
+        stride(from: 0, to: jobs.count, by: columnCount).map { Array(jobs[$0..<min($0 + columnCount, jobs.count)]) }
     }
 
-    private var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.xl, style: .continuous) }
+    private func heading(_ title: String) -> some View { SectionHeading(title) { EmptyView() }.padding(.top, Space.xs) }
 
-    private var pageMenu: some View {
+    private var usesPadBar: Bool { isPadRoot && padBar }
+
+    private func pageMenu(inPadBar: Bool = false) -> some View {
         Menu {
+            WeekMenu(day: $date) { sheet = .calendar }
             if let currentPlan, currentPlan.stopCount > 0 || currentPlan.release != nil {
                 Button(currentPlan.release == nil ? "Plan freigeben" : "Freigabe ansehen", systemImage: "checkmark.seal") { sheet = .release }
             }
@@ -206,9 +237,8 @@ struct PlanBoardView: View {
                 }
             }
         } label: {
-            Label("Weitere Aktionen", systemImage: "ellipsis")
+            if inPadBar { PadBarSymbol(more: ()) } else { Label { Text("Weitere Aktionen") } icon: { Image.moreVertical } }
         }
-        .disabled(day == nil)
         .accessibilityIdentifier("planBoardMenu")
         // Rückfrage am Menü (eigener Anker; mehrere Rückfragen an derselben Ansicht verdrängen sich).
         .confirmationDialog(copyQuestion, isPresented: Binding { copyScope != nil } set: { if !$0 { copyScope = nil } },
@@ -244,28 +274,30 @@ struct PlanBoardView: View {
         if let holiday = day?.holiday {
             lines.append(AnyView(NoticeLine(tone: .info, text: "Feiertag: \(holiday)", symbol: "calendar")))
         }
-        if let plan = currentPlan, plan.stopCount > 0 || plan.release != nil {
-            if let release = plan.release {
-                let changed = release.changedCount
-                lines.append(AnyView(PlanStatusBar(
-                    tone: changed > 0 ? .warning : .success,
-                    symbol: changed > 0 ? "arrow.triangle.2.circlepath" : "checkmark.seal.fill",
-                    title: changed > 0 ? "\(DispatchSummary.changes(changed)) seit Freigabe" : "Freigegeben",
-                    detail: "\(release.releasedAt.shortStamp), \(release.releasedByName)",
-                    actionTitle: changed > 0 ? "Neu freigeben" : "Freigabe", action: { sheet = .release },
-                    removed: release.removed.map { "\($0.title), \($0.activity)" })
-                    .accessibilityIdentifier("releaseStatus")))
-            } else {
-                lines.append(AnyView(PlanStatusBar(
-                    tone: .neutral, symbol: "pencil.and.outline", title: "Entwurf", detail: "Noch nicht freigegeben",
-                    actionTitle: "Freigeben", action: { sheet = .release }, removed: [])
-                    .accessibilityIdentifier("releaseStatus")))
-            }
-        }
         for warning in notice {
             lines.append(AnyView(NoticeLine(tone: .warning, text: warning, symbol: "exclamationmark.triangle")))
         }
         return lines
+    }
+
+    /// Stand der Freigabe mit großem Knopf.
+    @ViewBuilder
+    private func releaseCard(fillsHeight: Bool) -> some View {
+        if let plan = currentPlan, plan.stopCount > 0 || plan.release != nil {
+            if let release = plan.release {
+                let changed = release.changedCount
+                PlanStatusBar(tone: changed > 0 ? .warning : .success,
+                              title: changed > 0 ? "\(DispatchSummary.changes(changed)) seit Freigabe" : "Freigegeben",
+                              detail: "\(release.releasedAt.shortStamp), \(release.releasedByName)",
+                              actionTitle: changed > 0 ? "Neu freigeben" : "Ansehen", action: { sheet = .release },
+                              removed: release.removed.map { "\($0.title), \($0.activity)" }, fillsHeight: fillsHeight)
+                    .accessibilityIdentifier("releaseStatus")
+            } else {
+                PlanStatusBar(tone: .warning, title: "Entwurf", detail: "Noch nicht freigegeben",
+                              actionTitle: "Freigeben", action: { sheet = .release }, fillsHeight: fillsHeight)
+                    .accessibilityIdentifier("releaseStatus")
+            }
+        }
     }
 
     // MARK: Einsatz
@@ -278,10 +310,10 @@ struct PlanBoardView: View {
                 NavigationLink(value: HomeRoute.bauakte(job.bauakteId)) {
                     VStack(alignment: .leading, spacing: 3) {
                         FlowLayout(spacing: 10) {
-                            Text(job.timeText).font(Typo.subheadStrong.monospacedDigit()).foregroundStyle(Theme.accent)
+                            Text(job.timeText).font(Typo.bodyStrong.monospacedDigit()).foregroundStyle(Theme.accent)
                             if let crew = job.crewName {
                                 HStack(spacing: 5) {
-                                    StatusDot(color: Color(hexString: job.crewColor) ?? Theme.accent, size: 9)
+                                    CrewMark(color: Color(hexString: job.crewColor) ?? Theme.accent)
                                     Text(crew).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                                 }
                             }
@@ -302,7 +334,7 @@ struct PlanBoardView: View {
                 jobMenu(job)
             }
             if job.isUnstaffed {
-                Label("Noch niemand eingeteilt", systemImage: "exclamationmark.circle.fill")
+                Label("Noch niemand eingeteilt", systemImage: "exclamationmark.triangle")
                     .labelStyle(TightLabelStyle())
                     .font(Typo.subheadStrong)
                     .foregroundStyle(Theme.warning)
@@ -341,9 +373,9 @@ struct PlanBoardView: View {
             }
         }
         .padding(Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: cardShape)
-        .contentShape(cardShape)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card()
+        .contentShape(Rectangle())
         .dropDestination(for: String.self) { items, _ in drop(items, on: job) }
     }
 
@@ -374,12 +406,7 @@ struct PlanBoardView: View {
                 Button("Aus dem Plan nehmen", systemImage: "trash", role: .destructive) { removing = job }
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.body.weight(SymbolWeight.control))
-                .foregroundStyle(Theme.accent)
-                .frame(width: Size.minTap, height: Size.minTap)
-                .background(Theme.fill, in: Circle())
-                .contentShape(Circle())
+            CardMenuLabel()
         }
         .accessibilityLabel("Aktionen für \(job.title)")
         .accessibilityIdentifier("planJobMenu-\(job.title)")
@@ -387,9 +414,10 @@ struct PlanBoardView: View {
 
     // MARK: Personen
 
-    /// Person als große Kapsel: Tippen öffnet die Auswahl des Einsatzes, auf dem iPad auch zum Ziehen.
-    private func personChip(_ name: String, person: StaffingDay.Person, from source: UUID?, hasConflict: Bool = false) -> some View {
-        Button { sheet = .person(person) } label: {
+    /// Person als großer Knopf: Tippen öffnet die Auswahl des Einsatzes, auf dem iPad auch zum Ziehen.
+    private func personChip(_ name: String, person: StaffingDay.Person, from source: UUID?, hasConflict: Bool = false, isFree: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+        return Button { sheet = .person(person) } label: {
             HStack(spacing: 6) {
                 if hasConflict {
                     Image(systemName: "exclamationmark.triangle.fill").imageScale(.small).accessibilityHidden(true)
@@ -400,7 +428,8 @@ struct PlanBoardView: View {
             .foregroundStyle(hasConflict ? Theme.warning : Theme.textPrimary)
             .padding(.horizontal, Space.m + 2)
             .frame(minHeight: Size.minTap)
-            .background(hasConflict ? Theme.warningSoft : Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .background(hasConflict ? Theme.warningSoft : isFree ? Theme.surface : Theme.fill, in: shape)
+            .overlay(shape.strokeBorder(isFree ? Theme.fieldBorder : .clear, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -410,18 +439,20 @@ struct PlanBoardView: View {
         .accessibilityIdentifier("planPerson-\(person.name)")
     }
 
-    /// Personen ohne Einsatz. Bei vielen zunächst die ersten zehn, damit die Einsätze im Blick bleiben.
+    /// iPhone: Personen ohne Einsatz als Knöpfe. Bei vielen zunächst die ersten zehn, damit die Einsätze im Blick bleiben.
     @ViewBuilder
     private func freeCard(_ day: StaffingDay) -> some View {
         let names = DailyStaffing.shortNames(day)
         let limit = 10
         let shown = showsAllFree || day.free.count <= limit + 1 ? day.free : Array(day.free.prefix(limit))
-        peopleCard(title: "Ohne Einsatz", count: day.free.count) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            heading("Ohne Einsatz (\(day.free.count))")
             if day.free.isEmpty {
-                Text("Alle verfügbaren Personen sind eingeteilt.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                Text("Alle verfügbaren Personen sind eingeteilt.")
+                    .font(Typo.subhead).foregroundStyle(Theme.textSecondary).padding(.horizontal, Space.xs)
             } else {
                 FlowLayout(spacing: Space.s) {
-                    ForEach(shown) { person in personChip(names[person.id] ?? person.name, person: person, from: nil) }
+                    ForEach(shown) { person in personChip(names[person.id] ?? person.name, person: person, from: nil, isFree: true) }
                     if shown.count < day.free.count {
                         Button("Alle \(day.free.count) anzeigen") { withAnimation(.snappy) { showsAllFree = true } }
                             .font(Typo.subheadStrong)
@@ -432,101 +463,147 @@ struct PlanBoardView: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planFree")
     }
 
     @ViewBuilder
-    private func absentCard(_ day: StaffingDay) -> some View {
-        if !day.absent.isEmpty {
-            peopleCard(title: "Abwesend", count: day.absent.count) {
-                ForEach(day.absent) { absent in absentRow(absent, in: day) }
+    private func absentCard(_ day: StaffingDay, search: String = "") -> some View {
+        let absent = day.absent.filter { search.isEmpty || $0.name.localizedStandardContains(search) }
+        if !absent.isEmpty {
+            let names = DailyStaffing.shortNames(day)
+            peopleCard("Abwesend (\(absent.count))") {
+                ForEach(absent) { item in
+                    personRow(names[item.id] ?? item.name, detail: DailyStaffing.status(of: item.id, in: day).text, isFirst: item.id == absent.first?.id) {
+                        sheet = .person(StaffingDay.Person(id: item.id, name: item.name))
+                    }
+                }
             }
         }
     }
 
-    private func absentRow(_ absent: StaffingDay.Absent, in day: StaffingDay) -> some View {
-        Button { sheet = .person(StaffingDay.Person(id: absent.id, name: absent.name)) } label: {
-            personLine(absent.name, detail: DailyStaffing.status(of: absent.id, in: day).text)
+    /// Überschrift und darunter eine Karte mit Zeilen.
+    private func peopleCard<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            heading(title)
+            VStack(spacing: 0) { content() }
+                .card()
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Zeile einer Person: Name, darunter oder rechts eine kurze Angabe. `grip` zeigt, dass sich die Person ziehen lässt.
+    private func personRow(_ name: String, detail: String? = nil, value: String? = nil, grip: Bool = false, isFirst: Bool,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    if let detail { Text(detail).font(Typo.subhead).foregroundStyle(Theme.textSecondary) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let value { Text(value).font(Typo.subhead).foregroundStyle(Theme.textSecondary).fixedSize() }
+                if grip { GripDots() }
+            }
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.s)
+            .frame(minHeight: Size.minTap)
+            .overlay(alignment: .top) { if !isFirst { Theme.separator.frame(height: 1) } }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    private func personLine(_ name: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
-            Text(detail).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-
-    private func peopleCard<Content: View>(title: String, count: Int?, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack {
-                Text(title).font(Typo.headline).foregroundStyle(Theme.textPrimary)
-                Spacer(minLength: Space.s)
-                if let count { Text("\(count)").font(Typo.headline.monospacedDigit()).foregroundStyle(Theme.textSecondary) }
-            }
-            content()
-        }
-        .padding(Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: cardShape)
-        .accessibilityElement(children: .contain)
-    }
-
     /// iPad: alle Personen des Tages rechts neben den Einsätzen, zum Antippen und Ziehen.
     private func peopleColumn(_ day: StaffingDay) -> some View {
-        let assigned = DailyStaffing.people(day).filter { DailyStaffing.status(of: $0.id, in: day).kind == .assigned }
+        let names = DailyStaffing.shortNames(day)
+        let query = peopleSearch.trimmingCharacters(in: .whitespaces)
+        func matches(_ person: StaffingDay.Person) -> Bool { query.isEmpty || person.name.localizedStandardContains(query) }
+        let free = day.free.filter(matches)
+        let assigned = DailyStaffing.people(day).filter { matches($0) && DailyStaffing.status(of: $0.id, in: day).kind == .assigned }
         return ScrollView {
-            VStack(spacing: Space.m) {
-                freeCard(day)
+            VStack(alignment: .leading, spacing: Space.m) {
+                PageSearchField(text: $peopleSearch, prompt: "Person suchen")
+                if !free.isEmpty {
+                    peopleCard("Ohne Einsatz (\(free.count))") {
+                        ForEach(free) { person in
+                            draggableRow(person, name: names[person.id] ?? person.name, grip: true, isFirst: person.id == free.first?.id)
+                        }
+                    }
+                } else if query.isEmpty {
+                    peopleCard("Ohne Einsatz (0)") {
+                        Text("Alle verfügbaren Personen sind eingeteilt.")
+                            .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(Space.l)
+                    }
+                }
+                absentCard(day, search: query)
                 if !assigned.isEmpty {
-                    peopleCard(title: "Eingeteilt", count: assigned.count) {
+                    peopleCard("Eingeteilt (\(assigned.count))") {
                         ForEach(assigned) { person in
-                            let status = DailyStaffing.status(of: person.id, in: day)
-                            Button { sheet = .person(person) } label: {
-                                personLine(person.name, detail: (status.jobs.map(\.title) + status.areas).joined(separator: ", "))
-                            }
-                            .buttonStyle(.plain)
-                            .modifier(StaffingDraggable(enabled: true, payload: StaffingDrag.payload(person.id, from: nil), name: person.name))
+                            let count = DailyStaffing.status(of: person.id, in: day).jobs.count
+                            draggableRow(person, name: names[person.id] ?? person.name,
+                                         value: count == 0 ? "Betrieb" : count == 1 ? "1 Einsatz" : "\(count) Einsätze",
+                                         isFirst: person.id == assigned.first?.id)
                         }
                     }
                 }
-                absentCard(day)
             }
-            .padding(.trailing, Space.l)
-            .padding(.vertical, Space.s)
+            .padding(Space.l)
         }
+        .background(Theme.surface)
+        .overlay(alignment: .leading) { Theme.separator.frame(width: 1) }
         .accessibilityIdentifier("planPeopleColumn")
     }
 
-    /// Einplanungen ohne Baustelle (z. B. VERW Bürozeit).
+    private func draggableRow(_ person: StaffingDay.Person, name: String, value: String? = nil, grip: Bool = false, isFirst: Bool) -> some View {
+        personRow(name, value: value, grip: grip, isFirst: isFirst) { sheet = .person(person) }
+            .modifier(StaffingDraggable(enabled: true, payload: StaffingDrag.payload(person.id, from: nil), name: name))
+            .accessibilityLabel([person.name, value].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityIdentifier("planPerson-\(person.name)")
+    }
+
+    /// Einplanungen ohne Baustelle (z. B. Büro und Lager).
     @ViewBuilder
     private func internalCard(_ day: StaffingDay) -> some View {
         if !day.internalSlots.isEmpty {
             let names = DailyStaffing.shortNames(day)
-            peopleCard(title: "Interne Bereiche", count: nil) {
+            peopleCard("Betrieb und Büro") {
                 ForEach(day.internalSlots) { slot in
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        FlowLayout(spacing: 10) {
-                            HStack(spacing: 5) {
-                                StatusDot(color: Color(hexString: slot.areaColor) ?? Theme.accent, size: 9)
-                                Text(slot.label).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
-                            }
-                            Text(slot.standardRuleId == nil ? slot.timeText : "\(slot.timeText), Standard")
-                                .font(Typo.subhead.monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                        }
-                        FlowLayout(spacing: Space.s) {
-                            ForEach(slot.people) { person in personChip(names[person.id] ?? person.name, person: person, from: nil) }
-                        }
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("planInternal-\(slot.areaCode)")
+                    internalRow(slot, names: names, isFirst: slot.id == day.internalSlots.first?.id)
                 }
             }
         }
+    }
+
+    private func internalRow(_ slot: InternalSlot, names: [UUID: String], isFirst: Bool) -> some View {
+        let layout = isWide ? AnyLayout(HStackLayout(spacing: Space.m)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+        return layout {
+            HStack(spacing: Space.m) {
+                Image(systemName: "building.2")
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(slot.label).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
+                    Text(slot.standardRuleId == nil ? slot.timeText : "\(slot.timeText), Standard")
+                        .font(Typo.subhead.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .frame(maxWidth: isWide ? 260 : .infinity, alignment: .leading)
+            FlowLayout(spacing: Space.s) {
+                ForEach(slot.people) { person in personChip(names[person.id] ?? person.name, person: person, from: nil) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .overlay(alignment: .top) { if !isFirst { Theme.separator.frame(height: 1) } }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planInternal-\(slot.areaCode)")
     }
 
     /// Abgelegte Person: aus einem Einsatz oder der Spalte wird sie hierher umgesetzt.
@@ -603,15 +680,11 @@ struct PlanBoardView: View {
     private func handle(_ action: PlanPersonSheet.Action, person: StaffingDay.Person, in day: StaffingDay) {
         let name = PersonName.short(person.name)
         switch action {
-        case let .assign(job, additional):
-            let changes = additional ? DailyStaffing.adding(person.id, to: job.assignmentId, in: day)
-                                     : DailyStaffing.moving(person.id, from: nil, to: job.assignmentId, in: day)
-            Task { await staff(changes, person: person, job: job) }
-        case let .remove(job):
-            Task {
-                await setStaff(DailyStaffing.removing(person.id, from: job.assignmentId, in: day), text: "\(name) aus \(job.title) nehmen",
-                               done: "\(name) herausgenommen")
-            }
+        case let .jobs(chosen):
+            let changes = DailyStaffing.placing(person.id, on: chosen, in: day)
+            let titles = day.jobs.filter { chosen.contains($0.assignmentId) }.map(\.title)
+            let text = titles.isEmpty ? "\(name) herausgenommen" : "\(name) bei \(PersonName.list(titles)) eingeteilt"
+            Task { await setStaff(changes, text: text, done: text) }
         case let .removeInternal(slot):
             Task { await removeInternal(person, from: slot) }
         case .otherSite:
@@ -779,6 +852,22 @@ struct PlanBoardView: View {
 
 // MARK: Ziehen und Zwischenspeicher
 
+/// Sechs Punkte: Zeile lässt sich ziehen.
+private struct GripDots: View {
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { _ in
+                HStack(spacing: 3) {
+                    Circle().frame(width: 4, height: 4)
+                    Circle().frame(width: 4, height: 4)
+                }
+            }
+        }
+        .foregroundStyle(Theme.accent)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Ziehen nur auf dem iPad; auf dem iPhone bleibt langes Drücken ohne Wirkung.
 struct StaffingDraggable: ViewModifier {
     let enabled: Bool
@@ -792,7 +881,7 @@ struct StaffingDraggable: ViewModifier {
                     .font(Typo.subheadStrong)
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
-                    .background(.regularMaterial, in: Capsule())
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
             }
         } else {
             content

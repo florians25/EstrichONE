@@ -103,7 +103,7 @@ struct MyTicketsView: View {
                         Button { recording = true } label: { Label("Meldung aufnehmen", systemImage: "phone.badge.plus") }
                             .accessibilityIdentifier("recordTicketButton")
                     } label: {
-                        Label("Weitere Aktionen", systemImage: "ellipsis")
+                        Label { Text("Weitere Aktionen") } icon: { Image.moreVertical }
                     }
                 }
             }

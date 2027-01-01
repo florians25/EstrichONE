@@ -465,7 +465,7 @@ struct CustomerCardView: View {
                                 .accessibilityIdentifier("customerRemove")
                         }
                     } label: {
-                        Label("Aktionen", systemImage: "ellipsis.circle")
+                        Label { Text("Aktionen") } icon: { Image.moreVertical }
                     }
                     .accessibilityIdentifier("customerActions")
                 }

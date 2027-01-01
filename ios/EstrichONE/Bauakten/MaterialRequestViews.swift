@@ -509,7 +509,7 @@ struct MaterialRequestScreen: View {
                 if loadingPDF {
                     ProgressView()
                 } else {
-                    Label("Weitere Aktionen", systemImage: "ellipsis.circle")
+                    Label { Text("Weitere Aktionen") } icon: { Image.moreVertical }
                 }
             }
             .accessibilityIdentifier("materialListButton")

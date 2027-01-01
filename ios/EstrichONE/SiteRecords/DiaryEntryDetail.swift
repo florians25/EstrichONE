@@ -185,7 +185,7 @@ struct DiaryEntryDetailView: View {
                 Button("Als PDF teilen", systemImage: "square.and.arrow.up") { Task { await openPDF() } }
                     .disabled(loadingPDF || model.active?.client == nil)
             } label: {
-                if loadingPDF { ProgressView() } else { Label("Aktionen", systemImage: "ellipsis.circle") }
+                if loadingPDF { ProgressView() } else { Label { Text("Aktionen") } icon: { Image.moreVertical } }
             }
             .accessibilityIdentifier("diaryDetailActions")
         }

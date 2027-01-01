@@ -50,8 +50,8 @@ struct SectionHeading<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(title)
-                .font(Typo.section)
-                .foregroundStyle(Theme.textPrimary)
+                .font(Typo.sectionLabel)
+                .foregroundStyle(Theme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Space.s)
             trailing
@@ -160,6 +160,43 @@ struct Avatar: View {
     }
 
     private var tone: Tone { isCompany ? .blue : Tone.of(name: name) }
+}
+
+/// Ankreuzfeld für Auswahllisten.
+struct CheckSquare: View {
+    let isOn: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        shape
+            .fill(isOn ? Theme.brand : Theme.surface)
+            .overlay(shape.strokeBorder(isOn ? .clear : Theme.fieldBorder, lineWidth: 1.5))
+            .overlay {
+                if isOn { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onBrand) }
+            }
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Farbe einer Kolonne: kleines abgerundetes Quadrat.
+struct CrewMark: View {
+    let color: Color
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(color).frame(width: 11, height: 11).accessibilityHidden(true)
+    }
+}
+
+/// Knopf „Weitere Aktionen“ auf einer Karte.
+struct CardMenuLabel: View {
+    var body: some View {
+        Image.moreVertical
+            .foregroundStyle(Theme.accent)
+            .frame(width: Size.minTap, height: Size.minTap)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .contentShape(Rectangle())
+    }
 }
 
 /// Kleiner Statuspunkt.

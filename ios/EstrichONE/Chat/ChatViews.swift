@@ -115,7 +115,7 @@ struct ChatListView: View {
                 Menu {
                     Button("Hinweise zum Chat", systemImage: "info.circle") { showsPrivacy = true }
                 } label: {
-                    Label("Weitere Aktionen", systemImage: "ellipsis")
+                    Label { Text("Weitere Aktionen") } icon: { Image.moreVertical }
                 }
             }
         }

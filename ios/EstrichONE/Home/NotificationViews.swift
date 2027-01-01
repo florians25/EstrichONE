@@ -150,7 +150,7 @@ struct NotificationInboxView: View {
                 }
             }
         } label: {
-            Label("Optionen", systemImage: "ellipsis.circle")
+            Label { Text("Optionen") } icon: { Image.moreVertical }
         }
         .accessibilityIdentifier("inboxOptions")
     }

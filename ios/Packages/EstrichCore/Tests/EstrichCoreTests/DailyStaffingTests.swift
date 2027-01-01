@@ -182,6 +182,13 @@ struct DailyStaffingTests {
         #expect(DailyStaffing.status(of: Self.lukas, in: solo).jobs.map(\.title) == ["Anbau Weber"])
         #expect(DailyStaffing.moving(Self.lukas, from: halle, to: halle, in: day).isEmpty)
 
+        // Einsätze einer Person ankreuzen: nur geänderte Einsätze werden gesendet.
+        #expect(DailyStaffing.placing(Self.max, on: [efh, praxis], in: day).isEmpty)
+        let placed = DailyStaffing.applying(DailyStaffing.placing(Self.max, on: [efh, single], in: day), to: day)
+        #expect(Set(DailyStaffing.status(of: Self.max, in: placed).jobs.map(\.assignmentId)) == [efh, single])
+        let cleared = DailyStaffing.applying(DailyStaffing.placing(Self.max, on: [], in: day), to: day)
+        #expect(DailyStaffing.status(of: Self.max, in: cleared).kind == .free)
+
         // Abwesend eingeteilt: Konflikt „abwesend“.
         let absent = DailyStaffing.applying(DailyStaffing.adding(Self.tobias, to: praxis, in: day), to: day)
         #expect(absent.job(praxis)?.conflicts(of: Self.tobias).map(\.kind) == [.absence])

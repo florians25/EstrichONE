@@ -419,6 +419,13 @@ public enum DailyStaffing {
         return result
     }
 
+    /// Einsätze einer Person an diesem Tag festlegen: in die gewählten aufnehmen, aus allen übrigen herausnehmen.
+    public static func placing(_ person: UUID, on jobIds: Set<UUID>, in day: StaffingDay) -> [PlanChange.StaffAssignment] {
+        day.jobs.flatMap { job in
+            jobIds.contains(job.assignmentId) ? adding(person, to: job.assignmentId, in: day) : removing(person, from: job.assignmentId, in: day)
+        }
+    }
+
     /// Besetzung eines Einsatzes in einem Schritt setzen (Mehrfachauswahl): Wer schon eingeteilt ist, behält seinen Platz, neue
     /// Personen folgen. Mit `movingOthers` werden neue Personen aus Einsätzen anderer Kolonnen herausgenommen (Einsätze derselben
     /// Kolonne bleiben, das ist die Tour des Tages).

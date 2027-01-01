@@ -364,7 +364,7 @@ struct InquiryDetailView: View {
                 }
             }
         } label: {
-            Label("Status ändern", systemImage: "ellipsis.circle")
+            Label { Text("Status ändern") } icon: { Image.moreVertical }
         }
         .disabled(busy)
         .accessibilityIdentifier("inquiryStatusMenu")

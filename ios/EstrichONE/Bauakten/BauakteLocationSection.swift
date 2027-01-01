@@ -76,7 +76,7 @@ struct BauakteLocationSection: View {
 
 /// Kopf der Bauakte: Nummer, Bauvorhaben, Adresse in einer Zeile, darunter Status und „Karten öffnen“; rechts bündig bis zum Rand
 /// die Karte. Antippen der Karte öffnet die Route, Antippen der Adresse ändert sie (nur mit Recht).
-struct BauakteHeadCard<Status: View, Chips: View>: View {
+struct BauakteHeadCard<Status: View, Chips: View, Actions: View>: View {
     let bauakte: Bauakte
     let canEdit: Bool
     let mapWidth: CGFloat
@@ -84,6 +84,8 @@ struct BauakteHeadCard<Status: View, Chips: View>: View {
     @ViewBuilder let status: () -> Status
     /// Wunschtermin und Priorität, falls angegeben.
     @ViewBuilder let chips: () -> Chips
+    /// Schnellzugriffe in einer Zeile unter der Adresse (`HeadActionRow`).
+    @ViewBuilder let actions: () -> Actions
 
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -92,15 +94,19 @@ struct BauakteHeadCard<Status: View, Chips: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.l, style: .continuous)
-        texts
-            .padding(.vertical, 12)
-            .padding(.horizontal, 15)
-            .padding(.trailing, showsMap ? mapWidth : 0)
-            .frame(maxWidth: .infinity, minHeight: 124, alignment: .leading)
-            .background(Theme.surface)
-            .overlay(alignment: .trailing) { if showsMap { map.frame(width: mapWidth) } }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1))
+        VStack(spacing: 0) {
+            texts
+                .padding(.vertical, 12)
+                .padding(.horizontal, 15)
+                .padding(.trailing, showsMap ? mapWidth : 0)
+                .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
+                .overlay(alignment: .trailing) { if showsMap { map.frame(width: mapWidth).clipped() } }
+            Theme.separator.frame(height: 1)
+            actions()
+        }
+        .background(Theme.surface)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1).allowsHitTesting(false))
     }
 
     private var texts: some View {

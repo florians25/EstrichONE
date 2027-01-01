@@ -33,22 +33,25 @@ struct PlanPeopleSheet: View {
             let others = DailyStaffing.candidates(for: job.assignmentId, in: day, search: search)
             let current = job.people.filter { query.isEmpty || $0.name.localizedStandardContains(query) }
             List {
-                section("Eingeteilt", current)
-                section("Frei", others.filter { kind($0) == .free })
-                section("Bei anderem Einsatz", others.filter { kind($0) == .assigned })
+                Section {
+                    PlanDayHead(day: [dayTitle, job.startText].compactMap { $0 }.joined(separator: ", "), title: job.title, detail: job.activity)
+                }
+                Section {
+                    PageSearchField(text: $search, prompt: "Person suchen").freeCardRow()
+                }
+                section("In diesem Einsatz", current)
+                section("Ohne Einsatz", others.filter { kind($0) == .free })
+                section("Bereits eingeteilt", others.filter { kind($0) == .assigned })
                 section("Abwesend", others.filter { kind($0) == .absent })
                 if current.isEmpty, others.isEmpty {
-                    if query.isEmpty {
-                        Text("Keine Mitarbeiter für diesen Tag bekannt.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                    } else {
-                        ContentUnavailableView.search(text: search)
+                    Section {
+                        Text(query.isEmpty ? "Keine Mitarbeiter für diesen Tag bekannt." : "Keine Person mit „\(query)“ gefunden.")
+                            .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                     }
                 }
             }
-            .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name suchen")
-            .pageTitle(job.title)
+            .pageTitle("Personen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } } }
             .safeAreaInset(edge: .bottom, spacing: 0) { confirmBar }
@@ -72,19 +75,17 @@ struct PlanPeopleSheet: View {
         let isOn = selected.contains(person.id)
         let status = DailyStaffing.status(of: person.id, in: day)
         let here = job.contains(person.id)
-        let others = (status.jobs.filter { $0.id != job.id }.map(\.title) + status.areas).joined(separator: ", ")
-        // Wo die Person sonst noch steht; „Frei“ sagt schon die Überschrift.
-        let detail = status.absence != nil ? status.text : (others.isEmpty ? nil : (here ? "Auch bei \(others)" : others))
+        let others = (status.jobs.filter { $0.id != job.id }.map { [$0.startText, $0.title].compactMap { $0 }.joined(separator: " ") } + status.areas)
+            .joined(separator: ", ")
+        // Wo die Person an dem Tag sonst noch steht.
+        let detail = status.absence != nil ? status.text : others.isEmpty ? (here ? nil : "Kein Einsatz an diesem Tag") : (here ? "Auch bei \(others)" : others)
         return Button {
             if isOn { selected.remove(person.id) } else { selected.insert(person.id) }
         } label: {
             HStack(spacing: Space.m) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(isOn ? Theme.accent : Theme.textTertiary)
-                    .accessibilityHidden(true)
+                CheckSquare(isOn: isOn)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(person.name).font(Typo.body).foregroundStyle(Theme.textPrimary)
+                    Text(person.name).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
                     if let detail {
                         Text(detail).font(Typo.subhead).foregroundStyle(status.absence != nil ? Theme.warning : Theme.textSecondary)
                     }
@@ -117,30 +118,51 @@ struct PlanPeopleSheet: View {
             .estrichButton(.primary, size: .regular, fullWidth: true)
             .disabled(isUnchanged)
             .accessibilityIdentifier("planPeopleConfirm")
-            Text("Gilt für \(dayTitle).")
-                .font(Typo.meta)
-                .foregroundStyle(Theme.textSecondary)
-                .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.s)
-        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
+        .saveBar()
     }
 
     private var confirmTitle: String {
         switch selected.count {
         case 0: job.people.isEmpty ? "Personen auswählen" : "Alle herausnehmen"
-        case 1: "1 Person übernehmen"
-        default: "\(selected.count) Personen übernehmen"
+        case 1: "1 Person einteilen"
+        default: "\(selected.count) Personen einteilen"
         }
     }
 }
 
-/// Eine Person für den Tag einteilen: Einsatz antippen setzt sie dorthin um, auf Wunsch zusätzlich; hier auch herausnehmen.
+/// Kopf der Einteilung: Tag, darunter worum es geht.
+private struct PlanDayHead: View {
+    let day: String
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(day).font(Typo.subheadStrong.monospacedDigit()).foregroundStyle(Theme.accent)
+            Text(title).font(Typo.headline).foregroundStyle(Theme.textPrimary)
+            if let detail, !detail.isEmpty { Text(detail).font(Typo.subhead).foregroundStyle(Theme.textSecondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    /// Leiste am unteren Rand mit der Hauptaktion des Blatts.
+    func saveBar() -> some View {
+        padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+            .background(Theme.surface.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Theme.separator.frame(height: 1) }
+    }
+}
+
+/// Eine Person für den Tag einteilen: Baustellen ankreuzen, „Übernehmen“. Ein Häkchen weg nimmt die Person dort heraus.
 struct PlanPersonSheet: View {
     enum Action {
-        case assign(StaffingDay.Job, additional: Bool)
-        case remove(StaffingDay.Job)
+        /// Alle Einsätze, in denen die Person an dem Tag stehen soll.
+        case jobs(Set<UUID>)
         case removeInternal(InternalSlot)
         /// Baustelle, die an dem Tag noch nicht geplant ist.
         case otherSite
@@ -151,106 +173,124 @@ struct PlanPersonSheet: View {
     let dayTitle: String
     let done: (Action?) -> Void
 
-    @State private var additional = false
+    private let before: Set<UUID>
+    @State private var chosen: Set<UUID>
+
+    init(person: StaffingDay.Person, day: StaffingDay, dayTitle: String, done: @escaping (Action?) -> Void) {
+        self.person = person
+        self.day = day
+        self.dayTitle = dayTitle
+        self.done = done
+        before = Set(day.jobs.filter { $0.contains(person.id) }.map(\.assignmentId))
+        _chosen = State(initialValue: before)
+    }
+
+    private var slots: [InternalSlot] { day.internalSlots.filter { $0.contains(person.id) } }
+    private var absence: StaffingDay.Absent? { day.absent.first { $0.id == person.id } }
+
+    private var stand: String {
+        if let absence { return absence.absenceNote.flatMap { $0.isEmpty ? nil : $0 } ?? "Abwesend" }
+        let count = before.count
+        if count == 0 { return slots.first?.label ?? "Kein Einsatz an diesem Tag" }
+        return count == 1 ? "1 Einsatz an diesem Tag" : "\(count) Einsätze an diesem Tag"
+    }
 
     var body: some View {
-        let jobs = DailyStaffing.groups(day).flatMap(\.jobs)
-        let current = jobs.filter { $0.contains(person.id) }
-        let slots = day.internalSlots.filter { $0.contains(person.id) }
-        let targets = jobs.filter { !$0.contains(person.id) }
         NavigationStack {
             List {
-                if let absent = day.absent.first(where: { $0.id == person.id }) {
+                Section { PlanDayHead(day: dayTitle, title: stand) }
+                if absence != nil {
                     Section {
-                        Label(absent.absenceNote?.isEmpty == false ? "An diesem Tag: \(absent.absenceNote ?? "")" : "An diesem Tag abwesend",
-                              systemImage: "exclamationmark.triangle.fill")
+                        Label("Die Person ist an diesem Tag abwesend.", systemImage: "exclamationmark.triangle")
+                            .labelStyle(TightLabelStyle())
+                            .font(Typo.subhead)
                             .foregroundStyle(Theme.warning)
+                            .rowFill(Theme.hint, border: Theme.hintBorder)
                     }
                 }
-                if !current.isEmpty || !slots.isEmpty {
-                    Section("Eingeteilt") {
-                        ForEach(current) { job in
-                            currentRow(title: job.title, detail: detail(job)) { done(.remove(job)) }
-                        }
-                        ForEach(slots) { slot in
-                            currentRow(title: slot.label, detail: slot.timeText) { done(.removeInternal(slot)) }
-                        }
+                if !slots.isEmpty {
+                    Section("Betrieb und Büro") {
+                        ForEach(slots) { slot in slotRow(slot) }
+                    }
+                }
+                let jobs = DailyStaffing.schedule(day)
+                if !jobs.isEmpty {
+                    Section {
+                        ForEach(jobs) { job in row(job) }
+                    } header: {
+                        Text("Auf welche Baustelle?")
+                    } footer: {
+                        if chosen.count > 1 { Text("An diesem Tag auf \(chosen.count) Baustellen eingeteilt.") }
                     }
                 }
                 Section {
-                    ForEach(targets) { job in
-                        Button { done(.assign(job, additional: additional && !current.isEmpty)) } label: {
-                            HStack(spacing: Space.m) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(job.title).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
-                                    Text(detail(job)).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                                    Text(job.isUnstaffed ? "Noch niemand eingeteilt" : PersonName.list(job.people.map(\.name)))
-                                        .font(Typo.subhead)
-                                        .foregroundStyle(job.isUnstaffed ? Theme.warning : Theme.textSecondary)
-                                }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                                Image(systemName: current.isEmpty || additional ? "plus.circle.fill" : "arrow.right.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(Theme.accent)
-                                    .accessibilityHidden(true)
-                            }
-                            .frame(minHeight: Size.row)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("planTarget-\(job.title)")
-                    }
                     Button { done(.otherSite) } label: {
-                        Label("Andere Baustelle oder Bereich", systemImage: "building.2")
-                            .frame(minHeight: Size.minTap)
+                        Label("Neuen Einsatz anlegen", systemImage: "plus").frame(maxWidth: .infinity)
                     }
+                    .estrichButton(.secondary, size: .regular, fullWidth: true)
                     .accessibilityIdentifier("planOtherSite")
-                } header: {
-                    Text(current.isEmpty ? "Wohin?" : (additional ? "Zusätzlich einteilen bei" : "Umsetzen nach"))
-                }
-                if !current.isEmpty, !targets.isEmpty {
-                    Section {
-                        Toggle("Bisherigen Einsatz behalten", isOn: $additional.animation())
-                            .accessibilityIdentifier("planAdditional")
-                    } footer: {
-                        Text("Einschalten, wenn die Person an diesem Tag auf mehreren Baustellen arbeitet.")
-                    }
+                    .freeCardRow()
                 }
             }
-            .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
-            .pageTitle(person.name)
+            .pageTitle(PersonName.short(person.name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Text("Gilt für \(dayTitle).")
-                    .font(Typo.meta)
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.s)
-                    .background(Theme.surface.ignoresSafeArea(edges: .bottom))
+                Button { done(.jobs(chosen)) } label: { Text("Übernehmen").frame(maxWidth: .infinity) }
+                    .estrichButton(.primary, size: .regular, fullWidth: true)
+                    .disabled(chosen == before)
+                    .accessibilityIdentifier("planPersonConfirm")
+                    .saveBar()
             }
         }
+        .fullEditSheet()
+        .interactiveDismissDisabled(chosen != before)
     }
 
-    private func detail(_ job: StaffingDay.Job) -> String { [job.timeText, job.crewName].compactMap { $0 }.joined(separator: ", ") }
+    private func row(_ job: StaffingDay.Job) -> some View {
+        let isOn = chosen.contains(job.assignmentId)
+        let count = job.people.count
+        let staff = count == 0 ? "noch niemand" : count == 1 ? "1 Person" : "\(count) Personen"
+        return Button {
+            if isOn { chosen.remove(job.assignmentId) } else { chosen.insert(job.assignmentId) }
+        } label: {
+            HStack(spacing: Space.m) {
+                Text(job.startText ?? "ganztags")
+                    .font(Typo.bodyStrong.monospacedDigit())
+                    .foregroundStyle(Theme.accent)
+                    .fixedSize()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(job.title).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
+                    Text("\(job.activity), \(staff)").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                CheckSquare(isOn: isOn)
+            }
+            .frame(minHeight: Size.minTap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("planTarget-\(job.title)")
+    }
 
-    private func currentRow(title: String, detail: String, remove: @escaping () -> Void) -> some View {
+    private func slotRow(_ slot: InternalSlot) -> some View {
         HStack(spacing: Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
-                Text(detail).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                Text(slot.label).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
+                Text(slot.timeText).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 0)
-            Button("Herausnehmen", role: .destructive, action: remove)
+            Button("Herausnehmen", role: .destructive) { done(.removeInternal(slot)) }
                 .font(Typo.subheadStrong)
                 .buttonStyle(.borderless)
                 .fixedSize()
                 .frame(minHeight: Size.minTap)
-                .accessibilityIdentifier("planRemove-\(title)")
+                .accessibilityIdentifier("planRemove-\(slot.label)")
         }
         .frame(minHeight: Size.minTap)
     }

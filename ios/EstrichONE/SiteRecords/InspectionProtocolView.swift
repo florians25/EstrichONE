@@ -75,7 +75,7 @@ struct InspectionProtocolView: View {
                     Button("Als PDF ansehen", systemImage: "doc.richtext") { Task { await openPDF() } }
                         .accessibilityIdentifier("inspectionPDFButton")
                 } label: {
-                    Label("Aktionen", systemImage: "ellipsis.circle")
+                    Label { Text("Aktionen") } icon: { Image.moreVertical }
                 }
                 .accessibilityIdentifier("inspectionActions")
             }

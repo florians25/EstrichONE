@@ -41,7 +41,7 @@ struct PartyCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if canEdit {
                     Menu { menuItems } label: {
-                        Image(systemName: "ellipsis")
+                        Image.moreVertical
                             .font(.body.weight(.semibold))
                             .frame(width: Size.minTap, height: Size.minTap)
                             .contentShape(Rectangle())

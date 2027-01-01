@@ -75,3 +75,57 @@ struct TileGrid<Content: View>: View {
         }
     }
 }
+
+/// Schnellzugriff im Kopf der Bauakte: farbiges Symbol, darunter ein Wort. Sechs passen auf dem iPhone in eine Zeile.
+struct HeadAction: View {
+    let title: String
+    let symbol: String
+    var tone: Tone?
+    var badge = 0
+    var isFilled = false
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                let tone = tone ?? Tone.of(symbol: symbol)
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(isFilled ? .white : tone.ink)
+                    .frame(width: Size.minTap, height: Size.minTap)
+                    .background(isFilled ? Theme.brand : tone.soft, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                    .overlay(alignment: .topTrailing) { AlertBadge(count: badge).offset(x: 7, y: -6) }
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(Typo.labelStrong)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TileButtonStyle())
+        .opacity(isEnabled ? 1 : 0.45)
+        .accessibilityLabel(badge > 0 ? "\(title), \(badge)" : title)
+    }
+}
+
+/// Zeile der Schnellzugriffe; bei sehr großer Schrift drei je Zeile.
+struct HeadActionRow<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize >= .xxLarge {
+                TileGrid(columns: typeSize.isAccessibilitySize ? 4 : 3, spacing: Space.m, content: content)
+            } else {
+                HStack(alignment: .top, spacing: 0, content: content)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 10)
+    }
+}

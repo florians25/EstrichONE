@@ -306,7 +306,6 @@ struct TakeOffAreaPage: View {
     let editArea: (TakeOffArea) -> Void
 
     @Environment(\.shotScene) private var shotScene
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var line: TakeOffLineDraft?
 
     private static let common: [TakeOffKind] = [.area, .opening, .edgeStrip, .movementJoint, .measuringPoint]
@@ -402,7 +401,7 @@ struct TakeOffAreaPage: View {
 
     private var adding: some View {
         Section {
-            TileGrid(columns: sizeClass == .regular ? 6 : 3) {
+            TileGrid(columns: 3) {
                 ForEach(Self.common) { kind in
                     ActionTile(title: kind.title, symbol: Self.symbol(kind), tone: kind.isArea ? .blue : .amber) { add(kind) }
                         .accessibilityIdentifier("takeOffAdd-\(kind.rawValue)")

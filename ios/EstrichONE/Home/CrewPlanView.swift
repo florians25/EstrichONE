@@ -53,6 +53,10 @@ struct CrewPlanView: View {
         .pageTitle(plan?.canPlan == true ? "Kolonnen und Fahrzeuge" : "Wer fährt wohin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu { WeekMenu(day: $day) { choosingDate = true } } label: { Label("Tag wählen", systemImage: "calendar") }
+                    .accessibilityIdentifier("dayMenu")
+            }
             if plan?.canPlan == true, plan?.crews.contains(where: { $0.stops.count > 1 }) == true {
                 ToolbarItem(placement: .primaryAction) {
                     // Als Symbol wie die Nachbarn: Der Text passte auf dem iPad nicht neben die Reiter.
@@ -95,7 +99,7 @@ struct CrewPlanView: View {
         // Umsortieren durch Ziehen kann nur die Systemliste.
         List(system: editMode.isEditing) {
             Section {
-                DayStrip(day: $day) { choosingDate = true }
+                DayStrip(day: $day)
             }
             .freeRow()
             .rowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
@@ -123,7 +127,7 @@ struct CrewPlanView: View {
     private func board(_ plan: DayPlan) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                DayStrip(day: $day) { choosingDate = true }
+                DayStrip(day: $day)
                     .padding(.top, Space.s)
                 let lines = statusLines
                 ForEach(lines.indices, id: \.self) { index in lines[index] }
@@ -219,8 +223,8 @@ struct CrewPlanView: View {
 
     private func boardCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) { content() }
-            .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .card()
     }
 
     // MARK: Abschnitte
@@ -258,7 +262,6 @@ struct CrewPlanView: View {
                 let changed = release.changedCount
                 lines.append(AnyView(PlanStatusBar(
                     tone: changed > 0 ? .warning : .success,
-                    symbol: changed > 0 ? "arrow.triangle.2.circlepath" : "checkmark.seal.fill",
                     title: "Freigegeben \(when)",
                     detail: changed > 0 ? "\(changed) \(changed == 1 ? "Änderung" : "Änderungen") seit Freigabe" : "von \(release.releasedByName)",
                     actionTitle: plan.canPlan ? "Freigabe" : nil,
@@ -267,7 +270,7 @@ struct CrewPlanView: View {
                     .accessibilityIdentifier("releaseStatus")))
             } else {
                 lines.append(AnyView(PlanStatusBar(
-                    tone: .neutral, symbol: "pencil.and.outline", title: "Entwurf", detail: "Noch nicht freigegeben",
+                    tone: .warning, title: "Entwurf", detail: "Noch nicht freigegeben",
                     actionTitle: plan.canPlan ? "Freigeben" : nil, action: plan.canPlan ? { sheet = .release } : nil, removed: [])
                     .accessibilityIdentifier("releaseStatus")))
             }
@@ -330,11 +333,7 @@ struct CrewPlanView: View {
                 Menu {
                     stopActions(stop, crew: crew)
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.title3)
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    CardMenuLabel()
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Aktionen für \(stop.title)")
@@ -610,51 +609,78 @@ enum PlanSheet: Identifiable {
 
 // MARK: Bausteine
 
-/// Tagesleiste: heute und die nächsten 13 Tage als Kapseln, dazu Kalender für jeden anderen Tag.
+/// Woche von Montag bis Sonntag als Karte, der gewählte Tag in Markenblau. Seitlich wischen wechselt die Woche; im Menü der Seite
+/// stehen dieselben Wege als Text (`WeekMenu`).
 struct DayStrip: View {
+    @Binding var day: Date
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.week(of: day), id: \.self) { date in tile(date) }
+        }
+        .padding(.horizontal, Space.xs)
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity)
+        .card()
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
+            guard abs(value.translation.width) > 50, abs(value.translation.width) > 2 * abs(value.translation.height) else { return }
+            withAnimation(.snappy) { day = Self.shifted(day, weeks: value.translation.width < 0 ? 1 : -1) }
+        })
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dayStrip")
+    }
+
+    private func tile(_ date: Date) -> some View {
+        let calendar = Calendar.current
+        let selected = calendar.isDate(date, inSameDayAs: day)
+        let today = calendar.isDateInToday(date)
+        return Button { withAnimation(.snappy) { day = date } } label: {
+            VStack(spacing: Space.xs) {
+                Text(String(date.formatted(.dateTime.weekday(.abbreviated)).prefix(2)))
+                    .font(Typo.labelStrong)
+                    .foregroundStyle(today ? Theme.accent : Theme.textSecondary)
+                Text(date.formatted(.dateTime.day()).replacingOccurrences(of: ".", with: ""))
+                    .font(.body.weight(.bold).monospacedDigit())
+                    .foregroundStyle(selected ? Theme.onBrand : today ? Theme.accent : Theme.textPrimary)
+                    .frame(width: 38, height: 38)
+                    .background(selected ? Theme.brand : .clear, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted) + (today ? ", heute" : ""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Montag bis Sonntag der Woche, in der der Tag liegt.
+    static func week(of day: Date) -> [Date] {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        let start = calendar.dateInterval(of: .weekOfYear, for: day)?.start ?? calendar.startOfDay(for: day)
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    static func shifted(_ day: Date, weeks: Int) -> Date { Calendar.current.date(byAdding: .day, value: 7 * weeks, to: day) ?? day }
+}
+
+/// Menüpunkte zum Blättern: heute, Woche vor und zurück, Tag im Kalender wählen.
+struct WeekMenu: View {
     @Binding var day: Date
     let openCalendar: () -> Void
 
     var body: some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let days = (-1..<14).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        HStack(spacing: Space.s) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
-                        ForEach(days, id: \.self) { date in
-                            let selected = calendar.isDate(date, inSameDayAs: day)
-                            Button { withAnimation(.snappy) { day = date } } label: {
-                                VStack(spacing: 1) {
-                                    Text(title(date)).font(Typo.labelStrong)
-                                    Text(date.formatted(.dateTime.day())).font(.title3.weight(.semibold).monospacedDigit())
-                                }
-                                .frame(width: 56, height: 54)
-                                .foregroundStyle(selected ? Theme.onAccent : (calendar.isDateInWeekend(date) ? Theme.textTertiary : Theme.textPrimary))
-                                .background(selected ? Theme.accentFill : Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .id(date)
-                            .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                    .padding(.vertical, Space.xs)
-                }
-                .onAppear { proxy.scrollTo(calendar.startOfDay(for: day), anchor: .center) }
-                .onChange(of: day) { _, new in withAnimation { proxy.scrollTo(calendar.startOfDay(for: new), anchor: .center) } }
+        Section {
+            if !Calendar.current.isDateInToday(day) {
+                Button("Heute", systemImage: "sun.max") { day = Calendar.current.startOfDay(for: .now) }
             }
-            Button(action: openCalendar) { Label("Tag wählen", systemImage: "calendar") }
-                .buttonStyle(IconButtonStyle())
+            Button("Nächste Woche", systemImage: "chevron.right") { day = DayStrip.shifted(day, weeks: 1) }
+            Button("Vorherige Woche", systemImage: "chevron.left") { day = DayStrip.shifted(day, weeks: -1) }
+            Button("Tag wählen", systemImage: "calendar", action: openCalendar)
+                .accessibilityIdentifier("chooseDay")
         }
-    }
-
-    private func title(_ date: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Heute" }
-        if calendar.isDateInTomorrow(date) { return "Morgen" }
-        return date.formatted(.dateTime.weekday(.abbreviated))
     }
 }
 
@@ -763,33 +789,33 @@ struct CrewCardHeader: View {
 /// Freigabestand des Tages als eine kompakte Zeile: Symbol, Stand, kleine Schaltfläche; entfallene Einsätze aufklappbar.
 struct PlanStatusBar: View {
     let tone: Callout.Tone
-    let symbol: String
     let title: String
     var detail: String?
     var actionTitle: String?
     var action: (() -> Void)?
     var removed: [String] = []
+    /// So hoch wie die Karte daneben (iPad).
+    var fillsHeight = false
     @State private var showsRemoved = false
+
+    /// Freigegeben und unverändert: weiße Karte. Entwurf und Änderungen warten auf die Freigabe: Bernstein.
+    private var isDone: Bool { tone == .success }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.xl, style: .continuous) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(tone.foreground)
-                    .frame(width: 20)
-                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(Typo.metaStrong).foregroundStyle(Theme.textPrimary)
+                    Text(title).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary)
                     if let detail {
-                        Text(detail).font(Typo.meta).foregroundStyle(tone == .warning ? tone.foreground : Theme.textSecondary)
+                        Text(detail).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Space.s)
                 if let actionTitle, let action {
                     Button(actionTitle, action: action)
-                        .estrichButton(.secondary)
+                        .estrichButton(isDone ? .secondary : .primary)
                         .fixedSize()
                 }
             }
@@ -798,7 +824,6 @@ struct PlanStatusBar: View {
                     withAnimation(.snappy) { showsRemoved.toggle() }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "minus.circle").frame(width: 20)
                         Text("\(removed.count) \(removed.count == 1 ? "Einsatz" : "Einsätze") entfallen")
                         Image(systemName: "chevron.down")
                             .font(.caption2.weight(.semibold))
@@ -817,13 +842,14 @@ struct PlanStatusBar: View {
                             Text(line).font(Typo.meta).foregroundStyle(Theme.textSecondary)
                         }
                     }
-                    .padding(.leading, 30)
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .leading)
+        .background(isDone ? Theme.surface : Theme.hint, in: shape)
+        .overlay(shape.strokeBorder(isDone ? Theme.separator : Theme.hintBorder, lineWidth: 1).allowsHitTesting(false))
         .accessibilityElement(children: .contain)
     }
 }
