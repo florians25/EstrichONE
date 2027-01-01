@@ -3,6 +3,7 @@ package de.estrichone.android
 import android.graphics.Bitmap
 import android.util.LruCache
 import de.estrichone.android.support.Images
+import de.estrichone.android.support.Videos
 import de.estrichone.core.ApiException
 import de.estrichone.core.ApiSyncTransport
 import de.estrichone.core.BauakteService
@@ -58,6 +59,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Anfang eines Videos für das Vorschaubild, und bis zu welcher Größe es notfalls ganz geladen wird. */
+private const val VIDEO_HEAD = 3L * 1024 * 1024
+private const val VIDEO_WHOLE = 25L * 1024 * 1024
 
 /** Zustand der Synchronisation für Kopfzeile und Synchronisationsseite. */
 data class SyncStatus(
@@ -425,6 +430,7 @@ class Session(
         thumbnails.get(key)?.let { return it }
         val bitmap = withContext(Dispatchers.IO) {
             val local = service.localContent(file.id)
+            if (file.isVideo) return@withContext videoFrame(file, local, size)
             // Vorab geladene Vorschau: für kleine Ansichten sofort, für große als Ersatz ohne Netz.
             val preview = if (local == null && file.isPhoto && OfflinePack.previewKey(file.id) in _offlineFiles.value) files.read(OfflinePack.previewKey(file.id)) else null
             val data = local ?: preview?.takeIf { size <= 600 } ?: if (file.isStoredOnServer) {
@@ -438,6 +444,20 @@ class Session(
         }
         bitmap?.let { thumbnails.put(key, it) }
         return bitmap
+    }
+
+    /**
+     * Erstes Bild eines Videos: aus der eigenen Aufnahme, sonst aus dem Anfang der Datei vom Server. Aufnahmen der Apps beginnen mit dem
+     * Inhaltsverzeichnis, dafür genügen die ersten Megabytes; andere Videos werden nur bis 25 MB ganz geladen.
+     */
+    private suspend fun videoFrame(file: FileItem, local: ByteArray?, size: Int): Bitmap? {
+        if (local != null) return Videos.frame(local, size)
+        if (!file.isStoredOnServer) return null
+        val path = "files/${file.id}/content"
+        val start = runCatching { api.bytes(path, headers = mapOf("Range" to "bytes=0-${VIDEO_HEAD - 1}")) }.getOrNull() ?: return null
+        Videos.frame(start, size)?.let { return it }
+        if (file.sizeBytes <= VIDEO_HEAD || file.sizeBytes > VIDEO_WHOLE) return null
+        return runCatching { api.bytes(path) }.getOrNull()?.let { Videos.frame(it, size) }
     }
 
     /** Inhalt einer Datei (Dokument öffnen, teilen). */

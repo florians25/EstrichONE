@@ -235,8 +235,8 @@ class EstrichOneApi(
     // Transport
 
     /** Datei bzw. Inhalt (Fotos, PDF) als Bytes; `null` bei 404. */
-    suspend fun bytes(path: String, query: Map<String, String?> = emptyMap()): ByteArray? {
-        val response = authorized { token -> executeBytes("GET", path, null, null, token, query, emptyMap()) }
+    suspend fun bytes(path: String, query: Map<String, String?> = emptyMap(), headers: Map<String, String> = emptyMap()): ByteArray? {
+        val response = authorized { token -> executeBytes("GET", path, null, null, token, query, headers) }
         if (response.status == 404) return null
         if (response.status !in 200..299) throw problem(response.status, String(response.body, Charsets.UTF_8))
         return response.body

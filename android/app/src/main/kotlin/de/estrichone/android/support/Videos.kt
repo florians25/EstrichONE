@@ -1,6 +1,8 @@
 package de.estrichone.android.support
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -73,6 +75,33 @@ object Videos {
             return null
         }
         return output
+    }
+
+    /** Einzelbild für die Vorschau, aus dem Speicher gelesen (keine Datei auf dem Gerät); `null`, wenn sich das Video nicht lesen lässt. */
+    fun frame(data: ByteArray, size: Int): Bitmap? = runCatching {
+        MediaMetadataRetriever().run {
+            try {
+                setDataSource(Memory(data))
+                // Etwas nach dem Anfang, dort sind Aufnahmen oft noch dunkel; sehr kurze Videos beginnen bei null.
+                getScaledFrameAtTime(400_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, size, size)
+                    ?: getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, size, size)
+            } finally {
+                release()
+            }
+        }
+    }.getOrNull()
+
+    private class Memory(private val data: ByteArray) : MediaDataSource() {
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            if (position >= data.size) return -1
+            val count = minOf(size.toLong(), data.size - position).toInt()
+            data.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+            return count
+        }
+
+        override fun getSize(): Long = data.size.toLong()
+
+        override fun close() = Unit
     }
 
     /** Länge in ganzen Sekunden (gerundet) oder `null`, wenn sie sich nicht lesen lässt. */

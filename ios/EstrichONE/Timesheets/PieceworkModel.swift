@@ -143,7 +143,10 @@ final class PieceworkModel {
     /// Dieselben Angaben bei mehreren Personen sichern; `true` nur, wenn alle gespeichert sind.
     func saveAll(date: String, entries: [(id: UUID, entry: PieceworkEntry)]) async -> Bool {
         var complete = true
-        for item in entries where await !save(item.id, entries: [date: item.entry]) { complete = false }
+        for item in entries {
+            let isSaved = await save(item.id, entries: [date: item.entry])
+            if !isSaved { complete = false }
+        }
         return complete
     }
 
