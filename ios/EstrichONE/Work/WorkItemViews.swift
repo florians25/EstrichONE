@@ -120,35 +120,17 @@ struct NewWorkItemView: View {
                         Task { await keeper.discardRestored() }
                     }
                 }
-                Picker("Art", selection: $kind) {
-                    ForEach(WorkItemKind.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("workItemKindPicker")
-
                 Section {
-                    TextField(kind == .defect ? "Was ist mangelhaft?" : "Was ist zu tun?", text: $title, axis: .vertical)
+                    FormChoice(values: WorkItemKind.allCases, selection: $kind, identifier: "workItemKindPicker") { $0.title }
+                        .padding(.vertical, Space.xs)
+                        .listRowSeparator(.hidden)
+                    FormTextField(title: kind == .defect ? "Was ist mangelhaft?" : "Was ist zu tun?", text: $title,
+                                  prompt: kind == .defect ? "z. B. Riss an der Tür" : "z. B. Randstreifen abschneiden", required: true, dictation: true,
+                                  identifier: "workItemTitleField")
                         .focused($titleFocused)
-                        .accessibilityIdentifier("workItemTitleField")
-                    TextField("Details (optional)", text: $details, axis: .vertical)
-                        .lineLimit(2...6)
-                    // Diktiert wird die Beschreibung; der Titel bleibt kurz.
-                    DictationRow(text: $details, title: "Details diktieren")
                 }
 
-                if bauakteId != nil {
-                    Section {
-                        FloorRoomPicker(context: floorContext, floor: $floor, room: $room)
-                    } header: {
-                        Text("Ort (optional)")
-                    } footer: {
-                        if let place = FloorChoice.location(floor: floor, room: room) {
-                            Text("Steht vor dem Titel: „\(place): …“")
-                        }
-                    }
-                }
-
-                // Frist mit einem Tipp – die häufigsten Fristen als Kapseln, ein eigenes Datum nur bei Bedarf.
+                // Frist mit einem Tipp: die häufigsten Fristen als Kapseln, ein eigenes Datum nur bei Bedarf.
                 Section("Frist") {
                     ChipFlow(spacing: Space.s) {
                         ForEach(DueChoice.allCases) { choice in
@@ -167,12 +149,29 @@ struct NewWorkItemView: View {
                     }
                 }
 
-                Section {
-                    Picker("Zuständig", selection: $assignee) {
-                        Text("Ich").tag(model.active?.user.id)
-                        Text("Niemand").tag(UUID?.none)
-                        ForEach(people.filter { $0.isActive && $0.id != model.active?.user.id }) { person in
-                            Text(person.displayName).tag(Optional(person.id))
+                MoreFields(bauakteId == nil ? "Beschreibung, Zuständig" : "Beschreibung, Ort, Zuständig", isFilled: !details.isEmpty) {
+                    Section {
+                        FormTextField(title: "Beschreibung", text: $details, prompt: "Einzelheiten zur Aufgabe", lines: 2...6, dictation: true,
+                                      identifier: "workItemDetailsField")
+                    }
+                    if bauakteId != nil {
+                        Section {
+                            FloorRoomPicker(context: floorContext, floor: $floor, room: $room)
+                        } header: {
+                            Text("Ort")
+                        } footer: {
+                            if let place = FloorChoice.location(floor: floor, room: room) {
+                                Text("Steht vor dem Titel: „\(place): …“")
+                            }
+                        }
+                    }
+                    Section {
+                        Picker("Zuständig", selection: $assignee) {
+                            Text("Ich").tag(model.active?.user.id)
+                            Text("Niemand").tag(UUID?.none)
+                            ForEach(people.filter { $0.isActive && $0.id != model.active?.user.id }) { person in
+                                Text(person.displayName).tag(Optional(person.id))
+                            }
                         }
                     }
                 }

@@ -25,27 +25,28 @@ struct RoomEditView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("z. B. Bad, Küche, Flur", text: $input.name)
-                        .font(Typo.bodyStrong)
-                        .focused($nameFocused)
-                        .accessibilityIdentifier("roomNameField")
+                    FieldBox("Raum", required: true) {
+                        TextField("z. B. Bad, Küche, Flur", text: $input.name)
+                            .focused($nameFocused)
+                            .basicsTextInput()
+                            .accessibilityIdentifier("roomNameField")
+                    }
                     // Geschoss mit einem Tipp: zuerst die der Bauakte, dann die üblichen; getippt nur über „Weitere …“.
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text("Geschoss")
-                            .font(Typo.label)
-                            .foregroundStyle(Theme.textSecondary)
+                        BasicsInputLabel(title: "Geschoss")
                         FloorChips(choices: floors, selection: $input.floor, identifier: "roomFloorChips")
                     }
-                } header: {
-                    Text("Raum")
+                    .listRowSeparator(.hidden)
+                    numberRow("Fläche", unit: "m²", value: Binding { input.areaSquareMeters } set: { input.areaSquareMeters = $0 }, decimals: true)
                 }
                 Section {
-                    numberRow("Fläche", unit: "m²", value: Binding { input.areaSquareMeters } set: { input.areaSquareMeters = $0 }, decimals: true)
                     numberRow("Estrichdicke", unit: "mm", value: Binding { input.thicknessMillimeters.map(Double.init) } set: { input.thicknessMillimeters = $0.map { Int($0) } })
                     numberRow("Dämmung", unit: "mm", value: Binding { input.insulationMillimeters.map(Double.init) } set: { input.insulationMillimeters = $0.map { Int($0) } })
                     Toggle("Fußbodenheizung", isOn: $input.underfloorHeating)
                 } header: {
-                    Text("Fläche und Aufbau")
+                    Text("Aufbau")
+                } footer: {
+                    Text("Vorbelegt aus den Basisdaten der Bauakte.")
                 }
                 Section {
                     HStack(spacing: Space.s) {
@@ -58,9 +59,11 @@ struct RoomEditView: View {
                 } header: {
                     Text("Stand")
                 }
-                Section("Notiz") {
-                    TextField("z. B. Fliesen folgen, Bewegungsfuge an der Tür", text: $input.notes, axis: .vertical)
-                        .lineLimit(2...5)
+                MoreFields("Notiz", isFilled: !input.notes.isEmpty) {
+                    Section {
+                        FormTextField(title: "Notiz", text: $input.notes, prompt: "z. B. Fliesen folgen, Bewegungsfuge an der Tür", lines: 2...5,
+                                      dictation: true, identifier: "roomNotesField")
+                    }
                 }
                 if room != nil {
                     Section {
@@ -102,14 +105,15 @@ struct RoomEditView: View {
 
     private func numberRow(_ title: String, unit: String, value: Binding<Double?>, decimals: Bool = false) -> some View {
         let digits = decimals ? 2 : 0
-        return LabeledContent(title) {
-            HStack(spacing: Space.xs) {
+        return FieldBox(title) {
+            HStack(spacing: Space.s) {
                 TextField("Wert", value: value, format: .number.precision(.fractionLength(0...digits)))
                     .keyboardType(decimals ? .decimalPad : .numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .font(Typo.bodyStrong.monospacedDigit())
+                    .monospacedDigit()
+                    .accessibilityLabel(title)
                 Text(unit).foregroundStyle(Theme.textSecondary)
             }
+            .basicsTextInput()
         }
     }
 

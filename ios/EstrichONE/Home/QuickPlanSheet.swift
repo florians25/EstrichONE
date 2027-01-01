@@ -137,10 +137,9 @@ struct QuickPlanSheet: View {
                 }
             }
             Section("Einsatz") {
-                Picker("Tätigkeit", selection: $activity) {
-                    ForEach(QuickPlan.activities, id: \.self) { Text($0).tag($0) }
+                FieldBox("Tätigkeit") {
+                    FormChoice(values: QuickPlan.activities, selection: $activity, minWidth: 132, identifier: "quickPlanActivity") { $0 }
                 }
-                .accessibilityIdentifier("quickPlanActivity")
                 Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
                 if hasTime {
                     DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; timeEdited = true }),
@@ -233,11 +232,7 @@ struct QuickPlanSheet: View {
         let today = Calendar.current.startOfDay(for: .now)
         let date = Calendar.current.date(byAdding: .day, value: offset, to: today) ?? today
         let selected = Calendar.current.isDate(date, inSameDayAs: day)
-        return Button(title) { day = date }
-            .buttonStyle(.bordered)
-            .tint(selected ? Theme.accent : Theme.textSecondary)
-            .font(Typo.subheadStrong)
-            .accessibilityAddTraits(selected ? .isSelected : [])
+        return PadChoice(title: title, isSelected: selected) { day = date }
             .accessibilityIdentifier("quickPlanDay-\(offset)")
     }
 

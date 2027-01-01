@@ -1,7 +1,7 @@
 import EstrichCore
 import SwiftUI
 
-/// Mehr › Materialbedarf: erfasste Positionen aller Baustellen wie am Desktop (Modul „Bestellungen“, Recht „Material sehen“), je
+/// Materialbedarf: erfasste Positionen aller Baustellen wie am Desktop (Modul „Bestellungen“, Recht „Material sehen“), je
 /// Baustelle ein Abschnitt, nächster Termin zuerst. Das Büro hakt Positionen direkt als „Bestellt“ an und trägt bei Bedarf den
 /// Händler ein oder stellt „Aus Lager“ bereit; Antippen öffnet das Material der Baustelle.
 struct MaterialOverviewView: View {
@@ -12,6 +12,7 @@ struct MaterialOverviewView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var manages = false
+    @State private var requests = false
     @State private var busy = false
     @State private var merchants: [String] = []
     /// Gerade eingetippte Händler, noch nicht gespeichert.
@@ -61,8 +62,9 @@ struct MaterialOverviewView: View {
         }
         .listStyle(.insetGrouped)
         .overlay { if !loaded { ListSkeleton() } }
-        .searchable(text: $search, prompt: "Material, Baustelle, Person oder Händler")
+        .listSearch(text: $search, prompt: "Material, Baustelle, Person oder Händler")
         .pageTitle("Materialbedarf")
+        .appBarAdd("Material erfassen", isActive: requests) { QuickActionCenter.shared.ask(.material) }
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $opened) { bauakte in
             MaterialRequestScreen(bauakte: bauakte, focusEntry: false) { opened = nil }
@@ -125,7 +127,9 @@ struct MaterialOverviewView: View {
 
     private func load() async {
         let permissions = await MaterialPermissions.load(model)
-        manages = MaterialAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions).canManage
+        let access = MaterialAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions)
+        manages = access.canManage
+        requests = access.offersRequest
         guard let client = model.active?.client else {
             error = "Der Materialbedarf ist nur mit Verbindung zum Server verfügbar."
             loaded = true

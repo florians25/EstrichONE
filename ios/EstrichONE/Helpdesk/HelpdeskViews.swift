@@ -89,7 +89,7 @@ struct MyTicketsView: View {
                 }
             }
         }
-        .searchable(text: $search, prompt: "Nummer, Titel, Melder")
+        .listSearch(text: $search, prompt: "Nummer, Titel, Melder")
         .pageTitle("Helpdesk")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
@@ -821,13 +821,6 @@ struct RecordTicketView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Eingang") {
-                    Picker("Eingang", selection: $channel) {
-                        ForEach(TicketChannel.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("recordChannelPicker")
-                }
                 Section {
                     if let reporter {
                         HStack {
@@ -839,9 +832,8 @@ struct RecordTicketView: View {
                             Button("Ändern") { self.reporter = nil }
                         }
                     } else {
-                        TextField("Name, Benutzername, E-Mail oder Telefon", text: $query)
+                        FormTextField(title: "Wer meldet sich?", text: $query, prompt: "Name, E-Mail oder Telefon", required: true, identifier: "recordReporterField")
                             .textInputAutocapitalization(.words)
-                            .accessibilityIdentifier("recordReporterField")
                         ForEach(results.prefix(6)) { person in
                             Button { reporter = person } label: {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -858,16 +850,23 @@ struct RecordTicketView: View {
                     if reporter == nil { Text("Ohne Zugang zu EstrichONE: Namen eintragen.") }
                 }
                 Section("Problem") {
-                    TextField("Kurzbeschreibung", text: $title, axis: .vertical)
-                        .accessibilityIdentifier("recordTitleField")
-                    TextField("Was schildert der Melder?", text: $details, axis: .vertical).lineLimit(3...8)
-                    Picker("Kategorie", selection: $category) {
-                        ForEach(TicketCategory.allCases) { Text($0.title).tag($0) }
-                    }
-                    Picker("Priorität", selection: $priority) {
-                        ForEach(TicketPriority.allCases) { Text($0.title).tag($0) }
-                    }
+                    FormTextField(title: "Was ist das Problem?", text: $title, prompt: "Kurz in einem Satz", required: true, dictation: true, identifier: "recordTitleField")
+                    FormTextField(title: "Beschreibung", text: $details, prompt: "Was schildert der Melder?", lines: 3...8, dictation: true,
+                                  identifier: "recordDetailsField")
                     Toggle("Melder kann deswegen nicht arbeiten", isOn: $blocked)
+                }
+                MoreFields("Eingang, Kategorie, Priorität") {
+                    Section {
+                        FieldBox("Eingang") {
+                            FormChoice(values: TicketChannel.allCases, selection: $channel, identifier: "recordChannelPicker") { $0.title }
+                        }
+                        FieldBox("Kategorie") {
+                            FormChoice(values: TicketCategory.allCases, selection: $category, minWidth: 132, identifier: "recordCategoryChoice") { $0.title }
+                        }
+                        FieldBox("Priorität") {
+                            FormChoice(values: TicketPriority.allCases, selection: $priority, identifier: "recordPriorityChoice") { $0.title }
+                        }
+                    }
                 }
                 Section {
                     Toggle("Selbst übernehmen", isOn: $assignToMe)

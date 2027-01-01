@@ -274,8 +274,6 @@ struct CalendarEditorView: View {
         _draft = State(initialValue: request.draft)
     }
 
-    @State private var showsMore = false
-
     /// Art des Eintrags als Chips wie im Google Kalender (Termin, Baustelle, Abwesenheit).
     private static let kinds: [(value: String, title: String)] = [("appointment", "Termin"), ("siteVisit", "Baustelle"), ("vacation", "Abwesenheit")]
     /// Zwölf Kalenderfarben wie im Web und auf Android (alle mit heller oder dunkler Schrift nach WCAG AA lesbar).
@@ -291,6 +289,11 @@ struct CalendarEditorView: View {
         return invitationsEnabled ? "Teilnehmer und Einladungen per E-Mail in der Weboberfläche" : "Teilnehmer in der Weboberfläche zuordnen"
     }
 
+    /// Beim Bearbeiten gleich aufgeklappt, wenn dort schon etwas steht.
+    private var hasMore: Bool {
+        !request.isNew && (!draft.notes.isEmpty || draft.categoryId != nil || draft.color != nil || !draft.reminderMinutes.isEmpty || draft.kind == "private")
+    }
+
     /// Farbe der gewählten Kategorie (gilt ohne eigene Farbe).
     private var categoryColor: String? {
         draft.categoryId.flatMap { id in categories.first { $0.id == id }?.color }
@@ -300,11 +303,13 @@ struct CalendarEditorView: View {
         ScrollViewReader { proxy in
         Form {
             Section {
-                TextField("Titel hinzufügen", text: $draft.title, axis: .vertical)
-                    .font(.title2)
-                    .lineLimit(1 ... 3)
-                    .focused($titleFocused)
-                    .accessibilityIdentifier("calendarTitleField")
+                FieldBox("Titel", required: true) {
+                    TextField("z. B. Besprechung", text: $draft.title, axis: .vertical)
+                        .lineLimit(1 ... 3)
+                        .focused($titleFocused)
+                        .basicsTextInput()
+                        .accessibilityIdentifier("calendarTitleField")
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Space.s) {
                         ForEach(Self.kinds, id: \.value) { kind in
@@ -313,10 +318,10 @@ struct CalendarEditorView: View {
                                 Text(kind.title)
                                     .font(Typo.bodyStrong)
                                     .foregroundStyle(chosen ? Theme.onAccent : Theme.textPrimary)
-                                    .padding(.horizontal, Space.m)
-                                    .frame(minHeight: 34)
-                                    .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(chosen ? Theme.accentFill : Color.clear) }
-                                    .overlay { if !chosen { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.separator) } }
+                                    .padding(.horizontal, Space.l)
+                                    .frame(minHeight: Size.minTap)
+                                    .background { RoundedRectangle(cornerRadius: Radius.m, style: .continuous).fill(chosen ? Theme.accentFill : Theme.surface) }
+                                    .overlay { if !chosen { RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.fieldBorder) } }
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -326,9 +331,9 @@ struct CalendarEditorView: View {
                                 Label("Einsatz (Baustelle)", systemImage: "building.2")
                                     .font(Typo.bodyStrong)
                                     .foregroundStyle(Theme.textPrimary)
-                                    .padding(.horizontal, Space.m)
-                                    .frame(minHeight: 34)
-                                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.separator) }
+                                    .padding(.horizontal, Space.l)
+                                    .frame(minHeight: Size.minTap)
+                                    .overlay { RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.fieldBorder) }
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint("Echten Einsatz planen: Baustelle, Mitarbeiter und Tätigkeit")
@@ -346,12 +351,11 @@ struct CalendarEditorView: View {
                 if draft.scope != .occurrence {
                     CalendarRepeatRows(draft: $draft)
                 }
-                if !showsMore {
-                    Button("Weitere Optionen") { withAnimation { showsMore = true } }
-                        .foregroundStyle(Theme.textSecondary)
-                }
             }
-            if showsMore {
+            Section {
+                FormTextField(title: "Ort", text: $draft.location, prompt: "Adresse oder Raum", identifier: "calendarLocationField")
+            }
+            MoreFields("Erinnerung, Kategorie, Farbe, Notizen, Kalender", isFilled: hasMore) {
                 Section {
                     if calendars.count > 1 || draft.calendarId == nil {
                         Picker(selection: $draft.calendarId) {
@@ -371,85 +375,80 @@ struct CalendarEditorView: View {
                         Label("Privat", systemImage: "lock")
                     }
                 }
-            }
-            Section {
-                Label {
-                    Text(participantsText)
-                        .foregroundStyle(Theme.textSecondary)
-                } icon: { Image(systemName: "person.2") }
-                Label {
-                    TextField("Ort hinzufügen", text: $draft.location)
-                } icon: { Image(systemName: "mappin.and.ellipse") }
-            }
-            Section {
-                ForEach(draft.reminderMinutes, id: \.self) { minutes in
-                    HStack {
-                        Label(CalendarReminderOption.text(minutes), systemImage: "bell")
-                        Spacer()
-                        Button { draft.reminderMinutes.removeAll { $0 == minutes } } label: { Image(systemName: "xmark").foregroundStyle(Theme.textSecondary) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Erinnerung entfernen")
-                    }
+                Section {
+                    Label {
+                        Text(participantsText)
+                            .foregroundStyle(Theme.textSecondary)
+                    } icon: { Image(systemName: "person.2") }
                 }
-                if draft.reminderMinutes.count < 5 {
-                    Menu {
-                        ForEach(CalendarReminderOption.minutes.filter { !draft.reminderMinutes.contains($0) }, id: \.self) { minutes in
-                            Button(CalendarReminderOption.text(minutes)) { draft.reminderMinutes.append(minutes) }
+                Section {
+                    ForEach(draft.reminderMinutes, id: \.self) { minutes in
+                        HStack {
+                            Label(CalendarReminderOption.text(minutes), systemImage: "bell")
+                            Spacer()
+                            Button { draft.reminderMinutes.removeAll { $0 == minutes } } label: { Image(systemName: "xmark").foregroundStyle(Theme.textSecondary) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Erinnerung entfernen")
                         }
-                    } label: {
-                        Label("Weitere Erinnerung hinzufügen", systemImage: draft.reminderMinutes.isEmpty ? "bell" : "plus")
                     }
-                }
-            } footer: {
-                Text("Erinnerungen kommen als Mitteilung auf Ihre Geräte, höchstens fünf je Termin.")
-            }
-            Section {
-                if !categories.isEmpty {
-                    Picker(selection: $draft.categoryId) {
-                        Text("Keine Kategorie").tag(UUID?.none)
-                        ForEach(categories.filter { $0.active || $0.id == draft.categoryId }) { category in
-                            Label {
-                                Text(category.name)
-                            } icon: {
-                                Image(systemName: "circle.fill").foregroundStyle(Color(hexString: category.color) ?? Theme.accent)
+                    if draft.reminderMinutes.count < 5 {
+                        Menu {
+                            ForEach(CalendarReminderOption.minutes.filter { !draft.reminderMinutes.contains($0) }, id: \.self) { minutes in
+                                Button(CalendarReminderOption.text(minutes)) { draft.reminderMinutes.append(minutes) }
                             }
-                            .tag(Optional(category.id))
+                        } label: {
+                            Label("Weitere Erinnerung hinzufügen", systemImage: draft.reminderMinutes.isEmpty ? "bell" : "plus")
                         }
-                    } label: {
-                        Label("Kategorie", systemImage: "tag")
                     }
-                    .accessibilityIdentifier("calendarCategoryPicker")
+                } footer: {
+                    Text("Erinnerungen kommen als Mitteilung auf Ihre Geräte, höchstens fünf je Termin.")
                 }
-                HStack(spacing: Space.s) {
-                    Image(systemName: "paintpalette").foregroundStyle(Theme.textSecondary)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Space.s) {
-                            Button { draft.color = nil } label: {
-                                Text(categoryColor == nil ? "Kalenderfarbe" : "Farbe der Kategorie").font(Typo.meta).padding(.horizontal, Space.s).frame(minHeight: 30)
-                                    .overlay { Capsule().strokeBorder(draft.color == nil ? Theme.accent : Theme.separator, lineWidth: draft.color == nil ? 2 : 1) }
+                Section {
+                    if !categories.isEmpty {
+                        Picker(selection: $draft.categoryId) {
+                            Text("Keine Kategorie").tag(UUID?.none)
+                            ForEach(categories.filter { $0.active || $0.id == draft.categoryId }) { category in
+                                Label {
+                                    Text(category.name)
+                                } icon: {
+                                    Image(systemName: "circle.fill").foregroundStyle(Color(hexString: category.color) ?? Theme.accent)
+                                }
+                                .tag(Optional(category.id))
                             }
-                            .buttonStyle(.plain)
-                            ForEach(Self.colors, id: \.hex) { color in
-                                let chosen = draft.color?.uppercased() == color.hex
-                                Button { draft.color = color.hex } label: {
-                                    Circle().fill(Color(hexString: color.hex) ?? Theme.accent).frame(width: 28, height: 28)
-                                        .overlay {
-                                            if chosen {
-                                                Image(systemName: "checkmark").font(.caption.bold())
-                                                    .foregroundStyle(CalendarContrast.prefersDarkText(color.hex) ? Color(hex: 0x1D1D1F) : .white)
-                                            }
-                                        }
+                        } label: {
+                            Label("Kategorie", systemImage: "tag")
+                        }
+                        .accessibilityIdentifier("calendarCategoryPicker")
+                    }
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "paintpalette").foregroundStyle(Theme.textSecondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Space.s) {
+                                Button { draft.color = nil } label: {
+                                    Text(categoryColor == nil ? "Kalenderfarbe" : "Farbe der Kategorie").font(Typo.meta).padding(.horizontal, Space.s).frame(minHeight: 30)
+                                        .overlay { Capsule().strokeBorder(draft.color == nil ? Theme.accent : Theme.separator, lineWidth: draft.color == nil ? 2 : 1) }
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("Farbe \(color.name)")
-                                .accessibilityAddTraits(chosen ? .isSelected : [])
+                                ForEach(Self.colors, id: \.hex) { color in
+                                    let chosen = draft.color?.uppercased() == color.hex
+                                    Button { draft.color = color.hex } label: {
+                                        Circle().fill(Color(hexString: color.hex) ?? Theme.accent).frame(width: 28, height: 28)
+                                            .overlay {
+                                                if chosen {
+                                                    Image(systemName: "checkmark").font(.caption.bold())
+                                                        .foregroundStyle(CalendarContrast.prefersDarkText(color.hex) ? Color(hex: 0x1D1D1F) : .white)
+                                                }
+                                            }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Farbe \(color.name)")
+                                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                                }
                             }
                         }
                     }
+                    FormTextField(title: "Beschreibung", text: $draft.notes, prompt: "Notizen zum Termin", lines: 2 ... 8, dictation: true, identifier: "calendarNotesField")
                 }
-                Label {
-                    TextField("Beschreibung hinzufügen", text: $draft.notes, axis: .vertical).lineLimit(2 ... 8)
-                } icon: { Image(systemName: "text.alignleft") }
             }
             if !request.isNew, draft.scope != .series {
                 Section {

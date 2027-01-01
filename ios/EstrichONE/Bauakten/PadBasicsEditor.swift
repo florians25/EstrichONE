@@ -587,7 +587,7 @@ struct PadChoice: View {
 }
 
 /// Textfeld in einheitlicher Höhe, wächst mit dem Text; das Mikrofon rechts im Feld diktiert hinein. Tonaufnahmen werden nie
-/// gespeichert (wie bei ``DictationRow``).
+/// gespeichert oder gesendet; die Erkennung läuft, wo das Gerät es kann, auf dem Gerät.
 struct PadTextInput: View {
     let prompt: String
     let label: String
@@ -596,6 +596,7 @@ struct PadTextInput: View {
     let dictation: Bool
     let identifier: String
 
+    @Environment(\.shotScene) private var shotScene
     @State private var speech = Dictation()
     @State private var base = ""
     @FocusState private var isFocused: Bool
@@ -632,7 +633,16 @@ struct PadTextInput: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onAppear { speech.onTranscript = { transcript in text = base + transcript } }
+        .onAppear {
+            speech.onTranscript = { transcript in text = base + transcript }
+            #if DEBUG
+            // Screenshot-Modus: laufendes Diktat vorführen (im Simulator gibt es kein Mikrofon).
+            if shotScene == "tagebuch-diktat", identifier == "diaryTextField", !speech.isActive {
+                base = ""
+                speech.simulateListening("Estrich im Erdgeschoss eingebracht, 65 Millimeter. Randdämmstreifen im Bad nachgesetzt.")
+            }
+            #endif
+        }
         .onDisappear { if speech.isActive { speech.stop() } }
     }
 

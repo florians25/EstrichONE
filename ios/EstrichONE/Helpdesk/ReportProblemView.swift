@@ -33,33 +33,17 @@ struct ReportProblemView: View {
             Form {
                 if withoutSignIn {
                     Section {
-                        TextField("Ihr Name", text: $reporterName)
+                        FormTextField(title: "Ihr Name", text: $reporterName, prompt: "Vor- und Nachname", identifier: "reporterNameField")
                             .textContentType(.name)
-                            .accessibilityIdentifier("reporterNameField")
                     } footer: {
                         Text("Die IT sieht Ihren Namen so, wie Sie ihn eingeben.")
                     }
                 }
                 Section {
-                    TextField("Was ist passiert?", text: $title, axis: .vertical)
-                        .accessibilityIdentifier("ticketTitleField")
-                    TextField("Details (optional)", text: $details, axis: .vertical)
-                        .lineLimit(3...8)
-                    Picker("Kategorie", selection: $category) {
-                        ForEach(TicketCategory.allCases) { Text($0.title).tag($0) }
-                    }
-                    if let subcategories = options?.subcategories(of: category), !subcategories.isEmpty {
-                        Picker("Genauer", selection: $subcategoryId) {
-                            Text("Keine Angabe").tag(UUID?.none)
-                            ForEach(subcategories) { Text($0.name).tag(Optional($0.id)) }
-                        }
-                        .accessibilityIdentifier("ticketSubcategoryPicker")
-                    }
-                    if !withoutSignIn {
-                        Picker("Priorität", selection: $priority) {
-                            ForEach(TicketPriority.allCases) { Text($0.title).tag($0) }
-                        }
-                    }
+                    FormTextField(title: "Was ist passiert?", text: $title, prompt: "Kurz in einem Satz", required: true, dictation: true,
+                                  identifier: "ticketTitleField")
+                    FormTextField(title: "Beschreibung", text: $details, prompt: "Was haben Sie gerade gemacht?", lines: 3...8, dictation: true,
+                                  identifier: "ticketDetailsField")
                     Toggle("Dringend: Arbeiten nicht möglich", isOn: $blocked)
                 }
                 if !withoutSignIn {
@@ -68,6 +52,25 @@ struct ReportProblemView: View {
                     Section {
                         PhotosPicker(selection: $pickerItems, maxSelectionCount: 5, matching: .images) {
                             Label(attachmentText, systemImage: "paperclip")
+                        }
+                    }
+                }
+                MoreFields(withoutSignIn ? "Kategorie" : "Kategorie, Priorität") {
+                    Section {
+                        FieldBox("Kategorie") {
+                            FormChoice(values: TicketCategory.allCases, selection: $category, minWidth: 132, identifier: "ticketCategoryChoice") { $0.title }
+                        }
+                        if let subcategories = options?.subcategories(of: category), !subcategories.isEmpty {
+                            Picker("Genauer", selection: $subcategoryId) {
+                                Text("Keine Angabe").tag(UUID?.none)
+                                ForEach(subcategories) { Text($0.name).tag(Optional($0.id)) }
+                            }
+                            .accessibilityIdentifier("ticketSubcategoryPicker")
+                        }
+                        if !withoutSignIn {
+                            FieldBox("Priorität") {
+                                FormChoice(values: TicketPriority.allCases, selection: $priority, identifier: "ticketPriorityChoice") { $0.title }
+                            }
                         }
                     }
                 }

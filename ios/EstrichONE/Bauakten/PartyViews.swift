@@ -197,7 +197,6 @@ struct PartyEditView: View {
                             Text("Eigene Angaben gelten nur für diese Bauakte.")
                         }
                     }
-                    roleSection
                     detailsSection
                     if !duplicates.isEmpty, linked == nil {
                         duplicateSection
@@ -249,40 +248,36 @@ struct PartyEditView: View {
         }
     }
 
-    private var roleSection: some View {
-        Section {
-            Picker("Rolle", selection: $edit.role) {
-                ForEach(PartyRole.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            Toggle("Hauptkontakt der Bauakte", isOn: $edit.isPrimary)
-        } footer: {
-            Text("Es gibt nur einen Hauptkontakt.")
-        }
-    }
-
+    /// Zuerst Name, Rolle und Nummer, damit man vor Ort schnell fertig ist; der Rest unter „Weitere Angaben“.
+    @ViewBuilder
     private var detailsSection: some View {
-        Group {
-            Section("Person") {
-                TextField(linked == nil ? "Name (Pflicht)" : "Name wie im Kundenstamm", text: $edit.name)
-                    .textContentType(.name)
-                    .accessibilityIdentifier("partyNameField")
-                TextField("Firma", text: $edit.company).textContentType(.organizationName)
+        Section {
+            FormTextField(title: "Name", text: $edit.name, prompt: linked == nil ? "Vor- und Nachname" : "Wie im Kundenstamm", required: linked == nil,
+                          identifier: "partyNameField")
+                .textContentType(.name)
+            FieldBox("Rolle") {
+                FormChoice(values: PartyRole.allCases, selection: $edit.role, minWidth: 132, identifier: "partyRoleChoice") { $0.title }
             }
-            Section("Erreichbarkeit") {
-                TextField("Telefon", text: $edit.phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
-                TextField("Mobil", text: $edit.mobile).keyboardType(.phonePad)
-                TextField("E-Mail", text: $edit.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+            FormTextField(title: "Mobil", text: $edit.mobile, prompt: "Nummer", identifier: "partyMobileField")
+                .keyboardType(.phonePad)
+            FormTextField(title: "Telefon", text: $edit.phone, prompt: "Nummer", identifier: "partyPhoneField")
+                .keyboardType(.phonePad)
+                .textContentType(.telephoneNumber)
+            Toggle("Hauptkontakt der Bauakte", isOn: $edit.isPrimary)
+        }
+        MoreFields("Firma, E-Mail, Anschrift, Notiz", isFilled: [edit.company, edit.email, edit.street, edit.postalCode, edit.city, edit.note].contains { !$0.isEmpty }) {
+            Section {
+                FormTextField(title: "Firma", text: $edit.company, prompt: "Firmenname", identifier: "partyCompanyField")
+                    .textContentType(.organizationName)
+                FormTextField(title: "E-Mail", text: $edit.email, prompt: "name@beispiel.de", identifier: "partyEmailField")
+                    .keyboardType(.emailAddress).textInputAutocapitalization(.never)
                     .autocorrectionDisabled().textContentType(.emailAddress)
             }
             Section("Anschrift") {
-                TextField("Straße und Nr.", text: $edit.street).textContentType(.streetAddressLine1)
-                HStack {
-                    TextField("PLZ", text: $edit.postalCode).keyboardType(.numberPad).frame(maxWidth: 90)
-                    TextField("Ort", text: $edit.city)
-                }
+                AddressInputs(street: $edit.street, postalCode: $edit.postalCode, city: $edit.city, identifier: "party")
             }
-            Section("Notiz") {
-                TextField("z. B. erreichbar ab 7 Uhr, Schlüssel bei …", text: $edit.note, axis: .vertical).lineLimit(2...5)
+            Section {
+                FormTextField(title: "Notiz", text: $edit.note, prompt: "z. B. erreichbar ab 7 Uhr", lines: 2...5, dictation: true, identifier: "partyNoteField")
             }
         }
     }

@@ -24,13 +24,10 @@ struct NewNoteView: View {
                     }
                 }
                 Section {
-                    TextField("Zum Beispiel: Schlüssel liegt beim Nachbarn, Haus Nr. 3", text: $text, axis: .vertical)
-                        .lineLimit(6...16)
-                        .font(Typo.body)
+                    PadTextInput(prompt: "Zum Beispiel: Schlüssel liegt beim Nachbarn, Haus Nr. 3", label: "Notiz", text: $text, lines: 6...16,
+                                 dictation: true, identifier: "noteTextField")
                         .focused($focused)
-                        .accessibilityLabel("Notiz")
-                        .accessibilityIdentifier("noteTextField")
-                    DictationRow(text: $text)
+                        .padding(.vertical, Space.xs)
                 } footer: {
                     Text("Für alle Beteiligten der Bauakte sichtbar.")
                 }

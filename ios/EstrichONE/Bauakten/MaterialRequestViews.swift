@@ -189,11 +189,7 @@ struct MaterialRequestScreen: View {
     private var entrySection: some View {
         Section {
             VStack(alignment: .leading, spacing: Space.m) {
-                if groups.count <= 4 {
-                    groupPicker.pickerStyle(.segmented).labelsHidden()
-                } else {
-                    groupPicker.pickerStyle(.menu)
-                }
+                groupPicker
                 MaterialEntryField(text: $entryText, quantity: $entryQuantity, unit: $entryUnit, group: group, read: read) { Task { await addEntry() } }
             }
             .padding(.vertical, Space.xs)
@@ -216,10 +212,9 @@ struct MaterialRequestScreen: View {
     private var group: MaterialGroup? { groups.first { $0.key == groupKey } }
 
     private var groupPicker: some View {
-        Picker("Materialgruppe", selection: $groupKey) {
-            ForEach(groups) { Text($0.label).tag($0.key) }
+        FormChoice(values: groups.map(\.key), selection: $groupKey, minWidth: groups.count == 4 ? 132 : 104, identifier: "materialGroup") { key in
+            groups.first { $0.key == key }?.label ?? key
         }
-        .accessibilityIdentifier("materialGroup")
     }
 
     private func read(_ text: String) -> MaterialEntry? {
@@ -777,7 +772,7 @@ private struct MaterialEntryField: View {
             }
             .padding(.leading, Space.l)
             .padding(.trailing, Space.xs)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .fieldFrame()
             if let note {
                 Text(note)
                     .font(Typo.meta)
@@ -799,8 +794,8 @@ private struct MaterialEntryField: View {
                     .font(Typo.body)
                     .foregroundStyle(Theme.accent)
                     .padding(.horizontal, Space.m)
-                    .frame(maxWidth: .infinity, minHeight: Size.minTap)
-                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                    .frame(maxWidth: .infinity, minHeight: PadEditor.control)
+                    .fieldFrame()
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Einheit")
@@ -1439,8 +1434,7 @@ struct ShoppingLineEditor: View {
                     .accessibilityIdentifier("shoppingEditDelivery")
                     Toggle("Benötigt bis", isOn: $hasDate.animation())
                     if hasDate { DatePicker("Datum", selection: $date, in: Date.now.addingTimeInterval(-86_400)..., displayedComponents: .date) }
-                    TextField("Bemerkung (optional)", text: $note, axis: .vertical)
-                        .lineLimit(1...4)
+                    FormTextField(title: "Bemerkung", text: $note, prompt: "z. B. bitte vor 8 Uhr", lines: 1...4, dictation: true, identifier: "shoppingEditNote")
                 } footer: {
                     Text(line.delivery == .pickup ? "Das Material wird im Lager abgeholt." : "Das Material wird auf die Baustelle geliefert.")
                 }

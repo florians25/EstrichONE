@@ -162,12 +162,12 @@ struct TodayJobRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(job.title)
                     .font(.headline)
-                    .foregroundStyle(phase == .finished ? Color.secondary : Color.primary)
+                    .foregroundStyle(phase == .finished ? Theme.textSecondary : Theme.textPrimary)
                     .lineLimit(large ? 3 : 1)
                 if large, let place = placeText {
                     Text(place)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(3)
                 } else if let address = job.address {
                     // Entfernung bleibt stehen, die Adresse kürzt sich.
@@ -182,7 +182,7 @@ struct TodayJobRow: View {
                         }
                     }
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                 }
                 statusLine
             }
@@ -203,7 +203,7 @@ struct TodayJobRow: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(job.timeText)
                     .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                 if let note {
                     Text(note.text).font(.subheadline.weight(.semibold)).foregroundStyle(note.tint)
                 }
@@ -212,11 +212,11 @@ struct TodayJobRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(job.startText ?? "ganztägig")
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(phase == .running ? Color.accentColor : (phase == .finished ? Color.secondary : Color.primary))
+                    .foregroundStyle(phase == .running ? Color.accentColor : (phase == .finished ? Theme.textSecondary : Theme.textPrimary))
                 if let note {
                     Text(note.text).font(.caption.weight(.semibold)).foregroundStyle(note.tint)
                 } else if let end = job.endText {
-                    Text(end).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(end).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                 }
             }
             .lineLimit(1)
@@ -231,7 +231,7 @@ struct TodayJobRow: View {
             return (text: "Jetzt", tint: Color.accentColor)
         case .upcoming:
             guard let text = phase.text else { return nil }
-            return (text: text, tint: Color.secondary)
+            return (text: text, tint: Theme.textSecondary)
         case .finished, .unknown:
             return nil
         }
@@ -260,13 +260,13 @@ struct TodayJobRow: View {
             }
             // Kolonne nur als Farbpunkt (Name im Bedienungshilfen-Text und in der Bauakte).
             Text(job.activity)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
                 .layoutPriority(-1)
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 if !job.warnings.isEmpty {
-                    badge("exclamationmark.triangle.fill", count: job.warnings.count > 1 ? job.warnings.count : nil, tint: .orange)
+                    badge("exclamationmark.triangle.fill", count: job.warnings.count > 1 ? job.warnings.count : nil, tint: Theme.warning)
                 }
                 if let supply = power { supplyBadge("bolt.fill", supply: supply) }
                 if let supply = water { supplyBadge("drop.fill", supply: supply) }
@@ -294,13 +294,13 @@ struct TodayJobRow: View {
     private func supplyBadge(_ symbol: String, supply: SiteSupply) -> some View {
         Image(systemName: symbol)
             .imageScale(.small)
-            .foregroundStyle(supply == .available ? Color.secondary : Color.orange)
+            .foregroundStyle(supply == .available ? Theme.textSecondary : Theme.warning)
             .overlay {
                 if supply == .missing {
                     Image(systemName: "line.diagonal")
                         .imageScale(.medium)
                         .fontWeight(.bold)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Theme.warning)
                 }
             }
     }
@@ -367,7 +367,7 @@ struct TodayJobDetails: View {
         ForEach(job.warnings, id: \.self) { warning in
             Label(warning, systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline)
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(Theme.warning)
                 .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
         }
         if let entry = openTasks, let open = DiaryJournal.clean(entry.journal.openTasks) {
@@ -377,7 +377,7 @@ struct TodayJobDetails: View {
                     Text(open).font(.subheadline).foregroundStyle(.primary)
                         .lineLimit(typeSize.isAccessibilitySize ? 8 : 4)
                     Text("Aus dem Tagesbericht vom \(CalendarDay.date(entry.day).map { $0.formatted(date: .numeric, time: .omitted) } ?? entry.day)")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             } icon: {
                 Image(systemName: "checklist").foregroundStyle(Theme.warning)
@@ -387,9 +387,9 @@ struct TodayJobDetails: View {
         }
         if let notes = job.notes?.compactText {
             Label {
-                Text(notes).foregroundStyle(.secondary)
+                Text(notes).foregroundStyle(Theme.textSecondary)
             } icon: {
-                Image(systemName: "text.bubble").foregroundStyle(.secondary)
+                Image(systemName: "text.bubble").foregroundStyle(Theme.textSecondary)
             }
             .font(.subheadline)
             .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
@@ -455,8 +455,8 @@ struct TodayHintRow: View {
 
     private var tint: Color {
         switch hint.tone {
-        case .critical: .red
-        case .warning: .orange
+        case .critical: Theme.danger
+        case .warning: Theme.warning
         case .normal: .accentColor
         }
     }
@@ -470,7 +470,7 @@ struct TodayHintRow: View {
                     if let detail = hint.detail {
                         Text(detail)
                             .font(.subheadline)
-                            .foregroundStyle(hint.tone == .normal ? Color.secondary : tint)
+                            .foregroundStyle(hint.tone == .normal ? Theme.textSecondary : tint)
                     }
                 }
             } icon: {

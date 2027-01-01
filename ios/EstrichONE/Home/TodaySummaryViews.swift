@@ -47,7 +47,7 @@ struct StaffingRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.headline)
                     if let address = row.address {
-                        Text(address).font(.footnote).foregroundStyle(.secondary)
+                        Text(address).font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -60,7 +60,7 @@ struct StaffingRow: View {
                             if row.crewName != nil {
                                 Circle().fill(Color(hexString: row.crewColor) ?? Color.accentColor).frame(width: 8, height: 8)
                             }
-                            Text(side).foregroundStyle(.secondary)
+                            Text(side).foregroundStyle(Theme.textSecondary)
                         }
                         .font(.footnote)
                     }
@@ -86,13 +86,13 @@ struct StaffingRow: View {
             if large {
                 Text(row.timeText)
                     .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(times.start)
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                     if let end = times.end {
-                        Text(end).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(end).font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .lineLimit(1)
@@ -105,7 +105,7 @@ struct StaffingRow: View {
                 Label(row.peopleText, systemImage: row.isUnstaffed ? "person.crop.circle.badge.exclamationmark" : "person.2")
                     .labelStyle(TightLabelStyle())
                     .font(.subheadline)
-                    .foregroundStyle(row.isUnstaffed ? Color.red : Color.secondary)
+                    .foregroundStyle(row.isUnstaffed ? Theme.danger : Theme.textSecondary)
                     .lineLimit(large ? 2 : 1)
                 if let side = row.sideText {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -115,7 +115,7 @@ struct StaffingRow: View {
                                 .frame(width: 7, height: 7)
                         }
                         Text(side)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                             .lineLimit(1)
                     }
                     .font(.footnote)
@@ -125,7 +125,7 @@ struct StaffingRow: View {
                           systemImage: "exclamationmark.triangle.fill")
                         .labelStyle(TightLabelStyle())
                         .font(.footnote)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Theme.warning)
                         .lineLimit(1)
                 }
             }

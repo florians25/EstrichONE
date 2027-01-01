@@ -376,13 +376,20 @@ struct DiaryEntryEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Was wurde gemacht?") {
-                    TextField("Tätigkeit", text: $text, axis: .vertical).lineLimit(4...12).accessibilityIdentifier("diaryEditText")
-                    DictationRow(text: $text)
+                Section {
+                    FormTextField(title: "Was wurde gemacht?", text: $text, prompt: "Tätigkeit", required: true, lines: 4...12, dictation: true,
+                                  identifier: "diaryEditText")
+                    FormTextField(title: "Noch zu tun", text: $openTasks, prompt: "Für den nächsten Einsatz", lines: 2...8, dictation: true,
+                                  identifier: "diaryEditOpenTasks")
                 }
-                Section("Noch zu tun") { TextField("Für den nächsten Einsatz", text: $openTasks, axis: .vertical).lineLimit(2...8) }
-                Section("Behinderungen") { TextField("Optional", text: $hindrances, axis: .vertical).lineLimit(2...8) }
-                Section("Anmerkungen") { TextField("Optional", text: $remarks, axis: .vertical).lineLimit(2...8) }
+                MoreFields("Behinderungen, Anmerkungen", isFilled: !hindrances.isEmpty || !remarks.isEmpty) {
+                    Section {
+                        FormTextField(title: "Behinderungen", text: $hindrances, prompt: "z. B. kein Wasser auf der Baustelle", lines: 2...8, dictation: true,
+                                      identifier: "diaryEditHindrances")
+                        FormTextField(title: "Anmerkungen", text: $remarks, prompt: "z. B. Absprachen mit dem Bauherrn", lines: 2...8, dictation: true,
+                                      identifier: "diaryEditRemarks")
+                    }
+                }
             }
             .pageTitle("Bericht bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
@@ -441,12 +448,7 @@ struct DiaryAmendSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Was ist nachzutragen?", text: $note, axis: .vertical)
-                        .lineLimit(3...8)
-                        .accessibilityIdentifier("diaryAmendNote")
-                    DictationRow(text: $note)
-                } header: {
-                    Text("Notiz")
+                    FormTextField(title: "Was ist nachzutragen?", text: $note, prompt: "Kurze Notiz", lines: 3...8, dictation: true, identifier: "diaryAmendNote")
                 } footer: {
                     Text("Wird mit Datum und Uhrzeit unter Anmerkungen angefügt.")
                 }

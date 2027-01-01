@@ -529,28 +529,6 @@ extension View {
     }
 }
 
-/// Eingabefeld in Formularen mit kleiner Beschriftung darüber – bleibt lesbar, wenn das Feld schon ausgefüllt ist.
-struct LabeledField<Field: View>: View {
-    let title: String
-    @ViewBuilder let field: () -> Field
-
-    init(_ title: String, @ViewBuilder field: @escaping () -> Field) {
-        self.title = title
-        self.field = field
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(Typo.label)
-                .foregroundStyle(Theme.textSecondary)
-            field()
-                .font(Typo.body)
-        }
-        .padding(.vertical, 2)
-    }
-}
-
 /// Auswählbare Kapsel (Textbaustein, Wetter, Geschoss): mindestens 44 pt hoch, gewählt in Akzentfarbe.
 struct SelectableChipLabel: View {
     let title: String
@@ -567,9 +545,9 @@ struct SelectableChipLabel: View {
         .font(Typo.subheadStrong)
         .padding(.horizontal, Space.m + 2)
         .frame(minHeight: Size.minTap)
-        .background(isSelected ? Theme.accentSoft : Theme.fill, in: Capsule())
-        .overlay(Capsule().strokeBorder(isSelected ? Theme.accent.opacity(0.5) : .clear, lineWidth: 1.5))
-        .foregroundStyle(isSelected ? Theme.accent : Theme.textPrimary)
+        .background(isSelected ? Theme.accentFill : Theme.surface, in: Capsule())
+        .overlay(Capsule().strokeBorder(isSelected ? .clear : Theme.fieldBorder, lineWidth: 1))
+        .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
         .contentShape(Capsule())
     }
 }

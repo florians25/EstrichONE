@@ -216,9 +216,11 @@ struct EditDocumentView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Titel", text: $title)
-                Picker("Dokumentart", selection: $category) {
-                    ForEach(DocumentCategory.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                Section {
+                    FormTextField(title: "Titel", text: $title, prompt: "Titel des Dokuments", required: true, identifier: "documentTitleField")
+                    FieldBox("Dokumentart") {
+                        FormChoice(values: DocumentCategory.allCases, selection: $category, minWidth: 132, identifier: "documentCategoryChoice") { $0.title }
+                    }
                 }
             }
             .pageTitle("Dokument")

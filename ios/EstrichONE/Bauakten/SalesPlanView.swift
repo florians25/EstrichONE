@@ -86,7 +86,7 @@ private struct SalesPlanRowView: View {
                 Text(row.title)
                 Text(row.detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                 if !row.due.isEmpty {
                     Text(row.due)
                         .font(.subheadline)

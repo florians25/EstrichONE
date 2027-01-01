@@ -280,7 +280,7 @@ struct SectionEditButton: View {
 }
 
 /// Mehrzeiliger Editor für Freitexte: Überschrift über dem Feld, ausreichend hoch (mindestens vier Zeilen), wächst mit
-/// dem Text, Beispiel als Platzhalter. Für Formulare (`Form`/`List`).
+/// dem Text, Beispiel als Platzhalter, Mikrofon im Feld. Für Formulare (`Form`/`List`).
 struct FreeTextEditor: View {
     let title: String
     var prompt: String = ""
@@ -290,17 +290,8 @@ struct FreeTextEditor: View {
     var identifier: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(title)
-                .font(Typo.metaStrong)
-                .foregroundStyle(Theme.textSecondary)
-            TextField(prompt.isEmpty ? title : prompt, text: $text, axis: .vertical)
-                .lineLimit(minLines...maxLines)
-                .font(Typo.body)
-                .accessibilityLabel(title)
-                .accessibilityIdentifier(identifier ?? "freeTextEditor")
-        }
-        .padding(.vertical, Space.xs)
+        FormTextField(title: title, text: $text, prompt: prompt.isEmpty ? title : prompt, lines: minLines...maxLines, dictation: true,
+                      identifier: identifier ?? "freeTextEditor")
     }
 }
 

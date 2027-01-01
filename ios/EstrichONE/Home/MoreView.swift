@@ -330,7 +330,7 @@ struct DeviceAndAppView: View {
                 HStack {
                     Text("Cache leeren")
                     Spacer()
-                    if clearing { ProgressView() } else { Text(releasableText).foregroundStyle(.secondary) }
+                    if clearing { ProgressView() } else { Text(releasableText).foregroundStyle(Theme.textSecondary) }
                 }
             }
             .disabled(clearing || usage == nil)

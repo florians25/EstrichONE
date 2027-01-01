@@ -95,25 +95,9 @@ struct NewAcceptanceView: View {
                         Text("Jeder Eintrag wird als Aufgabe mit Frist angelegt.")
                     }
                 }
-                // Beschriftung bleibt sichtbar, auch wenn die Felder vorausgefüllt sind.
-                Section("Teilnehmer und Ort") {
-                    LabeledField("Auftraggeber") {
-                        TextField("Name", text: $clientName)
-                            .textContentType(.name)
-                            .accessibilityIdentifier("acceptanceClientField")
-                    }
-                    LabeledField("Auftragnehmer") {
-                        TextField("Name, Firma", text: $contractorName)
-                            .accessibilityIdentifier("acceptanceContractorField")
-                    }
-                    LabeledField("Ort") {
-                        TextField("Adresse der Baustelle", text: $location)
-                    }
-                }
-                Section("Abgenommene Leistung") {
-                    TextField("z. B. Zementestrich CT-C25-F4, EG und OG", text: $scope, axis: .vertical)
-                        .lineLimit(2...6)
-                        .accessibilityIdentifier("acceptanceScopeField")
+                Section {
+                    FormTextField(title: "Abgenommene Leistung", text: $scope, prompt: "z. B. Zementestrich CT-C25-F4, EG und OG", lines: 2...6,
+                                  dictation: true, identifier: "acceptanceScopeField")
                 }
                 defectSection
                 Section {
@@ -126,11 +110,18 @@ struct NewAcceptanceView: View {
                 } header: {
                     Text("Fotos")
                 }
-                Section("Notizen") {
-                    TextField("Absprachen, Restarbeiten, Besonderheiten", text: $notes, axis: .vertical)
-                        .lineLimit(3...12)
-                        .accessibilityIdentifier("acceptanceNotesField")
-                    DictationRow(text: $notes)
+                // Aus der Bauakte vorausgefüllt: nur zum Prüfen.
+                Section("Teilnehmer und Ort") {
+                    FormTextField(title: "Auftraggeber", text: $clientName, prompt: "Name", identifier: "acceptanceClientField")
+                        .textContentType(.name)
+                    FormTextField(title: "Auftragnehmer", text: $contractorName, prompt: "Name, Firma", identifier: "acceptanceContractorField")
+                    FormTextField(title: "Ort", text: $location, prompt: "Adresse der Baustelle", identifier: "acceptanceLocationField")
+                }
+                MoreFields("Notizen", isFilled: !notes.isEmpty) {
+                    Section {
+                        FormTextField(title: "Notizen", text: $notes, prompt: "Absprachen, Restarbeiten, Besonderheiten", lines: 3...12, dictation: true,
+                                      identifier: "acceptanceNotesField")
+                    }
                 }
                 Section {
                     signatureRow(.client, data: clientSignature)

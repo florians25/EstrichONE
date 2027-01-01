@@ -108,11 +108,9 @@ struct SchemaInspectionView: View {
                         }
                     }
                 }
-                Section("Notizen") {
-                    TextField("Besonderheiten, Absprachen, Maße", text: $notes, axis: .vertical)
-                        .lineLimit(3...10)
-                        .accessibilityIdentifier("inspectionNotesField")
-                    DictationRow(text: $notes)
+                Section {
+                    FormTextField(title: "Notizen", text: $notes, prompt: "Besonderheiten, Absprachen, Maße", lines: 3...10, dictation: true,
+                                  identifier: "inspectionNotesField")
                 }
                 Section {
                     Button { capture(Self.general) } label: {

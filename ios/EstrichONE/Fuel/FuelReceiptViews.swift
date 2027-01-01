@@ -216,15 +216,8 @@ struct NewFuelReceiptView: View {
                     } else if loaded {
                         LabeledContent("Fahrzeug", value: "Ohne Fahrzeug")
                     }
-                    DatePicker("Datum", selection: $draft.date, in: ...Date(), displayedComponents: .date)
-                    DatePicker("Uhrzeit", selection: Binding(get: { draft.time ?? draft.date }, set: { draft.time = $0 }), displayedComponents: .hourAndMinute)
-                        .accessibilityIdentifier("fuelTimePicker")
-                    LabeledContent("Kilometerstand") {
-                        TextField(lastKm.map { "zuletzt \($0.formatted())" } ?? "km", text: $draft.odometer)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                            .accessibilityIdentifier("fuelOdometerField")
-                    }
+                    FormNumberField(title: "Kilometerstand", text: $draft.odometer, unit: "km", prompt: lastKm.map { "zuletzt \($0.formatted())" } ?? "0",
+                                    decimals: false, identifier: "fuelOdometerField")
                 } header: {
                     Text("Fahrzeug")
                 } footer: {
@@ -234,22 +227,14 @@ struct NewFuelReceiptView: View {
                 }
 
                 Section("Getankt") {
-                    Picker("Kraftstoff", selection: $draft.fuelType) {
-                        ForEach(FuelType.allCases) { Text($0.title).tag($0) }
+                    FieldBox("Kraftstoff") {
+                        FormChoice(values: FuelType.allCases, selection: $draft.fuelType, minWidth: 92, identifier: "fuelTypeChoice") { $0.title }
                     }
-                    .pickerStyle(.segmented)
-                    LabeledContent("Menge (Liter)") {
-                        TextField("0,00", text: $draft.liters)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .accessibilityIdentifier("fuelLitersField")
+                    HStack(alignment: .top, spacing: Space.s) {
+                        FormNumberField(title: "Menge", text: $draft.liters, unit: "Liter", prompt: "0,00", identifier: "fuelLitersField")
+                        FormNumberField(title: "Betrag brutto", text: $draft.amount, unit: "€", prompt: "0,00", identifier: "fuelAmountField")
                     }
-                    LabeledContent("Betrag brutto (€)") {
-                        TextField("0,00", text: $draft.amount)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .accessibilityIdentifier("fuelAmountField")
-                    }
+                    .listRowSeparator(.hidden)
                     if let price = draft.pricePerLiter {
                         LabeledContent("Preis je Liter", value: "\(price.formatted(.number.precision(.fractionLength(3)))) €")
                             .foregroundStyle(Theme.textSecondary)
@@ -257,67 +242,58 @@ struct NewFuelReceiptView: View {
                 }
 
                 Section {
-                    Toggle("Zusätzlich Kanister bzw. Maschine", isOn: $canister)
-                        .onChange(of: canister) { _, on in
-                            if !on {
-                                draft.canisterLiters = ""
-                                draft.canisterAmount = ""
-                            }
-                        }
-                    if canister {
-                        LabeledContent("Kanister (Liter)") {
-                            TextField("0,00", text: $draft.canisterLiters)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .accessibilityIdentifier("fuelCanisterLitersField")
-                        }
-                        LabeledContent("Betrag (€)") {
-                            TextField("0,00", text: $draft.canisterAmount)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                        }
-                    }
-                    Toggle("Wäsche", isOn: $wash)
-                        .onChange(of: wash) { _, on in
-                            if !on { draft.washAmount = "" }
-                        }
-                    if wash {
-                        LabeledContent("Wäsche (€)") {
-                            TextField("0,00", text: $draft.washAmount)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                        }
-                    }
-                    if canister || wash {
-                        LabeledContent("Summe", value: FuelText.money(draft.total)).font(Typo.bodyStrong)
-                    }
-                } header: {
-                    Text("Weitere Positionen")
-                } footer: {
-                    Text("Kanister und Wäsche stehen mit auf dem Beleg.")
-                }
-
-                Section {
-                    Picker("Bezahlt mit", selection: $draft.paymentMethod) {
-                        ForEach(FuelPaymentMethod.allCases) { Text($0.title).tag($0) }
-                    }
-                    TextField("Tankstelle (optional)", text: $draft.station)
-                        .textContentType(.organizationName)
-                    let stations = options?.stationSuggestions(draft.station) ?? []
-                    if !stations.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Space.s) {
-                                ForEach(stations, id: \.self) { name in
-                                    Button(name) { draft.station = name }
-                                        .buttonStyle(.bordered)
-                                        .font(Typo.subhead)
-                                }
-                            }
-                        }
+                    FieldBox("Bezahlt mit") {
+                        FormChoice(values: FuelPaymentMethod.allCases, selection: $draft.paymentMethod, identifier: "fuelPaymentChoice") { $0.title }
                     }
                 } footer: {
                     if draft.paymentMethod == .privatelyPaid {
                         Text("Privat ausgelegt: Das Büro erstattet den Betrag nach der Prüfung.")
+                    }
+                }
+
+                MoreFields("Datum, Tankstelle, Kanister, Wäsche", isFilled: canister || wash) {
+                    Section {
+                        DatePicker("Datum", selection: $draft.date, in: ...Date(), displayedComponents: .date)
+                        DatePicker("Uhrzeit", selection: Binding(get: { draft.time ?? draft.date }, set: { draft.time = $0 }), displayedComponents: .hourAndMinute)
+                            .accessibilityIdentifier("fuelTimePicker")
+                        FormTextField(title: "Tankstelle", text: $draft.station, prompt: "Name und Ort", identifier: "fuelStationField")
+                            .textContentType(.organizationName)
+                        let stations = options?.stationSuggestions(draft.station) ?? []
+                        if !stations.isEmpty {
+                            ChipFlow(spacing: Space.s) {
+                                ForEach(stations, id: \.self) { name in
+                                    Button { draft.station = name } label: { SelectableChipLabel(title: name, isSelected: false) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    Section {
+                        Toggle("Zusätzlich Kanister bzw. Maschine", isOn: $canister)
+                            .onChange(of: canister) { _, on in
+                                if !on {
+                                    draft.canisterLiters = ""
+                                    draft.canisterAmount = ""
+                                }
+                            }
+                        if canister {
+                            FormNumberField(title: "Kanister", text: $draft.canisterLiters, unit: "Liter", prompt: "0,00", identifier: "fuelCanisterLitersField")
+                            FormNumberField(title: "Betrag", text: $draft.canisterAmount, unit: "€", prompt: "0,00", identifier: "fuelCanisterAmountField")
+                        }
+                        Toggle("Wäsche", isOn: $wash)
+                            .onChange(of: wash) { _, on in
+                                if !on { draft.washAmount = "" }
+                            }
+                        if wash {
+                            FormNumberField(title: "Wäsche", text: $draft.washAmount, unit: "€", prompt: "0,00", identifier: "fuelWashField")
+                        }
+                        if canister || wash {
+                            LabeledContent("Summe", value: FuelText.money(draft.total)).font(Typo.bodyStrong)
+                        }
+                    } header: {
+                        Text("Weitere Positionen")
+                    } footer: {
+                        Text("Kanister und Wäsche stehen mit auf dem Beleg.")
                     }
                 }
 

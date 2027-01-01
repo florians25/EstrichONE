@@ -490,7 +490,6 @@ struct NewBauakteView: View {
         Section {
             FreeTextEditor(title: "Beschreibung", prompt: "Bauvorhaben, Besonderheiten, Absprachen", text: binding(\.description),
                            identifier: "newDescriptionField")
-            DictationRow(text: binding(\.description), identifier: "dictateDescription")
         }
         if let schema { schemaSections(schema, step: .texts) }
     }

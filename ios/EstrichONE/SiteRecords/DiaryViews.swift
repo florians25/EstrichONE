@@ -53,12 +53,11 @@ struct NewDiaryEntryView: View {
                         DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                     }
                     Section {
-                        TextField(report.field(.text).placeholder ?? "", text: $text, axis: .vertical)
-                            .lineLimit(4...12)
+                        PadTextInput(prompt: report.field(.text).placeholder ?? "", label: report.field(.text).label, text: $text, lines: 4...12,
+                                     dictation: true, identifier: "diaryTextField")
                             .focused($focused)
-                            .accessibilityLabel(report.field(.text).label)
-                            .accessibilityIdentifier("diaryTextField")
-                        DictationRow(text: $text)
+                            .padding(.vertical, Space.xs)
+                            .listRowSeparator(.hidden)
                         // Alle Textbausteine auf einen Blick (umbrechend statt seitlich zu wischen), groß genug für Handschuhe.
                         if !report.phrases.isEmpty {
                             ChipFlow(spacing: Space.s) {
@@ -81,88 +80,16 @@ struct NewDiaryEntryView: View {
                     }
                     if report.isVisible(.openTasks) {
                         Section {
-                            TextField(report.field(.openTasks).placeholder ?? "", text: $openTasks, axis: .vertical)
-                                .lineLimit(3...10)
-                                .accessibilityLabel(report.field(.openTasks).label)
-                                .accessibilityIdentifier("diaryOpenTasks")
-                            DictationRow(text: $openTasks, identifier: "dictateOpenTasks")
+                            textInput(.openTasks, text: $openTasks, lines: 2...10, identifier: "diaryOpenTasks")
                         } header: {
                             Text(header(.openTasks))
                         }
                     }
-                    if report.isVisible(.remarks) {
-                        Section {
-                            TextField(report.field(.remarks).placeholder ?? "", text: $remarks, axis: .vertical)
-                                .lineLimit(2...8)
-                                .accessibilityLabel(report.field(.remarks).label)
-                                .accessibilityIdentifier("diaryRemarks")
-                        } header: {
-                            Text(header(.remarks))
-                        }
-                    }
-                    if report.isVisible(.staff) {
-                        Section {
-                            ForEach($staff) { $person in
-                                HStack(spacing: Space.s) {
-                                    TextField("Name", text: $person.name)
-                                    TextField("Std.", value: $person.hours, format: FloatingPointFormatStyle<Double>.number)
-                                        .keyboardType(.decimalPad)
-                                        .multilineTextAlignment(.trailing)
-                                        .frame(width: 72)
-                                        .accessibilityLabel("Stunden")
-                                }
-                            }
-                            .onDelete { staff.remove(atOffsets: $0) }
-                            Button { staff.append(DiaryStaff(name: "")) } label: { Label("Person hinzufügen", systemImage: "plus") }
-                                .accessibilityIdentifier("diaryAddStaff")
-                            if let previous, !previous.journal.staff.isEmpty {
-                                Button {
-                                    var journal = DiaryJournal()
-                                    journal.staff = staff.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
-                                    withAnimation { staff = DiaryDetail.template(from: previous, into: journal).staff }
-                                } label: {
-                                    Label("Wie im letzten Bericht (\(DiaryReportTable.dayText(previous.day)))", systemImage: "doc.on.doc")
-                                }
-                                .accessibilityIdentifier("diaryTemplate")
-                            }
-                        } header: {
-                            Text(header(.staff))
-                        }
-                    }
-                    if report.isVisible(.hindrances) {
-                        Section {
-                            TextField(report.field(.hindrances).placeholder ?? "", text: $hindrances, axis: .vertical)
-                                .lineLimit(2...8)
-                                .accessibilityLabel(report.field(.hindrances).label)
-                                .accessibilityIdentifier("diaryHindrances")
-                        } header: {
-                            Text(header(.hindrances))
-                        }
-                    }
-                    if report.isVisible(.weather) {
-                        Section {
-                            Picker(report.field(.weather).label, selection: $weather) {
-                                Text("Keine Angabe").tag(DiaryWeather?.none)
-                                ForEach(DiaryWeather.allCases) { item in
-                                    Label(item.title, systemImage: item.symbol).tag(DiaryWeather?.some(item))
-                                }
-                            }
-                            .accessibilityIdentifier("diaryWeather")
-                        } header: {
-                            Text(header(.weather))
-                        }
-                    }
-                    if !form.questions.isEmpty {
-                        Section {
-                            ForEach(form.questions) { question in
-                                questionRows(question)
-                            }
-                        } header: {
-                            Text("Kurzfragen").id("diaryQuestions")
-                        }
-                    }
                     Section {
                         DatePicker("Tag", selection: $day, in: ...Date.now, displayedComponents: .date)
+                    }
+                    if !moreTitles.isEmpty {
+                        MoreFields(moreTitles.joined(separator: ", "), isFilled: hasMore) { moreSections }
                     }
                 }
                 .task(id: media.count) {
@@ -208,6 +135,96 @@ struct NewDiaryEntryView: View {
         if values[question.field.key]?.bool == true {
             ForEach(question.followUps) { field in
                 fieldInput(field)
+            }
+        }
+    }
+
+    /// Mehrzeiliges Feld des Tagesberichts mit Mikrofon.
+    private func textInput(_ key: DailyReport.Key, text: Binding<String>, lines: ClosedRange<Int>, identifier: String) -> some View {
+        PadTextInput(prompt: report.field(key).placeholder ?? "", label: report.field(key).label, text: text, lines: lines, dictation: true,
+                     identifier: identifier)
+            .padding(.vertical, Space.xs)
+            .listRowSeparator(.hidden)
+    }
+
+    /// Seltener gebrauchte Felder, in dieser Reihenfolge unter „Weitere Angaben“.
+    private static let moreKeys: [DailyReport.Key] = [.remarks, .staff, .hindrances, .weather]
+
+    private var moreTitles: [String] {
+        Self.moreKeys.filter { report.isVisible($0) }.map { report.field($0).label } + (form.questions.isEmpty ? [] : ["Kurzfragen"])
+    }
+
+    /// Aufgeklappt, sobald etwas darin steht oder das Büro eine Angabe davon verlangt.
+    private var hasMore: Bool {
+        !remarks.isEmpty || !staff.isEmpty || !hindrances.isEmpty || weather != nil || !values.isEmpty
+            || Self.moreKeys.contains { report.isVisible($0) && report.field($0).required } || form.questions.contains { $0.field.required }
+    }
+
+    @ViewBuilder
+    private var moreSections: some View {
+        if report.isVisible(.remarks) {
+            Section {
+                textInput(.remarks, text: $remarks, lines: 2...8, identifier: "diaryRemarks")
+            } header: {
+                Text(header(.remarks))
+            }
+        }
+        if report.isVisible(.staff) {
+            Section {
+                ForEach($staff) { $person in
+                    HStack(spacing: Space.s) {
+                        TextField("Name", text: $person.name)
+                        TextField("Std.", value: $person.hours, format: FloatingPointFormatStyle<Double>.number)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 72)
+                            .accessibilityLabel("Stunden")
+                    }
+                }
+                .onDelete { staff.remove(atOffsets: $0) }
+                Button { staff.append(DiaryStaff(name: "")) } label: { Label("Person hinzufügen", systemImage: "plus") }
+                    .accessibilityIdentifier("diaryAddStaff")
+                if let previous, !previous.journal.staff.isEmpty {
+                    Button {
+                        var journal = DiaryJournal()
+                        journal.staff = staff.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+                        withAnimation { staff = DiaryDetail.template(from: previous, into: journal).staff }
+                    } label: {
+                        Label("Wie im letzten Bericht (\(DiaryReportTable.dayText(previous.day)))", systemImage: "doc.on.doc")
+                    }
+                    .accessibilityIdentifier("diaryTemplate")
+                }
+            } header: {
+                Text(header(.staff))
+            }
+        }
+        if report.isVisible(.hindrances) {
+            Section {
+                textInput(.hindrances, text: $hindrances, lines: 2...8, identifier: "diaryHindrances")
+            } header: {
+                Text(header(.hindrances))
+            }
+        }
+        if report.isVisible(.weather) {
+            Section {
+                Picker(report.field(.weather).label, selection: $weather) {
+                    Text("Keine Angabe").tag(DiaryWeather?.none)
+                    ForEach(DiaryWeather.allCases) { item in
+                        Label(item.title, systemImage: item.symbol).tag(DiaryWeather?.some(item))
+                    }
+                }
+                .accessibilityIdentifier("diaryWeather")
+            } header: {
+                Text(header(.weather))
+            }
+        }
+        if !form.questions.isEmpty {
+            Section {
+                ForEach(form.questions) { question in
+                    questionRows(question)
+                }
+            } header: {
+                Text("Kurzfragen").id("diaryQuestions")
             }
         }
     }

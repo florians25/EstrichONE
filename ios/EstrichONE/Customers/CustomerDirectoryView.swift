@@ -778,35 +778,22 @@ struct CustomerEditView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Art", selection: $edit.isCompany) {
-                        Text("Privat").tag(false)
-                        Text("Firma").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    TextField(edit.isCompany ? "Firmenname" : "Name", text: $edit.name)
+                    FormChoice(values: [false, true], selection: $edit.isCompany, identifier: "customerEditKind") { $0 ? "Firma" : "Privatperson" }
+                        .padding(.vertical, Space.xs)
+                        .listRowSeparator(.hidden)
+                    FormTextField(title: edit.isCompany ? "Firmenname" : "Name", text: $edit.name, prompt: "Name", required: true, identifier: "customerEditName")
                         .textContentType(edit.isCompany ? .organizationName : .name)
-                        .accessibilityIdentifier("customerEditName")
                     // Kundennummer nur aus dem Nummernkreis (Server): schreibgeschützt, ohne weitere Hinweise.
                     LabeledContent("Kundennummer") {
-                        Text(contact?.customerNumber ?? "wird automatisch vergeben").foregroundStyle(.secondary)
+                        Text(contact?.customerNumber ?? "wird automatisch vergeben").foregroundStyle(Theme.textSecondary)
                     }
                     .accessibilityIdentifier("customerEditNumber")
-                    if !edit.isCompany {
-                        HStack {
-                            TextField("Anrede", text: $edit.salutation)
-                            TextField("Titel", text: $edit.title)
-                        }
-                    }
                 }
                 if contact == nil {
                     SimilarCustomersSection(similar: similar) { existing in onDone(existing.id) }
                 }
                 Section("Anschrift") {
-                    TextField("Straße und Hausnummer", text: $edit.street).textContentType(.fullStreetAddress)
-                    HStack {
-                        TextField("PLZ", text: $edit.postalCode).keyboardType(.numberPad).frame(maxWidth: 90)
-                        TextField("Ort", text: $edit.city).textContentType(.addressCity)
-                    }
+                    AddressInputs(street: $edit.street, postalCode: $edit.postalCode, city: $edit.city, identifier: "customerEdit")
                 }
                 Section {
                     ForEach($edit.phones) { $phone in
@@ -816,8 +803,9 @@ struct CustomerEditView: View {
                             }
                             .labelsHidden()
                             .fixedSize()
-                            TextField("Nummer", text: $phone.number).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                            TextField("Nummer", text: $phone.number).keyboardType(.phonePad).textContentType(.telephoneNumber).basicsTextInput()
                         }
+                        .listRowSeparator(.hidden)
                     }
                     .onDelete { edit.phones.remove(atOffsets: $0) }
                     Button { edit.phones.append(ContactPhone(kind: edit.phones.isEmpty ? .mobile : .landline, number: "")) } label: {
@@ -831,6 +819,8 @@ struct CustomerEditView: View {
                     ForEach($edit.emails) { $email in
                         TextField("E-Mail-Adresse", text: $email.address)
                             .keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never)
+                            .basicsTextInput()
+                            .listRowSeparator(.hidden)
                     }
                     .onDelete { edit.emails.remove(atOffsets: $0) }
                     Button { edit.emails.append(ContactEmail(address: "")) } label: {
@@ -839,13 +829,24 @@ struct CustomerEditView: View {
                 } header: {
                     Text("E-Mail")
                 }
-                Section("Weitere Angaben") {
-                    Picker("Bevorzugter Kontaktweg", selection: $edit.preferredChannel) {
-                        Text("Keine Angabe").tag(ContactChannel?.none)
-                        ForEach(ContactChannel.allCases) { Text($0.title).tag(Optional($0)) }
+                MoreFields(edit.isCompany ? "Kontaktweg, Website, Notiz" : "Anrede, Kontaktweg, Website, Notiz",
+                           isFilled: edit.preferredChannel != nil || [edit.salutation, edit.title, edit.website, edit.notes].contains { !$0.isEmpty }) {
+                    Section {
+                        if !edit.isCompany {
+                            HStack(alignment: .top, spacing: Space.s) {
+                                FormTextField(title: "Anrede", text: $edit.salutation, prompt: "z. B. Frau", identifier: "customerEditSalutation")
+                                FormTextField(title: "Titel", text: $edit.title, prompt: "z. B. Dr.", identifier: "customerEditTitle")
+                            }
+                            .listRowSeparator(.hidden)
+                        }
+                        Picker("Bevorzugter Kontaktweg", selection: $edit.preferredChannel) {
+                            Text("Keine Angabe").tag(ContactChannel?.none)
+                            ForEach(ContactChannel.allCases) { Text($0.title).tag(Optional($0)) }
+                        }
+                        FormTextField(title: "Website", text: $edit.website, prompt: "www.beispiel.de", identifier: "customerEditWebsite")
+                            .keyboardType(.URL).textInputAutocapitalization(.never)
+                        FormTextField(title: "Notiz", text: $edit.notes, prompt: "Nur für den Betrieb", lines: 2...6, dictation: true, identifier: "customerEditNotes")
                     }
-                    TextField("Website", text: $edit.website).keyboardType(.URL).textInputAutocapitalization(.never)
-                    TextField("Notiz", text: $edit.notes, axis: .vertical).lineLimit(2...6)
                 }
                 lexwareSection
             }

@@ -245,7 +245,7 @@ struct StaffingQuickSheet: View {
                     ForEach(StaffingQuickPlan.hints(for: chosenPeople, bauakteId: area == nil ? current?.id : nil, areaId: area?.id, in: staffing),
                             id: \.self) { hint in
                         Label(hint, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.orange)
+                            .foregroundStyle(Theme.warning)
                     }
                 }
                 if staffing != nil, !staffingCurrent {
@@ -271,7 +271,7 @@ struct StaffingQuickSheet: View {
                     Text(person.name).font(Typo.body).foregroundStyle(Theme.textPrimary)
                     Text(already ? "Bereits hier eingeteilt" : status.text)
                         .font(Typo.subhead)
-                        .foregroundStyle(status.kind == .absent && !already ? Color.orange : Theme.textSecondary)
+                        .foregroundStyle(status.kind == .absent && !already ? Theme.warning : Theme.textSecondary)
                         .lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -297,10 +297,9 @@ struct StaffingQuickSheet: View {
                 .font(Typo.subhead)
                 .foregroundStyle(Theme.textSecondary)
             }
-            Picker("Tätigkeit", selection: $activity) {
-                ForEach(QuickPlan.activities, id: \.self) { Text($0).tag($0) }
+            FieldBox("Tätigkeit") {
+                FormChoice(values: QuickPlan.activities, selection: $activity, minWidth: 132, identifier: "staffingQuickActivity") { $0 }
             }
-            .accessibilityIdentifier("staffingQuickActivity")
             Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
             if hasTime {
                 DatePicker("Beginn", selection: $startTime, displayedComponents: .hourAndMinute)

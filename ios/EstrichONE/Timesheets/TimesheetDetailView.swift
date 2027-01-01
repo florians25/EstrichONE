@@ -165,7 +165,7 @@ struct TimesheetDetailView: View {
                     TextField("Akkordsatz", text: $pieceRateText, prompt: Text("Nicht gesetzt"))
                         .multilineTextAlignment(.trailing)
                         .keyboardType(.decimalPad)
-                        .foregroundStyle(TimesheetMath.parseAmount(pieceRateText).isInvalid ? Color.red : Color.primary)
+                        .foregroundStyle(TimesheetMath.parseAmount(pieceRateText).isInvalid ? Theme.danger : Theme.textPrimary)
                         .frame(maxWidth: 160)
                         .accessibilityIdentifier("timesheetPieceRate")
                 } else {
@@ -223,7 +223,7 @@ struct TimesheetDetailView: View {
                 .swipeActions(edge: .trailing) {
                     if mode == .all {
                         Button("Übernehmen", systemImage: "arrow.down.to.line") { copying = row }
-                            .tint(.blue)
+                            .tint(Theme.accent)
                     }
                 }
                 .swipeActions(edge: .leading) {
@@ -264,7 +264,7 @@ struct TimesheetDetailView: View {
                         Text([APIDate.parse(event.at)?.formatted(date: .abbreviated, time: .shortened), event.userName, event.comment]
                             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -570,8 +570,8 @@ struct TimesheetRowBackground: View {
 
     private var tint: Color {
         switch tone {
-        case .holiday: Color.red.opacity(0.12)
-        case .sick: Color.orange.opacity(0.15)
+        case .holiday: Theme.danger.opacity(0.12)
+        case .sick: Theme.warning.opacity(0.15)
         case .weekend: Color(uiColor: .systemFill).opacity(0.45)
         case .normal: Color.clear
         }
@@ -582,8 +582,8 @@ extension TimesheetDayTone {
     /// Schriftfarbe für Tag und Art.
     var color: Color {
         switch self {
-        case .holiday: .red
-        case .sick: .orange
+        case .holiday: Theme.danger
+        case .sick: Theme.warning
         case .weekend: .secondary
         case .normal: .primary
         }
@@ -614,7 +614,7 @@ struct TimesheetGridHeader: View {
             Text("Ausw.").frame(width: metrics.away)
         }
         .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.textSecondary)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityHidden(true)
@@ -639,7 +639,7 @@ struct TimesheetGridRow: View {
                 // Bearbeiten im Fenster des Tages.
                 Text(row.site)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .padding(.leading, metrics.day + metrics.spacing)
             }
@@ -693,7 +693,7 @@ struct TimesheetGridRow: View {
             if let holiday = row.holidayName {
                 Text(holiday)
                     .font(.caption2)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.danger)
                     .lineLimit(1)
             }
         }
@@ -719,7 +719,7 @@ struct TimesheetGridRow: View {
                 }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 5)
-                .background(invalid ? Color.red.opacity(0.18) : Color(uiColor: .tertiarySystemFill),
+                .background(invalid ? Theme.danger.opacity(0.18) : Color(uiColor: .tertiarySystemFill),
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .frame(width: width)
                 .accessibilityLabel("\(field.title), \(row.dayText)")
@@ -764,7 +764,7 @@ struct TimesheetGridRow: View {
             if let hint = row.kindHint {
                 Text(hint)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
         }
@@ -794,7 +794,7 @@ struct TimesheetGridRow: View {
         } else {
             Text(row.site)
                 .lineLimit(1)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
         }
     }
 
@@ -820,7 +820,7 @@ struct TimesheetGridTotals: View {
     let metrics: TimesheetGridMetrics
 
     private var wage: some View {
-        Text("Lohn \(TimesheetMath.money(totals.wage))").foregroundStyle(.secondary)
+        Text("Lohn \(TimesheetMath.money(totals.wage))").foregroundStyle(Theme.textSecondary)
     }
 
     var body: some View {
@@ -885,24 +885,24 @@ struct TimesheetCompactRow: View {
                 if !row.site.isEmpty {
                     Text(row.site)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                 }
                 if let piece = row.pieceSummary {
                     Text(piece)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 if row.away {
                     Label("Auswärts", systemImage: "car")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.durationText)
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
@@ -978,13 +978,19 @@ struct TimesheetDayEditor: View {
             if let holiday = row.holidayName {
                 Section {
                     Label(holiday, systemImage: "flag")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.danger)
                 }
             }
             Section("Arbeitszeit") {
-                entry("Anfang", text: $row.startText, field: .start, prompt: "z. B. 7 oder 0730", keyboard: .numbersAndPunctuation)
-                entry("Ende", text: $row.endText, field: .end, prompt: "z. B. 1630", keyboard: .numbersAndPunctuation)
-                entry("Pause", text: $row.pauseText, field: .pause, prompt: "z. B. 30 oder 0:30", keyboard: .numbersAndPunctuation)
+                HStack(alignment: .top, spacing: Space.s) {
+                    entry("Anfang", text: $row.startText, field: .start, prompt: "7:00", keyboard: .numbersAndPunctuation)
+                    entry("Ende", text: $row.endText, field: .end, prompt: "16:30", keyboard: .numbersAndPunctuation)
+                    entry("Pause", text: $row.pauseText, field: .pause, prompt: "0:30", keyboard: .numbersAndPunctuation)
+                }
+                .listRowSeparator(.hidden)
+                Text("Kurz eingeben genügt: 7 oder 730, Pause in Minuten.")
+                    .font(Typo.meta)
+                    .foregroundStyle(Theme.textSecondary)
                 LabeledContent("Dauer", value: row.durationText.isEmpty ? "0:00" : row.durationText)
                     .monospacedDigit()
                 if let filled = sameAsPrevious {
@@ -1003,30 +1009,43 @@ struct TimesheetDayEditor: View {
             } footer: {
                 if let hint = row.kindHint { Text(hint) }
             }
-            Section("Akkord") {
-                entry("Akkord in €", text: $row.pieceText, field: .piece, prompt: "0,00", keyboard: .decimalPad)
-                entry("Anzahl Arbeiter", text: $row.workersText, field: .workers, prompt: "1", keyboard: .numberPad)
-                entry("m²", text: $row.areaText, field: .area, prompt: "0,00", keyboard: .decimalPad)
-                if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate),
-                   TimesheetMath.parseAmount(row.pieceText).value != suggestion {
-                    Button("Vorschlag übernehmen: \(TimesheetMath.money(suggestion))") {
-                        row.pieceText = TimesheetMath.number(suggestion)
-                    }
+            Section {
+                FieldBox("Baustelle") {
+                    TextField("Name oder Ort", text: Binding(get: { row.site }, set: { value in
+                        row.site = value
+                        row.bauakteId = nil
+                    }))
+                    .focused($focused, equals: .site)
+                    .disabled(!mode.allows(.site))
+                    .basicsTextInput()
                 }
             }
-            Section("Baustelle") {
-                TextField("Baustelle", text: Binding(get: { row.site }, set: { value in
-                    row.site = value
-                    row.bauakteId = nil
-                }))
-                .focused($focused, equals: .site)
-                .disabled(!mode.allows(.site))
+            MoreFields("Akkord, Auswärts, Notiz", isFilled: mode != .all || row.away || [row.pieceText, row.workersText, row.areaText, row.note].contains { !$0.isEmpty }) {
+                Section("Akkord") {
+                    HStack(alignment: .top, spacing: Space.s) {
+                        entry("Akkord in €", text: $row.pieceText, field: .piece, prompt: "0,00", keyboard: .decimalPad)
+                        entry("Arbeiter", text: $row.workersText, field: .workers, prompt: "1", keyboard: .numberPad)
+                        entry("m²", text: $row.areaText, field: .area, prompt: "0,00", keyboard: .decimalPad)
+                    }
+                    .listRowSeparator(.hidden)
+                    if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate),
+                       TimesheetMath.parseAmount(row.pieceText).value != suggestion {
+                        Button("Vorschlag übernehmen: \(TimesheetMath.money(suggestion))") {
+                            row.pieceText = TimesheetMath.number(suggestion)
+                        }
+                    }
+            }
+            Section {
                 Toggle("Auswärts (mehr als 8 Stunden)", isOn: $row.away)
                     .disabled(!mode.allows(.away))
-                TextField("Notiz", text: $row.note, axis: .vertical)
-                    .lineLimit(1...4)
-                    .focused($focused, equals: .note)
-                    .disabled(!mode.allows(.note))
+                FieldBox("Notiz") {
+                    TextField("z. B. Anfahrt geteilt", text: $row.note, axis: .vertical)
+                        .lineLimit(1...4)
+                        .focused($focused, equals: .note)
+                        .disabled(!mode.allows(.note))
+                        .basicsTextInput()
+                }
+            }
             }
             if mode == .all {
                 Section {
@@ -1046,11 +1065,11 @@ struct TimesheetDayEditor: View {
             VStack(spacing: 0) {
                 Text(TimesheetEditing.longDayTitle(row.date))
                     .font(.headline)
-                    .foregroundStyle(row.tone == .weekend ? Color.primary : row.tone.color)
+                    .foregroundStyle(row.tone == .weekend ? Theme.textPrimary : row.tone.color)
                 if let position {
                     Text(position.text)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                         .accessibilityIdentifier("timesheetDayPosition")
                 }
             }
@@ -1069,7 +1088,7 @@ struct TimesheetDayEditor: View {
             if !row.invalid.isEmpty {
                 Text("Bitte Eingabe prüfen")
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.danger)
             }
         }
         ToolbarItemGroup(placement: .keyboard) {
@@ -1103,15 +1122,15 @@ struct TimesheetDayEditor: View {
     }
 
     private func entry(_ title: String, text: Binding<String>, field: TimesheetField, prompt: String, keyboard: UIKeyboardType) -> some View {
-        LabeledContent(title) {
+        FieldBox(title) {
             TextField(title, text: text, prompt: Text(prompt))
-                .multilineTextAlignment(.trailing)
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .monospacedDigit()
-                .foregroundStyle(row.invalid.contains(field) ? Color.red : Color.primary)
+                .foregroundStyle(row.invalid.contains(field) ? Theme.danger : Theme.textPrimary)
                 .focused($focused, equals: field)
                 .disabled(!mode.allows(field))
+                .basicsTextInput()
         }
     }
 
@@ -1150,9 +1169,10 @@ struct TimesheetCopySheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Bis", selection: $untilWeek) {
-                        Text("Ende der Woche, \(TimesheetEditing.shortDate(weekEnd))").tag(true)
-                        Text("Monatsende, \(TimesheetEditing.shortDate(last))").tag(false)
+                    FieldBox("Bis") {
+                        FormChoice(values: [true, false], selection: $untilWeek, minWidth: 132, identifier: "timesheetCopyUntil") { week in
+                            week ? "Ende der Woche, \(TimesheetEditing.shortDate(weekEnd))" : "Monatsende, \(TimesheetEditing.shortDate(last))"
+                        }
                     }
                 } footer: {
                     Text("Nur Arbeitstage ohne Abwesenheit.")

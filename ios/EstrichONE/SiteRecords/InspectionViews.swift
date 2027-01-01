@@ -45,28 +45,14 @@ struct NewCmMeasurementView: View {
                     FloorRoomPicker(context: floorContext,
                                     floor: Binding { floor } set: { floor = $0; applyFloor() },
                                     room: Binding { room } set: { room = $0; applyFloor() })
-                    TextField("Messort, z. B. Bad OG", text: $location)
-                        .accessibilityIdentifier("cmLocationField")
+                    FormTextField(title: "Messort", text: $location, prompt: "z. B. Bad OG", required: true, identifier: "cmLocationField")
                 } header: {
-                    Text("Messort")
+                    Text("Ort")
                 } footer: {
                     Text("Geschoss und Raum antippen; der Messort lässt sich bei Bedarf ergänzen.")
                 }
                 Section {
-                    Picker("Estrich", selection: $binder) {
-                        ForEach(ScreedBinderKind.allCases) { Text($0.title).tag($0) }
-                    }
-                    Toggle("Beheizt (Fußbodenheizung)", isOn: $heated)
-                    Stepper("Dicke: \(thickness) mm", value: $thickness, in: 20...150, step: 5)
-                }
-                Section {
-                    HStack {
-                        TextField("Messwert", text: $measuredText)
-                            .keyboardType(.decimalPad)
-                            .font(.title2.monospacedDigit())
-                            .accessibilityIdentifier("cmValueField")
-                        Text("CM-%").foregroundStyle(Theme.textSecondary)
-                    }
+                    FormNumberField(title: "Messwert", text: $measuredText, unit: "CM-%", prompt: "0,0", required: true, identifier: "cmValueField")
                     let limit = binder.limit(heated: heated)
                     LabeledContent("Grenzwert", value: "\(limit.formatted(.number.precision(.fractionLength(1)))) CM-%")
                     if let measured {
@@ -75,9 +61,17 @@ struct NewCmMeasurementView: View {
                 } footer: {
                     Text("Grenzwerte nach den gängigen Merkblättern.")
                 }
-                Section("Bemerkung (optional)") {
-                    TextField("z. B. Messung nach 28 Tagen", text: $remarks, axis: .vertical)
-                    DictationRow(text: $remarks)
+                Section {
+                    FieldBox("Estrich") {
+                        FormChoice(values: ScreedBinderKind.allCases, selection: $binder, minWidth: 132, identifier: "cmBinderChoice") { $0.title }
+                    }
+                    Toggle("Beheizt (Fußbodenheizung)", isOn: $heated)
+                    Stepper("Dicke: \(thickness) mm", value: $thickness, in: 20...150, step: 5)
+                }
+                MoreFields("Bemerkung", isFilled: !remarks.isEmpty) {
+                    Section {
+                        FormTextField(title: "Bemerkung", text: $remarks, prompt: "z. B. Messung nach 28 Tagen", dictation: true, identifier: "cmRemarksField")
+                    }
                 }
                 if let error {
                     Text(error).foregroundStyle(Theme.danger)
@@ -388,24 +382,17 @@ struct InitialInspectionView: View {
         }
         if notRequired { notesSection }
         Section {
-            TextField(notRequired ? "Warum ist keine Erstbegehung notwendig?" : "Kurz zusammengefasst, z. B. Randdämmung im Bad fehlt",
-                      text: $remarks, axis: .vertical)
-                .lineLimit(2...5)
-                .accessibilityIdentifier("inspectionRemarksField")
-        } header: {
-            Text(notRequired ? "Begründung *" : "Bemerkung (kurz, optional)")
+            FormTextField(title: notRequired ? "Begründung" : "Bemerkung", text: $remarks,
+                          prompt: notRequired ? "Warum ist keine Erstbegehung notwendig?" : "Kurz zusammengefasst, z. B. Randdämmung im Bad fehlt",
+                          required: notRequired, lines: 2...5, dictation: true, identifier: "inspectionRemarksField")
         }
     }
 
-    /// Freie Notizen – auf dem iPad großzügig, auf dem iPhone mitwachsend.
+    /// Freie Notizen, wachsen mit dem Text.
     private var notesSection: some View {
         Section {
-            TextField("Freie Notizen: Besonderheiten, Absprachen mit dem Kunden, Maße, Zugang …", text: $notes, axis: .vertical)
-                .lineLimit(5...30)
-                .accessibilityIdentifier("inspectionNotesField")
-            DictationRow(text: $notes)
-        } header: {
-            Text("Notizen")
+            FormTextField(title: "Notizen", text: $notes, prompt: "Besonderheiten, Absprachen mit dem Kunden, Maße, Zugang", lines: 4...30, dictation: true,
+                          identifier: "inspectionNotesField")
         } footer: {
             Text("Erscheinen im Protokoll und im PDF.")
         }

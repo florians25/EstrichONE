@@ -474,7 +474,7 @@ struct HomeView: View {
                         Text("Disposition heute")
                         Text(todayPlan.map { DispatchSummary.text($0) } ?? (todayPlanLoaded ? "Plan für heute nicht verfügbar" : "Wird geladen"))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -776,21 +776,21 @@ struct HomeView: View {
                                     .font(.subheadline.weight(.semibold))
                                 Text(item.startText ?? "ganztägig")
                                     .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.textSecondary)
                             }
                             .frame(minWidth: 92, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.bauakteTitle)
                                 if let address = item.bauakteAddress {
                                     Text(address)
-                                        .font(.subheadline).foregroundStyle(.secondary)
+                                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
                                         .lineLimit(1)
                                 }
                                 Text(TodayStaffing.colleaguesText(item.people, me: me))
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
                                 if let crew = item.crewName {
                                     Text(crew)
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .font(.footnote).foregroundStyle(Theme.textSecondary)
                                 }
                             }
                         }

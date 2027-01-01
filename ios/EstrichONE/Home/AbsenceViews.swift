@@ -466,32 +466,13 @@ struct AbsenceRequestSheet: View {
                 }
             }
             Section {
-                Picker("Art", selection: $typeId) {
-                    ForEach(types) { type in
-                        Text(type.name).tag(Optional(type.id))
+                FieldBox("Art") {
+                    FormChoice(values: types.map { Optional($0.id) }, selection: $typeId, minWidth: 132, identifier: "absenceTypeChoice") { id in
+                        types.first { $0.id == id }?.name ?? ""
                     }
                 }
                 DatePicker("Von", selection: $from, displayedComponents: .date)
                 DatePicker("Bis einschließlich", selection: $to, in: from..., displayedComponents: .date)
-                Toggle("Erster Tag nur halb", isOn: $halfDayStart)
-                if CalendarDay.string(from) != CalendarDay.string(to) {
-                    Toggle("Letzter Tag nur halb", isOn: $halfDayEnd)
-                }
-            }
-            Section {
-                Picker(selection: $substitute) {
-                    Text("Keine").tag(UUID?.none)
-                    ForEach(candidates) { person in
-                        Text(person.displayName).tag(Optional(person.id))
-                    }
-                } label: {
-                    Label("Vertretung", systemImage: "person.2")
-                }
-                .accessibilityIdentifier("absenceSubstitutePicker")
-                TextField("Bemerkung (optional)", text: $note, axis: .vertical)
-            } footer: {
-                Text(people.isEmpty ? "Die Liste der Kollegen wird geladen, sobald eine Verbindung besteht."
-                     : "Die Vertretung wird nach der Genehmigung benachrichtigt.")
             }
             Section("Vorschau") {
                 if let problem = draft.problem {
@@ -511,6 +492,31 @@ struct AbsenceRequestSheet: View {
                     Text(previewError).foregroundStyle(Theme.textSecondary)
                 } else {
                     ProgressView()
+                }
+            }
+            MoreFields("Halbe Tage, Vertretung, Bemerkung", isFilled: halfDayStart || halfDayEnd || substitute != nil || !note.isEmpty) {
+                Section {
+                    Toggle("Erster Tag nur halb", isOn: $halfDayStart)
+                    if CalendarDay.string(from) != CalendarDay.string(to) {
+                        Toggle("Letzter Tag nur halb", isOn: $halfDayEnd)
+                    }
+                }
+                Section {
+                    Picker(selection: $substitute) {
+                        Text("Keine").tag(UUID?.none)
+                        ForEach(candidates) { person in
+                            Text(person.displayName).tag(Optional(person.id))
+                        }
+                    } label: {
+                        Label("Vertretung", systemImage: "person.2")
+                    }
+                    .accessibilityIdentifier("absenceSubstitutePicker")
+                } footer: {
+                    Text(people.isEmpty ? "Die Liste der Kollegen wird geladen, sobald eine Verbindung besteht."
+                         : "Die Vertretung wird nach der Genehmigung benachrichtigt.")
+                }
+                Section {
+                    FormTextField(title: "Bemerkung", text: $note, prompt: "z. B. Familienfeier", dictation: true, identifier: "absenceNoteField")
                 }
             }
         }

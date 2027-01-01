@@ -65,7 +65,7 @@ struct TimesheetListView: View {
         }
         .listStyle(.insetGrouped)
         .pageTitle("Stundenzettel")
-        .searchable(text: $search, prompt: "Mitarbeiter suchen")
+        .listSearch(text: $search, prompt: "Mitarbeiter suchen")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { monthMenu }
         }
@@ -159,7 +159,7 @@ struct TimesheetListRow: View {
                     .font(.body)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 8)
             if let status = item.status, item.timesheetId != nil {
@@ -206,13 +206,13 @@ struct TimesheetOfflineView: View {
 }
 
 extension TimesheetStatus {
-    /// Systemfarbe des Status (wie die Farben im Web: Bearbeitung blau, Akkordpflege orange, gepflegt lila, abgeschlossen grün).
+    /// Farbe des Status: Bearbeitung blau, Akkordpflege bernstein, gepflegt türkis, abgeschlossen grün.
     var tint: Color {
         switch self {
-        case .draft: .blue
-        case .piecework: .orange
-        case .pieceworkDone: .purple
-        case .closed: .green
+        case .draft: Theme.accent
+        case .piecework: Theme.warning
+        case .pieceworkDone: Tone.turquoise.ink
+        case .closed: Theme.success
         }
     }
 }

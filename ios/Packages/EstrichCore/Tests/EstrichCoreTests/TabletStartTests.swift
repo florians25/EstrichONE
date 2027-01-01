@@ -9,7 +9,7 @@ struct TabletStartTests {
         let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read",
                                                                           "bauakten.create"],
                                       chatAvailable: true)
-        #expect(all == [.bauakten, .jobs, .calendar, .photo, .diary, .material, .chat, .customers, .dispatch, .week, .tasks, .absences,
+        #expect(all == [.bauakten, .jobs, .calendar, .photo, .diary, .material, .chat, .customers, .dispatch, .week, .inquiries, .tasks, .absences,
                         .newSite, .helpdesk, .settings])
         #expect(all.prefix(7).map(\.title) == ["Baustellen", "Meine Einsätze", "Kalender", "Fotos", "Tagesbericht", "Material", "Chat"])
 

@@ -289,14 +289,12 @@ struct BasicsGuideView: View {
         Section {
             FreeTextEditor(title: "Hinweise und Zugang", prompt: "Zufahrt, Schlüssel, Pumpenstandort, Behinderungen", text: $siteNotes,
                            minLines: 3, identifier: "siteNotesField")
-            DictationRow(text: $siteNotes, identifier: "dictateSiteNotes")
         } footer: {
             Text("Für alle in der Bauakte und auf Heute farbig hervorgehoben.")
         }
         Section {
             FreeTextEditor(title: "Bemerkungen", prompt: "Absprachen, Besonderheiten, Hinweise für Büro und Kolonne", text: $remarks,
                            minLines: 3, identifier: "remarksField")
-            DictationRow(text: $remarks, identifier: "dictateRemarks")
         }
         ForEach(guide.groups(.texts)) { group in
             Section {

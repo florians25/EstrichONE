@@ -210,12 +210,14 @@ struct CalendarQuickCreateView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Titel", text: $draft.title)
-                    .font(.title3.weight(.semibold))
-                    .focused($titleFocused)
-                    .submitLabel(.done)
-                    .onSubmit(submit)
-                    .accessibilityIdentifier("calendarQuickTitle")
+                FieldBox("Titel", required: true) {
+                    TextField("z. B. Besprechung", text: $draft.title)
+                        .focused($titleFocused)
+                        .submitLabel(.done)
+                        .onSubmit(submit)
+                        .basicsTextInput()
+                        .accessibilityIdentifier("calendarQuickTitle")
+                }
             }
             Section {
                 Toggle("Ganztägig", isOn: $draft.allDay)
@@ -242,9 +244,8 @@ struct CalendarQuickCreateView: View {
                 }
             }
             Section {
-                TextField("Ort", text: $draft.location)
+                FormTextField(title: "Ort", text: $draft.location, prompt: "Adresse oder Raum", identifier: "calendarQuickLocation")
                     .textContentType(.fullStreetAddress)
-                    .accessibilityIdentifier("calendarQuickLocation")
                 HStack {
                     Button { picksBauakte = true } label: {
                         Label(bauakteText ?? "Bauakte verknüpfen", systemImage: "folder")

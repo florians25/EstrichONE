@@ -49,7 +49,7 @@ struct InquiryListView: View {
             }
         }
         .overlay { if !loaded { ListSkeleton() } }
-        .searchable(text: $search, prompt: "Name, Ort oder Nummer")
+        .listSearch(text: $search, prompt: "Name, Ort oder Nummer")
         .pageTitle("Anfragen")
         .navigationDestination(item: target == nil ? $opened : .constant(nil)) { InquiryDetailView(inquiryId: $0) }
         .onChange(of: opened) { _, new in
@@ -273,9 +273,9 @@ struct InquiryDetailView: View {
         return NavigationStack {
             Form {
                 Section {
-                    TextField("Notiz", text: $noteText, axis: .vertical)
-                        .lineLimit(4...12)
-                        .accessibilityIdentifier("inquiryNoteField")
+                    PadTextInput(prompt: "z. B. Rückruf am Montag vereinbart", label: "Notiz", text: $noteText, lines: 4...12, dictation: true,
+                                 identifier: "inquiryNoteField")
+                        .padding(.vertical, Space.xs)
                 } footer: {
                     Text("Nur im Betrieb sichtbar, nicht für den Kunden.")
                 }

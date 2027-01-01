@@ -135,12 +135,11 @@ struct ScanReviewView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: Binding(get: { title }, set: { title = $0; titleEdited = true }))
-                        .accessibilityIdentifier("scanTitleField")
-                    Picker("Dokumentart", selection: $category) {
-                        ForEach(DocumentCategory.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    FieldBox("Dokumentart") {
+                        FormChoice(values: DocumentCategory.allCases, selection: $category, identifier: "scanCategoryPicker") { $0.title }
                     }
-                    .accessibilityIdentifier("scanCategoryPicker")
+                    FormTextField(title: "Titel", text: Binding(get: { title }, set: { title = $0; titleEdited = true }), prompt: "Titel des Dokuments",
+                                  identifier: "scanTitleField")
                 } header: {
                     Text("Dokument für \(bauakte.number.map { "\($0), " } ?? "")\(bauakte.title)")
                 }

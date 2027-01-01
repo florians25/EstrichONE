@@ -129,7 +129,7 @@ struct TeamsRolloutNotice: View {
                 }
                 Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                 if !TeamsOpener.isTeamsInstalled {
                     Link("Microsoft Teams installieren", destination: TeamsChatLinks.appStoreURL)
                         .font(.subheadline.weight(.semibold))
@@ -167,7 +167,7 @@ struct ChatArchiveNotice: View {
                 .font(.headline)
             Text("Unterhaltungen finden jetzt in Microsoft Teams statt. Bisherige Verläufe bleiben hier lesbar; Ihre Daten können Sie unter „Meine Chat-Einstellungen“ bzw. in der Weboberfläche exportieren.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
             if let targets, !targets.candidates.isEmpty {
                 OpenInTeamsButton(targets: targets)
                     .buttonStyle(.borderedProminent).tint(Theme.accentFill)

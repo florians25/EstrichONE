@@ -25,47 +25,67 @@ struct CustomerFields: View {
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("customerKindPicker")
-        TextField(customer.isCompany ? "Firmenname *" : "Vor- und Nachname *", text: $customer.name)
-            .textContentType(customer.isCompany ? .organizationName : .name)
-            .focused($focus, equals: .name)
-            .submitLabel(.next)
-            .onSubmit { focus = .phone }
-            .accessibilityIdentifier("customerNameField")
+        FieldBox(customer.isCompany ? "Firmenname" : "Vor- und Nachname", required: true) {
+            TextField(customer.isCompany ? "z. B. Musterbau GmbH" : "z. B. Anna Muster", text: $customer.name)
+                .textContentType(customer.isCompany ? .organizationName : .name)
+                .focused($focus, equals: .name)
+                .submitLabel(.next)
+                .onSubmit { focus = .phone }
+                .basicsTextInput()
+                .accessibilityIdentifier("customerNameField")
+        }
+        FieldBox("Telefon") {
+            TextField("Nummer", text: text(\.phone))
+                .keyboardType(.phonePad)
+                .textContentType(.telephoneNumber)
+                .focused($focus, equals: .phone)
+                .basicsTextInput()
+                .accessibilityIdentifier("customerPhoneField")
+        }
+        FieldBox("E-Mail") {
+            TextField("name@beispiel.de", text: text(\.email))
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .email)
+                .submitLabel(.next)
+                .onSubmit { focus = .street }
+                .basicsTextInput()
+                .accessibilityIdentifier("customerEmailField")
+        }
+        FieldBox("Straße und Hausnummer") {
+            TextField("z. B. Birkenweg 14", text: text(\.street))
+                .textContentType(.fullStreetAddress)
+                .focused($focus, equals: .street)
+                .submitLabel(.next)
+                .onSubmit { focus = .postalCode }
+                .basicsTextInput()
+                .accessibilityIdentifier("customerStreetField")
+        }
+        HStack(alignment: .top, spacing: Space.s) {
+            FieldBox("PLZ") {
+                TextField("PLZ", text: text(\.postalCode))
+                    .keyboardType(.numberPad)
+                    .textContentType(.postalCode)
+                    .focused($focus, equals: .postalCode)
+                    .basicsTextInput()
+            }
+            .frame(maxWidth: 120)
+            FieldBox("Ort") {
+                TextField("Ort", text: text(\.city))
+                    .textContentType(.addressCity)
+                    .focused($focus, equals: .city)
+                    .submitLabel(.done)
+                    .basicsTextInput()
+            }
+        }
+        .listRowSeparator(.hidden)
         // Kundennummer nur aus dem Nummernkreis (Server): schreibgeschützt, ohne weitere Hinweise.
         LabeledContent("Kundennummer") {
-            Text("wird automatisch vergeben").foregroundStyle(.secondary)
+            Text("wird automatisch vergeben").foregroundStyle(Theme.textSecondary)
         }
         .accessibilityIdentifier("customerNumberAuto")
-        TextField("Telefon", text: text(\.phone))
-            .keyboardType(.phonePad)
-            .textContentType(.telephoneNumber)
-            .focused($focus, equals: .phone)
-            .accessibilityIdentifier("customerPhoneField")
-        TextField("E-Mail", text: text(\.email))
-            .keyboardType(.emailAddress)
-            .textContentType(.emailAddress)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .focused($focus, equals: .email)
-            .submitLabel(.next)
-            .onSubmit { focus = .street }
-            .accessibilityIdentifier("customerEmailField")
-        TextField("Straße, Nr.", text: text(\.street))
-            .textContentType(.fullStreetAddress)
-            .focused($focus, equals: .street)
-            .submitLabel(.next)
-            .onSubmit { focus = .postalCode }
-        HStack {
-            TextField("PLZ", text: text(\.postalCode))
-                .keyboardType(.numberPad)
-                .textContentType(.postalCode)
-                .focused($focus, equals: .postalCode)
-                .frame(maxWidth: 90)
-            TextField("Ort", text: text(\.city))
-                .textContentType(.addressCity)
-                .focused($focus, equals: .city)
-                .submitLabel(.done)
-        }
         if let siteAddress, siteAddress.street != nil || siteAddress.city != nil, customer.street == nil, customer.city == nil {
             Button {
                 customer.street = siteAddress.street

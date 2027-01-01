@@ -352,11 +352,9 @@ struct ChatGroupEditor: View {
                     Text(kindHint)
                 }
             }
-            Section("Name und Beschreibung") {
-                TextField("Gruppenname", text: $title)
-                    .accessibilityIdentifier("groupTitleField")
-                TextField("Beschreibung (optional)", text: $description, axis: .vertical)
-                    .lineLimit(2...5)
+            Section {
+                FormTextField(title: "Name der Gruppe", text: $title, prompt: "z. B. Kolonne 1", required: true, identifier: "groupTitleField")
+                FormTextField(title: "Beschreibung", text: $description, prompt: "Worum geht es?", lines: 1...5, identifier: "groupDescriptionField")
             }
             if isCreate, kind == .crew {
                 Section("Kolonne") {
