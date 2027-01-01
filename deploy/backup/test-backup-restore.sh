@@ -132,7 +132,9 @@ log "Störungsseite, wenn die API nicht läuft"
 docker compose stop api >/dev/null
 BODY="$(curl -s --noproxy localhost --cacert "$CA" https://localhost/api/v1/server-info)"
 grep -q '"code":"SERVER_UNAVAILABLE"' <<<"$BODY" || { echo "Kein Problem-JSON bei ausgefallener API: $BODY"; exit 1; }
-curl -sf --noproxy localhost --cacert "$CA" https://localhost/stoerung.html | grep -q 'EstrichONE ist gerade nicht erreichbar' || { echo "Störungsseite fehlt"; exit 1; }
+# Erst vollständig laden, dann suchen: „curl | grep -q“ bricht die Übertragung beim ersten Treffer ab und gilt mit pipefail als Fehler.
+PAGE="$(curl -sf --noproxy localhost --cacert "$CA" https://localhost/stoerung.html)" || { echo "Störungsseite nicht abrufbar"; exit 1; }
+grep -q 'EstrichONE ist gerade nicht erreichbar' <<<"$PAGE" || { echo "Störungsseite fehlt"; exit 1; }
 docker compose start api >/dev/null
 
 log "Totalverlust simulieren: Datenbank und Dateien löschen"
