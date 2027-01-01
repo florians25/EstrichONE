@@ -114,126 +114,7 @@ struct BauakteDetailView: View {
     var body: some View {
         Group {
             if let content {
-                GeometryReader { proxy in
-                    let onSite = proxy.size.width >= SplitColumns.onSiteContent && showsOnSite
-                    if onSite || proxy.size.width >= SplitColumns.twoColumnContent {
-                        Group {
-                            if onSite {
-                                // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
-                                BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
-                                                  statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
-                                                  actions: AnyView(actionBar(content, columns: proxy.size.width >= 700 ? 6 : 3)),
-                                                  more: AnyView(moreTiles(content, columns: proxy.size.width >= 1000 ? 6 : 4, wide: false)),
-                                                  chips: AnyView(headerChips(content)),
-                                                  width: proxy.size.width) { self.onSite($0) }
-                            } else {
-                                HStack(spacing: 0) {
-                                    overview(content, wide: true)
-                                        .frame(width: min(460, proxy.size.width * 0.46))
-                                    BauakteAreaView(area: wideArea, content: content, schema: schema, lists: lists, embedded: true) { await reload() }
-                                        .id(wideArea)
-                                }
-                            }
-                        }
-                        .onAppear { applyInitialArea(wide: !onSite) }
-                    } else {
-                        overview(content, wide: false)
-                            .onAppear { applyInitialArea(wide: false) }
-                    }
-                }
-                .onGeometryChange(for: Bool.self) { $0.size.width >= SplitColumns.onSiteContent } action: { isWide = $0 }
-                // iPad: „Erfassen“ unten rechts; auf dem iPhone steht es am Pluszeichen der Navigation. Die Listen lassen sich
-                // darüber hinaus blättern, nichts bleibt verdeckt.
-                .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                    if !content.viewOnly, padBar {
-                        CaptureFloatingButton(expanded: isWide || !showsNavigationTitle) { capturing = true }
-                    }
-                }
-                .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
-                    if let message { toast = .success(message) }
-                    Task { await reload() }
-                }
-                .largeSheet(item: $quickField) { field in
-                    if let schema {
-                        QuickFieldEditView(bauakte: content.bauakte, schema: schema, field: field, lists: lists) { step in
-                            quickField = nil
-                            // Erst das Blatt schließen, dann die geführte Erfassung im passenden Schritt öffnen.
-                            Task {
-                                try? await Task.sleep(for: .milliseconds(450))
-                                action = .basics(step)
-                            }
-                        } onDone: { message in
-                            quickField = nil
-                            if let message { toast = .success(message) }
-                            Task { await reload() }
-                        }
-                    }
-                }
-                .navigationDestination(item: $area) { area in
-                    BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists) { await reload() }
-                }
-                .navigationDestination(isPresented: $showsSalesPlan) {
-                    if let salesPlan { SalesPlanView(plan: salesPlan) }
-                }
-                .fullScreenCover(item: $viewing) { file in
-                    PhotoViewer(photos: content.photos.filter(\.isPhoto), selection: file.id) { Task { await reload() } }
-                }
-                .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
-                .toolbar {
-                    // Stand auf dem Gerät als Symbol, „…“ enthält PDF, Bearbeiten, Verlauf und Teams.
-                    if let availability {
-                        ToolbarItem(placement: .primaryAction) { OfflineAvailabilityButton(availability: availability, showsDetail: $showsAvailability) }
-                    }
-                    ToolbarItem(placement: .primaryAction) { moreMenu(content.bauakte) }
-                    // Breite Darstellung mit vollständiger Bauakte: zurück zur Ansicht „Vor Ort“.
-                    if isWide && !showsOnSite {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button { prefersOnSite = true } label: { Label("Vor Ort", systemImage: "square.grid.3x1.below.line.grid.1x2") }
-                                .accessibilityHint("Route, Anrufen, Tagesbericht und offene Punkte auf einen Blick")
-                                .accessibilityIdentifier("bauakteOnSiteToggle")
-                        }
-                    }
-                }
-                .largeSheet(isPresented: $capturing) {
-                    BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
-                }
-                .onAppear { if shotScene == "lexware-zuordnen" || shotScene == "bauakte-lexware" { opensLexware = true } }
-                .onChange(of: lexware != nil && opensLexware) { _, ready in if ready { showsLexware = true } }
-                .largeSheet(isPresented: $showsLexware) {
-                    if let lexware {
-                        LexwareBauakteSheet(bauakteId: bauakteId, bauakte: content.bauakte, data: lexware, plan: salesPlan, reload: { await loadLexware() },
-                                            initiallyAssigning: shotScene == "lexware-zuordnen")
-                    }
-                }
-                .largeSheet(item: $planning) { which in planningSheet(which, content: content) }
-                // Mailfenster im Vollbild: Platz für Empfänger, Text und Anhänge.
-                .fullScreenCover(item: $mailing) { target in
-                    CustomerMailView(bauakteId: bauakteId, attachment: target.attachment) { toast = .success($0) }
-                }
-                .task(id: bauakteId) {
-                    await loadChat()
-                    await loadTeams()
-                    await loadMembership()
-                    await loadPlanned()
-                }
-                // Eigener Auslöser: Die Module kommen nach dem Start vom Server und können beim ersten Laden noch fehlen.
-                .task(id: "\(bauakteId.uuidString)|\(modules.lexwareOn)") { await loadLexware() }
-                .alert("Bauakte stornieren?", isPresented: $cancelling) {
-                    TextField("Grund (Pflicht)", text: $cancelReason)
-                        .accessibilityIdentifier("cancelReasonField")
-                    Button("Stornieren", role: .destructive) { Task { await change(to: .cancelled, reason: cancelReason) } }
-                        .disabled(cancelReason.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button("Abbrechen", role: .cancel) {}
-                } message: {
-                    Text("Die Bauakte bleibt mit Verlauf erhalten. Löschen ist nur im Büro möglich.")
-                }
-                .errorBanner($pdfMessage)
-                .quickLookPreview($pdfURL)
-                .waiveInitialInspectionAlert(isPresented: $waivingInspection, bauakteId: bauakteId) { message in
-                    toast = message
-                    Task { await reload() }
-                }
-                .toast($toast)
+                page(content)
             } else if !loaded {
                 SkeletonList()
             } else {
@@ -266,6 +147,149 @@ struct BauakteDetailView: View {
             await model.active?.sync?.run()
             await reload()
         }
+    }
+
+    /// Bauakte mit Navigation, Blättern und Ladevorgängen; in Stufen, damit der Übersetzer die Ausdrücke bewältigt.
+    private func page(_ content: BauakteContent) -> some View {
+        let base = GeometryReader { proxy in layout(content, width: proxy.size.width) }
+        let acting = withActions(base, content: content)
+        let titled = withToolbar(acting, content: content)
+        return withSheets(titled, content: content)
+            .task(id: bauakteId) {
+                await loadChat()
+                await loadTeams()
+                await loadMembership()
+                await loadPlanned()
+            }
+            // Eigener Auslöser: Die Module kommen nach dem Start vom Server und können beim ersten Laden noch fehlen.
+            .task(id: "\(bauakteId.uuidString)|\(modules.lexwareOn)") { await loadLexware() }
+            .alert("Bauakte stornieren?", isPresented: $cancelling) {
+                TextField("Grund (Pflicht)", text: $cancelReason)
+                    .accessibilityIdentifier("cancelReasonField")
+                Button("Stornieren", role: .destructive) { Task { await change(to: .cancelled, reason: cancelReason) } }
+                    .disabled(cancelReason.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text("Die Bauakte bleibt mit Verlauf erhalten. Löschen ist nur im Büro möglich.")
+            }
+            .errorBanner($pdfMessage)
+            .quickLookPreview($pdfURL)
+            .waiveInitialInspectionAlert(isPresented: $waivingInspection, bauakteId: bauakteId) { message in
+                toast = message
+                Task { await reload() }
+            }
+            .toast($toast)
+    }
+
+    /// Je nach Breite: Vor Ort (Tablet), zwei Spalten oder eine Liste.
+    @ViewBuilder
+    private func layout(_ content: BauakteContent, width: CGFloat) -> some View {
+        let onSite = width >= SplitColumns.onSiteContent && showsOnSite
+        if onSite || width >= SplitColumns.twoColumnContent {
+            Group {
+                if onSite {
+                    // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
+                    BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
+                                      statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
+                                      actions: AnyView(actionBar(content, columns: width >= 700 ? 6 : 3)),
+                                      chips: AnyView(headerChips(content)),
+                                      more: AnyView(moreTiles(content, columns: width >= 1000 ? 6 : 4, wide: false)),
+                                      width: width) { self.onSite($0) }
+                } else {
+                    HStack(spacing: 0) {
+                        overview(content, wide: true)
+                            .frame(width: min(460, width * 0.46))
+                        BauakteAreaView(area: wideArea, content: content, schema: schema, lists: lists, embedded: true) { await reload() }
+                            .id(wideArea)
+                    }
+                }
+            }
+            .onAppear { applyInitialArea(wide: !onSite) }
+        } else {
+            overview(content, wide: false)
+                .onAppear { applyInitialArea(wide: false) }
+        }
+    }
+
+    private func withActions(_ view: some View, content: BauakteContent) -> some View {
+        view
+            .onGeometryChange(for: Bool.self) { $0.size.width >= SplitColumns.onSiteContent } action: { isWide = $0 }
+            // iPad: „Erfassen“ unten rechts; auf dem iPhone steht es am Pluszeichen der Navigation. Die Listen lassen sich
+            // darüber hinaus blättern, nichts bleibt verdeckt.
+            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                if !content.viewOnly, padBar {
+                    CaptureFloatingButton(expanded: isWide || !showsNavigationTitle) { capturing = true }
+                }
+            }
+            .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
+                if let message { toast = .success(message) }
+                Task { await reload() }
+            }
+            .largeSheet(item: $quickField) { field in
+                if let schema {
+                    QuickFieldEditView(bauakte: content.bauakte, schema: schema, field: field, lists: lists) { step in
+                        quickField = nil
+                        // Erst das Blatt schließen, dann die geführte Erfassung im passenden Schritt öffnen.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(450))
+                            action = .basics(step)
+                        }
+                    } onDone: { message in
+                        quickField = nil
+                        if let message { toast = .success(message) }
+                        Task { await reload() }
+                    }
+                }
+            }
+    }
+
+    private func withToolbar(_ view: some View, content: BauakteContent) -> some View {
+        view
+            .navigationDestination(item: $area) { area in
+                BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists) { await reload() }
+            }
+            .navigationDestination(isPresented: $showsSalesPlan) {
+                if let salesPlan { SalesPlanView(plan: salesPlan) }
+            }
+            .fullScreenCover(item: $viewing) { file in
+                PhotoViewer(photos: content.photos.filter(\.isPhoto), selection: file.id) { Task { await reload() } }
+            }
+            .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
+            .toolbar {
+                // Stand auf dem Gerät als Symbol, „…“ enthält PDF, Bearbeiten, Verlauf und Teams.
+                if let availability {
+                    ToolbarItem(placement: .primaryAction) { OfflineAvailabilityButton(availability: availability, showsDetail: $showsAvailability) }
+                }
+                ToolbarItem(placement: .primaryAction) { moreMenu(content.bauakte) }
+                // Breite Darstellung mit vollständiger Bauakte: zurück zur Ansicht „Vor Ort“.
+                if isWide && !showsOnSite {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { prefersOnSite = true } label: { Label("Vor Ort", systemImage: "square.grid.3x1.below.line.grid.1x2") }
+                            .accessibilityHint("Route, Anrufen, Tagesbericht und offene Punkte auf einen Blick")
+                            .accessibilityIdentifier("bauakteOnSiteToggle")
+                    }
+                }
+            }
+    }
+
+    private func withSheets(_ view: some View, content: BauakteContent) -> some View {
+        view
+            .largeSheet(isPresented: $capturing) {
+                BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
+            }
+            .onAppear { if shotScene == "lexware-zuordnen" || shotScene == "bauakte-lexware" { opensLexware = true } }
+            .onChange(of: lexware != nil && opensLexware) { _, ready in if ready { showsLexware = true } }
+            .largeSheet(isPresented: $showsLexware) {
+                if let lexware {
+                    LexwareBauakteSheet(bauakteId: bauakteId, bauakte: content.bauakte, data: lexware, plan: salesPlan, reload: { await loadLexware() },
+                                        initiallyAssigning: shotScene == "lexware-zuordnen")
+                }
+            }
+            .largeSheet(item: $planning) { which in planningSheet(which, content: content) }
+            // Mailfenster im Vollbild: Platz für Empfänger, Text und Anhänge.
+            .fullScreenCover(item: $mailing) { target in
+                CustomerMailView(bauakteId: bauakteId, attachment: target.attachment) { toast = .success($0) }
+            }
     }
 
     /// Bereich aus der Benachrichtigung einmal öffnen (nur, wenn sein Modul eingeschaltet ist).

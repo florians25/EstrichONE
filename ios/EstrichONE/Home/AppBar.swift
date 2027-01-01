@@ -403,38 +403,53 @@ struct AppShell<Page: View>: View {
         items.map(\.tab) + areas.filter { isWide || $0 == selection }
     }
 
+    private var allTabs: [MainTabView.Tab] { items.map(\.tab) + areas }
+
+    /// Rückweg zur Startseite für Bereiche ohne eigenen Platz in der Navigation.
+    private func backAction(_ tab: MainTabView.Tab) -> (@MainActor () -> Void)? {
+        guard !isWide, areas.contains(tab) else { return nil }
+        return { select(.start) }
+    }
+
+    /// Reiter des Systems ohne dessen Leiste: Nur der gewählte Bereich ist aktiv, die übrigen behalten ihren Stand.
+    private var content: some View {
+        TabView(selection: $selection) {
+            ForEach(tabs, id: \.self) { tab in
+                page(tab)
+                    .environment(\.backToStart, backAction(tab))
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(tab)
+            }
+        }
+    }
+
+    /// Schwebende Navigation auf dem iPhone und in schmalen Fenstern; beim Schreiben bleibt sie unter der Tastatur.
+    @ViewBuilder
+    private var floatingBar: some View {
+        if !isWide, !bar.isHidden {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                FloatingAppBar(items: items, active: active, creates: creates, select: select, create: create)
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if isWide {
                 PadTopBar(items: items, active: active, creates: creates, unread: unread, select: select, create: create,
                           search: search, openInbox: openInbox)
             }
-            // Reiter des Systems ohne dessen Leiste: Nur der gewählte Bereich ist aktiv, die übrigen behalten ihren Stand.
-            TabView(selection: $selection) {
-                ForEach(tabs, id: \.self) { tab in
-                    page(tab)
-                        .environment(\.backToStart, !isWide && areas.contains(tab) ? { select(.start) } : nil)
-                        .toolbar(.hidden, for: .tabBar)
-                        .tag(tab)
-                }
-            }
+            content
         }
-        .overlay {
-            if !isWide, !bar.isHidden {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    FloatingAppBar(items: items, active: active, creates: creates, select: select, create: create)
-                }
-                // Beim Schreiben bleibt die Navigation unter der Tastatur.
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
+        .overlay { floatingBar }
         .animation(.snappy, value: bar.isHidden)
         .environment(\.hasPadBar, isWide)
         .environment(\.appBarHeight, isWide ? 0 : AppBar.height)
         // Bereich durch Modul oder Recht entfallen: zurück zur Startseite.
-        .onChange(of: items.map(\.tab) + areas) { _, new in
+        .onChange(of: allTabs) { _, new in
             if !new.contains(selection) { selection = .start }
         }
         .onChange(of: selection) { _, _ in Keyboard.dismiss() }
