@@ -48,10 +48,25 @@ brauchen eine Verbindung zum Server; ohne Netz zeigt die App „Keine Verbindung
 
 **Monatsübersicht.** Oben steht der **Monat** (Vorgabe: Vormonat); mit den Pfeilen oder über das Kalendersymbol oben
 rechts wechseln Sie ihn. Die Mitarbeiter stehen nach Status gruppiert: **In Bearbeitung**, **Zur Akkordpflege
-übergeben**, **Akkord gepflegt**, **Abgeschlossen** und **Ohne Stundenzettel**; wer nur den Akkord pflegt, sieht die
-übergebenen zuerst. Jede Zeile nennt Personalnummer, Stunden und Akkord. Über das Suchfeld finden Sie einen Mitarbeiter
+übergeben**, **Akkord gepflegt**, **Abgeschlossen** und **Ohne Stundenzettel**. Jede Zeile nennt Personalnummer, Stunden und Akkord. Über das Suchfeld finden Sie einen Mitarbeiter
 schnell. Fehlt ein Stundenzettel, legen Sie ihn mit langem Drücken oder Wischen nach links → **Anlegen** an (Recht
 „Stundenzettel erfassen und pflegen“).
+
+**Akkordpflege.** Wer nur den Akkord pflegt, landet unter **Stundenzettel** direkt in der Akkordpflege. Das Büro öffnet sie
+mit dem Recht „Akkord pflegen“ über die Zeile **Akkordpflege** in der Monatsübersicht. Unter **Mitarbeiter** stehen die
+übergebenen Personen mit der Zahl der offenen Tage, darunter die schon gepflegten mit ihrem Betrag.
+
+- Ein Tipp auf die Person zeigt die Tage nach Wochen. Aus Fläche, Satz und Anzahl der Arbeiter rechnet die App einen
+  **Vorschlag**. **Vorschläge übernehmen** trägt alle auf einmal ein.
+- Ein Tipp auf den Tag öffnet ihn zum Ändern. Fehlt die Fläche, kommt sie aus dem Tagesbericht der Baustelle, wenn er auf
+  dem Gerät vorhanden ist. Den Betrag ändern Sie mit einem Tipp auf das blaue Feld von Hand. Wer am selben Tag auf
+  derselben Baustelle war, erhält dieselben Angaben, wenn der Schalter **Auch für …** eingeschaltet ist.
+- **Baustellen** zeigt dieselben Tage je Baustelle. Sie tragen Fläche und Satz einmal ein, die App verteilt den Betrag auf
+  die Kolonne. Einzelne Beträge lassen sich ändern, **Gleich verteilen** stellt die gleiche Aufteilung wieder her.
+- **Fertig, zurück an das Büro** schließt die Pflege ab. Danach ändert nur noch das Büro den Akkord.
+
+Auf dem iPad im Querformat stehen die Personen links und die Tage rechts als Tabelle, Fläche und Arbeiter tragen Sie dort
+direkt ein.
 
 **Ein Stundenzettel.** Oben stehen Status, Monat, Personalnummer, Stundenlohn mit Herkunft, der **Akkordsatz je m²** und
 die Person der Akkordpflege. Darunter die Tage: auf dem iPhone ein Tag je Zeile mit Uhrzeiten, Baustelle, Akkord und

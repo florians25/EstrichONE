@@ -283,6 +283,8 @@ final class ScreenshotDirector {
             if scene.hasSuffix("tag-weiter") { return 6600 }
             return scene.hasSuffix("tag") || scene.hasSuffix("bearbeiten") ? 5200 : 4400
         }
+        // Akkordpflege lädt alle übergebenen Stundenzettel, danach öffnet sich die Person, der Tag oder die Baustelle.
+        if scene.hasPrefix("akkord") { return scene.hasPrefix("akkord-tag") ? 6200 : 5200 }
         // Tagesbericht: Bereich öffnen, dann den Bericht (Fotos und Unterschrift laden nach).
         if scene == "tagebuch-detail" { return 4600 }
         // Bautagebuch: Vorschau mit Verfassern und Miniaturen lädt nach dem Öffnen des Bereichs.

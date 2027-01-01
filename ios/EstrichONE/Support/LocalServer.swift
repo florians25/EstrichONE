@@ -418,7 +418,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "diary.write", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request", "materials.read", "materials.manage",
-                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit",
+                              "timesheets.edit", "timesheets.release", "timesheets.piecework", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit",
                               TakeOffSheet.readPermission, TakeOffSheet.editPermission])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).

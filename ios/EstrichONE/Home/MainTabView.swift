@@ -403,7 +403,7 @@ enum ShotRoute {
         case "abwesenheit": .absences
         case "disposition", "dispo", "besetzung": .dispatch
         case "tankbelege", "tankbeleg": .fuel
-        case "stundenzettel": .timesheets
+        case "stundenzettel", "akkord": .timesheets
         case "kalender": .calendar
         default: nil
         }
@@ -415,7 +415,7 @@ enum ShotRoute {
         case "baustellen", "bauakte", "archiv", "bereich", "tagesberichte", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "abschnitt", "protokoll", "kontakt", "rechnungsplan", "lexware", "aufmass": return .bauakten
         case "kunden", "kundenkarte", "kundenkarte-lexware", "kundenkarte-adresse": return .customers
         case "chat": return .chat
-        case "start", "anfragen", "anfrage", "material", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "tankbelege", "tankbeleg", "stundenzettel", "kalender": return .start
+        case "start", "anfragen", "anfrage", "material", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "tankbelege", "tankbeleg", "stundenzettel", "akkord", "kalender": return .start
         case "mehr", "sicherheit", "sync", "postfach": return .more
         default: return .today
         }

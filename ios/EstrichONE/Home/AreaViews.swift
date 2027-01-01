@@ -101,7 +101,7 @@ struct HomeRoutePage: View {
         case .inbox: NotificationInboxView()
         case .chat: ChatListView()
         case .approvals: AbsenceOverviewView(opensApprovals: true)
-        case .timesheets: TimesheetListView()
+        case .timesheets: TimesheetAreaView()
         case .calendar: CalendarView()
         case .material: MaterialOverviewView()
         case .inquiries: InquiryListView()

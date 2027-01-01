@@ -1,7 +1,31 @@
 import EstrichCore
 import SwiftUI
 
-/// Mehr › Stundenzettel: Monatsübersicht aller Mitarbeiter mit Status (wie im Web), nach Status gruppiert. Nur mit eingeschaltetem
+/// Bereich „Stundenzettel“: Wer nur den Akkord pflegt, sieht gleich die Akkordpflege, das Büro die Monatsübersicht.
+struct TimesheetAreaView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.shotScene) private var shotScene
+    @State private var isPieceworkOnly: Bool?
+
+    var body: some View {
+        Group {
+            switch isPieceworkOnly {
+            case true?: PieceworkView()
+            case false?: TimesheetListView()
+            case nil: ProgressView("Wird geladen").frame(maxWidth: .infinity, maxHeight: .infinity).pageTitle("Stundenzettel")
+            }
+        }
+        .task {
+            guard isPieceworkOnly == nil else { return }
+            var permissions: Set<String> = []
+            if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).load(using: model.active?.client) }
+            let access = TimesheetAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions)
+            isPieceworkOnly = access.isPieceworkOnly || shotScene?.hasPrefix("akkord") == true
+        }
+    }
+}
+
+/// Stundenzettel: Monatsübersicht aller Mitarbeiter mit Status (wie im Web), nach Status gruppiert. Nur mit eingeschaltetem
 /// Modul „Stundenzettel“ und einem Recht (Bearbeiten, Freigeben oder Akkord pflegen); nur online.
 struct TimesheetListView: View {
     @Environment(AppModel.self) private var model
@@ -14,6 +38,7 @@ struct TimesheetListView: View {
     @State private var permissions: Set<String> = []
     @State private var creating: UUID?
     @State private var toast: BannerMessage?
+    @State private var showsPiecework = false
 
     private var access: TimesheetAccess {
         TimesheetAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions)
@@ -35,6 +60,15 @@ struct TimesheetListView: View {
                         .accessibilityLabel("Folgemonat")
                 }
                 .buttonStyle(.borderless)
+            }
+            if permissions.contains("timesheets.piecework") {
+                Section {
+                    Button { showsPiecework = true } label: {
+                        WizardRow(symbol: "eurosign", tone: .amber, title: "Akkordpflege", detail: "Flächen und Beträge eintragen") { Chevron() }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("openPiecework")
+                }
             }
             if let items {
                 let shown = TimesheetEditing.filter(items, search: search)
@@ -74,6 +108,7 @@ struct TimesheetListView: View {
         .navigationDestination(item: $opened) { id in
             TimesheetDetailView(id: id)
         }
+        .navigationDestination(isPresented: $showsPiecework) { PieceworkView() }
         .toast($toast)
         .accessibilityIdentifier("timesheetList")
     }

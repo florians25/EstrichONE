@@ -21,6 +21,8 @@ final class DemoTimesheets {
         Person(id: id(4), name: "Tobias Lang", number: "118", rate: 20.10),
         Person(id: id(5), name: "Ali Demir", number: "121", rate: 18.90),
         Person(id: id(6), name: "Peter Wolf", number: "125", rate: 22.00),
+        Person(id: id(7), name: "Milan Novak", number: "129", rate: 19.20),
+        Person(id: id(8), name: "Karl Winter", number: "131", rate: 20.60),
     ]
     private let pieceworkUsers = [TimesheetPieceworkUser(id: id(901), name: "Sabine Kraus"),
                                   TimesheetPieceworkUser(id: id(902), name: "Martin Eder")]
@@ -83,7 +85,7 @@ final class DemoTimesheets {
 
     /// Stand je Mitarbeiter im Monat; beim ersten Abruf eines Monats angelegt.
     private func list(_ month: TimesheetMonth) -> [TimesheetListItem] {
-        let states: [TimesheetStatus?] = [.pieceworkDone, .piecework, .draft, .closed, nil, .draft]
+        let states: [TimesheetStatus?] = [.pieceworkDone, .piecework, .piecework, .closed, nil, .piecework, .draft, .pieceworkDone]
         return people.enumerated().map { index, person in
             let id = sheetId(person, month)
             if sheets[id] == nil, let status = states[index] {
@@ -136,13 +138,24 @@ final class DemoTimesheets {
             let start = early ? "06:30:00" : "07:00:00"
             let end = workday % 5 == 0 ? "15:00:00" : "16:30:00"
             let pause = 30
+            if status == .piecework {
+                // In der Akkordpflege arbeiten alle in einer Kolonne: gleiche Baustelle und Fläche, zwei Tage sind noch offen.
+                let inStock = workday % 5 == 0
+                let area = inStock ? nil : Double(160 + (workday * 37) % 130) / 2
+                let isOpen = workday == 3 || workday == 4
+                days.append(TimesheetDay(date: text, weekday: short, start: start, end: end, breakMinutes: pause,
+                                         pieceAmount: isOpen ? nil : TimesheetMath.pieceSuggestion(area: area, workers: 3, rate: 4.2),
+                                         workers: inStock ? nil : 3, area: area, site: inStock ? "Lager" : sites[workday / 3 % sites.count],
+                                         away: workday % 6 == 0))
+                continue
+            }
             let piece = workday % 2 == 1
             let area: Double? = piece ? Double(80 + (workday * 7 + seed * 11) % 90) : nil
             days.append(TimesheetDay(date: text, weekday: short, start: start, end: end, breakMinutes: pause,
                                      pieceAmount: piece && status != .draft ? (area ?? 0) * 4.5 / 2 : nil, workers: piece ? 2 : nil, area: area,
                                      site: sites[(workday / 3 + seed) % sites.count], away: workday % 6 == 0))
         }
-        let header = TimesheetHeader(hourlyRate: person.rate, supplement: 0, pieceRate: 4.5, dailyHours: 8)
+        let header = TimesheetHeader(hourlyRate: person.rate, supplement: 0, pieceRate: status == .piecework ? 4.2 : 4.5, dailyHours: 8)
         var history: [TimesheetEvent] = []
         let stamp = APIDate.format(utc.date(from: DateComponents(year: month.next.year, month: month.next.month, day: 3, hour: 8)) ?? .now)
         if status != .draft {
@@ -217,11 +230,11 @@ final class DemoTimesheets {
                          history: history, can: Self.abilities(status), version: version)
     }
 
-    /// Demo als Büro mit „Bearbeiten“ und „Freigeben“ (wie die Rechte des Demobenutzers).
+    /// Demo als Büro mit „Bearbeiten“, „Freigeben“ und „Akkord pflegen“ (wie die Rechte des Demobenutzers).
     private static func abilities(_ status: TimesheetStatus) -> TimesheetAbilities {
         switch status {
         case .draft, .pieceworkDone: TimesheetAbilities(editAll: true, handOver: true, close: true, export: true)
-        case .piecework: TimesheetAbilities(recall: true, export: true)
+        case .piecework: TimesheetAbilities(editPiecework: true, return: true, recall: true, export: true)
         case .closed: TimesheetAbilities(reopen: true, export: true)
         }
     }

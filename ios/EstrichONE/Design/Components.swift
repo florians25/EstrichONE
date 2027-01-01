@@ -144,6 +144,8 @@ struct Avatar: View {
     let name: String
     var isCompany = false
     var size: CGFloat = 40
+    /// Feste Farbe (Stand in einer Liste) statt der Farbe zum Namen.
+    var color: Tone?
 
     var body: some View {
         ZStack {
@@ -159,7 +161,7 @@ struct Avatar: View {
         .accessibilityHidden(true)
     }
 
-    private var tone: Tone { isCompany ? .blue : Tone.of(name: name) }
+    private var tone: Tone { color ?? (isCompany ? .blue : Tone.of(name: name)) }
 }
 
 /// Ankreuzfeld für Auswahllisten.
