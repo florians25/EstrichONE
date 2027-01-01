@@ -67,8 +67,8 @@
 								<columns>
 									<Column width="2.5rem" hAlign="Center"><Text text="Nr."/></Column>
 									<Column><Text text="Bezeichnung"/></Column>
-									<Column width="9rem"><Text text="Kurzform"/></Column>
-									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Schlüssel"/></Column>
+									<Column width="6.5rem"><Text text="Kurzform"/></Column>
+									<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Schlüssel"/></Column>
 									<Column width="5rem" hAlign="Center"><Text text="Aktiv"/></Column>
 									<Column width="6rem" hAlign="End" visible="{view>/canManage}"><Text text="Reihenfolge"/></Column>
 									<Column width="3rem" hAlign="Center" visible="{view>/canManage}"/>
