@@ -998,7 +998,7 @@ private struct InlineQuantity: View {
         }
         .buttonStyle(.borderless)
         .font(.subheadline.weight(SymbolWeight.control))
-        .background(Theme.fill, in: Capsule().inset(by: 6))
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).inset(by: 6))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Menge")
         .accessibilityValue(line.quantityText)

@@ -137,16 +137,15 @@ struct TimesheetDetailView: View {
     }
 
     private func overviewSection(_ sheet: Timesheet) -> some View {
-        Section {
-            HStack(spacing: 6) {
-                Text("Status")
-                Spacer(minLength: 8)
-                Group {
-                    Image(systemName: sheet.status.symbol)
-                        .accessibilityHidden(true)
-                    Text(sheet.statusText)
-                }
-                .foregroundStyle(sheet.status.tint)
+        let totals = TimesheetEditing.totals(rows, rate: sheet.hourlyRateEffective, supplement: sheet.supplementEffective)
+        return Section {
+            MetricBar(items: [(value: "\(totals.durationText) Std.", label: "Arbeitszeit"), (value: TimesheetMath.number(totals.area) + " m²", label: "Akkordfläche"),
+                              (value: "\(totals.away)", label: "Tage auswärts")])
+                .rowInsets(EdgeInsets())
+            HStack(spacing: Space.s) {
+                Text("Status").foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: Space.s)
+                Text(sheet.statusText).font(Typo.subheadStrong).foregroundStyle(sheet.status.tint)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("timesheetStatus")

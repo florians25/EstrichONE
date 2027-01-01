@@ -1219,7 +1219,7 @@ struct CalendarTimeGrid: View {
                         .fixedSize()
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(entry.softTint))
+                        .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(entry.softTint))
                         .foregroundStyle(entry.textOnTint)
                         .offset(x: CGFloat(dayShift) * column, y: shiftY - 20)
                 }

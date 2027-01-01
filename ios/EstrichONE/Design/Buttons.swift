@@ -215,7 +215,7 @@ private struct ActionRowButtonBody: View {
     }
 }
 
-/// Runde Symbolschaltfläche (44 pt), z. B. Anrufen oder Route in einer Zeile.
+/// Symbolschaltfläche (44 pt), z. B. Anrufen oder Route in einer Zeile.
 struct IconButtonStyle: ButtonStyle {
     var rank: ButtonRank = .secondary
 
@@ -228,9 +228,10 @@ struct IconButtonStyle: ButtonStyle {
             .foregroundStyle(prominent ? Theme.onBrand : (rank == .destructive ? Theme.danger : Theme.accent))
             .frame(width: Size.minTap, height: Size.minTap)
             .background {
-                Circle().fill(prominent ? (pressed ? Theme.brandPressed : Theme.brand) : (pressed ? Theme.fillStrong : Theme.accentSoft))
+                RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+                    .fill(prominent ? (pressed ? Theme.brandPressed : Theme.brand) : (pressed ? Theme.fillStrong : Theme.accentSoft))
             }
-            .contentShape(Circle())
+            .contentShape(Rectangle())
             .hoverEffect(.highlight)
             .scaleEffect(pressed ? 0.92 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.75), value: pressed)
