@@ -13,21 +13,23 @@ struct BauaktePickerView: View {
 
     var body: some View {
         NavigationStack {
-            List(bauakten) { bauakte in
-                Button {
-                    onSelect(bauakte)
-                } label: {
-                    HStack {
-                        BauakteRow(bauakte: bauakte)
-                        if bauakte.id == selected {
-                            Image(systemName: "checkmark").foregroundStyle(Theme.accent).fontWeight(.semibold)
+            List {
+                ForEach(bauakten) { bauakte in
+                    Button {
+                        onSelect(bauakte)
+                    } label: {
+                        HStack {
+                            BauakteRow(bauakte: bauakte)
+                            if bauakte.id == selected {
+                                Image(systemName: "checkmark").foregroundStyle(Theme.accent).fontWeight(.semibold)
+                            }
                         }
                     }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Nummer, Bauvorhaben, Kunde, Ort")
-            .navigationTitle("Fotos zuordnen")
+            .pageTitle("Fotos zuordnen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
             .task(id: search) { bauakten = (try? await model.active?.service?.bauakten(search: search)) ?? [] }

@@ -189,6 +189,27 @@ enum BauakteArea: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Kurz für die Kachel unter „Mehr zur Baustelle“.
+    var tileTitle: String {
+        switch self {
+        case .media: "Fotos und Dokumente"
+        case .work: "Aufgaben"
+        case .rooms: "Räume"
+        case .protocols: "Abnahme und Messungen"
+        case .project: "Alle Basisdaten"
+        case .contacts: "Alle Kontakte"
+        default: title
+        }
+    }
+
+    var tone: Tone {
+        switch self {
+        case .media, .diary, .initialInspection, .protocols: .amber
+        case .work: .coral
+        case .rooms, .project, .contacts, .notes: .blue
+        }
+    }
+
     /// Screenshot-Modus: „bereich-fotos“ usw.
     static func shot(_ scene: String?) -> BauakteArea? {
         switch scene {

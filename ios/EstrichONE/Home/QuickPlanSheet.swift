@@ -78,7 +78,7 @@ struct QuickPlanSheet: View {
                     pool
                 }
             }
-            .navigationTitle("Einplanen")
+            .pageTitle("Einplanen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
@@ -170,7 +170,7 @@ struct QuickPlanSheet: View {
             .accessibilityIdentifier("confirmAssign")
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.s)
-            .background(.bar)
+            .background(Theme.surface.ignoresSafeArea(edges: .bottom))
         }
     }
 

@@ -90,7 +90,7 @@ struct VideoCaptureView: View {
                 .accessibilityIdentifier("saveVideoButton")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .fullScreenCover(isPresented: $recording) {
                 VideoRecorderView { url in

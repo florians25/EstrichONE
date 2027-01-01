@@ -193,7 +193,7 @@ struct ScanReviewView: View {
 
             }
             .errorBanner($errorMessage)
-            .navigationTitle("Dokument scannen")
+            .pageTitle("Dokument scannen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -211,7 +211,7 @@ struct ScanReviewView: View {
                 .accessibilityIdentifier("saveScanButton")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .onAppear { updateDefaultTitle() }
             .onChange(of: category) { updateDefaultTitle() }

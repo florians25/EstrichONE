@@ -3,7 +3,7 @@ import XCTest
 /// Kalender: Öffnen bei heute, Ansicht wechseln, freies Feld antippen (Platzhalter und kurzes Anlegen), Wischen zum nächsten
 /// Tag und Termin durch langes Drücken verschieben (mit „Rückgängig“). Gegen den Testserver im App-Prozess.
 final class CalendarUITests: XCTestCase {
-    /// Persönliches Gerät einrichten, anmelden und den Kalender unter „Mehr“ öffnen.
+    /// Persönliches Gerät einrichten, anmelden und den Kalender über die Startseite öffnen.
     @MainActor
     private func launchCalendar() -> XCUIApplication {
         continueAfterFailure = false
@@ -21,18 +21,17 @@ final class CalendarUITests: XCTestCase {
         app.type("Richtig-2026", into: "passwordField")
         app.tap("signInButton")
         app.dismissSavePasswordPrompt()
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 20))
         app.terminate()
         app.launchEnvironment["ESTRICHONE_UITEST_KEEP"] = "1"
         app.launch()
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
-        app.tapElement(app.tabBars.buttons["Mehr"].firstMatch, "Reiter Mehr")
-        app.tapElement(app.reveal("calendarRow"), "Kalender")
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 20))
+        app.tap("startTile-calendar")
         XCTAssertTrue(app.element("calendarTitle").waitForExistence(timeout: 15))
         return app
     }
 
-    /// Demomodus ohne Server (Beispieltermine, Kalender freigeschaltet) und den Kalender unter „Mehr“ öffnen.
+    /// Demomodus ohne Server (Beispieltermine, Kalender freigeschaltet) und den Kalender über die Startseite öffnen.
     @MainActor
     private func launchDemoCalendar() -> XCUIApplication {
         continueAfterFailure = false
@@ -42,9 +41,8 @@ final class CalendarUITests: XCTestCase {
         XCTAssertTrue(app.element("welcomeTitle").waitForExistence(timeout: 20))
         app.tap("tryDemoButton")
         XCTAssertTrue(app.element("demoBanner").waitForExistence(timeout: 30), app.debugDescription)
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
-        app.tapElement(app.tabBars.buttons["Mehr"].firstMatch, "Reiter Mehr")
-        app.tapElement(app.reveal("calendarRow"), "Kalender")
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 20))
+        app.tap("startTile-calendar")
         XCTAssertTrue(app.element("calendarTitle").waitForExistence(timeout: 15), app.debugDescription)
         return app
     }

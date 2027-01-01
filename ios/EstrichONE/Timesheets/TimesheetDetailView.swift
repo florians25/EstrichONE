@@ -131,7 +131,7 @@ struct TimesheetDetailView: View {
                         .padding(.horizontal, TimesheetGridMetrics.listInset)
                         .padding(.vertical, 10)
                 }
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
         }
     }
@@ -564,7 +564,7 @@ struct TimesheetRowBackground: View {
     let tone: TimesheetDayTone
 
     var body: some View {
-        Color(uiColor: .secondarySystemGroupedBackground)
+        Theme.surface
             .overlay(tint)
     }
 
@@ -958,7 +958,7 @@ struct TimesheetDayEditor: View {
     var body: some View {
         NavigationStack {
             form
-                .navigationTitle(TimesheetEditing.longDayTitle(row.date))
+                .pageTitle(TimesheetEditing.longDayTitle(row.date))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbarContent }
                 .simultaneousGesture(swipe)
@@ -1169,20 +1169,16 @@ struct TimesheetCopySheet: View {
                     Text("Ohne diese Einstellung bleiben Tage mit eigenen Einträgen unverändert.")
                 }
             }
-            .navigationTitle("Ab \(row.dayText) übernehmen")
+            .pageTitle("Ab \(row.dayText) übernehmen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
-                        apply(untilWeek ? weekEnd : last, options)
-                        dismiss()
-                    }
-                    .disabled(!options.copiesAnything)
-                    .accessibilityIdentifier("timesheetCopyApply")
-                }
+            }
+            .saveBar("Übernehmen", disabled: !options.copiesAnything, id: "timesheetCopyApply") {
+                apply(untilWeek ? weekEnd : last, options)
+                dismiss()
             }
         }
     }

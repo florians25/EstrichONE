@@ -171,7 +171,7 @@ struct CustomerPickerView: View {
                 }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kundennummer, Ort oder Telefon")
-            .navigationTitle("Kunde")
+            .pageTitle("Kunde")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
             .task(id: "\(search)|\(model.active?.sync?.revision ?? 0)") {
@@ -209,15 +209,9 @@ struct NewCustomerForm: View {
             LexwareCheckSection(state: $lexware) { onCreated($0) }
         }
         .errorBanner($errorMessage)
-        .navigationTitle("Neuer Kunde")
+        .pageTitle("Neuer Kunde")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Sichern") { Task { await save() } }
-                    .disabled(saving || lexware.running || customer.name.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityIdentifier("saveCustomerButton")
-            }
-        }
+        .saveBar(disabled: saving || lexware.running || customer.name.trimmingCharacters(in: .whitespaces).isEmpty, id: "saveCustomerButton") { Task { await save() } }
         .onAppear { if customer.name.isEmpty { customer.name = initialName } }
         .task(id: "\(customer.name)|\(customer.phone ?? "")|\(customer.email ?? "")") {
             try? await Task.sleep(for: .milliseconds(300))

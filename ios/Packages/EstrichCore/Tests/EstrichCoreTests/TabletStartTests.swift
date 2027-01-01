@@ -9,24 +9,27 @@ struct TabletStartTests {
         let all = StartTile.available(modules: .allOn, permissions: ["calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read",
                                                                           "bauakten.create"],
                                       chatAvailable: true)
-        #expect(all == [.jobs, .calendar, .bauakten, .chat, .photo, .diary, .material, .customers, .newSite])
-        #expect(all.map(\.title) == ["Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden",
-                                      "Neue Baustelle"])
+        #expect(all == [.bauakten, .jobs, .calendar, .photo, .diary, .material, .chat, .customers, .dispatch, .week, .tasks, .absences,
+                        .newSite, .helpdesk, .settings])
+        #expect(all.prefix(7).map(\.title) == ["Baustellen", "Meine Einsätze", "Kalender", "Fotos", "Tagesbericht", "Material", "Chat"])
 
-        let minimal = StartTile.available(modules: AppModules(states: [AppModules.planning: false, AppModules.diary: false]),
-                                          permissions: [], chatAvailable: false)
-        #expect(minimal == [.bauakten, .photo, .customers, .newSite])
+        // Abgeschaltete Module entfallen, Baustellen und Einstellungen bleiben immer.
+        let off = AppModules(states: [AppModules.planning: false, AppModules.diary: false, AppModules.tasks: false, AppModules.defects: false,
+                                      AppModules.absence: false, AppModules.helpdesk: false])
+        #expect(StartTile.available(modules: off, permissions: [], chatAvailable: false) == [.bauakten, .photo, .customers, .newSite, .settings])
 
         // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden, kein Kalender und keine neue Baustelle.
         let worker: Set<String> = ["bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own"]
-        #expect(StartTile.available(modules: .allOn, permissions: worker, chatAvailable: false) == [.jobs, .bauakten, .photo, .diary, .material])
+        let forWorker = StartTile.available(modules: .allOn, permissions: worker, chatAvailable: false)
+        #expect(Set(forWorker).isSuperset(of: [.bauakten, .jobs, .photo, .diary, .material, .settings]))
+        #expect(Set(forWorker).isDisjoint(with: [.calendar, .customers, .newSite, .inquiries, .timesheets, .fuel]))
 
         // Kalender auch mit dem älteren Recht „Planung sehen“, aber nicht bei abgeschaltetem Modul.
         #expect(StartTile.available(modules: .allOn, permissions: ["planning.read"], chatAvailable: false).contains(.calendar))
         #expect(!StartTile.available(modules: AppModules(states: [AppModules.calendar: false]), permissions: ["calendar.read"],
                                      chatAvailable: false).contains(.calendar))
-        // Material nur mit Modul „Bestellungen“ und Recht zum Anfordern.
-        #expect(!StartTile.available(modules: .allOn, permissions: ["materials.read"], chatAvailable: false).contains(.material))
+        // Material zum Erfassen oder als Liste aller Baustellen, nur mit Modul „Bestellungen“.
+        #expect(StartTile.available(modules: .allOn, permissions: ["materials.read"], chatAvailable: false).contains(.material))
         #expect(!StartTile.available(modules: AppModules(states: [AppModules.orders: false]), permissions: ["materials.manage"],
                                      chatAvailable: false).contains(.material))
         // Keine Zeiterfassung, kein Wetter; Texte ohne Gedankenstriche.

@@ -242,7 +242,7 @@ struct CaptureFloatingButton: View {
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(Theme.onBrand)
+            .foregroundStyle(Theme.onSky)
             .padding(.horizontal, expanded ? Space.l : 0)
             .frame(minWidth: Size.row, minHeight: Size.row)
             .floatingBrandBackground()
@@ -320,7 +320,7 @@ struct BauakteCaptureSheet: View {
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
-            .navigationTitle("Erfassen")
+            .pageTitle("Erfassen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: cancel) } }
             .task { permissions = await MaterialPermissions.load(model) }

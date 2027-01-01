@@ -45,7 +45,6 @@ struct BauaktenListView: View {
         }
     }
 
-    @Environment(\.hasPadRail) private var rail
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -178,36 +177,19 @@ struct BauaktenListView: View {
         }
         .listStyle(.insetGrouped)
         .contentMargins(.top, Space.m, for: .scrollContent)
+        .listSearch(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .pageTitle("Baustellen")
-        .searchable(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { filterMenu }
         }
         .navigationBarTitleDisplayMode(.inline)
-        // „Neue Bauakte“ schwebt unten rechts, gut mit dem Daumen erreichbar; die Liste lässt sich darüber hinaus blättern.
-        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            // iPad: „Neue Baustelle“ steht im gelben „+“ der Navigationsleiste; hier bleibt nur das Tastenkürzel.
-            if canCreate, rail {
+        // „Neue Baustelle“ steht am Pluszeichen der Navigation; hier bleibt nur das Tastenkürzel.
+        .background {
+            if canCreate {
                 Button("Neue Bauakte") { creating = true }
                     .keyboardShortcut("n", modifiers: .command)
                     .opacity(0)
-                    .frame(width: 0, height: 0)
                     .accessibilityHidden(true)
-            } else if canCreate {
-                Button { creating = true } label: {
-                    Image(systemName: "plus")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(Theme.onBrand)
-                        .frame(width: Size.row, height: Size.row)
-                        .floatingBrandBackground()
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut("n", modifiers: .command)
-                .padding(.trailing, Space.l)
-                .padding(.vertical, Space.m)
-                .accessibilityLabel("Neue Bauakte")
-                .accessibilityIdentifier("newBauakteButton")
             }
         }
         .rootToolbar()

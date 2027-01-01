@@ -9,67 +9,25 @@ extension LexwareTone {
         case .warning: Theme.warning
         case .danger: Theme.danger
         case .info: Theme.accent
-        case .neutral: Color.secondary
-        }
-    }
-}
-
-/// Lexware Office in der Bauakte als eine Zeile: Antippen öffnet ein eigenes Blatt mit Kontakt, Abgleichstand,
-/// Rechnungsplan und den zugeordneten Belegen. Mit dem Recht „Belege zuordnen“ dort auch Belege zuordnen und lösen.
-/// Die Akte selbst zeigt keine Lexware-Angaben mehr.
-struct LexwareBauakteEntry: View {
-    let bauakteId: UUID
-    let data: BauakteLexware
-    /// Rechnungsplan (nur lesend); ohne Modul oder Recht leer.
-    var plan: SalesPlan?
-    /// Nach Zuordnen oder Lösen: Lexware-Angaben der Bauakte neu laden.
-    var reload: () async -> Void = {}
-    /// Screenshot-Modus: Blatt (und Zuordnen) gleich geöffnet.
-    var initiallyOpen = false
-    var initiallyAssigning = false
-
-    @State private var showsDetails = false
-
-    var body: some View {
-        Section {
-            Button {
-                showsDetails = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "doc.text.magnifyingglass")
-                        .foregroundStyle(Theme.accent)
-                    Text("Lexware Office").foregroundStyle(Color.primary)
-                    Spacer()
-                    Text(Self.countText(data.vouchers.count))
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.secondary)
-                }
-            }
-            .accessibilityIdentifier("lexwareEntryRow")
-            .accessibilityHint("Öffnet die Angaben aus Lexware Office in einem eigenen Fenster")
-        }
-        .onAppear { if initiallyOpen { showsDetails = true } }
-        .largeSheet(isPresented: $showsDetails) {
-            LexwareBauakteSheet(bauakteId: bauakteId, data: data, plan: plan, reload: reload, initiallyAssigning: initiallyAssigning)
+        case .neutral: Theme.textSecondary
         }
     }
 
-    /// Zahl der zugeordneten Belege für die Zeile.
-    nonisolated static func countText(_ count: Int) -> String {
-        switch count {
-        case 0: "keine Belege"
-        case 1: "1 Beleg"
-        default: "\(count) Belege"
+    var soft: Color {
+        switch self {
+        case .success: Theme.successSoft
+        case .warning: Tone.amber.soft
+        case .danger: Theme.dangerSoft
+        case .info: Theme.accentSoft
+        case .neutral: Theme.fill
         }
     }
 }
 
 /// Blatt „Lexware Office“ der Bauakte mit eigenem Navigationsstapel (Rechnungsplan, Beleg zuordnen).
-private struct LexwareBauakteSheet: View {
+struct LexwareBauakteSheet: View {
     let bauakteId: UUID
+    let bauakte: Bauakte
     let data: BauakteLexware
     let plan: SalesPlan?
     let reload: () async -> Void
@@ -83,6 +41,7 @@ private struct LexwareBauakteSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { BauakteRow(bauakte: bauakte) }
                 LexwareBauakteSections(bauakteId: bauakteId, data: data, plan: plan, reload: reload, pdfURL: $pdfURL)
                 if data.canAssign == true {
                     Section {
@@ -91,6 +50,8 @@ private struct LexwareBauakteSheet: View {
                         } label: {
                             Label("Beleg zuordnen", systemImage: "link.badge.plus")
                         }
+                        .estrichButton(.primary, fullWidth: true)
+                        .freeCardRow()
                         .accessibilityIdentifier("lexwareAssignButton")
                     } footer: {
                         Text("Vorschläge nach Adresse, Kunde, Bauvorhaben und Bauaktennummer. In Lexware Office ändert sich nichts.")
@@ -99,7 +60,7 @@ private struct LexwareBauakteSheet: View {
             }
             .listStyle(.insetGrouped)
             .quickLookPreview($pdfURL)
-            .navigationTitle("Lexware Office")
+            .pageTitle("Lexware Belege")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $assigning) {
                 LexwareAssignView(bauakteId: bauakteId) {
@@ -113,6 +74,15 @@ private struct LexwareBauakteSheet: View {
                 }
             }
             .onAppear { if initiallyAssigning { assigning = true } }
+        }
+    }
+
+    /// Zahl der zugeordneten Belege.
+    nonisolated static func countText(_ count: Int) -> String {
+        switch count {
+        case 0: "keine Belege"
+        case 1: "1 Beleg"
+        default: "\(count) Belege"
         }
     }
 }
@@ -154,7 +124,7 @@ struct LexwareAssignView: View {
                                        description: Text(LexwareAssignment.emptyText(customerLinked: result.customerLinked, searched: searched)))
             }
         }
-        .navigationTitle("Beleg zuordnen")
+        .pageTitle("Beleg zuordnen")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Belegnummer, z. B. RE1042")
         .onSubmit(of: .search) { Task { await load(query) } }
@@ -176,6 +146,7 @@ struct LexwareAssignView: View {
             Task { await assign(candidate) }
         } label: {
             HStack(spacing: 12) {
+                IconBadge(symbol: "doc.text", tone: .green, size: 36)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(Lexware.title(candidate.asVoucher)).foregroundStyle(Color.primary)
                     Text(Lexware.detail(candidate.asVoucher)).font(.footnote).foregroundStyle(Color.secondary)
@@ -195,7 +166,13 @@ struct LexwareAssignView: View {
                 if working == candidate.id {
                     ProgressView()
                 } else if taken == nil {
-                    Text("Zuordnen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    Text("Zuordnen")
+                        .font(Typo.subheadStrong)
+                        .foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, Space.m)
+                        .frame(minHeight: 34)
+                        .background(Theme.accentFill, in: Capsule())
+                        .fixedSize()
                 }
             }
         }
@@ -284,7 +261,7 @@ struct LexwareBauakteSections: View {
                 }
             }
             if !data.vouchers.isEmpty {
-                Section("Belege aus Lexware Office") {
+                Section("Zugeordnete Belege") {
                     ForEach(data.vouchers) { voucher in
                         Button {
                             Task { await open(voucher) }
@@ -338,8 +315,7 @@ struct LexwareBauakteSections: View {
 
     private func voucherRow(_ voucher: LexwareVoucher) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "doc.text")
-                .foregroundStyle(Lexware.canOpen(data) && Lexware.pdfAvailable(voucher) ? Theme.accent : Color.secondary)
+            IconBadge(symbol: "doc.text", tone: Lexware.canOpen(data) && Lexware.pdfAvailable(voucher) ? .green : .grey, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Lexware.title(voucher)).foregroundStyle(Color.primary)
                 Text(Lexware.detail(voucher)).font(.footnote).foregroundStyle(Color.secondary)
@@ -348,9 +324,14 @@ struct LexwareBauakteSections: View {
             if loading == voucher.id {
                 ProgressView()
             } else {
+                let tone = Lexware.statusTone(voucher.status, type: voucher.type)
                 Text(Lexware.statusText(voucher.status, type: voucher.type))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Lexware.statusTone(voucher.status, type: voucher.type).color)
+                    .font(Typo.labelStrong)
+                    .foregroundStyle(tone.color)
+                    .padding(.horizontal, Space.s)
+                    .padding(.vertical, 3)
+                    .background(tone.soft, in: Capsule())
+                    .fixedSize()
             }
         }
     }

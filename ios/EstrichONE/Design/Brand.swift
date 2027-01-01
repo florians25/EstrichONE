@@ -2,8 +2,8 @@ import EstrichCore
 import SwiftUI
 import UIKit
 
-/// Kopfbereiche und Bedienelemente im Erscheinungsbild von EstrichONE: dunkelblaue Kopfzeile mit weißer Schrift, gelbe
-/// Hauptaktion, heller Seitenhintergrund. Knöpfe in den Leisten und die Reiterleiste bleiben Systemelemente (Liquid Glass ab iOS 26).
+/// Kopfbereiche und Bedienelemente im Erscheinungsbild von EstrichONE: blaue Kopfzeile mit weißer Schrift, Hauptaktion in
+/// Markenblau, heller Seitenhintergrund. Knöpfe in den Leisten bleiben Systemelemente (Liquid Glass ab iOS 26).
 struct BrandBar: ViewModifier {
     /// Unter der Leiste folgt ein eigener Kopf (`BrandHeader`): nur die obere Farbe, der Verlauf läuft im Kopf weiter.
     var joinsHeader = false
@@ -14,12 +14,19 @@ struct BrandBar: ViewModifier {
     @Environment(\.splitState) private var split
     @Environment(\.isSidebarColumn) private var isSidebar
     /// iPad: Kopfzeilen stehen nebeneinander, deshalb einfarbig (ein Verlauf je Spalte ergäbe eine Naht).
-    @Environment(\.hasPadRail) private var rail
-    @State private var canGoBack = false
+    @Environment(\.hasPadBar) private var padBar
+    @Environment(\.backToStart) private var backToStart
+    @Environment(\.appBarHeight) private var barHeight
+    @Environment(\.hidesAppBar) private var hidesAppBar
+    @Environment(\.appBarAdd) private var add
+    /// Stelle der Seite im Navigationsbereich.
+    @State private var place = BarPlace()
+    /// Vor iOS 26 bleibt der Zurück-Knopf des Systems.
+    private var canGoBack: Bool { place.isDeeper && place.ownsBack }
     /// iPad: Liste ausblenden (in der Liste) bzw. wieder einblenden (im Inhalt). Hochkant führt der Knopf zurück zur Liste.
     private var showsListButton: Bool {
-        guard let split else { return false }
-        return isSidebar ? split.fitsBoth : !split.showsList && !canGoBack
+        guard let split, !place.isSheet else { return false }
+        return isSidebar ? split.fitsBoth : !split.showsList && !place.isDeeper
     }
 
     func body(content: Content) -> some View {
@@ -38,6 +45,14 @@ struct BrandBar: ViewModifier {
                             .accessibilityIdentifier("sidebarToggle")
                     }
                 }
+                // Bereich, der über eine Kachel der Startseite geöffnet wurde: zurück zur Startseite.
+                if let backToStart, place.isKnown, !place.isDeeper, !place.isSheet {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { backToStart() } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Zurück zur Startseite")
+                            .accessibilityIdentifier("backToStart")
+                    }
+                }
                 if canGoBack, !hidesBack {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { dismiss() } label: { Image(systemName: "chevron.left") }
@@ -46,11 +61,12 @@ struct BrandBar: ViewModifier {
                     }
                 }
             }
-            .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader || rail ? colors.top : colors.bottom],
+            .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader || (padBar && !place.isSheet) ? colors.top : colors.bottom],
                                               startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .background(DarkBarButtons(canGoBack: $canGoBack, allowsSwipe: !hidesBack).frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(PageProbe(place: $place, allowsSwipe: !hidesBack, barHeight: hidesAppBar ? 0 : barHeight, add: add)
+                .frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
@@ -90,34 +106,82 @@ struct BarSymbol: View {
     }
 }
 
-/// Knöpfe und Suchfeld der dunkelblauen Kopfzeile: dunkelblau getöntes Glas mit weißen Symbolen (ab iOS 26). Ohne Tönung bleibt
-/// das Glas im hellen Erscheinungsbild hellblau, weiße Symbole gingen darauf unter. SwiftUI legt Knöpfe bei Änderungen neu an oder
-/// setzt sie zurück, deshalb werden sie beobachtet und sofort wieder gefärbt.
-private struct DarkBarButtons: UIViewControllerRepresentable {
-    @Binding var canGoBack: Bool
-    let allowsSwipe: Bool
+/// Wo eine Seite steht: auf dem Stapel, ganz vorn oder in einem Blatt.
+struct BarPlace: Equatable {
+    /// Schon eingehängt; vorher sind die übrigen Angaben nur Vorgaben.
+    var isKnown = false
+    /// Nicht die erste Seite ihres Navigationsbereichs.
+    var isDeeper = false
+    /// Eigener Zurück-Knopf (ab iOS 26).
+    var ownsBack = false
+    /// In einem Blatt oder Vollbild geöffnet.
+    var isSheet = false
+}
+
+/// Knöpfe und Suchfeld der blauen Kopfzeile: nachtblau getöntes Glas mit weißen Symbolen (ab iOS 26), „Sichern“ hellblau. Ohne
+/// Tönung bleibt das Glas im hellen Erscheinungsbild hellblau, weiße Symbole gingen darauf unter. SwiftUI legt Knöpfe bei Änderungen
+/// neu an oder setzt sie zurück, deshalb werden sie beobachtet und sofort wieder gefärbt. Außerdem hält die Sonde unten Platz für
+/// die schwebende Navigation frei und meldet ihr das Pluszeichen der Seite.
+struct PageProbe: UIViewControllerRepresentable {
+    @Binding var place: BarPlace
+    var allowsSwipe = true
+    /// Höhe der schwebenden Navigation; 0 blendet sie auf dieser Seite aus.
+    var barHeight: CGFloat = 0
+    var add: AppBarAdd?
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.allowsSwipe = allowsSwipe
-        controller.onPlace = { deeper in
-            if canGoBack != deeper { canGoBack = deeper }
+        controller.barHeight = barHeight
+        controller.add = add
+        controller.onPlace = { new in
+            if place != new { place = new }
         }
+        controller.publishIfVisible()
     }
 
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
         var allowsSwipe = true
-        var onPlace: (_ deeper: Bool) -> Void = { _ in }
+        var barHeight: CGFloat = 0
+        var add: AppBarAdd?
+        var onPlace: (_ place: BarPlace) -> Void = { _ in }
+        private var isShown = false
         private weak var entry: UINavigationItem?
         private var entryObservers: [NSKeyValueObservation] = []
         private var itemObservers: [NSKeyValueObservation] = []
         private var fieldObserver: NSKeyValueObservation?
-        private static let ink = UIColor(red: 0.03, green: 0.09, blue: 0.31, alpha: 1)
+        private static let ink = UIColor(hex: 0x06173A)
+        private static let sky = UIColor(hex: 0x4CA4FF)
+        /// Beschriftungen, die in der Kopfzeile hellblau hervorgehoben sind: abschließen und übernehmen.
+        private static let confirming: Set<String> = ["Sichern", "Speichern", "Anlegen", "Senden", "Übernehmen", "Verschieben", "Tauschen",
+                                                      "Freigeben", "Ergänzen", "Einplanen", "PDF erstellen"]
 
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
+            isShown = true
             attach()
+            publishIfVisible()
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            isShown = false
+        }
+
+        /// Platz für die schwebende Navigation und deren Pluszeichen; Blätter liegen darüber und bleiben außen vor.
+        func publishIfVisible() {
+            guard isShown, let page, !isSheet else { return }
+            if page.additionalSafeAreaInsets.bottom != barHeight { page.additionalSafeAreaInsets.bottom = barHeight }
+            let hidden = barHeight == 0, add = add
+            // Nicht mitten in der Aktualisierung der Ansicht.
+            Task { @MainActor in AppBar.shared.show(hidden: hidden, add: add) }
+        }
+
+        private var isSheet: Bool {
+            var top: UIViewController = self
+            while let parent = top.parent { top = parent }
+            return top.presentingViewController != nil
         }
 
         override func viewDidAppear(_ animated: Bool) {
@@ -137,12 +201,14 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
 
         private func attach() {
             guard let page, let navigation = page.navigationController else { return }
+            var place = BarPlace(isKnown: true, isDeeper: (navigation.viewControllers.firstIndex(of: page) ?? 0) > 0, isSheet: isSheet)
             guard #available(iOS 26, *) else {
                 // Vor iOS 26 gibt es keine Glasflächen: Der Zurück-Knopf des Systems ist weiß und bleibt.
-                onPlace(false)
+                onPlace(place)
                 return
             }
-            onPlace((navigation.viewControllers.firstIndex(of: page) ?? 0) > 0)
+            place.ownsBack = true
+            onPlace(place)
             // Mit eigenem Zurück-Knopf schaltet das System das Wischen vom Rand sonst ab.
             navigation.interactivePopGestureRecognizer?.delegate = self
             if entry !== page.navigationItem {
@@ -175,6 +241,7 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
                 [
                     item.observe(\.style) { item, _ in MainActor.assumeIsolated { Self.darken(item) } },
                     item.observe(\.tintColor) { item, _ in MainActor.assumeIsolated { Self.darken(item) } },
+                    item.observe(\.isEnabled) { item, _ in MainActor.assumeIsolated { Self.darken(item) } },
                 ]
             }
         }
@@ -184,7 +251,12 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
         }
 
         private static func darken(_ item: UIBarButtonItem) {
-            if item.tintColor != ink { item.tintColor = ink }
+            let confirms = item.isEnabled && confirming.contains(item.title ?? "")
+            let tint = confirms ? sky : ink
+            if item.tintColor != tint {
+                item.tintColor = tint
+                item.setTitleTextAttributes(confirms ? [.foregroundColor: ink] : nil, for: .normal)
+            }
             if item.style != UIBarButtonItem.Style.done { item.style = UIBarButtonItem.Style.done }
         }
 
@@ -196,7 +268,7 @@ private struct DarkBarButtons: UIViewControllerRepresentable {
 }
 
 extension View {
-    /// Titel einer Übersichts- oder Detailseite mit dunkelblauer Kopfzeile. Eingabemasken (Blätter) behalten `navigationTitle`.
+    /// Titel einer Seite oder Eingabemaske mit blauer Kopfzeile; Kamera und Bildbetrachter behalten `navigationTitle`.
     /// Immer kompakt in der Leiste: Der große Systemtitel bliebe auf Dunkelblau dunkel und kostet Platz.
     func pageTitle(_ title: String, joinsHeader: Bool = false, hidesBack: Bool = false) -> some View {
         navigationTitle(title)
@@ -204,17 +276,17 @@ extension View {
             .modifier(BrandBar(joinsHeader: joinsHeader, hidesBack: hidesBack))
     }
 
-    /// Gelbe Fläche eines schwebenden Knopfs: ab iOS 26 Liquid Glass, davor eine deckende Fläche mit Schatten.
+    /// Hellblaue Fläche eines schwebenden Knopfs: ab iOS 26 Liquid Glass, davor eine deckende Fläche mit Schatten.
     @ViewBuilder
     func floatingBrandBackground() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            glassEffect(.regular.tint(Theme.brand).interactive(), in: Capsule())
+            glassEffect(.regular.tint(Theme.sky).interactive(), in: Capsule())
         } else {
-            background(Theme.brand, in: Capsule()).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            background(Theme.sky, in: Capsule()).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
         }
         #else
-        background(Theme.brand, in: Capsule()).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        background(Theme.sky, in: Capsule()).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
         #endif
     }
 }
@@ -249,7 +321,7 @@ struct SyncBadgeState: Equatable {
     }
 }
 
-/// Stand der Übertragung in der dunkelblauen Kopfzeile, wenn etwas ansteht: halbdurchsichtige Kapsel, öffnet die Seite Synchronisation.
+/// Stand der Übertragung in der blauen Kopfzeile, wenn etwas ansteht: halbdurchsichtige Kapsel, öffnet die Seite Synchronisation.
 struct SyncPill: View {
     let state: SyncBadgeState
     let open: () -> Void
@@ -281,7 +353,7 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
     @ViewBuilder let detail: () -> Detail
     /// Zweite Zeile über die ganze Breite (z. B. die Suche auf dem iPhone).
     @ViewBuilder let below: () -> Below
-    @Environment(\.hasPadRail) private var rail
+    @Environment(\.hasPadBar) private var padBar
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -300,14 +372,14 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
         .padding(.bottom, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         // iPad: einfarbig wie die Kopfzeilen der übrigen Bereiche.
-        .background(LinearGradient(colors: [Theme.headerTop, rail ? Theme.headerTop : Theme.headerBottom], startPoint: .top, endPoint: .bottom)
+        .background(LinearGradient(colors: [Theme.headerTop, padBar ? Theme.headerTop : Theme.headerBottom], startPoint: .top, endPoint: .bottom)
             // Überlappt die Leiste darüber: Sonst scheint an der Pixelkante der helle Hintergrund als feine Linie durch.
             .padding(.top, -2)
             .ignoresSafeArea(edges: .horizontal))
     }
 }
 
-/// Runder Schnellknopf in Zeilen: Anrufen grün, Route gelb, E-Mail und Chat zart blau.
+/// Runder Schnellknopf in Zeilen: Anrufen grün, Route markenblau, E-Mail und Chat zart blau.
 struct RoundAction: View {
     enum Kind {
         case call, route, mail, message
@@ -382,7 +454,7 @@ struct RoundActionTile: View {
     }
 }
 
-/// Gelber Knopf unten rechts mit Plus und Beschriftung: Hinzufügen auf einer Seite, gut mit dem Daumen erreichbar.
+/// Hellblauer Knopf unten rechts mit Plus und Beschriftung: Hinzufügen auf einer Seite, gut mit dem Daumen erreichbar.
 struct FloatingAddLabel: View {
     let title: String
 
@@ -391,7 +463,7 @@ struct FloatingAddLabel: View {
             Image(systemName: "plus").font(.title3.weight(.semibold))
             Text(title).font(Typo.headline).lineLimit(1)
         }
-        .foregroundStyle(Theme.onBrand)
+        .foregroundStyle(Theme.onSky)
         .padding(.horizontal, Space.l)
         .frame(minHeight: Size.row)
         .floatingBrandBackground()
@@ -399,7 +471,7 @@ struct FloatingAddLabel: View {
     }
 }
 
-/// Auswahl über einer Liste: gewählt dunkelblau gefüllt, sonst weiße Kapsel mit Rand.
+/// Auswahl über einer Liste: gewählt markenblau gefüllt, sonst weiße Kapsel mit Rand.
 struct FilterPill: View {
     let title: String
     let isSelected: Bool
@@ -426,7 +498,7 @@ struct FilterPill: View {
     }
 }
 
-/// Zeile als dunkelblaue Karte mit heller Schrift (nächster Termin).
+/// Zeile als blaue Karte mit heller Schrift (nächster Termin).
 struct NavyRow: ViewModifier {
     func body(content: Content) -> some View {
         content

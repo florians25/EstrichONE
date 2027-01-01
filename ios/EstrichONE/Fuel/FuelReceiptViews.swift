@@ -331,20 +331,12 @@ struct NewFuelReceiptView: View {
                     Text(error).foregroundStyle(Theme.danger).accessibilityIdentifier("fuelError")
                 }
             }
-            .navigationTitle("Tankbeleg")
+            .pageTitle("Tankbeleg")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(false) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if saving {
-                        ProgressView()
-                    } else {
-                        Button("Speichern") { Task { await save() } }
-                            .disabled(draft.validate() != nil)
-                            .accessibilityIdentifier("saveFuelReceipt")
-                    }
-                }
             }
+            .saveBar("Speichern", disabled: draft.validate() != nil, busy: saving, id: "saveFuelReceipt") { Task { await save() } }
             .fullScreenCover(isPresented: $scanning) {
                 DocumentCameraView { pages in
                     scanning = false

@@ -545,7 +545,7 @@ struct TicketDetailView: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     private func agentMenu(_ detail: TicketDetail) -> some View {
@@ -878,16 +878,12 @@ struct RecordTicketView: View {
                     Section { Text(error).foregroundStyle(Theme.danger) }
                 }
             }
-            .navigationTitle("Meldung aufnehmen")
+            .pageTitle("Meldung aufnehmen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen") { Task { await send() } }
-                        .disabled(!canSend)
-                        .accessibilityIdentifier("recordSendButton")
-                }
             }
+            .saveBar("Anlegen", disabled: !canSend, id: "recordSendButton") { Task { await send() } }
             .task(id: query) {
                 guard reporter == nil else { return }
                 try? await Task.sleep(for: .milliseconds(300))

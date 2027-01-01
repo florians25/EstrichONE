@@ -265,14 +265,12 @@ struct EditProjectView: View {
                 }
             }
             .errorBanner($error)
-            .navigationTitle("Basisdaten")
+            .pageTitle("Basisdaten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }.accessibilityIdentifier("saveProjectButton")
-                }
             }
+            .saveBar(id: "saveProjectButton") { Task { await save() } }
             .onAppear {
                 if !loaded {
                     project = bauakte.project

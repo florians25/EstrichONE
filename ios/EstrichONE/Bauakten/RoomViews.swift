@@ -69,16 +69,12 @@ struct RoomEditView: View {
                 }
             }
             .errorBanner($error)
-            .navigationTitle(room == nil ? "Neuer Raum" : "Raum")
+            .pageTitle(room == nil ? "Neuer Raum" : "Raum")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(saving || input.name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityIdentifier("saveRoomButton")
-                }
             }
+            .saveBar(disabled: saving || input.name.trimmingCharacters(in: .whitespaces).isEmpty, id: "saveRoomButton") { Task { await save() } }
             .confirmationDialog("Raum löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { Task { await delete() } }
             } message: {

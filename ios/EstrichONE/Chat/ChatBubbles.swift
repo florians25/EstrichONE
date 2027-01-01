@@ -22,14 +22,14 @@ struct ChatBubbleActions {
 /// Farben des Chats wie in Apples App Nachrichten, aus Akzentfarbe und Systemfarben (Dunkelmodus automatisch): eigene
 /// Blasen in Akzentfarbe mit weißer Schrift, fremde in `systemGray5`, Hintergrund des Verlaufs `systemBackground`.
 enum ChatColors {
-    /// Hintergrund des Verlaufs (Systemhintergrund, kein Muster).
-    static let background = Color(uiColor: .systemBackground)
+    /// Hintergrund des Verlaufs.
+    static let background = Theme.canvas
     /// Eigene Nachrichten: Akzentfarbe, Schrift weiß.
     static let mine = Theme.accentFill
-    /// Fremde Nachrichten: Systemgrau.
-    static let other = Color(uiColor: .systemGray5)
+    /// Fremde Nachrichten: weiß mit Rand.
+    static let other = Theme.surface
     /// Systemhinweise.
-    static let chip = Color(uiColor: .secondarySystemBackground)
+    static let chip = Theme.fillStrong
     /// Fläche für Zitat, Dokument und Standort in fremden Blasen.
     static let inset = Color.primary.opacity(0.07)
 
@@ -248,6 +248,7 @@ struct MessageBubble: View {
         .padding(.top, message.attachments.contains(where: \.isPhoto) && message.replyTo == nil && !message.forwarded ? 4 : 7)
         .padding(.bottom, 6)
         .background(shape.fill(isMine ? ChatColors.mine : ChatColors.other))
+        .overlay { if !isMine { shape.stroke(Theme.separator, lineWidth: 1).allowsHitTesting(false) } }
         .overlay {
             if highlighted {
                 shape.stroke(Theme.warning, lineWidth: 2)
@@ -267,7 +268,7 @@ struct MessageBubble: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(reaction.mine ? Theme.accentSoft : Color(uiColor: .secondarySystemBackground), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(uiColor: .systemBackground), lineWidth: 2))
+                    .overlay(Capsule().strokeBorder(Theme.canvas, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(reaction.emoji) \(reaction.count)\(reaction.names.isEmpty ? "" : ": " + reaction.names.joined(separator: ", "))")

@@ -90,7 +90,7 @@ struct BasicsSectionEditView: View {
                 }
             }
             .errorBanner($error, identifier: "sectionEditError")
-            .navigationTitle(section.title)
+            .pageTitle(section.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Titel ganz lesbar: bei Bedarf etwas kleiner statt abgeschnitten.
@@ -105,12 +105,8 @@ struct BasicsSectionEditView: View {
                     Button("Abbrechen") { if hasChanges { confirmsCancel = true } else { onDone(nil) } }
                         .accessibilityIdentifier("sectionEditCancel")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(saving)
-                        .accessibilityIdentifier("sectionEditSave")
-                }
             }
+            .saveBar(disabled: saving, id: "sectionEditSave") { Task { await save() } }
             .confirmationDialog("Änderungen verwerfen?", isPresented: $confirmsCancel, titleVisibility: .visible) {
                 Button("Änderungen verwerfen", role: .destructive) { onDone(nil) }
                 Button("Weiter bearbeiten", role: .cancel) {}
@@ -186,7 +182,6 @@ struct BasicsSectionEditView: View {
             .padding(PadEditor.edge)
         }
         .background(Theme.canvas.ignoresSafeArea())
-        .formKeyboard()
     }
 
     @ViewBuilder

@@ -207,16 +207,12 @@ struct PartyEditView: View {
                     Section { Text(error).foregroundStyle(Theme.danger) }
                 }
             }
-            .navigationTitle(party == nil ? "Neuer Kontakt" : "Kontakt")
+            .pageTitle(party == nil ? "Neuer Kontakt" : "Kontakt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(saving || (mode == .existing && linked == nil && party == nil))
-                        .accessibilityIdentifier("savePartyButton")
-                }
             }
+            .saveBar(disabled: saving || (mode == .existing && linked == nil && party == nil), id: "savePartyButton") { Task { await save() } }
             .task { await start() }
             .task(id: search) { await loadCandidates() }
             .task(id: "\(edit.name)|\(edit.phone)|\(edit.mobile)|\(edit.email)") { await checkDuplicates() }

@@ -36,7 +36,7 @@ struct CustomerRemovalView: View {
                     Section { Text(error).foregroundStyle(Theme.danger) }
                 }
             }
-            .navigationTitle(references?.deletable == false ? "Nicht löschbar" : "Kunde löschen")
+            .pageTitle(references?.deletable == false ? "Nicht löschbar" : "Kunde löschen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

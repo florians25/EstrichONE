@@ -514,16 +514,12 @@ struct AbsenceRequestSheet: View {
                 }
             }
         }
-        .navigationTitle(replaces == nil ? "Antrag" : "Änderung")
+        .pageTitle(replaces == nil ? "Antrag" : "Änderung")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(replaces == nil ? "Beantragen" : "Senden") { Task { await send() } }
-                    .disabled(draft.problem != nil || unchanged || sending)
-                    .accessibilityIdentifier("sendAbsenceRequest")
-            }
         }
+        .saveBar(replaces == nil ? "Beantragen" : "Senden", disabled: draft.problem != nil || unchanged || sending, id: "sendAbsenceRequest") { Task { await send() } }
         .errorBanner($error)
         .onAppear(perform: prepare)
         .task { people = await DirectoryCache.load(model) }

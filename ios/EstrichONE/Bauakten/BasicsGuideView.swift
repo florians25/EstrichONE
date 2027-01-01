@@ -116,7 +116,7 @@ struct BasicsGuideView: View {
         }
         .safeAreaInset(edge: .bottom) { if !isTyping { bottomBar } }
         .formKeyboard(isTyping: $isTyping)
-        .navigationTitle("Basisdaten erfassen")
+        .pageTitle("Basisdaten erfassen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -389,7 +389,7 @@ struct BasicsGuideView: View {
         .padding(.top, Space.m)
         .padding(.bottom, Space.s)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     // MARK: Ablauf
@@ -531,8 +531,8 @@ struct BasicsFieldInput: View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(field.required ? "\(field.label) *" : field.label)
-                    .font(Typo.bodyStrong)
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Space.s)
                 if isEmpty, field.required || important {
@@ -612,11 +612,11 @@ struct BasicsFieldInput: View {
     private var yesNo: some View {
         let flag = current.bool
         return HStack(spacing: Space.s) {
-            ChoiceButton(title: "Ja", symbol: "checkmark.circle.fill", isSelected: flag == true, tone: .success) {
+            ChoiceButton(title: "Ja", symbol: "checkmark.circle.fill", isSelected: flag == true) {
                 set(flag == true ? .null : .bool(true))
             }
             .accessibilityIdentifier("basicsYes-\(field.key)")
-            ChoiceButton(title: "Nein", symbol: "xmark.circle.fill", isSelected: flag == false, tone: .accent) {
+            ChoiceButton(title: "Nein", symbol: "xmark.circle.fill", isSelected: flag == false) {
                 set(flag == false ? .null : .bool(false))
             }
             .accessibilityIdentifier("basicsNo-\(field.key)")
@@ -667,9 +667,26 @@ extension View {
     /// Großes, hinterlegtes Textfeld der geführten Erfassung (Basisdaten, Anlage, Abschnitte der Bauakte).
     func basicsTextInput() -> some View {
         font(Typo.body)
-            .padding(Space.m)
-            .frame(minHeight: Size.minTap)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+            .frame(minHeight: PadEditor.control)
+            .modifier(FocusedField())
+    }
+
+    /// Rahmen aller Eingabefelder: weiß mit feiner Linie, beim Schreiben in Markenblau.
+    func fieldFrame(isFocused: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+        return background(Theme.surface, in: shape)
+            .overlay(shape.strokeBorder(isFocused ? Theme.accent : Theme.fieldBorder, lineWidth: isFocused ? 2 : 1))
+    }
+}
+
+/// Hebt das Feld hervor, in dem gerade geschrieben wird.
+private struct FocusedField: ViewModifier {
+    @FocusState private var isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content.focused($isFocused).fieldFrame(isFocused: isFocused)
     }
 }
 
@@ -680,8 +697,8 @@ struct BasicsInputLabel: View {
 
     var body: some View {
         Text(required ? "\(title) *" : title)
-            .font(Typo.bodyStrong)
-            .foregroundStyle(Theme.textPrimary)
+            .font(Typo.subheadStrong)
+            .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -711,7 +728,7 @@ struct BasicsNumberInput: View {
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .fieldFrame()
             stepButton("plus", label: "\(field.label) erhöhen", delta: 1)
         }
         .onAppear { text = Self.format(value, field: field) }
@@ -807,9 +824,8 @@ struct QuickFieldEditView: View {
                 }
             }
             .errorBanner($error)
-            .formKeyboard()
             .animation(.default, value: dependents.map(\.key))
-            .navigationTitle(field.label)
+            .pageTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Titel zwischen „Abbrechen“ und „Sichern“ ganz lesbar: einzeilig, bei Bedarf etwas kleiner statt abgeschnitten.
@@ -821,12 +837,8 @@ struct QuickFieldEditView: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(saving)
-                        .accessibilityIdentifier("quickFieldSave")
-                }
             }
+            .saveBar(disabled: saving, id: "quickFieldSave") { Task { await save() } }
             .onAppear {
                 if !loaded {
                     values = bauakte.projectData

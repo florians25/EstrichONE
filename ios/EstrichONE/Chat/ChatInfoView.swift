@@ -401,17 +401,9 @@ struct ChatGroupEditor: View {
                 }
             }
         }
-        .navigationTitle(isCreate ? "Neue Gruppe" : "Gruppe bearbeiten")
+        .pageTitle(isCreate ? "Neue Gruppe" : "Gruppe bearbeiten")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                if busy { ProgressView() } else {
-                    Button(isCreate ? "Anlegen" : "Sichern") { Task { await save() } }
-                        .disabled(!canSave)
-                        .accessibilityIdentifier("saveGroupButton")
-                }
-            }
-        }
+        .saveBar(isCreate ? "Anlegen" : "Sichern", disabled: !canSave, busy: busy, id: "saveGroupButton") { Task { await save() } }
         .onChange(of: kind) { _, kind in if kind == .announcement { onlyAdminsWrite = true } }
         .onChange(of: crewId) { _, id in
             if title.isEmpty, let crew = crews.first(where: { $0.id == id }) { title = crew.name }
@@ -508,25 +500,27 @@ struct ChatMemberPicker: View {
 
     var body: some View {
         NavigationStack {
-            List(filtered) { person in
-                Button {
-                    if selected.contains(person.id) { selected.remove(person.id) } else { selected.insert(person.id) }
-                } label: {
-                    HStack(spacing: Space.m) {
-                        Avatar(name: person.displayName, size: 32)
-                        Text(person.displayName).foregroundStyle(Theme.textPrimary)
-                        Spacer()
-                        Image(systemName: selected.contains(person.id) ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(selected.contains(person.id) ? Theme.accent : Theme.textTertiary)
+            List {
+                ForEach(filtered) { person in
+                    Button {
+                        if selected.contains(person.id) { selected.remove(person.id) } else { selected.insert(person.id) }
+                    } label: {
+                        HStack(spacing: Space.m) {
+                            Avatar(name: person.displayName, size: 32)
+                            Text(person.displayName).foregroundStyle(Theme.textPrimary)
+                            Spacer()
+                            Image(systemName: selected.contains(person.id) ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(selected.contains(person.id) ? Theme.accent : Theme.textTertiary)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .overlay { if !loaded { ListSkeleton() } }
             .searchable(text: $search, prompt: "Person suchen")
-            .navigationTitle(title)
+            .pageTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

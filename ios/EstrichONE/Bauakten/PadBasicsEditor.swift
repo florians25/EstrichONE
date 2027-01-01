@@ -72,7 +72,7 @@ struct PadBasicsEditor: View {
                 ActionLabel("Sichern", systemImage: "checkmark", isBusy: saving)
                     .frame(minWidth: 120)
             }
-            .estrichButton(.primary, size: .regular)
+            .buttonStyle(HeaderSaveStyle())
             .fixedSize()
             .disabled(saving)
             .accessibilityIdentifier("saveProjectButton")
@@ -554,7 +554,7 @@ struct FieldMenu: View {
     }
 }
 
-/// Auswahl in einheitlicher Höhe; die gewählte Möglichkeit ist getönt, umrandet und mit Haken.
+/// Auswahl in einheitlicher Höhe; die gewählte Möglichkeit ist in der Markenfarbe gefüllt.
 struct PadChoice: View {
     let title: String
     let isSelected: Bool
@@ -567,22 +567,17 @@ struct PadChoice: View {
             action()
         } label: {
             HStack(spacing: Space.xs) {
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(Typo.metaStrong)
-                        .accessibilityHidden(true)
-                }
                 Text(title)
                     .font(Typo.subheadStrong)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? Theme.accent : Theme.textPrimary)
+            .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
             .padding(.horizontal, Space.s)
             .frame(maxWidth: .infinity, minHeight: PadEditor.control)
-            .background(isSelected ? Theme.accentSoft : Theme.fill, in: shape)
-            .overlay(shape.strokeBorder(isSelected ? Theme.accent : .clear, lineWidth: 1.5))
+            .background(isSelected ? Theme.accentFill : Theme.surface, in: shape)
+            .overlay(shape.strokeBorder(isSelected ? .clear : Theme.fieldBorder, lineWidth: 1))
             .contentShape(shape)
         }
         .buttonStyle(TileButtonStyle())
@@ -603,11 +598,13 @@ struct PadTextInput: View {
 
     @State private var speech = Dictation()
     @State private var base = ""
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .top, spacing: Space.xs) {
                 TextField(prompt, text: $text, axis: .vertical)
+                    .focused($isFocused)
                     .lineLimit(lines)
                     .font(Typo.body)
                     .padding(.vertical, Space.m)
@@ -627,7 +624,7 @@ struct PadTextInput: View {
                     .accessibilityIdentifier("dictate-\(identifier)")
                 }
             }
-            .padControl(trailing: Space.xs)
+            .padControl(trailing: Space.xs, isFocused: isFocused)
             if let note {
                 Text(note)
                     .font(Typo.meta)
@@ -659,11 +656,11 @@ struct PadTextInput: View {
 
 private extension View {
     /// Hinterlegtes Eingabefeld in einheitlicher Höhe.
-    func padControl(trailing: CGFloat = Space.l) -> some View {
+    func padControl(trailing: CGFloat = Space.l, isFocused: Bool = false) -> some View {
         padding(.leading, Space.l)
             .padding(.trailing, trailing)
             .frame(maxWidth: .infinity, minHeight: PadEditor.control, alignment: .leading)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .fieldFrame(isFocused: isFocused)
             .contentShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
     }
 }

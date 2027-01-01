@@ -83,7 +83,7 @@ struct StaffingQuickSheet: View {
                 peopleSection
                 if area != nil { areaTimeSection } else { jobSection }
             }
-            .navigationTitle(title)
+            .pageTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
@@ -350,7 +350,7 @@ struct StaffingQuickSheet: View {
         .accessibilityIdentifier("staffingQuickConfirm")
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     /// Neuer Einsatz ohne Personen: Die Besetzung folgt später in der Disposition.
@@ -552,7 +552,7 @@ struct StaffingSitePicker: View {
             }
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Baustelle suchen")
-        .navigationTitle("Baustelle wählen")
+        .pageTitle("Baustelle wählen")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard onPickArea != nil else { return }

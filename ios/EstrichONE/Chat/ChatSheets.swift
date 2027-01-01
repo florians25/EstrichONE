@@ -30,7 +30,7 @@ struct BauaktePickerSheet: View {
             }
             .overlay { if !loaded { ListSkeleton() } }
             .searchable(text: $search, prompt: "Baustelle suchen")
-            .navigationTitle(title)
+            .pageTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
             .task {
@@ -106,16 +106,12 @@ struct ChatForwardSheet: View {
                     }
                 }
             }
-            .navigationTitle("Weiterleiten")
+            .pageTitle("Weiterleiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if busy { ProgressView() } else {
-                        Button("Senden") { Task { await forward() } }.disabled(selected.isEmpty)
-                    }
-                }
             }
+            .saveBar("Senden", disabled: selected.isEmpty, busy: busy, id: "saveChatSheets") { Task { await forward() } }
             .task { conversations = (try? await model.active?.client.chatConversations()) ?? [] }
         }
     }
@@ -170,7 +166,7 @@ struct ChatReadReceiptsSheet: View {
                     }
                 }
             }
-            .navigationTitle("Gelesen von")
+            .pageTitle("Gelesen von")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

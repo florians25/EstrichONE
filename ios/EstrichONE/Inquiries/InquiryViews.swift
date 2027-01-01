@@ -280,14 +280,12 @@ struct InquiryDetailView: View {
                     Text("Nur im Betrieb sichtbar, nicht für den Kunden.")
                 }
             }
-            .navigationTitle("Interne Notiz")
+            .pageTitle("Interne Notiz")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { addsNote = false } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await saveNote(value) } }.disabled(busy || value.isEmpty)
-                }
             }
+            .saveBar(disabled: busy || value.isEmpty, id: "saveInquiryViews") { Task { await saveNote(value) } }
         }
         .interactiveDismissDisabled(!value.isEmpty)
     }
@@ -394,7 +392,7 @@ struct InquiryDetailView: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     // MARK: Laden und Speichern

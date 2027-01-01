@@ -384,24 +384,20 @@ struct DiaryEntryEditSheet: View {
                 Section("Behinderungen") { TextField("Optional", text: $hindrances, axis: .vertical).lineLimit(2...8) }
                 Section("Anmerkungen") { TextField("Optional", text: $remarks, axis: .vertical).lineLimit(2...8) }
             }
-            .navigationTitle("Bericht bearbeiten")
+            .pageTitle("Bericht bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") {
-                        Task {
-                            saving = true
-                            defer { saving = false }
-                            if changes.isEmpty {
-                                dismiss()
-                                return
-                            }
-                            if await save(changes) { dismiss() }
-                        }
+            }
+            .saveBar("Speichern", disabled: saving, id: "diaryEditSave") {
+                Task {
+                    saving = true
+                    defer { saving = false }
+                    if changes.isEmpty {
+                        dismiss()
+                        return
                     }
-                    .disabled(saving)
-                    .accessibilityIdentifier("diaryEditSave")
+                    if await save(changes) { dismiss() }
                 }
             }
             .onAppear {
@@ -459,16 +455,12 @@ struct DiaryAmendSheet: View {
                 }
             }
             .modifier(FieldPhotoCamera(target: $cameraTarget) { _, data in photos.append(data) })
-            .navigationTitle("Bericht ergänzen")
+            .pageTitle("Bericht ergänzen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Ergänzen") { Task { await submit() } }
-                        .disabled(saving || (DiaryJournal.clean(note) == nil && photos.isEmpty))
-                        .accessibilityIdentifier("diaryAmendSave")
-                }
             }
+            .saveBar("Ergänzen", disabled: saving || (DiaryJournal.clean(note) == nil && photos.isEmpty), id: "diaryAmendSave") { Task { await submit() } }
         }
     }
 

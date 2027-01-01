@@ -5,8 +5,8 @@ import Testing
 struct LexwareEntryTests {
     @Test("Zeile nennt die Zahl der zugeordneten Belege")
     func countText() {
-        #expect(LexwareBauakteEntry.countText(0) == "keine Belege")
-        #expect(LexwareBauakteEntry.countText(1) == "1 Beleg")
-        #expect(LexwareBauakteEntry.countText(4) == "4 Belege")
+        #expect(LexwareBauakteSheet.countText(0) == "keine Belege")
+        #expect(LexwareBauakteSheet.countText(1) == "1 Beleg")
+        #expect(LexwareBauakteSheet.countText(4) == "4 Belege")
     }
 }

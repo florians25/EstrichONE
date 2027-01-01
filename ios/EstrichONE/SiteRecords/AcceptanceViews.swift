@@ -141,7 +141,7 @@ struct NewAcceptanceView: View {
                     Text("Unterschrieben wird im nächsten Schritt.")
                 }
             }
-            .navigationTitle("Abnahme")
+            .pageTitle("Abnahme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
@@ -158,7 +158,7 @@ struct NewAcceptanceView: View {
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.m)
                 .padding(.bottom, Space.s)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .fullScreenCover(isPresented: $capturing) {
                 CameraView(bauakte: bauakte, allowsChangingBauakte: false, caption: "Abnahme") { _ in

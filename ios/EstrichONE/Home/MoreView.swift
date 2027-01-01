@@ -1,46 +1,25 @@
 import EstrichCore
 import SwiftUI
 
-/// Bereich „Mehr“: Person und Abgleich oben, Benachrichtigungen, Planung (Disposition bzw. „Wer fährt wohin“, Meine Woche),
-/// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
+/// Einstellungen: Person und Abgleich oben, Benachrichtigungen, Problem melden, Gerät und Sicherheit, Sperren und Abmelden
+/// (07, Abschnitt 2). Die Bereiche der App stehen als Kacheln auf der Startseite.
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets, inquiries, material
+        case sync, inbox, security, device
         var id: String { rawValue }
     }
 
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
-    /// iPad: Kalender, Planung und Anfragen stehen in der Navigationsleiste links.
-    @Environment(\.hasPadRail) private var rail
     @State private var route: Route?
     @State private var confirmSignOut = false
     @State private var unsentBeforeSignOut = 0
     @State private var reporting = false
-    @State private var unreadTickets = 0
     @State private var push = PushCenter.shared
     @State private var crewChats: [TeamsCrewChat] = []
-    /// Recht „Eigene Tankbelege erfassen“ (zuletzt bekannter Stand).
-    @State private var canRecordFuel = false
-    /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Disposition“ statt „Wer fährt wohin“.
-    @State private var canPlan = false
-    /// Alle eigenen Rechte (zuletzt bekannter Stand), z. B. für „Stundenzettel“.
-    @State private var granted: Set<String> = []
-
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
-
-    /// Kalender: Modul an und „Kalender nutzen“ (bei älteren Rollen „Planung sehen“).
-    private var showsCalendar: Bool {
-        modules.isOn(AppModules.calendar) && (granted.contains("calendar.read") || granted.contains("planning.read"))
-    }
-
-    /// Stundenzettel: Modul an und ein Recht zum Bearbeiten, Freigeben oder Akkord pflegen.
-    private var showsTimesheets: Bool { TimesheetAccess(modules: modules, permissions: granted).isVisible }
-
-    /// Materialbedarf aller Baustellen: Modul „Bestellungen“ und Recht „Material sehen“.
-    private var showsMaterial: Bool { MaterialOverview.isVisible(modules: modules, permissions: granted) }
 
     private var splits: Bool { sizeClass == .regular }
     /// iPad: rechts gezeigte Seite; ohne Wahl die Benachrichtigungen.
@@ -79,19 +58,8 @@ struct MoreView: View {
             ReportProblemView { reporting = false }
         }
         .task { applyShotScene() }
-        .task(id: model.active?.sync?.revision ?? 0) {
-            if let store = model.active?.sync?.store {
-                let granted = await MyPermissions(store: store).cached()
-                self.granted = granted
-                canRecordFuel = granted.contains("fuel.record")
-                canPlan = granted.contains("planning.manage")
-            }
-        }
         .task(id: model.active?.sync?.teams?.available == true) {
             crewChats = model.active?.sync?.teams?.available == true ? await model.active?.client.myTeamsCrewChats() ?? [] : []
-        }
-        .task(id: "\(model.active?.sync?.revision ?? 0)|\(route == nil)") {
-            if route == nil || splits { unreadTickets = await TicketReadState.unreadCount(model: model) }
         }
     }
 
@@ -99,41 +67,10 @@ struct MoreView: View {
     private func page(_ route: Route) -> some View {
         switch route {
         case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
-        case .tasks: MyTasksView()
-        case .dispatch: DispatchView()
-        case .week: MyWeekView()
-        case .calendar: CalendarView()
-        case .absences: AbsenceOverviewView()
-        case .tickets: MyTicketsView()
         case .inbox: NotificationInboxView()
-        case .chat: ChatListView()
         case .security: LockSettingsView()
         case .device: DeviceAndAppView()
-        case .fuel: FuelReceiptsView()
-        case .inquiries: InquiryListView()
-        case .material: MaterialOverviewView()
-        case .timesheets: TimesheetListView()
         }
-    }
-
-    /// iPhone: Bereiche ohne eigenen Reiter stehen oben als Kacheln, sonst (geteilter Bildschirm) als Zeilen.
-    private var showsAreaTiles: Bool { !rail && !splits && !areaTiles.isEmpty }
-
-    /// Kalender, Planung und Anfragen als Kacheln (nur mit Modul und Recht).
-    private var areaTiles: [AreaTile] {
-        var tiles: [AreaTile] = []
-        if showsCalendar { tiles.append(AreaTile(id: "calendarRow", title: "Kalender", symbol: "calendar") { route = .calendar }) }
-        if modules.isOn(AppModules.planning) {
-            tiles.append(AreaTile(id: "dispatchRow", title: canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2") { route = .dispatch })
-            tiles.append(AreaTile(id: "weekRow", title: "Meine Woche", symbol: "list.bullet.clipboard") { route = .week })
-        }
-        if Inquiry.isVisible(modules: modules, permissions: granted) {
-            tiles.append(AreaTile(id: "inquiriesRow", title: "Anfragen", symbol: "envelope.open") { route = .inquiries })
-        }
-        if showsMaterial {
-            tiles.append(AreaTile(id: "materialRow", title: "Material", symbol: "shippingbox") { route = .material })
-        }
-        return tiles
     }
 
     private var list: some View {
@@ -162,12 +99,6 @@ struct MoreView: View {
                 }
             }
 
-            if showsAreaTiles {
-                Section {
-                    AreaTilesGrid(tiles: areaTiles).freeCardRow()
-                }
-            }
-
             Section {
                 Button { route = .inbox } label: {
                     row("Benachrichtigungen", symbol: "bell", detail: push.unreadCount > 0 ? "\(push.unreadCount) neu" : pushDetail,
@@ -175,7 +106,6 @@ struct MoreView: View {
                 }
                 .accessibilityIdentifier("inboxRow")
                 .selectedRow(shownRoute == .inbox)
-                // Der Chat hat einen eigenen Reiter und steht hier nicht noch einmal.
                 // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
                 if let teams = model.active?.sync?.teams, teams.available {
                     Button { Task { await TeamsOpener.open(teams.homeTargets) } } label: {
@@ -191,68 +121,10 @@ struct MoreView: View {
                 }
             }
 
-            let showsInquiries = !rail && Inquiry.isVisible(modules: modules, permissions: granted)
-            if !showsAreaTiles, showsInquiries || showsMaterial {
-                Section("Büro") {
-                    if showsInquiries {
-                        Button { route = .inquiries } label: { row("Anfragen", symbol: "envelope.open") }
-                            .accessibilityIdentifier("inquiriesRow")
-                    }
-                    if showsMaterial {
-                        Button { route = .material } label: { row("Materialbedarf", symbol: "shippingbox") }
-                            .accessibilityIdentifier("materialRow")
-                            .selectedRow(shownRoute == .material)
-                    }
-                }
-            }
-
-            // Planung: Planer öffnen hier die Disposition (Schnelldisposition), alle anderen „Wer fährt wohin“.
-            if !rail, !showsAreaTiles, modules.isOn(AppModules.planning) || showsCalendar {
-                Section("Planung") {
-                    if showsCalendar {
-                        Button { route = .calendar } label: { row("Kalender", symbol: "calendar.badge.clock") }
-                            .accessibilityIdentifier("calendarRow")
-                    }
-                    if modules.isOn(AppModules.planning) {
-                        Button { route = .dispatch } label: {
-                            row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
-                        }
-                        .accessibilityIdentifier("dispatchRow")
-                        Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
-                            .accessibilityIdentifier("weekRow")
-                    }
-                }
-            }
-
-            // Systemeinstellungen › Module: Einträge abgeschalteter Module erscheinen nicht. Meine Aufgaben steht auf
-            // „Heute“ und hier nicht noch einmal.
-            if modules.anyOn(AppModules.absence, AppModules.helpdesk) || (modules.isOn(AppModules.fuel) && canRecordFuel) || showsTimesheets {
-                Section("Service") {
-                    if modules.isOn(AppModules.absence) {
-                        Button { route = .absences } label: { row("Urlaub und Abwesenheit", symbol: "sun.max") }
-                            .accessibilityIdentifier("absencesRow")
-                            .selectedRow(shownRoute == .absences)
-                    }
-                    if showsTimesheets {
-                        Button { route = .timesheets } label: { row("Stundenzettel", symbol: "clock.badge.checkmark") }
-                            .accessibilityIdentifier("timesheetsRow")
-                            .selectedRow(shownRoute == .timesheets)
-                    }
-                    if modules.isOn(AppModules.fuel), canRecordFuel {
-                        Button { route = .fuel } label: { row("Tankbelege", symbol: "fuelpump") }
-                            .accessibilityIdentifier("fuelReceiptsRow")
-                            .selectedRow(shownRoute == .fuel)
-                    }
-                    if modules.isOn(AppModules.helpdesk) {
-                        Button { route = .tickets } label: {
-                            row("IT-Service/Helpdesk", symbol: "tray.full", detail: unreadTickets > 0 ? "\(unreadTickets) neu" : nil,
-                                detailTint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("helpdeskRow")
-                        .selectedRow(shownRoute == .tickets)
-                        Button { reporting = true } label: { row("Problem melden", symbol: "exclamationmark.bubble", chevron: false) }
-                            .accessibilityIdentifier("reportProblemButton")
-                    }
+            if modules.isOn(AppModules.helpdesk) {
+                Section {
+                    Button { reporting = true } label: { row("Problem melden", symbol: "exclamationmark.bubble", chevron: false) }
+                        .accessibilityIdentifier("reportProblemButton")
                 }
             }
 
@@ -294,15 +166,15 @@ struct MoreView: View {
         }
         .listStyle(.insetGrouped)
         .contentMargins(.top, Space.m, for: .scrollContent)
-        .pageTitle("Mehr")
+        .pageTitle("Einstellungen")
         .navigationBarTitleDisplayMode(.inline)
         .rootToolbar()
     }
 
     private func row(_ title: String, symbol: String, detail: String? = nil, detailTint: Color = Theme.textSecondary,
-                     tint: Color = Theme.accent, titleColor: Color = Theme.textPrimary, chevron: Bool = true) -> some View {
+                     tint: Color? = nil, titleColor: Color = Theme.textPrimary, chevron: Bool = true) -> some View {
         HStack(spacing: Space.m) {
-            IconBadge(symbol: symbol, tint: tint, background: tint.opacity(0.12), size: 30)
+            IconBadge(symbol: symbol, tint: tint)
             Text(title).font(Typo.body).foregroundStyle(titleColor)
             Spacer(minLength: Space.s)
             if let detail {
@@ -336,16 +208,6 @@ struct MoreView: View {
         case "sicherheit": route = .security
         case "mehr-zuruecksetzen", "mehr-speicher": route = .device
         case let scene? where scene.hasPrefix("postfach"): route = .inbox
-        case let scene? where scene.hasPrefix("dispo") || scene.hasPrefix("besetzung"): route = .dispatch
-        case "tankbelege", "tankbeleg-neu": route = .fuel
-        case "aufgaben": route = .tasks
-        case "anfragen", "anfrage-detail": route = .inquiries
-        case let scene? where scene.hasPrefix("material-"): route = .material
-        case let scene? where scene.hasPrefix("stundenzettel"): route = .timesheets
-        case "woche": route = .week
-        case let scene? where scene.hasPrefix("kalender"): route = .calendar
-        case "abwesenheit", "abwesenheit-antrag", "abwesenheit-genehmigung", "abwesenheit-aenderung": route = .absences
-        case "meldung", "meldung-detail", "meldung-bearbeitung", "meldung-bewertung", "meldung-it", "meldung-aufnehmen", "meldung-anleitung", "meldung-support": route = .tickets
         default: break
         }
     }
@@ -375,7 +237,7 @@ struct MoreView: View {
     }
 }
 
-/// Mehr › „Gerät, Server und App“: alles, was selten gebraucht wird – Gerät, Server, App-Update, Konto und Zurücksetzen.
+/// Einstellungen › „Gerät, Server und App“: alles, was selten gebraucht wird – Gerät, Server, App-Update, Konto und Zurücksetzen.
 struct DeviceAndAppView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene

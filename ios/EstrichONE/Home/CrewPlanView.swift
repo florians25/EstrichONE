@@ -72,7 +72,7 @@ struct CrewPlanView: View {
                 DatePicker("Tag", selection: $day, displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .padding()
-                    .navigationTitle("Tag wählen")
+                    .pageTitle("Tag wählen")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { choosingDate = false } } }
             }
@@ -935,7 +935,7 @@ struct PendingPlanChangesView: View {
                 }
             }
             .overlay { if entries.isEmpty { ContentUnavailableView("Nichts vorgemerkt", systemImage: "checkmark.circle") } }
-            .navigationTitle("Vorgemerkt")
+            .pageTitle("Vorgemerkt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }

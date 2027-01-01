@@ -61,7 +61,7 @@ struct ServerConfirmView: View {
             .frame(maxWidth: .infinity)
         }
         .errorBanner($errorMessage)
-        .navigationTitle("Server bestätigen")
+        .pageTitle("Server bestätigen")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

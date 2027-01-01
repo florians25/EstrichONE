@@ -89,20 +89,12 @@ struct ReportProblemView: View {
                     Text(error).foregroundStyle(Theme.danger).accessibilityIdentifier("ticketError")
                 }
             }
-            .navigationTitle("Problem melden")
+            .pageTitle("Problem melden")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if sending {
-                        ProgressView()
-                    } else {
-                        Button("Senden") { Task { await send() } }
-                            .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .accessibilityIdentifier("sendTicketButton")
-                    }
-                }
             }
+            .saveBar("Senden", disabled: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, busy: sending, id: "sendTicketButton") { Task { await send() } }
             .alert("Meldung gesendet", isPresented: Binding(get: { sentNumber != nil }, set: { if !$0 { onDone() } })) {
                 Button("Fertig", action: onDone)
             } message: {

@@ -6,7 +6,9 @@ import SwiftUI
 extension View {
     /// Hintergrund einer Karte (ohne Innenabstand).
     func card(radius: CGFloat = Radius.xl) -> some View {
-        background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(Theme.surface, in: shape)
+            .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1).allowsHitTesting(false))
     }
 
     /// Breite begrenzen und zentrieren (iPad quer, große Bildschirme).
@@ -115,26 +117,29 @@ struct InsetDivider: View {
 
 // MARK: Symbole, Avatare, Chips
 
-/// SF Symbol vor Zeilen – schlicht wie in Standardlisten (ohne getönte Fläche), einheitlich in Markenblau.
-/// `background` bleibt aus Kompatibilität und wird nicht mehr gezeichnet.
+/// Symbol auf getönter Fläche vor Zeilen und in Karten. Ohne eigene Farben gilt der Ton des Symbols (``Tone/of(symbol:)``).
 struct IconBadge: View {
     let symbol: String
-    var tint: Color = Theme.accent
-    var background: Color = Theme.accentSoft
+    var tint: Color?
+    var background: Color?
+    /// Fester Farbton; ohne Angabe nach dem Symbol.
+    var tone: Tone?
     var size: CGFloat = Size.iconBadge
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
         let side = size * min(scale, 1.6)
+        let tone = tone ?? Tone.of(symbol: symbol)
         Image(systemName: symbol)
-            .font(.system(size: side * 0.6, weight: .regular))
-            .foregroundStyle(tint)
+            .font(.system(size: side * 0.48, weight: .medium))
+            .foregroundStyle(tint ?? tone.ink)
             .frame(width: side, height: side)
+            .background(background ?? tint?.opacity(0.14) ?? tone.soft, in: RoundedRectangle(cornerRadius: side * 0.28, style: .continuous))
             .accessibilityHidden(true)
     }
 }
 
-/// Kreis mit Initialen bzw. Firmensymbol, ruhig in Markenblau.
+/// Initialen oder Firmensymbol auf getönter Fläche; derselbe Name hat immer denselben Ton.
 struct Avatar: View {
     let name: String
     var isCompany = false
@@ -142,17 +147,19 @@ struct Avatar: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(Theme.accentSoft)
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(tone.soft)
             if isCompany {
                 Image(systemName: "building.2.fill").font(.system(size: size * 0.4, weight: .semibold))
             } else {
                 Text(LocalUser.initials(of: name)).font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
             }
         }
-        .foregroundStyle(Theme.accent)
+        .foregroundStyle(tone.ink)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
+
+    private var tone: Tone { isCompany ? .blue : Tone.of(name: name) }
 }
 
 /// Kleiner Statuspunkt.
@@ -271,16 +278,15 @@ struct ValueRow<Accessory: View>: View {
     let label: String
     let value: String
     var symbol: String?
-    var tint: Color = Theme.accent
+    /// Eigene Farbe des Symbols; sonst gilt sein Ton.
+    var tint: Color?
     var valueColor: Color = Theme.textPrimary
     /// Zusatz unter dem Wert (z. B. „weicht von EstrichONE ab“).
     var note: String?
     var copyable = true
     let accessory: Accessory
 
-    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
-
-    init(_ label: String, value: String, symbol: String? = nil, tint: Color = Theme.accent, valueColor: Color = Theme.textPrimary,
+    init(_ label: String, value: String, symbol: String? = nil, tint: Color? = nil, valueColor: Color = Theme.textPrimary,
          note: String? = nil, copyable: Bool = true, @ViewBuilder accessory: () -> Accessory) {
         self.label = label
         self.value = value
@@ -294,20 +300,16 @@ struct ValueRow<Accessory: View>: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            HStack(spacing: Space.m) {
                 if let symbol {
-                    Image(systemName: symbol)
-                        .font(Typo.body)
-                        .foregroundStyle(tint)
-                        .frame(width: iconWidth)
-                        .accessibilityHidden(true)
+                    IconBadge(symbol: symbol, tint: tint, size: 36)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label)
                         .font(Typo.subhead)
                         .foregroundStyle(Theme.textSecondary)
                     Text(value)
-                        .font(Typo.body)
+                        .font(Typo.bodyStrong)
                         .foregroundStyle(valueColor)
                     if let note {
                         Text(note)
@@ -335,7 +337,7 @@ struct ValueRow<Accessory: View>: View {
 }
 
 extension ValueRow where Accessory == EmptyView {
-    init(_ label: String, value: String, symbol: String? = nil, tint: Color = Theme.accent, valueColor: Color = Theme.textPrimary,
+    init(_ label: String, value: String, symbol: String? = nil, tint: Color? = nil, valueColor: Color = Theme.textPrimary,
          note: String? = nil, copyable: Bool = true) {
         self.init(label, value: value, symbol: symbol, tint: tint, valueColor: valueColor, note: note, copyable: copyable) { EmptyView() }
     }

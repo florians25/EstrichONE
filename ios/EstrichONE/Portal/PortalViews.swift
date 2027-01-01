@@ -678,7 +678,7 @@ struct PortalSiteView: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     private func fileSubtitle(_ file: PortalFile) -> String {

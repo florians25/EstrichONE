@@ -48,7 +48,7 @@ struct PlanPeopleSheet: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name suchen")
-            .navigationTitle(job.title)
+            .pageTitle(job.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } } }
             .safeAreaInset(edge: .bottom, spacing: 0) { confirmBar }
@@ -124,7 +124,7 @@ struct PlanPeopleSheet: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     private var confirmTitle: String {
@@ -220,7 +220,7 @@ struct PlanPersonSheet: View {
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
-            .navigationTitle(person.name)
+            .pageTitle(person.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
@@ -231,7 +231,7 @@ struct PlanPersonSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Space.s)
-                    .background(.bar)
+                    .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
         }
     }

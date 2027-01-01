@@ -82,7 +82,7 @@ struct MaterialRequestScreen: View {
             list
                 .contentMargins(.horizontal, sideMargin > 0 ? sideMargin : nil, for: .scrollContent)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .navigationTitle("Material")
+                .pageTitle("Material")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
                 .safeAreaInset(edge: .bottom) { sendBar }
@@ -336,7 +336,7 @@ struct MaterialRequestScreen: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity)
-            .background(.bar)
+            .background(Theme.surface.ignoresSafeArea(edges: .bottom))
         }
     }
 
@@ -882,7 +882,7 @@ private struct MaterialArticlePicker: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Bezeichnung oder Artikelnummer")
             .autocorrectionDisabled()
-            .navigationTitle("Artikel wählen")
+            .pageTitle("Artikel wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -1493,22 +1493,18 @@ struct ShoppingLineEditor: View {
             .modifier(FieldPhotoCamera(target: $cameraTarget) { _, data in
                 Task { await attach(data) }
             })
-            .navigationTitle("Position")
+            .pageTitle("Position")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") {
-                        line.quantity = ShoppingQuantity.parse(quantity).flatMap { $0 > 0 ? $0 : nil } ?? line.quantity
-                        line.setNote(floor: floor.isEmpty ? nil : floor, note: note)
-                        line.neededBy = hasDate ? CalendarDay.string(date) : nil
-                        line = line.ordered(from: line.orderedFrom ?? "")
-                        save(line)
-                        dismiss()
-                    }
-                    .disabled(!valid || !canEdit)
-                    .accessibilityIdentifier("shoppingEditSave")
-                }
+            }
+            .saveBar("Speichern", disabled: !valid || !canEdit, id: "shoppingEditSave") {
+                line.quantity = ShoppingQuantity.parse(quantity).flatMap { $0 > 0 ? $0 : nil } ?? line.quantity
+                line.setNote(floor: floor.isEmpty ? nil : floor, note: note)
+                line.neededBy = hasDate ? CalendarDay.string(date) : nil
+                line = line.ordered(from: line.orderedFrom ?? "")
+                save(line)
+                dismiss()
             }
             .task(id: line.photoFileId) { await loadPhoto() }
             .onChange(of: picked) { _, item in

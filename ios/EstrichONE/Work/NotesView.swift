@@ -38,16 +38,12 @@ struct NewNoteView: View {
                     Text(error).foregroundStyle(Theme.danger)
                 }
             }
-            .navigationTitle("Neue Notiz")
+            .pageTitle("Neue Notiz")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("saveNoteButton")
-                }
             }
+            .saveBar(disabled: text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, id: "saveNoteButton") { Task { await save() } }
             .task {
                 if let stored = await keeper.restore(scope: bauakteId, model: model), !stored.value.isEmpty {
                     text = stored.value.text

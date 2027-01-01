@@ -105,7 +105,7 @@ struct AcceptanceReviewView: View {
             .background(Theme.canvas)
             .errorBanner(Binding(get: { error == dismissedError ? nil : error }, set: { if $0 == nil { dismissedError = error } }),
                          identifier: "acceptanceError")
-            .navigationTitle("Zusammenfassung")
+            .pageTitle("Zusammenfassung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -122,7 +122,7 @@ struct AcceptanceReviewView: View {
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.m)
                 .padding(.bottom, Space.s)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .largeSheet(item: $signing) { side in
                 SignatureView(title: side == .client ? "Auftraggeber" : "Auftragnehmer",

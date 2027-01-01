@@ -1,18 +1,20 @@
 import EstrichCore
 import SwiftUI
 
-/// Hauptnavigation: Heute, Baustellen, Chat, Kunden, Mehr. Erfasst wird ausschließlich in der Bauakte (Knopf „+“ oben
-/// rechts in der Akte); „Heute“ bietet für den Einsatz Foto und Bautagebuch im Menü und beim Wischen an. Der Chat ist ein eigener Reiter mit
-/// Zähler der ungelesenen Nachrichten. Ab iOS 26 erscheint die Leiste in Liquid Glass. Das iPad hat stattdessen eine feste
-/// Navigationsleiste links (`PadShell`).
+/// Hauptnavigation: Start, Heute, Baustellen und Chat, dazu das Pluszeichen zum Erfassen. Auf dem iPhone schwebt sie unten
+/// (Liquid Glass ab iOS 26), auf dem iPad steht sie oben in der Kopfzeile (`AppShell`). Alle weiteren Bereiche öffnen über die
+/// Kacheln der Startseite.
 struct MainTabView: View {
     enum Tab: Hashable {
+        case start
         case today
         case bauakten
         case chat
+        /// Ohne eigenen Platz in der Navigation, geöffnet über die Startseite.
         case customers
+        /// Einstellungen.
         case more
-        /// Nur in der Navigationsleiste des iPads; auf dem iPhone unter „Mehr“.
+        /// Nur auf dem iPad eigene Bereiche; auf dem iPhone Seiten der Startseite.
         case calendar
         case planning
         case inquiries
@@ -21,8 +23,11 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.colorScheme) private var colorScheme
-    @State private var selection: Tab = .today
-    /// Meldungen mit neuer Antwort der IT (Abzeichen am Reiter „Mehr“).
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var selection: Tab = .start
+    /// Seiten, die über die Startseite geöffnet sind.
+    @State private var startPath: [HomeRoute] = []
+    /// Meldungen mit neuer Antwort der IT (Zähler an der Kachel „Helpdesk“).
     @State private var unreadTickets = 0
     @State private var push = PushCenter.shared
     @State private var chatNavigation = ChatNavigation.shared
@@ -33,6 +38,8 @@ struct MainTabView: View {
     @State private var quickCamera: Bauakte?
     @State private var quickDiary: Bauakte?
     @State private var quickDefect: Bauakte?
+    @State private var quickVideo: Bauakte?
+    @State private var quickMaterial: Bauakte?
     /// Schnellaktion ohne heutigen Einsatz und ohne zuletzt geöffnete Bauakte: erst die Baustelle wählen.
     @State private var quickPick: QuickAction?
     @State private var quickTodayIds: [UUID] = []
@@ -40,7 +47,7 @@ struct MainTabView: View {
     @State private var showsOutage = false
     /// Reiter „Kunden“ nur mit Recht „Kontakte sehen“ (Bauarbeiter nicht); vor dem Laden der Rechte sichtbar.
     @State private var seesCustomers = true
-    /// Eigene Rechte (zuletzt bekannter Stand) für die Bereiche in der Navigationsleiste des iPads.
+    /// Eigene Rechte (zuletzt bekannter Stand) für die Bereiche und das Erfassen.
     @State private var granted: Set<String> = []
 
     /// Reiter „Chat“: solange der Chat nicht abgeschaltet ist (vor dem ersten Abgleich angenommen).
@@ -57,18 +64,16 @@ struct MainTabView: View {
         if let sync = model.active?.sync { UpdateAnnounceBanner(sync: sync) }
         if let sync = model.active?.sync { SystemStatusStrip(sync: sync, showsNotices: selection != .today, openOutage: { showsOutage = true }) }
         if let sync = model.active?.sync { TransferStrip(sync: sync) }
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            PadShell(selection: $selection, items: railItems, creates: railCreates, create: create) { page($0).tint(Theme.accent) }
-        } else {
-            tabs
+        AppShell(selection: $selection, items: items, areas: areas, creates: CreateItem.available(modules: modules, permissions: granted),
+                 unread: push.unreadCount, select: select, create: create, search: { quick.pending = .search },
+                 openInbox: { open(.inbox) }) { page($0).tint(Theme.accent) }
         }
-        }
-        // Hinter der Statusleiste bleibt es dunkelblau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
+        // Hinter der Statusleiste bleibt es blau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
         .background(alignment: .top) { Theme.header(colorScheme).top.ignoresSafeArea(edges: .top).frame(height: 1) }
         .modifier(ServerOutageSheet(sync: model.active?.sync, isPresented: $showsOutage))
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)
         .onChange(of: showsChat) { _, visible in
-            if !visible, selection == .chat { selection = .today }
+            if !visible, selection == .chat { selection = .start }
         }
         .onChange(of: chatNavigation.tabRequest) { _, _ in
             if showsChat { selection = .chat }
@@ -91,6 +96,15 @@ struct MainTabView: View {
                 quickDefect = nil
             }
         }
+        .fullScreenCover(item: $quickVideo) { bauakte in
+            VideoCaptureView(bauakte: bauakte) { saved in
+                quickVideo = nil
+                if saved { toast = "Video gespeichert" }
+            }
+        }
+        .fullScreenCover(item: $quickMaterial) { bauakte in
+            MaterialRequestScreen(bauakte: bauakte) { quickMaterial = nil }
+        }
         .largeSheet(item: $quickPick) { action in
             BauakteQuickPicker(title: Self.pickerTitle(action), todayIds: quickTodayIds) { bauakte in
                 quickPick = nil
@@ -108,7 +122,7 @@ struct MainTabView: View {
             if let store = model.active?.sync?.store {
                 granted = await MyPermissions(store: store).cached()
                 seesCustomers = BauakteRights.orUnknown(granted).seesCustomer
-                if !seesCustomers, selection == .customers { selection = .today }
+                if !seesCustomers, selection == .customers { selection = .start }
             }
             if let sync = model.active?.sync, sync.chat == nil { await sync.refreshChat() }
             if let inbox = try? await model.active?.client.notifications() { push.setUnread(inbox: inbox) }
@@ -147,38 +161,12 @@ struct MainTabView: View {
         }
     }
 
-    private var tabs: some View {
-        TabView(selection: $selection) {
-            page(.today)
-                .tabItem { Label("Heute", systemImage: "sun.max") }
-                .tag(Tab.today)
-            page(.bauakten)
-                .tabItem { Label("Baustellen", systemImage: "building.2") }
-                .tag(Tab.bauakten)
-            if showsChat {
-                page(.chat)
-                    .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
-                    .tag(Tab.chat)
-                    .badge(chatUnread)
-                    .accessibilityIdentifier("chatTab")
-            }
-            if seesCustomers {
-                page(.customers)
-                    .tabItem { Label("Kunden", systemImage: "person.2") }
-                    .tag(Tab.customers)
-            }
-            page(.more)
-                .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
-                .tag(Tab.more)
-                .badge(unreadTickets)
-        }
-        .tint(Theme.accent)
-    }
-
     @ViewBuilder
     private func page(_ tab: Tab) -> some View {
         switch tab {
-        case .today: HomeView(openChat: { conversation in openChat(conversation) }, openTab: { selection = $0 })
+        case .start:
+            StartView(path: $startPath, chatAvailable: showsChat, chatUnread: chatUnread, unreadTickets: unreadTickets, open: openTile)
+        case .today: HomeView(openChat: { conversation in openChat(conversation) })
         case .bauakten: BauaktenListView()
         case .chat: ChatTabView()
         case .customers: CustomerDirectoryView()
@@ -192,38 +180,77 @@ struct MainTabView: View {
         }
     }
 
-    // MARK: iPad
+    // MARK: Bereiche
 
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
 
-    private var railItems: [PadRailItem] {
-        var items = [PadRailItem(tab: .today, title: "Heute", symbol: "sun.max"), PadRailItem(tab: .bauakten, title: "Baustellen", symbol: "building.2")]
-        if modules.isOn(AppModules.calendar), granted.contains("calendar.read") || granted.contains("planning.read") {
-            items.append(PadRailItem(tab: .calendar, title: "Kalender", symbol: "calendar"))
-        }
-        if modules.isOn(AppModules.planning) { items.append(PadRailItem(tab: .planning, title: "Planung", symbol: "person.2.badge.gearshape")) }
-        if showsChat { items.append(PadRailItem(tab: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", badge: chatUnread)) }
-        if seesCustomers { items.append(PadRailItem(tab: .customers, title: "Kunden", symbol: "person.2")) }
-        if Inquiry.isVisible(modules: modules, permissions: granted) {
-            items.append(PadRailItem(tab: .inquiries, title: "Anfragen", symbol: "envelope.open"))
-        }
-        items.append(PadRailItem(tab: .more, title: "Mehr", symbol: "ellipsis.circle", badge: unreadTickets))
+    /// iPad in voller Breite: Kalender, Planung und Anfragen sind eigene Bereiche.
+    private var hasPadAreas: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
+
+    private var items: [AppBarItem] {
+        var items = [AppBarItem(tab: .start, title: "Start", symbol: "house"), AppBarItem(tab: .today, title: "Heute", symbol: "sun.max"),
+                     AppBarItem(tab: .bauakten, title: "Baustellen", symbol: "building.2")]
+        if showsChat { items.append(AppBarItem(tab: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", badge: chatUnread)) }
         return items
     }
 
-    private var railCreates: [StartTile] {
-        let allowed = StartTile.available(modules: modules, permissions: granted, chatAvailable: showsChat)
-        return [StartTile.newSite, .photo, .diary].filter(allowed.contains)
+    /// Bereiche hinter den Kacheln der Startseite (nur mit Modul und Recht).
+    private var areas: [Tab] {
+        var tabs: [Tab] = seesCustomers ? [.customers, .more] : [.more]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            if modules.isOn(AppModules.calendar) { tabs.append(.calendar) }
+            if modules.isOn(AppModules.planning) { tabs.append(.planning) }
+            if Inquiry.isVisible(modules: modules, permissions: granted) { tabs.append(.inquiries) }
+        }
+        return tabs
     }
 
-    private func create(_ tile: StartTile) {
+    /// „Start“ führt immer zu den Kacheln, auch wenn dort noch eine Seite offen ist.
+    private func select(_ tab: Tab) {
+        if tab == .start { startPath = [] }
+        selection = tab
+    }
+
+    /// Seite über der Startseite öffnen.
+    private func open(_ route: HomeRoute) {
+        startPath = [route]
+        selection = .start
+    }
+
+    private func openTile(_ tile: StartTile) {
         switch tile {
+        case .bauakten: selection = .bauakten
+        case .jobs: selection = .today
+        case .chat: openChat(nil)
+        case .customers: selection = .customers
+        case .settings: selection = .more
+        case .calendar: if hasPadAreas { selection = .calendar } else { open(.calendar) }
+        case .dispatch: if hasPadAreas { selection = .planning } else { open(.dispatch) }
+        case .inquiries: if hasPadAreas { selection = .inquiries } else { open(.inquiries) }
+        case .week: open(.week)
+        case .tasks: open(.tasks)
+        case .timesheets: open(.timesheets)
+        case .absences: open(.absences)
+        case .fuel: open(.fuel)
+        case .helpdesk: open(.tickets)
+        // Foto, Tagesbericht und Material fragen zuerst nach der Baustelle (heutige Einsätze stehen oben). Wer das Material aller
+        // Baustellen sehen darf, kommt zur Liste; dort erfasst das Pluszeichen.
+        case .photo: quick.ask(.photo)
+        case .diary: quick.ask(.diary)
+        case .material: if MaterialOverview.isVisible(modules: modules, permissions: granted) { open(.material) } else { quick.ask(.material) }
+        case .newSite: create(.newSite)
+        }
+    }
+
+    private func create(_ item: CreateItem) {
+        switch item {
+        case .photo: quick.ask(.photo)
+        case .video: quick.ask(.video)
+        case .diary: quick.ask(.diary)
+        case .material: quick.ask(.material)
         case .newSite:
             selection = .bauakten
             quick.createsSite = true
-        case .photo: quick.ask(.photo)
-        case .diary: quick.ask(.diary)
-        default: break
         }
     }
 
@@ -285,6 +312,8 @@ struct MainTabView: View {
         switch action {
         case .photo: "Fotos: Baustelle wählen"
         case .defect: "Mangel: Baustelle wählen"
+        case .video: "Video: Baustelle wählen"
+        case .material: "Material: Baustelle wählen"
         case .diary, .search: "Tagesbericht: Baustelle wählen"
         }
     }
@@ -294,6 +323,8 @@ struct MainTabView: View {
         case .photo: quickCamera = bauakte
         case .diary: quickDiary = bauakte
         case .defect: quickDefect = bauakte
+        case .video: quickVideo = bauakte
+        case .material: quickMaterial = bauakte
         case .search: break
         }
     }
@@ -302,7 +333,8 @@ struct MainTabView: View {
     private func applyShotScene() {
         guard let scene = shotScene else { return }
         let tab = UIDevice.current.userInterfaceIdiom == .pad ? ShotRoute.padTab(for: scene) : ShotRoute.tab(for: scene)
-        selection = tab == .chat && !showsChat ? .more : tab
+        if tab == .start, let route = ShotRoute.startPage(for: scene) { startPath = [route] }
+        selection = tab == .chat && !showsChat ? .start : tab
     }
 }
 
@@ -350,7 +382,7 @@ final class ChatNavigation {
 
 /// Zuordnung der Screenshot-Bildschirme zu den Reitern.
 enum ShotRoute {
-    /// iPad: Kalender, Planung und Anfragen sind eigene Bereiche der Navigationsleiste.
+    /// iPad: Kalender, Planung und Anfragen sind eigene Bereiche.
     static func padTab(for scene: String) -> MainTabView.Tab {
         switch scene.split(separator: "-").first.map(String.init) ?? scene {
         case "kalender": .calendar
@@ -360,13 +392,31 @@ enum ShotRoute {
         }
     }
 
+    /// Seite, die über der Startseite geöffnet ist.
+    static func startPage(for scene: String) -> HomeRoute? {
+        switch scene.split(separator: "-").first.map(String.init) ?? scene {
+        case "anfragen", "anfrage": .inquiries
+        case "material": .material
+        case "meldung": .tickets
+        case "aufgaben": .tasks
+        case "woche": .week
+        case "abwesenheit": .absences
+        case "disposition", "dispo", "besetzung": .dispatch
+        case "tankbelege", "tankbeleg": .fuel
+        case "stundenzettel": .timesheets
+        case "kalender": .calendar
+        default: nil
+        }
+    }
+
     static func tab(for scene: String) -> MainTabView.Tab {
         let prefix = scene.split(separator: "-").first.map(String.init) ?? scene
         switch prefix {
         case "baustellen", "bauakte", "archiv", "bereich", "tagesberichte", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "abschnitt", "protokoll", "kontakt", "rechnungsplan", "lexware": return .bauakten
         case "kunden", "kundenkarte", "kundenkarte-lexware", "kundenkarte-adresse": return .customers
         case "chat": return .chat
-        case "mehr", "material", "anfragen", "anfrage", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "postfach", "tankbelege", "tankbeleg", "stundenzettel", "kalender": return .more
+        case "start", "anfragen", "anfrage", "material", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "tankbelege", "tankbeleg", "stundenzettel", "kalender": return .start
+        case "mehr", "sicherheit", "sync", "postfach": return .more
         default: return .today
         }
     }

@@ -46,11 +46,12 @@ struct ChatListView: View {
 
     var body: some View {
         conversationList
-        // Flache Liste wie im Messenger: Bild, Name, letzte Nachricht, rechts Zeit und Zähler.
-        .listStyle(.plain)
+        // Bild, Name, letzte Nachricht, rechts Zeit und Zähler.
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, Space.xs, for: .scrollContent)
         .overlay { if !loaded { ListSkeleton() } }
         // Vor dem Seitentitel: Das Feld steht unter der blauen Kopfzeile, nicht zwischen ihr und ihrer Kante.
-        .listSearch(text: $search, prompt: "In allen Chats suchen", placement: .navigationBarDrawer(displayMode: .automatic))
+        .listSearch(text: $search, prompt: "In allen Chats suchen")
         .pageTitle(archive ? "Chat-Archiv" : "Chat")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: search) { await runSearch() }
@@ -182,7 +183,7 @@ struct ChatListView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("chatConversation")
-                        .listRowBackground(target?.wrappedValue?.id == conversation.id ? Theme.accentSoft : nil)
+                        .listRowBackground(target?.wrappedValue?.id == conversation.id ? Theme.accentSoft : Theme.surface)
                         .swipeActions(edge: .trailing) {
                             muteButton(conversation)
                         }
@@ -431,7 +432,7 @@ private struct ConversationRow: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .frame(minWidth: 22, minHeight: 22)
-                            .background(Capsule().fill(conversation.isMuted() ? Theme.textTertiary : Theme.accentFill))
+                            .background(Capsule().fill(conversation.isMuted() ? Theme.textTertiary : Theme.badge))
                     }
                 }
             }
@@ -518,7 +519,7 @@ struct ChatAvatar: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(Theme.accentSoft)
+            Rectangle().fill(tone.soft)
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if kind == .direct {
@@ -528,9 +529,9 @@ struct ChatAvatar: View {
                 Image(systemName: kind.symbol).font(.system(size: size * 0.36, weight: .semibold))
             }
         }
-        .foregroundStyle(Theme.accent)
+        .foregroundStyle(tone.ink)
         .frame(width: size, height: size)
-        .clipShape(Circle())
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
         .accessibilityHidden(true)
         .task(id: imageVersion) {
             guard let conversationId, let imageVersion, kind != .direct, let chat = model.active?.chat else {
@@ -538,6 +539,15 @@ struct ChatAvatar: View {
                 return
             }
             image = await chat.groupImage(conversationId, version: imageVersion)
+        }
+    }
+
+    private var tone: Tone {
+        switch kind {
+        case .direct: Tone.of(name: title)
+        case .announcement: .amber
+        case .crew: .turquoise
+        default: .blue
         }
     }
 }
@@ -691,7 +701,7 @@ private struct NewChatSheet: View {
             }
             .overlay { if !loaded { ListSkeleton() } }
             .searchable(text: $search, prompt: "Person suchen")
-            .navigationTitle("Neuer Chat")
+            .pageTitle("Neuer Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

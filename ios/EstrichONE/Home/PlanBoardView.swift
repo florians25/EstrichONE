@@ -54,6 +54,7 @@ struct PlanBoardView: View {
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.hasPadBar) private var padBar
     @Environment(\.openURL) private var openURL
 
     @State private var date: Date
@@ -123,6 +124,7 @@ struct PlanBoardView: View {
         .overlay { if loading && day == nil { ListSkeleton() } }
         .overlay(alignment: .bottomTrailing) { createButton }
         .pageTitle("Disposition")
+        .appBarAdd("Einsatz anlegen", isActive: day != nil) { sheet = .create(nil) }
         .toolbar { ToolbarItem(placement: .primaryAction) { pageMenu } }
         .task(id: dayText) { await load() }
         .largeSheet(item: $sheet) { sheetView($0) }
@@ -192,7 +194,7 @@ struct PlanBoardView: View {
 
     @ViewBuilder
     private var createButton: some View {
-        if day != nil {
+        if day != nil, padBar {
             Button { sheet = .create(nil) } label: { FloatingAddLabel(title: "Einsatz anlegen") }
                 .buttonStyle(.plain)
                 .padding(.trailing, showsPeopleColumn ? 300 + Space.l : Space.l)
@@ -601,7 +603,7 @@ struct PlanBoardView: View {
                 DatePicker("Tag", selection: $date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .padding()
-                    .navigationTitle("Tag wählen")
+                    .pageTitle("Tag wählen")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { sheet = nil } } }
             }

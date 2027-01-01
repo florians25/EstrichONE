@@ -12,6 +12,12 @@ enum QuickAction: String, CaseIterable, Identifiable, Sendable {
     case diary = "de.estrichone.quick.diary"
     case defect = "de.estrichone.quick.defect"
     case search = "de.estrichone.quick.search"
+    /// Nur am Pluszeichen der App, nicht am App-Symbol.
+    case video = "de.estrichone.quick.video"
+    case material = "de.estrichone.quick.material"
+
+    /// Schnellaktionen am App-Symbol.
+    static let shortcuts: [QuickAction] = [.photo, .diary, .defect, .search]
 
     var id: String { rawValue }
 
@@ -21,6 +27,8 @@ enum QuickAction: String, CaseIterable, Identifiable, Sendable {
         case .diary: "Bautagebuch"
         case .defect: "Mangel melden"
         case .search: "Baustelle suchen"
+        case .video: "Video aufnehmen"
+        case .material: "Material erfassen"
         }
     }
 
@@ -29,7 +37,7 @@ enum QuickAction: String, CaseIterable, Identifiable, Sendable {
         case .photo: "Laufender Einsatz oder zuletzt geöffnet"
         case .diary: "Eintrag für heute"
         case .defect: "Mit Frist, zum laufenden Einsatz"
-        case .search: nil
+        case .search, .video, .material: nil
         }
     }
 
@@ -39,6 +47,8 @@ enum QuickAction: String, CaseIterable, Identifiable, Sendable {
         case .diary: "book"
         case .defect: "exclamationmark.triangle"
         case .search: "magnifyingglass"
+        case .video: "video"
+        case .material: "shippingbox"
         }
     }
 
@@ -60,7 +70,7 @@ final class QuickActionCenter {
     private(set) var asksForSite = false
     /// „Suchen“ auf „Heute“: Der Reiter „Baustellen“ öffnet sein Suchfeld und setzt den Wunsch zurück.
     var opensSearch = false
-    /// „Neue Baustelle“ in der Navigationsleiste des iPads: Der Bereich „Baustellen“ öffnet das Anlegen und setzt den Wunsch zurück.
+    /// „Neue Baustelle“ am Pluszeichen oder auf der Startseite: Der Bereich „Baustellen“ öffnet das Anlegen und setzt den Wunsch zurück.
     var createsSite = false
 
     func ask(_ action: QuickAction) {
@@ -84,7 +94,7 @@ final class QuickActionCenter {
 
     /// Schnellaktionen am App-Symbol (ab dem ersten Start).
     static func install(_ application: UIApplication) {
-        application.shortcutItems = QuickAction.allCases.map { $0.shortcutItem }
+        application.shortcutItems = QuickAction.shortcuts.map { $0.shortcutItem }
     }
 }
 

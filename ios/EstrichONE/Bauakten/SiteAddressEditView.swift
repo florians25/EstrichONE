@@ -110,19 +110,15 @@ struct SiteAddressEditView: View {
                 }
             }
             .errorBanner($error, identifier: "siteAddressError")
-            .navigationTitle("Adresse")
+            .pageTitle("Adresse")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { if hasChanges { confirmsCancel = true } else { onDone(nil) } }
                         .accessibilityIdentifier("siteAddressCancel")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(saving)
-                        .accessibilityIdentifier("siteAddressSave")
-                }
             }
+            .saveBar(disabled: saving, id: "siteAddressSave") { Task { await save() } }
             .confirmationDialog("Änderungen verwerfen?", isPresented: $confirmsCancel, titleVisibility: .visible) {
                 Button("Änderungen verwerfen", role: .destructive) { onDone(nil) }
                 Button("Weiter bearbeiten", role: .cancel) {}
@@ -234,19 +230,15 @@ struct CustomerAddressEditView: View {
                 }
             }
             .errorBanner($error, identifier: "customerAddressError")
-            .navigationTitle("Anschrift")
+            .pageTitle("Anschrift")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { if hasChanges { confirmsCancel = true } else { onDone(false) } }
                         .accessibilityIdentifier("customerAddressCancel")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(saving)
-                        .accessibilityIdentifier("customerAddressSave")
-                }
             }
+            .saveBar(disabled: saving, id: "customerAddressSave") { Task { await save() } }
             .confirmationDialog("Änderungen verwerfen?", isPresented: $confirmsCancel, titleVisibility: .visible) {
                 Button("Änderungen verwerfen", role: .destructive) { onDone(false) }
                 Button("Weiter bearbeiten", role: .cancel) {}

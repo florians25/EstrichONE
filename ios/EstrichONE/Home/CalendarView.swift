@@ -44,6 +44,7 @@ struct CalendarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.hasPadBar) private var padBar
     @Environment(\.scenePhase) private var scenePhase
     /// Zuletzt gewählte Ansicht (bleibt beim nächsten Öffnen).
     @SwiftUI.AppStorage("calendar.mode") private var storedMode = ""
@@ -188,16 +189,17 @@ struct CalendarView: View {
         }
         .background(Theme.canvas)
         .pageTitle("Kalender")
+        .appBarAdd("Neuer Termin", isActive: canAdd, action: add)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
-        .overlay(alignment: .bottomTrailing) { if sizeClass != .regular { newButton } }
+        .overlay(alignment: .bottomTrailing) { if sizeClass != .regular, padBar { newButton } }
         .overlay(alignment: .bottom) {
             if let undo {
                 CalendarUndoBar(undo: undo) {
                     self.undo = nil
                     undo.action()
                 }
-                .padding(.bottom, 84)
+                .padding(.bottom, padBar ? 84 : Space.l)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -440,7 +442,7 @@ struct CalendarView: View {
             Button(action: add) {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(Theme.onBrand)
+                    .foregroundStyle(Theme.onSky)
                     .frame(width: 56, height: 56)
                     .floatingBrandBackground()
             }
@@ -592,7 +594,7 @@ struct CalendarView: View {
         GeometryReader { geometry in
             let compact = sizeClass != .regular
             VStack(spacing: 0) {
-                CalendarPager(offset: pagerOffset, width: geometry.size.width) { offset in
+                CalendarPager(offset: pagerOffset, width: geometry.size.width - (compact ? 2 * Space.m : 0)) { offset in
                     let month = CalendarPaging.shift(focus, by: offset, calendar: calendar)
                     CalendarMonthGrid(month: month, index: dayIndex, snapshot: snapshot, calendar: calendar,
                                       selectedDay: offset == 0 ? selectedDay : nil, compact: compact) { entry in
@@ -601,10 +603,11 @@ struct CalendarView: View {
                         pickMonthDay(day)
                     }
                 }
-                .modifier(CalendarSwipePaging(offset: $pagerOffset, width: geometry.size.width) { direction in commitMove(direction) })
-                .frame(height: compact ? max(300, geometry.size.height * 0.6) : max(300, geometry.size.height * 0.72))
-                .clipped()
-                Divider()
+                .modifier(CalendarSwipePaging(offset: $pagerOffset, width: geometry.size.width - (compact ? 2 * Space.m : 0)) { direction in commitMove(direction) })
+                .frame(height: compact ? max(300, geometry.size.height * 0.58) : max(300, geometry.size.height * 0.72))
+                .clipShape(RoundedRectangle(cornerRadius: compact ? Radius.l : 0, style: .continuous))
+                .overlay { if compact { RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1) } }
+                .padding(compact ? Space.m : 0)
                 CalendarDayAgenda(day: selectedDay, entries: dayIndex.entries(on: selectedDay), snapshot: snapshot, calendar: calendar) { entry in
                     open(entry)
                 } openDay: {
@@ -1303,10 +1306,33 @@ enum CalendarGrid {
 
 extension CalendarEntry {
     var tint: Color { Color(hexString: color) ?? Theme.accent }
-    /// Schrift auf der Kalenderfarbe: dunkel oder weiß, je nachdem, was nach WCAG besser lesbar ist.
-    var textOnTint: Color { CalendarContrast.prefersDarkText(color) ? Color(hex: 0x1D1D1F) : .white }
+    /// Karte in der zart getönten Kalenderfarbe; deckend, damit Linien des Rasters nicht durchscheinen.
+    var softTint: Color { CalendarTone.soft(color) }
+    /// Kräftige Schrift in der Kalenderfarbe, hell wie dunkel gut lesbar.
+    var textOnTint: Color { CalendarTone.ink(color) }
     /// Einsatz der Baustellenplanung.
     var isAssignment: Bool { overlayItem?.layer == "planning" }
+}
+
+/// Farben der Termine aus der Kalenderfarbe: Fläche zart getönt, Schrift im selben Ton dunkel (hell) bzw. hell (dunkel).
+enum CalendarTone {
+    static func soft(_ hex: String?) -> Color { mixed(hex, light: (0xFFFFFF, 0.82), dark: (0x16213A, 0.66)) }
+    static func ink(_ hex: String?) -> Color { mixed(hex, light: (0x06173A, 0.62), dark: (0xFFFFFF, 0.72)) }
+
+    private static func mixed(_ hex: String?, light: (UInt32, CGFloat), dark: (UInt32, CGFloat)) -> Color {
+        let base = UIColor(Color(hexString: hex) ?? Theme.navyLight)
+        let lightColor = blend(base, UIColor(hex: light.0), light.1)
+        let darkColor = blend(base, UIColor(hex: dark.0), dark.1)
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? darkColor : lightColor })
+    }
+
+    private static func blend(_ color: UIColor, _ other: UIColor, _ share: CGFloat) -> UIColor {
+        var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        var (otherRed, otherGreen, otherBlue, otherAlpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        other.getRed(&otherRed, green: &otherGreen, blue: &otherBlue, alpha: &otherAlpha)
+        return UIColor(red: red + (otherRed - red) * share, green: green + (otherGreen - green) * share, blue: blue + (otherBlue - blue) * share, alpha: 1)
+    }
 }
 
 /// Termin, der aus einer Benachrichtigung geöffnet werden soll.

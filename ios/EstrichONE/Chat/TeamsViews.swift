@@ -98,7 +98,7 @@ struct TeamsPeopleSheet: View {
                 }
             }
             .searchable(text: $search, prompt: "Name")
-            .navigationTitle("Chat in Teams")
+            .pageTitle("Chat in Teams")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

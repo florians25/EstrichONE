@@ -83,16 +83,12 @@ struct NewCmMeasurementView: View {
                     Text(error).foregroundStyle(Theme.danger)
                 }
             }
-            .navigationTitle("CM-Messung")
+            .pageTitle("CM-Messung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { confirming = true }
-                        .disabled(measured == nil || location.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityIdentifier("saveCmButton")
-                }
             }
+            .saveBar(disabled: measured == nil || location.trimmingCharacters(in: .whitespaces).isEmpty, id: "saveCmButton") { confirming = true }
             // Zusammenfassung vor dem Abschluss: Messwert gegen Grenzwert, in Worten.
             .confirmationDialog(summaryTitle, isPresented: $confirming, titleVisibility: .visible) {
                 Button("Messung sichern") { Task { await save() } }
@@ -216,19 +212,16 @@ struct InitialInspectionView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.vertical, 6)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
                 .accessibilityIdentifier("inspectionModePicker")
             }
             .errorBanner($error, identifier: "inspectionError")
-            .navigationTitle(correcting == nil ? "Erstbegehung" : "Erstbegehung korrigieren")
+            .pageTitle(correcting == nil ? "Erstbegehung" : "Erstbegehung korrigieren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .accessibilityIdentifier("saveInspectionButton")
-                }
             }
+            .saveBar(id: "saveInspectionButton") { Task { await save() } }
             .fullScreenCover(isPresented: $capturing) {
                 CameraView(bauakte: bauakte, allowsChangingBauakte: false, caption: captureCaption) { _ in
                     capturing = false
@@ -357,7 +350,7 @@ struct InitialInspectionView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
         }
     }

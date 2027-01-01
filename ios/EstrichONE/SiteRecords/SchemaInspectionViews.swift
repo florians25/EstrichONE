@@ -125,7 +125,7 @@ struct SchemaInspectionView: View {
                 }
             }
             .errorBanner($error, identifier: "inspectionError")
-            .navigationTitle(correcting == nil ? "Erstbegehung" : "Erstbegehung korrigieren")
+            .pageTitle(correcting == nil ? "Erstbegehung" : "Erstbegehung korrigieren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
@@ -140,7 +140,7 @@ struct SchemaInspectionView: View {
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.m)
                 .padding(.bottom, Space.s)
-                .background(.bar)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .autosavesDraft(keeper, value: draft)
             .fullScreenCover(item: Binding(get: { capturingFor.map(CaptureTarget.init) }, set: { capturingFor = $0?.id })) { target in

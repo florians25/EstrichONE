@@ -92,7 +92,7 @@ struct NotificationInboxView: View {
         .overlay { if !loaded { ListSkeleton() } }
         .animation(.snappy, value: filter)
         .animation(.snappy, value: grouping)
-        .listSearch(text: $filter.query, prompt: "Benachrichtigungen durchsuchen", placement: .navigationBarDrawer(displayMode: .automatic))
+        .listSearch(text: $filter.query, prompt: "Benachrichtigungen durchsuchen")
         .pageTitle("Benachrichtigungen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -36,7 +36,7 @@ struct DeviceKindView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Gerät einrichten")
+            .pageTitle("Gerät einrichten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

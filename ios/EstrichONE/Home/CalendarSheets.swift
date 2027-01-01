@@ -71,7 +71,7 @@ struct CalendarEntryDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(entry.overlayItem == nil ? "Termin" : entry.overlayItem?.layer == "absences" ? "Abwesenheit" : "Einsatz")
+        .pageTitle(entry.overlayItem == nil ? "Termin" : entry.overlayItem?.layer == "absences" ? "Abwesenheit" : "Einsatz")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
@@ -466,24 +466,19 @@ struct CalendarEditorView: View {
             withAnimation { proxy.scrollTo(CalendarRepeatRows.summaryId, anchor: .bottom) }
         }
         }
-        .navigationTitle(request.isNew ? "Neuer Termin" : "Termin bearbeiten")
+        .pageTitle(request.isNew ? "Neuer Termin" : "Termin bearbeiten")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button { dismiss() } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("Abbrechen")
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Speichern") {
-                    if let problem = draft.validate() {
-                        error = problem.message
-                    } else {
-                        save(draft)
-                    }
-                }
-                .buttonStyle(.borderedProminent).tint(Theme.accentFill)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier("calendarSaveButton")
+        }
+        .saveBar("Speichern", id: "calendarSaveButton") {
+            if let problem = draft.validate() {
+                error = problem.message
+            } else {
+                save(draft)
             }
         }
         .onChange(of: draft.start) { old, new in
@@ -608,7 +603,7 @@ struct CalendarFilterView: View {
         } else {
             list
                 .listStyle(.insetGrouped)
-                .navigationTitle("Ansichten und Kalender")
+                .pageTitle("Ansichten und Kalender")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
@@ -775,20 +770,16 @@ struct CalendarAssignmentMoveView: View {
                 Text("Kolonne, Mitarbeiter und Tätigkeit bleiben. Ohne Verbindung wird das Verschieben vorgemerkt.")
             }
         }
-        .navigationTitle("Einsatz verschieben")
+        .pageTitle("Einsatz verschieben")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Verschieben") {
-                    let target = CalendarDay.string(day, calendar: calendar)
-                    let begin = hasTime ? PlanTime.text(start) : nil
-                    let finish = hasTime && hasEnd ? PlanTime.text(end) : nil
-                    done(.move(id: item.id, title: item.title, day: target, crewId: nil, startTime: begin, endTime: finish, setTime: true))
-                }
-                .disabled(hasTime && hasEnd && PlanTime.text(end) <= PlanTime.text(start))
-                .accessibilityIdentifier("calendarMoveConfirm")
-            }
+        }
+        .saveBar("Verschieben", disabled: hasTime && hasEnd && PlanTime.text(end) <= PlanTime.text(start), id: "calendarMoveConfirm") {
+            let target = CalendarDay.string(day, calendar: calendar)
+            let begin = hasTime ? PlanTime.text(start) : nil
+            let finish = hasTime && hasEnd ? PlanTime.text(end) : nil
+            done(.move(id: item.id, title: item.title, day: target, crewId: nil, startTime: begin, endTime: finish, setTime: true))
         }
         .onAppear {
             guard !prepared else { return }

@@ -223,7 +223,7 @@ struct CalendarScheduleCards: View {
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface))
+                    .background(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).fill(Theme.surface))
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
                 if index == nowIndex { CalendarNowLine() }
@@ -250,7 +250,7 @@ struct CalendarPressStyle: ButtonStyle {
     }
 }
 
-/// Karte eines Termins im Terminplan: volle Kalenderfarbe, Titel (bis zwei Zeilen), darunter Zeit und Ort. Offene
+/// Karte eines Termins im Terminplan: zart getönt in der Kalenderfarbe, Titel (bis zwei Zeilen), darunter Zeit und Ort. Offene
 /// Einladungen und abgesagte Termine als Umriss in Kalenderfarbe (abgesagt durchgestrichen), noch nicht übertragene
 /// blasser mit Hinweis. Einsätze und Abwesenheiten mit Symbol.
 struct CalendarScheduleCard: View {
@@ -265,7 +265,7 @@ struct CalendarScheduleCard: View {
         let declined = entry.occurrence?.myResponse == "declined"
         let outlined = invited || declined
         let primary: Color = outlined ? (declined ? Theme.textTertiary : Theme.textPrimary) : entry.textOnTint
-        let secondary: Color = outlined ? Theme.textSecondary : entry.textOnTint.opacity(0.88)
+        let secondary: Color = outlined ? Theme.textSecondary : entry.textOnTint.opacity(0.9)
         HStack(alignment: .top, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -307,15 +307,15 @@ struct CalendarScheduleCard: View {
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(outlined ? Theme.surface : entry.tint.opacity(entry.pending ? 0.6 : 1))
+            RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+                .fill(outlined ? Theme.surface : entry.softTint.opacity(entry.pending ? 0.7 : 1))
         }
         .overlay {
             if outlined {
-                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(entry.tint, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(entry.tint, lineWidth: 1.5)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -436,8 +436,8 @@ struct CalendarFittedLines: View {
 // MARK: Monat
 
 /// Monatsraster wie in gewohnten Kalender-Apps: so viele Wochen wie der Monat braucht, je Tag die Termine als kleine
-/// farbige Zeilen mit Titel (nur ganze Wörter), mehrtägige als durchgehende Balken, bei Überlauf „+n“. Heute als gefüllter
-/// Kreis, der gewählte Tag hinterlegt. Am Telefon wählt ein Tippen den Tag (seine Termine stehen darunter), ein zweites
+/// farbige Zeilen mit Titel (nur ganze Wörter), mehrtägige als durchgehende Balken, bei Überlauf „+n“. Der gewählte
+/// Tag als gefüllter Kreis, heute zart hinterlegt. Am Telefon wählt ein Tippen den Tag (seine Termine stehen darunter), ein zweites
 /// Tippen öffnet ihn; auf dem iPad öffnet ein Tippen auf einen Termin diesen direkt.
 struct CalendarMonthGrid: View {
     let month: Date
@@ -494,11 +494,10 @@ struct CalendarMonthGrid: View {
         let shown = CalendarDayLayout.visibleBars(bars, dayCount: days.count, capacity: capacity)
         return ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
-                ForEach(Array(days.enumerated()), id: \.offset) { position, day in
+                ForEach(Array(days.enumerated()), id: \.offset) { _, day in
                     dayCell(day, count: index.entries(on: day).count)
                         .frame(width: column)
                         .frame(maxHeight: .infinity, alignment: .top)
-                        .overlay(alignment: .trailing) { if position < 6 { Rectangle().fill(Theme.separator).frame(width: 0.5) } }
                 }
             }
             ForEach(shown.visible, id: \.id) { bar in
@@ -540,13 +539,11 @@ struct CalendarMonthGrid: View {
         let holiday = snapshot?.holiday(on: day, calendar: calendar) != nil
         return Text(day.formatted(.dateTime.day()))
             .font(.system(size: compact ? 13 : 14, weight: today || chosen ? .bold : .medium).monospacedDigit())
-            .foregroundStyle(today ? Theme.onAccent : holiday ? Theme.danger : inMonth ? Theme.textPrimary : Theme.textTertiary)
+            .foregroundStyle(chosen || (today && selectedDay == nil) ? Theme.onAccent : today ? Theme.accent : holiday ? Theme.danger : inMonth ? Theme.textPrimary : Theme.textTertiary)
             .frame(width: 24, height: 24)
-            .background { if today { Circle().fill(Theme.accentFill) } }
+            .background { if chosen || (today && selectedDay == nil) { Circle().fill(Theme.accentFill) } else if today { Circle().fill(Theme.accentSoft) } }
             .padding(.top, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { if chosen { Rectangle().fill(Theme.accentSoft) } else if !inMonth { Rectangle().fill(Theme.fill.opacity(0.5)) } }
-            .overlay { if chosen { Rectangle().strokeBorder(Theme.accent, lineWidth: 1.5) } }
             .contentShape(Rectangle())
             .onTapGesture { pickDay(day) }
             .accessibilityElement(children: .ignore)
@@ -562,7 +559,7 @@ struct CalendarMonthGrid: View {
     }
 }
 
-/// Einzeilige Terminzeile bzw. Balken (Monat, ganztägige Leiste): volle Kalenderfarbe, Titel aus ganzen Wörtern
+/// Einzeilige Terminzeile bzw. Balken (Monat, ganztägige Leiste): zart getönt in der Kalenderfarbe, Titel aus ganzen Wörtern
 /// (`CalendarTextFit.title`), sonst der Kurztitel; immer mit Text, nie nur Farbe. Offene Einladungen als Umriss.
 struct CalendarChip: View {
     let entry: CalendarEntry
@@ -592,7 +589,7 @@ struct CalendarChip: View {
         .padding(.horizontal, compact ? 3 : 4)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(invited ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.88 : 1))
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(invited ? Theme.surface : entry.softTint)
         }
         .overlay { if invited { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(entry.tint, lineWidth: 1) } }
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -1222,7 +1219,7 @@ struct CalendarTimeGrid: View {
                         .fixedSize()
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(entry.tint))
+                        .background(Capsule().fill(entry.softTint))
                         .foregroundStyle(entry.textOnTint)
                         .offset(x: CGFloat(dayShift) * column, y: shiftY - 20)
                 }
@@ -1461,7 +1458,7 @@ struct CalendarEventBlock: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(invited || declined ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.85 : entry.pending ? 0.7 : 1))
+                    .fill(invited || declined ? Theme.surface : entry.softTint.opacity(entry.pending ? 0.7 : 1))
             }
             .overlay {
                 if invited || declined {

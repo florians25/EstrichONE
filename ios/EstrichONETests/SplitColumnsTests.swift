@@ -7,8 +7,7 @@ struct SplitColumnsTests {
     @Test("Querformat und breite Fenster: Liste und Inhalt bleiben nebeneinander")
     func wideKeepsBothColumns() {
         // iPad 11 Zoll quer (1194 pt), iPad 13 Zoll hochkant (1032 pt) und quer (1366 pt).
-        // Links steht zusätzlich die Navigationsleiste (104 pt).
-        for width: CGFloat in [1194 - SplitColumns.railWidth, 1032 - SplitColumns.railWidth, 1366 - SplitColumns.railWidth] {
+        for width: CGFloat in [1194, 1032, 1366] {
             #expect(SplitColumns.fitsSideBySide(width: width))
             #expect(SplitColumns.visibility(width: width, hasSelection: true) == .all)
             #expect(SplitColumns.visibility(width: width, hasSelection: false) == .all)
@@ -18,7 +17,7 @@ struct SplitColumnsTests {
     @Test("Hochkant und geteilter Bildschirm: nach der Auswahl nur der Inhalt, ohne Auswahl die Liste")
     func narrowShowsDetailAfterSelection() {
         // iPad 11 Zoll hochkant (834 pt), iPad mini hochkant (744 pt), 13 Zoll quer zur Hälfte geteilt (678 pt).
-        for width: CGFloat in [834 - SplitColumns.railWidth, 744 - SplitColumns.railWidth, SplitColumns.listWidth + SplitColumns.minimumDetailWidth - 1, ScreenshotDirector.narrowWidth] {
+        for width: CGFloat in [834, 744, SplitColumns.listWidth + SplitColumns.minimumDetailWidth - 1, ScreenshotDirector.narrowWidth] {
             #expect(!SplitColumns.fitsSideBySide(width: width))
             #expect(SplitColumns.visibility(width: width, hasSelection: true) == .detailOnly)
             #expect(SplitColumns.visibility(width: width, hasSelection: false) == .all)
@@ -27,17 +26,17 @@ struct SplitColumnsTests {
 
     @Test("iPad 13 Zoll quer: breitere Liste, der Inhalt behält Platz für zwei Spalten")
     func largeLandscape() {
-        #expect(SplitColumns.listWidth(for: 1194 - SplitColumns.railWidth) == SplitColumns.listWidth)
-        #expect(SplitColumns.listWidth(for: 1366 - SplitColumns.railWidth) == SplitColumns.wideListWidth)
-        #expect(1366 - SplitColumns.railWidth - SplitColumns.listWidth(for: 1366 - SplitColumns.railWidth) >= SplitColumns.twoColumnContent)
+        #expect(SplitColumns.listWidth(for: 1194) == SplitColumns.listWidth)
+        #expect(SplitColumns.listWidth(for: 1366) == SplitColumns.wideListWidth)
+        #expect(1366 - SplitColumns.listWidth(for: 1366) >= SplitColumns.twoColumnContent)
         // 11 Zoll quer neben der Liste: eine gut lesbare Spalte statt zwei gequetschter.
-        #expect(1194 - SplitColumns.railWidth - SplitColumns.listWidth(for: 1194 - SplitColumns.railWidth) < SplitColumns.twoColumnContent)
+        #expect(1194 - SplitColumns.listWidth(for: 1194) < SplitColumns.twoColumnContent)
     }
 
-    @Test("iPad 11 Zoll hochkant: Vor-Ort-Ansicht der Bauakte bleibt neben der größeren Navigationsleiste erhalten")
+    @Test("iPad 11 Zoll hochkant: Vor-Ort-Ansicht der Bauakte bleibt erhalten")
     func onSitePortrait() {
-        #expect(834 - SplitColumns.railWidth >= SplitColumns.onSiteContent)
-        #expect(1194 - SplitColumns.railWidth - SplitColumns.listWidth >= SplitColumns.onSiteContent)
+        #expect(834 >= SplitColumns.onSiteContent)
+        #expect(1194 - SplitColumns.listWidth >= SplitColumns.onSiteContent)
     }
 
     @Test("Noch nicht gemessen: beide Spalten, nichts wird vorab ausgeblendet")
@@ -57,12 +56,14 @@ struct SplitColumnsTests {
         #expect(list.base == "bauakte-liste" && !list.landscape && !list.narrow)
         #expect(ShotRoute.tab(for: "bauakte-liste") == .bauakten)
         #expect(ShotRoute.tab(for: "kunden-liste") == .customers)
-        #expect(ShotRoute.tab(for: "disposition") == .more)
-        #expect(ShotRoute.tab(for: "woche") == .more)
+        #expect(ShotRoute.tab(for: "disposition") == .start)
+        #expect(ShotRoute.tab(for: "woche") == .start)
+        #expect(ShotRoute.startPage(for: "woche") == .week)
+        #expect(ShotRoute.tab(for: "start") == .start)
         #expect(ShotRoute.tab(for: "chat-verlauf") == .chat)
     }
 
-    @Test("iPad: Kalender, Planung und Anfragen sind eigene Bereiche der Navigationsleiste")
+    @Test("iPad: Kalender, Planung und Anfragen sind eigene Bereiche")
     func padAreas() {
         #expect(ShotRoute.padTab(for: "kalender-woche") == .calendar)
         #expect(ShotRoute.padTab(for: "disposition") == .planning)

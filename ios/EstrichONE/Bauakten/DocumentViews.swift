@@ -221,15 +221,12 @@ struct EditDocumentView: View {
                     ForEach(DocumentCategory.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
             }
-            .navigationTitle("Dokument")
+            .pageTitle("Dokument")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
             }
+            .saveBar(disabled: title.trimmingCharacters(in: .whitespaces).isEmpty, id: "saveDocumentViews") { Task { await save() } }
             .onAppear {
                 title = file.displayName
                 category = file.category ?? .other

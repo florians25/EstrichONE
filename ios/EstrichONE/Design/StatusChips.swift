@@ -56,44 +56,21 @@ extension BauakteStatus {
 }
 
 extension BauaktePhase {
-    /// Farbe der Phase wie im Web (docs/bauakte-phasen.md): Anfrage grau, Angebot violett, Beauftragt blau, Geplant
-    /// hellblau, In Ausführung dunkelblau, Trocknung orange, Belegreif türkis, Abgenommen und Abgeschlossen grün,
-    /// Abgerechnet hellgrün, Prüfung Bernstein, abgelehnt rot, Pausiert ocker, Storniert hellgrau. Immer zusammen mit Text
-    /// und Symbol; Kontrast der Schrift auf der getönten Fläche mindestens 4,5 : 1, hell wie dunkel.
-    var tint: Color {
+    /// Farbton der Phase (docs/corporate-design.md): vor dem Auftrag Bernstein und Blau, Planung Türkis, Ausführung Markenblau,
+    /// Abschluss Grün, Abgelehnt Koralle. Immer zusammen mit Text und Symbol.
+    var tone: Tone {
         switch self {
-        case .inquiry: Theme.textSecondary
-        case .quoted: Color.dynamic(light: 0x6B3FB8, dark: 0xB79CF5)
-        case .ordered: Theme.accent
-        case .planned: Color.dynamic(light: 0x00739E, dark: 0x5CC2EA)
-        case .inProgress: Color.dynamic(light: 0x26419C, dark: 0x9DB2FF)
-        case .drying: Color.dynamic(light: 0xA34F00, dark: 0xFFA65C)
-        case .readyForCovering: Color.dynamic(light: 0x00756E, dark: 0x4FD1C5)
-        case .accepted, .completed: Theme.success
-        case .invoiced: Color.dynamic(light: 0x3D7A14, dark: 0x9BD86A)
-        case .review: Theme.warning
-        case .declined: Theme.danger
-        case .paused: Color.dynamic(light: 0x82641A, dark: 0xD9B65A)
-        case .cancelled: Theme.textTertiary
+        case .inquiry, .paused, .cancelled: .grey
+        case .quoted, .drying, .review: .amber
+        case .ordered, .inProgress: .blue
+        case .planned: .turquoise
+        case .readyForCovering, .accepted, .invoiced, .completed: .green
+        case .declined: .coral
         }
     }
 
-    var softTint: Color {
-        switch self {
-        case .inquiry, .cancelled: Theme.fill
-        case .quoted: Color.dynamic(light: 0xF1EBFB, dark: 0x2A2140)
-        case .ordered: Theme.accentSoft
-        case .planned: Color.dynamic(light: 0xE3F3FA, dark: 0x10262F)
-        case .inProgress: Color.dynamic(light: 0xE8ECFA, dark: 0x1B2140)
-        case .drying: Color.dynamic(light: 0xFFEEDD, dark: 0x33220F)
-        case .readyForCovering: Color.dynamic(light: 0xE0F4F2, dark: 0x0F2A28)
-        case .accepted, .completed: Theme.successSoft
-        case .invoiced: Color.dynamic(light: 0xEDF6E4, dark: 0x1C2A12)
-        case .review: Theme.warningSoft
-        case .declined: Theme.dangerSoft
-        case .paused: Color.dynamic(light: 0xF6EFDC, dark: 0x2B2512)
-        }
-    }
+    var tint: Color { tone.ink }
+    var softTint: Color { tone.soft }
 
     var symbol: String {
         switch self {

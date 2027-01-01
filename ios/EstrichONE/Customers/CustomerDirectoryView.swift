@@ -170,7 +170,7 @@ struct CustomerDirectoryView: View {
             }
         }
         // Vor dem Seitentitel: Das Feld steht unter der blauen Kopfzeile, nicht zwischen ihr und ihrer Kante.
-        .listSearch(text: $search, prompt: "Name, Nummer, Ort oder Telefon", placement: .navigationBarDrawer(displayMode: .always))
+        .listSearch(text: $search, prompt: "Name, Nummer, Ort oder Telefon")
         .pageTitle("Kunden")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -850,15 +850,12 @@ struct CustomerEditView: View {
                 lexwareSection
             }
             .errorBanner($error, identifier: "customerEditError")
-            .navigationTitle(contact == nil ? "Neuer Kunde" : "Kunde bearbeiten")
+            .pageTitle(contact == nil ? "Neuer Kunde" : "Kunde bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }.disabled(saving)
-                        .accessibilityIdentifier("saveCustomerButton")
-                }
             }
+            .saveBar(disabled: saving, id: "saveCustomerButton") { Task { await save() } }
             .onAppear {
                 guard !loaded else { return }
                 loaded = true

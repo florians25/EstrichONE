@@ -169,7 +169,7 @@ struct FloorRoomSheet: View {
                     }
                 }
             }
-            .navigationTitle("Raum oder Bereich")
+            .pageTitle("Raum oder Bereich")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

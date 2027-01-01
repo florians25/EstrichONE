@@ -34,7 +34,7 @@ struct ChangePasswordView: View {
                 }
             }
             .errorBanner($errorMessage)
-            .navigationTitle("Neues Passwort")
+            .pageTitle("Neues Passwort")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") { model.cancelSignIn() }

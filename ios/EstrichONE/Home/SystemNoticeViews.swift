@@ -291,7 +291,7 @@ struct NoticeDetailSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.canvas)
-            .navigationTitle("Systemhinweis")
+            .pageTitle("Systemhinweis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -574,7 +574,7 @@ struct SystemNoticesSheet: View {
                 }
             }
             .background(Theme.canvas)
-            .navigationTitle("Mitteilungen")
+            .pageTitle("Mitteilungen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { close() } }

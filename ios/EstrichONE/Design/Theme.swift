@@ -1,73 +1,135 @@
 import SwiftUI
 import UIKit
 
-/// Design-Tokens von EstrichONE: dunkelblaue Kopfzeilen, heller Hintergrund mit weißen Karten, Dunkelblau für alles Bedienbare
-/// und Gelb allein für die Hauptaktion. Gedämpfte Statusfarben nur dort, wo sie etwas bedeuten.
+/// Design-Tokens von EstrichONE. Grundlage sind die Farben des App-Symbols (docs/corporate-design.md): Markenblau für alles
+/// Bedienbare, Hellblau für das Pluszeichen und „Sichern“ in der Kopfzeile, dazu vier Akzentfarben mit fester Bedeutung (`Tone`).
 ///
-/// Kontrast: Texte erfüllen mindestens 4,5 : 1 (auch Nebentexte – Baustelle, Sonnenlicht), Bedienelemente 3 : 1.
+/// Kontrast: Texte erfüllen mindestens 4,5 : 1 (auch Nebentexte, Baustelle und Sonnenlicht), Bedienelemente 3 : 1.
 /// Alle Farben haben eine Variante für den Dunkelmodus. Maße folgen einem 4-/8-Punkt-Raster.
 enum Theme {
     // MARK: Marke
 
-    static let navy = Color(hex: 0x07174F)
-    static let navyLight = Color(hex: 0x0B2A9C)
-    static let ice = Color(hex: 0xCFE5FF)
+    /// Nachtblau.
+    static let navy = Color(hex: 0x06173A)
+    /// Markenblau.
+    static let navyLight = Color(hex: 0x0B4BAB)
+    /// Eisblau.
+    static let ice = Color(hex: 0xE6F1FD)
     /// Verlauf der Kopfzeilen.
-    static let headerTop = Color.dynamic(light: 0x0B2A9C, dark: 0x0B1F6B)
+    static let headerTop = Color.dynamic(light: 0x0C51AE, dark: 0x0B3A80)
+    static let headerBottom = Color.dynamic(light: 0x082F6C, dark: 0x06204C)
     /// Dieselben Farben fest je Erscheinungsbild: In der Navigationsleiste gilt immer das dunkle, dynamische Farben wären dort falsch.
     static func header(_ scheme: ColorScheme) -> (top: Color, bottom: Color) {
-        scheme == .dark ? (Color(hex: 0x0B1F6B), Color(hex: 0x050D2E)) : (Color(hex: 0x0B2A9C), Color(hex: 0x07174F))
+        scheme == .dark ? (Color(hex: 0x0B3A80), Color(hex: 0x06204C)) : (Color(hex: 0x0C51AE), Color(hex: 0x082F6C))
     }
-    static let headerBottom = Color.dynamic(light: 0x07174F, dark: 0x050D2E)
-    /// Hauptaktion (gelb) mit dunkelblauer Schrift.
-    static let brand = Color(hex: 0xF5C800)
-    static let brandPressed = Color(hex: 0xDDB400)
-    static let onBrand = Color(hex: 0x0B1645)
+    /// Hauptaktion: Markenblau mit weißer Schrift.
+    static let brand = Color.dynamic(light: 0x0B4BAB, dark: 0x2468D8)
+    static let brandPressed = Color.dynamic(light: 0x083A86, dark: 0x1C55B4)
+    static let onBrand = Color.white
+    /// Hellblau mit dunkler Schrift: Pluszeichen und „Sichern“ auf der blauen Kopfzeile.
+    static let sky = Color(hex: 0x4CA4FF)
+    static let onSky = Color(hex: 0x06173A)
     /// Anrufen.
-    static let call = Color.dynamic(light: 0x1F7A4D, dark: 0x2A8F5C)
+    static let call = Color.dynamic(light: 0x1B7F4B, dark: 0x1F8A53)
 
     // MARK: Flächen (von hinten nach vorn)
 
     /// Seitenhintergrund.
-    static let canvas = Color.dynamic(light: 0xE9F0FB, dark: 0x090F20)
+    static let canvas = Color.dynamic(light: 0xF2F4F8, dark: 0x0A1224)
     /// Karten und Listenzeilen.
-    static let surface = Color(uiColor: .secondarySystemGroupedBackground)
+    static let surface = Color.dynamic(light: 0xFFFFFF, dark: 0x16213A)
     /// Flächen auf Karten: Kacheln, Chips, Eingaben.
-    static let fill = Color.dynamic(light: 0xEEF3FC, dark: 0x2A2D38)
+    static let fill = Color.dynamic(light: 0xEFF3F9, dark: 0x1F2C49)
     /// Gedrückt bzw. kräftiger.
-    static let fillStrong = Color.dynamic(light: 0xDDE6F7, dark: 0x3A3E4C)
+    static let fillStrong = Color.dynamic(light: 0xDDE6F3, dark: 0x2C3B5E)
     /// Linien und Trenner.
-    static let separator = Color.dynamic(light: 0xD9E1EF, dark: 0x3A3E4A)
+    static let separator = Color.dynamic(light: 0xE1E5EE, dark: 0x26344F)
+    /// Rand von Eingabefeldern und Auswahlknöpfen.
+    static let fieldBorder = Color.dynamic(light: 0xCFDBEA, dark: 0x3A4B70)
 
     // MARK: Text
 
-    static let textPrimary = Color.dynamic(light: 0x0E1A45, dark: 0xF2F4FB)
-    /// Nebentext mit hohem Kontrast (7 : 1 hell, 9 : 1 dunkel).
-    static let textSecondary = Color.dynamic(light: 0x4B5678, dark: 0xAFBAD6)
-    /// Beschriftungen und Hinweise (≥ 4,5 : 1).
-    static let textTertiary = Color.dynamic(light: 0x5D688A, dark: 0x97A2C0)
+    static let textPrimary = Color.dynamic(light: 0x1D2B45, dark: 0xEEF3FB)
+    /// Nebentext.
+    static let textSecondary = Color.dynamic(light: 0x55647F, dark: 0xA3B2CC)
+    /// Beschriftungen und Hinweise (mindestens 4,5 : 1).
+    static let textTertiary = Color.dynamic(light: 0x5F6E89, dark: 0x93A3C0)
 
-    // MARK: Akzent (Dunkelblau)
+    // MARK: Akzent (Markenblau)
 
     /// Schrift, Symbole und Steuerelemente in Akzentfarbe.
-    static let accent = Color.dynamic(light: 0x0B2A8F, dark: 0x9DB8FF)
+    static let accent = Color.dynamic(light: 0x0B4BAB, dark: 0x7DBCFF)
     /// Gefüllte Auswahl, eigene Nachrichten (weiße Schrift).
-    static let accentFill = Color.dynamic(light: 0x0B2A8F, dark: 0x2F52C8)
-    static let accentPressed = Color.dynamic(light: 0x081F6B, dark: 0x2745AC)
+    static let accentFill = brand
+    static let accentPressed = brandPressed
     /// Zart getönte Fläche für Nebenaktionen und Symbole.
-    static let accentSoft = Color.dynamic(light: 0xE6EDFC, dark: 0x1C2A52)
+    static let accentSoft = Color.dynamic(light: 0xE6F1FD, dark: 0x1B3259)
     static let onAccent = Color.white
 
-    // MARK: Status (gedämpft)
+    // MARK: Status
 
-    static let success = Color.dynamic(light: 0x1C7A45, dark: 0x5FCF8C)
-    static let successSoft = Color.dynamic(light: 0xE5F4EB, dark: 0x13291C)
-    static let warning = Color.dynamic(light: 0x9A5800, dark: 0xF3B54A)
-    static let warningSoft = Color.dynamic(light: 0xFFF3DD, dark: 0x2E2410)
-    static let danger = Color.dynamic(light: 0xC0262D, dark: 0xFF7B7B)
-    static let dangerSoft = Color.dynamic(light: 0xFDECEC, dark: 0x351617)
-    /// Zähler (Glocke, ungelesen): weiße Ziffern mit mindestens 4,5 : 1 Kontrast, hell wie dunkel.
-    static let badge = Color.dynamic(light: 0xD70015, dark: 0xE0353F)
+    static let success = Color.dynamic(light: 0x17693F, dark: 0x7FDBA6)
+    static let successSoft = Color.dynamic(light: 0xDAF2E4, dark: 0x153D2B)
+    static let warning = Color.dynamic(light: 0x874A00, dark: 0xFFC766)
+    static let warningSoft = Color.dynamic(light: 0xFFF1D6, dark: 0x3A2E14)
+    /// Hinweise zur Baustelle.
+    static let hint = Color.dynamic(light: 0xFFF6E4, dark: 0x2E2717)
+    static let hintBorder = Color.dynamic(light: 0xF4D9A6, dark: 0x574722)
+    static let danger = Color.dynamic(light: 0xB02A25, dark: 0xFF9A94)
+    static let dangerSoft = Color.dynamic(light: 0xFDE0DD, dark: 0x4A2024)
+    /// Zähler (Glocke, ungelesen): weiße Ziffern auf Koralle.
+    static let badge = Color(hex: 0xD02F29)
+}
+
+/// Farbton einer Kachel oder eines Symbols. Jede Farbe steht überall für dasselbe: Türkis für Planung, Bernstein fürs Erfassen,
+/// Grün für Personal und Erledigtes, Koralle für Dringendes, Blau für Baustellen, Kunden und Nachrichten, Grau für Verwaltung.
+enum Tone: String, CaseIterable, Sendable {
+    case blue, turquoise, amber, green, coral, grey
+
+    /// Fläche hinter dem Symbol.
+    var soft: Color {
+        switch self {
+        case .blue: Theme.accentSoft
+        case .turquoise: Color.dynamic(light: 0xD5F2F0, dark: 0x123C42)
+        case .amber: Color.dynamic(light: 0xFFE7BD, dark: 0x47340F)
+        case .green: Theme.successSoft
+        case .coral: Theme.dangerSoft
+        case .grey: Color.dynamic(light: 0xE9ECF2, dark: 0x26344F)
+        }
+    }
+
+    /// Symbol und Schrift.
+    var ink: Color {
+        switch self {
+        case .blue: Theme.accent
+        case .turquoise: Color.dynamic(light: 0x0A6B6B, dark: 0x6FDCD6)
+        case .amber: Theme.warning
+        case .green: Theme.success
+        case .coral: Theme.danger
+        case .grey: Color.dynamic(light: 0x45536E, dark: 0xB9C6DC)
+        }
+    }
+
+    /// Ton eines Namens (Initialen), unverändert über Starts und Geräte.
+    static func of(name: String) -> Tone {
+        let tones: [Tone] = [.blue, .turquoise, .green, .amber]
+        return tones[name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % tones.count]
+    }
+
+    /// Ton eines Symbols nach seiner Bedeutung, damit dasselbe Symbol überall dieselbe Farbe hat.
+    static func of(symbol: String) -> Tone {
+        let groups: [(Tone, [String])] = [
+            (.turquoise, ["calendar", "clock", "key", "door", "person.2.badge", "person.3", "person.badge.plus", "sun.max"]),
+            (.amber, ["camera", "photo", "video", "shippingbox", "square.and.pencil", "book", "checklist", "list.clipboard", "bolt", "ruler",
+                      "signature", "mountain", "triangle", "scribble", "exclamationmark.bubble", "wrench", "doc.text.image", "trash.slash"]),
+            (.green, ["phone", "checkmark", "eurosign", "fuelpump", "beach", "stopwatch", "timer", "doc.text.magnifyingglass", "link"]),
+            (.coral, ["exclamationmark", "checkmark.square", "trash", "xmark"]),
+            (.grey, ["gear", "slider", "questionmark", "lifepreserver", "ipad", "iphone", "lock"]),
+        ]
+        // Die längste passende Vorsilbe entscheidet („checkmark.square“ vor „checkmark“).
+        let hit = groups.flatMap { tone, prefixes in prefixes.filter { symbol.hasPrefix($0) }.map { (tone, $0.count) } }.max { $0.1 < $1.1 }
+        return hit?.0 ?? .blue
+    }
 }
 
 /// Abstände im 4-/8-Punkt-Raster.
@@ -87,10 +149,10 @@ enum Space {
 enum Radius {
     static let xs: CGFloat = 6
     static let s: CGFloat = 10
-    static let m: CGFloat = 14
-    static let l: CGFloat = 18
+    static let m: CGFloat = 13
+    static let l: CGFloat = 16
     /// Karten.
-    static let xl: CGFloat = 22
+    static let xl: CGFloat = 18
 }
 
 /// Feste Größen: Tippflächen nie unter 44 pt; Schaltflächen sind Systemschaltflächen (`EstrichButtonStyle`).

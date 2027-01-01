@@ -20,28 +20,29 @@ final class BauakteUITests: XCTestCase {
         app.type("Richtig-2026", into: "passwordField")
         app.tap("signInButton")
         app.dismissSavePasswordPrompt()
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 20))
         // Neu starten (Anmeldung bleibt erhalten): Beim ersten Start nach der Installation bleibt sonst teils ein
         // Systemblatt („Passwort sichern?“) über der App liegen und verdeckt Schaltflächen und Tab-Leiste.
         app.terminate()
         app.launchEnvironment["ESTRICHONE_UITEST_KEEP"] = "1"
         app.launch()
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
-        XCTAssertTrue(app.waitUntilHittable(app.tabBars.buttons["Baustellen"].firstMatch, timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.waitUntilHittable(app.element("tab-Baustellen"), timeout: 10), app.debugDescription)
         return app
     }
 
     /// Anlageblatt öffnen: Reiter „Baustellen“, dann „Neue Bauakte“ (Erfasst wird nur noch in der Bauakte).
     @MainActor
     private func openNewBauakte(in app: XCUIApplication) {
-        app.tapElement(app.tabBars.buttons["Baustellen"].firstMatch, "Reiter Baustellen")
-        app.tap("newBauakteButton")
+        app.tapElement(app.element("tab-Baustellen"), "Reiter Baustellen")
+        app.tap("createMenu")
+        app.tap("create-newSite")
     }
 
     /// In der Bauakte „Erfassen“ öffnen und einen Eintrag wählen.
     @MainActor
     private func capture(_ identifier: String, in app: XCUIApplication) {
-        app.tap("captureMenuButton")
+        app.tap("appBarAdd")
         app.tapElement(app.reveal(identifier), identifier)
     }
 
@@ -179,8 +180,8 @@ final class BauakteUITests: XCTestCase {
         fillQuickForm("Halle Huber", in: app)
         XCTAssertTrue(app.element("bauakteTitle").waitForExistence(timeout: 15))
 
-        app.tapElement(app.tabBars.buttons["Baustellen"].firstMatch, "Reiter Baustellen")
-        let search = app.searchFields.firstMatch
+        app.tapElement(app.element("tab-Baustellen"), "Reiter Baustellen")
+        let search = app.element("pageSearch")
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         app.tapElement(search, "Suchfeld")
         search.typeText("huber")
@@ -232,7 +233,7 @@ final class BauakteUITests: XCTestCase {
         XCTAssertTrue(app.text(containing: "Neue App-Version").waitForExistence(timeout: 20), app.debugDescription)
         let dispatch = app.text(containing: "Halle Gewerbering")
         XCTAssertTrue(dispatch.waitForExistence(timeout: 15) || app.reveal(dispatch), app.debugDescription)
-        app.tapElement(app.tabBars.buttons["Mehr"].firstMatch, "Reiter Mehr")
+        app.tap("startTile-settings")
         app.tap("reportProblemButton")
         app.type("Fotos werden nicht übertragen", into: "ticketTitleField")
         // Vor dem Senden ist sichtbar, was mitgeht.
@@ -325,7 +326,7 @@ final class BauakteUITests: XCTestCase {
 
         // Ohne Eingaben angemeldet, deutlich als Demo gekennzeichnet, mit Beispieldaten.
         XCTAssertTrue(app.element("demoBanner").waitForExistence(timeout: 30), app.debugDescription)
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 20))
 
         // Startseite: heutiger Einsatz als Karte mit Anruf und Route, danach die nächsten Einsätze.
         let job = app.element("todayJob-EFH Schneider, Neubau")
@@ -340,7 +341,7 @@ final class BauakteUITests: XCTestCase {
         XCTAssertTrue(app.text(containing: "fehlt: Tobias Lang").waitForExistence(timeout: 5), app.debugDescription)
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        app.tapElement(app.tabBars.buttons["Baustellen"].firstMatch, "Reiter Baustellen")
+        app.tapElement(app.element("tab-Baustellen"), "Reiter Baustellen")
         let efh = app.staticTexts["EFH Schneider, Neubau"].firstMatch
         XCTAssertTrue(efh.waitForExistence(timeout: 20), app.debugDescription)
         app.tapElement(efh, "EFH Schneider")

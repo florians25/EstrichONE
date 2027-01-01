@@ -279,16 +279,12 @@ struct CalendarQuickCreateView: View {
                 Text("Erinnerung, Teilnehmer, Kategorie und Notizen")
             }
         }
-        .navigationTitle("Neuer Termin")
+        .pageTitle("Neuer Termin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Sichern", action: submit)
-                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("calendarQuickSave")
-            }
         }
+        .saveBar(disabled: draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, id: "calendarQuickSave") { submit() }
         .largeSheet(isPresented: $picksBauakte) {
             BauakteQuickPicker(title: "Bauakte verknüpfen", todayIds: []) { bauakte in
                 if let bauakte {

@@ -11,9 +11,10 @@ final class KeyboardUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.element("welcomeTitle").waitForExistence(timeout: 20))
         app.tap("tryDemoButton")
-        XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 30), app.debugDescription)
-        app.tapElement(app.tabBars.buttons["Baustellen"].firstMatch, "Reiter Baustellen")
-        app.tap("newBauakteButton")
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 30), app.debugDescription)
+        app.tapElement(app.element("tab-Baustellen"), "Reiter Baustellen")
+        app.tap("createMenu")
+        app.tap("create-newSite")
         XCTAssertTrue(app.element("customerModeSearch").waitForExistence(timeout: 15), app.debugDescription)
         return app
     }

@@ -181,16 +181,12 @@ struct NewWorkItemView: View {
                     Text(error).foregroundStyle(Theme.danger).accessibilityIdentifier("workItemError")
                 }
             }
-            .navigationTitle(kind == .defect ? "Neuer Mangel" : "Neue Aufgabe")
+            .pageTitle(kind == .defect ? "Neuer Mangel" : "Neue Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("saveWorkItemButton")
-                }
             }
+            .saveBar(disabled: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, id: "saveWorkItemButton") { Task { await save() } }
             .task {
                 kind = initialKind
                 assignee = model.active?.user.id

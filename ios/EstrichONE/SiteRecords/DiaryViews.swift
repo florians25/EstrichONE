@@ -179,16 +179,12 @@ struct NewDiaryEntryView: View {
                 }
             }
             .errorBanner($error)
-            .navigationTitle("Tagesbericht")
+            .pageTitle("Tagesbericht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
-                        .disabled(!canSave)
-                        .accessibilityIdentifier("saveDiaryButton")
-                }
             }
+            .saveBar(disabled: !canSave, id: "saveDiaryButton") { Task { await save() } }
             .task {
                 // Nur beim ersten Erscheinen: Nach der Kamera (Vollbild) erscheint das Formular erneut, der Entwurf
                 // überschriebe dann die eben aufgenommenen Fotos und Videos.

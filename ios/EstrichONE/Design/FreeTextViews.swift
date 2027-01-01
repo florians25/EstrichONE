@@ -119,7 +119,8 @@ struct ConditionPointsBlock: View {
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             }
-            ForEach(points) { point in
+            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                if index > 0 { Rectangle().fill(Theme.hintBorder).frame(height: 1) }
                 // Jede Zeile als eigener Absatz, ohne Aufzählungspunkt.
                 pointText(point)
                     .font(Typo.subhead)
@@ -133,7 +134,8 @@ struct ConditionPointsBlock: View {
         }
         .padding(filled ? Space.m : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(filled ? Theme.warningSoft : Color.clear, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .background(filled ? Theme.hint : Color.clear, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+        .overlay { if filled { RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.hintBorder, lineWidth: 1) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("siteNotePoints")
     }
@@ -164,21 +166,34 @@ struct FactLine: View {
     var mark: Mark?
     /// Stift als eigener Knopf, wenn die Zeile selbst nicht antippbar ist (z. B. Telefonnummern im Text).
     var onEdit: (() -> Void)?
+    /// Kennwerte: Bezeichnung links, Wert rechts, ohne Symbol. Passt beides nicht in eine Zeile, steht der Wert darunter.
+    var inline = false
 
-    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: Space.m) {
-            Image(systemName: symbol ?? "list.bullet")
-                .font(Typo.body)
-                .foregroundStyle(missing ? Theme.textTertiary : Theme.accent)
-                .frame(width: iconWidth)
-                .accessibilityHidden(true)
+            if !inline {
+                IconBadge(symbol: symbol ?? "list.bullet", size: 36)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 1) {
-                Text(label)
-                    .font(Typo.meta)
-                    .foregroundStyle(Theme.textSecondary)
-                valueLine
+                if inline, !typeSize.isAccessibilitySize, value.count <= 30 {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                        Text(label)
+                            .font(Typo.subhead)
+                            .foregroundStyle(Theme.textSecondary)
+                        Spacer(minLength: 0)
+                        valueLine
+                            .multilineTextAlignment(.trailing)
+                            .layoutPriority(1)
+                    }
+                } else {
+                    Text(label)
+                        .font(inline ? Typo.subhead : Typo.meta)
+                        .foregroundStyle(Theme.textSecondary)
+                    valueLine
+                }
                 if let note {
                     Text(FreeTextLinks.attributed(note))
                         .font(Typo.subhead)
@@ -237,11 +252,11 @@ extension FactLine {
     }
 
     init(item: InfoItem, mark: Mark? = nil) {
-        self.init(label: item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol, missing: item.value.isEmpty, mark: mark)
+        self.init(label: item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol, missing: item.value.isEmpty, mark: mark, inline: true)
     }
 }
 
-/// Stift rechts in der Abschnittsüberschrift, nur mit Recht zum Bearbeiten.
+/// „Bearbeiten“ mit Stift rechts in der Abschnittsüberschrift, nur mit Recht zum Bearbeiten.
 struct SectionEditButton: View {
     /// Vorgelesener Name („Baustellenbedingungen bearbeiten“).
     let label: String
@@ -249,8 +264,14 @@ struct SectionEditButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "pencil")
-                .font(Typo.bodyStrong)
+            // Schmale Karten: nur der Stift.
+            ViewThatFits(in: .horizontal) {
+                Label("Bearbeiten", systemImage: "pencil").labelStyle(TightLabelStyle()).lineLimit(1).fixedSize()
+                Image(systemName: "pencil")
+            }
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.accent)
+                .textCase(nil)
                 .frame(minWidth: Size.minTap, minHeight: 32, alignment: .trailing)
                 .contentShape(Rectangle())
         }

@@ -2,25 +2,20 @@ import CoreLocation
 import EstrichCore
 import SwiftUI
 
-/// „Heute“, der Arbeitsplatz für den Tag, als Liste im Stil der Systemapps: oben Datum und Begrüßung als großer Titel mit dem
-/// Abgleich, darunter Mitteilungen und Störungen als je eine Zeile (für Planer die Disposition des Tages). Dann „Meine Einsätze
-/// heute“ aus der Tagesbesetzung (Personen sind nicht fest einer Kolonne zugeordnet) in zeitlicher Reihenfolge als kompakte
-/// Zeilen (Uhrzeit, Bauvorhaben, Adresse, Tätigkeit mit kleinen Symbolen); der laufende bzw. nächste Einsatz zeigt darunter
-/// Route, Anrufen, Chat, Ankunft und Abschluss sowie Hinweise der Disposition. Alles Weitere steht in der Bauakte. Danach „Nächste Einsätze“, für Planung und
-/// Bauleitung alle Einsätze des Tages mit Besetzung, „Hinweise“ (offene Mängel und Aufgaben, Freigaben, Stundenzettel,
-/// Material, Benachrichtigungen), Planung und zuletzt geöffnet. Weitere Aktionen stehen im
-/// Kontextmenü, beim Wischen und oben rechts. Auf dem iPad eine Übersicht in zwei Spalten; Seiten öffnen über die volle Breite.
+/// „Heute“, der Arbeitsplatz für den Tag: oben das Datum, darunter Störungen und Mitteilungen als je eine Zeile. Dann „Meine
+/// Einsätze heute“ aus der Tagesbesetzung (Personen sind nicht fest einer Kolonne zugeordnet) in zeitlicher Reihenfolge; der
+/// laufende bzw. nächste Einsatz zeigt Route, Anrufen, Chat, Ankunft und Abschluss sowie Hinweise der Disposition. Danach
+/// „Schnell erfassen“, neue Nachrichten, die nächsten Einsätze und Weiteres zum Tag, für Planung und Bauleitung alle Einsätze mit
+/// Besetzung. Weitere Aktionen stehen im Kontextmenü, beim Wischen und oben rechts. Auf dem iPad eine Übersicht in zwei Spalten.
 /// Lokale Daten erscheinen sofort, frische Planung kommt im Hintergrund dazu.
 struct HomeView: View {
     /// Öffnet den Reiter „Chat“ (mit Unterhaltung bzw. der Liste).
     var openChat: (UUID?) -> Void = { _ in }
-    /// Wechselt den Reiter (Startkacheln).
-    var openTab: (MainTabView.Tab) -> Void = { _ in }
 
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.shotScene) private var shotScene
-    @Environment(\.hasPadRail) private var rail
+    @Environment(\.hasPadBar) private var rail
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path: [HomeRoute] = []
     /// iPad: gemessene Breite der Übersicht; breit stehen Einsätze und Weiteres nebeneinander.
@@ -31,7 +26,6 @@ struct HomeView: View {
     @State private var canPlan = false
     /// „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf eine Baustelle planen.
     @State private var quickStaffing = false
-    /// „Vorlesen“ in der Einfachen Ansicht; endet beim Verlassen der Seite, nicht beim Blättern.
     /// Tagesplan für „Disposition heute“ (nur Planer).
     @State private var todayPlan: DayPlan?
     @State private var todayPlanLoaded = false
@@ -40,9 +34,6 @@ struct HomeView: View {
     @State private var bauakten: [UUID: Bauakte] = [:]
     @State private var loaded = false
     @State private var cameraFor: Bauakte?
-    /// Kachel „Neue Baustelle“: geführtes Anlegen; danach öffnet die Bauakte (auf Wunsch mit Kamera oder Anlageprotokoll).
-    @State private var creatingSite = false
-    @State private var inspectFor: Bauakte?
     @State private var diaryFor: Bauakte?
     @State private var defectFor: Bauakte?
     /// Materialbedarf im Vollbild (aus dem Einsatz oder nach „Material erfassen“ mit Baustellenauswahl).
@@ -75,11 +66,6 @@ struct HomeView: View {
     /// Unterhaltung mit der neuesten ungelesenen Nachricht.
     @State private var unreadChat: ChatConversation?
     @Environment(\.openURL) private var openURL
-
-    /// Kalender in der Kopfzeile: Modul an und „Kalender nutzen“ (bei älteren Rollen „Planung sehen“), wie unter „Mehr“.
-    private var showsCalendar: Bool {
-        modules.isOn(AppModules.calendar) && (permissions.contains("calendar.read") || permissions.contains("planning.read"))
-    }
 
     /// iPad: Übersicht über die volle Breite (bei sehr großer Schrift wie auf dem iPhone).
     private var isPad: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
@@ -137,10 +123,6 @@ struct HomeView: View {
         return planning?.range.assignments.filter { $0.day >= today }.count ?? 0
     }
 
-    private var greeting: (salutation: String, name: String?) {
-        TodayHints.greeting(name: model.active?.user.displayName ?? "", hour: Calendar.current.component(.hour, from: now))
-    }
-
     var body: some View {
         NavigationStack(path: $path) {
             homeBar(isPad ? AnyView(board) : AnyView(phoneList))
@@ -159,22 +141,6 @@ struct HomeView: View {
                 cameraFor = nil
                 if count > 0 { toast = count == 1 ? "Foto gespeichert" : "\(count) Fotos gespeichert" }
             }
-        }
-        .largeSheet(isPresented: $creatingSite) {
-            NewBauakteView { id, next in
-                creatingSite = false
-                show(.bauakte(id))
-                guard next.followUp != .open else { return }
-                Task {
-                    // Erst wenn das Anlageblatt geschlossen ist, Kamera bzw. Protokoll öffnen.
-                    try? await Task.sleep(for: .milliseconds(600))
-                    let created = try? await model.active?.service?.bauakte(id)
-                    if next.followUp == .photo { cameraFor = created } else { inspectFor = created }
-                }
-            }
-        }
-        .largeSheet(item: $inspectFor) { bauakte in
-            InspectionEntryView(bauakte: bauakte) { inspectFor = nil }
         }
         .largeSheet(item: $diaryFor) { bauakte in
             NewDiaryEntryView(bauakteId: bauakte.id) { diaryFor = nil }
@@ -221,7 +187,6 @@ struct HomeView: View {
             List { listContent }
                 .listStyle(.insetGrouped)
                 .contentMargins(.top, Space.m, for: .scrollContent)
-                .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
                 .task(id: loaded) {
                 // Screenshot-Modus: „…-unten“ zeigt den unteren Teil.
                 guard loaded, let shotScene else { return }
@@ -245,17 +210,14 @@ struct HomeView: View {
     private var board: some View {
         HStack(spacing: 0) {
             List {
-                Section {
-                    if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
-                    statusRows
-                    messageRow
-                    captureRow
-                }
+                headerSection
                 if modules.isOn(AppModules.planning) {
                     jobsSection
                     internalSection
-                    if canPlan { staffingSection }
                 }
+                captureSection
+                messageSection
+                if modules.isOn(AppModules.planning), canPlan { staffingSection }
                 if !boardIsWide { sideContent }
             }
             .listStyle(.insetGrouped)
@@ -270,7 +232,6 @@ struct HomeView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boardWidth = $0 }
-        .safeAreaInset(edge: .top, spacing: 0) { greetingHeader }
     }
 
     @ViewBuilder
@@ -282,15 +243,37 @@ struct HomeView: View {
         recentSection
     }
 
-    /// Erfassen als Kacheln. Die Bereiche selbst stehen in der Navigation und hier nicht noch einmal.
+    /// „Schnell erfassen“: Foto, Tagesbericht und Material; die Baustelle wird danach gewählt (heutige Einsätze stehen oben).
     @ViewBuilder
-    private var captureRow: some View {
-        let tiles = startTiles.filter { [.newSite, .photo, .diary, .material].contains($0) }
-        if !tiles.isEmpty {
-            let left = boardIsWide ? boardWidth - min(400, max(340, boardWidth * 0.36)) : boardWidth
-            // Eine Reihe nur, wenn jede Beschriftung ungekürzt passt (iPad 13 Zoll), sonst zwei je Zeile; sehr große Schrift: eine.
-            StartTilesGrid(tiles: tiles, wide: true, perRow: typeSize.isAccessibilitySize ? 1 : isPad && left >= 800 ? tiles.count : 2) { openTile($0) }
-                .freeCardRow(bottom: Space.m)
+    private var captureSection: some View {
+        let items = CreateItem.available(modules: modules, permissions: permissions).filter { $0 != .video && $0 != .newSite }
+        if !items.isEmpty {
+            Section("Schnell erfassen") {
+                TileGrid(columns: items.count) {
+                    ForEach(items) { item in
+                        ActionTile(title: Self.captureTitle(item), symbol: item.symbol) { capture(item) }
+                            .accessibilityIdentifier("capture-\(item.rawValue)")
+                    }
+                }
+                .freeCardRow()
+            }
+        }
+    }
+
+    private static func captureTitle(_ item: CreateItem) -> String {
+        switch item {
+        case .photo: "Fotos"
+        case .material: "Material"
+        default: item.title
+        }
+    }
+
+    private func capture(_ item: CreateItem) {
+        switch item {
+        case .photo: QuickActionCenter.shared.ask(.photo)
+        case .diary: QuickActionCenter.shared.ask(.diary)
+        case .material: QuickActionCenter.shared.ask(.material)
+        case .video, .newSite: break
         }
     }
 
@@ -298,21 +281,16 @@ struct HomeView: View {
 
     private func homeBar(_ content: some View) -> some View {
         content
-            .pageTitle("Heute", joinsHeader: true)
+            .pageTitle("Heute")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Sichtbar: Kalender (ein Tipp vom Start) und Benachrichtigungen; Abgleich, Material und Teams im Menü „…“.
+                // Mitteilungen; Abgleich, Stundenzettel und Teams im Menü „…“.
                 ToolbarItem(placement: .primaryAction) { moreMenu }
-                // iPad: Der Kalender steht in der Navigationsleiste links.
-                if showsCalendar, !rail {
+                // iPad: steht in der Kopfzeile darüber.
+                if !rail {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { show(.calendar) } label: { Image(systemName: "calendar") }
-                            .accessibilityLabel("Kalender")
-                            .accessibilityIdentifier("homeCalendarButton")
+                        NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
                     }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
                 }
             }
             .rootToolbar(showsMaintenance: false)
@@ -337,8 +315,10 @@ struct HomeView: View {
         if modules.isOn(AppModules.planning) {
             jobsSection
             internalSection
-            upcomingSection
         }
+        captureSection
+        messageSection
+        if modules.isOn(AppModules.planning) { upcomingSection }
         recentSection
         // Weiteres zum Tag steht unten und kleiner: Übersicht für die Planung, Hinweise, Abwesende.
         Group {
@@ -357,117 +337,67 @@ struct HomeView: View {
         return all[max(index - 2, 0)]
     }
 
-    // MARK: Startkacheln
-
-    /// Kacheln der Startseite (nur mit Modul und Recht).
-    private var startTiles: [StartTile] {
-        StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
-    }
-
-    private func openTile(_ tile: StartTile) {
-        switch tile {
-        case .jobs: show(.week)
-        case .bauakten: openTab(.bauakten)
-        case .customers: openTab(.customers)
-        case .chat: openChat(nil)
-        case .calendar: show(.calendar)
-        case .newSite: creatingSite = true
-        // Foto, Tagesbericht und Material fragen immer zuerst nach der Baustelle (heutige Einsätze stehen oben).
-        case .photo: QuickActionCenter.shared.ask(.photo)
-        case .diary: QuickActionCenter.shared.ask(.diary)
-        case .material:
-            Task {
-                materialTodayIds = await TodayContext.bauakteIds(model: model)
-                pickingMaterialSite = true
-            }
-        }
-    }
-
     private func show(_ route: HomeRoute) { path.append(route) }
 
-    // MARK: Kopf: Datum, Begrüßung, Mitteilungen
+    // MARK: Datum, Mitteilungen, neue Nachricht
 
-    /// Datum und Begrüßung als großer Titel mit dem Abgleich; darunter Mitteilungen bzw. Störungen als je eine Zeile.
-    /// Ohne Mitteilungen bleibt nur der Titel (keine leere Fläche).
+    /// Datum, darunter Wartung, Störungen und Warnungen vor allem anderen.
     private var headerSection: some View {
         Section {
-            // Wartung, Störung und Warnungen stehen groß vor allem anderen; darunter das Erfassen, danach die Einsätze.
             if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
             statusRows
-            messageRow
-            captureRow
-        }
-    }
-
-    /// Dunkelblauer Kopf: Gruß mit Namen, darunter das Datum und die Suche; rechts nur ein Hinweis, wenn bei der Übertragung etwas ansteht.
-    private var greetingHeader: some View {
-        BrandHeader {
-            if isPad { headerSearch }
-            if syncState.needsAttention {
-                SyncPill(state: syncState) { show(.sync) }
-                    .disabled(model.active?.sync == nil)
-                    .accessibilityIdentifier("todaySyncHint")
-            }
-        } detail: {
-            VStack(alignment: .leading, spacing: 3) {
-                let greeting = greeting
-                Text([greeting.salutation, greeting.name].compactMap { $0 }.joined(separator: " "))
-                    .font(.title2.bold())
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("todayGreeting")
+        } header: {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.85))
+                    .font(Typo.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("todayDate")
                 if let planning, !planning.isCurrent {
                     Text("Planung, Stand \(planning.loadedAt.shortStamp)")
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.85))
+                        .font(Typo.meta)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
-        } below: {
-            if !isPad { headerSearch }
+            .textCase(nil)
         }
-        // Sehr große Schrift: Der Kopf bleibt stehen und darf die Seite nicht füllen.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    @ViewBuilder
+    private var messageSection: some View {
+        if let message = unreadChat, chatAvailable, model.active?.sync?.chat?.readOnly != true, (model.active?.sync?.chat?.unreadCount ?? 0) > 0 {
+            Section("Neue Nachricht") { messageRow(message) }
+        }
     }
 
     /// Neueste ungelesene Nachricht aus dem Chat mit „Antworten“ und „Gelesen“.
-    @ViewBuilder
-    private var messageRow: some View {
-        if let message = unreadChat, chatAvailable, model.active?.sync?.chat?.readOnly != true, (model.active?.sync?.chat?.unreadCount ?? 0) > 0 {
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .top, spacing: Space.m) {
-                    IconBadge(symbol: "bubble.left.fill", size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("Neue Nachricht").font(Typo.metaStrong).foregroundStyle(Theme.accent)
-                            Spacer(minLength: Space.s)
-                            if let date = message.lastMessageAt {
-                                Text(date.shortStamp).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                            }
-                        }
+    private func messageRow(_ message: ChatConversation) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.m) {
+                ChatAvatar(title: message.title, kind: message.chatKind)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(message.title).font(Typo.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                        if let text = message.lastMessageText {
-                            Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                        Spacer(minLength: Space.s)
+                        if let date = message.lastMessageAt {
+                            Text(date.shortStamp).font(Typo.meta).foregroundStyle(Theme.textSecondary)
                         }
                     }
-                }
-                HStack(spacing: Space.s) {
-                    Button("Antworten") { openChat(message.id) }
-                        .estrichButton(.primary, size: .regular, fullWidth: true)
-                        .accessibilityIdentifier("todayMessageReply")
-                    Button("Gelesen") { Task { await markRead(message) } }
-                        .estrichButton(.secondary, size: .regular, fullWidth: true)
-                        .accessibilityIdentifier("todayMessageRead")
+                    if let text = message.lastMessageText {
+                        Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                    }
                 }
             }
-            .padding(Space.m + 2)
-            .card()
-            .freeCardRow()
+            HStack(spacing: Space.s) {
+                Button("Antworten") { openChat(message.id) }
+                    .estrichButton(.primary, size: .regular, fullWidth: true)
+                    .accessibilityIdentifier("todayMessageReply")
+                Button("Gelesen") { Task { await markRead(message) } }
+                    .estrichButton(.secondary, size: .regular, fullWidth: true)
+                    .accessibilityIdentifier("todayMessageRead")
+            }
         }
+        .padding(.vertical, Space.xs)
     }
 
     private func markRead(_ conversation: ChatConversation) async {
@@ -480,24 +410,6 @@ struct HomeView: View {
         } catch {
             toast = .warning(error.serverMessage ?? error.message)
         }
-    }
-
-    /// Suche im blauen Kopf: auf dem iPad neben der Begrüßung, auf dem iPhone darunter über die ganze Breite.
-    private var headerSearch: some View {
-        Button { QuickActionCenter.shared.pending = .search } label: {
-            Label("Baustelle, Kunde oder Ort", systemImage: "magnifyingglass")
-                .font(isPad ? .subheadline : .body)
-                .foregroundStyle(.white.opacity(0.9))
-                .lineLimit(1)
-                .padding(.horizontal, Space.l)
-                .frame(width: isPad ? 300 : nil, alignment: .leading)
-                .frame(maxWidth: isPad ? nil : .infinity, minHeight: Size.minTap, alignment: .leading)
-                .background(.white.opacity(0.14), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Baustelle, Kunde oder Ort suchen")
-        .accessibilityIdentifier("homeSearch")
     }
 
     /// Disposition des Tages und Abwesende.
@@ -554,7 +466,7 @@ struct HomeView: View {
                 HStack(spacing: Space.m) {
                     if !typeSize.isAccessibilitySize {
                         Image(systemName: "car.2")
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 30)
                             .accessibilityHidden(true)
                     }
@@ -569,9 +481,9 @@ struct HomeView: View {
                     if let plan = todayPlan {
                         switch DispatchSummary.tone(plan) {
                         case .success:
-                            Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.green).accessibilityLabel("Freigegeben")
+                            Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.success).accessibilityLabel("Freigegeben")
                         case .warning:
-                            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Color.orange).accessibilityLabel("Geändert seit Freigabe")
+                            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Theme.warning).accessibilityLabel("Geändert seit Freigabe")
                         case .neutral:
                             EmptyView()
                         }
@@ -591,7 +503,7 @@ struct HomeView: View {
         if !day.absent.isEmpty {
             Label("Heute abwesend: \(day.absent.joined(separator: "; "))", systemImage: "person.crop.circle.badge.xmark")
                 .font(.subheadline)
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(Theme.warning)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("todaySummaryAbsent")
         }
@@ -708,19 +620,19 @@ struct HomeView: View {
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if canCapture {
                 Button("Foto", systemImage: "camera") { perform(.photo, for: job) }
-                    .tint(.blue)
+                    .tint(Theme.accentFill)
                 Button("Mangel", systemImage: "exclamationmark.triangle") { perform(.defect, for: job) }
-                    .tint(.orange)
+                    .tint(Color(hex: 0x874A00))
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if job.route != nil {
                 Button("Route", systemImage: "arrow.triangle.turn.up.right.diamond") { perform(.route, for: job) }
-                    .tint(.blue)
+                    .tint(Theme.accentFill)
             }
             if job.phone != nil {
                 Button("Anrufen", systemImage: "phone") { perform(.call, for: job) }
-                    .tint(.green)
+                    .tint(Theme.call)
             }
         }
         .contextMenu {
@@ -945,7 +857,7 @@ struct HomeView: View {
                     // Weniger Tippen: Foto direkt aus der Liste (Wischen nach rechts oder lange drücken).
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         Button("Foto", systemImage: "camera") { cameraFor = bauakte }
-                            .tint(.blue)
+                            .tint(Theme.accentFill)
                     }
                     .contextMenu {
                         Button("Foto aufnehmen", systemImage: "camera") { cameraFor = bauakte }

@@ -29,21 +29,10 @@ struct CustomerMailView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Per E-Mail senden")
+                .pageTitle("Per E-Mail senden")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                    if let compose, compose.configured, draft != nil {
-                        ToolbarItem(placement: .confirmationAction) {
-                            if sending {
-                                ProgressView()
-                            } else {
-                                Button("Senden") { Task { await send(compose) } }
-                                    .disabled(draft?.problem(options: compose.recipients) != nil)
-                                    .accessibilityIdentifier("customerMailSend")
-                            }
-                        }
-                    }
                 }
         }
         .task { if compose == nil { await load() } }
@@ -67,7 +56,12 @@ struct CustomerMailView: View {
                 Text(compose.hint ?? "Für den Versand muss im Web unter Verwaltung, E-Mail ein Konto eingerichtet sein.")
             }
         } else if let compose, draft != nil {
-            form(compose)
+            if compose.configured {
+                form(compose)
+                    .saveBar("Senden", disabled: draft?.problem(options: compose.recipients) != nil, busy: sending, id: "customerMailSend") { Task { await send(compose) } }
+            } else {
+                form(compose)
+            }
         } else {
             ProgressView("Wird geladen …")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

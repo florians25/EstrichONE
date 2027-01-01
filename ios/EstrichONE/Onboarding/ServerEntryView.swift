@@ -68,7 +68,7 @@ struct ServerEntryView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .errorBanner($errorMessage, identifier: "serverError")
-        .navigationTitle("Server")
+        .pageTitle("Server")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if QRScannerView.isSupported {

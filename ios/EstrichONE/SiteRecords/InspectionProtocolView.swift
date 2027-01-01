@@ -35,11 +35,16 @@ struct InspectionProtocolView: View {
         Group {
             if sizeClass == .regular, !inspection.notRequired, inspection.schemaVersion == nil {
                 HStack(spacing: 0) {
-                    List(selection: $selected) {
-                        summarySection
-                        checksSection(selectable: true)
-                        notesSection
+                    SwiftUI.List(selection: $selected) {
+                        Group {
+                            summarySection
+                            checksSection(selectable: true)
+                            notesSection
+                        }
+                        .listRowBackground(Theme.surface)
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(Theme.canvas)
                     .frame(width: 380)
                     Divider()
                     checkDetail(selected ?? InitialCheck.allCases[0])
@@ -326,15 +331,12 @@ struct SignatureView: View {
             .padding()
             .background(Theme.canvas)
             .keepsScreenAwake()
-            .navigationTitle(title)
+            .pageTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") { onDone(render()) }.disabled(isEmpty)
-                        .accessibilityIdentifier("applySignatureButton")
-                }
             }
+            .saveBar("Übernehmen", disabled: isEmpty, id: "applySignatureButton") { onDone(render()) }
         }
     }
 

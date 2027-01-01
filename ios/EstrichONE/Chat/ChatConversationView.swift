@@ -151,6 +151,8 @@ struct ChatConversationView: View {
     private func configured<Content: View>(_ content: Content) -> some View {
         content
         .pageTitle("")
+        // In der Unterhaltung gehört der Platz unten dem Textfeld.
+        .environment(\.hidesAppBar, true)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -286,16 +288,16 @@ struct ChatConversationView: View {
             if let pinned = pinnedMessage {
                 Button { scrollTarget = pinned.id } label: {
                     HStack(spacing: Space.s) {
-                        Image(systemName: "pin.fill").foregroundStyle(Theme.accent)
+                        IconBadge(symbol: "pin.fill", tone: .amber)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("Angeheftet").font(Typo.labelStrong).foregroundStyle(Theme.accent)
+                            Text("Angeheftet").font(Typo.labelStrong).foregroundStyle(Theme.warning)
                             Text(pinned.summary).font(Typo.meta).foregroundStyle(Theme.textPrimary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, Space.l)
                     .padding(.vertical, Space.s)
-                    .background(.bar)
+                    .background(Theme.surface)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -364,7 +366,7 @@ struct ChatConversationView: View {
                 composerContent
             }
         }
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     @ViewBuilder
@@ -450,9 +452,9 @@ struct ChatConversationView: View {
                     }
                 }
                 .padding(.trailing, 2)
-                .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(dictation.isActive ? Theme.danger.opacity(0.6) : Color(uiColor: .separator), lineWidth: dictation.isActive ? 1 : 0.5))
+                    .strokeBorder(dictation.isActive ? Theme.danger.opacity(0.6) : Theme.fieldBorder, lineWidth: 1))
             }
         }
         .padding(.horizontal, Space.m)
@@ -496,9 +498,9 @@ struct ChatConversationView: View {
                 } else {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 34, height: 34)
-                        .background(Circle().fill(Color(uiColor: .secondarySystemFill)))
+                        .background(Circle().fill(Theme.accentSoft))
                 }
             }
             .frame(width: 36, height: 36)

@@ -137,7 +137,7 @@ struct NewBauakteView: View {
             .frame(maxWidth: .infinity)
             .background(Theme.canvas.ignoresSafeArea())
             .errorBanner($errorMessage, identifier: "newBauakteError")
-            .navigationTitle("Neue Bauakte")
+            .pageTitle("Neue Bauakte")
             .navigationBarTitleDisplayMode(.inline)
             .alert(LexwareCustomerCheck.uncheckedTitle, isPresented: $lexware.askUnchecked) {
                 Button("Ohne Prüfung anlegen") { Task { await create(next: pendingNext, uncheckedConfirmed: true) } }
@@ -639,7 +639,7 @@ struct NewBauakteView: View {
         .padding(.horizontal, Space.l)
         .padding(.top, Space.m)
         .padding(.bottom, Space.s)
-        .background(.bar)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     /// Screenshot-Modus: Schritt „neu-2“ … „neu-6“ mit Beispieleingaben zeigen.
@@ -888,5 +888,9 @@ extension View {
     func fullEditSheet() -> some View {
         presentationDetents([.large])
             .modifier(PageSizedSheet())
+            .environment(\.splitState, nil)
+            .environment(\.isSidebarColumn, false)
+            .environment(\.backToStart, nil)
+            .environment(\.appBarHeight, 0)
     }
 }

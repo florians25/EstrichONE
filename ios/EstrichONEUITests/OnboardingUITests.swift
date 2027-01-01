@@ -25,10 +25,10 @@ final class OnboardingUITests: XCTestCase {
         app.element(identifier)
     }
 
-    /// Angemeldete Person: Der Name steht unter „Mehr“ (Heute zeigt keinen Namen mehr).
+    /// Angemeldete Person: Der Name steht unter „Einstellungen“ (Heute zeigt keinen Namen mehr).
     @MainActor
     private func currentUser(in app: XCUIApplication) -> XCUIElement {
-        let tab = app.tabBars.buttons["Mehr"].firstMatch
+        let tab = app.element("startTile-settings")
         if tab.waitForExistence(timeout: 15) { tab.tap() }
         return element("currentUserName", in: app)
     }

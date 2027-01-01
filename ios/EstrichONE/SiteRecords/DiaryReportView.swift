@@ -116,20 +116,12 @@ struct DiaryReportView: View {
                     Section { Text(message).foregroundStyle(Theme.danger) }
                 }
             }
-            .navigationTitle("Bautagebuch drucken")
+            .pageTitle("Bautagebuch drucken")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", action: onDone) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if loading {
-                        ProgressView()
-                    } else {
-                        Button("PDF erstellen") { Task { await create() } }
-                            .disabled(kind == .diary && selected.isEmpty)
-                            .accessibilityIdentifier("diaryReportCreate")
-                    }
-                }
             }
+            .saveBar("PDF erstellen", disabled: kind == .diary && selected.isEmpty, busy: loading, id: "diaryReportCreate") { Task { await create() } }
             .quickLookPreview($pdfURL)
         }
     }

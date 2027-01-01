@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Rangstufe einer Schaltfläche. Je Bildschirmbereich höchstens eine `primary`. Abgebildet auf die Systemstile.
 enum ButtonRank {
-    /// Gelb gefüllt, dunkelblaue Schrift: die eine Hauptaktion.
+    /// Markenblau gefüllt, weiße Schrift: die eine Hauptaktion.
     case primary
     /// Früher eigene Akzentfarbe; heute gleich `primary` (eine Akzentfarbe).
     case accent
@@ -41,6 +41,7 @@ struct EstrichButtonStyle: PrimitiveButtonStyle {
                 .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? 30 : nil)
         }
         .controlSize(.regular)
+        .buttonBorderShape(.roundedRectangle(radius: Radius.m))
         switch rank {
         case .primary, .accent:
             button.buttonStyle(.borderedProminent).tint(Theme.brand)
@@ -66,7 +67,7 @@ private struct ButtonLines: ViewModifier {
     }
 }
 
-/// Dunkelblaue, fette Schrift auf gelben Knöpfen; gesperrte Knöpfe färbt das System.
+/// Weiße, fette Schrift auf blauen Knöpfen; gesperrte Knöpfe färbt das System.
 private struct BrandInk: ViewModifier {
     let isOn: Bool
     @Environment(\.isEnabled) private var isEnabled
@@ -93,7 +94,7 @@ struct TightLabelStyle: LabelStyle {
 }
 
 /// Aktion als Kachel: kleines Symbol über kurzer Beschriftung, wie die Schnellaktionen der Kontakte-App. Für Leisten mit drei bis
-/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 48 pt hoch, ruhig getönt. `primary` ist gelb gefüllt.
+/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 48 pt hoch, ruhig getönt. `primary` ist blau gefüllt.
 struct ActionTileStyle: ButtonStyle {
     var rank: ButtonRank = .secondary
 
@@ -263,8 +264,24 @@ struct TileButtonStyle: ButtonStyle {
     }
 }
 
+/// „Sichern“ im blauen Kopf: hellblau mit dunkler Schrift, rund.
+struct HeaderSaveStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Typo.bodyStrong)
+            .foregroundStyle(Theme.onSky)
+            .padding(.horizontal, Space.l)
+            .frame(minHeight: Size.minTap)
+            .background(Theme.sky, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
+            .contentShape(Capsule())
+    }
+}
+
 /// Große Auswahl (z. B. „In Ordnung / Mangel / Entfällt“, Ergebnis der Abnahme): gut mit Handschuhen, die gewählte
-/// Option deutlich getönt und umrandet – Farbe, Symbol und Text gemeinsam.
+/// Option in Markenblau gefüllt (Ergebnisse in ihrer Statusfarbe getönt), Farbe, Symbol und Text gemeinsam.
 struct ChoiceButton: View {
     /// Kachel: Symbol über dem Text, zentriert. Zeile: Symbol links, Text linksbündig über die ganze Breite (lange Werte).
     enum Layout {
@@ -288,8 +305,8 @@ struct ChoiceButton: View {
         } label: {
             label
                 .foregroundStyle(isSelected ? foreground : Theme.textSecondary)
-                .background(isSelected ? background : Theme.fill, in: shape)
-                .overlay(shape.strokeBorder(isSelected ? foreground.opacity(0.55) : .clear, lineWidth: 1.5))
+                .background(isSelected ? background : Theme.surface, in: shape)
+                .overlay(shape.strokeBorder(isSelected ? border : Theme.fieldBorder, lineWidth: isSelected ? 1.5 : 1))
                 .contentShape(shape)
         }
         .buttonStyle(TileButtonStyle())
@@ -335,7 +352,7 @@ struct ChoiceButton: View {
     private var foreground: Color {
         switch tone {
         case .neutral: Theme.textPrimary
-        case .accent: Theme.accent
+        case .accent: Theme.onAccent
         case .success: Theme.success
         case .warning: Theme.warning
         case .danger: Theme.danger
@@ -345,12 +362,14 @@ struct ChoiceButton: View {
     private var background: Color {
         switch tone {
         case .neutral: Theme.fillStrong
-        case .accent: Theme.accentSoft
+        case .accent: Theme.accentFill
         case .success: Theme.successSoft
         case .warning: Theme.warningSoft
         case .danger: Theme.dangerSoft
         }
     }
+
+    private var border: Color { tone == .accent ? .clear : foreground.opacity(0.55) }
 }
 
 /// Zeilen in Karten: beim Drücken grau hinterlegt wie Listenzeilen.

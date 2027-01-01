@@ -86,12 +86,13 @@ struct BauakteAreaView: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .modifier(AreaTitle(title: area.title, embedded: embedded))
+        .appBarAdd(floatsAdd && canAdd ? addOptions : [])
         .toolbar {
             if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
         }
         .task { permissions = await MaterialPermissions.load(model) }
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            if floatsAdd, canAdd {
+            if floatsAdd, canAdd, padBar {
                 addMenu
                     .buttonStyle(.plain)
                     .padding(.trailing, Space.l)
@@ -206,8 +207,9 @@ struct BauakteAreaView: View {
 
     // MARK: Hinzufügen
 
-    /// Eigene Seite (iPhone): gelber Knopf unten rechts. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
+    /// Eigene Seite: auf dem iPad Knopf unten rechts, auf dem iPhone am Pluszeichen der Navigation. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
     private var floatsAdd: Bool { !embedded && area != .project }
+    @Environment(\.hasPadBar) private var padBar
 
     /// Wie im Blatt „Erfassen“ der Bauakte; Räume, Kontakte und Basisdaten sind Stammdaten.
     private var canAdd: Bool {
@@ -229,6 +231,25 @@ struct BauakteAreaView: View {
             FloatingAddLabel(title: short ?? title).accessibilityLabel(title)
         } else {
             Label(title, systemImage: "plus")
+        }
+    }
+
+    private func option(_ item: BauakteAction, _ symbol: String) -> AppBarAdd.Option {
+        AppBarAdd.Option(title: item.title, symbol: symbol) { action = item }
+    }
+
+    private var addOptions: [AppBarAdd.Option] {
+        switch area {
+        case .media: [option(.photo, "camera"), option(.video, "video"), option(.scan, "doc.viewfinder")]
+        case .work: [option(.defect, "exclamationmark.triangle"), option(.task, "checklist.unchecked")]
+        case .diary: [AppBarAdd.Option(title: "Neuer Tagesbericht", symbol: "square.and.pencil") { action = .diary }]
+        case .rooms: [AppBarAdd.Option(title: "Raum hinzufügen", symbol: "plus") { editingRoom = RoomEditing() }]
+        case .initialInspection: [option(.inspection, "checklist")]
+        case .protocols: [option(.acceptance, "signature"), option(.measurement, "drop")]
+        case .project: []
+        case .contacts: [AppBarAdd.Option(title: "Kontakt hinzufügen", symbol: "person.badge.plus") { editingParty = PartyEditing() },
+                         AppBarAdd.Option(title: content.customer == nil ? "Kunde zuordnen" : "Kunde ändern", symbol: "person.crop.circle.badge.plus") { choosingCustomer = true }]
+        case .notes: [AppBarAdd.Option(title: "Neue Notiz", symbol: "note.text") { action = .note }]
         }
     }
 

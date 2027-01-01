@@ -97,16 +97,12 @@ struct MoveStopSheet: View {
                     Section("Prüfung") { ConflictPreview(warnings: warnings, checking: checking) }
                 }
             }
-            .navigationTitle(timeOnly ? "Uhrzeit ändern" : "Verschieben")
+            .pageTitle(timeOnly ? "Uhrzeit ändern" : "Verschieben")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(timeOnly ? "Übernehmen" : "Verschieben") { done(change) }
-                        .disabled(change == nil)
-                        .accessibilityIdentifier("confirmMove")
-                }
             }
+            .saveBar(timeOnly ? "Übernehmen" : "Verschieben", disabled: change == nil, id: "confirmMove") { done(change) }
             .onAppear {
                 targetDay = day
                 targetCrew = crewId
@@ -199,16 +195,12 @@ struct SwapRosterSheet: View {
                                  : "Gilt nur für diesen Tag. Ist die Person in einer anderen Kolonne, wechselt die ausfallende Person im Gegenzug dorthin.")
                 }
             }
-            .navigationTitle(vehicle ? "Fahrzeug" : "Mitarbeiter")
+            .pageTitle(vehicle ? "Fahrzeug" : "Mitarbeiter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Tauschen") { done(change) }
-                        .disabled(incoming == nil && outgoing == nil)
-                        .accessibilityIdentifier("confirmSwap")
-                }
             }
+            .saveBar("Tauschen", disabled: incoming == nil && outgoing == nil, id: "confirmSwap") { done(change) }
             .task {
                 if vehicle, let client = model.active?.client { resources = (try? await client.planningResources()) ?? [] }
                 if outgoing == nil { outgoing = vehicle ? crew.vehicles.first?.id : (crew.absent.first ?? crew.members.first)?.id }
@@ -327,18 +319,14 @@ struct SwapCrewsSheet: View {
                     Text("Besetzung und Fahrzeuge bleiben unverändert.")
                 }
             }
-            .navigationTitle("Kolonnen")
+            .pageTitle("Kolonnen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Tauschen") {
-                        guard let other, let target = plan.crew(other) else { return }
-                        done(.swapCrews(day: day, crewA: crew.id, crewB: other, text: "\(crew.name) und \(target.name) tauschen"))
-                    }
-                    .disabled(other == nil)
-                    .accessibilityIdentifier("confirmSwapCrews")
-                }
+            }
+            .saveBar("Tauschen", disabled: other == nil, id: "confirmSwapCrews") {
+                guard let other, let target = plan.crew(other) else { return }
+                done(.swapCrews(day: day, crewA: crew.id, crewB: other, text: "\(crew.name) und \(target.name) tauschen"))
             }
             .onAppear { if other == nil { other = plan.crews.first { $0.id != crew.id && !$0.stops.isEmpty }?.id } }
         }
@@ -429,16 +417,13 @@ struct ReleasePlanSheet: View {
                     }
                 }
             }
-            .navigationTitle("Freigabe")
+            .pageTitle("Freigabe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Freigeben") {
-                        done(.release(from: CalendarDay.string(day), to: CalendarDay.string(max(day, until)), note: note))
-                    }
-                    .accessibilityIdentifier("confirmRelease")
-                }
+            }
+            .saveBar("Freigeben", id: "confirmRelease") {
+                done(.release(from: CalendarDay.string(day), to: CalendarDay.string(max(day, until)), note: note))
             }
             .confirmationDialog("Freigabe zurücknehmen?", isPresented: $confirmWithdraw, titleVisibility: .visible) {
                 Button("Zurücknehmen", role: .destructive) { done(.withdraw(day: CalendarDay.string(day))) }

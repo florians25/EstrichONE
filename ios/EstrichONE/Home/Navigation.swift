@@ -1,7 +1,7 @@
 import EstrichCore
 import SwiftUI
 
-/// Ziele innerhalb der Reiter „Heute“ und „Mehr“.
+/// Ziele innerhalb der Bereiche „Start“, „Heute“ und „Einstellungen“.
 enum HomeRoute: Hashable {
     case bauakte(UUID)
     case tasks
@@ -14,8 +14,13 @@ enum HomeRoute: Hashable {
     case approvals
     /// Stundenzettel des Monats (Büro und Akkordpflege).
     case timesheets
-    /// Kalender (direkt aus der Kopfzeile von Heute).
     case calendar
+    /// Materialbedarf aller Baustellen.
+    case material
+    case inquiries
+    case absences
+    case fuel
+    case tickets
 }
 
 extension NewBauakteView.Next {
@@ -122,7 +127,7 @@ struct BauakteQuickPicker: View {
             }
             .listStyle(.insetGrouped)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Nummer, Bauvorhaben, Kunde, Ort")
-            .navigationTitle(title)
+            .pageTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { onDone(nil) } } }
             .task(id: search) { await load() }

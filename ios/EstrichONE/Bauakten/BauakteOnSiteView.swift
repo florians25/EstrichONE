@@ -32,8 +32,8 @@ struct BauakteOnSiteView: View {
     /// Schnellaktionen (Route, Anrufen, Chat, Foto, Material) und Kennzeichen im Kopf, wie auf dem iPhone.
     let actions: AnyView
     let chips: AnyView
-    /// Zahl der erfassten Basisdaten (Kurzinfo im Bereich „Basisdaten“).
-    let projectCount: Int
+    /// Alle Bereiche als Kacheln („Mehr zur Baustelle“).
+    let more: AnyView
     let width: CGFloat
     let perform: (BauakteOnSiteCommand) -> Void
 
@@ -61,6 +61,7 @@ struct BauakteOnSiteView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 header
+                actions
                 keyFactsCard
                 HStack(alignment: .top, spacing: Space.l) {
                     ForEach(Array(sections.enumerated()), id: \.offset) { _, column in
@@ -131,9 +132,8 @@ struct BauakteOnSiteView: View {
                     .accessibilityIdentifier("onSiteAllDetails")
                 }
                 .fixedSize()
+                if !large { BauakteMapTile(bauakte: bauakte, width: 190, height: 112) }
             }
-            actions
-                .frame(maxWidth: .infinity)
         }
     }
 
@@ -145,7 +145,7 @@ struct BauakteOnSiteView: View {
     private var keyFactsCard: some View {
         let editable = content.canEditBauakte
         let facts = Array(keyFacts.enumerated()).filter { editable || !$0.element.value.isEmpty }
-        let perRow = columnCount == 1 ? 1 : max(2, min(5, Int(width / 215)))
+        let perRow = columnCount == 1 ? 1 : 2
         Card(spacing: Space.m) {
             blockHeader("Wichtigste Angaben", symbol: "square.stack.3d.up", edit: facts.isEmpty ? .project : .sectionKeyFacts)
             if facts.isEmpty {
@@ -153,7 +153,7 @@ struct BauakteOnSiteView: View {
                     .font(Typo.subhead)
                     .foregroundStyle(Theme.textSecondary)
             } else {
-                Grid(alignment: .topLeading, horizontalSpacing: Space.l, verticalSpacing: Space.m) {
+                Grid(alignment: .topLeading, horizontalSpacing: Space.xl, verticalSpacing: Space.s) {
                     ForEach(Array(stride(from: 0, to: facts.count, by: perRow)), id: \.self) { start in
                         if start > 0 { Divider() }
                         GridRow {
@@ -187,48 +187,11 @@ struct BauakteOnSiteView: View {
 
     // MARK: Bereiche
 
-    /// Alle Bereiche der Bauakte mit Kurzinfo, direkt antippbar.
     private var areasSection: some View {
-        let areas = BauakteArea.allCases.filter { $0.isAvailable(modules) }
-        let perRow = columnCount == 1 ? 1 : width >= 1080 ? 4 : 3
-        return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle("Bereiche")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.m, alignment: .top), count: perRow), spacing: Space.m) {
-                ForEach(areas) { area in
-                    let summary = area.summary(content, projectCount: area == .project ? projectCount : 0)
-                    areaTile(area.title, detail: summary.text.prefix(1).uppercased() + summary.text.dropFirst(), symbol: area.symbol,
-                             warns: summary.isMissing, identifier: "onSiteArea-\(area.rawValue)") { perform(.area(area)) }
-                }
-            }
+        VStack(alignment: .leading, spacing: Space.m) {
+            columnTitle("Mehr zur Baustelle")
+            more
         }
-    }
-
-    private func areaTile(_ title: String, detail: String, symbol: String, warns: Bool, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Space.m) {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
-                    Text(detail).font(Typo.meta).foregroundStyle(warns ? Theme.warning : Theme.textSecondary)
-                }
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Chevron()
-            }
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(RowButtonStyle())
-        .card()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
     }
 
     /// Status als farbiges Kennzeichen oben rechts, so hoch wie „Alle Details“; Antippen öffnet das bestehende Statusmenü
@@ -314,7 +277,7 @@ struct BauakteOnSiteView: View {
     private func infoBlock(_ block: OnSiteBoard.InfoBlock) -> some View {
         switch block {
         case .address:
-            // Standort: Adresse und darunter eine kleine Karte (Tippen startet die Route); ohne Kartenpunkt ein Knopf.
+            // Standort: Adresse zum Ändern; die Karte steht im Kopf, ohne Kartenpunkt startet der Knopf die Route.
             Card(spacing: Space.s) {
                 blockHeader("Standort", symbol: "mappin.and.ellipse", edit: .siteAddress)
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -324,22 +287,7 @@ struct BauakteOnSiteView: View {
                         .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let latitude = bauakte.latitude, let longitude = bauakte.longitude {
-                        let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-                        Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 500, longitudinalMeters: 500)),
-                            interactionModes: []) {
-                            Marker(bauakte.title, coordinate: coordinate)
-                        }
-                        .id("\(latitude),\(longitude)")
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 170)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
-                        .accessibilityLabel("Karte der Baustelle")
-                        .accessibilityHint("Startet die Route in Karten")
-                        .accessibilityAddTraits(.isButton)
-                        .onTapGesture { if let url = MapsLink.url(for: bauakte) { openURL(url) } }
-                        .accessibilityIdentifier("onSiteMap")
-                    } else if let url = MapsLink.url(for: bauakte) {
+                    if !bauakte.hasLocation, let url = MapsLink.url(for: bauakte) {
                         Button { openURL(url) } label: {
                             Label("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond")
                         }
@@ -727,8 +675,8 @@ struct BauakteOnSiteView: View {
         } icon: {
             Image(systemName: symbol).foregroundStyle(Theme.accent)
         }
-        .font(Typo.subheadStrong)
-        .foregroundStyle(Theme.textSecondary)
+        .font(Typo.headline)
+        .foregroundStyle(Theme.textPrimary)
         .accessibilityAddTraits(.isHeader)
     }
 }

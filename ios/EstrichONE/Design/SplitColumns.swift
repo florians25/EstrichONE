@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// iPad: feste Liste links, Inhalt rechts (Baustellen, Kunden, Chat, Mehr), bündig nebeneinander und ohne schwebende Karte.
+/// iPad: feste Liste links, Inhalt rechts (Baustellen, Kunden, Chat, Einstellungen), bündig nebeneinander und ohne schwebende Karte.
 /// Ist das Fenster zu schmal für beide Spalten (hochkant, geteilter Bildschirm), steht zuerst die Liste über die ganze Breite,
 /// nach der Auswahl nur der Inhalt mit „Zurück“ zur Liste. Im Querformat bleiben beide stehen; die Liste lässt sich ausblenden.
 enum SplitColumns {
-    /// Breite der Navigationsleiste links daneben (`PadRail`).
-    static let railWidth: CGFloat = 104
     /// Breite der Listenspalte.
     static let listWidth: CGFloat = 340
     /// iPad 13 Zoll quer: etwas breitere Liste, damit Namen und Status in eine Zeile passen.
@@ -15,7 +13,7 @@ enum SplitColumns {
 
     /// Breite, die der Inhalt neben der Liste mindestens behalten soll (Bauakte mit Schnellaktionen in einer Zeile).
     static let minimumDetailWidth: CGFloat = 580
-    /// Ansicht „Vor Ort“ der Bauakte ab dieser Breite (iPad 11 Zoll hochkant neben der Navigationsleiste).
+    /// Ansicht „Vor Ort“ der Bauakte ab dieser Breite (iPad 11 Zoll hochkant).
     static let onSiteContent: CGFloat = 720
     /// Ab dieser Breite teilt sich der Inhalt selbst in zwei Spalten (Bauakte mit Bereich, Kunde mit Bauakten).
     static let twoColumnContent: CGFloat = 860
@@ -44,8 +42,8 @@ extension EnvironmentValues {
     @Entry var splitState: SplitState?
     /// Die Ansicht steht in der Listenspalte.
     @Entry var isSidebarColumn = false
-    /// iPad: Die Navigationsleiste links steht. Bereiche, die dort einen eigenen Eintrag haben, stehen dann nicht noch einmal unter „Mehr“.
-    @Entry var hasPadRail = false
+    /// iPad: Die Navigation steht oben in der Kopfzeile; Suche, Mitteilungen und Pluszeichen stehen dann dort.
+    @Entry var hasPadBar = false
 }
 
 /// Liste und Inhalt nebeneinander. Beide bleiben im Aufbau, auch wenn gerade nur eine Spalte zu sehen ist (Blätterstand und Suche
@@ -131,7 +129,7 @@ struct MasterRow<ID: Hashable, Label: View>: View {
 extension View {
     /// Gewählte Zeile der Listenspalte: zart blau hinterlegt.
     func selectedRow(_ isSelected: Bool) -> some View {
-        listRowBackground(isSelected ? Theme.accentSoft : nil)
+        listRowBackground(isSelected ? Theme.accentSoft : Theme.surface)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

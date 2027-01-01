@@ -242,7 +242,7 @@ struct WhatsNewSheet: View {
                 .padding(Space.l)
             }
             .background(Theme.canvas)
-            .navigationTitle("Was gibt’s Neues")
+            .pageTitle("Was gibt’s Neues")
         }
         .presentationDetents([.large])
     }

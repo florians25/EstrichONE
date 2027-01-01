@@ -46,6 +46,7 @@ enum Keyboard {
 
 private struct FormKeyboard: ViewModifier {
     @Binding var isTyping: Bool
+    var save: KeyboardSave?
     @State private var isOpen = false
 
     func body(content: Content) -> some View {
@@ -58,10 +59,23 @@ private struct FormKeyboard: ViewModifier {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Fertig") { Keyboard.dismiss() }
+                    if let save {
+                        Button("Fertig") { Keyboard.dismiss() }
+                            .accessibilityIdentifier("keyboardDone")
+                        Spacer()
+                        Button(save.title) {
+                            Keyboard.dismiss()
+                            save.action()
+                        }
                         .fontWeight(.semibold)
-                        .accessibilityIdentifier("keyboardDone")
+                        .disabled(save.isDisabled)
+                        .accessibilityIdentifier(save.identifier)
+                    } else {
+                        Spacer()
+                        Button("Fertig") { Keyboard.dismiss() }
+                            .fontWeight(.semibold)
+                            .accessibilityIdentifier("keyboardDone")
+                    }
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { update(Keyboard.covers($0)) }
@@ -78,7 +92,8 @@ private struct FormKeyboard: ViewModifier {
 extension View {
     /// Formular, in dem die Tastatur nichts verdeckt: Wischen und „Fertig“ schließen sie, das Feld mit dem Fokus bleibt sichtbar.
     /// `isTyping` meldet die offene Tastatur, damit eine Leiste am unteren Rand solange Platz macht.
-    func formKeyboard(isTyping: Binding<Bool> = .constant(false)) -> some View {
-        modifier(FormKeyboard(isTyping: isTyping))
+    /// `save` zeigt das Sichern in der Leiste über der Tastatur.
+    func formKeyboard(isTyping: Binding<Bool> = .constant(false), save: KeyboardSave? = nil) -> some View {
+        modifier(FormKeyboard(isTyping: isTyping, save: save))
     }
 }

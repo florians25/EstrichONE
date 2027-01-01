@@ -2,7 +2,7 @@ import EstrichCore
 import MapKit
 import SwiftUI
 
-/// Standort der Baustelle in der Übersicht: Karte mit Markierung (Tippen startet die Route), Herkunft des Standorts und
+/// Standort der Baustelle in der Übersicht: Herkunft des Standorts und
 /// Hinweise zur automatischen Ermittlung aus der Baustellenadresse. „Standort aus Adresse übernehmen“ fragt den Server
 /// (online) und gleicht danach ab.
 struct BauakteLocationSection: View {
@@ -11,29 +11,14 @@ struct BauakteLocationSection: View {
     /// Nach erfolgreicher Übernahme: abgleichen und neu laden; liefert die Meldung für den Hinweisbalken.
     let fromAddress: () async -> String?
 
-    @Environment(\.openURL) private var openURL
     @State private var working = false
     @State private var message: String?
 
     var body: some View {
         let status = SiteLocationStatus(bauakte, canEdit: canEdit)
-        if bauakte.hasLocation || status.hint != nil || status.text != nil {
+        // Die Karte steht im Kopf der Bauakte; hier nur, was zum Standort noch zu tun ist.
+        if status.hint != nil || (!bauakte.hasLocation && status.text != nil) {
             Section {
-                if let latitude = bauakte.latitude, let longitude = bauakte.longitude {
-                    let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-                    Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 600, longitudinalMeters: 600)),
-                        interactionModes: []) {
-                        Marker(bauakte.title, coordinate: coordinate)
-                    }
-                    .id("\(latitude),\(longitude)")
-                    .frame(height: 110)
-                    .listRowInsets(EdgeInsets())
-                    .accessibilityLabel("Karte der Baustelle")
-                    .accessibilityHint("Startet die Route in Karten")
-                    .accessibilityAddTraits(.isButton)
-                    .onTapGesture { if let url = MapsLink.url(for: bauakte) { openURL(url) } }
-                    .accessibilityIdentifier("bauakteLocationMap")
-                }
                 if !bauakte.hasLocation, let text = status.text {
                     Label(text, systemImage: "clock")
                         .font(Typo.subhead)
@@ -85,6 +70,43 @@ struct BauakteLocationSection: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Kleine Karte im Kopf der Bauakte; Antippen öffnet die Karten-App mit der Route. Ohne Kartenpunkt entfällt sie.
+struct BauakteMapTile: View {
+    let bauakte: Bauakte
+    var width: CGFloat = 112
+    var height: CGFloat = 112
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let latitude = bauakte.latitude, let longitude = bauakte.longitude {
+            let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+            Button { if let url = MapsLink.url(for: bauakte) { openURL(url) } } label: {
+                VStack(spacing: Space.xs) {
+                    Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 500, longitudinalMeters: 500)),
+                        interactionModes: []) {
+                        Marker("", coordinate: coordinate).tint(Theme.accentFill)
+                    }
+                    .id("\(latitude),\(longitude)")
+                    .allowsHitTesting(false)
+                    .frame(width: width, height: height)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1))
+                    Text("Karten öffnen")
+                        .font(Typo.metaStrong)
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Karte der Baustelle")
+            .accessibilityHint("Öffnet die Route in Karten")
+            .accessibilityIdentifier("bauakteLocationMap")
         }
     }
 }
