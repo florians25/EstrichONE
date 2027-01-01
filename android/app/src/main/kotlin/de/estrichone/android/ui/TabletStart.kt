@@ -1,11 +1,9 @@
 package de.estrichone.android.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,40 +11,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -72,7 +54,6 @@ import de.estrichone.core.Dates
 import de.estrichone.core.DiaryEntry
 import de.estrichone.core.DiaryForm
 import de.estrichone.core.DiaryReportList
-import de.estrichone.core.StartTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,10 +61,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * Startkacheln oben auf „Heute“ (Telefon und Tablet) und, auf Tablets (kürzeste Seite ab 600 dp), die Tagesberichte der Bauakte
- * als Liste mit Spalten. Logik in `StartTile` und `DiaryReportList` (Kern, wie iOS).
- */
+/** Tablets (kürzeste Seite ab 600 dp): Tagesberichte der Bauakte als Liste mit Spalten. Logik in `DiaryReportList` (Kern, wie iOS). */
 object TabletStart {
     /** Screenshots: den neuesten Tagesbericht aufgeklappt zeigen. */
     @Volatile
@@ -97,98 +75,6 @@ fun isTabletLayout(): Boolean = LocalConfiguration.current.smallestScreenWidthDp
 /** Sehr große Schrift: Kacheln breiter, Tabellenzeilen untereinander. */
 @Composable
 private fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
-
-private val StartTile.icon: ImageVector
-    get() = when (this) {
-        StartTile.Jobs -> Icons.AutoMirrored.Outlined.Assignment
-        StartTile.Bauakten -> Icons.Outlined.Apartment
-        StartTile.Photo -> Icons.Outlined.PhotoCamera
-        StartTile.Diary -> Icons.AutoMirrored.Outlined.MenuBook
-        StartTile.Material -> Icons.Outlined.Inventory2
-        StartTile.Calendar -> Icons.Outlined.CalendarMonth
-        StartTile.Customers -> Icons.Outlined.People
-        StartTile.Chat -> Icons.Outlined.Forum
-        StartTile.NewSite -> Icons.Outlined.Add
-    }
-
-// MARK: Startkacheln
-
-/**
- * Ruhige Startfläche mit großen Kacheln für die Hauptbereiche (nur mit Modul und Recht), darunter folgt „Heute“. [wide]: Telefon, zwei
- * breite Kacheln je Zeile mit dem Symbol links, damit der erste Einsatz sichtbar bleibt.
- */
-@Composable
-fun StartTiles(wide: Boolean = false) {
-    val session = LocalSession.current
-    val nav = LocalNav.current
-    val modules by session.modules.collectAsState()
-    val permissions by session.permissions.collectAsState()
-    val chat by session.chat.collectAsState()
-    val tiles = StartTile.available(modules, permissions, chatAvailable = chat?.isAvailable == true)
-    if (tiles.isEmpty()) return
-    val large = largeText()
-    var creating by remember { mutableStateOf(false) }
-    if (creating) NewBauakteSheet(onDismiss = { creating = false }) { id -> creating = false; nav.push(Route.Bauakte(id)) }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s, bottom = Space.s).testTag("startTiles")) {
-        val gap = if (wide) Space.s else Space.m
-        val columns = if (wide) (if (large) 1 else 2) else ((maxWidth / (if (large) 300.dp else 190.dp)).toInt()).coerceIn(2, 4)
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            tiles.filter { it != StartTile.NewSite }.chunked(columns).forEach { line ->
-                // Alle Kacheln einer Zeile gleich hoch, auch wenn eine Erklärung umbricht.
-                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    line.forEach { tile ->
-                        StartTileCard(tile, wide, Modifier.weight(1f).fillMaxHeight()) {
-                            when (tile) {
-                                StartTile.Jobs -> nav.push(Route.Week)
-                                StartTile.Bauakten -> nav.select(Tab.Bauakten)
-                                StartTile.Customers -> nav.select(Tab.Customers)
-                                StartTile.Chat -> nav.openChat()
-                                StartTile.Calendar -> nav.push(Route.Calendar())
-                                StartTile.NewSite -> creating = true
-                                // Foto, Tagesbericht und Material fragen immer zuerst nach der Baustelle (heutige Einsätze stehen oben).
-                                StartTile.Photo -> nav.captureTask = SiteTask.Photo.with(null)
-                                StartTile.Diary -> nav.captureTask = SiteTask.Diary.with(null)
-                                StartTile.Material -> nav.captureTask = SiteTask.Material.with(null)
-                            }
-                        }
-                    }
-                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            // „Neue Baustelle“ über die ganze Breite, damit unter den Kacheln keine Lücke bleibt.
-            if (StartTile.NewSite in tiles) StartTileCard(StartTile.NewSite, true, Modifier.fillMaxWidth()) { creating = true }
-        }
-    }
-}
-
-@Composable
-private fun StartTileCard(tile: StartTile, wide: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    if (wide) {
-        Surface(onClick = onClick, modifier = modifier.heightIn(min = 64.dp).testTag("startTile-${tile.name}"), shape = RoundedCornerShape(CardRadius),
-            color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
-            Row(Modifier.heightIn(min = 64.dp).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).background(tones.infoSoft, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(tile.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                }
-                Text(tile.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2,
-                    modifier = Modifier.padding(start = 10.dp).weight(1f))
-            }
-        }
-        return
-    }
-    // Bedienungshilfen lesen Titel und Zweck der Kachel („Fotos erfassen, Baustelle wählen und fotografieren“).
-    Surface(onClick = onClick, modifier = modifier.heightIn(min = 140.dp).testTag("startTile-${tile.name}"),
-        shape = RoundedCornerShape(CardRadius), color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
-        Column(Modifier.padding(horizontal = Space.m, vertical = Space.l), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterVertically)) {
-            Box(Modifier.size(60.dp).background(tones.infoSoft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(tile.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
-            }
-            Text(tile.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(tile.detail, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, textAlign = TextAlign.Center)
-        }
-    }
-}
 
 // MARK: Tagesberichte als Liste
 

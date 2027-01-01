@@ -26,10 +26,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -151,7 +148,7 @@ internal fun CalendarRepeatRows(draft: CalendarEventDraft, onChange: (CalendarEv
         SingleChoiceSegmentedButtonRow(Modifier.testTag("calendarRepeatEnd")) {
             CalendarRepeatCustom.End.entries.forEachIndexed { index, end ->
                 SegmentedButton(selected = custom.end == end, onClick = { change(custom.copy(end = end)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, CalendarRepeatCustom.End.entries.size), icon = {}) { Text(end.title) }
+                    shape = segmentShape(index, CalendarRepeatCustom.End.entries.size)) { Text(end.title) }
             }
         }
     }

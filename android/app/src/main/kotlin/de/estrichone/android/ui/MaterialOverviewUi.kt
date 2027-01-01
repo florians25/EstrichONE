@@ -1,8 +1,7 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,11 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -34,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.core.Dates
 import de.estrichone.core.MaterialAccess
@@ -117,10 +113,11 @@ fun MaterialOverviewScreen() {
     ScreenScaffold("Materialbedarf") { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable().testTag("materialOverview")) {
             item(key = "filter") {
-                OutlinedTextField(search, { search = it }, label = { Text("Material, Baustelle, Person oder Händler", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MaterialOverviewFilter.entries.forEach { choice -> FilterChip(filter == choice, { filter = choice }, label = { Text(choice.title) }) }
+                SearchField(search, { search = it }, "Material, Baustelle, Person oder Händler")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("materialOverviewFilter")) {
+                    MaterialOverviewFilter.entries.forEachIndexed { index, choice ->
+                        SegmentedButton(selected = filter == choice, onClick = { filter = choice }, shape = segmentShape(index, MaterialOverviewFilter.entries.size)) { Text(choice.title, maxLines = 1) }
+                    }
                 }
             }
             if (load !is Load.Done || groups.isEmpty()) item(key = "state") {

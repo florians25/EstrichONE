@@ -1,7 +1,6 @@
 package de.estrichone.android.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,24 +34,18 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,9 +55,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -72,8 +68,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -90,6 +84,8 @@ import de.estrichone.core.FormField
 import de.estrichone.core.FormSchema
 import de.estrichone.core.FreeText
 import de.estrichone.core.ValueLists
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -117,7 +113,7 @@ private fun withPhotos(values: Map<String, JsonElement>, key: String, add: List<
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BasicsScreen(bauakteId: String, startStep: String?) {
+fun BasicsScreen(bauakteId: String, startStep: String?, all: Boolean = false) {
     val session = LocalSession.current
     val nav = LocalNav.current
     val model = LocalModel.current
@@ -130,6 +126,8 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
         }
         return
     }
+    @Suppress("DEPRECATION")
+    val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
     val guide = remember(schema) { BasicsGuide(schema) }
     val lists = remember { session.service.valueLists() }
     var generation by remember { mutableIntStateOf(0) }
@@ -167,7 +165,8 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
     }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmCancel by remember { mutableStateOf(false) }
-    var onePage by remember { mutableStateOf(false) }
+    // „Bearbeiten“: auf dem Telefon alle Angaben auf einer Seite, auf dem Tablet die Register links.
+    var onePage by remember { mutableStateOf(all && !wide) }
 
     val draft = BasicsDraft(values, siteNotes, remarks, step, bauakte.project, baseNotes, baseRemarks)
     val addressChanged = title.trim() != bauakte.title || street.trim() != (bauakte.street ?: "") ||
@@ -205,7 +204,7 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
         val cleaned = schema.clearingHidden(project).toMutableMap()
         guide.firstStepMissingRequired(cleaned)?.let { missingStep ->
             step = missingStep
-            onePage = false
+            if (!all) onePage = false
             error = "Bitte noch angeben: ${guide.state(missingStep, cleaned).missingRequired.joinToString(", ")}."
             return
         }
@@ -235,9 +234,6 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
         val previous = step.previous
         if (!onePage && previous != null) step = previous else cancel()
     }
-
-    @Suppress("DEPRECATION")
-    val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
 
     val stepContent: @Composable (BasicsStep) -> Unit = { item ->
         when (item) {
@@ -293,14 +289,14 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Basisdaten erfassen", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (all) "Bauakte bearbeiten" else "Basisdaten erfassen", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(bauakte.title, style = MaterialTheme.typography.bodySmall, color = HeaderSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     navigationIcon = { IconButton(onClick = { cancel() }, modifier = Modifier.testTag("basicsCancel")) { Icon(Icons.Filled.Close, "Abbrechen") } },
                     actions = {
                         // Als Symbol, damit der Titel auf dem Telefon nicht abgeschnitten wird.
-                        IconButton(onClick = { onePage = !onePage }, modifier = Modifier.testTag("basicsMode")) {
+                        if (!all) IconButton(onClick = { onePage = !onePage }, modifier = Modifier.testTag("basicsMode")) {
                             Icon(if (onePage) Icons.AutoMirrored.Filled.ListAlt else Icons.Filled.ViewAgenda,
                                 if (onePage) "Schritt für Schritt" else "Alles auf einer Seite")
                         }
@@ -329,13 +325,20 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
             val focus = LocalFocusManager.current
             LaunchedEffect(step, onePage) { focus.clearFocus() }
             LaunchedEffect(error) { if (error != null) scroll.animateScrollTo(0) }
+            // Auf einer Seite gleich zur Stelle des Abschnitts, aus dem „Bearbeiten“ kam.
+            val offsets = remember { androidx.compose.runtime.mutableStateMapOf<BasicsStep, Int>() }
+            val target = BasicsStep.of(startStep)
+            if (onePage && all && target != null && target != BasicsStep.Object) {
+                LaunchedEffect(Unit) { snapshotFlow { offsets[target] }.filterNotNull().first().let { scroll.scrollTo(it) } }
+            }
             if (onePage) {
                 Column(Modifier.formKeyboard(padding).fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (stored != null && !resumed && restored?.hasChanges == true) DraftNotice { session.drafts.clear(BasicsDraft.FORM, bauakteId); generation++ }
                     error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
                     BasicsStep.entries.forEach { item ->
-                        Text(item.title, style = SectionTitle, modifier = Modifier.padding(top = 12.dp))
+                        Text(item.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp)
+                            .onGloballyPositioned { offsets[item] = it.positionInParent().y.toInt() }.testTag("basicsPart-${item.raw}"))
                         stepContent(item)
                     }
                 }
@@ -503,7 +506,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("basicsYesNo-${field.key}")) {
                     options.forEachIndexed { index, (value, label) ->
                         SegmentedButton(selected = flag == value, onClick = { focus.clearFocus(); set(value?.let { JsonPrimitive(it) }) },
-                            shape = SegmentedButtonDefaults.itemShape(index, options.size), modifier = Modifier.heightIn(min = 52.dp)) { Text(label, maxLines = 1) }
+                            shape = segmentShape(index, options.size), modifier = Modifier.heightIn(min = 52.dp)) { Text(label, maxLines = 1) }
                     }
                 }
             }
@@ -552,22 +555,7 @@ internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?,
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (key, label) ->
                         val active = key == selected
-                        Surface(onClick = { focus.clearFocus(); onSelect(key) }, shape = RoundedCornerShape(14.dp),
-                            color = if (active) tones.infoSoft else tones.fill,
-                            border = if (active) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).testTag("basicsOption-$key")
-                                .semantics { this.selected = active }) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (rows || active) {
-                                    Icon(if (active) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null,
-                                        tint = if (active) MaterialTheme.colorScheme.primary else tones.textSecondary, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(10.dp))
-                                }
-                                Text(label, style = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
+                        ChoiceButton(label, active, Modifier.weight(1f).fillMaxHeight().testTag("basicsOption-$key")) { focus.clearFocus(); onSelect(key) }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -633,6 +621,8 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
     val nav = LocalNav.current
     val model = LocalModel.current
     val schema = remember { session.service.schema("bauakte") } ?: return
+    @Suppress("DEPRECATION")
+    val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
     val guide = remember(schema) { BasicsGuide(schema) }
     val lists = remember { session.service.valueLists() }
     val bauakte = remember(bauakteId) { session.service.bauakte(bauakteId) } ?: return

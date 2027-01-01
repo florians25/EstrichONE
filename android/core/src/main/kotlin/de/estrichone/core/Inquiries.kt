@@ -28,6 +28,8 @@ data class Inquiry(
     val formName: String? = null,
     /** Kunde hat zuletzt geschrieben und wartet auf Antwort. */
     val awaitingReply: Boolean = false,
+    /** Schon zugeordneter Kunde. */
+    val customerId: String? = null,
 ) {
     val title: String get() = company?.takeIf { it.isNotBlank() } ?: callerName?.takeIf { it.isNotBlank() } ?: "Ohne Namen"
     val isOpen: Boolean get() = inquiryStatus == "open" || inquiryStatus == "inProgress"
@@ -39,6 +41,10 @@ data class Inquiry(
     /** Zweite Zeile der Liste: Betreff, Ort und Fläche. */
     val summary: String get() = listOfNotNull(subject?.trim()?.ifEmpty { null }, siteCity?.trim()?.ifEmpty { null }, area).joinToString(", ")
 
+    /** Was der Kunde möchte: „Estrich Garage, 38,5 m², 84028 Landshut“. */
+    val wish: String get() = listOfNotNull(subject?.trim()?.ifEmpty { null } ?: screedType?.trim()?.ifEmpty { null }, area,
+        listOfNotNull(sitePostalCode, siteCity).joinToString(" ").trim().ifEmpty { null }).joinToString(", ")
+
     val area: String? get() = areaSquareMeters?.let {
         java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.GERMANY)).format(it) + " m²"
     }
@@ -46,6 +52,7 @@ data class Inquiry(
     companion object {
         const val PERMISSION_READ = "contacts.read"
         const val PERMISSION_EDIT = "contacts.edit"
+        const val PERMISSION_CONVERT = "bauakten.create"
 
         fun visible(modules: AppModules, permissions: Set<String>): Boolean = modules.isOn(AppModules.CALLS) && PERMISSION_READ in permissions
 
@@ -123,6 +130,30 @@ data class InquiryDetail(
     }
 }
 
+/** Anfrage zur Bauakte machen (`POST calls/{id}/convert`); ohne [customerId] legt der Server den Anfragenden als neuen Kunden an. */
+@Serializable
+data class InquiryConversion(
+    val title: String, val customerId: String? = null, val createCustomer: Boolean = true,
+    val siteStreet: String = "", val sitePostalCode: String = "", val siteCity: String = "",
+    val callerName: String = "", val phone: String = "", val email: String = "",
+    /** `planned` (beauftragt) oder `inquiry` (noch kein Auftrag). */
+    val status: String = "planned", val copyFiles: Boolean = true, val notifyCustomer: Boolean = false,
+) {
+    companion object {
+        fun of(detail: InquiryDetail): InquiryConversion {
+            val item = detail.inquiry
+            val company = item.company?.trim().orEmpty()
+            val suggested = SiteTitle.suggest(company.ifEmpty { item.callerName?.trim().orEmpty() }, company.isNotEmpty(), item.siteStreet, item.siteCity)
+            return InquiryConversion(suggested.ifEmpty { item.subject?.trim().orEmpty() }, item.customerId, item.customerId == null,
+                item.siteStreet?.trim().orEmpty(), item.sitePostalCode?.trim().orEmpty(), item.siteCity?.trim().orEmpty(),
+                item.callerName?.trim().orEmpty(), item.callerPhone?.trim().orEmpty(), item.callerEmail?.trim().orEmpty(), notifyCustomer = detail.notifiesCustomer)
+        }
+    }
+}
+
+@Serializable
+data class InquiryConversionResult(val bauakteId: String, val bauakteNumber: String? = null, val filesFailed: Int? = null)
+
 @Serializable
 private data class InquiryMessageBody(val text: String, val byMail: Boolean)
 
@@ -145,3 +176,5 @@ suspend fun EstrichOneApi.addInquiryNote(id: String, text: String): InquiryDetai
 
 suspend fun EstrichOneApi.setInquiryStatus(id: String, status: String, notifyCustomer: Boolean): Inquiry =
     send("POST", "calls/$id/status", InquiryStatusBody(status, notifyCustomer))
+
+suspend fun EstrichOneApi.convertInquiry(id: String, input: InquiryConversion): InquiryConversionResult = send("POST", "calls/$id/convert", input)

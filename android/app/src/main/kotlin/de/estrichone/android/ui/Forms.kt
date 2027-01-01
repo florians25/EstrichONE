@@ -26,10 +26,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -175,7 +171,7 @@ fun CmSheet(bauakteId: String, onDismiss: () -> Unit) {
             trailingIcon = { DictationButton { location = appendDictation(location, it) } })
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ScreedBinder.entries.forEachIndexed { index, b ->
-                SegmentedButton(selected = binder == b, onClick = { binder = b }, shape = SegmentedButtonDefaults.itemShape(index, 2)) {
+                SegmentedButton(selected = binder == b, onClick = { binder = b }, shape = segmentShape(index, 2)) {
                     Text(if (b == ScreedBinder.Cement) "Zement (CT)" else "Calciumsulfat (CA)")
                 }
             }
@@ -229,7 +225,7 @@ fun TaskSheet(bauakteId: String?, initialKind: WorkItemKind, onDismiss: () -> Un
         if (draft != null) DraftNotice { session.drafts.clear(form, bauakteId); generation++ }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf(WorkItemKind.Task, WorkItemKind.Defect).forEachIndexed { index, k ->
-                SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(index, 2)) {
+                SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = segmentShape(index, 2)) {
                     Text(if (k == WorkItemKind.Defect) "Mangel" else "Aufgabe")
                 }
             }
@@ -319,7 +315,7 @@ fun RoomSheet(bauakteId: String, room: Room?, onDismiss: () -> Unit) {
         }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             RoomStatus.entries.forEachIndexed { index, s ->
-                SegmentedButton(selected = status == s, onClick = { status = s }, shape = SegmentedButtonDefaults.itemShape(index, RoomStatus.entries.size)) { Text(s.label) }
+                SegmentedButton(selected = status == s, onClick = { status = s }, shape = segmentShape(index, RoomStatus.entries.size)) { Text(s.label) }
             }
         }
         DictationField(notes, { notes = it }, "Bemerkung (optional)", minLines = 2)

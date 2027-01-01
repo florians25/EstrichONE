@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,17 +72,19 @@ import androidx.core.view.WindowCompat
 // Ohne eigenen Import nehmen alle Seiten diese Fassung (gleiche Parameter, anderes Aussehen).
 
 /** Radius der Karten und Knöpfe bzw. der Eingabe- und Suchfelder. */
-val CardRadius = 20.dp
-val FieldRadius = 14.dp
+val CardRadius = 14.dp
+val FieldRadius = 12.dp
+/** Kennzeichen (Status, Hinweis). */
+val BadgeRadius = 8.dp
 
-private val ButtonShape: Shape = RoundedCornerShape(CardRadius)
-private val ButtonPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+private val ButtonShape: Shape = RoundedCornerShape(12.dp)
+private val ButtonPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
 
 @Composable
 private fun ButtonText(content: @Composable () -> Unit) =
-    ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp), content)
+    ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp), content)
 
-/** Hauptknopf: gelb gefüllt, fette dunkle Schrift, mindestens 52 dp hoch. */
+/** Hauptknopf: Markenblau gefüllt, weiße Schrift, mindestens 50 dp hoch. */
 @Composable
 fun Button(
     onClick: () -> Unit,
@@ -89,8 +98,8 @@ fun Button(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     androidx.compose.material3.Button(
-        onClick = onClick, modifier = modifier.heightIn(min = 52.dp), enabled = enabled, shape = shape,
-        colors = colors ?: ButtonDefaults.buttonColors(containerColor = if (pressed) tones.yellowPressed else tones.yellow, contentColor = tones.onYellow),
+        onClick = onClick, modifier = modifier.heightIn(min = 50.dp), enabled = enabled, shape = shape,
+        colors = colors ?: ButtonDefaults.buttonColors(containerColor = if (pressed) tones.brandPressed else tones.brand, contentColor = Color.White),
         contentPadding = contentPadding, interactionSource = interaction,
     ) { ButtonText { Row(verticalAlignment = Alignment.CenterVertically) { content() } } }
 }
@@ -107,9 +116,9 @@ fun OutlinedButton(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     androidx.compose.material3.OutlinedButton(
-        onClick = onClick, modifier = modifier.heightIn(min = 52.dp), enabled = enabled, shape = shape,
+        onClick = onClick, modifier = modifier.heightIn(min = 50.dp), enabled = enabled, shape = shape,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = tones.card, contentColor = accent),
-        border = BorderStroke(1.5.dp, if (enabled) accent else tones.separator), contentPadding = contentPadding,
+        border = BorderStroke(1.dp, if (enabled) tones.fieldBorder else tones.separator), contentPadding = contentPadding,
     ) { ButtonText { Row(verticalAlignment = Alignment.CenterVertically) { content() } } }
 }
 
@@ -133,11 +142,11 @@ fun FilledTonalButton(
 @Composable
 fun chipColors(): SelectableChipColors = FilterChipDefaults.filterChipColors(
     containerColor = tones.card, labelColor = MaterialTheme.colorScheme.onSurface, iconColor = MaterialTheme.colorScheme.primary,
-    selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary, selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+    selectedContainerColor = tones.brand, selectedLabelColor = Color.White,
+    selectedLeadingIconColor = Color.White, selectedTrailingIconColor = Color.White,
 )
 
-/** Filterchip als Pille. */
+/** Auswahlknopf: gerundetes Rechteck, gewählt in Markenblau gefüllt; ohne Haken. */
 @Composable
 fun FilterChip(
     selected: Boolean,
@@ -151,19 +160,21 @@ fun FilterChip(
 ) {
     androidx.compose.material3.FilterChip(
         selected = selected, onClick = onClick, label = label, modifier = modifier, enabled = enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon,
-        shape = CircleShape, colors = colors ?: chipColors(),
-        border = FilterChipDefaults.filterChipBorder(enabled = enabled, selected = selected, borderColor = tones.separator, selectedBorderColor = Color.Transparent),
+        shape = RoundedCornerShape(10.dp), colors = colors ?: chipColors(),
+        border = FilterChipDefaults.filterChipBorder(enabled = enabled, selected = selected, borderColor = tones.fieldBorder, selectedBorderColor = Color.Transparent),
     )
 }
 
-/** Runder gelber Knopf unten rechts. */
+/** Kleiner Knopf für eine Auswahl oder einen Vorschlag: Kartenfläche mit feinem Rahmen wie [FilterChip]. */
 @Composable
-fun FloatingActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier, shape = CircleShape,
-        containerColor = tones.yellow, contentColor = tones.onYellow, content = content)
-}
+fun AssistChip(onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+               leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null) =
+    FilterChip(selected = false, onClick = onClick, label = label, modifier = modifier, enabled = enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon)
 
-/** Gelber Knopf unten rechts mit Beschriftung; [expanded] = false zeigt nur das Symbol. */
+/**
+ * Hinzufügen der Seite. Mit schwebender Navigation (Telefon) bzw. Kopfzeile (Tablet) übernimmt deren Pluszeichen die Aktion, sonst steht
+ * ein hellblauer Knopf unten rechts; [expanded] = false zeigt dann nur das Symbol.
+ */
 @Composable
 fun ExtendedFloatingActionButton(
     text: @Composable () -> Unit,
@@ -172,34 +183,76 @@ fun ExtendedFloatingActionButton(
     modifier: Modifier = Modifier,
     expanded: Boolean = true,
 ) {
+    if (publishesAdd(onClick, modifier, icon, text)) return
     androidx.compose.material3.ExtendedFloatingActionButton(
         text = { ButtonText(text) }, icon = icon, onClick = onClick, modifier = modifier, expanded = expanded, shape = CircleShape,
-        containerColor = tones.yellow, contentColor = tones.onYellow,
+        containerColor = Sky, contentColor = OnSky,
     )
 }
 
-/** Runder Schnellknopf (48 dp): Anrufen grün, Route und Standort gelb, sonst Akzentfläche. */
+/** Schnellknopf in Zeilen (gerundetes Quadrat): Anrufen grün, Route und Standort blau gefüllt, sonst Akzentfläche. */
 enum class RoundKind { Phone, Place, Soft }
 
 @Composable
-fun RoundAction(icon: ImageVector, label: String, kind: RoundKind, modifier: Modifier = Modifier, size: Dp = 48.dp, onClick: () -> Unit) {
+fun RoundAction(icon: ImageVector, label: String, kind: RoundKind, modifier: Modifier = Modifier, size: Dp = 42.dp, onClick: () -> Unit) {
     val (background, tint) = when (kind) {
         RoundKind.Phone -> tones.phone to Color.White
-        RoundKind.Place -> tones.yellow to tones.onYellow
+        RoundKind.Place -> tones.brand to Color.White
         RoundKind.Soft -> tones.infoSoft to MaterialTheme.colorScheme.primary
     }
     Box(
-        modifier.size(size).clip(CircleShape).background(background).clickable(onClick = onClick)
+        modifier.minimumInteractiveComponentSize().size(size).clip(RoundedCornerShape(13.dp)).background(background).clickable(onClick = onClick)
             .clearAndSetSemantics { contentDescription = label; role = Role.Button },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
 }
 
 // Kopfzeile
 
-/** Verlauf der Kopfzeile von links oben nach rechts unten. */
+/** Verlauf der Kopfzeile von oben nach unten. */
 @Composable
-fun headerBrush(): Brush = Brush.linearGradient(listOf(tones.headerStart, tones.headerEnd))
+fun headerBrush(): Brush = Brush.verticalGradient(listOf(tones.headerStart, tones.headerEnd))
+
+/** Runder dunkler Knopf auf der blauen Kopfzeile. */
+val HeaderButton = Navy.copy(alpha = 0.72f)
+
+@Composable
+fun HeaderIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    Box(
+        modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).background(HeaderButton).border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else 0.45f),
+        contentAlignment = Alignment.Center,
+    ) { CompositionLocalProvider(LocalContentColor provides Color.White, content = content) }
+}
+
+/**
+ * Symbolknopf der Seiten: in der Kopfzeile ([LocalInHeader]) rund und dunkel, sonst wie Material 3.
+ */
+@Composable
+fun IconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (LocalInHeader.current) HeaderIconButton(onClick, modifier, enabled, content)
+    else androidx.compose.material3.IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+}
+
+/** Innerhalb einer blauen Kopfzeile? */
+val LocalInHeader = compositionLocalOf { false }
+
+/** Obere Leiste der Seiten und Vollbildfenster; Symbolknöpfe darin sind rund und dunkel. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TopAppBar(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+    colors: TopAppBarColors = headerColors(),
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+) {
+    CompositionLocalProvider(LocalInHeader provides true) {
+        androidx.compose.material3.TopAppBar(title = title, modifier = modifier, navigationIcon = navigationIcon, actions = actions,
+            expandedHeight = TopBarHeight, colors = colors, scrollBehavior = scrollBehavior)
+    }
+}
 
 /** Zweitrangige Schrift auf der Kopfzeile. */
 val HeaderSecondary = Color.White.copy(alpha = 0.75f)
@@ -235,7 +288,7 @@ fun SyncPill(modifier: Modifier = Modifier) {
             .clearAndSetSemantics { contentDescription = "Synchronisation: ${status.shortText}"; role = Role.Button }.testTag("syncPill"),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        Row(Modifier.clip(CircleShape).background(HeaderButton).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.ErrorOutline, null, tint = Color.White, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))

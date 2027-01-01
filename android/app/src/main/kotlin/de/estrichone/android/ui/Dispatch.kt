@@ -53,7 +53,6 @@ import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
@@ -70,10 +69,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
@@ -898,8 +894,7 @@ private fun QuickPlanSheet(
     PlanSheet(title, "Einplanen", change != null, onDismiss = { onDone(null) }, onConfirm = { onDone(change) }) {
         if (chosen == null) {
             Secondary(listOfNotNull(crew?.name, Dates.long(day)).joinToString(", "), Modifier.padding(start = 4.dp))
-            OutlinedTextField(search, { search = it }, label = { Text("Bauvorhaben suchen") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Filled.Search, null) })
+            SearchField(search, { search = it }, "Bauvorhaben suchen")
             if (offline) Secondary("Ohne Verbindung: Bauakten auf diesem Gerät.", Modifier.padding(start = 4.dp))
             SectionCard {
                 val list = choices

@@ -59,7 +59,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DockedSearchBar
 import androidx.compose.material3.DropdownMenu
@@ -67,16 +66,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -503,7 +497,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                     val count = lines.size - drafts
                     if (!searching) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("materialTab")) {
                         listOf(MaterialTab.Request to "Erfassen", MaterialTab.Status to if (count > 0) "Bisher erfasst ($count)" else "Bisher erfasst").forEachIndexed { index, (value, title) ->
-                            SegmentedButton(selected = tab == value, onClick = { tab = value }, icon = {}, shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            SegmentedButton(selected = tab == value, onClick = { tab = value }, shape = segmentShape(index, 2),
                                 modifier = Modifier.heightIn(min = 48.dp)) { Text(title, maxLines = 1) }
                         }
                     }
@@ -714,8 +708,8 @@ private fun BasketOptions(drafts: List<ShoppingLine>, list: ShoppingList) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("shoppingAllDelivery")) {
                 MaterialDeliveryMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(selected = delivery == mode, onClick = { list.change { it.withDelivery(mode) } }, icon = {},
-                        shape = SegmentedButtonDefaults.itemShape(index, MaterialDeliveryMode.entries.size), modifier = Modifier.heightIn(min = 48.dp)) {
+                    SegmentedButton(selected = delivery == mode, onClick = { list.change { it.withDelivery(mode) } },
+                        shape = segmentShape(index, MaterialDeliveryMode.entries.size), modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(mode.shortTitle, maxLines = 1)
                     }
                 }
@@ -1135,7 +1129,7 @@ private fun ShoppingLineSheet(
             if (!canEdit) Secondary(delivery.title) else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("shoppingDelivery")) {
                 MaterialDeliveryMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(selected = delivery == mode, onClick = { if (canEdit) delivery = mode },
-                        shape = SegmentedButtonDefaults.itemShape(index, MaterialDeliveryMode.entries.size), modifier = Modifier.heightIn(min = 48.dp)) {
+                        shape = segmentShape(index, MaterialDeliveryMode.entries.size), modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(mode.shortTitle, maxLines = 1)
                     }
                 }

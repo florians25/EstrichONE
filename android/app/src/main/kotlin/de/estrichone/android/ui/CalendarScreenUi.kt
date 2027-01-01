@@ -66,12 +66,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -682,9 +679,9 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
     }, floating = {
         if (quickDraft == null && undo == null) {
             if (current?.writableCalendars?.isNotEmpty() == true) {
-                FloatingActionButton(onClick = { newEvent() }, modifier = Modifier.testTag("calendarNewButton")) { Icon(Icons.Filled.Add, "Neuer Termin") }
+                ExtendedFloatingActionButton(onClick = { newEvent() }, modifier = Modifier.testTag("calendarNewButton"), icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Neuer Termin") })
             } else if (canPlan) {
-                FloatingActionButton(onClick = { planAssignment() }) { Icon(Icons.Filled.Add, "Einsatz planen") }
+                ExtendedFloatingActionButton(onClick = { planAssignment() }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Einsatz planen") })
             }
         }
     }) { padding ->
@@ -1034,7 +1031,7 @@ private fun CalendarMiniMonth(selected: LocalDate, marked: Set<LocalDate>, today
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(32.dp).clip(CircleShape).background(when {
                             isToday -> MaterialTheme.colorScheme.primary
-                            chosen -> MaterialTheme.colorScheme.secondaryContainer
+                            chosen -> MaterialTheme.colorScheme.primaryContainer
                             else -> Color.Transparent
                         }), contentAlignment = Alignment.Center) {
                             Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium, maxLines = 1,

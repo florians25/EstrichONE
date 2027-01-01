@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -129,7 +128,7 @@ internal fun InternalPlanSheet(day: StaffingDay, initialPeople: Set<String> = em
             item(key = "area") { Column {
                 SectionHeader("Bereich", Modifier.padding(top = 0.dp).semantics { heading() })
                 when {
-                    areas == null -> Secondary("Bereiche werden geladen …")
+                    areas == null -> Secondary("Bereiche werden geladen")
                     areas!!.isEmpty() -> Secondary("Keine internen Bereiche verfügbar. Ohne Verbindung lassen sich Bereiche nicht laden.")
                     else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         areas!!.forEach { option ->

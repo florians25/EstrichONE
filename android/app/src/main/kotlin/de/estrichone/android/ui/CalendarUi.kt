@@ -100,10 +100,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -584,7 +581,7 @@ internal fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode,
             CalendarMode.available(isTabletLayout()).forEach { option ->
                 val selected = option == mode
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                     .clickable { onMode(option) }.padding(horizontal = Space.m, vertical = Space.m)
                     .semantics { this.selected = selected }, verticalAlignment = Alignment.CenterVertically) {
                     Icon(when (option) {
@@ -593,11 +590,11 @@ internal fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode,
                         CalendarMode.ThreeDays -> Icons.Filled.ViewColumn
                         CalendarMode.Week -> Icons.Filled.ViewWeek
                         CalendarMode.Month -> Icons.Filled.CalendarViewMonth
-                    }, null, tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else tones.textSecondary)
+                    }, null, tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else tones.textSecondary)
                     Spacer(Modifier.width(Space.l))
                     Text(option.title, style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

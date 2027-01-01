@@ -18,7 +18,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,7 +101,7 @@ internal fun CalendarFeedsSheet(calendars: List<CalendarInfo>, planningAvailable
 
         fresh?.let { feed ->
             val url = feed.url ?: return@let
-            Surface(Modifier.fillMaxWidth().padding(top = Space.m), color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+            Surface(Modifier.fillMaxWidth().padding(top = Space.m), color = tones.infoSoft, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(Space.m)) {
                     Text("Neue Adresse für ${feed.name}", style = MaterialTheme.typography.titleSmall)
                     SelectionContainer {

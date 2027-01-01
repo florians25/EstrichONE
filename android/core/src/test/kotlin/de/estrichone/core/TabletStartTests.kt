@@ -12,22 +12,26 @@ class TabletStartTests {
     @Test
     @DisplayName("Startkacheln nur für eingeschaltete Module und vorhandene Rechte, feste Reihenfolge")
     fun tiles() {
-        val all = StartTile.available(AppModules.ALL_ON, setOf("calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read", "bauakten.create"),
-            chatAvailable = true)
+        val all = StartTile.available(AppModules.ALL_ON, setOf("calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read", "bauakten.create",
+            "calls.read", "fuel.record"), chatAvailable = true)
         assertEquals(StartTile.entries.toList(), all)
-        assertEquals(listOf("Meine Einsätze", "Kalender", "Baustellen", "Chat", "Fotos erfassen", "Tagesbericht", "Material", "Kunden", "Neue Baustelle"), all.map { it.title })
+        assertEquals(listOf("Baustellen", "Meine Einsätze", "Kalender", "Fotos", "Tagesbericht", "Material", "Chat", "Kunden", "Disposition", "Meine Woche", "Anfragen",
+            "Aufgaben", "Urlaub", "Tankbelege", "Neue Baustelle", "Helpdesk", "Einstellungen"), all.map { it.title })
 
-        val minimal = StartTile.available(AppModules(mapOf(AppModules.PLANNING to false, AppModules.DIARY to false)), emptySet(), chatAvailable = false)
-        assertEquals(listOf(StartTile.Bauakten, StartTile.Photo, StartTile.Customers, StartTile.NewSite), minimal)
+        val off = AppModules(listOf(AppModules.PLANNING, AppModules.DIARY, AppModules.TASKS, AppModules.DEFECTS, AppModules.ABSENCE, AppModules.HELPDESK, AppModules.ORDERS)
+            .associateWith { false })
+        assertEquals(listOf(StartTile.Bauakten, StartTile.Photo, StartTile.Customers, StartTile.NewSite, StartTile.Settings),
+            StartTile.available(off, emptySet(), chatAvailable = false))
 
-        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden, kein Kalender und keine neue Baustelle.
+        // Bauarbeiter: Tagesbericht, Fotos und Material, keine Kunden, kein Kalender, keine Anfragen und keine neue Baustelle.
         val worker = setOf("bauakten.read", "diary.write", "files.upload", "materials.request", "planning.own")
-        assertEquals(listOf(StartTile.Jobs, StartTile.Bauakten, StartTile.Photo, StartTile.Diary, StartTile.Material),
-            StartTile.available(AppModules.ALL_ON, worker, chatAvailable = false))
+        assertEquals(listOf(StartTile.Bauakten, StartTile.Jobs, StartTile.Photo, StartTile.Diary, StartTile.Material, StartTile.Dispatch, StartTile.Week, StartTile.Tasks,
+            StartTile.Absences, StartTile.Helpdesk, StartTile.Settings), StartTile.available(AppModules.ALL_ON, worker, chatAvailable = false))
 
         assertTrue(StartTile.Calendar in StartTile.available(AppModules.ALL_ON, setOf("planning.read"), false))
         assertFalse(StartTile.Calendar in StartTile.available(AppModules(mapOf(AppModules.CALENDAR to false)), setOf("calendar.read"), false))
-        assertFalse(StartTile.Material in StartTile.available(AppModules.ALL_ON, setOf("materials.read"), false))
+        // Wer das Material aller Baustellen sehen darf, kommt über die Kachel zur Liste.
+        assertTrue(StartTile.Material in StartTile.available(AppModules.ALL_ON, setOf("materials.read"), false))
         assertFalse(StartTile.Material in StartTile.available(AppModules(mapOf(AppModules.ORDERS to false)), setOf("materials.manage"), false))
         StartTile.entries.forEach { tile ->
             assertFalse(tile.title.contains("Zeit") || tile.title.contains("Wetter"))

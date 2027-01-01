@@ -147,7 +147,7 @@ private fun MaintenanceLockContent(session: Session, status: SyncStatus, notices
                 })
             }
             OutlinedButton(onClick = { session.synchronizeNow() }, enabled = !status.running, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(if (status.running) "Wird geprüft …" else "Erneut prüfen")
+                Text(if (status.running) "Wird geprüft" else "Erneut prüfen")
             }
             Secondary("Die App gibt sich nach der Wartung automatisch wieder frei. Ihre Daten bleiben verschlüsselt auf dem Gerät und werden danach übertragen.")
             session.demo?.let { demo ->

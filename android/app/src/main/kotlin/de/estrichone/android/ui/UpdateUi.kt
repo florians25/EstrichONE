@@ -33,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -145,7 +144,7 @@ fun UpdateFlowContent(updater: AppUpdater, state: UpdateState) {
                 Secondary(state.total?.let { "${megabytes(state.received)} von ${megabytes(it)}" } ?: megabytes(state.received))
             }
             is UpdateState.Verifying -> {
-                Text("Prüfsumme wird kontrolliert …")
+                Text("Prüfsumme wird kontrolliert")
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             is UpdateState.NeedsInstallPermission -> Text("Android fragt einmalig, ob EstrichONE Updates installieren darf. Bitte unter „Einstellungen“ " +
@@ -322,7 +321,7 @@ fun UpdateSection(model: AppModel) {
     val state by updater.state.collectAsState()
     val check = state.check
     val text = when {
-        state is UpdateState.Checking -> "Wird geprüft …"
+        state is UpdateState.Checking -> "Wird geprüft"
         check?.status == UpdateStatus.Recommended || check?.status == UpdateStatus.Required -> "Version ${check?.latestVersion} verfügbar"
         check?.status == UpdateStatus.NewerThanServer -> "Neuer als der Server (${check?.serverVersion})"
         check != null -> "Aktuell, Version ${updater.installedVersion}"

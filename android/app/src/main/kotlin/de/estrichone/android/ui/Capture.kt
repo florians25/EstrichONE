@@ -62,9 +62,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -351,7 +349,7 @@ fun VideoCapture(bauakteId: String, onDone: () -> Unit) {
     val model = LocalModel.current
     val context = LocalContext.current
     val video = rememberVideoCapture("video", onCancel = onDone) { source ->
-        model.message("Video wird für die Übertragung verkleinert …", FeedbackKind.Info)
+        model.message("Video wird für die Übertragung verkleinert", FeedbackKind.Info)
         session.scope.launch {
             val id = runCatching { saveVideo(context, session, bauakteId, Uri.fromFile(source), caption = null) }.getOrNull()
             withContext(Dispatchers.IO) { source.delete() }
@@ -620,8 +618,8 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
                     .semantics { contentDescription = "Auslösen" })
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     FilledIconButton(onClick = { pendingShots = pendingShots.closeRequested() }, enabled = !pendingShots.closing, modifier = Modifier.size(56.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = tones.yellow, contentColor = tones.onYellow)) {
-                        if (pendingShots.closing) CircularProgressIndicator(Modifier.size(22.dp), color = tones.onYellow, strokeWidth = 2.dp)
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Sky, contentColor = OnSky)) {
+                        if (pendingShots.closing) CircularProgressIndicator(Modifier.size(22.dp), color = OnSky, strokeWidth = 2.dp)
                         else Icon(if (scan) Icons.Filled.PictureAsPdf else Icons.Filled.Check, if (scan) "Als PDF ablegen" else "Fertig")
                     }
                 }
@@ -689,7 +687,7 @@ private fun AreaSheet(current: String?, floors: FloorContext, onDismiss: () -> U
                 room = r
                 text = Floors.location(f, r) ?: ""
             })
-            androidx.compose.material3.OutlinedTextField(text, { text = it }, label = { Text("Bereich") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            OutlinedTextField(text, { text = it }, label = { Text("Bereich") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 supportingText = { Text("Nur nötig für einen anderen Bereich, z. B. Garage oder Treppenhaus.") },
                 trailingIcon = { DictationButton { text = appendDictation(text, it) } })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -709,7 +707,7 @@ fun CategorySheet(initialCaption: String, onDismiss: () -> Unit, onSave: (String
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Dokument ablegen", style = MaterialTheme.typography.headlineSmall)
-            androidx.compose.material3.OutlinedTextField(caption, { caption = it }, label = { Text("Bezeichnung") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            OutlinedTextField(caption, { caption = it }, label = { Text("Bezeichnung") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 trailingIcon = { DictationButton { caption = appendDictation(caption, it) } })
             Text("Art", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -290,6 +290,12 @@ suspend fun EstrichOneApi.sendChatMessage(
 )
 
 /** Baustellen-Gruppe der Bauakte (Link „Baustellenchat“ in der Bauakte). */
+/** Chat der Baustelle eröffnen (Kolonne und Bauleitung) bzw. den vorhandenen öffnen. */
+suspend fun EstrichOneApi.openChatBauakteGroup(bauakteId: String): OpenedChatGroup = send("POST", "chat/bauakten/$bauakteId/group", kotlinx.serialization.json.JsonObject(emptyMap()))
+
+@Serializable
+data class OpenedChatGroup(val id: String, val members: List<kotlinx.serialization.json.JsonElement> = emptyList())
+
 suspend fun EstrichOneApi.chatBauakteGroup(bauakteId: String): ChatBauakteGroup = send("GET", "chat/bauakten/$bauakteId/group", null)
 
 suspend fun EstrichOneApi.markChatRead(conversationId: String) = send<Unit>("POST", "chat/conversations/$conversationId/read", JsonObject(emptyMap()))

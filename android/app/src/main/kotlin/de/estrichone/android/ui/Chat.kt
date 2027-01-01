@@ -62,9 +62,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -145,7 +143,7 @@ private fun chatIcon(type: ChatType) = when (type) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatListScreen(root: Boolean = false) {
+fun ChatListScreen(root: Boolean = false, selected: String? = null) {
     val session = LocalSession.current
     val nav = LocalNav.current
     var search by remember { mutableStateOf("") }
@@ -161,6 +159,8 @@ fun ChatListScreen(root: Boolean = false) {
         } while (true)
     }
     var startingTeams by remember { mutableStateOf(false) }
+    // Neben der Liste (Tablet) ersetzt die Auswahl die gezeigte Unterhaltung.
+    fun openChat(id: String) = if (root) nav.openChat(id) else nav.push(Route.Chat(id))
     // Modus „Microsoft Teams“: Chat-Archiv (lesen, kein neuer Chat).
     val status by session.chat.collectAsState()
     val archive = status?.readOnly == true
@@ -196,7 +196,7 @@ fun ChatListScreen(root: Boolean = false) {
                     all.isEmpty() -> item { EmptyState(Icons.Outlined.Forum, "Keine Unterhaltungen", "Mit „Neuer Chat“ schreiben Sie eine Kollegin oder einen Kollegen an.") }
                     list.isEmpty() -> item { EmptyState(Icons.Outlined.Forum, "Keine Treffer", "Keine Unterhaltung enthält „$search“.") }
                     else -> itemsIndexed(list, key = { _, c -> c.id }) { index, c ->
-                        ConversationRow(c) { nav.push(Route.Chat(c.id)) }
+                        Box(Modifier.background(if (selected == c.id) tones.infoSoft else Color.Transparent)) { ConversationRow(c) { openChat(c.id) } }
                         if (index < list.lastIndex) RowDivider(84.dp)
                     }
                 }
@@ -204,7 +204,7 @@ fun ChatListScreen(root: Boolean = false) {
             }
         }
     }
-    if (starting) StartChatSheet(onDismiss = { starting = false }) { id -> starting = false; nav.push(Route.Chat(id)) }
+    if (starting) StartChatSheet(onDismiss = { starting = false }) { id -> starting = false; openChat(id) }
     if (startingTeams) TeamsPeopleDialog(onDismiss = { startingTeams = false })
 }
 
@@ -373,7 +373,7 @@ private fun StartChatSheet(onDismiss: () -> Unit, onStarted: (String) -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ConversationScreen(id: String) {
+fun ConversationScreen(id: String, showBack: Boolean = true) {
     val session = LocalSession.current
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
@@ -475,7 +475,7 @@ fun ConversationScreen(id: String) {
         else -> "Details anzeigen"
     }
     val leading: (@Composable () -> Unit)? = c?.let { conv -> @Composable { ChatAvatar(conv, 38.dp) } }
-    ScreenScaffold(c?.title ?: "Chat", subtitle = subtitle, titleLeading = leading, onTitleClick = { info = true }, actions = {
+    ScreenScaffold(c?.title ?: "Chat", showBack = showBack, subtitle = subtitle, titleLeading = leading, onTitleClick = { info = true }, actions = {
         IconButton(onClick = { info = true }) { Icon(Icons.Outlined.Info, "Info zur Unterhaltung") }
     }, bottomBar = {
         if (chatStatus?.readOnly == true) {

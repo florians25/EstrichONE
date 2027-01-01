@@ -1,5 +1,9 @@
 package de.estrichone.android.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.width
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,12 +26,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -49,9 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Seitengerüst: kompakte obere Leiste mit blauem Verlauf bis unter die Statusleiste, weißer Titel mit optionaler Unterzeile.
- * Unterseiten mit Zurück-Pfeil. Auf Startseiten stehen rechts der Übertragungsstand ([SyncPill]) und im Demomodus eine kleine
- * Kennzeichnung „Demo“ mit Menü.
+ * Seitengerüst. Telefon: blaue Kopfzeile bis unter die Statusleiste mit Titel und runden dunklen Knöpfen, unten Platz für die
+ * schwebende Navigation. Tablet: Zurück und Knöpfe stehen in der Kopfzeile mit den Bereichen, der Titel über dem Inhalt (neben einer Liste
+ * ohne Titel, dort nennt der Inhalt sich selbst).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,57 +69,61 @@ fun ScreenScaffold(
     onTitleClick: (() -> Unit)? = null,
     /** Hinter dem Titel, z. B. ein Pfeil für eine aufklappbare Auswahl (Kalender: Monatsübersicht). */
     titleTrailing: (@Composable () -> Unit)? = null,
-    /** Zeilen des Titels (Heute: Begrüßung mit Namen). */
-    titleLines: Int = 1,
-    /** Zweite Zeile der Kopfzeile auf dem Verlauf (Heute: Wetter, Kalender, Glocke). */
-    headerBelow: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val nav = LocalNav.current
+    val bar = LocalAppBar.current
+    val tablet = bar?.takeIf { it.tablet }
+    val titleRow: @Composable () -> Unit = {
+        Row(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier, verticalAlignment = Alignment.CenterVertically) {
+            if (titleLeading != null) {
+                titleLeading()
+                Spacer(Modifier.width(12.dp))
+            }
+            BarFontScale {
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge.copy(fontSize = if (tablet != null) 20.sp else 18.sp))
+                    if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                        color = if (tablet != null) tones.textSecondary else HeaderSecondary)
+                }
+            }
+            titleTrailing?.invoke()
+        }
+    }
+    if (tablet != null) PublishPageBar(tablet, if (showBack) ({ nav.back(); Unit }) else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+    }
     val behavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = tones.canvas,
         topBar = {
-            val navigation: @Composable () -> Unit = {
-                if (showBack) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-            }
-            HeaderStatusBar()
-            Column(Modifier.background(headerBrush())) {
-            TopAppBar(
-                title = {
-                    Row(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier, verticalAlignment = Alignment.CenterVertically) {
-                        if (titleLeading != null) {
-                            titleLeading()
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        BarFontScale(if (titleLines > 1) 1.1f else 1.3f) {
-                            Column {
-                                Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold,
-                                    style = if (titleLines > 1) MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 23.sp) else MaterialTheme.typography.titleLarge)
-                                if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = HeaderSecondary)
-                            }
-                        }
-                        titleTrailing?.invoke()
-                    }
-                },
-                navigationIcon = navigation,
-                actions = {
-                    if (root && headerBelow == null) DemoMark()
-                    actions()
-                    if (root) SyncPill(Modifier.padding(end = 8.dp))
-                },
-                expandedHeight = if (titleLines > 1) 72.dp else TopBarHeight,
-                colors = headerColors(), scrollBehavior = behavior,
-            )
-            headerBelow?.invoke()
+            if (tablet != null) {
+                // Neben einer Liste nur, wenn der Titel etwas öffnet (Unterhaltung im Chat).
+                if (!LocalTwoPane.current || onTitleClick != null) Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)) { titleRow() }
+            } else {
+                HeaderStatusBar()
+                TopAppBar(
+                    title = titleRow,
+                    // Bereiche ohne eigenen Platz in der Navigation (Kunden, Einstellungen) führen zurück zur Startseite.
+                    navigationIcon = {
+                        if (showBack || (root && !nav.tab.inBar && nav.stack().isEmpty())) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    },
+                    actions = {
+                        if (root) DemoMark()
+                        actions()
+                    },
+                    modifier = Modifier.background(headerBrush()), colors = headerColors(), scrollBehavior = behavior,
+                )
             }
         },
+        // Das Pluszeichen der Navigation übernimmt die Aktion der Seite; ohne Navigation steht hier der eigene Knopf.
         floatingActionButton = floating,
         bottomBar = bottomBar,
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.add(WindowInsets(bottom = LocalAppBarHeight.current)),
         content = content,
     )
 }
@@ -139,7 +146,7 @@ fun DemoMark() {
     var tick by remember { mutableStateOf(0) }
     Box {
         Text("Demo", color = Color.White, style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.18f)).clickable { open = true }
+            modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(16.dp)).background(HeaderButton).clickable { open = true }
                 .padding(horizontal = 10.dp, vertical = 6.dp))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text("Demomodus mit Beispieldaten. Es werden keine Daten gesendet.", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary,
@@ -197,7 +204,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
 }
 
 /** Inhalt der Seite mit Standardabständen. */
-fun PaddingValues.content(extraBottom: Int = 96): PaddingValues = PaddingValues(
+fun PaddingValues.content(extraBottom: Int = 24): PaddingValues = PaddingValues(
     start = 16.dp, end = 16.dp, top = calculateTopPadding() + 8.dp, bottom = calculateBottomPadding() + extraBottom.dp,
 )
 

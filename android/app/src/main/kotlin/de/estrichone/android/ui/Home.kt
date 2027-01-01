@@ -1,5 +1,9 @@
 package de.estrichone.android.ui
 
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
@@ -72,9 +76,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -167,9 +169,6 @@ fun HomeScreen() {
     }
     val approvals = vacation?.takeIf { it.canApprove }?.pendingApprovals ?: 0
 
-    // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
-    val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
-    val tablet = isTabletLayout()
     // Neueste ungelesene Unterhaltung (nicht stummgeschaltet) für die Karte „Neue Nachricht“.
     val chat by session.chat.collectAsState()
     val unreadChat = chat?.takeIf { it.isAvailable }?.unreadCount ?: 0
@@ -178,44 +177,24 @@ fun HomeScreen() {
         message.value = if (unreadChat == 0) null else runCatching { withContext(Dispatchers.IO) { session.api.chatConversations() } }.getOrNull()
             ?.filter { it.unreadCount > 0 && !it.muted }?.maxByOrNull { it.lastActivity ?: Instant.EPOCH }
     }
-    val greeting = "${Dates.greeting(clock)}, ${de.estrichone.core.PersonName.short(session.user.displayName)}"
-    ScreenScaffold(greeting, root = true, subtitle = Dates.long(today), titleLines = 2, headerBelow = {
-        // Zweite Zeile der Kopfzeile: rechts Kalender, Benachrichtigungen und Menü.
-        Tinted(Color.White) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                DemoMark()
-                if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
-                NotificationAction()
-                HomeOverflow()
-            }
+    ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = {
+        // Auf dem Tablet stehen Suche und Mitteilungen schon in der Kopfzeile.
+        if (LocalAppBar.current?.tablet != true) {
+            IconButton(onClick = { nav.searchSites() }) { Icon(Icons.Outlined.Search, "Baustelle, Kunde oder Ort suchen") }
+            NotificationAction()
         }
     }) { padding ->
-        // Nach unten ziehen: abgleichen und Plan, Hinweise und Zähler neu laden.
-        PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
-            val planning = modules.isOn(AppModules.PLANNING)
-            // Planer (Recht zur Planung): Disposition des Tages als kompakte Zeile gleich unter den Mitteilungen.
-            val planner = planning && DispatchDesk.PERMISSION_MANAGE in permissions
-            val showsTasks = modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)
-            val todays = plan?.assignments?.filter { it.day == today.toString() }.orEmpty()
-            val day = TodayOverview.plan(todays, clock)
-            val internalToday = plan?.internalOn(today.toString()).orEmpty()
+        val planning = modules.isOn(AppModules.PLANNING)
+        // Planer (Recht zur Planung): Disposition des Tages als kompakte Zeile gleich unter den Mitteilungen.
+        val planner = planning && DispatchDesk.PERMISSION_MANAGE in permissions
+        val showsTasks = modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)
+        val todays = plan?.assignments?.filter { it.day == today.toString() }.orEmpty()
+        val day = TodayOverview.plan(todays, clock)
+        val internalToday = plan?.internalOn(today.toString()).orEmpty()
+        // Links bzw. oben der Tag: eigene Einsätze, Erfassen, neue Nachricht, für Planer die Disposition.
+        val dayItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             // Wartung, Störung und Warnungen stehen groß ganz oben, vor allem anderen.
             item(key = "noticeCards") { TodayNoticeCards(session, noticeState) }
-            message.value?.let { c ->
-                item(key = "message") {
-                    NewMessageCard(c, canReply = chat?.readOnly != true && c.canPost, onOpen = { nav.openChat(c.id) }, onRead = {
-                        scope.launch {
-                            runCatching { withContext(Dispatchers.IO) { session.api.markChatRead(c.id) } }
-                                .onSuccess { message.value = null; session.refreshCounters() }
-                                .onFailure { model.error("Als gelesen markieren geht nur mit Verbindung zum Server.") }
-                        }
-                    })
-                }
-            }
-            item(key = "search") { HomeSearch { nav.searchSites() } }
-            item(key = "start") { StartTiles(wide = !tablet) }
             item(key = "status") {
                 OfflineBanner(session)
                 // Ruhiger Übertragungsstand: nur sichtbar, wenn etwas wartet oder gescheitert ist.
@@ -276,6 +255,39 @@ fun HomeScreen() {
                     }
                 }
             }
+            // Foto, Tagesbericht und Material; die Baustelle wird danach gewählt (heutige Einsätze stehen oben).
+            val captures = listOf(CreateItem.Photo, CreateItem.Diary, CreateItem.Material).filter { it.isAvailable(modules, permissions) }
+            if (captures.isNotEmpty()) {
+                item(key = "capture-label") { SectionHeader("Schnell erfassen") }
+                item(key = "capture") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        captures.forEach { item ->
+                            SmallTile(when (item) { CreateItem.Photo -> "Fotos"; CreateItem.Material -> "Material"; else -> item.title }, item.icon, Tone.Amber,
+                                Modifier.weight(1f).testTag("capture-${item.name}")) { nav.create(item) }
+                        }
+                    }
+                }
+            }
+            message.value?.let { c ->
+                item(key = "message") {
+                    NewMessageCard(c, canReply = chat?.readOnly != true && c.canPost, onOpen = { nav.openChat(c.id) }, onRead = {
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { session.api.markChatRead(c.id) } }
+                                .onSuccess { message.value = null; session.refreshCounters() }
+                                .onFailure { model.error("Als gelesen markieren geht nur mit Verbindung zum Server.") }
+                        }
+                    })
+                }
+            }
+            // Weiteres zum Tag steht unten: Disposition und, für Planung und Bauleitung, alle Einsätze mit Tagesbesetzung.
+            if (planner) {
+                item(key = "day-label") { SectionHeader("Weiteres zum Tag") }
+                item(key = "dispatch") { Minor { DispatchTodayRow(status.outcome) } }
+                item(key = "staffing") { Minor { StaffingToday(status.outcome) } }
+            }
+        }
+        // Rechts bzw. darunter: was wartet und was als Nächstes ansteht.
+        val sideItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             if (approvals > 0 || showsTasks) {
                 item(key = "tasks-label") {
                     SectionHeader(if (approvals > 0) "Aufgaben und Freigaben" else "Offene Aufgaben",
@@ -346,13 +358,24 @@ fun HomeScreen() {
                     }
                 }
             }
-            // Weiteres zum Tag steht unten: Disposition und, für Planung und Bauleitung, alle Einsätze mit Tagesbesetzung.
-            if (planner) {
-                item(key = "day-label") { SectionHeader("Weiteres zum Tag") }
-                item(key = "dispatch") { Minor { DispatchTodayRow(status.outcome) } }
-                item(key = "staffing") { Minor { StaffingToday(status.outcome) } }
-            }
         }
+        // Nach unten ziehen: abgleichen und Plan, Hinweise und Zähler neu laden.
+        PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints {
+                if (maxWidth >= 860.dp) {
+                    val side = (maxWidth * 0.36f).coerceIn(340.dp, 420.dp)
+                    Row(Modifier.fillMaxSize()) {
+                        LazyColumn(contentPadding = padding.content(), modifier = Modifier.weight(1f).fillMaxHeight()) { dayItems() }
+                        LazyColumn(contentPadding = PaddingValues(end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
+                            modifier = Modifier.width(side).fillMaxHeight().testTag("todaySide")) { sideItems() }
+                    }
+                } else {
+                    LazyColumn(contentPadding = padding.content(), modifier = Modifier.fillMaxSize()) {
+                        dayItems()
+                        sideItems()
+                    }
+                }
+            }
         }
     }
 }
@@ -368,49 +391,6 @@ private fun Minor(content: @Composable () -> Unit) {
     }
 }
 
-/** Suchfeld der Startseite: öffnet die Suche über alle Baustellen und Kunden. */
-@Composable
-private fun HomeSearch(onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(FieldRadius)).background(tones.card).border(1.dp, tones.separator, RoundedCornerShape(FieldRadius)).clickable(onClick = onClick)
-        .heightIn(min = 52.dp).padding(horizontal = 16.dp).testTag("homeSearch"), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Search, null, tint = tones.textSecondary)
-        Text("Baustelle, Kunde oder Ort suchen", style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
-    }
-}
-
-/** „⋮“ oben rechts auf Heute: Synchronisation, Meine Woche, „Material erfassen“ (mit Baustellenauswahl) und, wenn verknüpft, Microsoft Teams. */
-@Composable
-private fun HomeOverflow() {
-    val nav = LocalNav.current
-    val model = LocalModel.current
-    val context = LocalContext.current
-    val teams by LocalSession.current.teams.collectAsState()
-    val modules by LocalSession.current.modules.collectAsState()
-    val permissions by LocalSession.current.permissions.collectAsState()
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Weitere Aktionen") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Synchronisation") }, leadingIcon = { Icon(Icons.Filled.CloudDone, null) },
-                onClick = { open = false; nav.push(Route.Sync) })
-            DropdownMenuItem(text = { Text("Meine Woche") }, leadingIcon = { Icon(Icons.Filled.CalendarMonth, null) },
-                onClick = { open = false; nav.push(Route.Week) })
-            // Material erfassen: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
-            if (SiteTask.Material.isAvailable(modules, permissions)) {
-                DropdownMenuItem(text = { Text(SiteTask.Material.title) }, leadingIcon = { Icon(SiteTask.Material.icon, null) },
-                    onClick = { open = false; nav.captureTask = SiteTask.Material.with(null) })
-            }
-            teams?.takeIf { it.available }?.homeTargets?.let { target ->
-                DropdownMenuItem(text = { Text("In Teams öffnen") }, leadingIcon = { Icon(Icons.Filled.Groups, null) }, onClick = {
-                    open = false
-                    if (!Links.teams(context, target)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
-                })
-            }
-        }
-    }
-}
-
 /** Einsatz an einem der nächsten Tage (der Tag steht als Beschriftung darüber): Zeit, Bauvorhaben, Adresse, Tätigkeit, rechts Route. */
 @Composable
 fun WeekRow(job: PlannedJob, me: String? = null, onClick: () -> Unit) = JobRow(job, TodayGlance.Phase.Unknown, me, onClick)
@@ -422,7 +402,7 @@ fun CompactJobRow(job: PlannedJob, phase: TodayGlance.Phase, me: String? = null)
     JobRow(job, phase, me) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
 }
 
-/** Einsatz-Zeile: Beginn fett mit Ende darunter, Bauvorhaben, Adresse, Tätigkeit mit Kolonne und wer mitfährt, rechts der gelbe Routenknopf. */
+/** Einsatz-Zeile: Beginn fett mit Ende darunter, Bauvorhaben, Adresse, Tätigkeit mit Kolonne und wer mitfährt, rechts der Routenknopf. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun JobRow(job: PlannedJob, phase: TodayGlance.Phase, me: String?, onClick: () -> Unit) {

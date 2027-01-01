@@ -1,5 +1,6 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,9 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,10 +73,10 @@ fun InquiriesScreen() {
     ScreenScaffold("Anfragen") { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                OutlinedTextField(search, { search = it }, label = { Text("Name, Ort oder Nummer suchen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(openOnly, { openOnly = true }, label = { Text("Offen") })
-                    FilterChip(!openOnly, { openOnly = false }, label = { Text("Alle") })
+                SearchField(search, { search = it }, "Name, Ort oder Nummer suchen", Modifier.padding(bottom = 10.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("inquiryFilter")) {
+                    SegmentedButton(selected = openOnly, onClick = { openOnly = true }, shape = segmentShape(0, 2)) { Text("Offen", maxLines = 1) }
+                    SegmentedButton(selected = !openOnly, onClick = { openOnly = false }, shape = segmentShape(1, 2)) { Text("Alle", maxLines = 1) }
                 }
             }
             item {

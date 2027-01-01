@@ -78,8 +78,6 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         de.estrichone.android.ui.Live.polling = false
         // Heute: „Jetzt“ beim ersten Einsatz wie auf iOS (9:41).
         de.estrichone.android.ui.Live.fixedTime = java.time.LocalTime.of(9, 41)
-        // Tablet: die übrigen Szenen zeigen die vollständige Bauakte; „bauakte-vor-ort“ schaltet die Ansicht vor Ort ein.
-        de.estrichone.android.ui.Live.onSiteDefault = false
     }
 
     private fun demo(): AppModel {
@@ -121,6 +119,12 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
         // Der Sperrbildschirm liegt in einem eigenen Fenster über der App: das oberste Fenster aufnehmen.
         compose.onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureRoboImage("build/outputs/roborazzi/$device-$name-$suffix.png")
+    }
+
+    /** Abschnitt der Bauakte zeigen; in zwei Spalten (Tablet) stehen alle Abschnitte gemeinsam unter „board“. */
+    private fun showSection(key: String) {
+        val list = compose.onNodeWithTag("bauakteDetailList")
+        try { list.performScrollToKey(key) } catch (_: IllegalArgumentException) { list.performScrollToKey("board") }
     }
 
     private fun main(name: String, tab: Tab, routes: List<Route> = emptyList()) = scene(name, tab, {}) { routes }
@@ -313,18 +317,15 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun bauakte() = main("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))
 
-    /** Tablet quer: Bauakte vor Ort (Status im Kopf; Route, Anrufen, Tagesbericht; Information mit Kenndaten, Aufgaben und Mängel). */
+    /** „Bearbeiten“: alle Angaben der Bauakte auf einer Seite, auf dem Tablet mit Registern links. */
     @Test
-    fun bauakteVorOrt() {
-        org.junit.Assume.assumeTrue(device == "tablet")
-        scene("bauakte-vor-ort", Tab.Bauakten, { de.estrichone.android.ui.Live.onSiteDefault = true }) { listOf(Route.Bauakte(DemoData.EFH)) }
-    }
+    fun bauakteBearbeiten() = main("bauakte-bearbeiten", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object", all = true)))
 
     /** Tablet: Startkacheln für die Hauptbereiche oben auf „Heute“, darunter der heutige Einsatz. */
     @Test
     fun startKacheln() {
         org.junit.Assume.assumeTrue(device == "tablet")
-        main("start-kacheln", Tab.Today)
+        main("start-kacheln", Tab.Start)
     }
 
     /** Tablet: Tagesberichte der Bauakte als Liste mit Spalten, der neueste Bericht aufgeklappt. */
@@ -342,13 +343,13 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Baustellenbedingungen der Bauakte: Bezeichnung über Wert, lange Hinweise linksbündig umbrochen. */
     @Test
     fun bauakteBedingungen() = scene("bauakte-bedingungen", Tab.Bauakten, {}, act = {
-        compose.onNodeWithTag("bauakteDetailList").performScrollToKey("conditions")
+        showSection("conditions")
     }) { listOf(Route.Bauakte(DemoData.EFH)) }
 
     /** Nächster Termin für Planer: Einplanen, Mitarbeiter und Verschieben gleich breit, Beschriftung einzeilig. */
     @Test
     fun bauakteTermin() = scene("bauakte-termin", Tab.Bauakten, {}, act = {
-        compose.onNodeWithTag("bauakteDetailList").performScrollToKey("next")
+        showSection("next")
     }) { listOf(Route.Bauakte(DemoData.EFH)) }
 
     /** Wie [bauakteTermin] mit sehr großer Schrift: Aktionen untereinander über die ganze Breite. */
@@ -356,7 +357,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun bauakteTerminGross() {
         val model = demo()
         val session = model.session.value!!
-        shot("bauakte-termin-gross", act = { compose.onNodeWithTag("bauakteDetailList").performScrollToKey("next") }) {
+        shot("bauakte-termin-gross", act = { showSection("next") }) {
             val nav = remember { Nav(Tab.Bauakten).also { it.set(Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH))) } }
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(
@@ -597,8 +598,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     }
 
     /** Neue Bauakte als geführter Ablauf (Vollbild), Schritte mit erfundenen Beispielangaben. */
-    private fun newBauakte(name: String, step: de.estrichone.android.ui.NewBauakteStep) {
+    private fun newBauakte(name: String, step: de.estrichone.android.ui.NewBauakteStep?, created: Boolean = false) {
         de.estrichone.android.ui.NewBauaktePreset.step = step
+        de.estrichone.android.ui.NewBauaktePreset.created = created
         try {
             val model = demo()
             val session = model.session.value!!
@@ -611,14 +613,27 @@ abstract class ScreenshotBase(private val device: String, private val appearance
             }
         } finally {
             de.estrichone.android.ui.NewBauaktePreset.step = null
+            de.estrichone.android.ui.NewBauaktePreset.created = false
         }
     }
 
     @Test
-    fun neueBauakteKunde() = newBauakte("neue-bauakte-1-kunde", de.estrichone.android.ui.NewBauakteStep.Customer)
+    fun neueBauakteStart() = newBauakte("neue-bauakte-0-start", null)
 
     @Test
-    fun neueBauakteBaustelle() = newBauakte("neue-bauakte-2-baustelle", de.estrichone.android.ui.NewBauakteStep.Site)
+    fun neueBauakteBaustelle() = newBauakte("neue-bauakte-1-baustelle", de.estrichone.android.ui.NewBauakteStep.Site)
+
+    @Test
+    fun neueBauakteAufbau() = newBauakte("neue-bauakte-2-aufbau", de.estrichone.android.ui.NewBauakteStep.BuildUp)
+
+    @Test
+    fun neueBauakteVorOrt() = newBauakte("neue-bauakte-3-vor-ort", de.estrichone.android.ui.NewBauakteStep.OnSite)
+
+    @Test
+    fun neueBauakteAbschluss() = newBauakte("neue-bauakte-4-abschluss", de.estrichone.android.ui.NewBauakteStep.Finish)
+
+    @Test
+    fun neueBauakteFertig() = newBauakte("neue-bauakte-5-fertig", de.estrichone.android.ui.NewBauakteStep.Finish, created = true)
 
     /** Nur einen Abschnitt der Bauakte bearbeiten (Blatt über „Bearbeiten“), Inhalt ohne Blatt aufgenommen. */
     private fun sectionEditor(name: String, section: de.estrichone.android.ui.BauakteSection) {
@@ -681,18 +696,6 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun abschnittBedingungen() = sectionEditor("abschnitt-bedingungen", de.estrichone.android.ui.BauakteSection.Conditions)
 
-    @Test
-    fun neueBauakteObjekt() = newBauakte("neue-bauakte-3-objekt", de.estrichone.android.ui.NewBauakteStep.Project)
-
-    @Test
-    fun neueBauakteBedingungen() = newBauakte("neue-bauakte-4-bedingungen", de.estrichone.android.ui.NewBauakteStep.Conditions)
-
-    @Test
-    fun neueBauakteTermine() = newBauakte("neue-bauakte-5-termine", de.estrichone.android.ui.NewBauakteStep.Schedule)
-
-    @Test
-    fun neueBauakteAbschluss() = newBauakte("neue-bauakte-6-abschluss", de.estrichone.android.ui.NewBauakteStep.Details)
-
     /** Basisdaten erfassen, Schritt Baustellenbedingungen: Kacheln, Ja/Nein, Ort nur bei „ja“, Fotos zum Mischplatz mit Kamera. */
     @Test
     fun basisdatenBedingungen() {
@@ -713,15 +716,6 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun basisdatenHeizung() = scene("basisdaten-heizung", Tab.Bauakten, {}, act = {
         compose.onNodeWithTag("basicsOption-thinLayer").performScrollTo().performClick()
     }) { listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")) }
-
-    /** Wichtigste Angaben, Fußbodenheizung antippen: bei „Ja“ direkt darunter die Art der Fußbodenheizung (mit „Keine Angabe“). */
-    @Test
-    fun basisdatenFbh() = scene("basisdaten-fbh", Tab.Bauakten, {}, act = {
-        // Die Karte steht unterhalb des ersten Bildschirms und wird erst beim Scrollen aufgebaut.
-        compose.onNodeWithTag("bauakteDetailList").performScrollToKey("keyData")
-        compose.onNode(androidx.compose.ui.test.hasText("Fußbodenheizung") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("keyFacts")))
-            .performScrollTo().performClick()
-    }) { listOf(Route.Bauakte(DemoData.EFH)) }
 
     /** Basisdaten erfassen, Schritt Beteiligte. */
     @Test

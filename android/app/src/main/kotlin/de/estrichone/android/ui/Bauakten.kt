@@ -6,19 +6,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -28,32 +24,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import de.estrichone.core.onlineBauakten
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -66,29 +54,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.estrichone.android.Session
 import de.estrichone.core.Bauakte
 import de.estrichone.core.BauakteRights
-import de.estrichone.core.BauakteStatus
-import de.estrichone.core.BauakteTemplate
 import de.estrichone.core.Dates
-import de.estrichone.core.NewCustomer
 import de.estrichone.core.PlannedJob
 import de.estrichone.core.SiteList
 import de.estrichone.core.allOnlineBauakten
 import java.time.LocalDate
 
 /**
- * Baustellen: oben „Meine Baustellen“ (zuständig oder als Beteiligter eingetragen) und „Alle Baustellen“ (auch nicht zugeteilte,
- * online geladen), Suche, Filter (Heute, Laufend, Status, Alle) mit Anzahl, kompakte Zeilen mit Nummer, Bauvorhaben, Ort,
- * Status-Kennzeichen und nächstem Termin. Heute eingeplante zuerst, dann nach Status und nächstem Termin.
+ * Baustellen wie auf iOS: Umschalter „Meine“ (zuständig oder als Beteiligter eingetragen), „Alle“ (auch nicht zugeteilte, online geladen)
+ * und „Archiv“, Suche, Filter nach Status als Symbol im Kopf. Heute eingeplante zuerst, dann je Status ein Abschnitt.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,6 +122,12 @@ fun BauaktenScreen(selected: String?) {
 
     val others = remember(online, filter, search) { online.filter { search.isNotBlank() || SiteList.matches(filter, it.phase, isToday = false) } }
 
+    LaunchedEffect(nav.createsSite) {
+        if (nav.createsSite) {
+            nav.createsSite = false
+            creating = true
+        }
+    }
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(nav.opensSearch) {
         if (nav.opensSearch) {
@@ -151,38 +137,50 @@ fun BauaktenScreen(selected: String?) {
         }
     }
 
-    ScreenScaffold("Baustellen", root = true, subtitle = (counts[SiteList.Filter.Running] ?: 0).let { if (it == 1) "1 laufende Baustelle" else "$it laufende Baustellen" }, floating = {
-        if (BauakteRights.orUnknown(granted).createsBauakten) FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "Neue Bauakte") }
+    val archive = filter == SiteList.Filter.Done
+    var filterMenu by remember { mutableStateOf(false) }
+    val filtered = filter != SiteList.Filter.Running && !archive
+    ScreenScaffold("Baustellen", root = true, floating = {
+        if (BauakteRights.orUnknown(granted).createsBauakten) ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Outlined.Apartment, null) }, text = { Text("Neue Bauakte") })
+    }, actions = {
+        Box {
+            IconButton(onClick = { filterMenu = true }, modifier = Modifier.testTag("siteFilter")) {
+                Icon(Icons.Filled.FilterList, if (filtered) "Filter, ${filter.title}" else "Filter")
+            }
+            DropdownMenu(filterMenu, { filterMenu = false }) {
+                // Filter je Status nur für aktivierte Status mit Bauakten; Bauakten in deaktivierten stehen unter „Laufend“ und „Alle“.
+                SiteList.Filter.entries.filter { it.always || ((counts[it] ?: 0) > 0 && SiteList.enabled(it, enabledPhases)) || filter == it }.forEach { f ->
+                    DropdownMenuItem(text = { Text("${f.title} (${counts[f] ?: 0})", fontWeight = if (f == filter) FontWeight.SemiBold else null) },
+                        leadingIcon = { if (f == filter) Icon(Icons.Filled.Check, "Gewählt") }, onClick = { filterMenu = false; filter = f })
+                }
+            }
+        }
     }) { padding ->
         // Nach unten ziehen: sofort abgleichen (neue Bauakten, Änderungen aus dem Büro).
         PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = padding.content()) {
             item(key = "search", contentType = "search") {
                 OfflineBanner(session)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("siteOwner")) {
-                    listOf(true to "Meine Baustellen", false to "Alle Baustellen").forEachIndexed { index, (value, title) ->
-                        SegmentedButton(selected = mine == value, onClick = { chosen = value; prefs.siteListMine = value }, icon = {},
-                            shape = SegmentedButtonDefaults.itemShape(index, 2), modifier = Modifier.heightIn(min = 48.dp),
-                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.primary, activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                                activeBorderColor = MaterialTheme.colorScheme.primary, inactiveContainerColor = tones.card, inactiveBorderColor = MaterialTheme.colorScheme.primary)) {
-                            Text(title, maxLines = 1, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                SearchField(search, { search = it }, "Nummer, Bauvorhaben, Kunde, Ort", Modifier.focusRequester(searchFocus))
+                // Die Suche geht über alle Baustellen, dann ohne Umschalter.
+                if (search.isBlank()) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("siteOwner")) {
+                    SegmentedButton(selected = !archive && mine, onClick = { chosen = true; prefs.siteListMine = true; if (archive) filter = SiteList.Filter.Running },
+                        shape = segmentShape(0, 3)) { Text("Meine", maxLines = 1) }
+                    SegmentedButton(selected = !archive && !mine, onClick = { chosen = false; prefs.siteListMine = false; if (archive) filter = SiteList.Filter.Running },
+                        shape = segmentShape(1, 3)) { Text("Alle", maxLines = 1) }
+                    SegmentedButton(selected = archive, onClick = { filter = SiteList.Filter.Done }, shape = segmentShape(2, 3)) { Text("Archiv", maxLines = 1) }
                 }
-                SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde", Modifier.focusRequester(searchFocus))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Archiv, Alle.
-                    // Filter je Status nur für aktivierte Status (Statuskonfiguration); Bauakten in deaktivierten stehen unter „Laufend“ und „Alle“.
-                    SiteList.Filter.entries.filter { it.always || ((counts[it] ?: 0) > 0 && SiteList.enabled(it, enabledPhases)) || filter == it }.forEach { f ->
-                        FilterChip(selected = filter == f && search.isBlank(), onClick = { filter = f }, label = { Text("${f.title} ${counts[f] ?: 0}") }, modifier = Modifier.heightIn(min = 40.dp))
-                    }
+                if (filtered && search.isBlank()) Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Filter: ${filter.title}", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { filter = SiteList.Filter.Running }) { Text("Zurücksetzen") }
                 }
             }
             if (list.isEmpty() && others.isEmpty()) {
                 item(key = "empty") {
-                    EmptyState(Icons.Outlined.Apartment, if (search.isBlank()) "Keine Baustellen in „${filter.title}“" else "Keine Bauakte gefunden",
-                        if (search.isBlank() && mine) "Hier stehen Baustellen, für die Sie zuständig oder als Beteiligter eingetragen sind. Alle weiteren finden Sie unter „Alle Baustellen“."
-                        else if (search.isBlank()) "Wählen Sie oben einen anderen Filter oder legen Sie eine neue Bauakte an."
+                    EmptyState(Icons.Outlined.Apartment, if (archive) "Keine abgeschlossenen Bauakten" else if (search.isBlank()) "Keine Baustellen in „${filter.title}“" else "Keine Bauakte gefunden",
+                        if (search.isBlank() && archive) "Abgeschlossene, stornierte und abgelehnte Bauakten erscheinen hier."
+                        else if (search.isBlank() && mine) "Hier stehen Baustellen, für die Sie zuständig oder als Beteiligter eingetragen sind. Alle weiteren finden Sie unter „Alle“."
+                        else if (search.isBlank()) "Wählen Sie einen anderen Filter oder legen Sie eine neue Bauakte an."
                         else "Suche nach Nummer, Bauvorhaben, Adresse, Kunde oder Kundennummer.")
                 }
             }
@@ -198,7 +196,10 @@ fun BauaktenScreen(selected: String?) {
             }
             if (todayList.isNotEmpty() && filter != SiteList.Filter.Today) group("today", "Heute im Einsatz (${todayList.size})", todayList)
             val rest = list.filter { it !in todayList || filter == SiteList.Filter.Today }
-            if (rest.isNotEmpty()) group("rest", if (search.isBlank()) "${filter.title} (${rest.size})" else "Treffer (${rest.size})", rest)
+            // Laufende Baustellen je Status ein Abschnitt, sonst eine Liste.
+            if (search.isBlank() && filter == SiteList.Filter.Running) rest.groupBy { it.phase }.toSortedMap(compareBy { it.order }).forEach { (phase, rows) ->
+                group("phase-${phase.raw}", "${phase.label} (${rows.size})", rows)
+            } else if (rest.isNotEmpty()) group("rest", if (search.isBlank()) "${filter.title} (${rest.size})" else "Treffer (${rest.size})", rest)
             if (others.isNotEmpty()) {
                 item(key = "label-online", contentType = "label") { GroupLabel("Weitere Baustellen (${others.size}, nur ansehen)") }
                 itemsIndexed(others, key = { _, b -> "online-${b.id}" }, contentType = { _, _ -> "online" }) { index, b ->
@@ -206,9 +207,8 @@ fun BauaktenScreen(selected: String?) {
                         Row(Modifier.fillMaxWidth().clickable { nav.set(nav.tab, listOf(Route.Bauakte(b.id.lowercase()))) }
                             .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Secondary(b.number ?: "ohne Nummer", maxLines = 1)
-                                Secondary(listOfNotNull(b.street, b.city).joinToString(", "), maxLines = 1)
+                                Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Secondary(listOfNotNull(b.number ?: "ohne Nummer", b.city?.ifBlank { null } ?: b.street).joinToString(", "), maxLines = 1)
                             }
                             PhaseChip(b.phase)
                             Icon(Icons.Outlined.Visibility, "Nur ansehen", tint = tones.textSecondary, modifier = Modifier.padding(start = 8.dp))
@@ -222,7 +222,7 @@ fun BauaktenScreen(selected: String?) {
     if (creating) NewBauakteSheet(onDismiss = { creating = false }) { id -> creating = false; nav.set(nav.tab, listOf(Route.Bauakte(id))) }
 }
 
-/** Kompakte Zeile: Bauvorhaben fett, darunter Nummer, Ort und Kunde, nächster Termin (heute in der Akzentfarbe); rechts Status und Pfeil. */
+/** Kompakte Zeile: Bauvorhaben, darunter Nummer und Ort, heutiger bzw. nächster Termin in Blau; rechts der Status. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BauakteRow(b: Bauakte, customer: de.estrichone.core.Contact?, job: PlannedJob?, selected: Boolean = false, today: LocalDate = LocalDate.now(Dates.zone), onClick: () -> Unit) {
@@ -230,32 +230,20 @@ fun BauakteRow(b: Bauakte, customer: de.estrichone.core.Contact?, job: PlannedJo
     Row(
         Modifier.fillMaxWidth().background(if (selected) tones.infoSoft else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClickLabel = "Aktionen", onLongClick = { menu = true })
-            .heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            .heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Langes Drücken: für Planer Einplanen, dazu Route, Foto, Tagebuch, Mangel direkt aus der Liste.
         Box { SiteQuickMenu(menu, { menu = false }, b.id, b.addressLine, b.latitude, b.longitude) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(8.dp))
-                SyncMark(b.syncState)
-            }
-            Secondary(b.numberText, maxLines = 1)
-            Secondary(listOfNotNull(listOfNotNull(b.postalCode, b.city).joinToString(" ").ifBlank { null } ?: b.addressLine, customer?.name).joinToString(", "), maxLines = 1)
-            if (job != null) {
-                val isToday = job.day == today.toString()
-                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CalendarMonth, null, tint = if (isToday) MaterialTheme.colorScheme.primary else tones.textSecondary, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(listOfNotNull(SiteList.appointmentText(job, today), job.activity).joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (isToday) MaterialTheme.colorScheme.primary else tones.textSecondary, style = MaterialTheme.typography.labelLarge)
-                }
-            }
+            Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Secondary(listOfNotNull(b.numberText, b.city?.trim()?.ifEmpty { null } ?: b.addressLine).joinToString(", "), maxLines = 1)
+            if (job != null) Text(SiteList.appointmentText(job, today), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
+        Spacer(Modifier.width(8.dp))
+        SyncMark(b.syncState)
         PhaseChip(b.phase, Modifier.padding(start = 8.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.size(20.dp))
     }
 }
 

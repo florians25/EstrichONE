@@ -31,9 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -292,7 +290,7 @@ private fun CustomerRemovalDialog(contact: Contact, canDelete: Boolean, canArchi
         text = {
             Column {
                 when {
-                    r == null && error == null -> Text("Bezüge werden geprüft …")
+                    r == null && error == null -> Text("Bezüge werden geprüft")
                     r != null && r.deletable -> {
                         Text("${contact.name} hat keine Bauakten, Anrufe oder andere verknüpfte Daten. Stammdaten, Telefonnummern, E-Mail-Adressen, " +
                             "Notiz und Ansprechpartner werden endgültig entfernt." + (r.customerNumber?.let { " Die Kundennummer $it wird nicht erneut vergeben." } ?: ""))

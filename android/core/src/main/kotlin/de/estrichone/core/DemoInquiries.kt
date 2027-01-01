@@ -50,6 +50,7 @@ class DemoInquiries {
         when (parts.getOrNull(2)) {
             "messages" -> { item.waiting = false; item.added += entry("messageToCustomer", 0, text, user = user) }
             "notes" -> item.added += entry("note", 0, text, user = user)
+            "convert" -> return 422 to json("code" to "DEMO", "detail" to "Im Demomodus lassen sich Anfragen nicht in Bauakten übernehmen.")
             "status" -> {
                 item.status = body.str("status") ?: item.status
                 item.added += entry("statusChanged", 0, status = item.status, user = user)

@@ -26,8 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -107,8 +105,7 @@ internal fun PlanPeopleSheet(job: StaffingDay.Job, day: StaffingDay, dayTitle: S
             .map { (title, kind) -> title to others.filter { DailyStaffing.status(it.id, day).kind == kind } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         SheetHeader("Personen einteilen", job.title, onDismiss)
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,
-            leadingIcon = { Icon(Icons.Filled.Search, null) }, label = { Text("Name suchen") })
+        SearchField(search, { search = it }, "Name suchen", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(Space.s)) {
             val filled = sections.filter { it.second.isNotEmpty() }
             if (filled.isEmpty()) {
@@ -298,8 +295,7 @@ internal fun PlanSiteSheet(desk: DispatchDesk, dayTitle: String, onDismiss: () -
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         SheetHeader("Einsatz anlegen", dayTitle, onDismiss)
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("planSiteSearch"), singleLine = true,
-            leadingIcon = { Icon(Icons.Filled.Search, null) }, label = { Text("Baustelle suchen") })
+        SearchField(search, { search = it }, "Baustelle suchen", Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("planSiteSearch"))
         LazyColumn(Modifier.weight(1f, fill = false).imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(Space.s)) {
             if (search.isBlank()) item(key = "internal") {
                 SectionCard {

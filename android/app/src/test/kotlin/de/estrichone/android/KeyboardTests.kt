@@ -120,11 +120,11 @@ class KeyboardTests {
 
     @Test
     fun kachelSchliesstDieTastatur() {
-        open(NewBauakteStep.Site)
-        compose.onNodeWithTag("newTitle").performScrollTo().performClick()
+        open(NewBauakteStep.OnSite)
+        compose.onNodeWithTag("siteNotesField").performScrollTo().performClick()
         settle()
-        compose.onNodeWithTag("basicsOption-${de.estrichone.core.BauakteTemplate.entries.last().key}").performScrollTo().performClick()
+        compose.onNodeWithTag("delivery-Van").performScrollTo().performClick()
         settle()
-        compose.onNodeWithTag("newTitle").assertIsNotFocused()
+        compose.onNodeWithTag("siteNotesField").assertIsNotFocused()
     }
 }

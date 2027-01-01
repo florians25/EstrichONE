@@ -1,9 +1,9 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.filled.PlayCircle
@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,17 +65,12 @@ import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -96,7 +90,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
 import de.estrichone.core.BauakteRights
-import de.estrichone.core.CheckResult
 import de.estrichone.core.FeedbackKind
 import de.estrichone.android.AppModel
 import de.estrichone.android.Session
@@ -108,19 +101,14 @@ import de.estrichone.core.ApiException
 import de.estrichone.core.ArchivedFiles
 import de.estrichone.core.Dates
 import de.estrichone.core.DiaryDetail
-import de.estrichone.core.DiaryWeather
 import de.estrichone.core.DocumentCategory
-import de.estrichone.core.FormField
 import de.estrichone.core.SiteNote
 import de.estrichone.core.WorkItemKind
-import de.estrichone.core.display
 import de.estrichone.core.formatNumber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import java.time.Instant
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.testTag
 import de.estrichone.core.InitialInspection
@@ -224,7 +212,7 @@ private fun PhotosArea(id: String) {
     fun shareSelected() = scope.launch {
         val files = photos.filter { it.id in selected }
         val loaded = files.mapIndexedNotNull { index, file ->
-            val text = if (file.isArchived) ArchivedFiles.LOADING_TEXT else "Wird vorbereitet …"
+            val text = if (file.isArchived) ArchivedFiles.LOADING_TEXT else "Wird vorbereitet"
             sharing = if (files.size > 1) "$text ${index + 1} von ${files.size}" else text
             session.content(file)?.let { Triple(it, file.shareName, file.shareMime) }
         }
@@ -308,7 +296,7 @@ fun PhotoScreen(fileId: String) {
         }
         IconButton(onClick = {
             scope.launch {
-                loading = ArchivedFiles.loadingText(f, if (f.isVideo) "Video wird vorbereitet …" else "Wird vorbereitet …")
+                loading = ArchivedFiles.loadingText(f, if (f.isVideo) "Video wird vorbereitet" else "Wird vorbereitet")
                 val bytes = loadForOpening(session, model, f)
                 loading = null
                 if (bytes != null) Links.share(context, bytes, f.shareName, f.shareMime)
@@ -329,7 +317,7 @@ fun PhotoScreen(fileId: String) {
                     // Video in der App mit Ton abspielen (echte Datei mit Videoendung im Cache).
                     IconButton(onClick = {
                         scope.launch {
-                            loading = ArchivedFiles.loadingText(f, "Video wird geladen …")
+                            loading = ArchivedFiles.loadingText(f, "Video wird geladen")
                             val bytes = loadForOpening(session, model, f)
                             loading = null
                             if (bytes != null) playing = withContext(Dispatchers.IO) { cacheVideo(context, bytes, f.shareName) }
@@ -477,9 +465,9 @@ private fun TasksArea(id: String) {
     }, floating = { AddButton("Aufgabe", { it.editsWork }) { adding = WorkItemKind.Task } }) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             item {
-                Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!showDone, { showDone = false }, label = { Text("Offen (${tasks.count { it.isOpen }})") })
-                    FilterChip(showDone, { showDone = true }, label = { Text("Alle (${tasks.size})") })
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("taskFilter")) {
+                    SegmentedButton(selected = !showDone, onClick = { showDone = false }, shape = segmentShape(0, 2)) { Text("Offen (${tasks.count { it.isOpen }})", maxLines = 1) }
+                    SegmentedButton(selected = showDone, onClick = { showDone = true }, shape = segmentShape(1, 2)) { Text("Alle (${tasks.size})", maxLines = 1) }
                 }
             }
             if (visible.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.Assignment, "Keine offenen Aufgaben", "Offene Aufgaben und Mängel erscheinen hier.") }
@@ -882,13 +870,13 @@ internal fun SiteConditionRows(
             }
         }
         points.forEachIndexed { index, point ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = FACT_INSET), color = tones.separator)
+            if (index > 0) RowDivider()
             SiteConditionLine(point, Modifier
                 .then(if (onEdit != null) Modifier.clickable(onClickLabel = "${point.label ?: "Hinweis"} ändern", onClick = onEdit) else Modifier)
-                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp), editable = onEdit != null)
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp))
         }
         if (showsFooter) {
-            if (points.isNotEmpty()) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
+            if (points.isNotEmpty()) RowDivider()
             Box(Modifier.padding(16.dp)) { footer() }
         }
     }
@@ -896,13 +884,10 @@ internal fun SiteConditionRows(
 
 /** Eine Angabe der Baustellenbedingungen, gleiche Zeile wie bei den Wichtigsten Angaben ([FactLine]). */
 @Composable
-internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier, editable: Boolean = false) {
+internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier) {
     FactLine(point.label ?: "Hinweis", point.status ?: point.text, valueIcon(point.id), modifier.testTag("conditionPoint-${point.id}"),
-        note = point.note, missing = point.missing, available = point.available, trailing = if (editable) ({ EditMark() }) else null)
+        note = point.note, missing = point.missing, available = point.available)
 }
-
-/** Einzug der Trennlinien unter [FactLine]: bündig mit dem Text. */
-internal val FACT_INSET = 52.dp
 
 /**
  * Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten): Symbol, kleine Bezeichnung, darunter der Wert. Jede
@@ -924,8 +909,8 @@ internal fun FactLine(
         }
     }
     Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = if (missing) tones.textTertiary else MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
+        IconTile(icon)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -947,10 +932,6 @@ internal fun FactLine(
         }
     }
 }
-
-/** Stift rechts in einer Zeile, die sich durch Antippen ändern lässt. */
-@Composable
-internal fun EditMark() = Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
 
 /** Auswahl aus einer Werteliste. */
 @Composable

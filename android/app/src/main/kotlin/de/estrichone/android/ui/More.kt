@@ -1,13 +1,11 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material.icons.filled.CloudUpload
 import de.estrichone.core.TransferStatus
 import de.estrichone.core.retryUpload
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,17 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Inbox
@@ -37,29 +30,16 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SwitchAccount
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.LocalGasStation
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.ui.platform.testTag
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -78,27 +58,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.BuildConfig
 import de.estrichone.android.support.Links
 import de.estrichone.core.AppModules
 import de.estrichone.core.ApiDate
 import de.estrichone.core.Dates
-import de.estrichone.core.DispatchDesk
-import de.estrichone.core.InboxNotification
 import de.estrichone.core.LockDelay
-import de.estrichone.core.NotificationInbox
 import de.estrichone.core.SyncOutcome
 import de.estrichone.core.WorkItemKind
-import de.estrichone.core.deleteNotification
-import de.estrichone.core.markAllNotificationsRead
-import de.estrichone.core.markNotificationRead
 import de.estrichone.core.notificationPreferences
-import de.estrichone.core.notifications
 import de.estrichone.core.saveNotificationPreference
 import de.estrichone.core.myTeamsCrewChats
 import de.estrichone.core.sessions
@@ -113,7 +83,6 @@ fun MoreScreen() {
     val model = LocalModel.current
     val nav = LocalNav.current
     val status by session.status.collectAsState()
-    val chat by session.chat.collectAsState()
     val teams by session.teams.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     // Teams-Chats der eigenen Kolonnen (nur mit Teams-Anbindung).
@@ -121,12 +90,10 @@ fun MoreScreen() {
         value = if (teams?.available == true) runCatching { withContext(Dispatchers.IO) { session.api.myTeamsCrewChats() } }.getOrDefault(emptyList()) else emptyList()
     }
     val unread by session.unreadNotifications.collectAsState()
-    val unreadTickets by session.unreadTickets.collectAsState()
     val modules by session.modules.collectAsState()
-    val permissions by session.permissions.collectAsState()
     var confirmReset by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
-    ScreenScaffold("Mehr", root = true) { padding ->
+    ScreenScaffold("Einstellungen", root = true) { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             item {
                 SectionCard {
@@ -142,100 +109,38 @@ fun MoreScreen() {
                     RowItem("Synchronisation", icon = Icons.Filled.Sync, value = status.shortText, showChevron = true, onClick = { nav.push(Route.Sync) })
                 }
             }
-            item { GroupLabel("Kommunikation") }
+            item { GroupLabel("App") }
             item {
                 SectionCard {
-                    if (chat?.isAvailable == true) {
-                        RowItem(if (chat?.readOnly == true) "Chat-Archiv" else "Chat", icon = Icons.Outlined.Forum, showChevron = true,
-                            onClick = { nav.openChat() }, trailing = { CountBadge(chat?.unreadCount ?: 0) })
-                        RowDivider()
-                    }
-                    // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
-                    teams?.takeIf { it.available }?.let { teamsStatus ->
-                        RowItem("Microsoft Teams", icon = Icons.Filled.Groups, value = teamsStatus.siteTeamName, showChevron = true,
-                            onClick = { if (!Links.teams(context, teamsStatus.homeTargets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
-                        RowDivider()
-                        crewChats.forEach { crewChat ->
-                            RowItem(crewChat.title, icon = Icons.Filled.Groups, value = "Teams-Chat", showChevron = true,
-                                onClick = { if (!Links.teams(context, crewChat.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
-                            RowDivider()
-                        }
-                    }
                     RowItem("Benachrichtigungen", icon = Icons.Outlined.Inbox, showChevron = true, onClick = { nav.push(Route.Inbox) }, trailing = { CountBadge(unread) })
-                }
-            }
-            val inquiries = de.estrichone.core.Inquiry.visible(modules, permissions)
-            val material = de.estrichone.core.MaterialOverview.visible(modules, permissions)
-            if (inquiries || material) {
-                item { GroupLabel("Büro") }
-                item {
-                    SectionCard {
-                        if (inquiries) RowItem("Anfragen", icon = Icons.Outlined.MarkEmailRead, subtitle = "Kundenanfragen ansehen und beantworten", showChevron = true,
-                            onClick = { nav.push(Route.Inquiries) })
-                        if (inquiries && material) RowDivider()
-                        if (material) RowItem("Materialbedarf", icon = Icons.Outlined.Inventory2, subtitle = "Erfasstes Material aller Baustellen",
-                            showChevron = true, onClick = { nav.push(Route.MaterialOverview) }, modifier = Modifier.testTag("moreMaterialOverview"))
-                    }
-                }
-            }
-            // Planung: Planer (Recht zur Planung) öffnen hier die Disposition, alle anderen „Wer fährt wohin“; dazu Meine Woche.
-            val calendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
-            if (modules.isOn(AppModules.PLANNING) || calendar) {
-                val planner = DispatchDesk.PERMISSION_MANAGE in permissions
-                val planning = modules.isOn(AppModules.PLANNING)
-                item { GroupLabel("Planung") }
-                item {
-                    SectionCard {
-                        if (calendar) {
-                            RowItem("Kalender", icon = Icons.Outlined.CalendarMonth, subtitle = "Termine, Baustellenplanung einblendbar", showChevron = true,
-                                onClick = { nav.push(Route.Calendar()) })
-                            if (planning) RowDivider()
-                        }
-                        if (planning) {
-                        RowItem(if (planner) "Disposition" else "Wer fährt wohin", icon = Icons.Filled.DirectionsCar,
-                            subtitle = if (planner) "Einsätze planen und Personen einteilen" else null, showChevron = true,
-                            onClick = { nav.push(Route.Dispatch()) })
-                        RowDivider()
-                        RowItem("Meine Woche", icon = Icons.Outlined.CalendarMonth, showChevron = true, onClick = { nav.push(Route.Week) })
-                        }
-                    }
-                }
-            }
-            // Systemeinstellungen › Module: Einträge abgeschalteter Module erscheinen nicht. Meine Aufgaben steht auf „Heute“.
-            val fuel = modules.isOn(AppModules.FUEL) && "fuel.record" in permissions
-            if (modules.isOn(AppModules.ABSENCE) || modules.isOn(AppModules.HELPDESK) || fuel) {
-                item { GroupLabel("Service") }
-                item {
-                    SectionCard {
-                        if (modules.isOn(AppModules.ABSENCE)) {
-                            RowItem("Urlaub und Abwesenheit", icon = Icons.Outlined.EventAvailable, showChevron = true, onClick = { nav.push(Route.Absences) })
-                        }
-                        if (fuel) {
-                            if (modules.isOn(AppModules.ABSENCE)) RowDivider()
-                            RowItem("Tankbelege", icon = Icons.Outlined.LocalGasStation, showChevron = true, onClick = { nav.push(Route.FuelReceipts) })
-                        }
-                        if (modules.isOn(AppModules.HELPDESK)) {
-                            if (modules.isOn(AppModules.ABSENCE) || fuel) RowDivider()
-                            RowItem(if ("helpdesk.agent" in permissions) "IT-Service/Helpdesk (Tickets bearbeiten)" else "IT-Service/Helpdesk",
-                                icon = Icons.Outlined.SupportAgent, showChevron = true, onClick = { nav.push(Route.Helpdesk) },
-                                trailing = { CountBadge(unreadTickets) })
-                            RowDivider()
-                            RowItem("Problem melden", icon = Icons.Outlined.ReportProblem, onClick = { nav.push(Route.ReportProblem) })
-                        }
-                    }
-                }
-            }
-            item { GroupLabel("Einstellungen") }
-            item {
-                SectionCard {
-                    RowItem("Sicherheit und Sperre", icon = Icons.Filled.Lock, showChevron = true, onClick = { nav.push(Route.Security) })
                     RowDivider()
                     RowItem("Mitteilungen", icon = Icons.Filled.Notifications, showChevron = true, onClick = { nav.push(Route.NotificationSettings) })
+                    RowDivider()
+                    RowItem("Sicherheit und Sperre", icon = Icons.Filled.Lock, showChevron = true, onClick = { nav.push(Route.Security) })
                     RowDivider()
                     RowItem("Darstellung", icon = Icons.Filled.Palette, showChevron = true, onClick = { nav.push(Route.Appearance) })
                     RowDivider()
                     RowItem("Info", icon = Icons.Filled.Info, value = BuildConfig.VERSION_NAME, showChevron = true, onClick = { nav.push(Route.About) })
                 }
+            }
+            // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
+            teams?.takeIf { it.available }?.let { teamsStatus ->
+                item { GroupLabel("Microsoft Teams") }
+                item {
+                    SectionCard {
+                        RowItem("Microsoft Teams", icon = Icons.Filled.Groups, value = teamsStatus.siteTeamName, showChevron = true,
+                            onClick = { if (!Links.teams(context, teamsStatus.homeTargets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
+                        crewChats.forEach { crewChat ->
+                            RowDivider()
+                            RowItem(crewChat.title, icon = Icons.Filled.Groups, value = "Teams-Chat", showChevron = true,
+                                onClick = { if (!Links.teams(context, crewChat.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
+                        }
+                    }
+                }
+            }
+            if (modules.isOn(AppModules.HELPDESK)) {
+                item { GroupLabel("Hilfe") }
+                item { SectionCard { RowItem("Problem melden", icon = Icons.Outlined.ReportProblem, showChevron = true, onClick = { nav.push(Route.ReportProblem) }) } }
             }
             // Demo beenden: oben links unter „Demo“ (nicht noch einmal hier).
             if (!session.isDemo) {
@@ -286,7 +191,7 @@ fun SyncScreen() {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(when {
-                                status.running -> "Wird abgeglichen …"
+                                status.running -> "Wird abgeglichen"
                                 status.offline -> "Offline"
                                 status.maintenanceMessage != null -> "Wartung des Servers"
                                 status.summary.isSettled -> "Alles übertragen"
@@ -610,9 +515,9 @@ fun MyTasksScreen() {
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
             item(key = "filter") {
                 SearchField(search, { search = it }, "Titel, Nummer oder Bauakte")
-                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!showDone, { showDone = false }, label = { Text("Offen (${tasks.count { it.isOpen }})") }, modifier = Modifier.heightIn(min = 40.dp))
-                    FilterChip(showDone, { showDone = true }, label = { Text("Alle (${tasks.size})") }, modifier = Modifier.heightIn(min = 40.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("taskFilter")) {
+                    SegmentedButton(selected = !showDone, onClick = { showDone = false }, shape = segmentShape(0, 2)) { Text("Offen (${tasks.count { it.isOpen }})", maxLines = 1) }
+                    SegmentedButton(selected = showDone, onClick = { showDone = true }, shape = segmentShape(1, 2)) { Text("Alle (${tasks.size})", maxLines = 1) }
                 }
             }
             if (visible.isEmpty()) item(key = "empty") {

@@ -1,5 +1,12 @@
 package de.estrichone.android.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -7,15 +14,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,25 +47,33 @@ fun rememberFloorContext(bauakteId: String?, current: String? = null): FloorCont
 }
 
 /**
- * Schnellauswahl des Geschosses: alle Geschosse als FilterChips (zuerst die der Bauakte, dann die üblichen), ein Tipp wählt,
- * ein erneuter Tipp hebt auf. Getippt wird nur im Ausnahmefall über „Weitere …“; ein freier Wert erscheint als eigener Chip.
+ * Schnellauswahl des Geschosses: alle Geschosse als Kacheln (zuerst die der Bauakte, dann die üblichen), ein Tipp wählt,
+ * ein erneuter Tipp hebt auf. Getippt wird nur im Ausnahmefall über „Weiteres Geschoss“; ein freier Wert erscheint als eigene Kachel.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FloorChips(choices: List<String>, selected: String?, onSelect: (String?) -> Unit, modifier: Modifier = Modifier) {
     var other by remember { mutableStateOf(false) }
     val shown = selected?.takeIf { it.isNotBlank() && choices.none { c -> Floors.same(c, it) } }?.let { choices + it } ?: choices
-    FlowRow(modifier.fillMaxWidth().testTag("floorChips"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        shown.forEach { floor ->
-            val on = Floors.same(selected, floor)
-            FilterChip(selected = on, onClick = { onSelect(if (on) null else floor) }, label = { Text(floor) },
-                leadingIcon = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
-                modifier = Modifier.heightIn(min = 48.dp))
-        }
-        AssistChip(onClick = { other = true }, label = { Text("Weitere …") },
-            leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(FilterChipDefaults.IconSize)) }, modifier = Modifier.heightIn(min = 48.dp))
-    }
+    FloorTiles(shown, { Floors.same(selected, it) }, modifier.testTag("floorChips"), onOther = { other = true }) { onSelect(if (Floors.same(selected, it)) null else it) }
     if (other) OtherFloorDialog(onDismiss = { other = false }) { onSelect(it); other = false }
+}
+
+/** Geschosse als gleich große Kacheln, vier je Zeile (breite Flächen mehr); darunter der seltene Ausweg über eine eigene Eingabe. */
+@Composable
+private fun FloorTiles(floors: List<String>, isOn: (String) -> Boolean, modifier: Modifier = Modifier, onOther: () -> Unit, onTap: (String) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = (maxWidth / 110.dp).toInt().coerceIn(4, 8)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            floors.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { floor -> ChoiceButton(floor, isOn(floor), Modifier.weight(1f).fillMaxHeight().testTag("floorsChip-$floor")) { onTap(floor) } }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            TextButton(onClick = onOther, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Weiteres Geschoss") }
+        }
+    }
 }
 
 /** Seltener Ausweg: ein Geschoss, das in der Liste fehlt. */
@@ -91,7 +99,6 @@ fun RoomChips(rooms: List<String>, selected: String?, onSelect: (String?) -> Uni
         rooms.forEach { name ->
             val on = selected.equals(name, ignoreCase = true)
             FilterChip(selected = on, onClick = { onSelect(if (on) null else name) }, label = { Text(name) },
-                leadingIcon = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
                 modifier = Modifier.heightIn(min = 48.dp))
         }
     }
@@ -122,16 +129,8 @@ fun FloorMultiChips(label: String, text: String?, help: String? = null, onChange
     val chosen = Floors.parse(text)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.titleSmall)
-        FlowRow(Modifier.fillMaxWidth().testTag("projectFloors"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Floors.choices(text, emptyList<String?>()).forEach { floor ->
-                val on = chosen.any { Floors.same(it, floor) }
-                FilterChip(selected = on, onClick = { onChange(Floors.toggle(floor, text)) }, label = { Text(floor) },
-                    leadingIcon = if (on) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
-                    modifier = Modifier.heightIn(min = 48.dp))
-            }
-            AssistChip(onClick = { other = true }, label = { Text("Weitere …") },
-                leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(FilterChipDefaults.IconSize)) }, modifier = Modifier.heightIn(min = 48.dp))
-        }
+        FloorTiles(Floors.choices(text, emptyList<String?>()), { floor -> chosen.any { Floors.same(it, floor) } }, Modifier.testTag("projectFloors"),
+            onOther = { other = true }) { onChange(Floors.toggle(it, text)) }
         help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
     }
     if (other) OtherFloorDialog(onDismiss = { other = false }) { floor ->

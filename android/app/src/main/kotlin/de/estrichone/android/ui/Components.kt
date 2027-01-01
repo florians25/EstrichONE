@@ -4,7 +4,9 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +58,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -96,10 +101,6 @@ object Live {
     @Volatile
     var holdsMessages = false
 
-    /** Tablet: „Bauakte vor Ort“ als Vorgabe, solange nichts gewählt ist (Screenshots schalten es für die übrigen Szenen ab). */
-    @Volatile
-    var onSiteDefault = true
-
     /** Uhrzeit für „Jetzt“/„in 2 Std.“ auf Heute. */
     fun clock(): java.time.LocalTime = fixedTime ?: java.time.LocalTime.now(de.estrichone.core.Dates.zone)
 }
@@ -113,10 +114,10 @@ object Space {
     val section = 28.dp
 }
 
-/** Weiße (dunkel: dunkelblaue) Karte mit 20 dp Radius, hell mit leichtem Schatten. */
+/** Weiße (dunkel: dunkelblaue) Karte mit feinem Rahmen, ohne Schatten. */
 @Composable
 fun SectionCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(0.dp), content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(CardRadius), color = tones.card, shadowElevation = if (tones.dark) 0.dp else 1.dp) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(CardRadius), color = tones.card, border = BorderStroke(1.dp, tones.separator)) {
         Column(Modifier.padding(padding), content = content)
     }
 }
@@ -126,26 +127,38 @@ fun SectionCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingV
  * Trennlinie zwischen den Zeilen. So bleibt die Kartenoptik erhalten, ohne alle Zeilen auf einmal zu zeichnen.
  */
 @Composable
-fun CardSlot(index: Int, count: Int, divider: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
+fun CardSlot(index: Int, count: Int, divider: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
     val top = if (index == 0) CardRadius else 0.dp
     val bottom = if (index == count - 1) CardRadius else 0.dp
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom), color = tones.card) {
-        Column {
-            if (index > 0) RowDivider(divider)
-            content()
-        }
+    val line = tones.separator
+    val card = tones.card
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)).drawBehind {
+            // Rahmen der ganzen Karte, je Zeile nur die äußeren Kanten.
+            val w = 1.dp.toPx()
+            val radius = CardRadius.toPx()
+            val extra = radius * 2
+            drawRoundRect(line, Offset(0f, if (index == 0) 0f else -extra), Size(size.width, size.height + (if (index == 0) 0f else extra) + (if (index == count - 1) 0f else extra)), CornerRadius(radius))
+            drawRoundRect(card, Offset(w, if (index == 0) w else -extra), Size(size.width - 2 * w, size.height + (if (index == 0) -w else extra) + (if (index == count - 1) -w else extra)), CornerRadius(radius - w))
+        },
+    ) {
+        if (index > 0) RowDivider(divider)
+        content()
     }
 }
 
 /** Überschrift eines Abschnitts mit optionaler Aktion rechts („Alle (5)“). */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(top = Space.xl, bottom = Space.s, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(top = Space.m).heightIn(min = 40.dp).padding(start = 4.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = SectionTitle, modifier = Modifier.weight(1f).semantics { this.contentDescription = title })
         if (action == "Bearbeiten" && onAction != null) {
-            // Stift rechts, nur mit Recht zum Bearbeiten.
-            androidx.compose.material3.IconButton(onClick = onAction) {
-                Icon(Icons.Outlined.Edit, "$title bearbeiten", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            // Nur mit Recht zum Bearbeiten.
+            Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "$title bearbeiten", onClick = onAction)
+                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                Text(action, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 6.dp))
             }
         } else if (action != null && onAction != null) {
             // Mindestens 48 dp hoch: auch mit Handschuhen gut zu treffen.
@@ -161,16 +174,40 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
 /** Kleine Gruppenüberschrift in Listen („Heute im Einsatz“). */
 @Composable
 fun GroupLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = tones.textSecondary,
-        modifier = modifier.padding(start = 20.dp, top = Space.l, bottom = Space.s))
+    Text(text, style = SectionTitle, modifier = modifier.padding(start = 4.dp, top = Space.l, bottom = Space.s))
 }
 
-/** Symbol vor Zeilen – schlicht wie in Material-3-Listen (ohne getönte Kachel); `background` bleibt aus Kompatibilität. */
+/** Symbol vor Zeilen auf einer Kachel in der zarten Farbe seiner Bedeutung. */
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun IconTile(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary, background: Color = tones.infoSoft, size: Dp = 36.dp) {
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+    // Dieselbe Bedeutung überall in derselben Farbe; ausdrücklich gesetzte Farben (Status) bleiben.
+    val tone = if (tint == MaterialTheme.colorScheme.primary && background == tones.infoSoft) iconTone(icon) else null
+    val ink = tone?.ink ?: tint
+    val soft = tone?.soft ?: when {
+        background != tones.infoSoft -> background
+        tint == tones.danger -> tones.dangerSoft
+        tint == tones.warning -> tones.amberSoft
+        tint == tones.success -> tones.successSoft
+        tint == tones.textSecondary || tint == tones.textTertiary -> tones.neutralSoft
+        else -> background
+    }
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(soft), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = ink, modifier = Modifier.size(size * 0.56f))
+    }
+}
+
+/** Ton eines Symbols nach seiner Bedeutung (Name des Symbols), damit dasselbe Symbol überall dieselbe Farbe hat. */
+fun iconTone(icon: ImageVector): Tone {
+    val name = icon.name.substringAfterLast('.')
+    fun of(vararg parts: String) = parts.any { name.startsWith(it) }
+    return when {
+        of("Calendar", "Event", "Schedule", "AccessTime", "Key", "MeetingRoom", "DoorFront", "Group", "WbSunny", "LocalShipping", "DirectionsCar", "Assignment") -> Tone.Turquoise
+        of("Photo", "Camera", "Videocam", "Inventory", "MenuBook", "EditNote", "StickyNote", "Bolt", "Straighten", "Draw", "Terrain", "DocumentScanner", "Checklist", "FactCheck",
+            "Construction", "Build", "WaterDrop") -> Tone.Amber
+        of("Phone", "Call", "Check", "Euro", "Receipt", "LocalGasStation", "BeachAccess", "Timer", "Link", "Verified", "CloudDone", "Sync") -> Tone.Green
+        of("Error", "Report", "Delete", "Logout") -> Tone.Coral
+        of("Settings", "Tune", "Help", "Support", "Tablet", "Smartphone", "Devices", "Lock", "Info", "Palette") -> Tone.Grey
+        else -> Tone.Blue
     }
 }
 
@@ -200,7 +237,7 @@ fun RowItem(
             Spacer(Modifier.width(Space.m))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (subtitle.isNullOrBlank()) FontWeight.Normal else FontWeight.SemiBold, color = titleColor)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
         }
         if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.padding(start = Space.s))
@@ -241,8 +278,8 @@ fun ValueRow(
             Spacer(Modifier.width(Space.l))
         }
         Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = listOfNotNull("$label: $shown", note).joinToString(", ") }) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
-            Text(shown, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Start,
+            Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+            Text(shown, style = MaterialTheme.typography.bodyLarge, fontWeight = if (value == null) FontWeight.Normal else FontWeight.SemiBold, textAlign = TextAlign.Start,
                 color = if (value == null) tones.textTertiary else if (valueColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else valueColor)
             if (!note.isNullOrBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
         }
@@ -250,12 +287,13 @@ fun ValueRow(
     }
 }
 
+/** Linie zwischen Zeilen, immer über die ganze Karte; [inset] nur für Listen ohne Karte. */
 @Composable
-fun RowDivider(inset: Dp = 64.dp) {
-    HorizontalDivider(Modifier.padding(start = inset), color = tones.separator)
+fun RowDivider(@Suppress("UNUSED_PARAMETER") inset: Dp = 0.dp) {
+    HorizontalDivider(color = tones.separator)
 }
 
-/** Runder Schnellknopf in Zeilen ([RoundAction]): Anrufen grün, Route gelb, sonst Akzentfläche. */
+/** Schnellknopf in Zeilen ([RoundAction]): Anrufen grün, Route blau, sonst Akzentfläche. */
 @Composable
 fun CircleAction(icon: ImageVector, label: String, onClick: () -> Unit) =
     RoundAction(icon, label, when (icon) {
@@ -265,27 +303,26 @@ fun CircleAction(icon: ImageVector, label: String, onClick: () -> Unit) =
     }, onClick = onClick)
 
 /**
- * Beschriftete Schnellaktion (Route, Anrufen, Chat, Bauakte): runder Knopf, darunter die Beschriftung; Anrufen grün, Route und
- * [primary] gelb, sonst Akzentfläche. Mehrere davon teilen sich eine Zeile gleichmäßig.
+ * Beschriftete Schnellaktion (Route, Anrufen, Chat, Bauakte): farbige Kachel, darunter die Beschriftung; Route und [primary] blau
+ * gefüllt, sonst in der zarten Farbe der Bedeutung. Mehrere davon teilen sich eine Zeile gleichmäßig.
  */
 @Composable
 fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, clickLabel: String? = null,
                 onClick: () -> Unit) {
     val (container, content) = when {
-        icon == Icons.Filled.Phone -> tones.phone to Color.White
-        primary || icon == Icons.Filled.Directions -> tones.yellow to tones.onYellow
-        else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        primary || icon == Icons.Filled.Directions -> tones.brand to Color.White
+        else -> iconTone(icon).let { it.soft to it.ink }
     }
     Column(
         modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel ?: label, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(container), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = content, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
@@ -355,8 +392,8 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent
 fun statusColor(status: BauakteStatus): Color = when (status) {
     BauakteStatus.InProgress -> tones.info
     BauakteStatus.Drying -> tones.warning
-    BauakteStatus.Planned -> tones.textSecondary
-    BauakteStatus.Inquiry -> if (tones.dark) Color(0xFFB79BFF) else Color(0xFF7B4FD0)
+    BauakteStatus.Planned -> tones.turquoise
+    BauakteStatus.Inquiry -> tones.warning
     BauakteStatus.Completed -> tones.success
     BauakteStatus.Cancelled -> tones.danger
 }
@@ -364,9 +401,9 @@ fun statusColor(status: BauakteStatus): Color = when (status) {
 @Composable
 fun statusSoft(status: BauakteStatus): Color = when (status) {
     BauakteStatus.InProgress -> tones.infoSoft
-    BauakteStatus.Drying -> tones.warningSoft
-    BauakteStatus.Planned -> tones.fill
-    BauakteStatus.Inquiry -> if (tones.dark) Color(0xFF2A2140) else Color(0xFFF1EBFC)
+    BauakteStatus.Drying -> tones.amberSoft
+    BauakteStatus.Planned -> tones.turquoiseSoft
+    BauakteStatus.Inquiry -> tones.amberSoft
     BauakteStatus.Completed -> tones.successSoft
     BauakteStatus.Cancelled -> tones.dangerSoft
 }
@@ -386,10 +423,8 @@ fun StatusLabel(status: BauakteStatus, short: Boolean = true, modifier: Modifier
 @Composable
 fun StatusChip(status: BauakteStatus, modifier: Modifier = Modifier, short: Boolean = true, dropDown: Boolean = false) {
     val color = statusColor(status)
-    Row(modifier.clip(CircleShape).background(statusSoft(status)).padding(start = 10.dp, end = if (dropDown) 4.dp else 10.dp, top = 3.dp, bottom = 3.dp),
+    Row(modifier.clip(RoundedCornerShape(BadgeRadius)).background(statusSoft(status)).padding(start = 9.dp, end = if (dropDown) 4.dp else 9.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
         Text(if (short && status == BauakteStatus.Drying) "Trocknung" else status.label, style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
         if (dropDown) Icon(Icons.Filled.ArrowDropDown, "Status ändern", tint = color, modifier = Modifier.size(18.dp))
@@ -410,7 +445,7 @@ fun phaseColor(phase: BauaktePhase): Color = when (phase) {
 fun phaseSoft(phase: BauaktePhase): Color = when (phase) {
     BauaktePhase.Quoted, BauaktePhase.Inquiry -> statusSoft(BauakteStatus.Inquiry)
     BauaktePhase.ReadyForCovering, BauaktePhase.Accepted, BauaktePhase.Invoiced -> tones.successSoft
-    BauaktePhase.Review, BauaktePhase.Paused -> tones.warningSoft
+    BauaktePhase.Review, BauaktePhase.Paused -> tones.amberSoft
     BauaktePhase.Declined -> tones.dangerSoft
     else -> statusSoft(phase.status)
 }
@@ -430,10 +465,8 @@ fun PhaseLabel(phase: BauaktePhase, modifier: Modifier = Modifier) {
 @Composable
 fun PhaseChip(phase: BauaktePhase, modifier: Modifier = Modifier, dropDown: Boolean = false) {
     val color = phaseColor(phase)
-    Row(modifier.clip(CircleShape).background(phaseSoft(phase)).padding(start = 10.dp, end = if (dropDown) 4.dp else 10.dp, top = 3.dp, bottom = 3.dp),
+    Row(modifier.clip(RoundedCornerShape(BadgeRadius)).background(phaseSoft(phase)).padding(start = 9.dp, end = if (dropDown) 4.dp else 9.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
         Text(phase.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
         if (dropDown) Icon(Icons.Filled.ArrowDropDown, "Status ändern", tint = color, modifier = Modifier.size(18.dp))
     }
@@ -442,7 +475,7 @@ fun PhaseChip(phase: BauaktePhase, modifier: Modifier = Modifier, dropDown: Bool
 /** Kleiner Hinweis mit Hintergrund („Mangel“, „in 2 Tagen“). */
 @Composable
 fun Pill(text: String, color: Color, background: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) {
-    Row(modifier.clip(CircleShape).background(background).padding(horizontal = 10.dp, vertical = 3.dp),
+    Row(modifier.clip(RoundedCornerShape(BadgeRadius)).background(background).padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
@@ -481,10 +514,10 @@ fun SyncMark(state: SyncState) {
 /** Großer Aktionsknopf (Foto, Tagebuch, Mangel, Akte) wie auf iOS. */
 @Composable
 fun ActionTile(icon: ImageVector, label: String, primary: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val bg = if (primary) tones.yellow else tones.fill
-    val fg = if (primary) tones.onYellow else MaterialTheme.colorScheme.onSurface
+    val bg = if (primary) tones.brand else tones.card
+    val fg = if (primary) Color.White else MaterialTheme.colorScheme.onSurface
     Column(
-        modifier.heightIn(min = 76.dp).clip(RoundedCornerShape(CardRadius)).background(bg).clickable(role = Role.Button, onClick = onClick)
+        modifier.heightIn(min = 76.dp).clip(RoundedCornerShape(CardRadius)).background(bg).border(1.dp, if (primary) bg else tones.separator, RoundedCornerShape(CardRadius)).clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
@@ -515,10 +548,44 @@ fun EmptyState(icon: ImageVector, title: String, text: String? = null, modifier:
     }
 }
 
-/** Runder Kreis mit Initialen. */
+/** Kennzeichen mit kurzem Text in einem Farbton („3 offen“, „Erledigt“, „Übernehmen“). */
 @Composable
-fun Avatar(initials: String, size: Dp = 44.dp, background: Color = tones.infoSoft, color: Color = MaterialTheme.colorScheme.primary) {
-    Box(Modifier.size(size).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
+fun TextChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.ink, maxLines = 1,
+        modifier = modifier.clip(RoundedCornerShape(BadgeRadius)).background(tone.soft).padding(horizontal = 9.dp, vertical = 4.dp))
+}
+
+/** Kleine Kachel: farbiges Symbol oben links, darunter ein Wort; der Zähler sitzt oben rechts. */
+@Composable
+fun SmallTile(title: String, icon: ImageVector, tone: Tone, modifier: Modifier = Modifier, badge: Int = 0, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(CardRadius)
+    Box(modifier.clip(shape).background(tones.card).border(1.dp, tones.separator, shape).clickable(role = Role.Button, onClick = onClick)
+        .semantics(mergeDescendants = true) {}) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconTile(icon, tint = tone.ink, background = tone.soft)
+            BarFontScale(1.3f) { Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        CountBadge(badge, Modifier.align(Alignment.TopEnd).padding(8.dp))
+    }
+}
+
+/** Kacheln in gleich breiten Spalten. */
+@Composable
+fun TileGrid(tiles: List<@Composable (Modifier) -> Unit>, columns: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(columns).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                line.forEach { tile -> tile(Modifier.weight(1f)) }
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** Initialen auf einer Kachel; die Farbe gehört zum Namen. */
+@Composable
+fun Avatar(initials: String, size: Dp = 44.dp, background: Color = Tone.ofName(initials).soft, color: Color = Tone.ofName(initials).ink) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(background), contentAlignment = Alignment.Center) {
         Text(initials, color = color, fontWeight = FontWeight.SemiBold, style = if (size > 48.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall)
     }
 }
@@ -679,6 +746,6 @@ fun Secondary(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.M
 fun Tinted(color: Color, content: @Composable () -> Unit) = CompositionLocalProvider(LocalContentColor provides color, content = content)
 
 /** Volle Breite, auf Tablets lesbar begrenzt und mittig. */
-fun Modifier.readable(): Modifier = this.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 920.dp)
+fun Modifier.readable(): Modifier = this.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 1180.dp)
 
 fun Modifier.screen(): Modifier = this.fillMaxSize()

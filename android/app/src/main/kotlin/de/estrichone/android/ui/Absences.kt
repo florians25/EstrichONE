@@ -50,7 +50,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -408,7 +407,7 @@ fun AbsenceRequestScreen(changing: AbsenceRequestItem? = null) {
                             }
                         }
                         previewError != null -> Secondary(previewError!!)
-                        else -> Secondary("Wird berechnet …")
+                        else -> Secondary("Wird berechnet")
                     }
                 }
                 Button(onClick = {
@@ -429,7 +428,7 @@ fun AbsenceRequestScreen(changing: AbsenceRequestItem? = null) {
                     }
                 }, enabled = draft.problem == null && !sending && !unchanged, modifier = Modifier.fillMaxWidth()) {
                     Text(when {
-                        sending -> "Wird gesendet …"
+                        sending -> "Wird gesendet"
                         changing != null -> "Änderung beantragen"
                         else -> "Beantragen"
                     })

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.DatePicker
@@ -46,7 +45,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -399,7 +397,7 @@ fun FuelReceiptNewScreen() {
             val stations = options?.stationSuggestions(draft.station).orEmpty()
             if (stations.isNotEmpty() && (stationFocus || draft.station.isBlank())) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stations.forEach { name -> SuggestionChip(onClick = { update(draft.copy(station = name)) }, label = { Text(name) }) }
+                    stations.forEach { name -> AssistChip(onClick = { update(draft.copy(station = name)) }, label = { Text(name) }) }
                 }
             }
             draft.hints(vehicle, lastKm).forEach { hint ->
@@ -423,7 +421,7 @@ fun FuelReceiptNewScreen() {
                     }.onFailure { error = it.message ?: "Der Beleg konnte nicht gespeichert werden." }
                 }
             }, enabled = draft.validate() == null && !saving, modifier = Modifier.fillMaxWidth()) {
-                Text(if (saving) "Wird gespeichert …" else "Speichern")
+                Text(if (saving) "Wird gespeichert" else "Speichern")
             }
             if (photo == null) Secondary("Sie können auch ohne Foto speichern. Das Büro sieht dann einen Hinweis.", Modifier.fillMaxWidth())
         }

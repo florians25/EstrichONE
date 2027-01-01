@@ -17,9 +17,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -239,7 +236,7 @@ private fun CustomValue(item: DiaryForm.Item, value: JsonElement?, lists: de.est
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("diaryValue-${item.key}")) {
                 options.forEachIndexed { index, (option, label) ->
                     SegmentedButton(selected = flag == option, onClick = { onChange(if (quick && flag == option) null else option?.let { JsonPrimitive(it) }) },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size), modifier = Modifier.heightIn(min = 52.dp)) { Text(label, maxLines = 1) }
+                        shape = segmentShape(index, options.size), modifier = Modifier.heightIn(min = 52.dp)) { Text(label, maxLines = 1) }
                 }
             }
         }
@@ -324,14 +321,14 @@ fun DiaryReportSheet(bauakteId: String, onDismiss: () -> Unit) {
         if (pdf != null && store) model.message("Bericht in der Bauakte abgelegt (Ordner Bautagebuch).")
     }
 
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Bautagebuch drucken", style = MaterialTheme.typography.titleLarge)
             val kinds = listOf("Bautagebuch", "Behinderungsprotokoll")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("diaryReportKind")) {
                 kinds.forEachIndexed { index, label ->
                     SegmentedButton(selected = (index == 1) == hindrances, onClick = { hindrances = index == 1 },
-                        shape = SegmentedButtonDefaults.itemShape(index, kinds.size), modifier = Modifier.heightIn(min = 48.dp)) { Text(label, maxLines = 1) }
+                        shape = segmentShape(index, kinds.size), modifier = Modifier.heightIn(min = 48.dp)) { Text(label, maxLines = 1) }
                 }
             }
             Secondary(if (hindrances) "Alle Tage mit Behinderungen oder Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften."
@@ -340,7 +337,7 @@ fun DiaryReportSheet(bauakteId: String, onDismiss: () -> Unit) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ranges.forEachIndexed { index, label ->
                     SegmentedButton(selected = range == index, onClick = { range = index },
-                        shape = SegmentedButtonDefaults.itemShape(index, ranges.size), modifier = Modifier.heightIn(min = 48.dp)) { Text(label, maxLines = 1) }
+                        shape = segmentShape(index, ranges.size), modifier = Modifier.heightIn(min = 48.dp)) { Text(label, maxLines = 1) }
                 }
             }
             if (range != 2) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

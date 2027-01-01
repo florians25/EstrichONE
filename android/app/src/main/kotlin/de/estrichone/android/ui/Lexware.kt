@@ -4,9 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.semantics.Role
@@ -63,8 +61,6 @@ import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.ImeAction
 import de.estrichone.core.BauakteVoucherCandidates
 import de.estrichone.core.LexwareAssignment
@@ -89,37 +85,17 @@ private fun LexwareRow(label: String, value: String, note: String? = null, value
     ValueRow(label, value, valueColor = valueColor, note = note)
 }
 
-/**
- * Lexware Office in der Bauakte als eine Zeile: Antippen öffnet ein eigenes Blatt mit Kontakt, Abgleichstand, Rechnungsplan
- * und den zugeordneten Belegen; mit dem Recht „Belege zuordnen“ dort auch Beleg zuordnen und Zuordnung lösen. Die Akte selbst
- * zeigt keine Lexware-Angaben. Nur mit Modul und Recht, und wenn der Kunde verknüpft ist oder Belege zugeordnet werden dürfen.
- * [onChanged] lädt nach Zuordnen oder Lösen die Lexware-Angaben der Bauakte neu.
- */
+/** Blatt „Lexware Office“ der Bauakte: Kontakt, Abgleichstand und Belege. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LexwareEntry(session: Session, b: Bauakte, data: BauakteLexware?, onChanged: () -> Unit = {}) {
-    val modules by session.modules.collectAsState()
-    val permissions by session.permissions.collectAsState()
-    if (!Lexware.visible(modules, permissions) || data == null || (data.contact == null && !data.canAssign)) return
-    var open by remember(b.id) { mutableStateOf(false) }
-    SectionCard(Modifier.padding(top = Space.xl).testTag("lexwareEntry")) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 12.dp))
-            Text("Lexware Office", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(Lexware.voucherCountText(data.vouchers.size), style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textSecondary, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+fun LexwareSheet(session: Session, b: Bauakte, data: BauakteLexware, onChanged: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Lexware Office", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onDismiss) { Text("Fertig") }
         }
-    }
-    if (open) {
-        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Lexware Office", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { open = false }) { Text("Fertig") }
-            }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp).testTag("lexwareSheet")) {
-                LexwareSection(session, b, data, loadSelf = false, onChanged = onChanged)
-            }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp).testTag("lexwareSheet")) {
+            LexwareSection(session, b, data, loadSelf = false, onChanged = onChanged)
         }
     }
 }

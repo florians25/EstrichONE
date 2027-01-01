@@ -674,6 +674,12 @@ class DemoChat {
                 val conv = existing ?: Conv(Ids.v7(), names[partner] ?: "Unterhaltung", "direct", listOf(DemoData.USER_ID, partner), 0).also { conversations.add(it) }
                 200 to summary(conv)
             }
+            // Chat einer Baustelle: vorhandenen öffnen bzw. mit Büro und Kolonne neu eröffnen.
+            parts.size == 3 && parts[0] == "bauakten" && parts[2] == "group" && method == "POST" -> {
+                val conv = conversations.firstOrNull { it.bauakteId == parts[1] }
+                    ?: Conv(Ids.v7(), "Neue Baustelle", "group", listOf(DemoData.USER_ID, SABINE, LUKAS, ANNA), 0, bauakteId = parts[1]).also { conversations.add(it) }
+                200 to summary(conv)
+            }
             path == "search" -> {
                 val q = (query["q"] ?: "").lowercase()
                 200 to json("items" to messages.filter { !it.deleted && (it.text ?: "").lowercase().contains(q) }.map { m ->

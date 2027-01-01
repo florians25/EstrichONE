@@ -43,11 +43,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -122,7 +118,7 @@ private fun Stages(model: AppModel, unlock: () -> Unit) {
 @Composable
 fun BrandMark(size: androidx.compose.ui.unit.Dp = 88.dp, onDark: Boolean = false) {
     val shape = RoundedCornerShape(size * 0.24f)
-    Box(Modifier.size(size).clip(shape).background(Brush.linearGradient(if (onDark) listOf(Color(0xFF2A4FC4), NavyLight) else listOf(NavyLight, Navy)))
+    Box(Modifier.size(size).clip(shape).background(Brush.linearGradient(if (onDark) listOf(Color(0xFF2468D8), NavyLight) else listOf(NavyLight, Navy)))
         .then(if (onDark) Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape) else Modifier), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.ic_launcher_foreground), "EstrichONE", modifier = Modifier.size(size * 1.5f))
     }
@@ -143,7 +139,7 @@ private fun WelcomeScreen(model: AppModel) {
             Spacer(Modifier.height(28.dp))
             listOf("Einsätze und Baustellen auch ohne Verbindung", "Fotos, Bautagebuch und Protokolle vor Ort", "Chat mit Büro und Kolonne").forEach {
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(tones.yellow))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Sky))
                     Spacer(Modifier.width(12.dp))
                     Text(it, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -248,8 +244,8 @@ private fun SignInStep(model: AppModel, stage: Stage.SignIn) {
             Column {
                 Text("Wer nutzt dieses Gerät?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 6.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(!pool, { pool = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Nur ich") }
-                    SegmentedButton(pool, { pool = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Mehrere") }
+                    SegmentedButton(!pool, { pool = false }, segmentShape(0, 2)) { Text("Nur ich") }
+                    SegmentedButton(pool, { pool = true }, segmentShape(1, 2)) { Text("Mehrere") }
                 }
                 Secondary(if (pool) "Poolgerät: Jede Person entsperrt mit einer eigenen PIN." else "Entsperren mit Fingerabdruck, Gesicht oder Gerätecode.",
                     Modifier.padding(top = 6.dp))
