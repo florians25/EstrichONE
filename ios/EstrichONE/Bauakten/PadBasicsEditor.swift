@@ -664,7 +664,7 @@ struct PadTextInput: View {
     }
 }
 
-private extension View {
+extension View {
     /// Hinterlegtes Eingabefeld in einheitlicher Höhe.
     func padControl(trailing: CGFloat = Space.l, isFocused: Bool = false) -> some View {
         padding(.leading, Space.l)

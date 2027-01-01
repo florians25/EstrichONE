@@ -87,7 +87,7 @@ struct SiteSetupTests {
     func inquiry() throws {
         let inquiry = try JSONCoding.decoder.decode(Inquiry.self, from: Data("""
             {"id":"01a00000-0000-7000-8000-0000000000e1","source":"web","inquiryStatus":"open","calledAt":"2027-01-02T08:00:00Z",
-             "areaSquareMeters":120,"screedType":"zementestrich (ct)","desiredStart":"2027-03-01"}
+             "areaSquareMeters":120,"screedType":"zementestrich (ct)","desiredStart":"2027-03-01","awaitingReply":false}
             """.utf8))
         let project = SiteSetup.project(from: inquiry, schema: Self.schema, lists: Self.lists)
         #expect(project == ["totalArea": 120, "screedType": "ct", "desiredDate": "2027-03-01"])
