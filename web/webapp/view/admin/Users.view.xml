@@ -25,7 +25,7 @@
 					</HBox>
 					<Text text="Der Zugangsbrief wurde zusätzlich per E-Mail verschickt." visible="{= !!${view>/oneTime/letterEmailed} }" class="eoMuted sapUiTinyMarginTop"/>
 				</VBox>
-				<Toolbar style="Clear">
+				<OverflowToolbar style="Clear">
 					<SearchField width="18rem" liveChange=".onSearch" placeholder="Name, Anmeldename, E-Mail"/>
 					<SegmentedButton id="stateFilter" selectedKey="{view>/stateFilter}" selectionChange=".onStateFilter">
 						<items>
@@ -37,16 +37,16 @@
 						</items>
 					</SegmentedButton>
 					<ToolbarSpacer/>
-					<Text text="{= ${view>/items}.length + ' Benutzer, ' + ${view>/onlineText} }"/>
-				</Toolbar>
+					<Text text="{= ${view>/items}.length + ' Benutzer, ' + ${view>/onlineText} }" wrapping="false"><layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData></Text>
+				</OverflowToolbar>
 				<Table contextualWidth="Auto" id="table" items="{path: 'view>/items', sorter: {path: 'displayName'}}" busy="{view>/busy}" noDataText="Keine Benutzer." popinLayout="GridSmall">
 					<columns>
 						<Column><Text text="Name"/></Column>
-						<Column width="9rem" minScreenWidth="48rem" demandPopin="true"><Text text="Anmeldename"/></Column>
-						<Column width="12rem" minScreenWidth="56rem" demandPopin="true"><Text text="Rollen"/></Column>
-						<Column width="16rem"><Text text="Status"/></Column>
-						<Column width="12rem" minScreenWidth="48rem" demandPopin="true"><Text text="Zuletzt online"/></Column>
-						<Column width="16rem" hAlign="End"><Text text="Aktionen"/></Column>
+						<Column width="8rem" minScreenWidth="60rem" demandPopin="true"><Text text="Anmeldename"/></Column>
+						<Column width="10rem" minScreenWidth="70rem" demandPopin="true"><Text text="Rollen"/></Column>
+						<Column width="14rem" minScreenWidth="40rem" demandPopin="true"><Text text="Status"/></Column>
+						<Column width="10rem" minScreenWidth="48rem" demandPopin="true"><Text text="Zuletzt online"/></Column>
+						<Column width="15.5rem" hAlign="End" minScreenWidth="40rem" demandPopin="true"><Text text="Aktionen"/></Column>
 					</columns>
 					<items>
 						<ColumnListItem>
