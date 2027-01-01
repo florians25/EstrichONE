@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.requests}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Angefordertes Material aller Bauakten. Bestelltes haken Sie an und tragen bei Bedarf den Händler ein, „Aus Lager“ stellt es im Lager bereit."/></f:expandedContent>
+				<f:expandedContent><Text text="Angefordertes Material aller Bauakten. Bestelltes haken Sie an und tragen bei Bedarf den Händler ein. „Aus Lager“ heißt: wird nicht bestellt, kommt aus dem Lager."/></f:expandedContent>
 				<f:actions>
 					<Button id="requestPicking" text="Kommissionierliste (PDF)" icon="sap-icon://pdf-attachment" press=".onPickingList"/>
 					<Button text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onRefresh"/>

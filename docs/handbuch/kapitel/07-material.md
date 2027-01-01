@@ -65,8 +65,8 @@ der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 - **Ändern**: Bezeichnung, **Menge** (Plus und Minus), **Einheit**, **Benötigt bis** und **Bemerkung** direkt in der Zeile.
 - **Bestellt** (Recht **Material verwalten**): Kästchen in der Zeile anhaken. Darunter erscheint das Feld **Bestellt bei** für den
   Händler, frei ausfüllbar und freiwillig; zuletzt eingetragene Händler und Ihre Lieferanten werden vorgeschlagen. Ohne Haken
-  ist die Position wieder offen. Das Kästchen gibt es auch schon im Fenster **Material anfordern**. **Aus Lager** stellt die
-  Position im Lager bereit.
+  ist die Position wieder offen. Das Kästchen gibt es auch schon im Fenster **Material anfordern**. Bei **Aus Lager** wird
+  nicht bestellt, das Material kommt aus dem Lager.
 - **Entfernen**: Papierkorb am Zeilenende.
 - **Anzeige**: **Nach Stand** gruppiert (offene oben) oder **In Reihenfolge** der Erfassung.
 
@@ -104,7 +104,7 @@ sortiert nach dem Bedarfstermin. Filtern Sie nach **Status** (**Offen**, **Beste
 - **Bestellt**: Kästchen in der Zeile anhaken und bei Bedarf unter **Bestellt bei** den Händler eintragen. Die Zeile bleibt dafür
   stehen und verschwindet beim nächsten Laden aus **Offen**. Für mehrere Positionen wählen Sie die Zeilen links aus und klicken
   auf **Bestellt** über der Liste; der Händler gilt dann für alle. Haken entfernen nimmt den Schritt zurück.
-- **Aus Lager**: Die Position wird im Lager bereitgestellt; optional vermerken Sie die Lagerentnahme.
+- **Aus Lager**: Die Position wird nicht bestellt, das Material kommt aus dem Lager; optional vermerken Sie die Lagerentnahme.
 - **Weitere**: **Wieder öffnen**, **Ablehnen** und **Bestellung beim Lieferanten anlegen**. Letzteres macht aus den gewählten
   Positionen, auch aus verschiedenen Bauakten, den Entwurf einer Bestellung mit PDF und E-Mail an den Lieferanten. Lieferung
   auf die **Baustelle** (nur bei Positionen einer Bauakte), ins **Lager** oder an eine **andere Adresse**.

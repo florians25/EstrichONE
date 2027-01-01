@@ -777,7 +777,7 @@ data class ShoppingBasket(val lines: List<ShoppingLine> = emptyList()) {
 enum class ShoppingGroup(val title: String, val hint: String?) {
     Open("Noch nicht angefordert", "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."),
     Requested("Offen", "Das Büro bestellt das Material. Solange offen, können Sie zurückziehen."),
-    InProgress("Aus Lager", "Das Büro stellt das Material im Lager bereit."),
+    InProgress("Aus Lager", "Wird nicht bestellt, kommt aus dem Lager."),
     Ordered("Bestellt", null),
     Delivered("Geliefert", null),
     Rejected("Abgelehnt", null),

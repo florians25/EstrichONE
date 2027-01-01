@@ -30,8 +30,8 @@ Bestellungen sehen** und braucht eine Verbindung.
 
 - Oben wählen Sie **Offen**, **Bestellt**, **Aus Lager** oder **Alle**. Die Suche findet Material, Baustelle, Person und
   Händler.
-- Das Kästchen **Bestellt** erledigt eine Position, darunter tragen Sie bei Bedarf den Händler ein. **Aus Lager** stellt sie im
-  Lager bereit. Beides braucht das Recht, Material und Bestellungen zu verwalten. Die Position bleibt stehen, bis die Liste
+- Das Kästchen **Bestellt** erledigt eine Position, darunter tragen Sie bei Bedarf den Händler ein. Bei **Aus Lager** wird
+  nicht bestellt, das Material kommt aus dem Lager. Beides braucht das Recht, Material und Bestellungen zu verwalten. Die Position bleibt stehen, bis die Liste
   neu geladen wird.
 - Ein Tipp auf die Position öffnet das Material der Baustelle.
 

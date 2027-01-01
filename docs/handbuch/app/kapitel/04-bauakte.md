@@ -651,14 +651,14 @@ enthält erst angeforderte Positionen.
 ![Stand der Anforderungen](bilder/iphone-bauakte-materialliste.jpg "Stand: offen, aus Lager, bestellt"){rechts}
 
 Der Reiter **Stand** gruppiert die angeforderten Positionen: **Offen** (beim Büro, noch nicht bearbeitet), **Aus Lager**
-(wird im Lager bereitgestellt), **Bestellt** und **Abgelehnt**. Jede Zeile zeigt das Material, darunter Geschoss, Lieferart,
+(wird nicht bestellt, kommt aus dem Lager), **Bestellt** und **Abgelehnt**. Jede Zeile zeigt das Material, darunter Geschoss, Lieferart,
 Wunschtermin und Bemerkung, rechts die Menge.
 
 - **Bestellt** (nur mit dem Recht, Material und Bestellungen zu verwalten): Kästchen in der Zeile antippen. Darunter erscheint
   das Feld **Bestellt bei** für den Händler, frei ausfüllbar und freiwillig; zuletzt eingetragene Händler stehen zum Antippen
   bereit. Ein zweiter Tipp auf das Kästchen öffnet die Position wieder. Nach rechts wischen setzt ebenfalls **Bestellt**. Das
   Kästchen gibt es auch schon auf **Ihrer Liste**.
-- **Aus Lager** (gleiches Recht): Die Position wird im Lager bereitgestellt. **Wieder öffnen** nimmt den Schritt zurück.
+- **Aus Lager** (gleiches Recht): Die Position wird nicht bestellt, das Material kommt aus dem Lager. **Wieder öffnen** nimmt den Schritt zurück.
 - **Bearbeiten**: die Zeile antippen. Ein Blatt zeigt Material, Menge, Einheit, Geschoss, **Lieferart** (**Lieferung
   Baustelle** oder **Abholung Lager**), **Benötigt bis**, eine **Bemerkung** und ein **Foto** (z. B. vom Etikett). Hat das
   Büro entschieden, ändert nur noch das Büro.

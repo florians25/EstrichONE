@@ -1022,7 +1022,7 @@ public enum ShoppingGroup: String, CaseIterable, Sendable {
         switch self {
         case .open: "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."
         case .requested: "Das Büro bestellt das Material. Solange offen, können Sie zurückziehen."
-        case .inProgress: "Das Büro stellt das Material im Lager bereit."
+        case .inProgress: "Wird nicht bestellt, kommt aus dem Lager."
         default: nil
         }
     }

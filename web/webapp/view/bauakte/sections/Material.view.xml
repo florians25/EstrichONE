@@ -60,7 +60,7 @@
 						<VBox>
 							<HBox alignItems="Center" visible="{= ${mt>canTick} &amp;&amp; (${mt>ordered} || ${mt>status} === 'requested') }">
 								<CheckBox text="Bestellt" selected="{path: 'mt>ordered', mode: 'OneWay'}" select=".onTick"/>
-								<Button text="Aus Lager" type="Transparent" press=".onStock" visible="{= !${mt>ordered} }" tooltip="Im Lager bereitstellen statt bestellen"/>
+								<Button text="Aus Lager" type="Transparent" press=".onStock" visible="{= !${mt>ordered} }" tooltip="Wird nicht bestellt, kommt aus dem Lager"/>
 							</HBox>
 							<Input value="{mt>orderedFrom}" placeholder="Bestellt bei (optional)" maxLength="200" change=".onMerchant" visible="{= ${mt>canTick} &amp;&amp; ${mt>ordered} }"
 								showSuggestion="true" startSuggestion="0" suggestionItems="{path: 'mt>/merchants', templateShareable: false}" ariaLabelledBy="shopColMerchant">
