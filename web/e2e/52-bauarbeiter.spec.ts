@@ -117,7 +117,7 @@ test('Bauarbeiter: Tagesbericht und Materialanforderung funktionieren', async ({
   await openSection(page, 'Material');
   await page.locator('[id$="materialRequestButton"]').click();
   const request = page.getByRole('dialog', { name: /^Material anfordern/ });
-  await request.locator('tbody tr.sapMLIB input').first().fill('Randdämmstreifen 8 mm');
+  await request.locator('#matReqEntry input').fill('Randdämmstreifen 8 mm');
   await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
   await expect(toast(page)).toContainText('1 Position angefordert');
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');

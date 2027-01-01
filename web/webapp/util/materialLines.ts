@@ -32,6 +32,12 @@ export function photoUrl(line: Pick<MaterialRequestLine, "photoFileId">): string
 	return line.photoFileId ? `/api/v1/files/${line.photoFileId}/content?variant=display` : "";
 }
 
+/** „bei Baustoffhandel Muster“: Händler aus der Bestellung bzw. aus „Bestellt bei“; sonst leer. */
+export function merchantText(line: Pick<MaterialRequestLine, "orderedFrom" | "supplierName">): string {
+	const name = line.orderedFrom ?? line.supplierName;
+	return name ? `bei ${name}` : "";
+}
+
 /** Artikelsuche: jedes Wort muss in Bezeichnung, Artikelnummer oder Lieferant vorkommen; höchstens limit Treffer. */
 export function matchArticles<T extends Pick<OrderArticle, "name" | "articleNumber" | "supplierName">>(articles: T[], text: string, limit = 15): T[] {
 	const words = text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -47,6 +53,9 @@ export interface RequestDraft {
 	unit: string;
 	notes: string;
 	photoFileId: string | null;
+	/** Schon bestellt (nur Büro), bei welchem Händler. */
+	ordered?: boolean;
+	orderedFrom?: string;
 }
 
 /** Zeilen für den Server: Termin und Lieferart gelten für alle; ein nachträglich geänderter Text löst den Bezug zum Artikel. */
@@ -58,6 +67,7 @@ export function requestLines(drafts: RequestDraft[], neededBy: string, deliveryM
 			id: d.id, description, quantity: Number(d.quantity), unit: d.unit.trim() || "Stk", notes: d.notes.trim() || null, neededBy: neededBy || null, deliveryMode,
 			catalogItemId: article?.source === "lexware" ? article.id : null, materialId: article?.source === "material" ? article.id : null,
 			articleNumber: article?.articleNumber ?? null, photoFileId: d.photoFileId,
+			...(d.ordered ? { status: "ordered" as const, orderedFrom: d.orderedFrom?.trim() ?? "" } : {}),
 		};
 	});
 }

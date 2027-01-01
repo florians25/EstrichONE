@@ -102,11 +102,14 @@ public struct MaterialRequestLine: Codable, Equatable, Identifiable, Sendable {
     public let photoFileId: UUID?
     public let history: [MaterialLineEvent]?
     public let createdByName: String?
+    /// Bestellt bei: Händler als freier Text.
+    public let orderedFrom: String?
 
     public init(id: UUID, position: Int, catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
                 quantity: Double, unit: String, notes: String? = nil, status: MaterialRequestStatus = .requested, orderId: UUID? = nil, orderNumber: String? = nil,
                 deliveryDate: String? = nil, decisionNote: String? = nil, neededBy: String? = nil, deliveryMode: String? = nil, photoFileId: UUID? = nil,
-                history: [MaterialLineEvent]? = nil, createdByName: String? = nil) {
+                history: [MaterialLineEvent]? = nil, createdByName: String? = nil, orderedFrom: String? = nil) {
+        self.orderedFrom = orderedFrom
         self.deliveryMode = deliveryMode
         self.photoFileId = photoFileId
         self.history = history
@@ -135,7 +138,19 @@ public struct MaterialRequestLine: Codable, Equatable, Identifiable, Sendable {
             return "Bestellung \(orderNumber)" + (day.map { ", Lieferung \($0)" } ?? "")
         }
         if status == .fromStock { return ["Lager", decisionNote].compactMap { $0 }.joined(separator: ", ") }
-        return decisionNote
+        let parts = [orderedFrom.flatMap { $0.isEmpty ? nil : "bestellt bei \($0)" }, decisionNote].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+}
+
+extension MaterialRequestLine {
+    /// Gleiche Position mit anderem Stand und Händler (Anzeige nach einer eigenen Änderung, bis neu geladen wird).
+    public func deciding(_ status: MaterialRequestStatus, orderedFrom: String?) -> MaterialRequestLine {
+        MaterialRequestLine(id: id, position: position, catalogItemId: catalogItemId, materialId: materialId, articleNumber: articleNumber,
+                            description: description, quantity: quantity, unit: unit, notes: notes, status: status, orderId: orderId,
+                            orderNumber: orderNumber, deliveryDate: deliveryDate, decisionNote: status == self.status ? decisionNote : nil,
+                            neededBy: neededBy, deliveryMode: deliveryMode, photoFileId: photoFileId, history: history, createdByName: createdByName,
+                            orderedFrom: status == .ordered ? orderedFrom : nil)
     }
 }
 
@@ -263,12 +278,15 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     public var history: [MaterialLineEvent]?
     /// Wer die Position angefordert hat.
     public var createdByName: String?
+    /// Bestellt bei: Händler als freier Text, nur bei „Bestellt“.
+    public var orderedFrom: String?
 
     public init(id: UUID = UUID.v7(), catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
                 quantity: Double = 1, unit: String = "Stk", notes: String = "", neededBy: String? = nil, status: MaterialRequestStatus = .requested,
                 orderNumber: String? = nil, deliveryDate: String? = nil, decisionNote: String? = nil, locked: Bool = false, pending: Bool = false,
                 draft: Bool = false, deliveryMode: MaterialDeliveryMode? = nil, photoFileId: UUID? = nil, history: [MaterialLineEvent]? = nil,
-                createdByName: String? = nil) {
+                createdByName: String? = nil, orderedFrom: String? = nil) {
+        self.orderedFrom = orderedFrom
         self.deliveryMode = deliveryMode
         self.photoFileId = photoFileId
         self.history = history
@@ -303,7 +321,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
                   quantity: line.quantity, unit: line.unit, notes: line.notes ?? "", neededBy: line.neededBy, status: line.status,
                   orderNumber: line.orderNumber, deliveryDate: line.deliveryDate, decisionNote: line.decisionNote, locked: line.orderId != nil,
                   deliveryMode: line.deliveryMode.flatMap(MaterialDeliveryMode.init(rawValue:)), photoFileId: line.photoFileId, history: line.history,
-                  createdByName: line.createdByName)
+                  createdByName: line.createdByName, orderedFrom: line.orderedFrom)
     }
 
     /// Kurze Bezeichnung des Stands: offen, bestellt, aus Lager.
@@ -352,7 +370,36 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
             let day = deliveryDate.flatMap { CalendarDay.date($0) }.map { $0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) }
             return "Bestellung \(orderNumber)" + (day.map { ", Lieferung \($0)" } ?? "")
         }
-        return decisionNote
+        let parts = [merchantText, decisionNote].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    /// „bestellt bei Baustoffhandel Muster“; `nil` ohne Händler.
+    public var merchantText: String? {
+        let name = orderedFrom?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return status == .ordered && !name.isEmpty ? "bestellt bei \(name)" : nil
+    }
+
+    /// Kästchen „Bestellt“ angehakt.
+    public var isOrdered: Bool { status == .ordered }
+
+    /// Kästchen „Bestellt“ setzen oder entfernen; ohne Haken ist die Position wieder offen und der Händler leer.
+    public func ordered(_ on: Bool) -> ShoppingLine { deciding(on ? .ordered : .requested) }
+
+    /// Anderer Stand; der Händler gehört nur zu „Bestellt“.
+    public func deciding(_ status: MaterialRequestStatus) -> ShoppingLine {
+        var line = self
+        line.status = status
+        if status != .ordered { line.orderedFrom = nil }
+        return line
+    }
+
+    /// Händler eintragen („Bestellt bei“).
+    public func ordered(from merchant: String) -> ShoppingLine {
+        var line = self
+        let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        line.orderedFrom = name.isEmpty ? nil : String(name.prefix(200))
+        return line
     }
 
     /// Gruppe in der Liste (Abschnitte nach Stand).
@@ -382,11 +429,14 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// Dezente Zusatzzeile: Geschoss, Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `nil`, wenn nichts davon vorliegt.
-    public var metaText: String? {
+    public var metaText: String? { metaText(merchant: true) }
+
+    /// Ohne Händler, wenn er darunter im Feld „Bestellt bei“ steht.
+    public func metaText(merchant: Bool) -> String? {
         let parts = ShoppingNote.split(notes)
         let items = [parts.floor, deliveryMode == .pickup ? "Abholung im Lager" : nil, neededBy.flatMap { CalendarDay.date($0) }.map {
                          "bis \($0.formatted(.dateTime.weekday(.abbreviated).day(.twoDigits).month(.twoDigits)))" },
-                     articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, parts.note.isEmpty ? nil : parts.note,
+                     articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, merchant ? merchantText : nil, parts.note.isEmpty ? nil : parts.note,
                      photoFileId != nil ? "mit Foto" : nil, pending && !draft ? "wird übertragen" : nil].compactMap { $0 }
         return items.isEmpty ? nil : items.joined(separator: ", ")
     }
@@ -394,10 +444,8 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     /// „Bestellt“ (Knopf bzw. Wischen, nur im Büro): offene Zeile ist damit erledigt, eine erledigte wird wieder geöffnet, eine abgelehnte
     /// erneut angefordert. Noch nicht angeforderte Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
     public func toggled() -> ShoppingLine {
-        var line = self
-        if draft || locked { return line }
-        line.status = isChecked || status == .rejected ? .requested : .ordered
-        return line
+        if draft || locked { return self }
+        return deciding(isChecked || status == .rejected ? .requested : .ordered)
     }
 
     /// Menge mit Plus und Minus: ganze Schritte, nie unter 1 (Bruchteile bleiben erhalten, bis sie unter 1 fallen würden).
@@ -426,7 +474,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
             "articleNumber": JSONValue(articleNumber), "description": .string(description.trimmingCharacters(in: .whitespacesAndNewlines)),
             "quantity": .number((quantity * 1000).rounded() / 1000), "unit": .string(unit), "notes": JSONValue(notes.isEmpty ? nil : notes),
             "neededBy": JSONValue(neededBy), "status": .string(status.rawValue), "source": .string(source),
-            "deliveryMode": .string(delivery.rawValue),
+            "deliveryMode": .string(delivery.rawValue), "orderedFrom": .string(status == .ordered ? orderedFrom ?? "" : ""),
             // Ohne Foto die leere ID: der Server entfernt ein vorher verknüpftes Foto (fehlendes Feld ließe es stehen).
             "photoFileId": JSONValue(photoFileId ?? ShoppingLine.noPhoto),
         ]
@@ -443,7 +491,8 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
                   description: description, quantity: data["quantity"]?.number ?? 1, unit: data["unit"]?.string ?? "Stk", notes: data["notes"]?.string ?? "",
                   neededBy: data["neededBy"]?.string, status: data["status"]?.string.flatMap(MaterialRequestStatus.init(rawValue:)) ?? .requested,
                   pending: entity.syncState != .synced, deliveryMode: data["deliveryMode"]?.string.flatMap(MaterialDeliveryMode.init(rawValue:)),
-                  photoFileId: data["photoFileId"]?.string.flatMap(UUID.init(uuidString:)).flatMap { $0 == ShoppingLine.noPhoto ? nil : $0 })
+                  photoFileId: data["photoFileId"]?.string.flatMap(UUID.init(uuidString:)).flatMap { $0 == ShoppingLine.noPhoto ? nil : $0 },
+                  orderedFrom: data["orderedFrom"]?.string.flatMap { $0.isEmpty ? nil : $0 })
     }
 }
 
@@ -529,6 +578,29 @@ public struct ShoppingListService: Sendable {
         return sent
     }
 
+    // MARK: Händler („Bestellt bei“)
+
+    static let merchantKey = "shopping_merchants"
+
+    /// Zuletzt eingetragene Händler und Lieferanten (auf dem Gerät gemerkt, auch ohne Verbindung).
+    public func merchants() async -> [String] {
+        guard let text = (try? await store.meta(Self.merchantKey)) ?? nil, let data = text.data(using: .utf8),
+              let list = try? JSONCoding.decoder.decode([String].self, from: data) else { return [] }
+        return list
+    }
+
+    public func setMerchants(_ list: [String]) async {
+        if let data = try? JSONCoding.encoder.encode(list) { try? await store.setMeta(Self.merchantKey, String(decoding: data, as: UTF8.self)) }
+    }
+
+    /// Eben eingetragenen Händler vorn einreihen.
+    @discardableResult
+    public func rememberMerchant(_ name: String) async -> [String] {
+        let list = MaterialMerchants.remember(name, in: await merchants())
+        await setMerchants(list)
+        return list
+    }
+
     // MARK: Zuletzt verwendet
 
     static let recentKey = "shopping_recent"
@@ -543,6 +615,22 @@ public struct ShoppingListService: Sendable {
     public func rememberRecent(_ suggestion: ShoppingSuggestion) async {
         let list = ShoppingSuggestions.remember(suggestion, in: await recents())
         if let data = try? JSONCoding.encoder.encode(list) { try? await store.setMeta(Self.recentKey, String(decoding: data, as: UTF8.self)) }
+    }
+}
+
+/// Vorschläge für „Bestellt bei“.
+public enum MaterialMerchants {
+    public static func remember(_ name: String, in list: [String]) -> [String] {
+        let text = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return list }
+        return [text] + list.filter { $0.caseInsensitiveCompare(text) != .orderedSame }
+    }
+
+    /// Höchstens drei passende Händler; steht der Name schon vollständig da, keiner.
+    public static func matches(_ list: [String], text: String, limit: Int = 3) -> [String] {
+        let wanted = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if list.contains(where: { $0.lowercased() == wanted }) { return [] }
+        return Array(list.filter { wanted.isEmpty || $0.lowercased().contains(wanted) }.prefix(limit))
     }
 }
 
@@ -595,6 +683,11 @@ extension AuthorizedClient {
 
     public func materialRequests(bauakteId: UUID) async throws(APIError) -> [MaterialRequest] {
         try await get("material-requests", query: [URLQueryItem(name: "bauakteId", value: bauakteId.uuidString.lowercased())])
+    }
+
+    /// Vorschläge für „Bestellt bei“: zuletzt eingetragene Händler, dann die Lieferanten (Recht „Material verwalten“).
+    public func materialMerchants() async throws(APIError) -> [String] {
+        try await get("material-requests/merchants")
     }
 
     /// Materialliste der Bauakte als PDF (zum Ansehen, Drucken und Teilen).
@@ -900,11 +993,10 @@ public struct ShoppingBasket: Codable, Equatable, Sendable {
 }
 
 extension ShoppingLine {
-    /// Für „Anfordern“: Stand angefordert, nicht mehr offen.
+    /// Für „Anfordern“: nicht mehr nur auf dem Gerät; vom Büro schon angehakte Positionen bleiben bestellt.
     public func requested() -> ShoppingLine {
-        var line = self
+        var line = deciding(status == .ordered ? .ordered : .requested)
         line.draft = false
-        line.status = .requested
         line.pending = true
         return line
     }
@@ -970,9 +1062,10 @@ public enum ShoppingOverview {
     public static func draftCount(_ lines: [ShoppingLine]) -> Int { lines.filter(\.draft).count }
 
     /// Zeilen nach Stand gruppiert (noch nicht angefordert, offen, aus Lager, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
-    public static func sections(_ lines: [ShoppingLine]) -> [ShoppingSection] {
+    /// `pinned`: eben angehakte Zeilen bleiben in ihrem bisherigen Abschnitt stehen, damit sich der Händler in Ruhe eintragen lässt.
+    public static func sections(_ lines: [ShoppingLine], pinned: [UUID: ShoppingGroup] = [:]) -> [ShoppingSection] {
         ShoppingGroup.allCases.compactMap { group in
-            var members = lines.filter { $0.group == group }
+            var members = lines.filter { ($0.draft ? nil : pinned[$0.id]) ?? $0.group == group }
             if group != .open {
                 members.sort { $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending }
             }

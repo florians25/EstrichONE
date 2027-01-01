@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryNumber, parseEntries } from '../webapp/util/materialEntry';
+import { defaultGroups, entryNumber, groupEntries, parseEntries } from '../webapp/util/materialEntry';
 
 // Gleiche Fälle wie MaterialEntryTests in den Apps.
 const check = (text: string, ...expected: string[]) =>
@@ -44,5 +44,24 @@ describe('Materialbedarf: Positionen aus freiem Text', () => {
     for (const [word, value] of [['zwölf', 12], ['fünfundzwanzig', 25], ['hundert', 100], ['zweihundertfünfzig', 250], ['anderthalb', 1.5], ['zweieinhalb', 2.5],
       ['tausend', 1000], ['einundzwanzig', 21], ['½', 0.5]] as const) expect(entryNumber(word), word).toBe(value);
     for (const word of ['hund', 'bund', 'undzwanzig', 'Kies', '', '10er', '1.']) expect(entryNumber(word), word).toBeNull();
+  });
+
+  // Gleiche Fälle wie in den Apps (MaterialEntryTests).
+  it('Gruppe ergänzt Bezeichnung und übliche Einheit', () => {
+    const group = (key: string, text: string, ...expected: string[]) =>
+      expect(groupEntries(text, defaultGroups.find((g) => g.key === key)).map((e) => `${String(e.quantity).replace('.', ',')}|${e.unit ?? ''}|${e.name}`), text).toEqual(expected);
+    group('sand', '', '1|t|Sand');
+    group('sand', '5 t', '5|t|Sand');
+    group('sand', '5 t 0/8', '5|t|Sand 0/8');
+    group('sand', '0/8 5 t', '5|t|Sand 0/8');
+    group('sand', '2,5 m³ Quarzsand', '2,5|m³|Quarzsand');
+    group('cement', '20', '20|Sack|Zement');
+    group('cement', 'zwanzig Sack', '20|Sack|Zement');
+    group('cement', '20 Sack CEM II', '20|Sack|Zement CEM II');
+    group('insulation', '120 EPS 40 mm', '120|m²|Dämmung EPS 40 mm');
+    group('insulation', '10 Rollen Randdämmstreifen', '10|Rolle|Randdämmstreifen');
+    group('sand', '5 t Sand und 10 Rollen Folie', '5|t|Sand', '10|Rolle|Folie');
+    group('other', '10 Rollen Folie', '10|Rolle|Folie');
+    group('other', '');
   });
 });

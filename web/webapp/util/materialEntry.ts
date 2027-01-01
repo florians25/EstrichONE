@@ -195,3 +195,54 @@ function entry(list: string[]): MaterialEntry | null {
 export function parseEntries(text: string): MaterialEntry[] {
 	return pieces(text).flatMap(groups).map(entry).filter((e): e is MaterialEntry => e !== null);
 }
+
+/** Gruppe beim Anfordern (Reiter über dem Textfeld, Werteliste „Materialgruppen“). */
+export interface MaterialGroup {
+	key: string;
+	label: string;
+}
+
+export const defaultGroups: MaterialGroup[] = [
+	{ key: "sand", label: "Sand" }, { key: "cement", label: "Zement" }, { key: "insulation", label: "Dämmung" }, { key: "other", label: "Sonstiges" },
+];
+
+/** Übliche Einheit, wenn keine genannt ist. */
+const groupUnits: Record<string, string> = { sand: "t", cement: "Sack", insulation: "m²" };
+const placeholders: Record<string, string> = { sand: "z. B. 5 t 0/8", cement: "z. B. 20 Sack", insulation: "z. B. 120 m² EPS 40 mm" };
+
+/** Ohne feste Gruppe: freier Text. */
+export const isFreeGroup = (group: MaterialGroup | null | undefined): boolean => !group || group.key === "other";
+
+export const groupPlaceholder = (group: MaterialGroup | null | undefined): string => (group && placeholders[group.key])
+	|| (isFreeGroup(group) ? "z. B. 10 Rollen Randdämmstreifen" : "Menge und Sorte");
+
+const names = (text: string, group: MaterialGroup): boolean => text.toLowerCase().includes(group.label.toLowerCase().replace(/ung$/, ""));
+
+/**
+ * Freitext zur gewählten Gruppe (gleiche Regeln wie MaterialEntryParser in den Apps): „5 t 0/8“ unter Sand ergibt 5 t „Sand 0/8“, „20“ unter
+ * Zement 20 Sack „Zement“. Nennt der Text schon eine Gruppe, bleiben die Bezeichnungen, wie sie sind; ohne Gruppe bzw. unter „Sonstiges“ auch.
+ */
+export function groupEntries(text: string, group: MaterialGroup | null | undefined, groups: MaterialGroup[] = defaultGroups): MaterialEntry[] {
+	if (!group || isFreeGroup(group)) return parseEntries(text);
+	const unit = groupUnits[group.key] ?? null;
+	const plain = text.trim();
+	if (!plain) return [{ quantity: 1, unit, name: group.label }];
+	const amount = entryNumber(plain);
+	if (amount !== null && amount > 0) return [{ quantity: amount, unit, name: group.label }];
+	const read = parseEntries(text).map((e): MaterialEntry => {
+		if (e.unit) return e;
+		const only = unitOf(e.name);
+		if (only) return { quantity: e.quantity, unit: only, name: group.label };
+		// „0/8 5 t“: lose Ware mit der Menge am Ende.
+		const list = e.name.split(" ");
+		const last = unitOf(list[list.length - 1]);
+		const value = list.length > 2 ? entryNumber(list[list.length - 2]!) : null;
+		return e.quantity === 1 && value !== null && value > 0 && last && ["t", "m²", "m³"].includes(last)
+			? { quantity: value, unit: last, name: list.slice(0, -2).join(" ") } : e;
+	});
+	const named = read.some((e) => groups.some((g) => !isFreeGroup(g) && names(e.name, g)));
+	return read.map((e) => {
+		const own = !named || names(e.name, group);
+		return { quantity: e.quantity, unit: e.unit ?? (own ? unit : null), name: !named && e.name !== group.label ? `${group.label} ${e.name}`.slice(0, 300) : e.name };
+	});
+}

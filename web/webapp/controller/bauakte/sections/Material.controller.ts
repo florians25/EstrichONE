@@ -5,7 +5,7 @@ import Sorter from "sap/ui/model/Sorter";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type Table from "sap/m/Table";
-import type MenuItem from "sap/m/MenuItem";
+import type CheckBox from "sap/m/CheckBox";
 import type ListBinding from "sap/ui/model/ListBinding";
 import { akte } from "../../../util/akteStore";
 import { del, get, put } from "../../../util/api";
@@ -19,7 +19,8 @@ import { day } from "../../../util/orders";
 import { openOrder } from "../../../util/orderDialogs";
 import { openMaterialRequest } from "../../../util/materialRequestDialog";
 import { openMaterialList } from "../../../util/requestDialogs";
-import { deliveryModes, decisionLines, photoUrl } from "../../../util/materialLines";
+import { deliveryModes, decisionLines, merchantText, photoUrl } from "../../../util/materialLines";
+import { merchants, rememberMerchant } from "../../../util/merchants";
 import { uploadFile } from "../../../util/upload";
 import { session } from "../../../util/session";
 import { showToast } from "../../../util/toast";
@@ -51,6 +52,9 @@ interface ShopRow {
 	meta: string;
 	highlight: string;
 	precision: number;
+	ordered: boolean;
+	orderedFrom: string;
+	merchantText: string;
 }
 
 /** Abhaken in der Liste: kurze Bezeichnungen wie auf einer Materialbedarf. */
@@ -65,7 +69,7 @@ const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: n
 
 /**
  * Material der Baustelle als Materialbedarf: Material im eigenen Fenster anfordern, Mengen und
- * Bemerkungen direkt in der Liste ändern, im Büro mit „Bestellt“ oder „Aus Lager“ erledigen, entfernen; Anzeige nach Stand gruppiert.
+ * Bemerkungen direkt in der Liste ändern, im Büro „Bestellt“ anhaken und den Händler eintragen oder „Aus Lager“ bereitstellen, entfernen; Anzeige nach Stand gruppiert.
  * Zeilen in einer Bestellung ändert nur das Büro. Dazu Bedarf aus Räumen und Flächen, Materialliste als PDF, Bestellungen der Bauakte.
  * @namespace estrichone.controller.bauakte.sections
  */
@@ -76,7 +80,8 @@ export default class Material extends SectionBase {
 	private saving = new Set<Promise<boolean>>();
 
 	protected init(): void {
-		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units, deliveryModes }), "mt");
+		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units, deliveryModes, merchants: [] }), "mt");
+		this.mt().setSizeLimit(1000);
 		const refresh = () => { if (this.bauakteId) akte.invalidate(this.bauakteId, "orders"); };
 		EventBus.getInstance().subscribe("estrichone", "ordersChanged", refresh);
 		EventBus.getInstance().subscribe("estrichone", "requestsChanged", refresh);
@@ -98,6 +103,7 @@ export default class Material extends SectionBase {
 		this.rooms = rooms;
 		this.computeNeeds();
 		const today = isoDay(new Date());
+		if (ordersOn) void merchants().then((list) => this.mt().setProperty("/merchants", list));
 		this.mt().setProperty("/canOrder", this.canRequest());
 		this.mt().setProperty("/shop", requests.slice().reverse().flatMap((r) => r.lines.map((l) => this.row(l, r))));
 		this.applyGrouping();
@@ -123,7 +129,7 @@ export default class Material extends SectionBase {
 			lockText: linked ? `In Bestellung ${l.orderNumber ?? ""}${l.deliveryDate ? `, Lieferung ${day(l.deliveryDate)}` : ""}${manage ? "" : ". Änderungen nur durch das Büro."}` : "",
 			meta: [l.articleNumber ? `Art.-Nr. ${l.articleNumber}` : null, l.status === "fromStock" && l.decisionNote ? `Lager: ${l.decisionNote}` : l.decisionNote, l.createdByName ?? r?.requestedByName].filter(Boolean).join(", "),
 			highlight: !!neededBy && neededBy < today && l.status === "requested" ? "Error" : "None",
-			precision: l.quantity % 1 === 0 ? 0 : 2,
+			precision: l.quantity % 1 === 0 ? 0 : 2, ordered: ["ordered", "delivered", "done"].includes(l.status), orderedFrom: l.orderedFrom ?? "", merchantText: merchantText(l),
 		};
 	}
 
@@ -136,8 +142,8 @@ export default class Material extends SectionBase {
 		if (!binding) return;
 		const grouped = this.mt().getProperty("/grouping") === "status";
 		binding.sort(grouped ? [new Sorter("groupKey", false, (context: { getObject: () => unknown } | undefined) => {
-			const status = (context?.getObject() as ShopRow).status;
-			return { key: status, text: tick[status].text };
+			const key = (context?.getObject() as ShopRow).groupKey;
+			return { key, text: Object.values(tick).find((t) => `${t.order}` === key)?.text ?? "" };
 		})] : []);
 	}
 
@@ -160,7 +166,8 @@ export default class Material extends SectionBase {
 			const rows = this.mt().getProperty("/shop") as ShopRow[];
 			const index = rows.findIndex((r) => r.id === id);
 			const row = this.row(saved);
-			if (index >= 0) rows[index] = row;
+			// Die Zeile bleibt stehen, wo sie ist; neu gruppiert wird beim nächsten Laden.
+			if (index >= 0) rows[index] = { ...row, groupKey: rows[index]!.groupKey };
 			else rows.push(row);
 			this.mt().setProperty("/shop", [...rows]);
 			this.applyGrouping();
@@ -180,7 +187,7 @@ export default class Material extends SectionBase {
 	private payload(r: ShopRow, status?: MaterialRequestStatus): Record<string, unknown> {
 		return { catalogItemId: r.catalogItemId, materialId: r.materialId, articleNumber: r.articleNumber, description: r.description.trim() || "Material",
 			quantity: Number(r.quantity) > 0 ? Number(r.quantity) : 1, unit: r.unit.trim() || "Stk", notes: r.notes.trim() || null, neededBy: r.neededBy || null,
-			deliveryMode: r.deliveryMode || "site", status: status ?? null };
+			deliveryMode: r.deliveryMode || "site", status: status ?? null, orderedFrom: r.canTick ? r.orderedFrom.trim() : null };
 	}
 
 	async onLineChange(event: Event): Promise<void> {
@@ -188,13 +195,22 @@ export default class Material extends SectionBase {
 		if (r?.editable) await this.saveLine(r.id, this.payload(r));
 	}
 
+	private async setStatus(r: ShopRow, status: MaterialRequestStatus): Promise<void> {
+		if (r.status !== status && await this.saveLine(r.id, this.payload(r, status))) showToast(`${r.description}: ${tick[status].text}`);
+	}
+
+	/** Kästchen „Bestellt“: setzen erledigt die Position, entfernen öffnet sie wieder. */
 	async onTick(event: Event): Promise<void> {
-		const item = (event as unknown as { getParameter: (n: string) => MenuItem }).getParameter("item");
-		const status = item.getKey() as MaterialRequestStatus;
-		const r = (item.getParent() as Control).getParent()?.getBindingContext("mt")?.getObject() as ShopRow
-			?? ((item.getParent() as Control).getParent()?.getParent() as Control | undefined)?.getBindingContext("mt")?.getObject() as ShopRow;
-		if (!r || r.status === status) return;
-		if (await this.saveLine(r.id, this.payload(r, status))) showToast(`${r.description}: ${tick[status].text}`);
+		await this.setStatus(this.rowOf(event), (event.getSource() as CheckBox).getSelected() ? "ordered" : "requested");
+	}
+
+	async onStock(event: Event): Promise<void> { await this.setStatus(this.rowOf(event), "fromStock"); }
+	async onReopen(event: Event): Promise<void> { await this.setStatus(this.rowOf(event), "requested"); }
+
+	async onMerchant(event: Event): Promise<void> {
+		const r = this.rowOf(event);
+		if (!r?.canTick || !await this.saveLine(r.id, this.payload(r))) return;
+		this.mt().setProperty("/merchants", await rememberMerchant(r.orderedFrom));
 	}
 
 	/** Foto zur Position: aus Datei oder Kamera (Mobilgerät) in die Bauakte hochladen und verknüpfen. */

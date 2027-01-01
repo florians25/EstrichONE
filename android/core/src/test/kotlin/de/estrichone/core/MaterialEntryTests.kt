@@ -86,4 +86,46 @@ class MaterialEntryTests {
         assertEquals(false, MaterialOverview.visible(on, setOf("materials.request")))
         assertEquals(listOf("Offen", "Bestellt", "Aus Lager", "Alle"), MaterialOverviewFilter.entries.map { it.title })
     }
+
+    @Test fun groupAddsNameAndUsualUnit() {
+        fun check(key: String, text: String, vararg expected: String) = assertEquals(expected.toList(),
+            MaterialEntryParser.parse(text, MaterialGroup.defaults.first { it.key == key }).map { "${ShoppingLine.text(it.quantity)}|${it.unit ?: ""}|${it.name}" }, text)
+        check("sand", "", "1|t|Sand")
+        check("sand", "5 t", "5|t|Sand")
+        check("sand", "5 t 0/8", "5|t|Sand 0/8")
+        check("sand", "0/8 5 t", "5|t|Sand 0/8")
+        check("sand", "2,5 m³ Quarzsand", "2,5|m³|Quarzsand")
+        check("cement", "20", "20|Sack|Zement")
+        check("cement", "zwanzig Sack", "20|Sack|Zement")
+        check("cement", "20 Sack CEM II", "20|Sack|Zement CEM II")
+        check("insulation", "120 EPS 40 mm", "120|m²|Dämmung EPS 40 mm")
+        check("insulation", "10 Rollen Randdämmstreifen", "10|Rolle|Randdämmstreifen")
+        check("sand", "5 t Sand und 10 Rollen Folie", "5|t|Sand", "10|Rolle|Folie")
+        check("other", "10 Rollen Folie", "10|Rolle|Folie")
+        check("other", "")
+        assertEquals(listOf(MaterialEntry(3.0, null, "Haftgrund")),
+            MaterialEntryParser.parse("3 Haftgrund", MaterialGroup.defaults[1], known = listOf(ShoppingSuggestion.of("Haftgrund", "Eimer"))))
+        assertEquals(MaterialGroup.defaults, MaterialGroup.all(ValueLists(emptyList())))
+    }
+
+    @Test fun orderedWithMerchant() {
+        val line = ShoppingLine(description = "Sand 0/8", quantity = 5.0, unit = "t")
+        val ordered = line.ordered(true).orderedFrom(" Baustoffhandel Muster ")
+        assertEquals(MaterialRequestStatus.Ordered, ordered.status)
+        assertEquals("bestellt bei Baustoffhandel Muster", ordered.metaText)
+        assertEquals(null, ordered.metaText(merchant = false))
+        assertEquals("Baustoffhandel Muster", ordered.payload("b").str("orderedFrom"))
+        assertEquals("", ordered.ordered(false).payload("b").str("orderedFrom"))
+        assertEquals(null, ordered.ordered(false).orderedFrom)
+        assertEquals(null, ordered.copyForRequest().orderedFrom)
+        assertEquals(MaterialRequestStatus.Ordered, ordered.requested().status, "Vom Büro schon bestellt")
+        assertEquals("Baustoffhandel Muster", ordered.requested().orderedFrom)
+        assertEquals(listOf(ShoppingGroup.Ordered), ShoppingOverview.sections(listOf(ordered)).map { it.group })
+        assertEquals(listOf(ShoppingGroup.Requested), ShoppingOverview.sections(listOf(ordered), mapOf(ordered.id to ShoppingGroup.Requested)).map { it.group })
+        val list = MaterialMerchants.remember("Kieswerk Muster", listOf("Baustoffhandel Muster", "kieswerk muster"))
+        assertEquals(listOf("Kieswerk Muster", "Baustoffhandel Muster"), list)
+        assertEquals(list, MaterialMerchants.matches(list, ""))
+        assertEquals(listOf("Kieswerk Muster"), MaterialMerchants.matches(list, "kies"))
+        assertEquals(emptyList<String>(), MaterialMerchants.matches(list, "Kieswerk Muster"))
+    }
 }

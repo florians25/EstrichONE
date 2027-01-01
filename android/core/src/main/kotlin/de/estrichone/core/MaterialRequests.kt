@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.serializer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -89,6 +90,8 @@ data class MaterialRequestLine(
     val deliveryMode: MaterialDeliveryMode? = null,
     val photoFileId: String? = null,
     val history: List<MaterialLineEvent>? = null,
+    /** Bestellt bei: Händler als freier Text. */
+    val orderedFrom: String? = null,
 ) {
     /** „Bestellung B-2026-0012, Lieferung 07.12.2026“ bzw. „Lager“. */
     val sourceText: String?
@@ -96,8 +99,12 @@ data class MaterialRequestLine(
             orderNumber != null -> "Bestellung $orderNumber" + (deliveryDate?.let { d ->
                 runCatching { LocalDate.parse(d).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull()?.let { ", Lieferung $it" } } ?: "")
             status == MaterialRequestStatus.FromStock -> listOfNotNull("Lager", decisionNote).joinToString(", ")
-            else -> decisionNote
+            else -> listOfNotNull(orderedFrom?.ifBlank { null }?.let { "bestellt bei $it" }, decisionNote).joinToString(", ").ifEmpty { null }
         }
+
+    /** Anderer Stand mit Händler (Anzeige nach einer eigenen Änderung, bis neu geladen wird). */
+    fun deciding(status: MaterialRequestStatus, orderedFrom: String?) = copy(status = status, decisionNote = decisionNote.takeIf { status == this.status },
+        orderedFrom = orderedFrom.takeIf { status == MaterialRequestStatus.Ordered })
 }
 
 /** Materialanforderung einer Bauakte (`MaterialRequestResponse`). */
@@ -180,7 +187,24 @@ data class ShoppingLine(
     /** Bestellnummer und Liefertermin bzw. Vermerk des Büros (für den Verlauf). */
     val deliveryDate: String? = null,
     val decisionNote: String? = null,
+    /** Bestellt bei: Händler als freier Text, nur bei „Bestellt“. */
+    val orderedFrom: String? = null,
 ) {
+    /** Kästchen „Bestellt“ angehakt. */
+    val isOrdered: Boolean get() = status == MaterialRequestStatus.Ordered
+
+    /** „bestellt bei Baustoffhandel Muster“; `null` ohne Händler. */
+    val merchantText: String? get() = orderedFrom?.trim()?.ifEmpty { null }?.takeIf { isOrdered }?.let { "bestellt bei $it" }
+
+    /** Kästchen „Bestellt“ setzen oder entfernen; ohne Haken ist die Position wieder offen und der Händler leer. */
+    fun ordered(on: Boolean): ShoppingLine = deciding(if (on) MaterialRequestStatus.Ordered else MaterialRequestStatus.Requested)
+
+    /** Händler eintragen („Bestellt bei“). */
+    fun orderedFrom(merchant: String): ShoppingLine = copy(orderedFrom = merchant.trim().take(200).ifEmpty { null })
+
+    /** Anderer Stand; der Händler gehört nur zu „Bestellt“. */
+    fun deciding(status: MaterialRequestStatus): ShoppingLine = copy(status = status, orderedFrom = orderedFrom.takeIf { status == MaterialRequestStatus.Ordered })
+
     /** Kurze Bezeichnung des Stands: offen, bestellt, aus Lager. */
     val statusText: String get() = status.siteTitle
 
@@ -208,7 +232,7 @@ data class ShoppingLine(
         get() = orderNumber?.let { number ->
             "Bestellung $number" + (deliveryDate?.let { d ->
                 runCatching { LocalDate.parse(d).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull()?.let { ", Lieferung $it" } } ?: "")
-        } ?: decisionNote
+        } ?: listOfNotNull(merchantText, decisionNote).joinToString(", ").ifEmpty { null }
 
     /** Verlauf zum Anzeigen: vom Server, sonst (ältere Server, noch nicht übertragen) der aktuelle Stand. */
     val timeline: List<MaterialTimelineStep>
@@ -253,13 +277,15 @@ data class ShoppingLine(
     fun withNote(floor: String?, note: String) = copy(notes = ShoppingNote.compose(floor, note))
 
     /** Dezente Zusatzzeile: Geschoss, Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `null`, wenn nichts davon vorliegt. */
-    val metaText: String?
-        get() {
+    val metaText: String? get() = metaText(merchant = true)
+
+    /** Ohne Händler, wenn er darunter im Feld „Bestellt bei“ steht. */
+    fun metaText(merchant: Boolean): String? {
             val (floor, note) = ShoppingNote.split(notes)
             val needed = neededBy?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 ?.let { "bis ${it.format(DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMANY))}" }
             return listOfNotNull(floor, if (deliveryMode == MaterialDeliveryMode.Pickup) "Abholung im Lager" else null, needed,
-                articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, note.ifEmpty { null },
+                articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, if (merchant) merchantText else null, note.ifEmpty { null },
                 if (photoFileId != null) "mit Foto" else null, if (pending && !draft) "wird übertragen" else null).joinToString(", ").ifEmpty { null }
         }
 
@@ -267,13 +293,13 @@ data class ShoppingLine(
      * „Bestellt“ (Knopf bzw. Wischen, nur im Büro): offene Zeile ist damit erledigt, eine erledigte wird wieder geöffnet, eine abgelehnte
      * erneut angefordert. Noch nicht angeforderte Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
      */
-    fun toggled(): ShoppingLine = if (draft || locked) this else copy(status = when {
+    fun toggled(): ShoppingLine = if (draft || locked) this else deciding(when {
         isChecked || status == MaterialRequestStatus.Rejected -> MaterialRequestStatus.Requested
         else -> MaterialRequestStatus.Ordered
     })
 
-    /** Für „Anfordern“: Stand angefordert, nicht mehr offen. */
-    fun requested(): ShoppingLine = copy(draft = false, status = MaterialRequestStatus.Requested, pending = true)
+    /** Für „Anfordern“: nicht mehr nur auf dem Gerät; vom Büro schon angehakte Positionen bleiben bestellt. */
+    fun requested(): ShoppingLine = ordered(isOrdered).copy(draft = false, pending = true)
 
     /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
     fun step(delta: Double): ShoppingLine = copy(quantity = maxOf(1.0, Math.round((quantity + delta) * 1000) / 1000.0))
@@ -283,7 +309,7 @@ data class ShoppingLine(
         "bauakteId" to bauakteId, "catalogItemId" to catalogItemId, "materialId" to materialId, "articleNumber" to articleNumber,
         "description" to description.trim(), "quantity" to Math.round(quantity * 1000) / 1000.0, "unit" to unit, "notes" to notes.trim().ifEmpty { null },
         "neededBy" to neededBy, "status" to status.name.replaceFirstChar { it.lowercase() }, "source" to source,
-        "deliveryMode" to delivery.wire,
+        "deliveryMode" to delivery.wire, "orderedFrom" to (merchantText?.let { orderedFrom!!.trim() } ?: ""),
         // Ohne Foto die leere ID: der Server entfernt ein vorher verknüpftes Foto (fehlendes Feld ließe es stehen).
         "photoFileId" to (photoFileId ?: NO_PHOTO),
     )
@@ -298,7 +324,8 @@ data class ShoppingLine(
 
         fun of(line: MaterialRequestLine) = ShoppingLine(line.id, line.catalogItemId, line.materialId, line.articleNumber, line.description, line.quantity, line.unit,
             line.notes.orEmpty(), line.neededBy, line.status, line.orderNumber, locked = line.orderId != null, deliveryMode = line.deliveryMode,
-            photoFileId = line.photoFileId, history = line.history, deliveryDate = line.deliveryDate, decisionNote = line.decisionNote)
+            photoFileId = line.photoFileId, history = line.history, deliveryDate = line.deliveryDate, decisionNote = line.decisionNote,
+            orderedFrom = line.orderedFrom)
 
         /** Deutsche Schreibweise ohne unnötige Nachkommastellen („60“, „2,5“). */
         fun text(value: Double): String = String.format(Locale.GERMANY, "%.3f", value).trimEnd('0').trimEnd(',')
@@ -342,7 +369,7 @@ class ShoppingListRecorder(private val store: LocalStore) {
                     d.num("quantity") ?: 1.0, d.str("unit") ?: "Stk", d.str("notes").orEmpty(), d.str("neededBy"),
                     MaterialRequestStatus.entries.firstOrNull { it.name.equals(d.str("status"), ignoreCase = true) } ?: MaterialRequestStatus.Requested,
                     pending = true, deliveryMode = MaterialDeliveryMode.of(d.str("deliveryMode")),
-                    photoFileId = d.str("photoFileId")?.takeIf { it != ShoppingLine.NO_PHOTO })
+                    photoFileId = d.str("photoFileId")?.takeIf { it != ShoppingLine.NO_PHOTO }, orderedFrom = d.str("orderedFrom")?.ifEmpty { null })
                 val index = result.indexOfFirst { it.id.equals(local.id, ignoreCase = true) }
                 if (index >= 0) {
                     val known = result[index]
@@ -381,6 +408,15 @@ class ShoppingListRecorder(private val store: LocalStore) {
         return sent
     }
 
+    /** Vorschläge für „Bestellt bei“: zuletzt eingetragene Händler und Lieferanten (auf dem Gerät gemerkt, auch ohne Verbindung). */
+    fun merchants(): List<String> = store.backend.meta(MERCHANT_KEY)
+        ?.let { runCatching { EstrichOneApi.json.decodeFromString(ListSerializer(serializer<String>()), it) }.getOrNull() } ?: emptyList()
+
+    fun setMerchants(list: List<String>) = store.backend.setMeta(MERCHANT_KEY, EstrichOneApi.json.encodeToString(ListSerializer(serializer<String>()), list))
+
+    /** Eben eingetragenen Händler vorn einreihen. */
+    fun rememberMerchant(name: String): List<String> = MaterialMerchants.remember(name, merchants()).also(::setMerchants)
+
     /** Zuletzt verwendetes Material (über alle Bauakten), neueste zuerst. */
     fun recents(): List<ShoppingSuggestion> = store.backend.meta(RECENT_KEY)
         ?.let { runCatching { EstrichOneApi.json.decodeFromString(ListSerializer(ShoppingSuggestion.serializer()), it) }.getOrNull() } ?: emptyList()
@@ -396,6 +432,22 @@ class ShoppingListRecorder(private val store: LocalStore) {
     companion object {
         const val CATALOG_KEY = "order_catalog"
         const val RECENT_KEY = "shopping_recent"
+        const val MERCHANT_KEY = "shopping_merchants"
+    }
+}
+
+/** Vorschläge für „Bestellt bei“ (wie iOS). */
+object MaterialMerchants {
+    fun remember(name: String, list: List<String>): List<String> {
+        val text = name.trim()
+        return if (text.isEmpty()) list else listOf(text) + list.filter { !it.equals(text, ignoreCase = true) }
+    }
+
+    /** Höchstens drei passende Händler; steht der Name schon vollständig da, keiner. */
+    fun matches(list: List<String>, text: String, limit: Int = 3): List<String> {
+        val wanted = text.trim()
+        if (list.any { it.equals(wanted, ignoreCase = true) }) return emptyList()
+        return list.filter { it.contains(wanted, ignoreCase = true) }.take(limit)
     }
 }
 
@@ -425,9 +477,12 @@ data class MaterialOverviewLine(
     fun isOverdue(today: LocalDate): Boolean = line.status == MaterialRequestStatus.Requested &&
         neededBy?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.isBefore(today) == true
 
-    /** Zusatzzeile: Lieferart, Bestellung bzw. Lager, Bemerkung, Anfordernder. */
-    val detail: String
-        get() = listOfNotNull(if (line.deliveryMode == MaterialDeliveryMode.Pickup) "Abholung im Lager" else null, line.sourceText,
+    /** Zusatzzeile: Lieferart, Bestellung, Händler bzw. Lager, Bemerkung, Anfordernder. */
+    val detail: String get() = detail(merchant = true)
+
+    /** Ohne Händler, wenn er darunter im Feld „Bestellt bei“ steht. */
+    fun detail(merchant: Boolean): String =
+        listOfNotNull(if (line.deliveryMode == MaterialDeliveryMode.Pickup) "Abholung im Lager" else null, (if (merchant) line else line.copy(orderedFrom = null)).sourceText,
             line.notes?.trim()?.ifEmpty { null }, requestedByName?.let { "von ${PersonName.short(it)}" }).joinToString(", ")
 }
 
@@ -447,7 +502,7 @@ object MaterialOverview {
     fun groups(items: List<MaterialOverviewLine>, search: String = ""): List<MaterialOverviewGroup> {
         val words = search.lowercase(Locale.GERMANY).split(" ").filter { it.isNotBlank() }
         return items.filter { item ->
-            val text = listOfNotNull(item.line.description, item.line.articleNumber, item.line.orderNumber, item.line.notes, item.bauakteNumber, item.bauakteTitle,
+            val text = listOfNotNull(item.line.description, item.line.articleNumber, item.line.orderNumber, item.line.orderedFrom, item.line.notes, item.bauakteNumber, item.bauakteTitle,
                 item.bauakteAddress, item.requestedByName).joinToString(" ").lowercase(Locale.GERMANY)
             words.all { it in text }
         }.groupBy { it.bauakteId }.map { (id, lines) ->
@@ -462,9 +517,16 @@ object MaterialOverview {
 suspend fun EstrichOneApi.materialOverview(filter: MaterialOverviewFilter): List<MaterialOverviewLine> =
     send("GET", "material-requests/lines", null, query = mapOf("status" to filter.query))
 
-/** Stand einer Position setzen („Bestellt“, „Aus Lager“, wieder offen; Recht „Material verwalten“). */
-suspend fun EstrichOneApi.decideMaterial(lineId: String, status: MaterialRequestStatus): Int =
-    send("POST", "material-requests/lines/decide", json("lineIds" to listOf(lineId), "decision" to status.name.replaceFirstChar { it.lowercase() }))
+/**
+ * Stand einer Position setzen („Bestellt“, „Aus Lager“, wieder offen; Recht „Material verwalten“). [orderedFrom]: Händler zu „Bestellt“; `null`
+ * lässt ihn, wie er ist, leer entfernt ihn.
+ */
+suspend fun EstrichOneApi.decideMaterial(lineId: String, status: MaterialRequestStatus, orderedFrom: String? = null): Int =
+    send("POST", "material-requests/lines/decide", json("lineIds" to listOf(lineId), "decision" to status.name.replaceFirstChar { it.lowercase() },
+        "orderedFrom" to orderedFrom))
+
+/** Vorschläge für „Bestellt bei“: zuletzt eingetragene Händler, dann die Lieferanten (Recht „Material verwalten“). */
+suspend fun EstrichOneApi.materialMerchants(): List<String> = send("GET", "material-requests/merchants", null)
 
 suspend fun EstrichOneApi.materialRequests(bauakteId: String): List<MaterialRequest> =
     send("GET", "material-requests", null, query = mapOf("bauakteId" to bauakteId))
@@ -750,10 +812,13 @@ object ShoppingOverview {
     /** Anzahl der noch nicht angeforderten Positionen. */
     fun draftCount(lines: List<ShoppingLine>): Int = lines.count { it.draft }
 
-    /** Zeilen nach Stand gruppiert (offen, angefordert, bestellt, geliefert, abgelehnt); leere Gruppen entfallen. */
-    fun sections(lines: List<ShoppingLine>): List<ShoppingSection> =
+    /**
+     * Zeilen nach Stand gruppiert (offen, angefordert, bestellt, geliefert, abgelehnt); leere Gruppen entfallen. [pinned]: eben angehakte
+     * Zeilen bleiben in ihrem bisherigen Abschnitt stehen, damit sich der Händler in Ruhe eintragen lässt.
+     */
+    fun sections(lines: List<ShoppingLine>, pinned: Map<String, ShoppingGroup> = emptyMap()): List<ShoppingSection> =
         ShoppingGroup.entries.mapNotNull { group ->
-            lines.filter { it.group == group }
+            lines.filter { ((if (it.draft) null else pinned[it.id]) ?: it.group) == group }
                 .let { if (group == ShoppingGroup.Open) it else it.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { line -> line.description }) }
                 .takeIf { it.isNotEmpty() }?.let { ShoppingSection(group, it) }
         }

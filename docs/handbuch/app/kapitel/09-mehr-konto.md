@@ -22,15 +22,17 @@ Der Tab **Mehr** bündelt alles rund um Ihr Konto und das Gerät.
 
 ## Materialanforderungen
 
-![Materialanforderungen](bilder/iphone-material-uebersicht.jpg "Offene Positionen aller Baustellen, direkt mit Bestellt erledigen"){rechts}
+![Materialanforderungen](bilder/iphone-material-uebersicht.jpg "Offene Positionen aller Baustellen, direkt als bestellt anhaken"){rechts}
 
 Die Liste zeigt dieselben Positionen wie die Weboberfläche unter **Material** → **Materialanforderungen**, je Baustelle ein
 Abschnitt, der nächste Termin zuerst. Sie erscheint mit dem Modul „Bestellungen“ und dem Recht **Material, Lieferanten und
 Bestellungen sehen** und braucht eine Verbindung.
 
-- Oben wählen Sie **Offen**, **Bestellt**, **Aus Lager** oder **Alle**. Die Suche findet Material, Baustelle und Person.
-- **Bestellt** erledigt eine Position mit einem Tipp, **Aus Lager** stellt sie im Lager bereit. Beides braucht das Recht,
-  Material und Bestellungen zu verwalten. **Wieder öffnen** nimmt den Schritt zurück.
+- Oben wählen Sie **Offen**, **Bestellt**, **Aus Lager** oder **Alle**. Die Suche findet Material, Baustelle, Person und
+  Händler.
+- Das Kästchen **Bestellt** erledigt eine Position, darunter tragen Sie bei Bedarf den Händler ein. **Aus Lager** stellt sie im
+  Lager bereit. Beides braucht das Recht, Material und Bestellungen zu verwalten. Die Position bleibt stehen, bis die Liste
+  neu geladen wird.
 - Ein Tipp auf die Position öffnet das Material der Baustelle.
 
 ## Stundenzettel

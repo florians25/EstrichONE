@@ -29,6 +29,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,6 +60,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DockedSearchBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -81,6 +86,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -101,6 +108,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -123,6 +134,8 @@ import de.estrichone.core.FuelReceiptDraft
 import de.estrichone.android.support.Images
 import de.estrichone.core.MaterialAccess
 import de.estrichone.core.MaterialDeliveryMode
+import de.estrichone.core.MaterialGroup
+import de.estrichone.core.MaterialMerchants
 import de.estrichone.core.MaterialRequestStatus
 import de.estrichone.core.ShoppingBasket
 import de.estrichone.core.ShoppingGroup
@@ -136,6 +149,7 @@ import de.estrichone.core.ShoppingSuggestions
 import de.estrichone.core.ShoppingUnits
 import de.estrichone.core.SyncOutcome
 import de.estrichone.core.materialListPdf
+import de.estrichone.core.materialMerchants
 import de.estrichone.core.materialRequests
 import de.estrichone.core.orderCatalog
 import kotlinx.coroutines.Dispatchers
@@ -149,6 +163,9 @@ object ShoppingPreset {
     var scene: String? = null
     /** Vorbelegter Text im Eingabefeld. */
     var text: String = ""
+
+    /** Vorgewählte Materialgruppe. */
+    var group: String = MaterialGroup.OTHER
 }
 
 /** Ziffern gleich breit (Mengen untereinander). */
@@ -160,6 +177,36 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
     var catalog by mutableStateOf(recorder.cachedCatalog())
     var recents by mutableStateOf(recorder.recents())
     var revision by mutableStateOf(0)
+    var merchants by mutableStateOf(recorder.merchants())
+
+    /** Gruppen aus den Wertelisten (Sand, Zement, Dämmung, Sonstiges). */
+    val groups = MaterialGroup.all(session.service.valueLists())
+
+    /** Gerade eingetippte Händler, noch nicht gespeichert. */
+    val typed = mutableStateMapOf<String, String>()
+
+    /** Eben angehakte Positionen bleiben in ihrem Abschnitt stehen, bis der Reiter gewechselt wird. */
+    val pinned = mutableStateMapOf<String, ShoppingGroup>()
+
+    fun merchant(line: ShoppingLine): String = typed[line.id] ?: line.orderedFrom.orEmpty()
+
+    /** Getippte Händler speichern; ohne Haken „Bestellt“ entfallen sie. */
+    fun saveMerchants(model: AppModel) {
+        if (typed.isEmpty()) return
+        val current = recorder.lines(bauakteId, server).associateBy { it.id }
+        typed.toMap().forEach { (id, text) ->
+            val line = current[id]?.takeIf { it.isOrdered }
+            val changed = line?.orderedFrom(text)
+            if (changed != null && changed != line && save(changed, model)) changed.orderedFrom?.let { merchants = recorder.rememberMerchant(it) }
+            typed -= id
+        }
+    }
+
+    /** Zuletzt geladener Stand vom Server. */
+    var server: List<de.estrichone.core.MaterialRequest>? = null
+
+    fun read(text: String, group: MaterialGroup?): List<MaterialEntry> =
+        MaterialEntryParser.parse(text, group, groups, recents + catalog?.articles.orEmpty().map { ShoppingSuggestion.of(it) })
 
     /** Offene Positionen nur auf dem Gerät, angeforderte offline über die Outbox; `false` bei ungültiger Zeile. */
     fun save(line: ShoppingLine, model: AppModel): Boolean {
@@ -255,11 +302,16 @@ private fun rememberShoppingList(session: de.estrichone.android.Session, b: Baua
     val server = rememberRefreshable("material-requests/${b.id}") {
         session.api.materialRequests(b.id).also { list.recorder.remember(it, b.id) }
     }
+    list.server = server.value
     val lines by session.local(b.id, list.revision, server.value) { list.recorder.lines(b.id, server.value) }
     LaunchedEffect(b.id, access.canRequest) {
         if (access.canRequest) runCatching { withContext(Dispatchers.IO) { session.api.orderCatalog() } }.getOrNull()?.let {
             list.recorder.rememberCatalog(it)
             list.catalog = it
+        }
+        if (access.canManage) runCatching { withContext(Dispatchers.IO) { session.api.materialMerchants() } }.getOrNull()?.let {
+            list.recorder.setMerchants(it)
+            list.merchants = it
         }
         if (ShoppingPreset.filled) list.fillPreset()
     }
@@ -274,11 +326,11 @@ private fun materialAccess(session: de.estrichone.android.Session, b: Bauakte): 
 }
 
 /**
- * Vollbild-Ansicht „Material“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte) mit zwei Reitern. „Anfordern“: oben die freie
- * Eingabe mit Diktat, darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große
+ * Vollbild-Ansicht „Material“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte) mit zwei Reitern. „Anfordern“: oben die Gruppe
+ * (Sand, Zement, Dämmung, Sonstiges) und die freie Eingabe mit Diktat, darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große
  * Knopf „Anfordern“ (Outbox, auch ohne Verbindung). Artikel aus dem Stamm und „Letzte Anforderung übernehmen“ stehen nachrangig darunter.
  * „Stand“: angeforderte Positionen
- * nach Stand mit „Erhalten“ in der Zeile. Antippen öffnet die Bearbeitung, wischen und langes Drücken bieten die übrigen Aktionen. Auf
+ * nach Stand; das Büro hakt „Bestellt“ an und trägt bei Bedarf den Händler ein. Antippen öffnet die Bearbeitung, wischen und langes Drücken bieten die übrigen Aktionen. Auf
  * breiten Bildschirmen stehen beide Reiter nebeneinander. Mit Leserecht allein nur der Stand.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -306,9 +358,14 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
     var editing by remember { mutableStateOf<ShoppingLine?>(null) }
     var loadingPdf by remember { mutableStateOf(false) }
     val drafts = ShoppingOverview.draftCount(lines)
-    val sections = ShoppingOverview.sections(lines)
+    val sections = ShoppingOverview.sections(lines, list.pinned.toMap())
     // „Alle anzeigen“ beginnt mit dem Stand, solange nichts auf der Liste steht; sonst „Anfordern“.
     var tab by remember { mutableStateOf(if (!focus && lines.isNotEmpty() && drafts == 0) MaterialTab.Status else MaterialTab.Request) }
+    LaunchedEffect(tab) {
+        list.saveMerchants(model)
+        list.pinned.clear()
+    }
+    DisposableEffect(list) { onDispose { list.saveMerchants(model) } }
     LaunchedEffect(access.canRequest) {
         if (access.canRequest && ShoppingPreset.scene == "suche") searching = true
     }
@@ -331,6 +388,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
         }
     }
     val requestAll = {
+        list.saveMerchants(model)
         val count = list.request(model)
         if (count > 0) {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -353,6 +411,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
         if (lines.any { !it.draft }) IconButton(onClick = {
             scope.launch {
                 loadingPdf = true
+                list.saveMerchants(model)
                 // Zuerst die eben erfassten Zeilen übertragen (Ausgang), sonst fehlen sie in der Materialliste vom Server.
                 val outcome = runCatching { session.synchronize() }.getOrNull()
                 val pdf = runCatching { withContext(Dispatchers.IO) { session.api.materialListPdf(b.id) } }.getOrNull()
@@ -382,12 +441,13 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                             section.lines.forEachIndexed { index, line ->
                                 if (index > 0) RowDivider(if (line.draft) 16.dp else 56.dp)
                                 key(line.id) {
-                                    if (line.draft) DraftRow(line, onChange = { list.save(it, model) }, onEdit = { editing = line }, onDelete = { list.delete(line, model) })
+                                    if (line.draft) DraftRow(line, list.takeIf { access.canManage }, onChange = { list.save(it, model) }, onEdit = { editing = line }, onDelete = { list.delete(line, model) })
                                     else {
                                         val editable = access.canRequest && line.canChange(access.canManage)
-                                        ShoppingRow(line, editable = editable, decides = access.canManage && !line.locked, deletable = access.canRequest && line.canRemove(access.canManage),
+                                        ShoppingRow(line, list, editable = editable, decides = access.canManage && !line.locked, deletable = access.canRequest && line.canRemove(access.canManage),
                                             onChange = {
                                                 if (it.isChecked && !line.isChecked) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                if (it.status != line.status && line.id !in list.pinned) list.pinned[line.id] = line.group
                                                 list.save(it, model)
                                             },
                                             onEdit = { editing = line }, onDelete = { list.delete(line, model) },
@@ -397,7 +457,8 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                             }
                         }
                     }
-                    val hint = if (access.canRequest) section.group.hint.takeIf { section.group != ShoppingGroup.Open } else if (section == sections.last()) "Nur Ansicht. Anfordern dürfen Sie in dieser Bauakte nicht." else null
+                    val hint = if (access.canManage && section.group == ShoppingGroup.Requested) "Bestelltes anhaken und bei Bedarf den Händler eintragen."
+                        else if (access.canRequest) section.group.hint.takeIf { section.group != ShoppingGroup.Open } else if (section == sections.last()) "Nur Ansicht. Anfordern dürfen Sie in dieser Bauakte nicht." else null
                     if (hint != null) item(key = "hint-${section.group}") { Secondary(hint, Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) }
                 }
             }
@@ -446,7 +507,13 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
     editing?.let { line ->
         ShoppingLineSheet(line, floors, canRemove = access.canRequest && line.canRemove(access.canManage),
             canEdit = access.canRequest && line.canChange(access.canManage),
-            onSave = { list.save(it, model); editing = null }, onRemove = { list.delete(line, model); editing = null },
+            merchants = list.merchants.takeIf { access.canManage && !line.locked },
+            onSave = {
+                if (!line.draft && it.status != line.status && line.id !in list.pinned) list.pinned[line.id] = line.group
+                list.typed -= line.id
+                if (list.save(it, model)) it.orderedFrom?.let { name -> list.merchants = list.recorder.rememberMerchant(name) }
+                editing = null
+            }, onRemove = { list.delete(line, model); editing = null },
             onRequestAgain = if (access.canRequest && !line.draft) ({ list.requestAgain(line, model); editing = null; tab = MaterialTab.Request }) else null,
             onPhoto = { bytes, current -> list.addPhoto(bytes, current) }) { editing = null }
     }
@@ -478,7 +545,7 @@ private fun SendBar(count: Int, onClick: () -> Unit) {
 }
 
 /**
- * „Was wird gebraucht?“: ein Feld für alles, getippt oder diktiert. Die Eingabetaste, „Auf die Liste“ oder das Ende des Diktats legen
+ * „Was wird gebraucht?“: Gruppe antippen und ein Feld für alles, getippt oder diktiert. Die Eingabetaste, „Auf die Liste“ oder das Ende des Diktats legen
  * die erkannten Positionen mit Menge und Einheit sofort auf die Liste. Darunter Vorschläge aus zuletzt verwendetem Material und das
  * Geschoss für neue Positionen.
  */
@@ -487,9 +554,11 @@ private fun SendBar(count: Int, onClick: () -> Unit) {
 private fun MaterialEntryCard(list: ShoppingList, lines: List<ShoppingLine>, floor: String?, floors: List<String>, onFloor: (String?) -> Unit,
                               onEntries: (List<MaterialEntry>) -> Unit, add: (ShoppingSuggestion) -> Unit) {
     var text by rememberSaveable { mutableStateOf(ShoppingPreset.text) }
-    val entries = MaterialEntryParser.parse(text)
+    var key by rememberSaveable { mutableStateOf(ShoppingPreset.group) }
+    val group = list.groups.firstOrNull { it.key == key } ?: list.groups.first()
+    val entries = list.read(text, group)
     val commit = { input: String ->
-        val found = MaterialEntryParser.parse(input)
+        val found = list.read(input, group)
         if (found.isNotEmpty()) {
             onEntries(found)
             text = ""
@@ -501,18 +570,26 @@ private fun MaterialEntryCard(list: ShoppingList, lines: List<ShoppingLine>, flo
     SectionHeader("Was wird gebraucht?")
     SectionCard(padding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GroupTabs(list.groups, group) { key = it.key }
             OutlinedTextField(text, { value -> if (value.endsWith("\n")) commit(value) else text = value.take(2000) }, maxLines = 5,
-                placeholder = { Text("z. B. 10 Rollen Randdämmstreifen") }, textStyle = MaterialTheme.typography.bodyLarge,
+                placeholder = { Text(group.placeholder) }, textStyle = MaterialTheme.typography.bodyLarge,
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 trailingIcon = { DictationButton { spoken -> commit(appendDictation(text, spoken)) } },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Material eingeben" }.testTag("materialEntry"))
+            if (text.isNotBlank() && entries.isNotEmpty()) Text(
+                entries.joinToString(", ") { "${ShoppingLine.text(it.quantity)} ${it.unit ?: ShoppingUnits.DEFAULT} ${it.name}" },
+                style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.testTag("materialEntryPreview"))
             Button(onClick = { commit(text) }, enabled = entries.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("materialEntryAdd")) {
                 Icon(Icons.Filled.Add, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (entries.size > 1) "${entries.size} Positionen auf die Liste" else "Auf die Liste", style = MaterialTheme.typography.titleMedium)
+                Text(when {
+                    entries.size > 1 -> "${entries.size} Positionen auf die Liste"
+                    text.isBlank() && !group.isFree -> "${group.label} auf die Liste"
+                    else -> "Auf die Liste"
+                }, style = MaterialTheme.typography.titleMedium)
             }
-            Secondary("Mehrere Positionen auf einmal sprechen oder schreiben: „10 Rollen Folie und 5 Sack Zement“.")
+            Secondary("Auch mehrere Positionen auf einmal: „10 Rollen Folie und 5 Sack Zement“.")
             if (recent.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("materialRecent")) {
                 recent.forEach { item ->
                     AssistChip(onClick = { add(item) }, label = { Text(item.tileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -522,6 +599,27 @@ private fun MaterialEntryCard(list: ShoppingList, lines: List<ShoppingLine>, flo
                 }
             }
             FloorChoice(floors, floor, onFloor)
+        }
+    }
+}
+
+/** Materialgruppen als gleich breite Reiter. */
+@Composable
+private fun GroupTabs(groups: List<MaterialGroup>, selected: MaterialGroup, onSelect: (MaterialGroup) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tones.fill).padding(3.dp).selectableGroup().testTag("materialGroup")) {
+        groups.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { group ->
+                    val on = group == selected
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .selectable(on, role = Role.Tab) { onSelect(group) }.padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                        Text(group.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                repeat(4.coerceAtMost(groups.size) - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
@@ -679,20 +777,62 @@ internal fun ShoppingStatusIcon(line: ShoppingLine, modifier: Modifier = Modifie
     Icon(icon, null, tint = tint, modifier = modifier)
 }
 
-/** Büro: offene Position mit einem Tipp erledigen („Bestellt“, ausnahmsweise „Aus Lager“), sonst wieder öffnen. */
+/** Kästchen „Bestellt“ hinter einer Position; die ganze Fläche ist antippbar. */
 @Composable
-internal fun MaterialDecision(status: MaterialRequestStatus, enabled: Boolean = true, onDecide: (MaterialRequestStatus) -> Unit) {
-    if (status != MaterialRequestStatus.Requested) {
+internal fun OrderedCheck(name: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.clip(RoundedCornerShape(8.dp)).toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+        .heightIn(min = 48.dp).padding(end = 8.dp).semantics { contentDescription = "$name: Bestellt" }.testTag("materialOrdered"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(end = 10.dp))
+        Text("Bestellt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+/** „Bestellt bei“: freier Text, darunter höchstens drei zuletzt eingetragene Händler zum Antippen ([suggests]: auch ohne Eingabe). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MerchantField(name: String, text: String, merchants: List<String>, suggests: Boolean, onText: (String) -> Unit, onDone: () -> Unit,
+                           modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val matches = if (focused || (suggests && text.isBlank())) MaterialMerchants.matches(merchants, text) else emptyList()
+    Column(modifier.fillMaxWidth()) {
+        OutlinedTextField(text, { onText(it.take(200)) }, label = { Text("Bestellt bei (optional)") }, singleLine = true, enabled = enabled,
+            shape = RoundedCornerShape(12.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                if (focused && !it.isFocused) onDone()
+                focused = it.isFocused
+            }.semantics { contentDescription = "$name: Bestellt bei" }.testTag("materialMerchant"))
+        if (matches.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            matches.forEach { merchant ->
+                AssistChip(onClick = {
+                    onText(merchant)
+                    focus.clearFocus()
+                    onDone()
+                }, label = { Text(merchant, maxLines = 1, overflow = TextOverflow.Ellipsis) }, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp)
+                    .semantics { contentDescription = "Bestellt bei $merchant" })
+            }
+        }
+    }
+}
+
+/** Büro: Kästchen „Bestellt“ mit dem Händler darunter, ausnahmsweise „Aus Lager“; bei anderem Stand „Wieder öffnen“. */
+@Composable
+internal fun MaterialDecision(name: String, status: MaterialRequestStatus, merchant: String, merchants: List<String>, suggests: Boolean, enabled: Boolean = true,
+                              onMerchant: (String) -> Unit, onDone: () -> Unit, onDecide: (MaterialRequestStatus) -> Unit) {
+    val ordered = status == MaterialRequestStatus.Ordered
+    if (!ordered && status != MaterialRequestStatus.Requested) {
         TextButton(onClick = { onDecide(MaterialRequestStatus.Requested) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 0.dp),
             modifier = Modifier.heightIn(min = 44.dp).testTag("materialReopen")) { Text("Wieder öffnen") }
         return
     }
-    Row(Modifier.fillMaxWidth().widthIn(max = 360.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { onDecide(MaterialRequestStatus.Ordered) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("materialOrdered")) { Text("Bestellt", maxLines = 1) }
-        OutlinedButton(onClick = { onDecide(MaterialRequestStatus.FromStock) }, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("materialFromStock")) { Text("Aus Lager", maxLines = 1) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        OrderedCheck(name, ordered, enabled) { onDecide(if (it) MaterialRequestStatus.Ordered else MaterialRequestStatus.Requested) }
+        if (!ordered) TextButton(onClick = { onDecide(MaterialRequestStatus.FromStock) }, enabled = enabled,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("materialFromStock")) { Text("Aus Lager", maxLines = 1) }
     }
+    if (ordered) MerchantField(name, merchant, merchants, suggests, onMerchant, onDone, Modifier.padding(bottom = 8.dp), enabled)
 }
 
 /** Roter Hintergrund beim Wischen nach links (Entfernen). */
@@ -737,9 +877,13 @@ private fun UnitChip(line: ShoppingLine, onChange: (ShoppingLine) -> Unit) {
     }
 }
 
-/** Position auf „Ihrer Liste“: Material und Zusatz über die ganze Breite (Antippen bearbeitet), darunter Menge und Einheit. Wischen entfernt. */
+/**
+ * Position auf „Ihrer Liste“: Material und Zusatz über die ganze Breite (Antippen bearbeitet), darunter Menge und Einheit, im Büro ([office])
+ * auch „Bestellt“ mit Händler. Wischen entfernt.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DraftRow(line: ShoppingLine, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun DraftRow(line: ShoppingLine, office: ShoppingList?, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val delete by rememberUpdatedState(onDelete)
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
         if (value == SwipeToDismissBoxValue.EndToStart) { delete(); true } else false
@@ -750,28 +894,37 @@ private fun DraftRow(line: ShoppingLine, onChange: (ShoppingLine) -> Unit, onEdi
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(line.description, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    line.metaText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
+                    line.metaText(merchant = office == null)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
                 }
                 Icon(Icons.Outlined.Edit, null, Modifier.padding(start = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                QuantityStepper(line, onChange)
-                UnitChip(line, onChange)
+            val model = LocalModel.current
+            // Schmale Anzeige oder große Schrift: das Kästchen in die nächste Zeile.
+            FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    QuantityStepper(line, onChange)
+                    UnitChip(line, onChange)
+                }
+                if (office != null) OrderedCheck(line.description, line.isOrdered) { onChange(line.ordered(it)) }
             }
+            if (office != null && line.isOrdered) MerchantField(line.description, office.merchant(line), office.merchants, suggests = true,
+                onText = { office.typed[line.id] = it }, onDone = { office.saveMerchants(model) }, modifier = Modifier.padding(bottom = 8.dp))
         }
     }
 }
 
 /**
  * Angeforderte Position: links das Symbol des Stands, daneben Material und Zusatz, rechts die Menge. Das Büro ([decides]) erledigt sie in der
- * Zeile mit „Bestellt“ oder „Aus Lager“, auch durch Wischen nach rechts; nach links wischen entfernt. Antippen öffnet die Bearbeitung,
+ * Zeile mit dem Kästchen „Bestellt“ (mit Händler) oder „Aus Lager“, auch durch Wischen nach rechts; nach links wischen entfernt. Antippen öffnet die Bearbeitung,
  * langes Drücken bietet dieselben Schritte.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShoppingRow(line: ShoppingLine, editable: Boolean, decides: Boolean, deletable: Boolean, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+private fun ShoppingRow(line: ShoppingLine, list: ShoppingList, editable: Boolean, decides: Boolean, deletable: Boolean, onChange: (ShoppingLine) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
                         onRequestAgain: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
+    val model = LocalModel.current
+    val meta = line.metaText(merchant = !decides)
     // Der Zustand des Wischens bleibt erhalten; Zeile und Aktionen immer im neuesten Stand verwenden.
     val latest by rememberUpdatedState(line)
     val change by rememberUpdatedState(onChange)
@@ -799,14 +952,15 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, decides: Boolean,
                 headlineContent = {
                     Text(line.description, color = if (line.isChecked) tones.textSecondary else MaterialTheme.colorScheme.onSurface)
                 },
-                supportingContent = if (line.metaText != null || decides) ({
+                supportingContent = if (meta != null || decides) ({
                     Column {
-                        line.metaText?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                        if (decides) MaterialDecision(line.status) { onChange(line.copy(status = it)) }
+                        meta?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        if (decides) MaterialDecision(line.description, line.status, list.merchant(line), list.merchants, suggests = line.id in list.pinned,
+                            onMerchant = { list.typed[line.id] = it }, onDone = { list.saveMerchants(model) }) { onChange(line.deciding(it)) }
                     }
                 }) else null,
-                // Offen mit „Bestellt“ und „Aus Lager“ in der Zeile: Das Symbol wäre doppelt.
-                leadingContent = if (decides && line.status == MaterialRequestStatus.Requested) null else ({
+                // Mit dem Kästchen „Bestellt“ in der Zeile wäre das Symbol doppelt.
+                leadingContent = if (decides && (line.status == MaterialRequestStatus.Requested || line.isOrdered)) null else ({
                     ShoppingStatusIcon(line, Modifier.size(24.dp).semantics { contentDescription = line.statusText })
                 }),
                 trailingContent = {
@@ -823,7 +977,7 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, decides: Boolean,
             DropdownMenu(menu, { menu = false }) {
                 if (decides) {
                     listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock).forEach { status ->
-                        DropdownMenuItem(text = { Text(status.siteTitle) }, onClick = { menu = false; onChange(line.copy(status = status)) },
+                        DropdownMenuItem(text = { Text(status.siteTitle) }, onClick = { menu = false; onChange(line.deciding(status)) },
                             leadingIcon = if (status == line.status) ({ Icon(Icons.Filled.Check, null) }) else null)
                     }
                     HorizontalDivider()
@@ -848,7 +1002,7 @@ private fun ShoppingRow(line: ShoppingLine, editable: Boolean, decides: Boolean,
 @Composable
 private fun ShoppingLineSheet(
     line: ShoppingLine, floors: List<String>, canRemove: Boolean, canEdit: Boolean = true, onSave: (ShoppingLine) -> Unit, onRemove: () -> Unit,
-    onRequestAgain: (() -> Unit)? = null, onPhoto: ((ByteArray, ShoppingLine) -> String?)? = null, onDismiss: () -> Unit,
+    merchants: List<String>? = null, onRequestAgain: (() -> Unit)? = null, onPhoto: ((ByteArray, ShoppingLine) -> String?)? = null, onDismiss: () -> Unit,
 ) {
     val parts = remember(line.id) { ShoppingNote.split(line.notes, floors) }
     val context = LocalContext.current
@@ -861,11 +1015,14 @@ private fun ShoppingLineSheet(
     var delivery by remember(line.id) { mutableStateOf(line.delivery) }
     var neededBy by remember(line.id) { mutableStateOf(line.neededBy) }
     var photoId by remember(line.id) { mutableStateOf(line.photoFileId) }
+    var ordered by remember(line.id) { mutableStateOf(line.isOrdered) }
+    var merchant by remember(line.id) { mutableStateOf(line.orderedFrom.orEmpty()) }
+    val decidesOrder = merchants != null && (line.isOrdered || line.status == MaterialRequestStatus.Requested)
     var units by remember { mutableStateOf(false) }
     val parsed = FuelReceiptDraft.number(quantity)?.takeIf { it > 0 }
     val valid = description.isNotBlank() && parsed != null
     val current = { line.copy(description = description.trim(), quantity = parsed ?: line.quantity, unit = unit, deliveryMode = delivery, neededBy = neededBy,
-        photoFileId = photoId).withNote(floor, note) }
+        photoFileId = photoId).withNote(floor, note).let { if (decidesOrder) it.ordered(ordered).run { if (ordered) orderedFrom(merchant) else this } else it } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null || onPhoto == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -900,6 +1057,10 @@ private fun ShoppingLineSheet(
                         }
                     }
                 }
+            }
+            if (decidesOrder) {
+                OrderedCheck(description, ordered) { ordered = it }
+                if (ordered) MerchantField(description, merchant, merchants.orEmpty(), suggests = true, onText = { merchant = it }, onDone = {})
             }
             if (canEdit) {
                 Text("Geschoss", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)

@@ -20,10 +20,13 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
 
   // Freier Artikel ohne Katalog: Freitext, Menge, dazu Termin, Lieferart und Foto direkt im Fenster.
   const first = request.locator('tbody tr.sapMLIB').first();
-  await first.locator('input').first().fill('Fugenband 10 cm');
+  await request.locator('#matReqEntry input').fill('Fugenband 10 cm');
+  await request.locator('#matReqEntry input').press('Enter');
+  await expect(first.locator('input').first()).toHaveValue('Fugenband 10 cm');
   // Einheit lfm: Menge mit Nachkommastellen.
   await first.getByRole('combobox').fill('lfm');
   await first.getByRole('combobox').press('Tab');
+  await expect(first.getByRole('spinbutton')).toHaveValue('1,00');
   await first.getByRole('spinbutton').fill('2,5');
   await request.locator('#matReqNeeded input').fill('22.12.2026');
   await request.locator('#matReqDelivery').click();
@@ -44,7 +47,7 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');
   const row = shop.getByRole('row').filter({ has: page.locator('input[value="Fugenband 10 cm"]') });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('Angefordert');
+  await expect(row.getByRole('checkbox', { name: 'Bestellt' })).not.toBeChecked();
 
   // Lieferart in der Liste ändern.
   const saved = () => page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/material-requests/lines/'));

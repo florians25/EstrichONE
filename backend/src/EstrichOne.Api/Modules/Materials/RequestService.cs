@@ -17,11 +17,13 @@ public sealed record MaterialLineEventResponse(MaterialRequestStatus Status, str
 /// <param name="DeliveryMode">Lieferung auf die Baustelle (<c>site</c>) oder Abholung im Lager (<c>pickup</c>).</param>
 /// <param name="PhotoFileId">Foto zur Position (Datei der Bauakte).</param>
 /// <param name="History">Verlauf des Stands, älteste zuerst.</param>
+/// <param name="OrderedFrom">Bestellt bei: Händler als freier Text (ohne Bestellung beim Lieferanten; dort gilt <c>supplierName</c>).</param>
 public sealed record MaterialRequestLineResponse(
     Guid Id, int Position, Guid? CatalogItemId, Guid? MaterialId, string? ArticleNumber, string Description, decimal Quantity, string Unit, string? Notes,
     MaterialRequestStatus Status, string StatusText, string Source, Guid? OrderId, string? OrderNumber, OrderStatus? OrderStatus, DateOnly? DeliveryDate,
     string? DecisionNote, string? SupplierName, DateOnly? NeededBy = null, string? CreatedByName = null,
-    MaterialDeliveryMode DeliveryMode = MaterialDeliveryMode.Site, Guid? PhotoFileId = null, IReadOnlyList<MaterialLineEventResponse>? History = null);
+    MaterialDeliveryMode DeliveryMode = MaterialDeliveryMode.Site, Guid? PhotoFileId = null, IReadOnlyList<MaterialLineEventResponse>? History = null,
+    string? OrderedFrom = null);
 
 /// <summary>Materialanforderung einer Bauakte.</summary>
 /// <param name="CanEdit">Noch nicht disponiert und von Ihnen angefordert (oder Recht „Material bestellen“).</param>
@@ -57,6 +59,7 @@ public sealed record SaveMaterialRequisition(
 /// <param name="Status">Abhaken: <c>fromStock</c> (auf Lager), <c>ordered</c>, <c>delivered</c> (erhalten), <c>done</c> oder zurück <c>requested</c>; leer lässt den Stand.</param>
 /// <param name="DeliveryMode">Lieferung auf die Baustelle (<c>site</c>) oder Abholung im Lager (<c>pickup</c>); leer lässt den bisherigen Wert.</param>
 /// <param name="PhotoFileId">Foto zur Position (Datei der Bauakte); leer lässt das bisherige, die leere ID entfernt es.</param>
+/// <param name="OrderedFrom">Bestellt bei (Händler, freier Text), nur mit „Material verwalten“ und bei bestellten Positionen; <c>null</c> lässt den bisherigen Wert, ein leerer Text entfernt ihn.</param>
 public sealed record SaveShoppingLine(
     [property: Required] Guid BauakteId,
     [property: Required, MaxLength(300)] string Description,
@@ -69,14 +72,17 @@ public sealed record SaveShoppingLine(
     DateOnly? NeededBy = null,
     MaterialRequestStatus? Status = null,
     MaterialDeliveryMode? DeliveryMode = null,
-    Guid? PhotoFileId = null);
+    Guid? PhotoFileId = null,
+    [property: MaxLength(MaterialRequestLine.MaxOrderedFrom)] string? OrderedFrom = null);
 
 /// <summary>Zeile abhaken bzw. Stand setzen (Einkaufsliste).</summary>
 public sealed record SetShoppingLineStatus(MaterialRequestStatus Status, [property: MaxLength(500)] string? Note = null);
 
 /// <param name="Decision"><c>fromStock</c> (aus dem Lager bereitstellen), <c>done</c>, <c>rejected</c> oder <c>requested</c> (zurücksetzen).</param>
 /// <param name="Note">Vermerk, z. B. Lagerentnahme oder Grund der Ablehnung.</param>
-public sealed record DecideRequestLinesRequest(IReadOnlyList<Guid> LineIds, MaterialRequestStatus Decision, [property: MaxLength(500)] string? Note = null);
+/// <param name="OrderedFrom">Bestellt bei (Händler, freier Text) zu <c>ordered</c>; <c>null</c> lässt den bisherigen Wert, ein leerer Text entfernt ihn.</param>
+public sealed record DecideRequestLinesRequest(IReadOnlyList<Guid> LineIds, MaterialRequestStatus Decision, [property: MaxLength(500)] string? Note = null,
+    [property: MaxLength(MaterialRequestLine.MaxOrderedFrom)] string? OrderedFrom = null);
 
 /// <summary>Positionen (auch aus mehreren Bauakten) in eine Bestellung bei einem Lieferanten umwandeln.</summary>
 /// <param name="DeliveryTarget"><c>site</c> nur bei Positionen einer Bauakte; sonst <c>warehouse</c> oder <c>other</c>.</param>
@@ -294,6 +300,12 @@ internal sealed class RequestService(
                     ["status"] = status.ToString(), ["items"] = Summary([line]),
                 });
             }
+
+            // Den Händler vermerkt nur das Büro; Angaben ohne dieses Recht bleiben ohne Wirkung.
+            if (rights.Manage && request.OrderedFrom is { } merchant && line.SetOrderedFrom(merchant) && owner is not null)
+            {
+                db.Entry(owner).Property(r => r.UpdatedAt).IsModified = true;
+            }
         }
         catch (ArgumentException exception)
         {
@@ -401,6 +413,16 @@ internal sealed class RequestService(
         return (null, catalog, materials);
     }
 
+    /// <summary>Vorschläge zu „Bestellt bei“: zuletzt eingetragene Händler zuerst, danach die Lieferanten aus den Stammdaten.</summary>
+    public async Task<List<string>> MerchantsAsync(CancellationToken cancellationToken)
+    {
+        var used = await db.Set<MaterialRequestLine>().AsNoTracking().Where(l => l.OrderedFrom != null).GroupBy(l => l.OrderedFrom!)
+            .Select(g => new { Name = g.Key, Last = g.Max(l => l.DecidedAt) }).OrderByDescending(g => g.Last).ThenBy(g => g.Name).Take(50)
+            .Select(g => g.Name).ToListAsync(cancellationToken);
+        var suppliers = await db.Set<Supplier>().AsNoTracking().OrderBy(s => s.Name).Select(s => s.Name).Take(200).ToListAsync(cancellationToken);
+        return used.Concat(suppliers).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     /// <summary>Lager, erledigt, abgelehnt oder zurück auf angefordert (je Position).</summary>
     public async Task<RequestResult<int>> DecideAsync(DecideRequestLinesRequest request, CancellationToken cancellationToken)
     {
@@ -411,11 +433,21 @@ internal sealed class RequestService(
         }
 
         var now = clock.GetUtcNow();
+        // Nur den Händler nachtragen: Stand, Vermerk und Verlauf bleiben.
+        var merchantOnly = request.OrderedFrom is not null && request.Note is null && lines.All(l => l.Line.Status == request.Decision);
         try
         {
             foreach (var (line, _) in lines)
             {
-                line.Decide(request.Decision, request.Note, currentUser.UserId, now);
+                if (!merchantOnly)
+                {
+                    line.Decide(request.Decision, request.Note, currentUser.UserId, now);
+                }
+
+                if (request.OrderedFrom is { } merchant)
+                {
+                    line.SetOrderedFrom(merchant);
+                }
             }
         }
         catch (ArgumentException exception)
@@ -427,7 +459,7 @@ internal sealed class RequestService(
             return RequestResult<int>.Fail(OrderFailure.NotEditable, exception.Message);
         }
 
-        foreach (var group in lines.GroupBy(l => l.Request.BauakteId))
+        foreach (var group in merchantOnly ? [] : lines.GroupBy(l => l.Request.BauakteId))
         {
             history.Record(group.Key, RequestHistoryActions.Decided, new Dictionary<string, string?>
             {

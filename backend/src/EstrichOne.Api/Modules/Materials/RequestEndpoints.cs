@@ -38,6 +38,10 @@ internal static class RequestEndpoints
         requests.MapGet("/lines", LinesAsync).WithName("ListMaterialRequestLines")
             .WithSummary("Disposition: angeforderte Positionen aller Bauakten; status=open (Vorgabe: angefordert), all oder ein Status; bauakteId, search, neededTo")
             .RequirePermission(Permissions.MaterialsRead);
+        requests.MapGet("/merchants", async (RequestService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.MerchantsAsync(cancellationToken))).WithName("ListMaterialMerchants")
+            .WithSummary("Vorschläge zu „Bestellt bei“: zuletzt eingetragene Händler, danach die Lieferanten")
+            .RequirePermission(Permissions.MaterialsManage);
         requests.MapPost("/lines/decide", DecideAsync).WithName("DecideMaterialRequestLines")
             .WithSummary("Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
@@ -171,7 +175,7 @@ internal static class RequestEndpoints
                 info.Users.GetValueOrDefault(x.Line.CreatedByUserId ?? x.Request.RequestedByUserId), x.Request.CreatedAt, x.Line.NeededBy ?? x.Request.NeededBy,
                 x.Request.Notes);
         }).Where(v => string.IsNullOrEmpty(term) || Match(v.Line.Description) || Match(v.Line.ArticleNumber) || Match(v.BauakteNumber) || Match(v.BauakteTitle)
-            || Match(v.Line.OrderNumber))
+            || Match(v.Line.OrderNumber) || Match(v.Line.OrderedFrom))
             .OrderBy(v => v.NeededBy == null).ThenBy(v => v.NeededBy).ThenBy(v => v.RequestedAt).ThenBy(v => v.Line.Position).ToList();
     }
 
@@ -263,7 +267,7 @@ internal static class RequestEndpoints
             order?.Item1, order?.Item2, order?.Item3, l.DecisionNote, order?.Item4, l.NeededBy,
             l.CreatedByUserId is { } u ? info.Users.GetValueOrDefault(u) : null, l.DeliveryMode, l.PhotoFileId,
             l.History.Select(e => new MaterialLineEventResponse(e.Status, MaterialRequest.Labels.Of(e.Status), e.At,
-                e.UserId is { } by ? info.Users.GetValueOrDefault(by) : null, e.Note)).ToList());
+                e.UserId is { } by ? info.Users.GetValueOrDefault(by) : null, e.Note)).ToList(), l.OrderedFrom);
     }
 
     internal static async Task<List<MaterialRequestResponse>> ResponsesAsync(EstrichOneDbContext db, IReadOnlyList<MaterialRequest> requests, OrderRights rights,

@@ -49,6 +49,7 @@ export const valueListInfo: Record<string, { title: string; description: string;
 	strengthClass: { title: "Festigkeitsklassen", description: "Druck- und Biegezugfestigkeit, z. B. C25-F4", icon: "sap-icon://measure" },
 	heatingType: { title: "Heizungsarten", description: "Art der Fußbodenheizung", icon: "sap-icon://temperature", keywords: "fbh fußbodenheizung" },
 	insulation: { title: "Dämmungen", description: "Dämmstoffe für die Basisdaten", icon: "sap-icon://shield" },
+	materialGroup: { title: "Materialgruppen", description: "Auswahl beim Anfordern von Material: Sand, Zement, Dämmung", icon: "sap-icon://product", keywords: "sand zement dämmung materialbedarf anfordern" },
 	priority: { title: "Prioritäten", description: "Dringlichkeit einer Bauakte", icon: "sap-icon://high-priority" },
 	documentCategory: { title: "Dokumentarten", description: "Ordner der Dokumentablage", icon: "sap-icon://documents", keywords: "ordner ablage" },
 };

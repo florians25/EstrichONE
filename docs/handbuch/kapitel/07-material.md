@@ -40,7 +40,7 @@ Ansprechpartner, Telefon, E-Mail, Anschrift und **Bestellhinweisen** wie Bestell
 ## Materialanforderungen
 
 Auf der Baustelle steht oft nicht fest, wer Material bestellt. Deshalb wird in der Bauakte **Material angefordert**. Das
-Büro bestellt wie gewohnt und setzt die Position mit einem Klick auf **Bestellt**; damit ist sie erledigt. Liegt etwas im
+Büro bestellt wie gewohnt und hakt die Position als **Bestellt** an, auf Wunsch mit dem Händler; damit ist sie erledigt. Liegt etwas im
 Lager, gibt es dafür **Aus Lager**. Lieferant und Wareneingang müssen dafür nicht erfasst werden.
 
 ### Materialbedarf der Bauakte (Web und Apps)
@@ -50,16 +50,21 @@ der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 
 ![Materialbedarf](bilder/einkaufsliste.png "Materialbedarf der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
-- **Anfordern**: Im Fenster das Material einfach hinschreiben, z. B. „10 Rollen Randdämmstreifen“. EstrichONE erkennt Menge
-  und Einheit. Mehrere Positionen in einer Zeile („10 Rollen Folie, 5 Sack Zement“) werden zu eigenen Zeilen. **Enter** oder
-  **Weitere Position** öffnet die nächste Zeile. Bemerkung und Foto gibt es je Zeile, **Benötigt bis** und **Lieferart**
-  darunter gelten für alle. **Anfordern** speichert die Positionen gemeinsam.
-- **Artikel wählen** (bei Bedarf): Die Lupe im Feld öffnet die Suche in Materialstamm und Lexware Office. Ist **Material
+- **Gruppe wählen**: Oben im Fenster stehen die Reiter **Sand**, **Zement**, **Dämmung** und **Sonstiges**. Unter **Sand**
+  genügt „5 t 0/8“, daraus wird „Sand 0/8“ mit 5 t; unter **Zement** reicht „20“ für 20 Sack. **Sonstiges** übernimmt den Text
+  so, wie Sie ihn schreiben. Die Reiter pflegen Sie in den Stammdaten unter **Materialgruppen**.
+- **Auf die Liste setzen**: Text eintippen und **Enter** oder **Auf die Liste**. EstrichONE erkennt Menge und Einheit; mehrere
+  Positionen in einem Satz („10 Rollen Folie, 5 Sack Zement“) werden zu eigenen Zeilen. Darunter lassen sich Menge, Einheit,
+  Bemerkung und Foto je Zeile anpassen, **Benötigt bis** und **Lieferart** gelten für alle. **Anfordern** speichert die Positionen
+  gemeinsam.
+- **Aus Artikeln wählen** (bei Bedarf) öffnet die Suche in Materialstamm und Lexware Office. Ist **Material
   ausschließlich aus Lexware Office** eingeschaltet, stehen nur die abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn
   erlaubt).
 - **Ändern**: Bezeichnung, **Menge** (Plus und Minus), **Einheit**, **Benötigt bis** und **Bemerkung** direkt in der Zeile.
-- **Stand** (Recht **Material verwalten**): links **Bestellt** oder **Aus Lager** wählen, zurück auf **Angefordert** geht
-  jederzeit.
+- **Bestellt** (Recht **Material verwalten**): Kästchen in der Zeile anhaken. Darunter erscheint das Feld **Bestellt bei** für den
+  Händler, frei ausfüllbar und freiwillig; zuletzt eingetragene Händler und Ihre Lieferanten werden vorgeschlagen. Ohne Haken
+  ist die Position wieder offen. Das Kästchen gibt es auch schon im Fenster **Material anfordern**. **Aus Lager** stellt die
+  Position im Lager bereit.
 - **Entfernen**: Papierkorb am Zeilenende.
 - **Anzeige**: **Nach Stand** gruppiert (offene oben) oder **In Reihenfolge** der Erfassung.
 
@@ -90,12 +95,13 @@ unter **Mehr** (App-Handbuch, Kapitel 9).
 
 **Material** → **Materialanforderungen** zeigt die angeforderten Positionen aller Bauakten, gruppiert nach Bauakte und
 sortiert nach dem Bedarfstermin. Filtern Sie nach **Status** (**Offen**, **Bestellt**, **Aus Lager**, **Abgelehnt**, **Alle**),
-**Benötigt bis** und Suche (Material oder Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
+**Benötigt bis** und Suche (Material, Bauakte oder Händler). Positionen mit überschrittenem Termin sind rot markiert.
 
 ![Materialanforderungen](bilder/materialanforderungen.png "Disposition der Materialanforderungen über alle Bauakten")
 
-- **Bestellt**: Ein Klick in der Zeile erledigt die Position, sie verschwindet aus **Offen**. Für mehrere Positionen haken Sie
-  sie an und wählen **Bestellt** über der Liste. **Wieder öffnen** nimmt den Schritt zurück.
+- **Bestellt**: Kästchen in der Zeile anhaken und bei Bedarf unter **Bestellt bei** den Händler eintragen. Die Zeile bleibt dafür
+  stehen und verschwindet beim nächsten Laden aus **Offen**. Für mehrere Positionen wählen Sie die Zeilen links aus und klicken
+  auf **Bestellt** über der Liste; der Händler gilt dann für alle. Haken entfernen nimmt den Schritt zurück.
 - **Aus Lager**: Die Position wird im Lager bereitgestellt; optional vermerken Sie die Lagerentnahme.
 - **Weitere**: **Wieder öffnen**, **Ablehnen** und **Bestellung beim Lieferanten anlegen**. Letzteres macht aus den gewählten
   Positionen, auch aus verschiedenen Bauakten, den Entwurf einer Bestellung mit PDF und E-Mail an den Lieferanten. Lieferung

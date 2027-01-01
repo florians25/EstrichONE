@@ -25,6 +25,7 @@ public sealed class ValueListAndFormTests(PostgresFixture postgres) : IAsyncLife
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         var lists = await admin.GetFromJsonAsync<List<ValueListItemResponse>>("/api/v1/value-lists", TestJson.Options, Ct);
         lists!.ShouldContain(i => i.List == "screedType" && i.Key == "ct");
+        lists!.Where(i => i.List == "materialGroup").OrderBy(i => i.SortOrder).Select(i => i.Label).ShouldBe(["Sand", "Zement", "Dämmung", "Sonstiges"]);
 
         var id = Guid.CreateVersion7();
         using var rejected = await admin.PostAsJsonAsync("/api/v1/bauakten", new { id, title = "Halle", project = new { screedType = "mgf" } }, Ct);

@@ -18,7 +18,7 @@ export interface ValueListItem {
 
 export const listNames: Record<string, string> = {
 	projectType: "Projektarten", objectType: "Objektarten", screedType: "Estricharten", baseLeveling: "Ausgleich Bodenplatte", construction: "Konstruktionen", strengthClass: "Festigkeitsklassen",
-	priority: "Prioritäten", heatingType: "Heizungsarten", insulation: "Dämmungen", documentCategory: "Dokumentarten",
+	priority: "Prioritäten", heatingType: "Heizungsarten", insulation: "Dämmungen", materialGroup: "Materialgruppen", documentCategory: "Dokumentarten",
 };
 
 let loaded: Promise<ValueListItem[]> | null = null;

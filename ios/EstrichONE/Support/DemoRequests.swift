@@ -11,7 +11,7 @@ final class DemoRequests {
     private var second: [[String: Any]] = [
         DemoRequests.line(211, 1, "Trennlage PE 0,2 mm", nil, 6, "Rolle", "requested", "Angefordert"),
         DemoRequests.line(212, 2, "Bewegungsfugenprofil 10 mm", nil, 24, "Stk", "requested", "Angefordert"),
-        DemoRequests.line(213, 3, "Haftgrund", nil, 3, "Eimer", "ordered", "Bestellt"),
+        DemoRequests.line(213, 3, "Haftgrund", nil, 3, "Eimer", "ordered", "Bestellt", from: "Baustoffhandel Muster"),
     ]
 
     init() {
@@ -24,18 +24,24 @@ final class DemoRequests {
             "lines": [
                 Self.line(201, 1, "Zementestrich CT-C25-F4 Sackware 40 kg", "ZE-2540", 60, "Sack", "ordered", "Bestellt", order: "B-2026-0012", delivery: day),
                 Self.line(202, 2, "Randdämmstreifen 10 mm", "RD-10", 8, "Rolle", "fromStock", "Aus Lager bereitgestellt", note: "Regal 4"),
+                Self.line(204, 4, "Sand 0/8", nil, 5, "t", "ordered", "Bestellt", from: "Kieswerk Muster"),
                 Self.line(203, 3, "PE-Folie 0,2 mm", "PE-02", 2, "Rolle", "requested", "Angefordert"),
             ],
         ]]
     }
 
     private static func line(_ n: Int, _ position: Int, _ description: String, _ number: String?, _ quantity: Double, _ unit: String, _ status: String,
-                             _ statusText: String, order: String? = nil, delivery: String? = nil, note: String? = nil) -> [String: Any] {
+                             _ statusText: String, order: String? = nil, delivery: String? = nil, note: String? = nil,
+                             from merchant: String? = nil) -> [String: Any] {
         ["id": id(n), "position": position, "catalogItemId": NSNull(), "materialId": NSNull(), "articleNumber": number ?? NSNull(), "description": description,
          "quantity": quantity, "unit": unit, "notes": NSNull(), "status": status, "statusText": statusText, "source": "lexware",
          "orderId": order == nil ? NSNull() : id(401), "orderNumber": order ?? NSNull(), "orderStatus": order == nil ? NSNull() : "ordered",
-         "deliveryDate": delivery ?? NSNull(), "decisionNote": note ?? NSNull(), "supplierName": order == nil ? NSNull() : "Baustoffhandel Isartal KG"]
+         "deliveryDate": delivery ?? NSNull(), "decisionNote": note ?? NSNull(), "supplierName": order == nil ? NSNull() : "Baustoffhandel Isartal KG",
+         "orderedFrom": merchant ?? NSNull()]
     }
+
+    /// `GET material-requests/merchants`: Vorschläge für „Bestellt bei“.
+    static let merchants = ["Baustoffhandel Muster", "Kieswerk Muster", "Dämmstoffe Muster"]
 
     /// `GET material-orders/catalog` (in der App nur die Artikel).
     func catalog() -> [String: Any] {
@@ -97,6 +103,7 @@ final class DemoRequests {
             var line = line
             line["status"] = decision
             line["decisionNote"] = NSNull()
+            if decision != "ordered" { line["orderedFrom"] = NSNull() } else if let from = payload["orderedFrom"] as? String { line["orderedFrom"] = from }
             return line
         }
         second = second.map(changed)
@@ -120,6 +127,7 @@ final class DemoRequests {
             line["id"] = key
             line["notes"] = payload["notes"] ?? NSNull()
             line["neededBy"] = payload["neededBy"] ?? NSNull()
+            line["orderedFrom"] = payload["orderedFrom"] ?? NSNull()
             if let index = lines.firstIndex(where: { ($0["id"] as? String)?.lowercased() == key }) {
                 line["position"] = lines[index]["position"]
                 lines[index] = line

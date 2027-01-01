@@ -2,7 +2,7 @@ import Foundation
 
 /// Angeforderte Position mit Bauakte, Anforderndem und Termin (`MaterialRequestLineView`, Liste aller Baustellen).
 public struct MaterialOverviewLine: Codable, Equatable, Identifiable, Sendable {
-    public let line: MaterialRequestLine
+    public var line: MaterialRequestLine
     public let bauakteId: UUID
     public let bauakteNumber: String?
     public let bauakteTitle: String?
@@ -46,10 +46,13 @@ public struct MaterialOverviewLine: Codable, Equatable, Identifiable, Sendable {
         return "bis \(names[Calendar.current.component(.weekday, from: date) - 1]) \(day)"
     }
 
-    /// Zusatzzeile: Lieferart, Bestellung bzw. Lager, Bemerkung, Anfordernder.
-    public var detail: String {
+    /// Zusatzzeile: Lieferart, Bestellung, Händler bzw. Lager, Bemerkung, Anfordernder.
+    public var detail: String { detail(merchant: true) }
+
+    /// Ohne Händler, wenn er darunter im Feld „Bestellt bei“ steht.
+    public func detail(merchant: Bool) -> String {
         let notes = line.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [line.deliveryMode == MaterialDeliveryMode.pickup.rawValue ? "Abholung im Lager" : nil, line.sourceText,
+        return [line.deliveryMode == MaterialDeliveryMode.pickup.rawValue ? "Abholung im Lager" : nil, merchant ? line.sourceText : line.deciding(line.status, orderedFrom: nil).sourceText,
                 notes?.isEmpty == false ? notes : nil, requestedByName.map { "von \(PersonName.short($0))" }]
             .compactMap { $0 }.joined(separator: ", ")
     }
@@ -91,7 +94,7 @@ public enum MaterialOverview {
         var order: [UUID] = []
         var members: [UUID: [MaterialOverviewLine]] = [:]
         for item in items {
-            let text = [item.line.description, item.line.articleNumber, item.line.orderNumber, item.line.notes, item.bauakteNumber, item.bauakteTitle,
+            let text = [item.line.description, item.line.articleNumber, item.line.orderNumber, item.line.orderedFrom, item.line.notes, item.bauakteNumber, item.bauakteTitle,
                         item.bauakteAddress, item.requestedByName].compactMap { $0 }.joined(separator: " ").lowercased()
             guard words.allSatisfy({ text.contains($0) }) else { continue }
             if members[item.bauakteId] == nil { order.append(item.bauakteId) }
@@ -113,12 +116,15 @@ extension AuthorizedClient {
     }
 
     /// Stand einer Position setzen („Bestellt“, „Aus Lager“, wieder offen; Recht „Material verwalten“).
-    public func decideMaterial(_ lineId: UUID, _ status: MaterialRequestStatus) async throws(APIError) {
-        let _: Int = try await post("material-requests/lines/decide", body: MaterialDecisionBody(lineIds: [lineId], decision: status.rawValue))
+    /// `orderedFrom`: Händler zu „Bestellt“; `nil` lässt ihn, wie er ist, leer entfernt ihn.
+    public func decideMaterial(_ lineId: UUID, _ status: MaterialRequestStatus, orderedFrom: String? = nil) async throws(APIError) {
+        let _: Int = try await post("material-requests/lines/decide",
+                                    body: MaterialDecisionBody(lineIds: [lineId], decision: status.rawValue, orderedFrom: orderedFrom))
     }
 }
 
 struct MaterialDecisionBody: Encodable, Sendable {
     let lineIds: [UUID]
     let decision: String
+    let orderedFrom: String?
 }

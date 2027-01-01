@@ -505,6 +505,7 @@ struct DemoContent: Sendable {
             ("screedType", [("ct", "Zementestrich (CT)", "CT"), ("caf", "Calciumsulfat-Fließestrich (CAF)", "CAF"), ("as", "Gussasphalt (AS)", "AS"),
                             ("dry", "Trockenestrich", nil), ("other", "Sonstiges", nil)]),
             ("baseLeveling", [("eps075", "EPS-Estrich WLG 075", nil), ("eps038", "EPS-Estrich WLG 038", nil), ("cement", "Zementärer Ausgleich", nil)]),
+            ("materialGroup", [("sand", "Sand", nil), ("cement", "Zement", nil), ("insulation", "Dämmung", nil), ("other", "Sonstiges", nil)]),
             ("construction", [("bonded", "Verbundestrich", nil), ("separatingLayer", "Auf Trennlage", nil), ("floating", "Schwimmend", nil),
                               ("heated", "Heizestrich", nil)]),
             ("strengthClass", [("C20-F3", "C20-F3", nil), ("C25-F4", "C25-F4", nil), ("C30-F5", "C30-F5", nil), ("C35-F5", "C35-F5", nil),

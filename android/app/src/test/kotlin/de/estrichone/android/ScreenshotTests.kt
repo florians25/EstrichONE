@@ -950,11 +950,13 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Material anfordern: mehrere Positionen in einem Satz, noch nicht übernommen. */
     @Test
     fun materialEingabe() {
-        de.estrichone.android.ui.ShoppingPreset.text = "10 Rollen Randdämmstreifen, 5 Sack Zement und 2 Paletten EPS 40 mm"
+        de.estrichone.android.ui.ShoppingPreset.text = "5 t 0/8 und 2 t 0/2"
+        de.estrichone.android.ui.ShoppingPreset.group = "sand"
         try {
             main("material-eingabe", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH)))
         } finally {
             de.estrichone.android.ui.ShoppingPreset.text = ""
+            de.estrichone.android.ui.ShoppingPreset.group = de.estrichone.core.MaterialGroup.OTHER
         }
     }
 

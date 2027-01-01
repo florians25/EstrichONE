@@ -49,6 +49,34 @@ object MaterialEntryParser {
 
     fun parse(text: String): List<MaterialEntry> = pieces(text).flatMap(::groups).mapNotNull(::entry)
 
+    /**
+     * Freitext zur gewählten Gruppe (gleiche Regeln am Desktop und auf iOS): „5 t 0/8“ unter Sand ergibt 5 t „Sand 0/8“, „20“ unter Zement
+     * 20 Sack „Zement“. Nennt der Text schon eine Gruppe oder ein bekanntes Material, bleiben die Bezeichnungen, wie sie sind.
+     */
+    fun parse(text: String, group: MaterialGroup?, groups: List<MaterialGroup> = MaterialGroup.defaults,
+              known: List<ShoppingSuggestion> = emptyList()): List<MaterialEntry> {
+        if (group == null || group.isFree) return parse(text)
+        val plain = text.trim()
+        if (plain.isEmpty()) return listOf(MaterialEntry(1.0, group.unit, group.label))
+        number(plain)?.takeIf { it > 0 }?.let { return listOf(MaterialEntry(it, group.unit, group.label)) }
+        val read = parse(text).map { entry ->
+            if (entry.unit != null) return@map entry
+            unit(entry.name)?.let { return@map MaterialEntry(entry.quantity, it, group.label) }
+            // „0/8 5 t“: lose Ware mit der Menge am Ende.
+            val words = entry.name.split(' ')
+            val last = unit(words.last())?.takeIf { it in setOf("t", "m²", "m³") }
+            val amount = if (words.size > 2) number(words[words.size - 2]) else null
+            if (entry.quantity == 1.0 && last != null && amount != null && amount > 0) MaterialEntry(amount, last, words.dropLast(2).joinToString(" ")) else entry
+        }
+        val named = read.any { entry -> groups.any { !it.isFree && it.isNamedIn(entry.name) } }
+        return read.map { entry ->
+            val isKnown = known.any { it.name.equals(entry.name, ignoreCase = true) }
+            val own = !isKnown && (!named || group.isNamedIn(entry.name))
+            MaterialEntry(entry.quantity, entry.unit ?: group.unit.takeIf { own },
+                if (!named && !isKnown && entry.name != group.label) "${group.label} ${entry.name}".take(300) else entry.name)
+        }
+    }
+
     private fun lower(word: String) = word.lowercase(Locale.GERMANY)
 
     /** Wort ohne Satzzeichen am Ende, klein („Sack,“ wird „sack“). */
@@ -238,5 +266,39 @@ object MaterialEntryParser {
         val and = text.indexOf("und")
         if (and <= 0) return null
         return (ones[text.substring(0, and)] ?: return null) + (tens[text.substring(and + 3)] ?: return null)
+    }
+}
+
+/** Gruppe beim Anfordern (Reiter über dem Textfeld, Werteliste „Materialgruppen“): Sand, Zement, Dämmung, Sonstiges. */
+data class MaterialGroup(val key: String, val label: String) {
+    /** Freier Text ohne Vorgabe. */
+    val isFree: Boolean get() = key == OTHER
+
+    /** Übliche Einheit, wenn keine genannt ist. */
+    val unit: String? get() = when (key) {
+        "sand" -> "t"
+        "cement" -> "Sack"
+        "insulation" -> "m²"
+        else -> null
+    }
+
+    val placeholder: String get() = when (key) {
+        "sand" -> "z. B. 5 t 0/8"
+        "cement" -> "z. B. 20 Sack"
+        "insulation" -> "z. B. 120 m² EPS 40 mm"
+        OTHER -> "z. B. 10 Rollen Randdämmstreifen"
+        else -> "Menge und Sorte"
+    }
+
+    /** Wortstamm („Dämm“), damit auch „Randdämmstreifen“ als genannt gilt. */
+    internal fun isNamedIn(text: String): Boolean = text.contains(label.removeSuffix("ung"), ignoreCase = true)
+
+    companion object {
+        const val LIST = "materialGroup"
+        const val OTHER = "other"
+        val defaults = listOf(MaterialGroup("sand", "Sand"), MaterialGroup("cement", "Zement"), MaterialGroup("insulation", "Dämmung"), MaterialGroup(OTHER, "Sonstiges"))
+
+        /** Gruppen aus den Wertelisten; ohne sie die vier üblichen. */
+        fun all(lists: ValueLists): List<MaterialGroup> = lists.items(LIST).map { MaterialGroup(it.key, it.label) }.ifEmpty { defaults }
     }
 }

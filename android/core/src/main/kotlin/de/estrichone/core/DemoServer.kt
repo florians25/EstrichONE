@@ -210,6 +210,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "material-requests" -> 200 to requests.list(query["bauakteId"])
             path == "material-requests/lines" -> 200 to requests.overview(query["status"])
             path == "material-requests/lines/decide" -> 200 to requests.decide(body)
+            path == "material-requests/merchants" -> 200 to listOf("Baustoffhandel Muster", "Kieswerk Muster", "Dämmstoffe Muster")
             path == "material-requests/list.pdf" -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
             path == "fuel-receipts/options" -> 200 to fuel.options()
             path == "fuel-receipts/mine" -> 200 to fuel.mine()
@@ -787,11 +788,14 @@ private class DemoRequests {
     private val added = mutableListOf<JsonObject>()
     private val deleted = mutableSetOf<String>()
     private val decided = mutableMapOf<String, String>()
+    private val merchants = mutableMapOf<String, String>()
 
     private fun line(n: Int, position: Int, description: String, number: String?, quantity: Double, unit: String, status: String, order: String? = null,
-                     delivery: String? = null, note: String? = null, id: String = id(n), notes: String? = null) = json(
+                     delivery: String? = null, note: String? = null, id: String = id(n), notes: String? = null,
+                     from: String? = null) = json(
         "id" to id, "position" to position, "articleNumber" to number, "description" to description, "quantity" to quantity, "unit" to unit,
-        "notes" to notes, "status" to status, "orderId" to order?.let { this.id(401) }, "orderNumber" to order, "deliveryDate" to delivery, "decisionNote" to note)
+        "notes" to notes, "status" to status, "orderId" to order?.let { this.id(401) }, "orderNumber" to order, "deliveryDate" to delivery, "decisionNote" to note,
+        "orderedFrom" to from)
 
     private fun seed(bauakteId: String): JsonObject {
         val day = LocalDate.now(Dates.zone).plusDays(2).toString()
@@ -801,6 +805,7 @@ private class DemoRequests {
                 line(201, 1, "Zementestrich CT-C25-F4 Sackware 40 kg", "ZE-2540", 60.0, "Sack", "ordered", order = "B-2026-0012", delivery = day),
                 line(202, 2, "Randdämmstreifen 10 mm", "RD-10", 8.0, "Rolle", "fromStock", note = "Regal 4"),
                 line(203, 3, "PE-Folie 0,2 mm", "PE-02", 2.0, "Rolle", "requested"),
+                line(204, 4, "Sand 0/8", null, 5.0, "t", "ordered", from = "Kieswerk Muster"),
             ))
     }
 
@@ -828,12 +833,16 @@ private class DemoRequests {
 
     /** Zeile mit dem zuletzt gesetzten Stand. */
     private fun current(line: JsonObject): JsonObject =
-        decided[line.str("id")]?.let { line.merged(mapOf("status" to JsonPrimitive(it), "decisionNote" to JsonNull)) } ?: line
+        decided[line.str("id")]?.let { line.merged(mapOf("status" to JsonPrimitive(it), "decisionNote" to JsonNull,
+            "orderedFrom" to if (it == "ordered") merchants[line.str("id")]?.let(::JsonPrimitive) ?: line["orderedFrom"] ?: JsonNull else JsonNull)) } ?: line
 
     /** „Bestellt“, „Aus Lager“ bzw. wieder offen. */
     fun decide(body: JsonObject?): Int {
         val ids = body?.arr("lineIds").orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
-        ids.forEach { decided[it] = body?.str("decision") ?: "requested" }
+        ids.forEach { id ->
+            decided[id] = body?.str("decision") ?: "requested"
+            body?.str("orderedFrom")?.let { merchants[id] = it }
+        }
         return ids.size
     }
 
@@ -848,7 +857,7 @@ private class DemoRequests {
         val second = listOf(
             line(211, 1, "Trennlage PE 0,2 mm", null, 6.0, "Rolle", "requested", notes = "4 m breit"),
             line(212, 2, "Bewegungsfugenprofil 10 mm", null, 24.0, "Stk", "requested"),
-            line(213, 3, "Haftgrund", null, 3.0, "Eimer", "ordered"),
+            line(213, 3, "Haftgrund", null, 3.0, "Eimer", "ordered", from = "Baustoffhandel Muster"),
         ).map { view(current(it), DemoData.HALLE, "2026-042", "Halle Gewerbering", "Gewerbering 3, 84030 Ergolding", "Lukas Bauer", today.minusDays(1)) }
         return (second + first).filter { row ->
             val value = (row["line"] as? JsonObject)?.str("status")
@@ -864,7 +873,7 @@ private class DemoRequests {
             return
         }
         added += line(900 + added.size, added.size + 4, payload.str("description") ?: "", payload.str("articleNumber"), payload.num("quantity") ?: 1.0,
-            payload.str("unit") ?: "Stk", payload.str("status") ?: "requested", id = id, notes = payload.str("notes"))
+            payload.str("unit") ?: "Stk", payload.str("status") ?: "requested", id = id, notes = payload.str("notes"), from = payload.str("orderedFrom"))
     }
 }
 

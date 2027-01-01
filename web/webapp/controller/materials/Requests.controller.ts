@@ -1,5 +1,7 @@
 import BaseController from "../BaseController";
 import EventBus from "sap/ui/core/EventBus";
+import type CheckBox from "sap/m/CheckBox";
+import type Input from "sap/m/Input";
 import type Table from "sap/m/Table";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
@@ -9,23 +11,29 @@ import { isoDay } from "../../util/days";
 import type { MaterialRequestLineView, MaterialRequestStatus } from "../../util/models";
 import { day } from "../../util/orders";
 import { decideLines, markLines, openMaterialList, orderLines } from "../../util/requestDialogs";
-import { decisionLines, photoUrl } from "../../util/materialLines";
+import { decisionLines, merchantText, photoUrl } from "../../util/materialLines";
+import { merchants, rememberMerchant } from "../../util/merchants";
 
 /**
  * Disposition der Materialanforderungen (List Report über alle Bauakten): Positionen je Bauakte gruppiert, filterbar nach Status,
- * Bedarfstermin und Suche. „Bestellt“ erledigt eine Position mit einem Klick, „Aus Lager“ ist die Ausnahme; seltene Schritte
+ * Bedarfstermin und Suche. Das Kästchen „Bestellt“ erledigt eine Position, daneben steht der Händler; „Aus Lager“ ist die Ausnahme; seltene Schritte
  * (Bestellung beim Lieferanten, ablehnen) unter „Weitere“. Kommissionierliste als PDF.
  * @namespace estrichone.controller.materials
  */
 export default class Requests extends BaseController {
+	/** Eigene Änderung in der Zeile: Sie bleibt stehen, damit sich der Händler eintragen lässt. */
+	private inRow = false;
+
 	onInit(): void {
-		this.local({ items: [], status: "open", search: "", neededTo: "", busy: false, selected: 0, canManage: false });
-		EventBus.getInstance().subscribe("estrichone", "requestsChanged", () => void this.load());
+		this.local({ items: [], status: "open", search: "", neededTo: "", busy: false, selected: 0, canManage: false, merchants: [] });
+		this.model().setSizeLimit(5000);
+		EventBus.getInstance().subscribe("estrichone", "requestsChanged", () => { if (!this.inRow) void this.load(); });
 		EventBus.getInstance().subscribe("estrichone", "ordersChanged", () => void this.load());
 	}
 
 	async onRouteMatched(): Promise<void> {
 		this.model().setProperty("/canManage", this.has("materials.manage"));
+		void merchants().then((list) => this.model().setProperty("/merchants", list));
 		await this.load();
 	}
 
@@ -40,12 +48,10 @@ export default class Requests extends BaseController {
 				status: m.getProperty("/status") || undefined, search: m.getProperty("/search") || undefined, neededTo: m.getProperty("/neededTo") || undefined,
 			});
 			m.setProperty("/items", lines.map((v) => ({
-				...v, bauakteText: `${v.bauakteNumber ?? "ohne Nummer"}, ${v.bauakteTitle ?? ""}${v.bauakteAddress ? ` (${v.bauakteAddress})` : ""}`,
+				...v, ...this.state(v), bauakteText: `${v.bauakteNumber ?? "ohne Nummer"}, ${v.bauakteTitle ?? ""}${v.bauakteAddress ? ` (${v.bauakteAddress})` : ""}`,
 				quantityText: quantity(v.line.quantity), neededText: v.neededBy ? day(v.neededBy) : "ohne Termin",
 				requestedText: [v.requestedByName, dateTime(v.requestedAt)].filter(Boolean).join(", "),
 				meta: [v.line.articleNumber ? `Art.-Nr. ${v.line.articleNumber}` : null, v.line.notes, v.requestNotes].filter(Boolean).join(", "),
-				// In einer Bestellung beim Lieferanten: Stand ändert sich nur dort.
-				open: v.line.status === "requested", reopens: v.line.status !== "requested" && !v.line.orderId,
 				pickup: v.line.deliveryMode === "pickup", photoUrl: photoUrl(v.line), historyText: decisionLines(v.line).join("\n"),
 				overdue: !!v.neededBy && v.neededBy < today && v.line.status === "requested",
 			})));
@@ -56,6 +62,15 @@ export default class Requests extends BaseController {
 		} finally {
 			m.setProperty("/busy", false);
 		}
+	}
+
+	/** Stand der Zeile; in einer Bestellung beim Lieferanten ändert er sich nur dort. */
+	private state(v: MaterialRequestLineView) {
+		const linked = !!v.line.orderId;
+		return {
+			open: v.line.status === "requested", ordered: !linked && v.line.status === "ordered", reopens: v.line.status !== "requested" && !linked,
+			orderedFrom: v.line.orderedFrom ?? "", merchantText: merchantText(v.line),
+		};
 	}
 
 	onSelection(): void {
@@ -86,10 +101,36 @@ export default class Requests extends BaseController {
 		}
 	}
 
-	onRowOrdered(event: Event): Promise<void> { return this.mark([this.lineOf(event)], "ordered"); }
+	/** Kästchen bzw. Händler der Zeile speichern, ohne die Liste neu zu laden. */
+	private async inPlace(event: Event, status: "ordered" | "requested", orderedFrom: string | null): Promise<void> {
+		const context = (event.getSource() as Control).getBindingContext("view")!;
+		const view = context.getObject() as MaterialRequestLineView;
+		this.inRow = true;
+		try {
+			await markLines([view], status, orderedFrom, view.line.status === status);
+			const line = { ...view.line, status, orderedFrom: status === "ordered" ? orderedFrom ?? view.line.orderedFrom ?? null : null };
+			this.model().setProperty(context.getPath(), { ...view, line, ...this.state({ ...view, line }), overdue: false });
+		} catch (error) {
+			this.showError(error);
+			void this.load();
+		} finally {
+			this.inRow = false;
+		}
+	}
+
+	onRowOrdered(event: Event): Promise<void> {
+		return this.inPlace(event, (event.getSource() as CheckBox).getSelected() ? "ordered" : "requested", null);
+	}
+
+	async onRowMerchant(event: Event): Promise<void> {
+		const name = (event.getSource() as Input).getValue().trim();
+		await this.inPlace(event, "ordered", name);
+		this.model().setProperty("/merchants", await rememberMerchant(name));
+	}
+
 	onRowReopen(event: Event): Promise<void> { return this.mark([this.lineOf(event)], "requested"); }
 	async onRowStock(event: Event): Promise<void> { await decideLines([this.lineOf(event)], "fromStock"); }
-	onOrdered(): Promise<void> { return this.mark(this.selection(), "ordered"); }
+	onOrdered(): Promise<void> { return this.decide("ordered"); }
 	onStock(): Promise<void> { return this.decide("fromStock"); }
 	onReject(): Promise<void> { return this.decide("rejected"); }
 	onReset(): Promise<void> { return this.mark(this.selection(), "requested"); }

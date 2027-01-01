@@ -19,29 +19,16 @@
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
-					<Column width="10rem"><Text text="Stand" wrapping="false"/></Column>
 					<Column><Text text="Material" wrapping="false"/></Column>
 					<Column width="9rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
 					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit" wrapping="false"/></Column>
 					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis" wrapping="false"/></Column>
 					<Column width="12.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferart" wrapping="false"/></Column>
+					<Column width="14rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Bestellung" wrapping="false"/></Column>
 					<Column width="3rem"/>
 				</columns>
 				<items>
 					<ColumnListItem highlight="{mt>highlight}" vAlign="Top">
-						<VBox>
-							<MenuButton text="{mt>statusText}" icon="{mt>statusIcon}" enabled="{mt>canTick}" type="{= ${mt>done} ? 'Accept' : 'Default' }"
-								tooltip="Stand ändern: Bestellt oder Aus Lager">
-								<menu>
-									<Menu itemSelected=".onTick">
-										<MenuItem text="Bestellt" icon="sap-icon://accept" key="ordered"/>
-										<MenuItem text="Aus Lager" icon="sap-icon://retail-store" key="fromStock"/>
-										<MenuItem text="Angefordert" icon="sap-icon://request" key="requested"/>
-									</Menu>
-								</menu>
-							</MenuButton>
-							<Text text="{mt>historyText}" class="eoMuted eoShopHistory" visible="{= !!${mt>historyText} }" renderWhitespace="true"/>
-						</VBox>
 						<VBox>
 							<Input value="{mt>description}" editable="{mt>editable}" change=".onLineChange" ariaLabelledBy="shopColMaterial" valueLiveUpdate="false"/>
 							<HBox alignItems="Center" class="sapUiTinyMarginTop" visible="{= ${mt>editable} || !!${mt>notes} || !!${mt>photoUrl} }">
@@ -70,6 +57,21 @@
 							change=".onLineChange" width="100%" ariaLabelledBy="shopColDelivery" class="eoShopDelivery">
 							<core:Item key="{mt>key}" text="{mt>text}"/>
 						</Select>
+						<VBox>
+							<HBox alignItems="Center" visible="{= ${mt>canTick} &amp;&amp; (${mt>ordered} || ${mt>status} === 'requested') }">
+								<CheckBox text="Bestellt" selected="{path: 'mt>ordered', mode: 'OneWay'}" select=".onTick"/>
+								<Button text="Aus Lager" type="Transparent" press=".onStock" visible="{= !${mt>ordered} }" tooltip="Im Lager bereitstellen statt bestellen"/>
+							</HBox>
+							<Input value="{mt>orderedFrom}" placeholder="Bestellt bei (optional)" maxLength="200" change=".onMerchant" visible="{= ${mt>canTick} &amp;&amp; ${mt>ordered} }"
+								showSuggestion="true" startSuggestion="0" suggestionItems="{path: 'mt>/merchants', templateShareable: false}" ariaLabelledBy="shopColMerchant">
+								<suggestionItems><core:Item text="{mt>}"/></suggestionItems>
+							</Input>
+							<ObjectStatus text="{mt>statusText}" icon="{mt>statusIcon}" state="{= ${mt>done} ? 'Success' : ${mt>status} === 'rejected' ? 'Error' : 'None' }"
+								visible="{= !${mt>canTick} || (!${mt>ordered} &amp;&amp; ${mt>status} !== 'requested') }" class="eoTableStatus"/>
+							<Text text="{mt>merchantText}" class="eoMuted" visible="{= !${mt>canTick} &amp;&amp; !!${mt>merchantText} }"/>
+							<Button text="Wieder öffnen" type="Transparent" press=".onReopen" visible="{= ${mt>canTick} &amp;&amp; !${mt>ordered} &amp;&amp; ${mt>status} !== 'requested' }"/>
+							<Text text="{mt>historyText}" class="eoMuted eoShopHistory" visible="{= !!${mt>historyText} }" renderWhitespace="true"/>
+						</VBox>
 						<Button icon="sap-icon://delete" type="Transparent" tooltip="Zeile entfernen" press=".onRemove" visible="{mt>canDelete}"/>
 					</ColumnListItem>
 				</items>
@@ -138,4 +140,5 @@
 	<core:InvisibleText id="shopColNeeded" text="Benötigt bis"/>
 	<core:InvisibleText id="shopColNotes" text="Bemerkung"/>
 	<core:InvisibleText id="shopColDelivery" text="Lieferart"/>
+	<core:InvisibleText id="shopColMerchant" text="Bestellt bei"/>
 </mvc:View>

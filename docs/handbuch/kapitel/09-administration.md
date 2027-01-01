@@ -185,7 +185,7 @@ Einträge:
 
 | Gruppe | Inhalt |
 |---|---|
-| **Auswahllisten** | Estricharten, Ausgleich Bodenplatte, Projektarten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
+| **Auswahllisten** | Estricharten, Ausgleich Bodenplatte, Projektarten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Materialgruppen, Prioritäten, Dokumentarten und eigene Listen |
 | **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch, Kurzfragen im Tagesbericht und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
 | **Planung** | **Interne Planbereiche** wie VERW (Verwaltung), Lager, Werkstatt oder Schulung |

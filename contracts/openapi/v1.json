@@ -22168,6 +22168,38 @@
         ]
       }
     },
+    "/api/v1/material-requests/merchants": {
+      "get": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Vorschläge zu „Bestellt bei“: zuletzt eingetragene Händler, danach die Lieferanten",
+        "operationId": "ListMaterialMerchants",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/material-requests/lines/decide": {
       "post": {
         "tags": [
@@ -54946,6 +54978,13 @@
               "null",
               "string"
             ]
+          },
+          "orderedFrom": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -65797,6 +65836,12 @@
             "items": {
               "$ref": "#/components/schemas/MaterialLineEventResponse"
             }
+          },
+          "orderedFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -78140,6 +78185,13 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "orderedFrom": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

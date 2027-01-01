@@ -8268,6 +8268,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("order_id");
 
+                    b.Property<string>("OrderedFrom")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("ordered_from");
+
                     b.Property<Guid?>("PhotoFileId")
                         .HasColumnType("uuid")
                         .HasColumnName("photo_file_id");

@@ -116,7 +116,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         {
             var l = view.Line;
             var material = l.MaterialId is { } id ? materials.GetValueOrDefault(id) : default;
-            var supplier = l.SupplierName
+            var supplier = l.SupplierName ?? l.OrderedFrom
                 ?? (l.Status == MaterialRequestStatus.FromStock ? "Lager" : null)
                 ?? (material.SupplierId is { } s ? suppliers.GetValueOrDefault(s) : null);
             var detail = new List<string>();

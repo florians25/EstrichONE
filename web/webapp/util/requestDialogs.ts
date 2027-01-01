@@ -22,6 +22,7 @@ import { formTitle } from "./formLayout";
 import { showToast } from "./toast";
 import { post, problemMessage } from "./api";
 import type { DeliveryTarget, MaterialRequestLineView, MaterialRequestStatus, OrderResponse } from "./models";
+import { merchants, rememberMerchant } from "./merchants";
 import { loadOrderCatalog } from "./orderDialogs";
 import { escape, materialListUrl } from "./orders";
 
@@ -30,6 +31,7 @@ export const requestsChanged = () => EventBus.getInstance().publish("estrichone"
 const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 3, useGrouping: false });
 
 const decisionTexts: Partial<Record<MaterialRequestStatus, { title: string; action: string; placeholder: string; toast: string }>> = {
+	ordered: { title: "Als bestellt vermerken", action: "Bestellt", placeholder: "Händler (optional)", toast: "bestellt" },
 	fromStock: { title: "Aus dem Lager bereitstellen", action: "Bereitstellen", placeholder: "z. B. Lagerentnahme Regal 4, kommt mit dem Montagefahrzeug",
 		toast: "aus dem Lager bereitgestellt" },
 	done: { title: "Als erledigt vermerken", action: "Erledigt", placeholder: "z. B. auf der Baustelle vorhanden", toast: "als erledigt vermerkt" },
@@ -38,16 +40,21 @@ const decisionTexts: Partial<Record<MaterialRequestStatus, { title: string; acti
 };
 
 /** Ohne Rückfrage: Positionen als bestellt vermerken (damit erledigt) bzw. wieder öffnen. */
-export async function markLines(lines: MaterialRequestLineView[], status: "ordered" | "requested"): Promise<void> {
-	await post(`material-requests/lines/decide`, { lineIds: lines.map((l) => l.line.id), decision: status, note: null });
+export async function markLines(lines: MaterialRequestLineView[], status: "ordered" | "requested", orderedFrom: string | null = null,
+	merchantOnly = false): Promise<void> {
+	await post(`material-requests/lines/decide`, { lineIds: lines.map((l) => l.line.id), decision: status, note: null, orderedFrom });
 	const what = lines.length === 1 ? lines[0]!.line.description : `${lines.length} Positionen`;
-	showToast(status === "ordered" ? `${what}: bestellt` : `${what}: wieder offen`);
+	showToast(merchantOnly ? "Händler gespeichert" : status === "ordered" ? `${what}: bestellt` : `${what}: wieder offen`);
 	requestsChanged();
 }
 
 /** Entscheidung für die gewählten Positionen mit optionalem Vermerk (Lagerentnahme, Grund). */
 export function decideLines(lines: MaterialRequestLineView[], decision: MaterialRequestStatus): Promise<boolean> {
 	const text = decisionTexts[decision]!;
+	// Bestellt: statt des Vermerks der Händler für alle gewählten Positionen.
+	const ordered = decision === "ordered";
+	const merchant = new Input({ width: "100%", placeholder: text.placeholder, maxLength: 200, showSuggestion: true, startSuggestion: 0 });
+	if (ordered) void merchants().then((list) => list.forEach((name) => merchant.addSuggestionItem(new Item({ text: name }))));
 	const note = new TextArea({ rows: 2, width: "100%", placeholder: text.placeholder, maxLength: 500 });
 	const strip = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	return new Promise((resolve) => {
@@ -56,11 +63,13 @@ export function decideLines(lines: MaterialRequestLineView[], decision: Material
 			title: `${text.title} (${lines.length} ${lines.length === 1 ? "Position" : "Positionen"})`, contentWidth: "34rem",
 			content: [new VBox({ items: [strip,
 				new Text({ text: lines.map((l) => `${fmt(l.line.quantity)} ${l.line.unit} ${l.line.description}, ${l.bauakteNumber ?? ""} ${l.bauakteTitle ?? ""}`.trim()).join("\n") }),
-				new Label({ text: "Vermerk", labelFor: note }).addStyleClass("sapUiSmallMarginTop"), note] }).addStyleClass("sapUiSmallMargin")],
+				new Label({ text: ordered ? "Bestellt bei" : "Vermerk", labelFor: ordered ? merchant : note }).addStyleClass("sapUiSmallMarginTop"), ordered ? merchant : note] }).addStyleClass("sapUiSmallMargin")],
 			beginButton: new Button({ text: text.action, type: "Emphasized", press: async () => {
 				dialog.setBusy(true);
 				try {
-					await post(`material-requests/lines/decide`, { lineIds: lines.map((l) => l.line.id), decision, note: note.getValue().trim() || null });
+					await post(`material-requests/lines/decide`, { lineIds: lines.map((l) => l.line.id), decision, note: ordered ? null : note.getValue().trim() || null,
+						orderedFrom: ordered ? merchant.getValue().trim() : null });
+					if (ordered) await rememberMerchant(merchant.getValue());
 					ok = true;
 					showToast(`${lines.length} ${lines.length === 1 ? "Position" : "Positionen"} ${text.toast}`);
 					requestsChanged();
@@ -74,6 +83,7 @@ export function decideLines(lines: MaterialRequestLineView[], decision: Material
 			} }),
 			endButton: new Button({ text: "Abbrechen", press: () => dialog.close() }),
 			afterClose: () => {
+				(ordered ? note : merchant).destroy();
 				dialog.destroy();
 				resolve(ok);
 			},

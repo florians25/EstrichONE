@@ -440,6 +440,7 @@ object DemoData {
             "screedType" to listOf(Triple("ct", "Zementestrich (CT)", "CT"), Triple("caf", "Calciumsulfat-Fließestrich (CAF)", "CAF"),
                 Triple("as", "Gussasphalt (AS)", "AS"), Triple("dry", "Trockenestrich", null), Triple("other", "Sonstiges", null)),
             "baseLeveling" to listOf(Triple("eps075", "EPS-Estrich WLG 075", null), Triple("eps038", "EPS-Estrich WLG 038", null), Triple("cement", "Zementärer Ausgleich", null)),
+            "materialGroup" to MaterialGroup.defaults.map { Triple(it.key, it.label, null) },
             "construction" to listOf(Triple("bonded", "Verbundestrich", null), Triple("separatingLayer", "Auf Trennlage", null),
                 Triple("floating", "Schwimmend", null), Triple("heated", "Heizestrich", null)),
             "strengthClass" to listOf("C20-F3", "C25-F4", "C30-F5", "C35-F5", "CA-C25-F4", "CA-C30-F5").map { Triple(it, it, null) },

@@ -912,6 +912,8 @@ export interface MaterialRequestLine {
   photoFileId?: string | null;
   /** Verlauf des Stands, älteste zuerst. */
   history?: MaterialLineEvent[] | null;
+  /** Bestellt bei: Händler als freier Text (ohne Bestellung beim Lieferanten). */
+  orderedFrom?: string | null;
 }
 
 export type MaterialDeliveryMode = "site" | "pickup";

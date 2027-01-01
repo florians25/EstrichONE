@@ -147,6 +147,9 @@ public sealed class MaterialRequestLine
     public Guid? DecidedByUserId { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
 
+    /// <summary>Bestellt bei: Händler als freier Text, nur solange die Position bestellt ist. Bestellungen beim Lieferanten nennen ihn selbst.</summary>
+    public string? OrderedFrom { get; private set; }
+
     /// <summary>Lieferung auf die Baustelle oder Abholung im Lager.</summary>
     public MaterialDeliveryMode DeliveryMode { get; private set; } = MaterialDeliveryMode.Site;
 
@@ -157,6 +160,7 @@ public sealed class MaterialRequestLine
     public List<MaterialLineEvent> History { get; private set; } = [];
 
     public const int MaxHistory = 50;
+    public const int MaxOrderedFrom = 200;
 
     private MaterialRequestLine()
     {
@@ -253,6 +257,25 @@ public sealed class MaterialRequestLine
         DecisionNote = Text.Blank(note);
         DecidedByUserId = userId;
         DecidedAt = at;
+        if (!IsOrdered)
+        {
+            OrderedFrom = null;
+        }
+    }
+
+    private bool IsOrdered => Status is MaterialRequestStatus.Ordered or MaterialRequestStatus.Delivered or MaterialRequestStatus.Done;
+
+    /// <summary>Händler vermerken; leer entfernt ihn. Ohne Wirkung, solange die Position nicht bestellt oder über eine Bestellung verknüpft ist.</summary>
+    internal bool SetOrderedFrom(string? merchant)
+    {
+        var value = IsOrdered && OrderId is null ? Text.Blank(merchant) : null;
+        if (value == OrderedFrom)
+        {
+            return false;
+        }
+
+        OrderedFrom = value;
+        return true;
     }
 
     internal void LinkOrder(Guid orderId, Guid userId, DateTimeOffset at, string? orderNumber = null)
@@ -265,6 +288,7 @@ public sealed class MaterialRequestLine
         Track(MaterialRequestStatus.Ordered, at, userId, orderNumber is null ? null : $"Bestellung {orderNumber}");
         Status = MaterialRequestStatus.Ordered;
         OrderId = orderId;
+        OrderedFrom = null;
         DecidedByUserId = userId;
         DecidedAt = at;
     }
@@ -327,6 +351,7 @@ internal sealed class MaterialRequestLineConfiguration : IEntityTypeConfiguratio
         builder.Property(l => l.Unit).HasMaxLength(20);
         builder.Property(l => l.Notes).HasMaxLength(500);
         builder.Property(l => l.DecisionNote).HasMaxLength(500);
+        builder.Property(l => l.OrderedFrom).HasMaxLength(MaterialRequestLine.MaxOrderedFrom);
         builder.Property(l => l.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(l => l.DeliveryMode).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MaterialDeliveryMode.Site).HasSentinel((MaterialDeliveryMode)(-1));
         builder.Property(l => l.History).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(

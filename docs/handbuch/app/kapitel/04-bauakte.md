@@ -627,14 +627,16 @@ kommen Sie hin:
 
 Die Ansicht hat zwei Reiter: **Anfordern** und **Stand** (mit der Anzahl der angeforderten Positionen).
 
-1. **Material hinschreiben oder diktieren.** Unter **Was wird gebraucht?** tippen Sie einfach ein, was fehlt, zum Beispiel
-   „10 Rollen Randdämmstreifen“. Oder Sie tippen auf das **Mikrofon** und sprechen. Mehrere Positionen auf einmal gehen
+1. **Gruppe wählen, Material hinschreiben oder diktieren.** Unter **Was wird gebraucht?** stehen **Sand**, **Zement**,
+   **Dämmung** und **Sonstiges**. Unter **Sand** genügt „5 t 0/8“, unter **Zement** „20“ für 20 Sack. Unter **Sonstiges**
+   tippen Sie einfach ein, was fehlt, zum Beispiel „10 Rollen Randdämmstreifen“. Oder Sie tippen auf das **Mikrofon** und sprechen. Mehrere Positionen auf einmal gehen
    auch: „10 Rollen Folie, fünf Sack Zement und 2 Paletten EPS 40 mm“ ergibt drei Positionen mit Menge und Einheit. Maße
    wie „40 mm“ bleiben in der Bezeichnung.
 2. **Auf die Liste** (oder die Eingabetaste) übernimmt die Positionen. Am Ende des Diktats geschieht das von selbst.
 3. Darunter stehen bis zu vier **zuletzt verwendete** Materialien; ein Tipp legt sie auf die Liste.
 4. **Geschoss** (z. B. EG oder OG) gilt für alle Positionen, die Sie danach hinzufügen.
-5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü. Unter **Für alle
+5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü. Im
+   Büro lässt sich die Position hier schon als **Bestellt** anhaken, auf Wunsch mit dem Händler. Unter **Für alle
    Positionen** wählen Sie einmal **Lieferart** und den Termin.
 6. Unten **Anfordern** tippen, z. B. **3 Positionen anfordern**. Alle Positionen gehen ans Büro, auch ohne Verbindung
    („wird übertragen“). Danach zeigt die App den Reiter **Stand**.
@@ -652,9 +654,11 @@ Der Reiter **Stand** gruppiert die angeforderten Positionen: **Offen** (beim Bü
 (wird im Lager bereitgestellt), **Bestellt** und **Abgelehnt**. Jede Zeile zeigt das Material, darunter Geschoss, Lieferart,
 Wunschtermin und Bemerkung, rechts die Menge.
 
-- **Bestellt** und **Aus Lager** (nur mit dem Recht, Material und Bestellungen zu verwalten): Ein Tipp in der Zeile genügt.
-  **Bestellt** erledigt die Position, ohne dass ein Lieferant oder Wareneingang erfasst wird. Nach rechts wischen setzt
-  ebenfalls **Bestellt**. **Wieder öffnen** nimmt den Schritt zurück.
+- **Bestellt** (nur mit dem Recht, Material und Bestellungen zu verwalten): Kästchen in der Zeile antippen. Darunter erscheint
+  das Feld **Bestellt bei** für den Händler, frei ausfüllbar und freiwillig; zuletzt eingetragene Händler stehen zum Antippen
+  bereit. Ein zweiter Tipp auf das Kästchen öffnet die Position wieder. Nach rechts wischen setzt ebenfalls **Bestellt**. Das
+  Kästchen gibt es auch schon auf **Ihrer Liste**.
+- **Aus Lager** (gleiches Recht): Die Position wird im Lager bereitgestellt. **Wieder öffnen** nimmt den Schritt zurück.
 - **Bearbeiten**: die Zeile antippen. Ein Blatt zeigt Material, Menge, Einheit, Geschoss, **Lieferart** (**Lieferung
   Baustelle** oder **Abholung Lager**), **Benötigt bis**, eine **Bemerkung** und ein **Foto** (z. B. vom Etikett). Hat das
   Büro entschieden, ändert nur noch das Büro.

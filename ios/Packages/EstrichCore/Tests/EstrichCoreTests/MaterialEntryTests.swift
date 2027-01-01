@@ -55,6 +55,53 @@ struct MaterialEntryTests {
         for word in ["hund", "bund", "undzwanzig", "Kies", "", "10er", "1."] { #expect(MaterialEntryParser.number(word) == nil, "\(word)") }
     }
 
+    @Test("Gruppe ergänzt Bezeichnung und übliche Einheit")
+    func group() {
+        func check(_ key: String, _ text: String, _ expected: String...) {
+            let read = MaterialEntryParser.parse(text, group: MaterialGroup.defaults.first { $0.key == key })
+                .map { "\(ShoppingQuantity.text($0.quantity))|\($0.unit ?? "")|\($0.name)" }
+            #expect(read == expected, "\(text)")
+        }
+        check("sand", "", "1|t|Sand")
+        check("sand", "5 t", "5|t|Sand")
+        check("sand", "5 t 0/8", "5|t|Sand 0/8")
+        check("sand", "0/8 5 t", "5|t|Sand 0/8")
+        check("sand", "2,5 m³ Quarzsand", "2,5|m³|Quarzsand")
+        check("cement", "20", "20|Sack|Zement")
+        check("cement", "zwanzig Sack", "20|Sack|Zement")
+        check("cement", "20 Sack CEM II", "20|Sack|Zement CEM II")
+        check("insulation", "120 EPS 40 mm", "120|m²|Dämmung EPS 40 mm")
+        check("insulation", "10 Rollen Randdämmstreifen", "10|Rolle|Randdämmstreifen")
+        check("sand", "5 t Sand und 10 Rollen Folie", "5|t|Sand", "10|Rolle|Folie")
+        check("other", "10 Rollen Folie", "10|Rolle|Folie")
+        check("other", "")
+        let known = MaterialEntryParser.parse("3 Haftgrund", group: MaterialGroup.defaults[1], known: [ShoppingSuggestion(name: "Haftgrund", unit: "Eimer")])
+        #expect(known == [MaterialEntry(quantity: 3, unit: nil, name: "Haftgrund")])
+        #expect(MaterialGroup.all(ValueLists([])) == MaterialGroup.defaults)
+    }
+
+    @Test("„Bestellt“ mit Händler: Nutzdaten, Anzeige, Abschnitt")
+    func merchant() throws {
+        let line = ShoppingLine(description: "Sand 0/8", quantity: 5, unit: "t")
+        let ordered = line.ordered(true).ordered(from: " Baustoffhandel Muster ")
+        #expect(ordered.status == .ordered)
+        #expect(ordered.metaText == "bestellt bei Baustoffhandel Muster")
+        #expect(ordered.metaText(merchant: false) == nil)
+        #expect(ordered.payload(bauakteId: UUID())["orderedFrom"]?.string == "Baustoffhandel Muster")
+        #expect(ordered.ordered(false).payload(bauakteId: UUID())["orderedFrom"]?.string == "")
+        #expect(ordered.ordered(false).orderedFrom == nil)
+        #expect(ordered.copyForRequest().orderedFrom == nil)
+        #expect(ordered.requested().status == .ordered, "Vom Büro schon bestellt")
+        #expect(ordered.requested().orderedFrom == "Baustoffhandel Muster")
+        #expect(ShoppingOverview.sections([ordered]).map(\.group) == [.ordered])
+        #expect(ShoppingOverview.sections([ordered], pinned: [ordered.id: .requested]).map(\.group) == [.requested])
+        let list = MaterialMerchants.remember("Kieswerk Muster", in: ["Baustoffhandel Muster", "kieswerk muster"])
+        #expect(list == ["Kieswerk Muster", "Baustoffhandel Muster"])
+        #expect(MaterialMerchants.matches(list, text: "") == list)
+        #expect(MaterialMerchants.matches(list, text: "kies") == ["Kieswerk Muster"])
+        #expect(MaterialMerchants.matches(list, text: "Kieswerk Muster").isEmpty)
+    }
+
     @Test("Übernahme auf die Liste, Artikel nur bei gleicher Bezeichnung")
     func basket() {
         let article = OrderArticle(id: UUID(), source: "material", name: "Haftgrund", articleNumber: "HG-1", unit: "Eimer")

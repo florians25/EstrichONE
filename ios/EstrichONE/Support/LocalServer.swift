@@ -741,6 +741,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         }
         let payload: Any = lock.withLock { () -> Any in
             if path.hasSuffix("/lines/decide") { return requests.decide(request.httpBody) }
+            if path.hasSuffix("/merchants") { return DemoRequests.merchants }
             if path.hasSuffix("/lines") { return requests.overview(status: query.first { $0.name == "status" }?.value) }
             return path.hasSuffix("/catalog") ? requests.catalog() : requests.list(bauakteId: bauakte)
         }

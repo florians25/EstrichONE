@@ -290,6 +290,81 @@ public enum MaterialEntryParser {
     }
 }
 
+/// Gruppe beim Anfordern (Reiter über dem Textfeld, Werteliste „Materialgruppen“): Sand, Zement, Dämmung, Sonstiges.
+public struct MaterialGroup: Equatable, Hashable, Identifiable, Sendable {
+    public static let list = "materialGroup"
+    public static let other = "other"
+    public static let defaults = [MaterialGroup(key: "sand", label: "Sand"), MaterialGroup(key: "cement", label: "Zement"),
+                                  MaterialGroup(key: "insulation", label: "Dämmung"), MaterialGroup(key: other, label: "Sonstiges")]
+
+    public let key: String
+    public let label: String
+
+    public var id: String { key }
+
+    public init(key: String, label: String) {
+        self.key = key
+        self.label = label
+    }
+
+    /// Gruppen aus den Wertelisten; ohne sie die vier üblichen.
+    public static func all(_ lists: ValueLists) -> [MaterialGroup] {
+        let items = lists.options(list).map { MaterialGroup(key: $0.key, label: $0.label) }
+        return items.isEmpty ? defaults : items
+    }
+
+    /// Freier Text ohne Vorgabe.
+    public var isFree: Bool { key == Self.other }
+
+    /// Übliche Einheit, wenn keine genannt ist.
+    public var unit: String? { ["sand": "t", "cement": "Sack", "insulation": "m²"][key] }
+
+    public var placeholder: String {
+        switch key {
+        case "sand": "z. B. 5 t 0/8"
+        case "cement": "z. B. 20 Sack"
+        case "insulation": "z. B. 120 m² EPS 40 mm"
+        case Self.other: "z. B. 10 Rollen Randdämmstreifen"
+        default: "Menge und Sorte"
+        }
+    }
+
+    /// Wortstamm („Dämm“), damit auch „Randdämmstreifen“ als genannt gilt.
+    fileprivate func isNamed(in text: String) -> Bool {
+        let label = label.lowercased()
+        return text.lowercased().contains(label.hasSuffix("ung") ? String(label.dropLast(3)) : label)
+    }
+}
+
+extension MaterialEntryParser {
+    /// Freitext zur gewählten Gruppe (gleiche Regeln am Desktop und auf Android): „5 t 0/8“ unter Sand ergibt 5 t „Sand 0/8“, „20“ unter
+    /// Zement 20 Sack „Zement“. Nennt der Text schon eine Gruppe oder ein bekanntes Material, bleiben die Bezeichnungen, wie sie sind.
+    public static func parse(_ text: String, group: MaterialGroup?, groups all: [MaterialGroup] = MaterialGroup.defaults,
+                             known: [ShoppingSuggestion] = []) -> [MaterialEntry] {
+        guard let group, !group.isFree else { return parse(text) }
+        let plain = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if plain.isEmpty { return [MaterialEntry(quantity: 1, unit: group.unit, name: group.label)] }
+        if let amount = number(plain), amount > 0 { return [MaterialEntry(quantity: amount, unit: group.unit, name: group.label)] }
+        let read = parse(text).map { entry -> MaterialEntry in
+            guard entry.unit == nil else { return entry }
+            if let unit = unitName(entry.name) { return MaterialEntry(quantity: entry.quantity, unit: unit, name: group.label) }
+            // „0/8 5 t“: lose Ware mit der Menge am Ende.
+            let words = entry.name.split(separator: " ").map(String.init)
+            guard entry.quantity == 1, words.count > 2, let unit = unitName(words[words.count - 1]), ["t", "m²", "m³"].contains(unit),
+                  let amount = number(words[words.count - 2]), amount > 0 else { return entry }
+            return MaterialEntry(quantity: amount, unit: unit, name: words.dropLast(2).joined(separator: " "))
+        }
+        let named = read.contains { entry in all.contains { !$0.isFree && $0.isNamed(in: entry.name) } }
+        return read.map { entry in
+            let isKnown = known.contains { $0.name.caseInsensitiveCompare(entry.name) == .orderedSame }
+            let own = !isKnown && (!named || group.isNamed(in: entry.name))
+            let prefixed = !named && !isKnown && entry.name != group.label
+            return MaterialEntry(quantity: entry.quantity, unit: entry.unit ?? (own ? group.unit : nil),
+                                 name: prefixed ? String("\(group.label) \(entry.name)".prefix(300)) : entry.name)
+        }
+    }
+}
+
 extension ShoppingBasket {
     /// Erkannte Positionen aus Text oder Diktat übernehmen. Freitext geht immer; nur bei genau gleicher Bezeichnung wird der Artikel aus
     /// `known` verknüpft. Dasselbe Material mit gleicher Einheit im selben Geschoss erhöht die Menge.

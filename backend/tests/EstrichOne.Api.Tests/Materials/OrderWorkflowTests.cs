@@ -23,6 +23,9 @@ namespace EstrichOne.Api.Tests.Materials;
 /// </summary>
 public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetime
 {
+    /// <summary>Jahr im Nummernkreis der Bestellungen.</summary>
+    private static readonly int Year = DateTime.Now.Year;
+
     private ApiFactory _factory = null!;
     private HttpClient _admin = null!;
 
@@ -223,18 +226,18 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         preview.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
         var previewBytes = await preview.Content.ReadAsByteArrayAsync(Ct);
         Encoding.ASCII.GetString(previewBytes, 0, 5).ShouldBe("%PDF-");
-        PdfText.Of(previewBytes, "bestellung").ShouldContain("B-2026-0001");
+        PdfText.Of(previewBytes, "bestellung").ShouldContain($"B-{Year}-0001");
         preview.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("inline");
         preview.Headers.GetValues("X-Frame-Options").ShouldBe(["SAMEORIGIN"]); // Vorschau im Rahmen des Web-Dialogs
-        preview.Content.Headers.ContentDisposition.FileNameStar.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+        preview.Content.Headers.ContentDisposition.FileNameStar.ShouldBe($"Bestellung B-{Year}-0001 Baustoffe Nord GmbH.pdf");
         (await FilesAsync(bauakte)).ShouldBe(0);
 
         var draft = await SendAsync<OrderMailDraft>(_admin, HttpMethod.Get, $"/api/v1/material-orders/{id}/mail");
         draft.To.ShouldBe("bestellung@baustoffe.example");
-        draft.Subject.ShouldStartWith("Bestellung B-2026-0001 von ");
+        draft.Subject.ShouldStartWith($"Bestellung B-{Year}-0001 von ");
         draft.Body.ShouldStartWith("Guten Tag Frau Beispiel,");
         draft.Body.ShouldContain("Lindenstraße 5, 84028 Landshut");
-        draft.FileName.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+        draft.FileName.ShouldBe($"Bestellung B-{Year}-0001 Baustoffe Nord GmbH.pdf");
 
         var sent = await SendAsync<SendOrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/send", new
         {
@@ -250,18 +253,18 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         var message = smtp.Messages.Single();
         message.To.ShouldBe(["disposition@baustoffe.example"]);
         message.Data.ShouldContain("application/pdf");
-        message.Data.ShouldContain("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+        message.Data.ShouldContain($"Bestellung B-{Year}-0001 Baustoffe Nord GmbH.pdf");
         message.Data.ShouldContain("JVBERi0"); // Base64 von „%PDF-“
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var log = await scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>().Set<MailLogEntry>().AsNoTracking().SingleAsync(Ct);
-            log.AttachmentNames.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+            log.AttachmentNames.ShouldBe($"Bestellung B-{Year}-0001 Baustoffe Nord GmbH.pdf");
             log.RelatedEntity.ShouldBe($"material-order:{id}");
         }
 
         // Bestellung im Verlauf der Bauakte, gesendete Fassung unter Büro, Bestellungen.
         var history = (await _admin.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{bauakte}/history", TestJson.Options, Ct))!;
-        history.ShouldContain(h => h.Action == "bauakte.order_created" && h.Text.Contains("B-2026-0001"));
+        history.ShouldContain(h => h.Action == "bauakte.order_created" && h.Text.Contains($"B-{Year}-0001"));
         history.ShouldContain(h => h.Action == "bauakte.order_sent" && h.Text.Contains("per E-Mail an Baustoffe Nord GmbH gesendet"));
         (await FilesAsync(bauakte)).ShouldBe(1);
 
@@ -443,6 +446,52 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         (await ListAsync("open")).ShouldHaveSingleItem().Line.Status.ShouldBe(MaterialRequestStatus.Requested);
         var history = (await _admin.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{bauakte}/history", TestJson.Options, Ct))!;
         history.ShouldContain(h => h.Action == "bauakte.material_decided" && h.Text.Contains("als bestellt vermerkt: 10 Rolle Randdämmstreifen"));
+    }
+
+    [Fact]
+    public async Task OrderedFrom_FreeText_OnlyByOffice_ClearedWhenReopened_InListAndPdf()
+    {
+        var bauakte = await BauakteAsync();
+        using var worker = await _factory.CreateClientAsAsync("lukas", TestRoles.FieldLeadId);
+        var line = Guid.CreateVersion7();
+        object Body(string? status = null, string? orderedFrom = null, int quantity = 5) =>
+            new { bauakteId = bauakte, description = "Sand 0-8", quantity, unit = "t", status, orderedFrom };
+        Task<MaterialRequestLineResponse> PutAsync(HttpClient client, object body) =>
+            SendAsync<MaterialRequestLineResponse>(client, HttpMethod.Put, $"/api/v1/material-requests/lines/{line}", body)!;
+
+        // Noch nicht bestellt bzw. ohne das Recht: ohne Wirkung.
+        (await PutAsync(worker, Body(orderedFrom: "Baustoffhandel Muster"))).OrderedFrom.ShouldBeNull();
+        (await PutAsync(_admin, Body(orderedFrom: "Baustoffhandel Muster"))).OrderedFrom.ShouldBeNull();
+
+        var ordered = await PutAsync(_admin, Body("ordered", "  Baustoffhandel Muster "));
+        ordered.Status.ShouldBe(MaterialRequestStatus.Ordered);
+        ordered.OrderedFrom.ShouldBe("Baustoffhandel Muster");
+        // Fehlendes Feld (ältere Apps) lässt den Händler stehen.
+        (await PutAsync(_admin, Body(quantity: 6))).OrderedFrom.ShouldBe("Baustoffhandel Muster");
+
+        var found = await SendAsync<List<MaterialRequestLineView>>(_admin, HttpMethod.Get, "/api/v1/material-requests/lines?status=ordered&search=muster");
+        found.ShouldHaveSingleItem().Line.OrderedFrom.ShouldBe("Baustoffhandel Muster");
+        using var pdf = await _admin.GetAsync($"/api/v1/material-requests/list.pdf?bauakteId={bauakte}", Ct);
+        PdfText.Flow(await pdf.Content.ReadAsByteArrayAsync(Ct)).ShouldContain("Baustoffhandel Muster");
+
+        // Händler nachtragen ändert weder Stand noch Verlauf.
+        await SendAsync<int>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/decide",
+            new { lineIds = new[] { line }, decision = "ordered", orderedFrom = "Kieswerk Muster" });
+        var changed = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={bauakte}"))[0].Lines.Single();
+        changed.OrderedFrom.ShouldBe("Kieswerk Muster");
+        changed.History!.Count.ShouldBe(2);
+
+        await SupplierAsync();
+        var merchants = await SendAsync<List<string>>(_admin, HttpMethod.Get, "/api/v1/material-requests/merchants");
+        merchants[0].ShouldBe("Kieswerk Muster");
+        merchants.Count.ShouldBeGreaterThan(1);
+        (await ProblemAsync(worker, HttpMethod.Get, "/api/v1/material-requests/merchants", HttpStatusCode.Forbidden)).ShouldContain("PERMISSION_DENIED");
+
+        // Offline aus der App; wieder geöffnet ist der Händler weg.
+        (await _admin.PushAsync(SyncClient.Op("materialRequestLine.save", line, Body("ordered", "")))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
+        (await PutAsync(_admin, Body())).OrderedFrom.ShouldBeNull();
+        (await PutAsync(_admin, Body(orderedFrom: "Kieswerk Muster"))).OrderedFrom.ShouldBe("Kieswerk Muster");
+        (await PutAsync(_admin, Body("requested"))).OrderedFrom.ShouldBeNull();
     }
 
     [Fact]
