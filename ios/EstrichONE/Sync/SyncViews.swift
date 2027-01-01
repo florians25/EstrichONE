@@ -1,10 +1,10 @@
 import EstrichCore
 import SwiftUI
 
-/// Ruhige Zeile über allen Reitern, solange Fotos, Videos oder Dokumente noch nicht beim Server sind
+/// Ruhige Zeile auf allen Hauptseiten, solange Fotos, Videos oder Dokumente noch nicht beim Server sind
 /// („3 Fotos warten auf Übertragung“), und deutlich bei Fehlern, mit „Erneut senden“. Reine Einträge (Bautagebuch,
 /// Mängel) sind in Sekunden übertragen und zeigen nur das Symbol an ihrer Zeile. Kurze Übertragungen blenden die Zeile
-/// gar nicht erst ein. „Details“ öffnet die Seite „Synchronisation“.
+/// gar nicht erst ein. „Details“ öffnet die Seite „Abgleich“.
 struct TransferStrip: View {
     let sync: SyncController
 

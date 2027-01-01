@@ -16,7 +16,8 @@ struct DiaryPreviewRow: View {
     }
 
     private var facts: String {
-        let photos = media.isEmpty ? nil : DiaryReportList.mediaText(photos: media.filter(\.isPhoto).count, videos: media.filter(\.isVideo).count)
+        // Verknüpfte Aufnahmen nennt schon `previewFacts`; hier nur, was sonst fehlte.
+        let photos = media.isEmpty || !entry.photoFileIds.isEmpty || !entry.videoFileIds.isEmpty ? nil : DiaryReportList.mediaText(photos: media.filter(\.isPhoto).count, videos: media.filter(\.isVideo).count)
         return [authorName ?? DiaryReportList.unknownAuthor, DiaryDetail.previewFacts(entry), photos].compactMap { $0 }.joined(separator: ", ")
     }
 

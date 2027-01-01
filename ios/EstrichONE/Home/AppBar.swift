@@ -512,7 +512,7 @@ private extension View {
 /// Aufbau der App. iPhone und schmale Fenster: die Seite über die ganze Fläche, unten die schwebende Navigation. iPad: oben die
 /// Kopfzeile mit den Bereichen. Auswahl, Blätterstand und offene Eingaben bleiben beim Wechsel und beim Ändern der Fenstergröße
 /// erhalten.
-struct AppShell<Page: View>: View {
+struct AppShell<Page: View, Notices: View>: View {
     @Binding var selection: MainTabView.Tab
     let items: [AppBarItem]
     /// Bereiche ohne eigenen Platz in der Navigation, geöffnet über die Startseite.
@@ -523,10 +523,15 @@ struct AppShell<Page: View>: View {
     let create: (CreateItem) -> Void
     let search: () -> Void
     let openInbox: () -> Void
+    /// Hinweiszeilen (Übertragung, Störung, Update): iPhone als Karte über der schwebenden Navigation, iPad unter der Kopfzeile.
+    /// Über der blauen Kopfzeile würden sie diese zerteilen.
+    @ViewBuilder let notices: () -> Notices
     @ViewBuilder let page: (MainTabView.Tab) -> Page
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var bar = AppBar.shared
+    /// Höhe der Hinweise über der schwebenden Navigation; ohne Hinweise 0.
+    @State private var noticeHeight: CGFloat = 0
 
     private var isWide: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
     private var active: MainTabView.Tab { items.contains { $0.tab == selection } ? selection : .start }
@@ -562,11 +567,29 @@ struct AppShell<Page: View>: View {
         if !isWide, !bar.isHidden {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
+                noticeCard
                 FloatingAppBar(items: items, active: active, creates: creates, select: select, create: create)
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    private var noticeCard: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
+        return VStack(spacing: 0) { notices() }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { noticeHeight = $0 }
+            .background(Theme.surface)
+            .clipShape(shape)
+            .overlay { if noticeHeight > 0 { shape.strokeBorder(Theme.separator, lineWidth: 1) } }
+            .shadow(color: .black.opacity(noticeHeight > 0 ? 0.12 : 0), radius: 8, y: 2)
+            .padding(.horizontal, Space.l)
+            .padding(.bottom, noticeHeight > 0 ? Space.s : 0)
+    }
+
+    /// Platz, den Navigation und Hinweise unten auf jeder Seite brauchen.
+    private var bottomHeight: CGFloat {
+        isWide ? 0 : AppBar.height + (noticeHeight > 0 && !bar.isHidden ? noticeHeight + Space.s : 0)
     }
 
     var body: some View {
@@ -575,12 +598,14 @@ struct AppShell<Page: View>: View {
                 PadTopBar(items: items, active: active, creates: creates, unread: unread, select: select, create: create,
                           search: search, openInbox: openInbox)
             }
+            // Ohne schwebende Navigation (Unterhaltung im Chat) stehen die Hinweise oben.
+            if isWide || bar.isHidden { notices() }
             content
         }
         .overlay { floatingBar }
         .animation(.snappy, value: bar.isHidden)
         .environment(\.hasPadBar, isWide)
-        .environment(\.appBarHeight, isWide ? 0 : AppBar.height)
+        .environment(\.appBarHeight, bottomHeight)
         // Bereich durch Modul oder Recht entfallen: zurück zur Startseite.
         .onChange(of: allTabs) { _, new in
             if !new.contains(selection) { selection = .start }

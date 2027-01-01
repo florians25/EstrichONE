@@ -159,7 +159,7 @@ struct BasicsGuideView: View {
                 ForEach(BasicsStep.allCases) { item in
                     let marked = guide.state(item, values: values).isMarked
                     Button {
-                        withAnimation { step = item }
+                        step = item
                     } label: {
                         VStack(spacing: 3) {
                             Capsule()
@@ -185,7 +185,6 @@ struct BasicsGuideView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         }
-        .animation(.easeOut(duration: 0.25), value: step)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("basicsProgress")
     }
@@ -360,12 +359,12 @@ struct BasicsGuideView: View {
     private var bottomBar: some View {
         HStack(spacing: 10) {
             if mode == .wizard, let previous = step.previous {
-                Button { withAnimation { step = previous } } label: { Label("Zurück", systemImage: "chevron.left") }
+                Button { step = previous } label: { Label("Zurück", systemImage: "chevron.left") }
                     .estrichButton(.secondary, size: .regular, fullWidth: true)
                     .accessibilityIdentifier("basicsBack")
             }
             if mode == .wizard, let next = step.next {
-                Button { withAnimation { step = next } } label: {
+                Button { step = next } label: {
                     HStack(spacing: Space.s) {
                         Text("Weiter")
                         Image(systemName: "chevron.right").imageScale(.medium).accessibilityHidden(true)
@@ -486,7 +485,7 @@ struct BasicsGuideView: View {
         let cleaned = schema.clearingHidden(values)
         if let missingStep = guide.firstStepMissingRequired(values: cleaned) {
             let missing = guide.state(missingStep, values: cleaned).missingRequired
-            withAnimation { step = missingStep }
+            step = missingStep
             if mode == .form { mode = .wizard }
             error = "Bitte noch angeben: \(missing.joined(separator: ", "))."
             return

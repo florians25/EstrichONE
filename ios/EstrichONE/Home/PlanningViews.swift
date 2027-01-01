@@ -132,8 +132,8 @@ struct MyTasksView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .pageTitle("Meine Aufgaben")
         .listSearch(text: $search, prompt: "Nummer, Titel oder Bauakte")
+        .pageTitle("Meine Aufgaben")
         .navigationDestination(item: $opened) { BauakteDetailView(bauakteId: $0, initialArea: .work) }
         .task(id: model.active?.sync?.revision) { await reload() }
         .refreshable { await model.active?.sync?.run() }

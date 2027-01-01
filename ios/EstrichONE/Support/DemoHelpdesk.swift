@@ -62,12 +62,12 @@ final class DemoHelpdesk {
         ]
         for index in tickets.indices {
             let ticket = tickets[index]
-            tickets[index].timeline = [event(ticket.createdAt, "created", ticket.reporterName, "\(ticket.reporterName) hat die Meldung erstellt.",
+            tickets[index].timeline = [event(ticket.createdAt, "created", ticket.reporterName, "\(ticket.reporterName) hat die Meldung erstellt",
                                              reporter: true)]
         }
         tickets[0].timeline += [
             event(ago(60 * 25), "status", "IT-Support", "IT-Support hat den Status auf „In Bearbeitung“ gesetzt."),
-            comment(ago(60 * 24), "IT-Support", "Danke für die Meldung. Welche App-Version ist installiert? Sie steht unter Mehr > Info.", reporter: false),
+            comment(ago(60 * 24), "IT-Support", "Danke für die Meldung. Welche App-Version ist installiert? Sie steht unter Einstellungen, Gerät, Server und App.", reporter: false),
             comment(ago(60 * 23), "Max Huber", "Version 0.1.0, iPhone 15. Betroffen sind nur Fotos von heute früh.", reporter: true),
             comment(ago(35), "IT-Support", "Bitte einmal die App öffnen und im WLAN warten, bis die Synchronisation fertig ist. Klappt es dann?",
                     reporter: false),
@@ -76,9 +76,9 @@ final class DemoHelpdesk {
         tickets[1].timeline += [
             event(ago(60 * 2), "assignee", "IT-Support", "IT-Support hat die Meldung Max Huber zugewiesen."),
             comment(ago(50), "Max Huber", "Welche Meldung zeigt das Display des Druckers?", reporter: false),
-            event(ago(50), "status", "Max Huber", "Status: In Bearbeitung → Warten auf Anwenderinfo"),
+            event(ago(50), "status", "Max Huber", "Status von „In Bearbeitung“ auf „Warten auf Anwenderinfo“ geändert"),
             comment(ago(12), "Sabine Wagner", "„Toner fast leer“, neuer Toner ist aber drin.", reporter: true),
-            event(ago(12), "status", "Sabine Wagner", "Status: Warten auf Anwenderinfo → Warten auf Support"),
+            event(ago(12), "status", "Sabine Wagner", "Status von „Warten auf Anwenderinfo“ auf „Warten auf Support“ geändert"),
         ]
         tickets[1].subcategoryId = "0193a1b2-de00-7000-8000-00000000e102"
         tickets[0].timeline.insert(note(ago(60 * 24 + 5), "IT-Support", "Betrifft auch zwei andere Geräte der Kolonne, vermutlich der Upload-Server."), at: 3)
@@ -182,7 +182,7 @@ final class DemoHelpdesk {
                            description: payload["description"] as? String, category: payload["category"] as? String ?? "other",
                            priority: payload["priority"] as? String ?? "normal", status: "new", reporterId: userId, reporterName: "Max Huber",
                            assigneeId: nil, assigneeName: nil, createdAt: now, lastActivityAt: now, timeline: [], resolution: nil, rating: nil)
-        ticket.timeline = [event(now, "created", "Max Huber", "Max Huber hat die Meldung erstellt.", reporter: true)]
+        ticket.timeline = [event(now, "created", "Max Huber", "Max Huber hat die Meldung erstellt", reporter: true)]
         tickets.append(ticket)
     }
 
@@ -199,10 +199,10 @@ final class DemoHelpdesk {
                                                attachments: (body["attachmentFileIds"] as? [String]) ?? []))
         if mine, tickets[index].status == "waitingForReporter" {
             tickets[index].status = "waitingForSupport"
-            tickets[index].timeline.append(event(now, "status", "Max Huber", "Status: Warten auf Anwenderinfo → Warten auf Support"))
+            tickets[index].timeline.append(event(now, "status", "Max Huber", "Status von „Warten auf Anwenderinfo“ auf „Warten auf Support“ geändert"))
         } else if !mine, tickets[index].status == "waitingForSupport" {
             tickets[index].status = "inProgress"
-            tickets[index].timeline.append(event(now, "status", "Max Huber", "Status: Warten auf Support → In Bearbeitung"))
+            tickets[index].timeline.append(event(now, "status", "Max Huber", "Status von „Warten auf Support“ auf „In Bearbeitung“ geändert"))
         }
         tickets[index].lastActivityAt = now
         return detail(id)

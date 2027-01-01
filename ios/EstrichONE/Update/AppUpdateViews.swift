@@ -70,8 +70,10 @@ struct AppUpdateNotice: View {
             }
             .accessibilityIdentifier("updateNotice")
             Button("Später erinnern") { center.snooze() }
-                .font(Typo.meta)
-                .padding(.leading, Space.xl)
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.accent)
+                .frame(minHeight: Size.minTap)
+                .padding(.leading, Space.l)
         }
     }
 

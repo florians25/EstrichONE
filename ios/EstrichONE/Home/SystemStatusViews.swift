@@ -1,7 +1,7 @@
 import EstrichCore
 import SwiftUI
 
-/// Leiste oben auf allen Hauptseiten: rot bei Ausfall des Backup-Servers, gelb beim Archivserver (nur wenn eingerichtet),
+/// Hinweise auf allen Hauptseiten: rot bei Ausfall des Backup-Servers, gelb beim Archivserver (nur wenn eingerichtet),
 /// darunter „Nur Ansicht“ nach 5 Minuten ohne Server. Ruhig, aber nicht zu übersehen; ohne Störung unsichtbar.
 struct SystemStatusStrip: View {
     let sync: SyncController

@@ -738,7 +738,7 @@ struct TimesheetGridRow: View {
                                 .foregroundStyle(row.tone.color)
                                 .lineLimit(1)
                         }
-                        Image(systemName: "chevron.up.chevron.down")
+                        Image(systemName: "chevron.down")
                             .imageScale(.small)
                             .foregroundStyle(Color(uiColor: .tertiaryLabel))
                     }

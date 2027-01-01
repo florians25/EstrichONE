@@ -58,17 +58,21 @@ struct MainTabView: View {
         return chat.unreadCount
     }
 
+    /// Ankündigung eines Updates, Störungen, „Nur Ansicht“ und wartende Übertragungen, auf allen Hauptseiten.
+    @ViewBuilder
+    private var noticeStrips: some View {
+        if let sync = model.active?.sync {
+            UpdateAnnounceBanner(sync: sync)
+            SystemStatusStrip(sync: sync, showsNotices: selection != .today, openOutage: { showsOutage = true })
+            TransferStrip(sync: sync)
+        }
+    }
+
     var body: some View {
-        // Backup-/Archiv-Störung und „Nur Ansicht“ über allen Reitern (Navigationsleisten darunter).
-        VStack(spacing: 0) {
-        if let sync = model.active?.sync { UpdateAnnounceBanner(sync: sync) }
-        if let sync = model.active?.sync { SystemStatusStrip(sync: sync, showsNotices: selection != .today, openOutage: { showsOutage = true }) }
-        if let sync = model.active?.sync { TransferStrip(sync: sync) }
         AppShell(selection: $selection, items: items, areas: areas, creates: CreateItem.available(modules: modules, permissions: granted),
                  unread: push.unreadCount, select: select, create: create, search: { quick.pending = .search },
-                 openInbox: { open(.inbox) }) { page($0).tint(Theme.accent) }
-        }
-        // Hinter der Statusleiste bleibt es blau, auch wenn Hinweiszeilen über der Kopfzeile stehen (weiße Uhrzeit lesbar).
+                 openInbox: { open(.inbox) }, notices: { noticeStrips }) { page($0).tint(Theme.accent) }
+        // Hinter der Statusleiste bleibt es blau, auch wenn in einer Unterhaltung Hinweise über der Kopfzeile stehen (weiße Uhrzeit lesbar).
         .background(alignment: .top) { Theme.header(colorScheme).top.ignoresSafeArea(edges: .top).frame(height: 1) }
         .modifier(ServerOutageSheet(sync: model.active?.sync, isPresented: $showsOutage))
         .readOnlyOverrideDialog(isPresented: $confirmsOverride, sync: model.active?.sync)

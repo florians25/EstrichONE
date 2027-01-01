@@ -507,27 +507,11 @@ struct CalendarSearchView: View {
     @State private var query = ""
     @State private var results: [CalendarEntry] = []
     @State private var searched = false
-    @FocusState private var focused: Bool
+    /// Öffnet mit Tastatur.
+    @State private var focused = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Space.s) {
-                Button { dismiss() } label: { Image(systemName: "chevron.left").font(.title3).frame(width: 44, height: 44) }
-                    .accessibilityLabel("Zurück")
-                TextField("Suchen", text: $query)
-                    .font(.title3)
-                    .focused($focused)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("calendarSearchField")
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary) }
-                        .accessibilityLabel("Suchbegriff löschen")
-                }
-            }
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, Space.xs)
-            Divider()
+        NavigationStack {
             List {
                 if searched, results.isEmpty {
                     Text("Keine Termine gefunden").foregroundStyle(Theme.textSecondary)
@@ -541,9 +525,13 @@ struct CalendarSearchView: View {
                     }
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
+            .listSearch(text: $query, isPresented: $focused, prompt: "Titel, Ort oder Bauakte")
+            .pageTitle("Termine suchen")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+            }
         }
-        .background(Theme.surface)
         .task(id: query) {
             let text = query.trimmingCharacters(in: .whitespaces)
             guard text.count >= 2 else { results = []; searched = false; return }

@@ -193,13 +193,10 @@ struct MaterialRequestScreen: View {
             }
             .padding(.vertical, Space.xs)
             .freeRow()
-            Picker(selection: $floor) {
+            FormPicker("Geschoss", selection: $floor) {
                 Text("Ohne Angabe").tag("")
                 ForEach(floors, id: \.self) { Text($0).tag($0) }
-            } label: {
-                Label("Geschoss", systemImage: "square.3.layers.3d")
             }
-            .pickerStyle(.menu)
             .accessibilityIdentifier("shoppingFloor")
         } header: {
             Text("Was wird gebraucht?")
@@ -787,7 +784,7 @@ private struct MaterialEntryField: View {
                     HStack(spacing: Space.xs) {
                         Text(shownUnit).lineLimit(1)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        Image(systemName: "chevron.down").imageScale(.small)
                     }
                     .font(Typo.body)
                     .foregroundStyle(Theme.accent)
@@ -958,7 +955,8 @@ private struct MaterialAmountField: View {
         .buttonStyle(.borderless)
         .font(.subheadline.weight(SymbolWeight.control))
         .frame(maxWidth: .infinity)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .frame(minHeight: PadEditor.control)
+        .fieldFrame()
         .onAppear { text = ShoppingQuantity.text(value) }
         .onChange(of: value) { _, new in
             if !focused || (!text.isEmpty && ShoppingQuantity.parse(text) != new) { text = ShoppingQuantity.text(new) }
@@ -1036,7 +1034,7 @@ private struct UnitMenu: View {
         } label: {
             HStack(spacing: 3) {
                 Text(line.unit)
-                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                Image(systemName: "chevron.down").imageScale(.small)
             }
             .font(Typo.subhead)
             .foregroundStyle(Theme.accent)

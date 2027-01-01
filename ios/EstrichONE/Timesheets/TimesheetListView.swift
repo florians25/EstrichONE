@@ -98,8 +98,8 @@ struct TimesheetListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .pageTitle("Stundenzettel")
         .listSearch(text: $search, prompt: "Mitarbeiter suchen")
+        .pageTitle("Stundenzettel")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { monthMenu }
         }

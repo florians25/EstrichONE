@@ -39,6 +39,12 @@ struct BrandBar: ViewModifier {
             .modifier(HeaderGradient(isOn: showsGradient))
             .scrollContentBackground(.hidden)
             .background(Theme.canvas.ignoresSafeArea())
+            // Trennlinie zum Inhalt daneben: nur unter der blauen Kopfzeile, sonst steht dort ein heller Strich.
+            .overlay(alignment: .trailing) {
+                if isSidebar, let split, split.fitsBoth, split.showsList {
+                    Theme.separator.frame(width: 1).ignoresSafeArea(edges: .bottom).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             // Das Glas des Zurück-Knopfs lässt sich nicht färben: eigener Knopf an derselben Stelle, Wischen vom Rand bleibt.
             .navigationBarBackButtonHidden(canGoBack || hidesBack)
             .toolbar {

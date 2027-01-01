@@ -720,12 +720,18 @@ struct TicketTimelineRow: View {
             .accessibilityElement(children: .combine)
         } else {
             // Symbol im Text, damit es beim Umbruch mit der ersten Zeile mitläuft; Zeitpunkt mit Tag (Verlauf über Tage).
-            Text("\(Image(systemName: entry.kind == "created" ? "plus.circle" : "arrow.triangle.swap")) \(entry.summary), \(entry.at.shortStamp)")
+            Text("\(Image(systemName: entry.kind == "created" ? "plus.circle" : "arrow.triangle.swap")) \(Self.line(entry.summary)), \(entry.at.shortStamp)")
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
         }
+    }
+
+    /// Ereignis als Satzteil vor dem Zeitpunkt: ohne Punkt am Ende, Wechsel in Worten statt mit Pfeil.
+    private static func line(_ summary: String) -> String {
+        let text = summary.replacingOccurrences(of: " → ", with: ", jetzt ")
+        return text.hasSuffix(".") ? String(text.dropLast()) : text
     }
 }
 

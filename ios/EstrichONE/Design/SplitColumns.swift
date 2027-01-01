@@ -68,7 +68,6 @@ struct PadSplit<Selection: Equatable, Master: View, Detail: View>: View {
         PadSplitLayout(showsBoth: showsList && showsDetail) {
             list()
                 .environment(\.isSidebarColumn, true)
-                .overlay(alignment: .trailing) { if showsDetail { Theme.separator.frame(width: 1).ignoresSafeArea(edges: .bottom) } }
                 .opacity(showsList ? 1 : 0)
                 .allowsHitTesting(showsList)
                 .accessibilityHidden(!showsList)
