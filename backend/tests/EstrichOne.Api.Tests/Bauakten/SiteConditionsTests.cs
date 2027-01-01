@@ -134,14 +134,14 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public void UpgradeFields_MatchTheBuiltinDefinitions()
     {
-        foreach (var (key, json) in BauakteFormUpgrade.Fields.Concat(BauakteFormUpgrade.ProjectTypeFields))
+        foreach (var (key, json) in BauakteFormUpgrade.Fields.Concat(BauakteFormUpgrade.ProjectTypeFields).Concat(BauakteFormUpgrade.BaseLevelingFields))
         {
             var expected = JsonSerializer.SerializeToNode(BauakteFormFields.Builtin[key], FormSchemaEndpoints.Json);
             JsonNode.DeepEquals(JsonNode.Parse(json), expected).ShouldBeTrue($"{key}: {json} statt {expected!.ToJsonString()}");
         }
 
         BauakteFormUpgrade.Fields.Keys.Order().ShouldBe(BauakteFormFields.Builtin.Keys
-            .Except(["projectType", "objectType", "floors", "totalArea", "priority", "plannedStart", "plannedEnd", "screedType", "construction", "nominalThicknessMm",
+            .Except(["projectType", "objectType", "floors", "totalArea", "priority", "plannedStart", "plannedEnd", "screedType", "baseLeveling", "construction", "nominalThicknessMm",
                 "strengthClass", "underfloorHeating", "heatingType", "insulation", "insulationThicknessMm", "waterOnSite", "powerOnSite"]).Order());
     }
 
@@ -204,6 +204,38 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
             var schema = await db.Set<FormSchema>().AsNoTracking().SingleAsync(s => s.Key == "bauakte", Ct);
             return ([.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => $"{g.Key}:{f.Key}"))], schema.Version);
         }
+    }
+
+    [Fact]
+    public async Task BaseLeveling_IsAddedBelowTheScreedType_AndStandsNextToItInTheBauakte()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+        var upgrade = BauakteFormUpgrade.BaseLevelingSql.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
+        const string Old = """
+            [{"key":"belag","label":"Belag","fields":[
+              {"key":"screedType","label":"Estrichart","type":"select","path":"project.screedType","list":"screedType","builtin":true},
+              {"key":"nominalThicknessMm","label":"Nenndicke","type":"integer","path":"project.nominalThicknessMm","builtin":true}]}]
+            """;
+        await db.Database.ExecuteSqlRawAsync("UPDATE form_schemas SET definition = {0}::jsonb, version = 1 WHERE key = 'bauakte'", [Old], Ct);
+        await db.Database.ExecuteSqlRawAsync(upgrade, Ct);
+        await db.Database.ExecuteSqlRawAsync(upgrade, Ct);
+        var schema = await db.Set<FormSchema>().AsNoTracking().SingleAsync(s => s.Key == "bauakte", Ct);
+        FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => $"{g.Key}:{f.Key}"))
+            .ShouldBe(["belag:screedType", "belag:baseLeveling", "belag:nominalThicknessMm"]);
+        schema.Version.ShouldBe(2);
+
+        // Estrichart und Ausgleich gelten zusammen; unbekannte Werte lehnt die Werteliste ab.
+        foreach (var leveling in new[] { "eps075", "eps038", "cement" })
+        {
+            var created = await CreateAsync(new { screedType = "ct", baseLeveling = leveling }, $"EFH Ausgleich {leveling}");
+            created.Project!.ScreedType.ShouldBe("ct");
+            created.Project.BaseLeveling.ShouldBe(leveling);
+        }
+
+        using var rejected = await _admin.PostAsJsonAsync("/api/v1/bauakten",
+            new { id = Guid.CreateVersion7(), title = "EFH", project = new { screedType = "ct", baseLeveling = "gibtEsNicht" } }, Ct);
+        rejected.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
     [Fact]

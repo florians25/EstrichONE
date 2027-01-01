@@ -16,16 +16,20 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   const id = crypto.randomUUID();
   const created = await apiCall(page, 'POST', '/api/v1/bauakten', {
     id, title: 'Wichtigste Angaben EFH Beispiel', city: 'Landshut',
-    project: { projectType: 'newBuild', objectType: 'efh', construction: 'heated', strengthClass: 'C25-F4', heatingType: 'water', screedType: 'ct', nominalThicknessMm: 65, totalArea: 142.5, underfloorHeating: true, priority: 'high', floors: 'EG, OG' },
+    project: { projectType: 'newBuild', objectType: 'efh', construction: 'heated', strengthClass: 'C25-F4', heatingType: 'water', screedType: 'ct', baseLeveling: 'eps075', nominalThicknessMm: 65, totalArea: 142.5, underfloorHeating: true, priority: 'high', floors: 'EG, OG' },
   });
   expect(created.status).toBe(201);
 
   // Vorgabe: Projektart, alle Estrichdaten, Gesamtfläche und Wunschtermin; Bemerkungen leer, aber sichtbar.
   await page.goto(`/bauakten/${id}`);
-  await expect(factLabels(page)).toHaveText(['Projektart', 'Estrichart', 'Konstruktion', 'Nenndicke', 'Gesamtfläche',
+  await expect(factLabels(page)).toHaveText(['Projektart', 'Estrichart', 'Ausgleich Bodenplatte', 'Konstruktion', 'Nenndicke', 'Gesamtfläche',
     'Fußbodenheizung', 'Art der Fußbodenheizung', 'Festigkeitsklasse', 'Wunschtermin'], { timeout: 30_000 });
   await expect(keyFacts(page)).toContainText('65 mm');
   await expect(keyFacts(page)).toContainText('Neubau');
+  // Estrichart und Ausgleich der Bodenplatte stehen zusammen.
+  await expect(keyFacts(page)).toContainText('Zementestrich (CT)');
+  await expect(keyFacts(page)).toContainText('EPS-Estrich WLG 075');
+  await shot(page, 'ausgleich-bodenplatte');
   const remarks = page.locator('.eoFreeText').filter({ visible: true }).filter({ hasText: 'Bemerkungen' });
   await expect(remarks).toContainText('Keine Bemerkungen');
   const all = page.locator('[id$="allBaseData"]').filter({ visible: true });
@@ -49,12 +53,12 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   await page.locator('.eoMdList').getByText('Wichtigste Angaben', { exact: true }).click();
   const pane = page.locator('[id$="keyFieldsPane"]');
   const table = pane.locator('[id$="keyFieldTable"]');
-  await expect(table.getByRole('row')).toHaveCount(10);
-  await expect(pane.locator('[id$="keyFieldAdd"]')).toBeEnabled();
+  await expect(table.getByRole('row')).toHaveCount(11);
+  await expect(pane.locator('[id$="keyFieldAdd"]')).toBeDisabled();
   await expect(pane.getByText('Vorgabe', { exact: true })).toBeVisible();
   await shot(page, 'wichtigste-angaben-verwaltung');
 
-  for (const label of ['Projektart', 'Konstruktion', 'Art der Fußbodenheizung', 'Festigkeitsklasse', 'Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
+  for (const label of ['Projektart', 'Ausgleich Bodenplatte', 'Konstruktion', 'Art der Fußbodenheizung', 'Festigkeitsklasse', 'Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
     await table.getByRole('button', { name: `${label} entfernen` }).click();
   }
   await expect(table.getByRole('row')).toHaveCount(3);

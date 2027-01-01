@@ -17,7 +17,7 @@ export interface ValueListItem {
 }
 
 export const listNames: Record<string, string> = {
-	projectType: "Projektarten", objectType: "Objektarten", screedType: "Estricharten", construction: "Konstruktionen", strengthClass: "Festigkeitsklassen",
+	projectType: "Projektarten", objectType: "Objektarten", screedType: "Estricharten", baseLeveling: "Ausgleich Bodenplatte", construction: "Konstruktionen", strengthClass: "Festigkeitsklassen",
 	priority: "Prioritäten", heatingType: "Heizungsarten", insulation: "Dämmungen", documentCategory: "Dokumentarten",
 };
 

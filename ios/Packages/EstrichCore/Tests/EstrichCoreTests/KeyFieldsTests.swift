@@ -44,6 +44,16 @@ struct KeyFieldsTests {
         #expect(many.keyFields.count == 5)
     }
 
+    @Test("Ausgleich Bodenplatte steht neben der Estrichart und geht unverändert an den Server")
+    func baseLeveling() {
+        #expect(FormSchema.defaultKeyFields.contains("baseLeveling"))
+        let project = BauakteProject(.object(["screedType": .string("ct"), "baseLeveling": .string("eps075")]))
+        #expect(project.screedType == .ct)
+        #expect(project.baseLeveling == "eps075")
+        #expect(project.json["baseLeveling"]?.string == "eps075")
+        #expect(project.json["screedType"]?.string == "ct")
+    }
+
     @Test("Bemerkungen werden mit den Basisdaten gespeichert, leer löscht sie, nil lässt sie stehen")
     func remarks() async throws {
         let server = SimulatedSyncServer()

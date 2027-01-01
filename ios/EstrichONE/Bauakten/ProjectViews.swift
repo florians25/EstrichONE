@@ -476,6 +476,7 @@ extension FormSchema.Field {
         case "totalArea": "square.dashed"
         case "floors": "building.2"
         case "screedType": "square.stack.3d.up"
+        case "baseLeveling": "square.bottomhalf.filled"
         case "construction": "square.3.layers.3d"
         case "nominalThicknessMm": "ruler"
         case "strengthClass": "scalemass"

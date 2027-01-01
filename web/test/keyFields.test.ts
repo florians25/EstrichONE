@@ -31,7 +31,7 @@ describe('Wichtigste Angaben', () => {
 
   it('nutzt bei älteren Servern ohne Auswahl die Vorgabe', () => {
     expect(DEFAULT_KEY_FIELDS.length).toBeLessThanOrEqual(KEY_FIELDS_MAX);
-    expect(DEFAULT_KEY_FIELDS).toEqual(expect.arrayContaining(['projectType', 'construction', 'strengthClass', 'heatingType']));
+    expect(DEFAULT_KEY_FIELDS).toEqual(expect.arrayContaining(['projectType', 'baseLeveling', 'construction', 'strengthClass', 'heatingType']));
     expect(keyFieldKeys(schema)).toEqual(['screedType', 'nominalThicknessMm', 'totalArea', 'desiredDate']);
   });
 

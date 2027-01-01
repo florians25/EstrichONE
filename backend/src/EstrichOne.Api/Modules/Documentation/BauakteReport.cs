@@ -689,6 +689,7 @@ internal sealed class BauakteReportBuilder(
         }
 
         AddScreed("screedType");
+        AddScreed("baseLeveling");
         AddScreed("strengthClass");
         screed.Add(new("Estrich der Räume", screedPerFloor ? "verschieden, siehe Flächen nach Geschoss" : screeds.Count == 1 ? screeds[0] : null));
         AddScreed("nominalThicknessMm");
@@ -1053,7 +1054,7 @@ internal sealed class BauakteReportBuilder(
     /// </summary>
     private static readonly HashSet<string> ScreedFields = new(StringComparer.Ordinal)
     {
-        "screedType", "strengthClass", "nominalThicknessMm", "construction", "insulation", "insulationThicknessMm", "underfloorHeating", "heatingType",
+        "screedType", "baseLeveling", "strengthClass", "nominalThicknessMm", "construction", "insulation", "insulationThicknessMm", "underfloorHeating", "heatingType",
         "totalArea",
     };
 

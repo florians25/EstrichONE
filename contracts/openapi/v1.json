@@ -47438,6 +47438,13 @@
               "null",
               "string"
             ]
+          },
+          "baseLeveling": {
+            "maxLength": 40,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -87,8 +87,9 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
    und folgt der Adresse, bis Sie es ändern. Unter **Anlegen als** wählen Sie **Bauakte (Auftrag)** oder **Anfrage**. Eine **Vorlage**
    legt Ordner, Räume und Kennwerte gleich mit an.
    Unter **Zuständig** wählen Sie die Bauleitung im Betrieb.
-5. **Objekt und Estrich:** Projektart (Neubau, Sanierung, Anbau und weitere), Objektart, Geschosse, Fläche, Estrichart, Dicke, Fußbodenheizung und die eigenen Felder
-   Ihres Formulars. Steht **Fußbodenheizung** auf **Ja**, erscheint direkt darunter **Art der Fußbodenheizung**
+5. **Objekt und Estrich:** Projektart (Neubau, Sanierung, Anbau und weitere), Objektart, Geschosse, Fläche, Estrichart, Ausgleich Bodenplatte, Dicke, Fußbodenheizung und die eigenen Felder
+   Ihres Formulars. **Ausgleich Bodenplatte** gilt zusätzlich zur Estrichart, z. B. Zementestrich auf einem Ausgleich aus
+   EPS-Estrich (WLG 075 oder WLG 038) oder auf einem zementären Ausgleich. Steht **Fußbodenheizung** auf **Ja**, erscheint direkt darunter **Art der Fußbodenheizung**
    (z. B. Warmwasser-Fußbodenheizung, Elektrische Fußbodenheizung, Trockensystem, Kapillarrohrsystem). Wechselt die
    Antwort später auf **Nein**, bleibt die gewählte Art gespeichert, wird aber weder angezeigt noch gedruckt.
 6. **Baustellenbedingungen:** **Zugang zum Gebäude** (z. B. Schlüssel beim Nachbarn), **Mischplatz** mit
@@ -317,7 +318,7 @@ damit mehr Platz für den Inhalt bleibt.
 **Übersicht** fasst die Bauakte von oben nach unten zusammen:
 
 1. **Wichtigste Angaben**: bis zu zehn Felder der Basisdaten, die Ihr Betrieb unter **Verwaltung** → **Stammdaten** →
-   **Wichtigste Angaben** festlegt (ab Werk Projektart, Estrichart, Konstruktion, Nenndicke, Gesamtfläche, Fußbodenheizung mit Art, Festigkeitsklasse
+   **Wichtigste Angaben** festlegt (ab Werk Projektart, Estrichart, Ausgleich Bodenplatte, Konstruktion, Nenndicke, Gesamtfläche, Fußbodenheizung mit Art, Festigkeitsklasse
    und Wunschtermin).
 2. Die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und Zugang** (farbig markiert, ein Feld für
    Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis 3000 Zeichen), **Bemerkungen** (immer
@@ -346,7 +347,7 @@ aufgegangen; vorhandene Texte wurden dorthin übernommen.
 
 Zu den Freitexten: Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,
-mehrzeiligen Editor, der mit dem Text mitwächst. **Kennwerte bearbeiten** ändert Projektart, Objektart, Estrichart, Fläche, Dicke, Dämmung, Heizung usw. im großen,
+mehrzeiligen Editor, der mit dem Text mitwächst. **Kennwerte bearbeiten** ändert Projektart, Objektart, Estrichart, Ausgleich Bodenplatte, Fläche, Dicke, Dämmung, Heizung usw. im großen,
 zweispaltigen Fenster.
 
 **Standort.** EstrichONE ermittelt den Kartenstandort automatisch aus der **Baustellenadresse**, sobald eine Bauakte

@@ -93,6 +93,7 @@ internal sealed class ValueListSeed(EstrichOneDbContext db) : IDataInitializer
             ("commercial", "Gewerbe / Industrie", "Gewerbe"), ("other", "Sonstiges", null)],
         [ValueLists.ScreedType] = [("ct", "Zementestrich (CT)", "CT"), ("caf", "Calciumsulfat-Fließestrich (CAF)", "CAF"), ("as", "Gussasphalt (AS)", "AS"),
             ("dry", "Trockenestrich", null), ("other", "Sonstiges", null)],
+        [ValueLists.BaseLeveling] = [("eps075", "EPS-Estrich WLG 075", null), ("eps038", "EPS-Estrich WLG 038", null), ("cement", "Zementärer Ausgleich", null)],
         [ValueLists.Construction] = [("bonded", "Verbundestrich", null), ("separatingLayer", "Auf Trennlage", null), ("floating", "Schwimmend", null),
             ("heated", "Heizestrich", null)],
         [ValueLists.StrengthClass] = [("C20-F3", "C20-F3", null), ("C25-F4", "C25-F4", null), ("C30-F5", "C30-F5", null), ("C35-F5", "C35-F5", null),

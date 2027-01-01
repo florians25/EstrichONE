@@ -185,7 +185,7 @@ Einträge:
 
 | Gruppe | Inhalt |
 |---|---|
-| **Auswahllisten** | Estricharten, Projektarten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
+| **Auswahllisten** | Estricharten, Ausgleich Bodenplatte, Projektarten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
 | **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch, Kurzfragen im Tagesbericht und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
 | **Planung** | **Interne Planbereiche** wie VERW (Verwaltung), Lager, Werkstatt oder Schulung |
@@ -253,7 +253,7 @@ lässt sich dort nur ein inaktiver Eintrag.
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die
   Auswahl für alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe
-  Projektart, Estrichart, Konstruktion, Nenndicke, Gesamtfläche, Fußbodenheizung mit Art, Festigkeitsklasse und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin
+  Projektart, Estrichart, Ausgleich Bodenplatte, Konstruktion, Nenndicke, Gesamtfläche, Fußbodenheizung mit Art, Festigkeitsklasse und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin
   zurück. Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch
   nichts eingetragen ist.
 - **Textbausteine**: wiederkehrende Texte für Notizen, Helpdesk-Antworten und Schreiben.

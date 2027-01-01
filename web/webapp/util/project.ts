@@ -23,6 +23,8 @@ export interface BauakteProject {
 	objectType?: string | null;
 	totalArea?: number | null;
 	screedType?: string | null;
+	/** Ausgleichsschicht auf der Bodenplatte (Werteliste „baseLeveling“), zusätzlich zur Estrichart. */
+	baseLeveling?: string | null;
 	construction?: string | null;
 	nominalThicknessMm?: number | null;
 	strengthClass?: string | null;
@@ -56,6 +58,9 @@ export const objectTypes: Record<string, string> = {
 export const screedTypes: Record<string, string> = {
 	ct: "Zementestrich (CT)", caf: "Calciumsulfat-Fließestrich (CAF)", as: "Gussasphalt (AS)", dry: "Trockenestrich", other: "Sonstiges",
 };
+export const baseLevelings: Record<string, string> = {
+	eps075: "EPS-Estrich WLG 075", eps038: "EPS-Estrich WLG 038", cement: "Zementärer Ausgleich",
+};
 export const screedShort: Record<string, string> = { ct: "CT", caf: "CAF", as: "AS", dry: "Trockenestrich", other: "Sonstiges" };
 export const constructions: Record<string, string> = {
 	bonded: "Verbundestrich", separatingLayer: "Auf Trennlage", floating: "Schwimmend", heated: "Heizestrich",
@@ -79,6 +84,7 @@ export function projectFields(): Field[] {
 		{ key: "priority", label: "Priorität", type: "select", options: Object.entries(priorities).map(([key, p]) => ({ key, text: p.text })), placeholder: "–" },
 		{ key: "s1", label: "Estrich", type: "section" },
 		{ key: "screedType", label: "Estrichart", type: "select", options: opts(screedTypes), placeholder: "–" },
+		{ key: "baseLeveling", label: "Ausgleich Bodenplatte", type: "select", options: opts(baseLevelings), placeholder: "–" },
 		{ key: "construction", label: "Konstruktion", type: "select", options: opts(constructions), placeholder: "–" },
 		{ key: "nominalThicknessMm", label: "Nenndicke", type: "integer", min: 0, max: 1000, unit: "mm" },
 		{ key: "strengthClass", label: "Festigkeitsklasse", maxLength: 30, suggestions: strengthClasses, placeholder: "z. B. C25-F4" },
@@ -98,7 +104,7 @@ export function projectFromValues(v: Record<string, unknown>): BauakteProject {
 	const n = (k: string) => (typeof v[k] === "number" && Number.isFinite(v[k]) ? (v[k] as number) : null);
 	const b = (k: string) => (typeof v[k] === "boolean" ? (v[k] as boolean) : null);
 	return {
-		objectType: s("objectType"), totalArea: n("totalArea"), screedType: s("screedType"), construction: s("construction"),
+		objectType: s("objectType"), totalArea: n("totalArea"), screedType: s("screedType"), baseLeveling: s("baseLeveling"), construction: s("construction"),
 		nominalThicknessMm: n("nominalThicknessMm"), strengthClass: s("strengthClass"), underfloorHeating: b("underfloorHeating"),
 		heatingType: s("heatingType"), insulation: s("insulation"), insulationThicknessMm: n("insulationThicknessMm"),
 		floors: s("floors"), priority: s("priority"), waterOnSite: b("waterOnSite"), powerOnSite: b("powerOnSite"),
@@ -112,6 +118,7 @@ export function projectView(p: BauakteProject | null | undefined): Record<string
 		objectType: q.objectType ? objectTypes[q.objectType] ?? q.objectType : "–",
 		totalArea: q.totalArea != null ? area(q.totalArea) : "–",
 		screedType: q.screedType ? screedTypes[q.screedType] ?? q.screedType : "–",
+		baseLeveling: q.baseLeveling ? baseLevelings[q.baseLeveling] ?? q.baseLeveling : "–",
 		construction: q.construction ? constructions[q.construction] ?? q.construction : "–",
 		thickness: q.nominalThicknessMm != null ? `${q.nominalThicknessMm} mm` : "–",
 		strengthClass: q.strengthClass || "–",
@@ -132,6 +139,7 @@ export function projectWizardControls(prefix: string): { content: Control[]; rea
 	};
 	const objectType = select("ObjectType", objectTypes);
 	const screedType = select("ScreedType", screedTypes);
+	const baseLeveling = select("BaseLeveling", baseLevelings);
 	const construction = select("Construction", constructions);
 	const priority = select("Priority", Object.fromEntries(Object.entries(priorities).map(([k, v]) => [k, v.text])));
 	const totalArea = new Input(`${prefix}TotalArea`, { width: "100%", description: "m²", fieldWidth: "70%", textAlign: "End" });
@@ -154,6 +162,7 @@ export function projectWizardControls(prefix: string): { content: Control[]; rea
 			l("Objektart", objectType), objectType,
 			l("Gesamtfläche", totalArea), totalArea,
 			l("Estrichart", screedType), screedType,
+			l("Ausgleich Bodenplatte", baseLeveling), baseLeveling,
 			l("Konstruktion", construction), construction,
 			l("Nenndicke", thickness), thickness,
 			l("Festigkeitsklasse", strength), strength,
@@ -168,7 +177,7 @@ export function projectWizardControls(prefix: string): { content: Control[]; rea
 		],
 		read: () => ({
 			objectType: objectType.getSelectedKey() || null, totalArea: parseNumber(totalArea.getValue()),
-			screedType: screedType.getSelectedKey() || null,
+			screedType: screedType.getSelectedKey() || null, baseLeveling: baseLeveling.getSelectedKey() || null,
 			construction: construction.getSelectedKey() || (heating.getSelected() ? "heated" : null),
 			nominalThicknessMm: int(thickness), strengthClass: strength.getValue().trim() || null,
 			underfloorHeating: heating.getSelected() ? true : null, heatingType: null,

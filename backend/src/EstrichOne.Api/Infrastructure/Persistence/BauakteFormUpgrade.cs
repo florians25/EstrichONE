@@ -49,6 +49,15 @@ public static class BauakteFormUpgrade
     public static readonly string ProjectTypeSql = Build([("projectType", ["objectType:before", "floors:before", "totalArea:before"], "bauvorhaben", "Bauvorhaben")],
         ProjectTypeFields);
 
+    /// <summary>Datenumstellung „Ausgleich Bodenplatte“ (Migration AusgleichBodenplatte): neues eingebautes Feld unter der Estrichart.</summary>
+    public static readonly IReadOnlyDictionary<string, string> BaseLevelingFields = new Dictionary<string, string>
+    {
+        ["baseLeveling"] = """{"key":"baseLeveling","label":"Ausgleich Bodenplatte","type":"select","path":"project.baseLeveling","list":"baseLeveling","unit":null,"required":false,"help":null,"badge":true,"builtin":true,"photos":false,"target":null,"showIf":null}""",
+    };
+
+    public static readonly string BaseLevelingSql = Build([("baseLeveling", ["screedType:after", "construction:before", "nominalThicknessMm:before"], "estrich", "Estrich")],
+        BaseLevelingFields);
+
     private static string Build(IEnumerable<(string Key, string[] Anchors, string Group, string GroupLabel)> plan, IReadOnlyDictionary<string, string> fields) => string.Format(System.Globalization.CultureInfo.InvariantCulture, """
         CREATE OR REPLACE FUNCTION pg_temp.eo_add_field(def jsonb, field jsonb, anchors text[], group_key text, group_label text) RETURNS jsonb
         LANGUAGE plpgsql AS $fn$

@@ -42,7 +42,7 @@ class KeyFieldsTests {
         val older = schema(null)
         assertNull(older.keyFields)
         assertTrue(FormSchema.DEFAULT_KEY_FIELDS.size <= FormSchema.MAX_KEY_FIELDS)
-        assertEquals("projectType", FormSchema.DEFAULT_KEY_FIELDS.first())
+        assertEquals(listOf("projectType", "screedType", "baseLeveling"), FormSchema.DEFAULT_KEY_FIELDS.take(3))
         assertEquals(listOf("screedType", "nominalThicknessMm", "totalArea", "desiredDate"), older.keyFieldList().map { it.key })
         assertEquals(5, schema("""["objectType","totalArea","plannedStart","screedType","nominalThicknessMm"]""").keyFieldList().size)
     }

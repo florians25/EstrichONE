@@ -32,7 +32,7 @@ fun valueIcon(key: String?): ImageVector = when (key) {
     "objectType" -> Icons.Outlined.House
     "totalArea" -> Icons.Outlined.SquareFoot
     "floors" -> Icons.Outlined.Apartment
-    "screedType" -> Icons.Outlined.Layers
+    "screedType", "baseLeveling" -> Icons.Outlined.Layers
     "construction" -> Icons.Outlined.ViewAgenda
     "nominalThicknessMm" -> Icons.Outlined.Straighten
     "strengthClass" -> Icons.Outlined.Scale

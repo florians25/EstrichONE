@@ -142,7 +142,7 @@ public struct FormSchema: Equatable, Sendable {
     /// Höchstzahl der Wichtigsten Angaben.
     public static let maxKeyFields = 10
     /// Vorgabe des Servers, wenn er (noch) keine Auswahl liefert.
-    public static let defaultKeyFields = ["projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating",
+    public static let defaultKeyFields = ["projectType", "screedType", "baseLeveling", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating",
                                            "heatingType", "strengthClass", "desiredDate"]
 
     /// Wichtigste Angaben in Anzeigereihenfolge: Auswahl des Büros bzw. Vorgabe, nur vorhandene Felder ohne mehrzeilige

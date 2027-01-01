@@ -578,7 +578,7 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
         /** Höchstzahl der Fotos zu einem Feld (wie der Server). */
         const val MAX_FIELD_PHOTOS = 20
         const val MAX_KEY_FIELDS = 10
-        val DEFAULT_KEY_FIELDS = listOf("projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating",
+        val DEFAULT_KEY_FIELDS = listOf("projectType", "screedType", "baseLeveling", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating",
             "heatingType", "strengthClass", "desiredDate")
 
         fun from(entity: LocalEntity): FormSchema {

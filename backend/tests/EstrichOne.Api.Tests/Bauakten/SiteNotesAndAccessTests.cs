@@ -243,7 +243,8 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
             (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM bauakten WHERE jsonb_exists(project, 'siteAccess')").SingleAsync(Ct)).ShouldBe(0);
 
             var schema = (await office.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bauakte", TestJson.Options, Ct))!;
-            schema.Groups.Select(g => g.Key).ShouldBe(["bauvorhaben", "baustelle"]);
+            schema.Groups.Select(g => g.Key).ShouldBe(["bauvorhaben", "baustelle", "estrich"]);
+            schema.Groups[2].Fields.Select(f => f.Key).ShouldBe(["baseLeveling"]);
             // Spätere Migration BaustellenbedingungenFelder: Wunschtermin und Baustellenbedingungen kommen dazu.
             schema.Groups[0].Fields.Select(f => f.Key).ShouldBe(["projectType", "floors", "desiredDate"]);
             schema.Groups[1].Fields.Select(f => f.Key).ShouldBe(["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite",

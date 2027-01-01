@@ -133,7 +133,7 @@ public static class BauakteKeyFields
     /// <summary>Vorgabe: Projektart und alle Angaben zum Estrich, die die Kolonne zuerst braucht.</summary>
     public static readonly IReadOnlyList<string> Default =
     [
-        "projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass", "desiredDate",
+        "projectType", "screedType", "baseLeveling", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass", "desiredDate",
     ];
 
     /// <summary>Wählbar sind alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke).</summary>
@@ -195,6 +195,7 @@ internal static class BauakteFormFields
         new FormSchemaField("plannedStart", "Ausführung von", "date", "plannedStart", Builtin: true),
         new FormSchemaField("plannedEnd", "Ausführung bis", "date", "plannedEnd", Builtin: true),
         new FormSchemaField("screedType", "Estrichart", "select", "project.screedType", ValueLists.ScreedType, Badge: true, Builtin: true),
+        new FormSchemaField("baseLeveling", "Ausgleich Bodenplatte", "select", "project.baseLeveling", ValueLists.BaseLeveling, Badge: true, Builtin: true),
         new FormSchemaField("construction", "Konstruktion", "select", "project.construction", ValueLists.Construction, Badge: true, Builtin: true),
         new FormSchemaField("nominalThicknessMm", "Nenndicke", "integer", "project.nominalThicknessMm", Unit: "mm", Badge: true, Builtin: true),
         new FormSchemaField("strengthClass", "Festigkeitsklasse", "select", "project.strengthClass", ValueLists.StrengthClass, Badge: true, Builtin: true),
@@ -219,7 +220,7 @@ internal static class BauakteFormFields
     }.ToDictionary(f => f.Key);
 
     private static readonly string[] ProjectKeys = ["projectType", "objectType", "floors", "totalArea", "desiredDate", "plannedStart", "plannedEnd", "priority"];
-    private static readonly string[] ScreedKeys = ["screedType", "construction", "nominalThicknessMm", "strengthClass", "underfloorHeating", "heatingType",
+    private static readonly string[] ScreedKeys = ["screedType", "baseLeveling", "construction", "nominalThicknessMm", "strengthClass", "underfloorHeating", "heatingType",
         "insulation", "insulationThicknessMm"];
     internal static readonly string[] SiteKeys = ["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite", "waterOnSiteLocation",
         "powerOnSite", "powerOnSiteLocation", "residualSand"];

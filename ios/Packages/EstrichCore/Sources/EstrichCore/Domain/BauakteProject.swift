@@ -104,6 +104,8 @@ public struct BauakteProject: Equatable, Sendable {
     public var residualSand: String?
     /// Projektart: Schlüssel der Werteliste `projectType` (newBuild, renovation, extension …).
     public var projectType: String?
+    /// Ausgleichsschicht auf der Bodenplatte, zusätzlich zur Estrichart: Schlüssel der Werteliste `baseLeveling`.
+    public var baseLeveling: String?
 
     public init() {}
 
@@ -135,6 +137,7 @@ public struct BauakteProject: Equatable, Sendable {
         powerOnSiteLocation = text("powerOnSiteLocation")
         residualSand = text("residualSand")
         projectType = text("projectType")
+        baseLeveling = text("baseLeveling")
     }
 
     /// Für Sync-Payloads: alle Felder, leere Texte als `null`, auf die Längen des Servers gekürzt.
@@ -158,6 +161,7 @@ public struct BauakteProject: Equatable, Sendable {
             "waterOnSiteLocation": waterOnSite == false ? .null : text(waterOnSiteLocation, 200),
             "powerOnSiteLocation": powerOnSite == false ? .null : text(powerOnSiteLocation, 200),
             "residualSand": text(residualSand, 20), "projectType": text(projectType, 40),
+            "baseLeveling": text(baseLeveling, 40),
         ])
     }
 

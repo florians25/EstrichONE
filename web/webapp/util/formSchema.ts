@@ -47,7 +47,7 @@ export interface FormSchema {
 /** Höchstzahl der Wichtigsten Angaben. */
 export const KEY_FIELDS_MAX = 10;
 /** Vorgabe des Servers, falls er noch keine Auswahl liefert (ältere Server). */
-export const DEFAULT_KEY_FIELDS = ["projectType", "screedType", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass",
+export const DEFAULT_KEY_FIELDS = ["projectType", "screedType", "baseLeveling", "construction", "nominalThicknessMm", "totalArea", "underfloorHeating", "heatingType", "strengthClass",
 	"desiredDate"];
 
 /** Für die Wichtigsten Angaben wählbar: alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke). */

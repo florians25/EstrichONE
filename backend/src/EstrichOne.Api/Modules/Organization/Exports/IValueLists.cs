@@ -21,6 +21,9 @@ public static class ValueLists
     /// <summary>Projektart: Neubau, Sanierung, Anbau …; gleiche Angaben wie im Webformular für Anfragen.</summary>
     public const string ProjectType = "projectType";
     public const string ScreedType = "screedType";
+
+    /// <summary>Ausgleich auf der Bodenplatte: EPS-Estrich nach Wärmeleitgruppe oder zementär.</summary>
+    public const string BaseLeveling = "baseLeveling";
     public const string Construction = "construction";
     public const string StrengthClass = "strengthClass";
     public const string Priority = "priority";

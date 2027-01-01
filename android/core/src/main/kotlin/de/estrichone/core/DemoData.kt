@@ -212,7 +212,7 @@ object DemoData {
 
         bauakte(EFH, "2026-041", "EFH Schneider, Neubau", "inProgress", "Ahornweg 3", "84028", "Landshut", SCHNEIDER,
             mapOf("projectType" to "newBuild", "objectType" to "efh", "floors" to "EG, OG", "totalArea" to 142.5, "priority" to "normal", "screedType" to "ct", "construction" to "heated",
-                "nominalThicknessMm" to 65, "strengthClass" to "C25-F4", "underfloorHeating" to true, "heatingType" to "water", "insulation" to "EPS 035 DEO",
+                "nominalThicknessMm" to 65, "strengthClass" to "C25-F4", "underfloorHeating" to true, "heatingType" to "water", "baseLeveling" to "eps075", "insulation" to "EPS 035 DEO",
                 "insulationThicknessMm" to 40, "waterOnSite" to true, "powerOnSite" to true,
                 "desiredDate" to day(2), "buildingAccess" to "Haustür an der Rückseite, Schlüssel bei Familie Huber gegenüber, bitte vorher klingeln", "mixingSite" to "Hofeinfahrt links neben der Garage, genug Platz für Silo und Mischpumpe",
                 "mixingSitePhotoIds" to listOf("0193a1b2-de00-7000-8000-00000000a005"), "semiTrailerAccess" to false, "semiTrailerNote" to "Wendehammer zu eng, Anlieferung mit Dreiachser",
@@ -367,7 +367,8 @@ object DemoData {
                 field("desiredDate", "Wunschtermin", "date", help = "Wunsch des Kunden; die Ausführung ergibt sich aus der Planung"),
                 field("plannedStart", "Ausführung von", "date", path = "plannedStart"), field("plannedEnd", "Ausführung bis", "date", path = "plannedEnd"))),
             mapOf("key" to "estrich", "label" to "Estrich", "fields" to listOf(
-                field("screedType", "Estrichart", "select", list = "screedType", badge = true), field("construction", "Konstruktion", "select", list = "construction"),
+                field("screedType", "Estrichart", "select", list = "screedType", badge = true),
+                field("baseLeveling", "Ausgleich Bodenplatte", "select", list = "baseLeveling", badge = true), field("construction", "Konstruktion", "select", list = "construction"),
                 field("nominalThicknessMm", "Nenndicke", "integer", unit = "mm", badge = true), field("strengthClass", "Festigkeitsklasse", "select", list = "strengthClass"),
                 field("underfloorHeating", "Fußbodenheizung", "boolean", badge = true), field("heatingType", "Art der Fußbodenheizung", "select", list = "heatingType", showIf = "underfloorHeating"),
                 field("insulation", "Dämmung", "text", help = "z. B. EPS 035 DEO"), field("insulationThicknessMm", "Dämmdicke", "integer", unit = "mm"))),
@@ -438,6 +439,7 @@ object DemoData {
                 Triple("other", "Sonstiges", null)),
             "screedType" to listOf(Triple("ct", "Zementestrich (CT)", "CT"), Triple("caf", "Calciumsulfat-Fließestrich (CAF)", "CAF"),
                 Triple("as", "Gussasphalt (AS)", "AS"), Triple("dry", "Trockenestrich", null), Triple("other", "Sonstiges", null)),
+            "baseLeveling" to listOf(Triple("eps075", "EPS-Estrich WLG 075", null), Triple("eps038", "EPS-Estrich WLG 038", null), Triple("cement", "Zementärer Ausgleich", null)),
             "construction" to listOf(Triple("bonded", "Verbundestrich", null), Triple("separatingLayer", "Auf Trennlage", null),
                 Triple("floating", "Schwimmend", null), Triple("heated", "Heizestrich", null)),
             "strengthClass" to listOf("C20-F3", "C25-F4", "C30-F5", "C35-F5", "CA-C25-F4", "CA-C30-F5").map { Triple(it, it, null) },

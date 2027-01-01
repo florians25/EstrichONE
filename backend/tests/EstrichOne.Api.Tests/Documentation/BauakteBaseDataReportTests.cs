@@ -104,7 +104,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             // Termine und Prüfungen (CM-Messung steht als Belegreife in den Kennwerten)
             "Termine und Prüfungen", "Einsätze 2 insgesamt 1 erledigt, 1 geplant", "Erstbegehung durchgeführt",
             // Kennwerte: zuerst alle Angaben zum Estrich (Art und Klasse, Dicke, Konstruktion und Dämmung, Heizung, Flächen, Belegreife)
-            "Kennwerte Estrich Estrichart Zementestrich (CT) Festigkeitsklasse C25-F4 Estrich der Räume CT-C25-F4",
+            "Kennwerte Estrich Estrichart Zementestrich (CT) Ausgleich Bodenplatte EPS-Estrich WLG 075 Festigkeitsklasse C25-F4 Estrich der Räume CT-C25-F4",
             "Nenndicke 65 mm", "Estrichdicke der Räume 50 bis 65 mm", "Konstruktion Schwimmend", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm",
             "Dämmdicke der Räume 20 bis 40 mm", "Fußbodenheizung ja", "Art der Fußbodenheizung Warmwasser-", "Gesamtfläche 412,5 m²",
             "Fläche der Räume 65,50 m² in 2 Räumen", "Heizestrich 40,00 m²", "Belegreife (CM-Messung) belegreif, 0,4 CM-%",
@@ -148,7 +148,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         kennwerte.From.ShouldBeGreaterThan(0);
         foreach (var screed in new[]
                  {
-                     "Estrichart", "Zementestrich (CT)", "Festigkeitsklasse", "C25-F4 Estrich der Räume", "CT-C25-F4", "Nenndicke 65 mm", "50 bis 65 mm", "Estrichdicke",
+                     "Estrichart", "Zementestrich (CT)", "Ausgleich Bodenplatte", "EPS-Estrich WLG 075", "Festigkeitsklasse", "C25-F4 Estrich der Räume", "CT-C25-F4", "Nenndicke 65 mm", "50 bis 65 mm", "Estrichdicke",
                      "Konstruktion", "Schwimmend", "Dämmung", "EPS (Polystyrol)", "Dämmdicke 40 mm", "20 bis 40 mm", "Fußbodenheizung ja",
                      "Art der Fußbodenheizung", "Gesamtfläche", "412,5 m²", "in 2 Räumen", "Heizestrich 40,00 m²", "CM-Messung", "0,4 CM-%",
                  })
@@ -347,7 +347,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
                    plannedStart = today.AddDays(2), plannedEnd = today.AddDays(9),
                    project = new
                    {
-                       objectType = "mfh", totalArea = 412.5m, screedType = "ct", construction = "floating", nominalThicknessMm = 65, strengthClass = "C25-F4",
+                       objectType = "mfh", totalArea = 412.5m, screedType = "ct", baseLeveling = "eps075", construction = "floating", nominalThicknessMm = 65, strengthClass = "C25-F4",
                        underfloorHeating = true, heatingType = "water", insulation = "eps", insulationThicknessMm = 40, floors = "EG, OG, DG", priority = "high",
                        waterOnSite = true, powerOnSite = false,
                        custom = new { kranstellplatz = "vor Haus 2", silozufahrt = true, lieferhinweis = "Anlieferung nur vormittags", altfeld = "aus Altbestand" },

@@ -42,6 +42,7 @@ export const masterDataGroups: MasterDataGroup[] = [
 /** Bekannte Wertelisten mit Name und Kurzbeschreibung (Reihenfolge der Übersicht). */
 export const valueListInfo: Record<string, { title: string; description: string; icon: string; keywords?: string }> = {
 	screedType: { title: "Estricharten", description: "Estricharten mit Kurzform für die Kennzeichnung", icon: "sap-icon://product", keywords: "ct caf as zement calciumsulfat" },
+	baseLeveling: { title: "Ausgleich Bodenplatte", description: "Ausgleichsschicht unter dem Estrich, EPS oder zementär", icon: "sap-icon://layout-2-row", keywords: "eps wlg wärmeleitgruppe ausgleichsestrich" },
 	projectType: { title: "Projektarten", description: "Neubau, Sanierung, Anbau und weitere", icon: "sap-icon://project-definition-triangle-2", keywords: "neubau sanierung anbau umbau" },
 	objectType: { title: "Objektarten", description: "Art des Bauvorhabens, z. B. Einfamilienhaus", icon: "sap-icon://building", keywords: "efh mfh gewerbe" },
 	construction: { title: "Konstruktionen", description: "Verbund, Trennlage, schwimmend, Heizestrich", icon: "sap-icon://layers" },
