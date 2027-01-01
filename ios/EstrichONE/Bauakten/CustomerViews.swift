@@ -43,7 +43,7 @@ struct CustomerFields: View {
                 .accessibilityIdentifier("customerPhoneField")
         }
         FieldBox("E-Mail") {
-            TextField("name@beispiel.de", text: text(\.email))
+            TextField(String("name@beispiel.de"), text: text(\.email))
                 .keyboardType(.emailAddress)
                 .textContentType(.emailAddress)
                 .textInputAutocapitalization(.never)

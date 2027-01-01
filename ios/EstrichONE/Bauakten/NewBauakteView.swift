@@ -804,7 +804,7 @@ struct NewBauakteView: View {
         WizardField(title: "Zugang und Hinweise") {
             PadTextInput(prompt: "Zufahrt, Schlüssel, Pumpenstandort", label: "Zugang und Hinweise", text: Binding { input.siteNotes ?? "" } set: {
                 input.siteNotes = $0.isEmpty ? nil : String($0.prefix(Bauakte.maxSiteNotesLength))
-            }, lines: 2...8, dictation: true, identifier: "siteNotesField")
+            }, lines: 1...8, dictation: true, identifier: "siteNotesField")
         }
     }
 
@@ -814,7 +814,7 @@ struct NewBauakteView: View {
         if let field = field("mixingSite") {
             WizardField(title: label(field)) {
                 if let key = field.photoKey { photoStrip(key) }
-                PadTextInput(prompt: "Wo kann gemischt werden?", label: field.label, text: textBinding(field), lines: 2...6, dictation: true, identifier: "schemaField-mixingSite")
+                PadTextInput(prompt: "Wo kann gemischt werden?", label: field.label, text: textBinding(field), lines: 1...6, dictation: true, identifier: "schemaField-mixingSite")
             }
         }
     }

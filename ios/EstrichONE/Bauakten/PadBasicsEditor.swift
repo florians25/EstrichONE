@@ -540,13 +540,14 @@ struct FieldMenu: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .minimumScaleFactor(0.8)
-                Spacer(minLength: Space.s)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
                     .font(Typo.metaStrong)
                     .foregroundStyle(Theme.accent)
                     .accessibilityHidden(true)
             }
-            .padControl()
+            // Schmal genug, dass „Zementestrich“ auch neben einem zweiten Feld nicht getrennt wird.
+            .padControl(trailing: Space.m)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(field.label), \(selected?.label ?? "Keine Angabe")")
