@@ -58,14 +58,14 @@ struct BrandBar: ViewModifier {
                 // Bereich, der über eine Kachel der Startseite geöffnet wurde: zurück zur Startseite.
                 if let backToStart, place.isKnown, !place.isDeeper, !place.isSheet {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { backToStart() } label: { Image(systemName: "chevron.left") }
+                        Button { backToStart() } label: { BackSymbol() }
                             .accessibilityLabel("Zurück zur Startseite")
                             .accessibilityIdentifier("backToStart")
                     }
                 }
                 if canGoBack, !hidesBack {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: { Image(systemName: "chevron.left") }
+                        Button { dismiss() } label: { BackSymbol() }
                             .accessibilityLabel("Zurück")
                             .accessibilityIdentifier("BackButton")
                     }
@@ -130,6 +130,13 @@ struct BarSymbol: View {
             .scaledToFit()
             .fontWeight(.medium)
             .frame(width: Self.maxWidth, height: 22)
+    }
+}
+
+/// Pfeil zurück. Feste Maße halten ihn in der Mitte des runden Knopfs, auch wenn das System den Knopf einer anderen Seite weiterverwendet.
+struct BackSymbol: View {
+    var body: some View {
+        Image(systemName: "chevron.left").frame(width: BarSymbol.maxWidth, height: 22)
     }
 }
 
