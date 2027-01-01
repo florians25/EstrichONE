@@ -15,9 +15,9 @@ struct CustomerFields: View {
     var body: some View {
         // Privatperson oder Firma als große Kacheln (wie die Auswahl in „Basisdaten erfassen“).
         HStack(spacing: Space.s) {
-            ChoiceButton(title: "Privatperson", symbol: "person", isSelected: !customer.isCompany) { customer.isCompany = false }
+            PadChoice(title: "Privatperson", isSelected: !customer.isCompany) { customer.isCompany = false }
                 .accessibilityIdentifier("customerKindPerson")
-            ChoiceButton(title: "Firma", symbol: "building.2", isSelected: customer.isCompany) { customer.isCompany = true }
+            PadChoice(title: "Firma", isSelected: customer.isCompany) { customer.isCompany = true }
                 .accessibilityIdentifier("customerKindCompany")
         }
         .padding(.vertical, Space.xxs)

@@ -82,6 +82,7 @@ private struct PadBarPage<Leading: View, Trailing: View>: ViewModifier {
     @ViewBuilder let trailing: () -> Trailing
     @State private var id = UUID()
     @State private var isShown = false
+    @State private var presence = PadBarPresence()
 
     func body(content: Content) -> some View {
         content
@@ -89,22 +90,34 @@ private struct PadBarPage<Leading: View, Trailing: View>: ViewModifier {
             .background {
                 if isActive, isShown {
                     PadBarPublisher(items: PadBarItems(id: id, leading: AnyView(leading()), trailing: AnyView(trailing()),
-                                                           replacesDefaults: replacesDefaults))
+                                                           replacesDefaults: replacesDefaults), presence: presence)
                         .frame(width: 0, height: 0)
                         .accessibilityHidden(true)
                 }
             }
-            .onAppear { isShown = true }
+            .onAppear {
+                presence.isVisible = true
+                isShown = true
+            }
             .onDisappear {
+                presence.isVisible = false
                 isShown = false
                 AppBar.shared.clearPadItems(id)
             }
     }
 }
 
+/// Ob die Seite gerade zu sehen ist. Als Objekt, damit eine schon eingereihte Meldung den aktuellen Stand sieht: Sonst blieben die
+/// Knöpfe einer verdeckten Seite neben denen der Unterseite stehen.
+@MainActor
+private final class PadBarPresence {
+    var isVisible = false
+}
+
 /// Meldet die Knöpfe bei jeder Aktualisierung der Seite neu, damit Menüs den aktuellen Stand zeigen.
 private struct PadBarPublisher: UIViewRepresentable {
     let items: PadBarItems
+    let presence: PadBarPresence
 
     final class Coordinator {
         var isGone = false
@@ -114,10 +127,10 @@ private struct PadBarPublisher: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView { UIView() }
 
     func updateUIView(_ view: UIView, context: Context) {
-        let items = items, coordinator = context.coordinator
+        let items = items, presence = presence, coordinator = context.coordinator
         // Nicht mitten in der Aktualisierung der Ansicht.
         Task { @MainActor in
-            if !coordinator.isGone { AppBar.shared.setPadItems(items) }
+            if !coordinator.isGone, presence.isVisible { AppBar.shared.setPadItems(items) }
         }
     }
 

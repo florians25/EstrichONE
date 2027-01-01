@@ -285,8 +285,16 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .padBarPage(isActive: rail) { moreMenu }
             .toolbar {
-                // Mitteilungen; Abgleich, Stundenzettel und Teams im Menü „…“.
-                if !rail { ToolbarItem(placement: .primaryAction) { moreMenu } }
+                // Suche und Mitteilungen. Das Menü nur, wenn beim Abgleich etwas zu prüfen ist oder Teams eingerichtet ist; Material,
+                // Stundenzettel und Abgleich stehen auf der Startseite.
+                if !rail, syncState.problem || model.active?.sync?.teams?.available == true { ToolbarItem(placement: .primaryAction) { moreMenu } }
+                if !rail {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { QuickActionCenter.shared.pending = .search } label: { Image(systemName: "magnifyingglass") }
+                            .accessibilityLabel("Baustelle, Kunde oder Ort suchen")
+                            .accessibilityIdentifier("todaySearch")
+                    }
+                }
                 // iPad: steht in der Kopfzeile darüber.
                 if !rail {
                     ToolbarItem(placement: .primaryAction) {
@@ -370,34 +378,31 @@ struct HomeView: View {
         }
     }
 
-    /// Neueste ungelesene Nachricht aus dem Chat mit „Antworten“ und „Gelesen“.
+    /// Neueste ungelesene Nachricht aus dem Chat; Tippen öffnet die Unterhaltung, Wischen nach links markiert sie als gelesen.
     private func messageRow(_ message: ChatConversation) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        Button { openChat(message.id) } label: {
             HStack(spacing: Space.m) {
-                ChatAvatar(title: message.title, kind: message.chatKind)
+                Image(systemName: "bubble.left")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(message.title).font(Typo.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                        Spacer(minLength: Space.s)
-                        if let date = message.lastMessageAt {
-                            Text(date.shortStamp).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                        }
-                    }
+                    Text(message.title).font(Typo.headline).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     if let text = message.lastMessageText {
-                        Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                        Text(message.lastMessagePrefix + text).font(Typo.subhead).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
             }
-            HStack(spacing: Space.s) {
-                Button("Antworten") { openChat(message.id) }
-                    .estrichButton(.primary, size: .regular, fullWidth: true)
-                    .accessibilityIdentifier("todayMessageReply")
-                Button("Gelesen") { Task { await markRead(message) } }
-                    .estrichButton(.secondary, size: .regular, fullWidth: true)
-                    .accessibilityIdentifier("todayMessageRead")
-            }
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, Space.xs)
+        .buttonStyle(.plain)
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button("Gelesen", systemImage: "checkmark") { Task { await markRead(message) } }
+                .tint(Theme.accentFill)
+        }
+        .accessibilityIdentifier("todayMessage")
     }
 
     private func markRead(_ conversation: ChatConversation) async {
@@ -582,7 +587,7 @@ struct HomeView: View {
             let focus = focusJob(in: list)
             Section {
                 ForEach(list) { job in
-                    jobRow(job, showsRoute: job.id != focus?.id)
+                    jobRow(job)
                         .rowLink(.newCard)
                     if job.id == focus?.id {
                         TodayJobDetails(job: job, chatAvailable: chatAvailable, openTasks: openTasks[job.bauakteId]) { action in
@@ -614,18 +619,11 @@ struct HomeView: View {
     }
 
     /// Einsatz als Zeile; Tippen öffnet die Bauakte. Wischen nach rechts: Foto, Mangel; nach links: Route, Anrufen.
-    private func jobRow(_ job: TodayJob, showsRoute: Bool) -> some View {
+    private func jobRow(_ job: TodayJob) -> some View {
         let canCapture = bauakten[job.bauakteId] != nil
         return NavigationLink(value: HomeRoute.bauakte(job.bauakteId)) {
-            HStack(spacing: Space.s) {
-                TodayJobRow(job: job, phase: phase(of: job), distance: distance(to: job), conditions: extras[job.bauakteId]?.conditions ?? [],
-                            unread: extras[job.bauakteId]?.chat?.unreadCount ?? 0)
-                // Beim ausgeklappten Einsatz steht „Route“ schon in der Zeile darunter.
-                if showsRoute, let route = job.route {
-                    RoundAction(kind: .route) { openURL(route) }
-                        .accessibilityLabel("Route zu \(job.title)")
-                }
-            }
+            TodayJobRow(job: job, phase: phase(of: job), distance: distance(to: job), conditions: extras[job.bauakteId]?.conditions ?? [],
+                        unread: extras[job.bauakteId]?.chat?.unreadCount ?? 0)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if canCapture {

@@ -213,13 +213,13 @@ struct SchemaInspectionView: View {
                 }
             }
             HStack(spacing: Space.s) {
-                ChoiceButton(title: "In Ordnung", symbol: "checkmark.circle.fill", isSelected: selection == .ok, tone: .success) {
+                PadChoice(title: "In Ordnung", isSelected: selection == .ok) {
                     checks[field.key] = selection == .ok ? nil : .ok
                 }
-                ChoiceButton(title: "Mangel", symbol: "exclamationmark.triangle.fill", isSelected: selection == .notOk, tone: .warning) {
+                PadChoice(title: "Mangel", isSelected: selection == .notOk) {
                     checks[field.key] = selection == .notOk ? nil : .notOk
                 }
-                ChoiceButton(title: "Entfällt", symbol: "minus.circle.fill", isSelected: selection == .notApplicable, tone: .neutral) {
+                PadChoice(title: "Entfällt", isSelected: selection == .notApplicable) {
                     checks[field.key] = selection == .notApplicable ? nil : .notApplicable
                 }
             }

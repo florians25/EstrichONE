@@ -146,7 +146,7 @@ struct TodayJobRow: View {
     let job: TodayJob
     var phase: TodayGlance.Phase = .unknown
     var distance: String?
-    /// Baustellenbedingungen für die Kolonne (Strom und Wasser erscheinen als Symbol).
+    /// Baustellenbedingungen für die Kolonne; Strom und Wasser werden vorgelesen, zu sehen sind sie in der Bauakte.
     var conditions: [SiteCondition] = []
     /// Neue Nachrichten im Chat der Baustelle.
     var unread = 0
@@ -156,7 +156,7 @@ struct TodayJobRow: View {
 
     var body: some View {
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
+                           : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
         layout {
             timeColumn
             VStack(alignment: .leading, spacing: 2) {
@@ -164,25 +164,11 @@ struct TodayJobRow: View {
                     .font(.headline)
                     .foregroundStyle(phase == .finished ? Theme.textSecondary : Theme.textPrimary)
                     .lineLimit(large ? 3 : 1)
-                if large, let place = placeText {
-                    Text(place)
-                        .font(.subheadline)
+                if let address = job.address {
+                    Text(address)
+                        .font(Typo.subhead)
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(3)
-                } else if let address = job.address {
-                    // Entfernung bleibt stehen, die Adresse kürzt sich.
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text(address)
-                            .lineLimit(1)
-                        if let distance {
-                            Text(", \(distance)")
-                                .monospacedDigit()
-                                .lineLimit(1)
-                                .fixedSize()
-                        }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(large ? 3 : 1)
                 }
                 statusLine
             }
@@ -195,46 +181,13 @@ struct TodayJobRow: View {
         .accessibilityHint("Öffnet die Bauakte")
     }
 
-    /// Beginn groß, darunter „Jetzt“ bzw. „in 25 Min.“ oder das Ende; bei sehr großer Schrift in einer Zeile.
-    @ViewBuilder
+    /// Beginn in Markenblau, mittig neben den Angaben; bei sehr großer Schrift darüber.
     private var timeColumn: some View {
-        let note = phaseNote
-        if large {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(job.timeText)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
-                if let note {
-                    Text(note.text).font(.subheadline.weight(.semibold)).foregroundStyle(note.tint)
-                }
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(job.startText ?? "ganztägig")
-                    .font(.headline.weight(.bold).monospacedDigit())
-                    .foregroundStyle(phase == .finished ? Theme.textSecondary : Theme.accent)
-                if let note {
-                    Text(note.text).font(.caption.weight(.semibold)).foregroundStyle(note.tint)
-                } else if let end = job.endText {
-                    Text(end).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                }
-            }
+        Text(large ? job.timeText : job.startText ?? "ganztägig")
+            .font(.headline.weight(.bold).monospacedDigit())
+            .foregroundStyle(phase == .finished ? Theme.textSecondary : Theme.accent)
             .lineLimit(1)
-            .frame(minWidth: 52, alignment: .leading)
-        }
-    }
-
-    /// Kennzeichnung unter der Uhrzeit: „Jetzt“ in der Akzentfarbe, „in 25 Min.“ grau; vorbei bzw. ohne Uhrzeit nichts.
-    private var phaseNote: (text: String, tint: Color)? {
-        switch phase {
-        case .running:
-            return (text: "Jetzt", tint: Color.accentColor)
-        case .upcoming:
-            guard let text = phase.text else { return nil }
-            return (text: text, tint: Theme.textSecondary)
-        case .finished, .unknown:
-            return nil
-        }
+            .frame(minWidth: large ? 0 : 58, alignment: .leading)
     }
 
     /// Adresse mit Entfernung („Ahornweg 3, 84028 Landshut, 1,7 km“).
@@ -246,40 +199,24 @@ struct TodayJobRow: View {
         [job.activity, job.crewName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
-    private var power: SiteSupply? { SiteSupply(conditions.first { $0.key == .power }) }
-    private var water: SiteSupply? { SiteSupply(conditions.first { $0.key == .water }) }
-
-    /// Tätigkeit mit Farbpunkt der Kolonne (kürzt sich), dahinter feste kleine Symbole.
+    /// Tätigkeit und Zahl der Personen, dahinter nur, was Aufmerksamkeit braucht: Hinweise und neue Nachrichten.
     private var statusLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if job.crewName != nil {
-                Circle()
-                    .fill(job.crewColor ?? Color.accentColor)
-                    .frame(width: 7, height: 7)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-            }
-            // Kolonne nur als Farbpunkt (Name im Bedienungshilfen-Text und in der Bauakte).
-            Text(job.activity)
+            Text([job.activity, job.people.count > 1 ? "\(job.people.count) Personen" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
                 .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .layoutPriority(-1)
+                .lineLimit(large ? 3 : 1)
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 if !job.warnings.isEmpty {
                     badge("exclamationmark.triangle.fill", count: job.warnings.count > 1 ? job.warnings.count : nil, tint: Theme.warning)
                 }
-                if let supply = power { supplyBadge("bolt.fill", supply: supply) }
-                if let supply = water { supplyBadge("drop.fill", supply: supply) }
-                if job.people.count > 1 {
-                    badge("person.2.fill", count: job.people.count, tint: .secondary)
-                }
                 if unread > 0 {
-                    badge("bubble.left.fill", count: unread, tint: .accentColor)
+                    badge("bubble.left.fill", count: unread, tint: Theme.accent)
                 }
             }
             .fixedSize()
         }
-        .font(.footnote)
+        .font(Typo.subhead)
     }
 
     private func badge(_ symbol: String, count: Int? = nil, tint: Color) -> some View {
@@ -288,21 +225,6 @@ struct TodayJobRow: View {
             if let count { Text("\(count)").monospacedDigit() }
         }
         .foregroundStyle(tint)
-    }
-
-    /// Vorhanden: graues Symbol; nicht vorhanden: orange, durchgestrichen.
-    private func supplyBadge(_ symbol: String, supply: SiteSupply) -> some View {
-        Image(systemName: symbol)
-            .imageScale(.small)
-            .foregroundStyle(supply == .available ? Theme.textSecondary : Theme.warning)
-            .overlay {
-                if supply == .missing {
-                    Image(systemName: "line.diagonal")
-                        .imageScale(.medium)
-                        .fontWeight(.bold)
-                        .foregroundStyle(Theme.warning)
-                }
-            }
     }
 
     /// Alles zum Vorlesen, auch was die Zeile kürzt oder nur als Symbol zeigt.
@@ -335,16 +257,6 @@ struct TodayJobRow: View {
         .padding(.vertical, Space.xs)
         .pulsing()
         .accessibilityHidden(true)
-    }
-}
-
-/// Strom bzw. Wasser vor Ort laut Baustellenbedingungen; „nicht erfasst“ bleibt ohne Symbol.
-private enum SiteSupply {
-    case available, missing
-
-    init?(_ condition: SiteCondition?) {
-        guard let value = condition?.value.lowercased() else { return nil }
-        if value == "nein" { self = .missing } else if value.hasPrefix("ja") { self = .available } else { return nil }
     }
 }
 

@@ -62,9 +62,8 @@ struct BauaktenListView: View {
     /// Aktivierte Status (Statuskonfiguration); `nil`: alle.
     @State private var enabledPhases: Set<String>?
     @State private var all: [Bauakte] = []
-    @State private var customers: [UUID: String] = [:]
     @State private var today: [UUID: String] = [:]
-    /// Nächster Termin je Bauakte ab heute (Tag `yyyy-MM-dd` und Text „Morgen, 07:30, Kolonne Huber“).
+    /// Nächster Termin je Bauakte ab heute (Tag `yyyy-MM-dd` und Text „Morgen, 07:30“).
     @State private var upcoming: [UUID: (day: String, text: String)] = [:]
     @State private var loaded = false
     @State private var path: [UUID] = []
@@ -170,12 +169,18 @@ struct BauaktenListView: View {
             .onAppear { if shotScene == "baustellen-archiv" { scope = .archive } }
             #endif
         .listStyle(.insetGrouped)
-        .contentMargins(.top, Space.m, for: .scrollContent)
         .listSearch(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .pageTitle("Baustellen")
         .toolbar {
             // iPad: steht neben dem Umschalter über der Liste.
             if !padBar { ToolbarItem(placement: .primaryAction) { filterMenu } }
+            if !padBar, canCreate {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { creating = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Neue Baustelle")
+                        .accessibilityIdentifier("newBauakteButton")
+                }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         // „Neue Baustelle“ steht am Pluszeichen der Navigation; hier bleibt nur das Tastenkürzel.
@@ -203,7 +208,7 @@ struct BauaktenListView: View {
     // MARK: Filter
 
     /// Standard: laufende Baustellen ohne Filter je Status.
-    private var filterActive: Bool { scope != .running || phaseFilter != nil }
+    private var filterActive: Bool { (scope != .running && scope != .archive) || phaseFilter != nil }
 
     private var filterSummary: String {
         phaseFilter.map { "Status \($0.title)" } ?? scope.menuTitle
@@ -442,7 +447,9 @@ struct BauaktenListView: View {
             Section {
                 rows(sorted(shown))
             } header: {
-                if search.isEmpty {
+                if search.isEmpty, !filterActive {
+                    Text("\(scope.title) (\(shown.count))")
+                } else if search.isEmpty {
                     // Aktiver Filter dezent im Kopf des Abschnitts, ohne eigene Zeile.
                     ListFilterCaption(text: "\(phaseFilter.map { "Status \($0.title)" } ?? scope.title) (\(shown.count))") { resetFilter() }
                 } else {
@@ -470,8 +477,7 @@ struct BauaktenListView: View {
     private func rows(_ list: [Bauakte]) -> some View {
         ForEach(list) { bauakte in
             MasterRow(id: bauakte.id, selection: $selection, selects: sizeClass == .regular) {
-                BauakteRow(bauakte: bauakte, customerName: bauakte.customerId.flatMap { customers[$0] },
-                           today: today[bauakte.id] ?? upcoming[bauakte.id]?.text)
+                BauakteRow(bauakte: bauakte, today: today[bauakte.id] ?? upcoming[bauakte.id]?.text)
             }
             .navigationLinkIndicatorVisibility(.hidden)
             .swipeActions(edge: .leading) {
@@ -533,8 +539,6 @@ struct BauaktenListView: View {
         } else {
             others = []
         }
-        let contacts = (try? await service.contacts()) ?? []
-        customers = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         if let store = model.active?.sync?.store {
             enabledPhases = await PhaseConfiguration(store: store).cached()
             let granted = await MyPermissions(store: store).cached()
@@ -548,7 +552,7 @@ struct BauaktenListView: View {
             var texts: [UUID: String] = [:]
             var next: [UUID: (day: String, text: String)] = [:]
             for assignment in planned where next[assignment.bauakteId] == nil {
-                let text = TodayGlance.appointmentText(day: assignment.day, start: assignment.startText, detail: assignment.crewName, today: day)
+                let text = TodayGlance.appointmentText(day: assignment.day, start: assignment.startText, detail: nil, today: day)
                 next[assignment.bauakteId] = (assignment.day, text)
                 if assignment.day == day { texts[assignment.bauakteId] = text }
             }

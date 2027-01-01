@@ -541,7 +541,7 @@ struct FieldMenu: View {
                     .multilineTextAlignment(.leading)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: Space.s)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(systemName: "chevron.down")
                     .font(Typo.metaStrong)
                     .foregroundStyle(Theme.accent)
                     .accessibilityHidden(true)

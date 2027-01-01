@@ -48,7 +48,6 @@ struct ChatListView: View {
         conversationList
         // Bild, Name, letzte Nachricht, rechts Zeit und Zähler.
         .listStyle(.insetGrouped)
-        .contentMargins(.top, Space.xs, for: .scrollContent)
         .overlay { if !loaded { ListSkeleton() } }
         // Vor dem Seitentitel: Das Feld steht unter der blauen Kopfzeile, nicht zwischen ihr und ihrer Kante.
         .listSearch(text: $search, prompt: "In allen Chats suchen")

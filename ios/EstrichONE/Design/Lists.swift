@@ -37,6 +37,60 @@ struct Form<Content: View>: View {
     }
 }
 
+/// Abschnitt wie im System. Der Fußtext ist zusätzlich gekennzeichnet: Je nach Aufbau zählt ihn das System zu den Zeilen, dann stünde
+/// er als eigene Zeile in der Karte statt klein und grau darunter.
+struct Section<Header: View, Content: View, Footer: View>: View {
+    private let content: Content
+    private let header: Header
+    private let footer: Footer
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = header()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        SwiftUI.Section {
+            content
+        } header: {
+            header
+        } footer: {
+            footer.modifier(FooterRow())
+        }
+    }
+}
+
+extension Section where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+}
+
+extension Section where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+extension Section where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }, footer: { EmptyView() })
+    }
+}
+
+extension Section where Header == Text, Footer == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+private struct FooterRow: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content.containerValue(\.rowIsFooter, true) } else { content }
+    }
+}
+
 private struct SystemList<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     let content: Content
@@ -72,6 +126,8 @@ struct RowFill: Equatable, Sendable {
 extension ContainerValues {
     /// Steht ohne Karte auf dem Hintergrund (Kacheln, Eingabefelder, Hinweise).
     @Entry var rowIsFree: Bool = false
+    /// Fußtext eines Abschnitts (`Section`).
+    @Entry var rowIsFooter: Bool = false
     @Entry var rowInsets: EdgeInsets?
     @Entry var rowFill: RowFill?
     @Entry var rowLink: RowLink = .line
@@ -224,7 +280,9 @@ private struct CardSection: View {
     var isList = true
 
     var body: some View {
-        let rows = section.content
+        // Den Fußtext von den Zeilen trennen, gleich wo das System ihn einsortiert.
+        let rows = section.content.filter { !$0.containerValues.rowIsFooter }
+        let footer = section.content.filter { $0.containerValues.rowIsFooter } + Array(section.footer)
         if !section.header.isEmpty {
             VStack(alignment: .leading, spacing: 0) { ForEach(section.header) { $0 } }
                 .font(Typo.sectionLabel)
@@ -237,8 +295,8 @@ private struct CardSection: View {
         ForEach(rows) { row in
             CardRow(row: row, place: place(of: row, in: rows), side: side, isList: isList)
         }
-        if !section.footer.isEmpty {
-            VStack(alignment: .leading, spacing: 0) { ForEach(section.footer) { $0 } }
+        if !footer.isEmpty {
+            VStack(alignment: .leading, spacing: 0) { ForEach(footer) { $0 } }
                 .font(Typo.meta)
                 .foregroundStyle(Theme.textSecondary)
                 .modifier(PlacedRow(insets: EdgeInsets(top: Space.s, leading: side + Space.xs, bottom: 0, trailing: side + Space.xs),
@@ -246,7 +304,7 @@ private struct CardSection: View {
         }
     }
 
-    private func place(of row: Subview, in rows: SubviewsCollection) -> CardRow.Place {
+    private func place(of row: Subview, in rows: [Subview]) -> CardRow.Place {
         guard let index = rows.firstIndex(where: { $0.id == row.id }) else { return CardRow.Place() }
         func isCard(_ position: Int) -> Bool {
             rows.indices.contains(position) && !rows[position].containerValues.rowIsFree

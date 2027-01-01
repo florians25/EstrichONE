@@ -208,8 +208,7 @@ struct BauaktePhaseBadge: View {
 /// nächster Termin in Akzentfarbe. Überall gleich (Baustellen, Heute, Kunden, Auswahl).
 struct BauakteRow: View {
     let bauakte: Bauakte
-    var customerName: String?
-    /// Nächster Termin: „Heute, 07:00, Kolonne Huber“ bzw. „Morgen, 07:30“.
+    /// Nächster Termin: „Heute, 07:00“ bzw. „Morgen, 07:30“.
     var today: String?
     @Environment(\.backgroundProminence) private var prominence
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -218,11 +217,11 @@ struct BauakteRow: View {
     private var selected: Bool { prominence == .increased }
     private var secondary: Color { selected ? Color.white.opacity(0.85) : Theme.textSecondary }
 
-    /// „2026-041, Landshut, Familie Schneider“
+    /// „2026-041, Landshut“
     private var meta: String {
         let city = bauakte.city?.trimmingCharacters(in: .whitespaces) ?? ""
         let place = city.isEmpty ? bauakte.addressLine : city
-        return [bauakte.number ?? "Neu", place, customerName].compactMap { $0 }.joined(separator: ", ")
+        return [bauakte.number ?? "Neu", place].compactMap { $0 }.joined(separator: ", ")
     }
 
     var body: some View {

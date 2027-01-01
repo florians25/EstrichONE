@@ -51,8 +51,7 @@ struct RoomEditView: View {
                 Section {
                     HStack(spacing: Space.s) {
                         ForEach(RoomStatus.allCases) { status in
-                            ChoiceButton(title: status.title, symbol: status.symbol, isSelected: input.status == status,
-                                         tone: status == .ready ? .success : status == .laid ? .accent : .neutral) { input.status = status }
+                            PadChoice(title: status.title, isSelected: input.status == status) { input.status = status }
                         }
                     }
                     .freeRow()

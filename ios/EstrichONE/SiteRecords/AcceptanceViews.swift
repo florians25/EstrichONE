@@ -75,14 +75,13 @@ struct NewAcceptanceView: View {
                 }
                 Section {
                     HStack(spacing: Space.s) {
-                        ChoiceButton(title: "Abgenommen", symbol: "checkmark.seal.fill", isSelected: result == .accepted, tone: .success) {
+                        PadChoice(title: "Abgenommen", isSelected: result == .accepted) {
                             result = .accepted
                         }
-                        ChoiceButton(title: "Mit Vorbehalt", symbol: "exclamationmark.triangle.fill", isSelected: result == .acceptedWithReservations,
-                                     tone: .warning) {
+                        PadChoice(title: "Mit Vorbehalt", isSelected: result == .acceptedWithReservations) {
                             result = .acceptedWithReservations
                         }
-                        ChoiceButton(title: "Verweigert", symbol: "xmark.octagon.fill", isSelected: result == .refused, tone: .danger) {
+                        PadChoice(title: "Verweigert", isSelected: result == .refused) {
                             result = .refused
                         }
                     }

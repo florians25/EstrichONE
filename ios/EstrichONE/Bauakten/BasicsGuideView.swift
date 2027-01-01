@@ -517,8 +517,6 @@ struct BasicsFieldInput: View {
     var dictation = false
     var bauakteId: UUID?
     var onCamera: (() -> Void)?
-    /// Auswahl als Kacheln mit eigener Kachel „Keine Angabe“ (Schnelländerung, z. B. Art der Fußbodenheizung unter „Ja“).
-    var offersNone = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -558,7 +556,7 @@ struct BasicsFieldInput: View {
     @ViewBuilder
     private var input: some View {
         switch BasicsGuide.input(for: field, lists: lists, current: current.string) {
-        case .tiles: tiles
+        case .tiles: if showsAsList { listPicker } else { tiles }
         case .list: listPicker
         case .yesNo: yesNo
         case .stepper: BasicsNumberInput(field: field, value: Binding { current.number } set: { set($0.map { JSONValue.number($0) } ?? .null) })
@@ -574,30 +572,20 @@ struct BasicsFieldInput: View {
         values = schema.clearingHidden(FormSchema.setting(value, for: field, in: values))
     }
 
-    /// Kurze Werte als Kacheln nebeneinander; lange Werte (z. B. Produktnamen) und große Schrift als Zeilen untereinander
-    /// (auf dem iPad zwei Spalten), damit keine Bezeichnung abgeschnitten wird.
+    /// Wenige kurze Werte nebeneinander; nochmaliges Antippen nimmt die Auswahl zurück.
     private var tiles: some View {
-        let options = lists.options(field.list ?? "", keeping: current.string)
-        let rows = dynamicTypeSize.isAccessibilitySize || BasicsGuide.tilesAsRows(options.map(\.label))
-        let columns = rows ? [GridItem(.adaptive(minimum: 300), spacing: Space.s, alignment: .top)]
-                           : [GridItem(.adaptive(minimum: 132), spacing: Space.s, alignment: .top)]
-        return LazyVGrid(columns: columns, spacing: Space.s) {
-            ForEach(options) { item in
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Space.s, alignment: .top)], spacing: Space.s) {
+            ForEach(lists.options(field.list ?? "", keeping: current.string)) { item in
                 let selected = current.string == item.key
-                ChoiceButton(title: item.label, symbol: selected ? "checkmark.circle.fill" : "circle", isSelected: selected,
-                             layout: rows ? .row : .tile) {
-                    set(selected ? .null : .string(item.key))
-                }
-                .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
-            }
-            if offersNone {
-                ChoiceButton(title: "Keine Angabe", symbol: isEmpty ? "checkmark.circle.fill" : "circle", isSelected: isEmpty, tone: .neutral,
-                             layout: rows ? .row : .tile) {
-                    set(.null)
-                }
-                .accessibilityIdentifier("basicsOption-\(field.key)-none")
+                PadChoice(title: item.label, isSelected: selected) { set(selected ? .null : .string(item.key)) }
+                    .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
             }
         }
+    }
+
+    /// Lange Werte (z. B. Produktnamen) und sehr große Schrift: als Auswahlfeld statt als Schaltflächen.
+    private var showsAsList: Bool {
+        dynamicTypeSize.isAccessibilitySize || BasicsGuide.tilesAsRows(lists.options(field.list ?? "", keeping: current.string).map(\.label))
     }
 
     /// Lange Listen klappen am Feld auf, der gewählte Wert steht im Feld.
@@ -610,17 +598,14 @@ struct BasicsFieldInput: View {
     private var yesNo: some View {
         let flag = current.bool
         return HStack(spacing: Space.s) {
-            ChoiceButton(title: "Ja", symbol: "checkmark.circle.fill", isSelected: flag == true) {
+            PadChoice(title: "Ja", isSelected: flag == true) {
                 set(flag == true ? .null : .bool(true))
             }
             .accessibilityIdentifier("basicsYes-\(field.key)")
-            ChoiceButton(title: "Nein", symbol: "xmark.circle.fill", isSelected: flag == false) {
+            PadChoice(title: "Nein", isSelected: flag == false) {
                 set(flag == false ? .null : .bool(false))
             }
             .accessibilityIdentifier("basicsNo-\(field.key)")
-            ChoiceButton(title: "Keine Angabe", symbol: "minus.circle", isSelected: flag == nil, tone: .neutral) {
-                set(.null)
-            }
         }
     }
 
@@ -800,7 +785,7 @@ struct QuickFieldEditView: View {
                     ForEach(dependents, id: \.key) { dependent in
                         BasicsFieldInput(field: dependent, schema: schema, lists: lists, values: $values,
                                          important: guide.importantKeys.contains(dependent.key), dictation: guide.offersDictation(dependent),
-                                         bauakteId: bauakte.id, offersNone: !dependent.required)
+                                         bauakteId: bauakte.id)
                     }
                 } footer: {
                     Text("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")

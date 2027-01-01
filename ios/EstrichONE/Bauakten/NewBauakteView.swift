@@ -339,11 +339,11 @@ struct NewBauakteView: View {
             // Vorhandener oder neuer Kunde als zwei große Kacheln; die Suche bzw. die Felder folgen darunter.
             Section {
                 HStack(spacing: Space.s) {
-                    ChoiceButton(title: "Kunde suchen", symbol: "magnifyingglass", isSelected: newCustomer == nil) {
+                    PadChoice(title: "Kunde suchen", isSelected: newCustomer == nil) {
                         withAnimation { newCustomer = nil }
                     }
                     .accessibilityIdentifier("customerModeSearch")
-                    ChoiceButton(title: "Neuer Kunde", symbol: "person.crop.circle.badge.plus", isSelected: newCustomer != nil) {
+                    PadChoice(title: "Neuer Kunde", isSelected: newCustomer != nil) {
                         if newCustomer == nil {
                             withAnimation { newCustomer = NewCustomer(name: customerSearch.search.trimmingCharacters(in: .whitespaces)) }
                         }
@@ -504,7 +504,7 @@ struct NewBauakteView: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Space.s)], spacing: Space.s) {
             ForEach(BauakteTemplate.allCases, id: \.self) { template in
                 let selected = input.template == template
-                ChoiceButton(title: template.title, symbol: selected ? "checkmark.circle.fill" : "circle", isSelected: selected) {
+                PadChoice(title: template.title, isSelected: selected) {
                     input.template = template
                 }
                 .accessibilityIdentifier("newKind-\(template.rawValue)")
@@ -544,13 +544,13 @@ struct NewBauakteView: View {
     private var afterCreationSection: some View {
         Section {
             HStack(spacing: Space.s) {
-                ChoiceButton(title: "Akte öffnen", symbol: "folder", isSelected: afterCreation == .open) { afterCreation = .open }
+                PadChoice(title: "Akte öffnen", isSelected: afterCreation == .open) { afterCreation = .open }
                     .accessibilityIdentifier("afterCreateOpen")
-                ChoiceButton(title: "Fotografieren", symbol: "camera", isSelected: afterCreation == .photograph) { afterCreation = .photograph }
+                PadChoice(title: "Fotografieren", isSelected: afterCreation == .photograph) { afterCreation = .photograph }
                     .accessibilityIdentifier("afterCreatePhotograph")
                 // Nur mit eingeschaltetem Modul „Erstbegehung“ (ab Werk aus).
                 if inspectionsOn {
-                    ChoiceButton(title: "Erstbegehung", symbol: "checklist", isSelected: afterCreation == .inspect) { afterCreation = .inspect }
+                    PadChoice(title: "Erstbegehung", isSelected: afterCreation == .inspect) { afterCreation = .inspect }
                         .accessibilityIdentifier("createAndInspectButton")
                 }
             }
