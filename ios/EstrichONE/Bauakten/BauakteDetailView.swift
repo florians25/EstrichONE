@@ -873,7 +873,7 @@ struct BauakteDetailView: View {
         }
     }
 
-    /// Eine Bedingung: farbiges Symbol, Bezeichnung klein, Angabe betont; beim Mischplatz rechts das Foto zum Antippen.
+    /// Eine Bedingung: farbiges Symbol, Bezeichnung klein, Angabe betont; beim Mischplatz darunter das Foto zum Antippen.
     private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem], canEdit: Bool) -> some View {
         let key = SiteCondition.Key(rawValue: point.id)
         let isSupply = key == .water || key == .power
@@ -891,31 +891,34 @@ struct BauakteDetailView: View {
         }
         return HStack(spacing: Space.m) {
             IconBadge(symbol: symbol, tone: key == .power || key == .residualSand ? .amber : .blue, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                Text(FreeTextLinks.attributed(value))
-                    .font(point.missing ? Typo.subhead : Typo.subheadStrong)
-                    .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+            // Foto unter der Angabe, damit der Text neben dem Stift die ganze Breite hat.
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                    Text(FreeTextLinks.attributed(value))
+                        .font(point.missing ? Typo.subhead : Typo.subheadStrong)
+                        .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+                if let first = photos.first {
+                    Button { viewing = first } label: {
+                        Text(photos.count == 1 ? "1 Foto" : "\(photos.count) Fotos")
+                            .font(Typo.labelStrong)
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+                            .frame(minHeight: Size.minTap)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Foto zum Mischplatz ansehen")
+                    .accessibilityIdentifier("mixingPhotoButton")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            if let first = photos.first {
-                Button { viewing = first } label: {
-                    Text(photos.count == 1 ? "1 Foto" : "\(photos.count) Fotos")
-                        .font(Typo.labelStrong)
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
-                        .frame(minHeight: Size.minTap)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Foto zum Mischplatz ansehen")
-                .accessibilityIdentifier("mixingPhotoButton")
-            }
             if canEdit {
                 ElementEditButton(label: "\(label) bearbeiten") { action = .sectionConditions }
             }
