@@ -50,6 +50,8 @@ der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 
 ![Materialbedarf](bilder/einkaufsliste.png "Materialbedarf der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
+![Material anfordern](bilder/material-anfordern.png "Gruppen, freies Textfeld und Bestellt mit Händler")
+
 - **Gruppe wählen**: Oben im Fenster stehen die Reiter **Sand**, **Zement**, **Dämmung** und **Sonstiges**. Unter **Sand**
   genügt „5 t 0/8“, daraus wird „Sand 0/8“ mit 5 t; unter **Zement** reicht „20“ für 20 Sack. **Sonstiges** übernimmt den Text
   so, wie Sie ihn schreiben. Die Reiter pflegen Sie in den Stammdaten unter **Materialgruppen**.

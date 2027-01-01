@@ -128,6 +128,7 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 	const entryLabel = new InvisibleText({ text: "Material" });
 	const choice = new SegmentedButton("matReqGroup", { width: narrow ? "100%" : "auto", selectedKey: "{mr>/group}", ariaLabelledBy: [choiceLabel],
 		items: { path: "mr>/groups", templateShareable: false, template: new SegmentedButtonItem({ key: "{mr>key}", text: "{mr>label}", width: narrow ? "25%" : "8rem" }) } });
+	if (!narrow) choice.addStyleClass("eoEqualTabs");
 	const entryHint = () => entry.setPlaceholder(groupPlaceholder(group()));
 	choice.attachSelectionChange(() => {
 		entryHint();
