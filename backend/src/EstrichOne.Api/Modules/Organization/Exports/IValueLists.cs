@@ -25,7 +25,7 @@ public static class ValueLists
     /// <summary>Ausgleich auf der Bodenplatte: EPS-Estrich nach Wärmeleitgruppe oder zementär.</summary>
     public const string BaseLeveling = "baseLeveling";
 
-    /// <summary>Gruppen beim Anfordern von Material: Sand, Zement, Dämmung, Sonstiges (Reiter über dem Textfeld).</summary>
+    /// <summary>Gruppen beim Erfassen von Material: Sand, Zement, Dämmung, Sonstiges (Reiter über dem Textfeld).</summary>
     public const string MaterialGroup = "materialGroup";
     public const string Construction = "construction";
     public const string StrengthClass = "strengthClass";

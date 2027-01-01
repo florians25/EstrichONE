@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * Mehr › Materialanforderungen: angeforderte Positionen aller Baustellen wie am Desktop (Modul „Bestellungen“, Recht „Material sehen“), je
+ * Mehr › Materialbedarf: erfasste Positionen aller Baustellen wie am Desktop (Modul „Bestellungen“, Recht „Material sehen“), je
  * Baustelle ein Abschnitt, nächster Termin zuerst. Das Büro hakt Positionen direkt als „Bestellt“ an und trägt bei Bedarf den
  * Händler ein oder stellt „Aus Lager“ bereit; Antippen öffnet das Material der Baustelle.
  */
@@ -64,7 +64,7 @@ fun MaterialOverviewScreen() {
     var filter by rememberSaveable { mutableStateOf(MaterialOverviewFilter.Open) }
     var search by rememberSaveable { mutableStateOf("") }
     val state = rememberLoad(filter) { session.api.materialOverview(filter) }
-    // Ein Wert für Ladezustand und Gruppen: sonst erscheint kurz „Keine Materialanforderungen“, obwohl Zeilen da sind.
+    // Ein Wert für Ladezustand und Gruppen: sonst erscheint kurz „Kein Material“, obwohl Zeilen da sind.
     val load = state.value
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
@@ -114,7 +114,7 @@ fun MaterialOverviewScreen() {
     }
     val today = remember { LocalDate.now(Dates.zone) }
     val groups = MaterialOverview.groups((load as? Load.Done)?.value.orEmpty(), search)
-    ScreenScaffold("Materialanforderungen") { padding ->
+    ScreenScaffold("Materialbedarf") { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable().testTag("materialOverview")) {
             item(key = "filter") {
                 OutlinedTextField(search, { search = it }, label = { Text("Material, Baustelle, Person oder Händler", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
@@ -124,9 +124,9 @@ fun MaterialOverviewScreen() {
                 }
             }
             if (load !is Load.Done || groups.isEmpty()) item(key = "state") {
-                LoadView(load, onRetry = { state.value = Load.Loading }, screen = "Materialanforderungen") {
-                    EmptyState(Icons.Outlined.Inventory2, if (search.isBlank()) "Keine Materialanforderungen" else "Nichts gefunden",
-                        "In dieser Auswahl steht kein angefordertes Material.".takeIf { search.isBlank() })
+                LoadView(load, onRetry = { state.value = Load.Loading }, screen = "Materialbedarf") {
+                    EmptyState(Icons.Outlined.Inventory2, if (search.isBlank()) "Kein Material" else "Nichts gefunden",
+                        "In dieser Auswahl steht kein Material.".takeIf { search.isBlank() })
                 }
             }
             items(groups, key = { it.bauakteId }) { group ->

@@ -48,7 +48,7 @@ class UiLogicTests {
         val task = de.estrichone.android.ui.SiteTask.Material
         val on = de.estrichone.core.AppModules()
         val off = de.estrichone.core.AppModules(mapOf(de.estrichone.core.AppModules.ORDERS to false))
-        assertEquals("Material anfordern", task.title)
+        assertEquals("Material erfassen", task.title)
         assertTrue(task.isAvailable(on, setOf("materials.request")))
         assertTrue(task.isAvailable(on, setOf("materials.manage")))
         assertEquals(false, task.isAvailable(on, setOf("materials.read")))

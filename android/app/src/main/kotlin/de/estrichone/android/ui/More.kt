@@ -173,7 +173,7 @@ fun MoreScreen() {
                         if (inquiries) RowItem("Anfragen", icon = Icons.Outlined.MarkEmailRead, subtitle = "Kundenanfragen ansehen und beantworten", showChevron = true,
                             onClick = { nav.push(Route.Inquiries) })
                         if (inquiries && material) RowDivider()
-                        if (material) RowItem("Materialanforderungen", icon = Icons.Outlined.Inventory2, subtitle = "Angefordertes Material aller Baustellen",
+                        if (material) RowItem("Materialbedarf", icon = Icons.Outlined.Inventory2, subtitle = "Erfasstes Material aller Baustellen",
                             showChevron = true, onClick = { nav.push(Route.MaterialOverview) }, modifier = Modifier.testTag("moreMaterialOverview"))
                     }
                 }

@@ -58,7 +58,7 @@ public static class Permissions
     public const string MaterialsRead = "materials.read";
     public const string MaterialsManage = "materials.manage";
 
-    /// <summary>Materialanforderung aus der Bauakte (Web und Apps): Material für sichtbare Bauakten anfordern; disponiert und bestellt das Büro.</summary>
+    /// <summary>Materialbedarf aus der Bauakte (Web und Apps): Material für sichtbare Bauakten erfassen; disponiert und bestellt das Büro.</summary>
     public const string MaterialsRequest = "materials.request";
     public const string FuelRecord = "fuel.record";
     public const string FuelManage = "fuel.manage";
@@ -150,7 +150,7 @@ public static class Permissions
         new("Kalender", "Gemeinsame und persönliche Kalender, Termine und Einladungen."),
         new("Personal", "Personalstamm, Urlaub und Abwesenheiten."),
         new("Stundenzettel", "Erfassung, Akkord und Abschluss der Stundenzettel."),
-        new("Material", "Material, Anforderungen und Bestellungen."),
+        new("Material", "Materialbedarf und Bestellungen."),
         new("Tankbelege", "Tankbelege erfassen, prüfen und ausgeben."),
         new("Lexware Office", "Belege, Beträge und Kunden aus Lexware Office. Für Mitarbeiter auf der Baustelle in der Regel nicht vergeben."),
         new("Verkauf", "Angebote, Auftragsbestätigungen, Rechnungen und Gutschriften in EstrichONE erfassen (Beträge)."),
@@ -203,8 +203,8 @@ public static class Permissions
         new(TimesheetsPiecework, "Stundenzettel", "Akkord pflegen: in übergebenen Stundenzetteln nur die Spalten Akkord, Anzahl Arbeiter und m² bearbeiten und zurück ans Büro geben", "Akkord pflegen"),
         new(TimesheetsRelease, "Stundenzettel", "Stundenzettel abschließen und wieder öffnen, PDF und Excel für den Steuerberater, Versand an den Steuerberater", "Stundenzettel abschließen"),
         new(MaterialsRead, "Material", "Material, Lieferanten und Bestellungen sehen", "Material sehen"),
-        new(MaterialsManage, "Material", "Materialstamm pflegen, Materialanforderungen disponieren und Material bestellen", "Material bestellen"),
-        new(MaterialsRequest, "Material", "Material für Bauakten anfordern (Materialanforderung in Web und Apps; disponieren und bestellen nur mit „Material bestellen“)", "Material anfordern"),
+        new(MaterialsManage, "Material", "Materialstamm pflegen, Materialbedarf disponieren und Material bestellen", "Material bestellen"),
+        new(MaterialsRequest, "Material", "Material für Bauakten erfassen (Materialbedarf in Web und Apps; disponieren und bestellen nur mit „Material bestellen“)", "Material erfassen"),
         new(FuelRecord, "Tankbelege", "Eigene Tankbelege erfassen und sehen (Apps und Web; für das Belegfoto zusätzlich „Dateien hochladen“)", "Eigene Tankbelege"),
         new(FuelManage, "Tankbelege", "Alle Tankbelege sehen, prüfen, freigeben, ablehnen, als erstattet bzw. gebucht markieren; Summen je Mitarbeiter und Monat, Auswertung je Fahrzeug, Excel-Tankliste übernehmen", "Tankbelege prüfen"),
         new(FuelExport, "Tankbelege", "Tankbelege ausgeben: Tankliste als Excel, CSV und PDF sowie CSV für die Buchhaltung", "Tankbelege ausgeben"),

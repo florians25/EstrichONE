@@ -19,7 +19,7 @@ describe('Bestellungen', () => {
   });
 });
 
-describe('Materialanforderungen', () => {
+describe('Materialbedarf', () => {
   it('Stand je Position ohne Gedankenstriche', async () => {
     const { requestStatus } = await import('../webapp/util/labels');
     expect(Object.keys(requestStatus)).toEqual(['requested', 'fromStock', 'ordered', 'delivered', 'done', 'rejected']);

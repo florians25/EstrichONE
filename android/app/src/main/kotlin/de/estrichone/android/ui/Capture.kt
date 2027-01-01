@@ -144,14 +144,14 @@ enum class SiteTask(val title: String, val icon: ImageVector) {
     Defect("Mangel melden", Icons.Outlined.ReportProblem),
     Task("Aufgabe anlegen", Icons.AutoMirrored.Outlined.Assignment),
     Note("Notiz schreiben", Icons.AutoMirrored.Outlined.StickyNote2),
-    Material("Material anfordern", Icons.Outlined.Inventory2),
+    Material("Material erfassen", Icons.Outlined.Inventory2),
     Open("Baustelle öffnen", Icons.Outlined.Folder);
 
     fun with(bauakteId: String?) = CaptureRequest(this, bauakteId)
 
     /**
      * Gehört zu einem eingeschalteten Modul (Systemeinstellungen › Module) und erlaubt es die Rolle? Der Bauarbeiter sieht nur
-     * Tagesbericht, Fotos, Videos und „Material anfordern“. Ohne geladene Rechte wird alles angeboten (der Server entscheidet).
+     * Tagesbericht, Fotos, Videos und „Material erfassen“. Ohne geladene Rechte wird alles angeboten (der Server entscheidet).
      */
     fun isAvailable(modules: AppModules, permissions: Set<String> = emptySet()): Boolean {
         val rights = BauakteRights.orUnknown(permissions)

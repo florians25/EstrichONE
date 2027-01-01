@@ -4,7 +4,7 @@ import Foundation
 /// Rechte selbst (403 bzw. abgelehnte Änderung); die App blendet nur aus, was ohnehin nicht ginge.
 ///
 /// Der Bauarbeiter (Standardrolle „Baustelle“) hat nur „Bauakten sehen“, „Tagesberichte schreiben“, „Dateien hochladen“,
-/// „Material anfordern“ und „Eigene Einsätze sehen“: keine Stammdaten, Notizen, Aufgaben, Prüfungen, Dokumente,
+/// „Material erfassen“ und „Eigene Einsätze sehen“: keine Stammdaten, Notizen, Aufgaben, Prüfungen, Dokumente,
 /// Kunden oder Planung.
 public struct BauakteRights: Equatable, Sendable {
     public let permissions: Set<String>

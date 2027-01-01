@@ -211,7 +211,7 @@ Die Schaltflächen im Kopf (bei üblicher Fensterbreite ab 1280 Pixel alle sicht
   Beteiligten der Baustelle an (Abschnitt 8.2). Chattet Ihr Betrieb in Microsoft Teams, öffnet dasselbe Symbol den
   Teamchat in Teams bzw. legt ihn an.
 - **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
-- **Material anfordern**: öffnet das Fenster zum Anfordern von Material (Kapitel 7).
+- **Material erfassen**: öffnet das Fenster zum Erfassen von Material (Kapitel 7).
 - **Aktionen**: Ausdrucke und weitere Funktionen, nach Themen gegliedert, siehe Tabelle unten. Ist Microsoft Teams eingerichtet (Abschnitt 9
   „Microsoft Teams“), steht hier das Untermenü **Teamchat**:
   - **In Teams öffnen**: öffnet den verknüpften Chat bzw. Kanal in Teams.
@@ -746,8 +746,8 @@ Entwurf, zurückgezogen). Neue Aufmaße verwenden die neueste gültige Ausgabe; 
 ## Material und Einsätze
 
 Der Abschnitt **Material** berechnet aus Räumen und Flächen den **Materialbedarf** (Volumen = Fläche × Estrichdicke,
-aufgerundet auf 0,5 m³; Dämmung auf volle m²) mit einstellbarer **Reserve** in Prozent. **Auswahl anfordern** übernimmt die
-Positionen als Materialanforderung; daneben stehen die **Materialanforderungen** mit ihrem Stand, die **Materialliste (PDF)** und die **Bestellungen für diese Baustelle** (Kapitel 7). Oben in der Bauakte öffnet **Material anfordern** dieselbe Erfassung.
+aufgerundet auf 0,5 m³; Dämmung auf volle m²) mit einstellbarer **Reserve** in Prozent. **In den Materialbedarf übernehmen** setzt die
+gewählten Positionen auf die Liste; daneben steht der **Materialbedarf** mit dem Stand je Position, die **Materialliste (PDF)** und die **Bestellungen für diese Baustelle** (Kapitel 7). Oben in der Bauakte öffnet **Material erfassen** dieselbe Erfassung.
 
 Unter **Einsätze** sehen Sie alle geplanten Einsätze der Baustelle mit Tag, Zeit, Tätigkeit, Kolonne und Geräten.
 **Einsatz planen** legt einen neuen Einsatz an, **Zur Plantafel** springt in die Planung (Kapitel 5).

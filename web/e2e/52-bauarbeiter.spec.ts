@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
 
 // Rolle „Baustelle“ (Bauarbeiter, strenge Vorgabe): nur eingeplante Bauakten lesen, keine Stammdaten ändern, keine Kunden, Planung,
-// Dokumente oder Verwaltung. Schreiben nur Tagesbericht (Bautagebuch) und Materialanforderung. Der Server lehnt alles andere mit 403 ab.
+// Dokumente oder Verwaltung. Schreiben nur Tagesbericht (Bautagebuch) und Materialbedarf. Der Server lehnt alles andere mit 403 ab.
 test.describe.configure({ mode: 'serial' });
 
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -59,7 +59,7 @@ test('Bauarbeiter: nur die eingeplante Bauakte, ohne Bearbeiten, Kunden, Planung
   // Navigation nur Übersicht, Tagesübersicht und Bauakten.
   const navigation = page.locator('.sapTntSideNavigation');
   await expect(navigation.getByText('Bauakten', { exact: true })).toBeVisible({ timeout: 30_000 });
-  for (const hidden of ['Kunden', 'Dokumente', 'Baustellenkarte', 'Kolonnenplanung', 'Cockpit', 'Materialanforderungen', 'Verwaltung', 'Kalender']) {
+  for (const hidden of ['Kunden', 'Dokumente', 'Baustellenkarte', 'Kolonnenplanung', 'Cockpit', 'Materialbedarf', 'Verwaltung', 'Kalender']) {
     await expect(navigation.getByText(hidden, { exact: true })).toHaveCount(0);
   }
   await expect(page.getByText('Meine Einsätze heute')).toBeVisible();
@@ -101,7 +101,7 @@ test('Bauarbeiter: nur die eingeplante Bauakte, ohne Bearbeiten, Kunden, Planung
   expect(mine.json.assignments.map((a) => a.bauakteId)).toEqual([ids.planned]);
 });
 
-test('Bauarbeiter: Tagesbericht und Materialanforderung funktionieren', async ({ page }) => {
+test('Bauarbeiter: Tagesbericht und Materialbedarf funktionieren', async ({ page }) => {
   await signIn(page, worker.login, worker.password);
   await page.goto(`/bauakten/${ids.planned}`);
   await expect(page.getByRole('heading', { name: plannedTitle })).toBeVisible({ timeout: 30_000 });
@@ -116,10 +116,10 @@ test('Bauarbeiter: Tagesbericht und Materialanforderung funktionieren', async ({
 
   await openSection(page, 'Material');
   await page.locator('[id$="materialRequestButton"]').click();
-  const request = page.getByRole('dialog', { name: /^Material anfordern/ });
+  const request = page.getByRole('dialog', { name: /^Material erfassen/ });
   await request.locator('#matReqEntry input').fill('Randdämmstreifen 8 mm');
-  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
-  await expect(toast(page)).toContainText('1 Position angefordert');
+  await request.getByRole('button', { name: 'Erfassen', exact: true }).click();
+  await expect(toast(page)).toContainText('1 Position erfasst');
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');
   await expect(shop.getByRole('row').filter({ has: page.locator('input[value="Randdämmstreifen 8 mm"]') })).toHaveCount(1);
   await shot(page, 'web-materialanforderung-bauarbeiter');

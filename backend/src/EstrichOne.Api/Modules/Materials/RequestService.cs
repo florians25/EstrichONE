@@ -11,7 +11,7 @@ namespace EstrichOne.Api.Modules.Materials;
 /// <summary>Eintrag im Verlauf einer Position.</summary>
 public sealed record MaterialLineEventResponse(MaterialRequestStatus Status, string StatusText, DateTimeOffset At, string? ByName, string? Note);
 
-/// <summary>Angeforderte Position.</summary>
+/// <summary>Erfasste Position.</summary>
 /// <param name="Source"><c>lexware</c>, <c>material</c> oder <c>free</c>.</param>
 /// <param name="OrderNumber">Bestellung, in der die Position bestellt ist (mit Status und Liefertermin).</param>
 /// <param name="DeliveryMode">Lieferung auf die Baustelle (<c>site</c>) oder Abholung im Lager (<c>pickup</c>).</param>
@@ -25,13 +25,13 @@ public sealed record MaterialRequestLineResponse(
     MaterialDeliveryMode DeliveryMode = MaterialDeliveryMode.Site, Guid? PhotoFileId = null, IReadOnlyList<MaterialLineEventResponse>? History = null,
     string? OrderedFrom = null);
 
-/// <summary>Materialanforderung einer Bauakte.</summary>
-/// <param name="CanEdit">Noch nicht disponiert und von Ihnen angefordert (oder Recht „Material bestellen“).</param>
+/// <summary>Materialbedarf einer Bauakte.</summary>
+/// <param name="CanEdit">Noch nicht disponiert und von Ihnen erfasst (oder Recht „Material bestellen“).</param>
 public sealed record MaterialRequestResponse(
     Guid Id, Guid BauakteId, string? BauakteNumber, string? BauakteTitle, Guid RequestedByUserId, string? RequestedByName, DateTimeOffset RequestedAt,
     DateOnly? NeededBy, string? Notes, string Source, IReadOnlyList<MaterialRequestLineResponse> Lines, bool CanEdit, long Version);
 
-/// <summary>Zeile der Disposition: angeforderte Position mit Bauakte, Anforderndem und Termin.</summary>
+/// <summary>Zeile der Disposition: erfasste Position mit Bauakte, Anforderndem und Termin.</summary>
 public sealed record MaterialRequestLineView(
     MaterialRequestLineResponse Line, Guid RequestId, Guid BauakteId, string? BauakteNumber, string? BauakteTitle, string? BauakteAddress,
     string? RequestedByName, DateTimeOffset RequestedAt, DateOnly? NeededBy, string? RequestNotes);
@@ -100,7 +100,7 @@ internal sealed record RequestResult<T>(T? Value, OrderFailure Failure = OrderFa
     public static RequestResult<T> Fail(OrderFailure failure, string message) => new(default, failure, message);
 }
 
-/// <summary>Materialanforderungen: erfassen (Bauakte, Apps), disponieren (Lager, erledigt, abgelehnt), in Bestellungen umwandeln, Stand aus der Bestellung.</summary>
+/// <summary>Materialbedarf: erfassen (Bauakte, Apps), disponieren (Lager, erledigt, abgelehnt), in Bestellungen umwandeln, Stand aus der Bestellung.</summary>
 internal sealed class RequestService(
     EstrichOneDbContext db, IBauakteAccess access, ICurrentUser currentUser, TimeProvider clock, OrderService orders, ILexwareArticleDirectory lexwareArticles,
     IBauakteHistory history)
@@ -123,7 +123,7 @@ internal sealed class RequestService(
         var existing = await db.Set<MaterialRequest>().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (existing is not null && (existing.BauakteId != request.BauakteId || (!rights.Manage && existing.RequestedByUserId != currentUser.UserId)))
         {
-            return RequestResult<MaterialRequest>.Fail(OrderFailure.Forbidden, "Diese Anforderung ändert nur, wer sie erfasst hat, oder das Büro.");
+            return RequestResult<MaterialRequest>.Fail(OrderFailure.Forbidden, "Diese Position ändert nur, wer sie erfasst hat, oder das Büro.");
         }
 
         var lines = request.Lines ?? [];
@@ -208,7 +208,7 @@ internal sealed class RequestService(
 
     /// <summary>
     /// Einkaufsliste: Zeile anlegen oder ändern. Neue Zeilen kommen in die fortlaufende Liste der Bauakte. Ändern dürfen alle mit
-    /// „Material anfordern“, solange die Zeile nicht in einer Bestellung ist; danach nur das Büro.
+    /// „Material erfassen“, solange die Zeile nicht in einer Bestellung ist; danach nur das Büro.
     /// </summary>
     public async Task<RequestResult<MaterialRequestLine>> SaveLineAsync(Guid id, SaveShoppingLine request, OrderRights rights, string source,
         CancellationToken cancellationToken)
@@ -237,7 +237,7 @@ internal sealed class RequestService(
         {
             if (owner is null)
             {
-                // Fortlaufende Liste: an die jüngste Anforderung der Bauakte anhängen, sonst eine neue beginnen.
+                // Fortlaufende Liste: an die jüngste Position der Bauakte anhängen, sonst eine neue beginnen.
                 var list = await db.Set<MaterialRequest>().Where(r => r.BauakteId == request.BauakteId).OrderByDescending(r => r.CreatedAt)
                     .FirstOrDefaultAsync(cancellationToken);
                 if (list is null)
@@ -322,7 +322,7 @@ internal sealed class RequestService(
 
     /// <summary>
     /// Zeilen des Materialbedarfs werden oft kurz nacheinander gespeichert (Enter, nächste Zeile; Menge und Bemerkung ändern; Abgleich der App).
-    /// Alle hängen an derselben Anforderung, deren Version die optimistische Sperre trägt. Speichern zwei Anfragen gleichzeitig, ging die
+    /// Alle hängen an derselben Position, deren Version die optimistische Sperre trägt. Speichern zwei Anfragen gleichzeitig, ging die
     /// zweite bisher mit einem Fehler verloren (die Zeile fehlte danach in Liste und PDF). Jetzt wird nur die Version neu gelesen und erneut
     /// gespeichert; die Zeilen selbst überschneiden sich nicht.
     /// </summary>
@@ -423,7 +423,7 @@ internal sealed class RequestService(
         return used.Concat(suppliers).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>Lager, erledigt, abgelehnt oder zurück auf angefordert (je Position).</summary>
+    /// <summary>Lager, erledigt, abgelehnt oder zurück auf erfasst (je Position).</summary>
     public async Task<RequestResult<int>> DecideAsync(DecideRequestLinesRequest request, CancellationToken cancellationToken)
     {
         var lines = await LinesAsync(request.LineIds, cancellationToken);
@@ -471,7 +471,7 @@ internal sealed class RequestService(
         return new(lines.Count);
     }
 
-    /// <summary>Positionen in eine Bestellung (Entwurf) umwandeln; Bestellung und Anforderungen bleiben verknüpft.</summary>
+    /// <summary>Positionen in eine Bestellung (Entwurf) umwandeln; Bestellung und Positionen bleiben verknüpft.</summary>
     public async Task<RequestResult<MaterialOrder>> OrderAsync(OrderRequestLinesRequest request, OrderRights rights, CancellationToken cancellationToken)
     {
         var lines = await LinesAsync(request.LineIds, cancellationToken);
@@ -522,7 +522,7 @@ internal sealed class RequestService(
         }
 
         var supplier = await db.Set<Supplier>().AsNoTracking().Where(s => s.Id == order.SupplierId).Select(s => s.Name).SingleAsync(cancellationToken);
-        orders.AddEvent(order, "status", $"Aus Materialanforderungen erstellt ({ordered.Count} Positionen aus {bauakten.Count} Bauakte{(bauakten.Count == 1 ? "" : "n")}).");
+        orders.AddEvent(order, "status", $"Aus dem Materialbedarf erstellt ({ordered.Count} Positionen aus {bauakten.Count} Bauakte{(bauakten.Count == 1 ? "" : "n")}).");
         foreach (var group in ordered.GroupBy(l => l.Request.BauakteId))
         {
             history.Record(group.Key, RequestHistoryActions.Ordered, new Dictionary<string, string?>
@@ -565,7 +565,7 @@ internal sealed class RequestService(
 }
 
 /// <summary>
-/// Stand der Anforderungspositionen aus der verknüpften Bestellung: bestellt, geliefert (Wareneingang vollständig) oder wieder angefordert
+/// Stand der Anforderungspositionen aus der verknüpften Bestellung: bestellt, geliefert (Wareneingang vollständig) oder wieder erfasst
 /// (Bestellung storniert, gelöscht oder Position entfernt). Aufruf nach jeder Änderung der Bestellung, vor <c>SaveChanges</c>.
 /// </summary>
 internal sealed class RequestLinks(EstrichOneDbContext db, IBauakteHistory history, TimeProvider clock)

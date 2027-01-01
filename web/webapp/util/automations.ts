@@ -24,7 +24,7 @@ export const triggers: Record<AutomationTrigger, { text: string; timed?: boolean
 	acceptanceCompleted: { text: "Abnahme wird abgeschlossen" },
 	confirmationConfirmed: { text: "Kunde bestätigt ein Dokument" },
 	confirmationRejected: { text: "Kunde lehnt ein Dokument ab" },
-	materialRequested: { text: "Material wird angefordert" },
+	materialRequested: { text: "Material wird erfasst" },
 	measurementFinalized: { text: "Aufmaß wird abgeschlossen" },
 	subcontractorFeedback: { text: "Subunternehmer meldet sich" },
 	mailFailed: { text: "E-Mail an den Kunden schlägt fehl" },

@@ -413,7 +413,7 @@ export default class ObjectController extends BaseController {
 		this.setQuery({ abschnitt: "aufgaben" });
 	}
 
-	/** Material anfordern: eigenes Fenster, ohne den Abschnitt zu wechseln. */
+	/** Material erfassen: eigenes Fenster, ohne den Abschnitt zu wechseln. */
 	onOrderMaterial(): void {
 		const b = this.cur();
 		void openMaterialRequest({ bauakteId: b.id, title: [b.number, b.title].filter(Boolean).join(" ") });

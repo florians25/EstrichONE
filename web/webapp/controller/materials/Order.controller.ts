@@ -66,7 +66,7 @@ export default class Order extends BaseController {
 			const received = l.receivedQuantity ?? 0;
 			const shown = ["partiallyDelivered", "delivered"].includes(o.status) || received > 0;
 			return {
-				...l, sourceText: [lineSources[l.source ?? "free"], l.requestBauakte ? `angefordert für ${l.requestBauakte}` : null].filter(Boolean).join(", "), quantityText: quantity(l.quantity), articleNumber: l.articleNumber ?? "",
+				...l, sourceText: [lineSources[l.source ?? "free"], l.requestBauakte ? `erfasst für ${l.requestBauakte}` : null].filter(Boolean).join(", "), quantityText: quantity(l.quantity), articleNumber: l.articleNumber ?? "",
 				receivedText: shown ? `${quantity(received)} ${l.unit}` : "", receivedState: received >= l.quantity ? "Success" : received > 0 ? "Warning" : "None",
 				priceText: l.unitPrice != null ? money(l.unitPrice) : "", totalText: l.total != null ? money(l.total) : "",
 			};

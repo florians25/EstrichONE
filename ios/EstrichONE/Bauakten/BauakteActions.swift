@@ -75,7 +75,7 @@ enum BauakteAction: String, Identifiable {
         case .inspection: "Erstbegehung"
         case .acceptance: "Abnahme mit Unterschrift"
         case .measurement: "CM-Messung"
-        case .material: "Material anfordern"
+        case .material: "Material erfassen"
         case .materialList: "Materialbedarf"
         case .project: "Basisdaten erfassen"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "Basisdaten erfassen"

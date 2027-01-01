@@ -64,7 +64,7 @@ public sealed record BulkRemoveMaterialsRequest([property: Required, MaxLength(M
 public sealed record BulkRemoveMaterialItem(Guid Id, string? Name, string Action, string? Reason);
 
 /// <param name="Deleted">Gelöschte Artikel (nirgends verwendet).</param>
-/// <param name="Deactivated">Artikel, die in Bestellungen, Materialanforderungen oder „Artikel und Leistungen“ verwendet werden: inaktiv gesetzt statt gelöscht.</param>
+/// <param name="Deactivated">Artikel, die in Bestellungen, Materialbedarf oder „Artikel und Leistungen“ verwendet werden: inaktiv gesetzt statt gelöscht.</param>
 public sealed record BulkRemoveMaterialsResponse(int Deleted, int Deactivated, int NotFound, IReadOnlyList<BulkRemoveMaterialItem> Items);
 
 internal static class MaterialEndpoints
@@ -88,13 +88,13 @@ internal static class MaterialEndpoints
         materials.MapDelete("/{id:guid}", DeleteMaterialAsync).WithName("DeleteMaterial")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.MaterialsManage);
         materials.MapPost("/bulk-remove", BulkRemoveAsync).WithName("BulkRemoveMaterials")
-            .WithSummary("Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialanforderungen, Artikel und Leistungen) nur inaktiv gesetzt")
+            .WithSummary("Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialbedarf, Artikel und Leistungen) nur inaktiv gesetzt")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.MaterialsManage);
     }
 
     /// <summary>
     /// Mehrfach entfernen wie bei Kunden: Was nirgends verwendet wird, wird gelöscht. Artikel mit Verweisen aus Bestellungen,
-    /// Materialanforderungen oder „Artikel und Leistungen“ bleiben erhalten und werden inaktiv gesetzt, damit Belege und
+    /// Materialbedarf oder „Artikel und Leistungen“ bleiben erhalten und werden inaktiv gesetzt, damit Belege und
     /// Auswertungen vollständig bleiben. Nichts wird in Lexware Office gelöscht.
     /// </summary>
     private static async Task<Results<Ok<BulkRemoveMaterialsResponse>, ProblemHttpResult>> BulkRemoveAsync(BulkRemoveMaterialsRequest request,
@@ -137,7 +137,7 @@ internal static class MaterialEndpoints
 
             if (inRequests.Contains(id))
             {
-                uses.Add("Materialanforderungen");
+                uses.Add("Materialbedarf");
             }
 
             if (inCatalog.Contains(id))

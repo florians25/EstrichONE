@@ -379,7 +379,7 @@ private fun HomeSearch(onClick: () -> Unit) {
     }
 }
 
-/** „⋮“ oben rechts auf Heute: Synchronisation, Meine Woche, „Material anfordern“ (mit Baustellenauswahl) und, wenn verknüpft, Microsoft Teams. */
+/** „⋮“ oben rechts auf Heute: Synchronisation, Meine Woche, „Material erfassen“ (mit Baustellenauswahl) und, wenn verknüpft, Microsoft Teams. */
 @Composable
 private fun HomeOverflow() {
     val nav = LocalNav.current
@@ -396,7 +396,7 @@ private fun HomeOverflow() {
                 onClick = { open = false; nav.push(Route.Sync) })
             DropdownMenuItem(text = { Text("Meine Woche") }, leadingIcon = { Icon(Icons.Filled.CalendarMonth, null) },
                 onClick = { open = false; nav.push(Route.Week) })
-            // Material anfordern: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
+            // Material erfassen: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
             if (SiteTask.Material.isAvailable(modules, permissions)) {
                 DropdownMenuItem(text = { Text(SiteTask.Material.title) }, leadingIcon = { Icon(SiteTask.Material.icon, null) },
                     onClick = { open = false; nav.captureTask = SiteTask.Material.with(null) })
@@ -494,7 +494,7 @@ private fun NewMessageCard(c: ChatConversation, canReply: Boolean, onOpen: () ->
 /**
  * Hauptkarte des laufenden bzw. nächsten Einsatzes: Uhrzeit mit „Jetzt“/„in 2 Std.“, Bauvorhaben mit Nummer und Status,
  * Adresse, Leistung (Tätigkeit und Kennwerte laut Basisdaten), Kolonne, Fahrzeuge, Zugangshinweise, Kennzahlen und darunter
- * die Schnellaktionen Route, Anrufen, Chat und Bauakte. Foto, Tagebuch, Mangel und „Material anfordern“ stehen im Menü „⋮“ der Karte.
+ * die Schnellaktionen Route, Anrufen, Chat und Bauakte. Foto, Tagebuch, Mangel und „Material erfassen“ stehen im Menü „⋮“ der Karte.
  * Mit [expanded] = false als kompakte Zeile.
  */
 @OptIn(ExperimentalLayoutApi::class)

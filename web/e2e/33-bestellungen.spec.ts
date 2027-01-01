@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, openMaterialRequest, openSection, signIn, toast } from './helpers';
 import { fetchPdfText } from './pdfText';
 
-// Bestellmodul: Materialanforderung aus der Bauakte mit Artikelsuche (Materialstamm und Lexware Office), Materialliste als PDF,
+// Bestellmodul: Materialbedarf aus der Bauakte mit Artikelsuche (Materialstamm und Lexware Office), Materialliste als PDF,
 // Disposition (Lager oder Bestellung), Bestellung mit PDF-Vorschau und E-Mail mit PDF im Anhang, Wareneingang, Einstellung
 // „Material ausschließlich aus Lexware Office“.
 test.describe.configure({ mode: 'serial' });
@@ -22,7 +22,7 @@ async function savePdf(page: Page, url: string, name: string) {
   writeFileSync(`${shots}/${name}`, Buffer.from(base64, 'base64'));
 }
 
-test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Wareneingang', async ({ page }) => {
+test('Material erfassen, disponieren, bestellen mit Vorschau und E-Mail, Wareneingang', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { lexware: true, lexwareArticles: true, orders: true, materials: true } })).status).toBe(200);
   // E-Mail-Konto (Versand läuft im Hintergrund; hier zählt, dass die Mail mit Anhang im Versandprotokoll steht).
@@ -48,14 +48,14 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
     id: bauakteId, title: 'Wohnanlage Isarauen', street: 'Auenweg 12', postalCode: '84034', city: 'Landshut', status: 'planned',
   })).status).toBe(201);
 
-  // Bauakte: Material anfordern im eigenen Fenster, ohne Lieferant und Lager; Enter setzt den Text auf die Liste.
+  // Bauakte: Material erfassen im eigenen Fenster, ohne Lieferant und Lager; Enter setzt den Text auf die Liste.
   await page.goto(`/bauakten/${bauakteId}`);
   const request = await openMaterialRequest(page);
   const entry = request.locator('#matReqEntry input');
   const group = (name: string) => request.locator('#matReqGroup').getByText(name, { exact: true }).click();
   const material = (row: number) => request.locator('tbody tr.sapMLIB').nth(row).locator('input').first();
   const amount = (row: number) => request.locator('tbody tr.sapMLIB').nth(row).getByRole('spinbutton');
-  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
+  await request.getByRole('button', { name: 'Erfassen', exact: true }).click();
   await expect(request).toContainText('Bitte mindestens eine Position eintragen.');
   // Freie Eingabe: Menge und Einheit werden erkannt, zwei Positionen in einem Satz werden zwei Zeilen.
   await entry.fill('10 Rollen Folie, 2 Eimer Haftgrund');
@@ -99,11 +99,11 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   // Suche über die Artikelnummer: gleichnamige Artikel (z. B. aus Lexware Office) bleiben außen vor.
   await pick(1, 'RD-10', /Randdämmstreifen 10 mm/);
   await amount(1).fill('8');
-  // Was noch im Textfeld steht, wird mit angefordert.
+  // Was noch im Textfeld steht, wird mit erfasst.
   await entry.fill('Kantenschutz');
   if (shots) await page.screenshot({ path: `${shots}/material-anfordern-fenster.png` });
-  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
-  await expect(toast(page)).toContainText('3 Positionen angefordert');
+  await request.getByRole('button', { name: 'Erfassen', exact: true }).click();
+  await expect(toast(page)).toContainText('3 Positionen erfasst');
   await expect(request).toBeHidden();
   await openSection(page, 'Material');
   await expect(page.locator('[data-sap-ui$="--needsTable"]')).toBeVisible();
@@ -198,7 +198,7 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   await page.getByRole('option', { name: 'Baustoffhandel Isartal KG' }).click();
   await convert.getByRole('button', { name: 'Bestellung anlegen' }).click();
   await expect(page).toHaveURL(/\/bestellungen\/[0-9a-f-]{36}/);
-  await expect(page.locator('[data-sap-ui$="--orderLines"]')).toContainText('angefordert für');
+  await expect(page.locator('[data-sap-ui$="--orderLines"]')).toContainText('erfasst für');
 
   // Objektseite: Vorschau mit echtem PDF, E-Mail mit Anhang.
   await page.locator('[data-sap-ui$="--orderSend"]').click();

@@ -1,6 +1,6 @@
 /**
  * Mehrere Artikel des Materialstamms entfernen: Texte für Bestätigung und Ergebnis (ohne UI5, Vitest). Der Server löscht
- * nur Artikel ohne Verwendung; Artikel aus Bestellungen, Materialanforderungen oder „Artikel und Leistungen“ setzt er
+ * nur Artikel ohne Verwendung; Artikel aus Bestellungen, Materialbedarf oder „Artikel und Leistungen“ setzt er
  * inaktiv, damit Belege vollständig bleiben (wie Löschen oder Archivieren bei Kunden).
  */
 
@@ -13,7 +13,7 @@ const articles = (n: number) => `${n} Artikel`;
 /** Bestätigung mit Anzahl, z. B. „25 Artikel löschen?“. */
 export function bulkRemoveQuestion(count: number, all: boolean): string {
 	const what = all ? `Alle ${articles(count)} der Liste` : articles(count);
-	return `${what} löschen?\n\nArtikel, die in Bestellungen, Materialanforderungen oder unter „Artikel und Leistungen“ verwendet werden, `
+	return `${what} löschen?\n\nArtikel, die in Bestellungen, im Materialbedarf oder unter „Artikel und Leistungen“ verwendet werden, `
 		+ "bleiben erhalten und werden stattdessen inaktiv gesetzt. In Lexware Office wird nichts gelöscht.";
 }
 

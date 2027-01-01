@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EstrichOne.Api.Modules.Materials;
 
 /// <summary>
-/// Materialanforderungen (Modul „Bestellungen“): anfordern mit „Material anfordern“ (Monteure, Bauleitung), disponieren und bestellen
+/// Materialbedarf (Modul „Bestellungen“): erfassen mit „Material erfassen“ (Monteure, Bauleitung), disponieren und bestellen
 /// mit „Material bestellen“ (Büro), lesen mit „Material sehen“. Materialliste und Kommissionierliste als PDF.
 /// </summary>
 internal static class RequestEndpoints
@@ -18,13 +18,13 @@ internal static class RequestEndpoints
     public static void Map(IEndpointRouteBuilder api)
     {
         var requests = api.MapGroup("/material-requests").WithTags("Material").RequireModule(AppModules.Orders);
-        requests.MapGet("/", ListAsync).WithName("ListMaterialRequests").WithSummary("Materialanforderungen einer Bauakte (bauakteId) mit Stand je Position")
+        requests.MapGet("/", ListAsync).WithName("ListMaterialRequests").WithSummary("Materialbedarf einer Bauakte (bauakteId) mit Stand je Position")
             .RequireAnyPermission(Permissions.MaterialsRead, Permissions.MaterialsRequest);
         requests.MapPut("/{id:guid}", SaveAsync).WithName("SaveMaterialRequisition")
-            .WithSummary("Material anfordern bzw. Anforderung ändern (solange keine Position disponiert ist)")
+            .WithSummary("Material erfassen bzw. Position ändern (solange keine Position disponiert ist)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
-        requests.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteMaterialRequest").WithSummary("Noch nicht disponierte Anforderung zurückziehen")
+        requests.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteMaterialRequest").WithSummary("Noch nicht disponierte Position zurückziehen")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
         requests.MapPut("/lines/{id:guid}", SaveLineAsync).WithName("SaveShoppingListLine")
@@ -36,14 +36,14 @@ internal static class RequestEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
         requests.MapGet("/lines", LinesAsync).WithName("ListMaterialRequestLines")
-            .WithSummary("Disposition: angeforderte Positionen aller Bauakten; status=open (Vorgabe: angefordert), all oder ein Status; bauakteId, search, neededTo")
+            .WithSummary("Disposition: erfasste Positionen aller Bauakten; status=open (Vorgabe: erfasst), all oder ein Status; bauakteId, search, neededTo")
             .RequirePermission(Permissions.MaterialsRead);
         requests.MapGet("/merchants", async (RequestService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.MerchantsAsync(cancellationToken))).WithName("ListMaterialMerchants")
             .WithSummary("Vorschläge zu „Bestellt bei“: zuletzt eingetragene Händler, danach die Lieferanten")
             .RequirePermission(Permissions.MaterialsManage);
         requests.MapPost("/lines/decide", DecideAsync).WithName("DecideMaterialRequestLines")
-            .WithSummary("Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert")
+            .WithSummary("Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf erfasst")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.MaterialsManage);
         requests.MapPost("/lines/order", OrderAsync).WithName("OrderMaterialRequestLines")
@@ -97,7 +97,7 @@ internal static class RequestEndpoints
 
         if (!rights.Manage && request.RequestedByUserId != currentUser.UserId)
         {
-            return Fail(OrderFailure.Forbidden, "Diese Anforderung zieht nur zurück, wer sie erfasst hat, oder das Büro.");
+            return Fail(OrderFailure.Forbidden, "Diese Position zieht nur zurück, wer sie erfasst hat, oder das Büro.");
         }
 
         try
@@ -154,7 +154,7 @@ internal static class RequestEndpoints
             query = query.Where(r => r.NeededBy == null || r.NeededBy <= to);
         }
 
-        // Die jüngsten Anforderungen zuerst begrenzen (die Ausgabe wird unten nach Termin sortiert), damit neue Zeilen nie herausfallen.
+        // Die jüngsten Positionen zuerst begrenzen (die Ausgabe wird unten nach Termin sortiert), damit neue Zeilen nie herausfallen.
         var requests = await query.OrderByDescending(r => r.CreatedAt).Take(1000).ToListAsync(cancellationToken);
         requests.Reverse();
         var wanted = status switch

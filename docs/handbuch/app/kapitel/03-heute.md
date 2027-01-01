@@ -13,7 +13,7 @@ danach alles Weitere. Von oben nach unten:
 
 1. Der dunkelblaue **Kopf** mit **Begrüßung** („Guten Morgen, M. Huber“) und **Datum**. Nur wenn der Server einen Eintrag nicht
    übernehmen konnte, erscheint rechts die Kapsel **Prüfen**; ein Tipp öffnet die Synchronisation. Oben rechts stehen der **Kalender**
-   (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
+   (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material erfassen**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
    Eine angekündigte **Wartung**, eine **Störung** oder eine **Warnung** steht als farbige Karte direkt darunter, vor allem
    anderen (höchstens zwei); ein Tipp öffnet die Details.
@@ -87,13 +87,13 @@ Direkt unter dem Einsatz liegen vier gleich breite Schaltflächen, gut mit Hands
 | **Route** | Karten-App mit der Baustelle als Ziel |
 | **Anrufen** | wählt den Ansprechpartner vor Ort |
 | **Chat** | öffnet den Chat der Baustelle im Tab **Chat** (sonst die Liste) |
-| **Mehr** | **Foto aufnehmen**, **Bautagebuch-Eintrag**, **Mangel melden**, **Material anfordern** und **Bauakte öffnen** |
+| **Mehr** | **Foto aufnehmen**, **Bautagebuch-Eintrag**, **Mangel melden**, **Material erfassen** und **Bauakte öffnen** |
 
 Eine Zeiterfassung am Einsatz gibt es hier nicht: Was gemacht wurde, halten Sie im **Tagesbericht** fest (über **Mehr**
 oder in der Bauakte).
 
-**Material anfordern** öffnet die Erfassung im Vollbild (Kapitel 4, Abschnitt „Material“); für
-eine andere Baustelle wählen Sie oben rechts **Weitere Aktionen** → **Material anfordern** und dann die Baustelle.
+**Material erfassen** öffnet die Erfassung im Vollbild (Kapitel 4, Abschnitt „Material“); für
+eine andere Baustelle wählen Sie oben rechts **Weitere Aktionen** → **Material erfassen** und dann die Baustelle.
 Bei jedem Einsatz geht es auch ohne Zielen: **langes Drücken** zeigt alle Handgriffe, **Wischen nach rechts** bietet
 **Foto** und **Mangel**, **Wischen nach links** **Route** und **Anrufen**.
 

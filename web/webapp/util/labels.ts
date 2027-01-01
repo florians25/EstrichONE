@@ -209,9 +209,9 @@ export const orderStatus: Record<OrderStatus, { text: string; tone: Tone }> = {
 	draft: { text: "Entwurf", tone: "None" }, ordered: { text: "Bestellt", tone: "Information" }, confirmed: { text: "Bestätigt", tone: "Information" },
 	partiallyDelivered: { text: "Teilweise geliefert", tone: "Warning" }, delivered: { text: "Geliefert", tone: "Success" }, cancelled: { text: "Storniert", tone: "Error" },
 };
-/** Stand einer angeforderten Position (Materialanforderung). */
+/** Stand einer erfassten Position (Materialbedarf). */
 export const requestStatus: Record<MaterialRequestStatus, { text: string; tone: Tone }> = {
-	requested: { text: "Angefordert", tone: "Information" }, fromStock: { text: "Aus Lager bereitgestellt", tone: "Success" },
+	requested: { text: "Erfasst", tone: "Information" }, fromStock: { text: "Aus Lager bereitgestellt", tone: "Success" },
 	ordered: { text: "Bestellt", tone: "Success" }, delivered: { text: "Geliefert", tone: "Success" }, done: { text: "Erledigt", tone: "None" },
 	rejected: { text: "Abgelehnt", tone: "Error" },
 };
@@ -374,8 +374,8 @@ export const auditTexts: Record<string, string> = {
 	"bauakte.measurement_created": "Aufmaß angelegt", "bauakte.measurement_finalized": "Aufmaß abgeschlossen", "bauakte.measurement_reopened": "Aufmaß wieder geöffnet",
 	"bauakte.plan_measured": "In Bauplan gemessen", "bauakte.measurement_deleted": "Aufmaß gelöscht", "bauakte.measurement_applied": "Flächen aus dem Aufmaß übernommen",
 	"bauakte.review_dismissed": "Abschlussprüfung zurückgestellt",
-	"bauakte.material_requested": "Material angefordert", "bauakte.material_decided": "Materialanforderung disponiert",
-	"bauakte.material_ordered": "Angefordertes Material bestellt", "bauakte.material_delivered": "Angefordertes Material geliefert",
+	"bauakte.material_requested": "Material erfasst", "bauakte.material_decided": "Material disponiert",
+	"bauakte.material_ordered": "Erfasstes Material bestellt", "bauakte.material_delivered": "Erfasstes Material geliefert",
 	"bauakte.order_created": "Bestellung angelegt", "bauakte.order_sent": "Bestellung per E-Mail gesendet",
 	"bauakte.order_status": "Status einer Bestellung geändert", "bauakte.order_received": "Wareneingang erfasst",
 	"bauakte.purchase_assigned": "Eingangsbeleg der Bauakte zugeordnet", "bauakte.purchase_unassigned": "Zuordnung des Eingangsbelegs gelöst",

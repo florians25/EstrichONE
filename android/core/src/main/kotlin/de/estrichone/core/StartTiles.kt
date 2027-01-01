@@ -12,7 +12,7 @@ enum class StartTile(val title: String, val detail: String) {
     Chat("Chat", "Nachrichten im Team"),
     Photo("Fotos erfassen", "Baustelle wählen und fotografieren"),
     Diary("Tagesbericht", "Baustelle wählen und schreiben"),
-    Material("Material", "Baustelle wählen und anfordern"),
+    Material("Material", "Baustelle wählen und erfassen"),
     Customers("Kunden", "Adressen und Kontakte"),
     NewSite("Neue Baustelle", "Kunde, Adresse und Angaben erfassen");
 

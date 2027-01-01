@@ -59,7 +59,7 @@ interface ShopRow {
 
 /** Abhaken in der Liste: kurze Bezeichnungen wie auf einer Materialbedarf. */
 const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: number }> = {
-	requested: { text: "Angefordert", icon: "sap-icon://request", order: 0 },
+	requested: { text: "Erfasst", icon: "sap-icon://request", order: 0 },
 	ordered: { text: "Bestellt", icon: "sap-icon://cart", order: 1 },
 	fromStock: { text: "Aus Lager", icon: "sap-icon://retail-store", order: 2 },
 	delivered: { text: "Erhalten", icon: "sap-icon://complete", order: 3 },
@@ -68,7 +68,7 @@ const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: n
 };
 
 /**
- * Material der Baustelle als Materialbedarf: Material im eigenen Fenster anfordern, Mengen und
+ * Material der Baustelle als Materialbedarf: Material im eigenen Fenster erfassen, Mengen und
  * Bemerkungen direkt in der Liste ändern, im Büro „Bestellt“ anhaken und den Händler eintragen oder „Aus Lager“ bereitstellen, entfernen; Anzeige nach Stand gruppiert.
  * Zeilen in einer Bestellung ändert nur das Büro. Dazu Bedarf aus Räumen und Flächen, Materialliste als PDF, Bestellungen der Bauakte.
  * @namespace estrichone.controller.bauakte.sections
@@ -147,7 +147,7 @@ export default class Material extends SectionBase {
 		})] : []);
 	}
 
-	/** Material anfordern im eigenen Fenster (util/materialRequestDialog.ts); die Liste lädt danach über „requestsChanged“ neu. */
+	/** Material erfassen im eigenen Fenster (util/materialRequestDialog.ts); die Liste lädt danach über „requestsChanged“ neu. */
 	onRequest(): void {
 		const b = this.bauakte();
 		void openMaterialRequest({ bauakteId: this.bauakteId, title: [b.number, b.title].filter(Boolean).join(" ") });

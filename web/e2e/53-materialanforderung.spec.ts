@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { adminPassword, apiCall, openMaterialRequest, openSection, signIn, toast } from './helpers';
 
-// Materialanforderung mit Lieferart, Wunschtermin, freiem Artikel und Foto in der Bauakte; die Disposition zeigt Abholung, Foto und Verlauf.
+// Materialbedarf mit Lieferart, Wunschtermin, freiem Artikel und Foto in der Bauakte; die Disposition zeigt Abholung, Foto und Verlauf.
 test.describe.configure({ mode: 'serial' });
 
 const shots = process.env['E2E_SHOTS'];
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 
-test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, Verlauf in der Disposition', async ({ page }) => {
+test('Materialbedarf: freier Artikel mit Abholung, Wunschtermin und Foto, Verlauf in der Disposition', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { orders: true, materials: true } })).status).toBe(200);
   const bauakteId = crypto.randomUUID();
@@ -36,8 +36,8 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
   await (await requestPhoto).setFiles({ name: 'Fugenband.png', mimeType: 'image/png', buffer: pixel });
   await expect(request).toContainText('Fugenband.png');
   if (shots) await page.screenshot({ path: `${shots}/material-anfordern-foto.png` });
-  await request.getByRole('button', { name: 'Anfordern', exact: true }).click();
-  await expect(toast(page)).toContainText('1 Position angefordert');
+  await request.getByRole('button', { name: 'Erfassen', exact: true }).click();
+  await expect(toast(page)).toContainText('1 Position erfasst');
   const requested = (await apiCall<{ lines: { deliveryMode: string; neededBy: string; photoFileId: string | null; quantity: number }[] }[]>(
     page, 'GET', `/api/v1/material-requests?bauakteId=${bauakteId}`)).json.flatMap((r) => r.lines);
   expect(requested).toHaveLength(1);
@@ -93,5 +93,5 @@ test('Materialanforderung: freier Artikel mit Abholung, Wunschtermin und Foto, V
   const item = table.getByRole('row').filter({ hasText: 'Fugenband 10 cm' }).first();
   await expect(item).toContainText('Abholung im Lager');
   await expect(item.getByRole('link', { name: 'Foto ansehen' })).toBeVisible();
-  await expect(item).toContainText(/Angefordert[\s\S]*\d{2}:\d{2}/);
+  await expect(item).toContainText(/Erfasst[\s\S]*\d{2}:\d{2}/);
 });

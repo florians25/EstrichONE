@@ -208,7 +208,7 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
     fun read(text: String, group: MaterialGroup?): MaterialEntry? =
         MaterialEntryParser.single(text, group, groups, recents + catalog?.articles.orEmpty().map { ShoppingSuggestion.of(it) })
 
-    /** Offene Positionen nur auf dem Gerät, angeforderte offline über die Outbox; `false` bei ungültiger Zeile. */
+    /** Offene Positionen nur auf dem Gerät, erfasste offline über die Outbox; `false` bei ungültiger Zeile. */
     fun save(line: ShoppingLine, model: AppModel): Boolean {
         val ok = runCatching {
             require(line.description.isNotBlank() && line.quantity > 0) { "Bitte Material und eine Menge größer als 0 angeben." }
@@ -229,17 +229,17 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
             session.synchronizeNow()
         }
         revision++
-        model.message(if (line.canWithdraw) "Anforderung ${line.description} zurückgezogen." else "${line.description} von der Liste entfernt.")
+        model.message(if (line.canWithdraw) "Position ${line.description} zurückgezogen." else "${line.description} von der Liste entfernt.")
     }
 
-    /** „Erneut anfordern“: gleiche Position als neue offene Zeile; angefordert wird mit „Anfordern“. */
+    /** „Erneut erfassen“: gleiche Position als neue offene Zeile; erfasst wird mit „Erfassen“. */
     fun requestAgain(line: ShoppingLine, model: AppModel) {
         recorder.setBasket(recorder.basket(bauakteId).appended(line.copyForRequest()), bauakteId)
         revision++
-        model.message("${line.description} steht wieder auf Ihrer Liste. Mit „Anfordern“ senden.")
+        model.message("${line.description} steht wieder auf Ihrer Liste. Mit „Erfassen“ senden.")
     }
 
-    /** Alle Positionen der Liste ändern (Lieferart, Termin, letzte Anforderung übernehmen). */
+    /** Alle Positionen der Liste ändern (Lieferart, Termin, letzte Liste übernehmen). */
     fun change(update: (ShoppingBasket) -> ShoppingBasket) {
         recorder.setBasket(update(recorder.basket(bauakteId)), bauakteId)
         revision++
@@ -247,7 +247,7 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
 
     /** Foto zur Position: auf dem Gerät speichern und hochladen lassen (offline möglich); Ergebnis ist die Datei-ID oder `null`. */
     fun addPhoto(bytes: ByteArray, line: ShoppingLine): String? =
-        session.service.addFile(bauakteId, "photo", bytes, "Foto.jpg", "image/jpeg", caption = "Materialanforderung ${line.description}").ifEmpty { null }
+        session.service.addFile(bauakteId, "photo", bytes, "Foto.jpg", "image/jpeg", caption = "Material ${line.description}").ifEmpty { null }
 
     /** Vorschlag übernehmen: neue offene Position bzw. Menge plus 1. */
     fun add(suggestion: ShoppingSuggestion, floor: String?) {
@@ -266,17 +266,17 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
         revision++
     }
 
-    /** „Anfordern“: alle offenen Positionen in die Outbox (auch ohne Verbindung). */
+    /** „Erfassen“: alle offenen Positionen in die Outbox (auch ohne Verbindung). */
     fun request(model: AppModel): Int {
         val count = runCatching { recorder.request(bauakteId) }
-            .onFailure { model.message(it.message ?: "Die Positionen konnten nicht angefordert werden.", de.estrichone.core.FeedbackKind.Error) }
+            .onFailure { model.message(it.message ?: "Die Positionen konnten nicht erfasst werden.", de.estrichone.core.FeedbackKind.Error) }
             .getOrDefault(0)
         session.synchronizeNow()
         revision++
         return count
     }
 
-    /** Screenshot-Modus: offene und angeforderte Positionen, zuletzt verwendetes Material. */
+    /** Screenshot-Modus: offene und erfasste Positionen, zuletzt verwendetes Material. */
     fun fillPreset() {
         if (!recorder.basket(bauakteId).isEmpty || recorder.lines(bauakteId).any { it.description == "Estrichzusatz" }) return
         var basket = ShoppingBasket()
@@ -295,7 +295,7 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
     }
 }
 
-/** Zeilen vom Server (zwischengespeichert) mit den noch nicht übertragenen und den offenen darüber; lädt die Artikel, wenn angefordert werden darf. */
+/** Zeilen vom Server (zwischengespeichert) mit den noch nicht übertragenen und den offenen darüber; lädt die Artikel, wenn erfasst werden darf. */
 @Composable
 private fun rememberShoppingList(session: de.estrichone.android.Session, b: Bauakte, access: MaterialAccess): Pair<ShoppingList, List<ShoppingLine>> {
     val list = remember(b.id) { ShoppingList(session, b.id) }
@@ -326,10 +326,10 @@ private fun materialAccess(session: de.estrichone.android.Session, b: Bauakte): 
 }
 
 /**
- * Vollbild-Ansicht „Material“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte) mit zwei Reitern. „Anfordern“: oben die Gruppe
+ * Vollbild-Ansicht „Material“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte) mit zwei Reitern. „Erfassen“: oben die Gruppe
  * (Sand, Zement, Dämmung, Sonstiges) und die freie Eingabe mit Diktat, darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große
- * Knopf „Anfordern“ (Outbox, auch ohne Verbindung). Artikel aus dem Stamm und „Letzte Anforderung übernehmen“ stehen nachrangig darunter.
- * „Stand“: angeforderte Positionen
+ * Knopf „Erfassen“ (Outbox, auch ohne Verbindung). Artikel aus dem Stamm und „Letzte Liste übernehmen“ stehen nachrangig darunter.
+ * „Stand“: erfasste Positionen
  * nach Stand; das Büro hakt „Bestellt“ an und trägt bei Bedarf den Händler ein. Antippen öffnet die Bearbeitung, wischen und langes Drücken bieten die übrigen Aktionen. Auf
  * breiten Bildschirmen stehen beide Reiter nebeneinander. Mit Leserecht allein nur der Stand.
  */
@@ -364,7 +364,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
     val input = remember { MaterialInput(inputText, inputKey, inputQuantity, inputUnit) }
     val drafts = ShoppingOverview.draftCount(lines)
     val sections = ShoppingOverview.sections(lines, list.pinned.toMap())
-    // „Alle anzeigen“ beginnt mit dem Stand, solange nichts auf der Liste steht; sonst „Anfordern“.
+    // „Alle anzeigen“ beginnt mit dem Stand, solange nichts auf der Liste steht; sonst „Erfassen“.
     var tab by remember { mutableStateOf(if (!focus && lines.isNotEmpty() && drafts == 0) MaterialTab.Status else MaterialTab.Request) }
     LaunchedEffect(tab) {
         list.saveMerchants(model)
@@ -407,8 +407,8 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
         if (count > 0) {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             tab = MaterialTab.Status
-            model.message(if (count == 1) "1 Position angefordert. Sie wird übertragen, sobald eine Verbindung besteht."
-                else "$count Positionen angefordert. Sie werden übertragen, sobald eine Verbindung besteht.")
+            model.message(if (count == 1) "1 Position erfasst. Sie wird übertragen, sobald eine Verbindung besteht."
+                else "$count Positionen erfasst. Sie werden übertragen, sobald eine Verbindung besteht.")
         }
     }
     val add = { suggestion: ShoppingSuggestion ->
@@ -428,7 +428,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                 if (pdf != null) {
                     Links.open(context, pdf, "Materialliste ${b.numberText} ${b.title}.pdf", "application/pdf")
                     if (outcome != SyncOutcome.Completed) model.message("Noch nicht übertragene Zeilen fehlen in der Materialliste. Bitte mit Verbindung erneut öffnen.")
-                    else if (drafts > 0) model.message("Offene Positionen stehen erst nach „Anfordern“ in der Materialliste.", de.estrichone.core.FeedbackKind.Info)
+                    else if (drafts > 0) model.message("Offene Positionen stehen erst nach „Erfassen“ in der Materialliste.", de.estrichone.core.FeedbackKind.Info)
                 } else model.message("Die Materialliste gibt es nur mit Verbindung zum Server.")
             }
         }, enabled = !loadingPdf, modifier = Modifier.testTag("materialListButton")) { Icon(Icons.Outlined.Description, "Materialliste (PDF)") }
@@ -468,7 +468,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                         }
                     }
                     val hint = if (access.canManage && section.group == ShoppingGroup.Requested) "Bestelltes anhaken und bei Bedarf den Händler eintragen."
-                        else if (access.canRequest) section.group.hint.takeIf { section.group != ShoppingGroup.Open } else if (section == sections.last()) "Nur Ansicht. Anfordern dürfen Sie in dieser Bauakte nicht." else null
+                        else if (access.canRequest) section.group.hint.takeIf { section.group != ShoppingGroup.Open } else if (section == sections.last()) "Nur Ansicht. Erfassen dürfen Sie in dieser Bauakte nicht." else null
                     if (hint != null) item(key = "hint-${section.group}") { Secondary(hint, Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) }
                 }
             }
@@ -502,7 +502,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                 Column(Modifier.readable()) {
                     val count = lines.size - drafts
                     if (!searching) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("materialTab")) {
-                        listOf(MaterialTab.Request to "Anfordern", MaterialTab.Status to if (count > 0) "Stand ($count)" else "Stand").forEachIndexed { index, (value, title) ->
+                        listOf(MaterialTab.Request to "Erfassen", MaterialTab.Status to if (count > 0) "Stand ($count)" else "Stand").forEachIndexed { index, (value, title) ->
                             SegmentedButton(selected = tab == value, onClick = { tab = value }, icon = {}, shape = SegmentedButtonDefaults.itemShape(index, 2),
                                 modifier = Modifier.heightIn(min = 48.dp)) { Text(title, maxLines = 1) }
                         }
@@ -536,8 +536,8 @@ private enum class MaterialTab { Request, Status }
 private fun EmptyMaterial() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp).testTag("shoppingEmpty"), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Outlined.Inventory2, null, tint = tones.textTertiary, modifier = Modifier.size(40.dp))
-        Text("Noch nichts angefordert", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text("Angeforderte Positionen stehen hier mit ihrem Stand.", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
+        Text("Noch nichts erfasst", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("Erfasste Positionen stehen hier mit ihrem Stand.", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
     }
 }
@@ -548,7 +548,7 @@ private fun SendBar(count: Int, onClick: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Button(onClick = onClick, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = 52.dp).testTag("materialRequestSend")) {
-                Text(if (count == 1) "Anfordern" else "$count Positionen anfordern", style = MaterialTheme.typography.titleMedium)
+                Text(if (count == 1) "Erfassen" else "$count Positionen erfassen", style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -567,7 +567,7 @@ private class MaterialInput(text: androidx.compose.runtime.MutableState<String>,
     /** Position, wie sie auf die Liste kommt. */
     fun entry(list: ShoppingList): MaterialEntry? = list.read(text, group(list))?.let { MaterialEntry(quantity ?: it.quantity, unit ?: it.unit, it.name) }
 
-    /** Eingetippt, aber noch nicht auf der Liste: „Anfordern“ nimmt die Position mit. */
+    /** Eingetippt, aber noch nicht auf der Liste: „Erfassen“ nimmt die Position mit. */
     fun isPending(list: ShoppingList) = text.isNotBlank() && entry(list) != null
 
     /** Neue Menge oder Einheit im Text ersetzt die Auswahl von Hand. */
@@ -689,13 +689,13 @@ private fun GroupTabs(groups: List<MaterialGroup>, selected: MaterialGroup, onSe
     }
 }
 
-/** Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Anforderung. */
+/** Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Liste. */
 @Composable
 private fun MoreMaterial(list: ShoppingList, lines: List<ShoppingLine>, onArticles: () -> Unit) {
     val last = if (lines.any { it.draft }) emptyList() else ShoppingOverview.lastRequest(lines)
     SectionCard(Modifier.padding(top = 16.dp)) {
         if (last.isNotEmpty()) {
-            RowItem("Letzte Anforderung übernehmen", icon = Icons.Outlined.Replay, subtitle = if (last.size == 1) "1 Position" else "${last.size} Positionen",
+            RowItem("Letzte Liste übernehmen", icon = Icons.Outlined.Replay, subtitle = if (last.size == 1) "1 Position" else "${last.size} Positionen",
                 onClick = { list.change { basket -> last.fold(basket) { all, line -> all.appended(line.copyForRequest()) } } },
                 modifier = Modifier.testTag("shoppingRepeatLast"))
             RowDivider()
@@ -829,7 +829,7 @@ private fun FloorChoice(floors: List<String>, floor: String?, onSelect: (String?
     }
 }
 
-/** Stand als Symbol: Kreis in Akzentfarbe (noch nicht angefordert), Uhr (offen), Kiste (aus Lager), grüner Haken (bestellt), Kreuz (abgelehnt). */
+/** Stand als Symbol: Kreis in Akzentfarbe (noch nicht erfasst), Uhr (offen), Kiste (aus Lager), grüner Haken (bestellt), Kreuz (abgelehnt). */
 @Composable
 internal fun ShoppingStatusIcon(line: ShoppingLine, modifier: Modifier = Modifier) {
     val (icon, tint) = when (line.group) {
@@ -979,7 +979,7 @@ private fun DraftRow(line: ShoppingLine, office: ShoppingList?, onChange: (Shopp
 }
 
 /**
- * Angeforderte Position: links das Symbol des Stands, daneben Material und Zusatz, rechts die Menge. Das Büro ([decides]) erledigt sie in der
+ * Erfasste Position: links das Symbol des Stands, daneben Material und Zusatz, rechts die Menge. Das Büro ([decides]) erledigt sie in der
  * Zeile mit dem Kästchen „Bestellt“ (mit Händler) oder „Aus Lager“, auch durch Wischen nach rechts; nach links wischen entfernt. Antippen öffnet die Bearbeitung,
  * langes Drücken bietet dieselben Schritte.
  */
@@ -1049,9 +1049,9 @@ private fun ShoppingRow(line: ShoppingLine, list: ShoppingList, editable: Boolea
                 }
                 DropdownMenuItem(text = { Text(if (editable) "Bearbeiten" else "Ansehen") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                     onClick = { menu = false; onEdit() })
-                if (onRequestAgain != null) DropdownMenuItem(text = { Text("Erneut anfordern") }, leadingIcon = { Icon(Icons.Outlined.Replay, null) },
+                if (onRequestAgain != null) DropdownMenuItem(text = { Text("Erneut erfassen") }, leadingIcon = { Icon(Icons.Outlined.Replay, null) },
                     onClick = { menu = false; onRequestAgain() })
-                if (deletable) DropdownMenuItem(text = { Text(if (line.canWithdraw) "Anforderung zurückziehen" else "Entfernen", color = tones.danger) },
+                if (deletable) DropdownMenuItem(text = { Text(if (line.canWithdraw) "Position zurückziehen" else "Entfernen", color = tones.danger) },
                     leadingIcon = { Icon(Icons.Filled.Delete, null, tint = tones.danger) }, onClick = { menu = false; onDelete() })
             }
         }
@@ -1060,8 +1060,8 @@ private fun ShoppingRow(line: ShoppingLine, list: ShoppingList, editable: Boolea
 
 /**
  * Position bearbeiten als Blatt von unten: Material, Menge mit Plus und Minus, Einheit, Geschoss, Lieferart (Lieferung auf die Baustelle oder
- * Abholung im Lager), Wunschtermin, kurze Bemerkung und optional ein Foto. Bei angeforderten Positionen darunter der Verlauf, „Erneut
- * anfordern“ und, solange offen, „Anforderung zurückziehen“. Keine Preise.
+ * Abholung im Lager), Wunschtermin, kurze Bemerkung und optional ein Foto. Bei erfassten Positionen darunter der Verlauf, „Erneut
+ * erfassen“ und, solange offen, „Position zurückziehen“. Keine Preise.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1103,7 +1103,7 @@ private fun ShoppingLineSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().imePadding()
             .testTag("shoppingSheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (line.draft) "Noch nicht angefordert" else "Position, ${line.statusText}", style = MaterialTheme.typography.titleLarge)
+            Text(if (line.draft) "Noch nicht erfasst" else "Position, ${line.statusText}", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(description, { description = it.take(300) }, label = { Text("Material") }, enabled = canEdit, modifier = Modifier.fillMaxWidth())
             line.articleNumber?.let { Secondary("Art.-Nr. $it") }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1175,7 +1175,7 @@ private fun ShoppingLineSheet(
             if (onRequestAgain != null) OutlinedButton(onClick = onRequestAgain, modifier = Modifier.fillMaxWidth().testTag("shoppingRequestAgain")) {
                 Icon(Icons.Outlined.Replay, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Erneut anfordern")
+                Text("Erneut erfassen")
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (canRemove) TextButton(onClick = onRemove, modifier = Modifier.testTag("shoppingWithdraw")) {

@@ -21137,7 +21137,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialanforderungen, Artikel und Leistungen) nur inaktiv gesetzt",
+        "summary": "Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialbedarf, Artikel und Leistungen) nur inaktiv gesetzt",
         "operationId": "BulkRemoveMaterials",
         "requestBody": {
           "content": {
@@ -21785,7 +21785,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Materialanforderungen einer Bauakte (bauakteId) mit Stand je Position",
+        "summary": "Materialbedarf einer Bauakte (bauakteId) mit Stand je Position",
         "operationId": "ListMaterialRequests",
         "parameters": [
           {
@@ -21827,7 +21827,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Material anfordern bzw. Anforderung ändern (solange keine Position disponiert ist)",
+        "summary": "Material erfassen bzw. Position ändern (solange keine Position disponiert ist)",
         "operationId": "SaveMaterialRequisition",
         "parameters": [
           {
@@ -21905,7 +21905,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Noch nicht disponierte Anforderung zurückziehen",
+        "summary": "Noch nicht disponierte Position zurückziehen",
         "operationId": "DeleteMaterialRequest",
         "parameters": [
           {
@@ -22109,7 +22109,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Disposition: angeforderte Positionen aller Bauakten; status=open (Vorgabe: angefordert), all oder ein Status; bauakteId, search, neededTo",
+        "summary": "Disposition: erfasste Positionen aller Bauakten; status=open (Vorgabe: erfasst), all oder ein Status; bauakteId, search, neededTo",
         "operationId": "ListMaterialRequestLines",
         "parameters": [
           {
@@ -22205,7 +22205,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert",
+        "summary": "Je Position: bestellt (ordered, ohne Bestellung beim Lieferanten), aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf erfasst",
         "operationId": "DecideMaterialRequestLines",
         "requestBody": {
           "content": {

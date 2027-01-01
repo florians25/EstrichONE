@@ -449,7 +449,7 @@ export async function chooseStatus(page: Page, status: string): Promise<void> {
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
 }
 
-/** Fenster „Material anfordern“ über den Knopf im Kopf der Bauakte öffnen (bei wenig Platz im Überlaufmenü). */
+/** Fenster „Material erfassen“ über den Knopf im Kopf der Bauakte öffnen (bei wenig Platz im Überlaufmenü). */
 export async function openMaterialRequest(page: Page) {
   await expect(page.locator('[data-sap-ui$="--statusButton"]')).toBeVisible();
   const button = page.locator('[data-sap-ui$="--orderMaterialButton"]');
@@ -459,7 +459,7 @@ export async function openMaterialRequest(page: Page) {
     if (!(await button.isVisible()) && (await overflow.count()) > 0) await overflow.click({ timeout: 2_000 });
     await button.click({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
-  const dialog = page.getByRole('dialog', { name: /^Material anfordern/ });
+  const dialog = page.getByRole('dialog', { name: /^Material erfassen/ });
   await expect(dialog.getByRole('combobox', { name: 'Material' }).or(dialog.getByRole('textbox', { name: 'Material' })).first()).toBeFocused();
   return dialog;
 }

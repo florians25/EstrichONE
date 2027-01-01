@@ -25,7 +25,7 @@ internal enum OrderFailure
 
 /// <summary>
 /// Rechte: „Material sehen“ (Bestellungen und Anforderungen lesen), „Material bestellen“ (disponieren und bestellen),
-/// „Material anfordern“ (Materialanforderungen für sichtbare Bauakten erfassen).
+/// „Material erfassen“ (Materialanforderungen für sichtbare Bauakten erfassen).
 /// </summary>
 internal sealed record OrderRights(bool Read, bool Manage, bool Request)
 {

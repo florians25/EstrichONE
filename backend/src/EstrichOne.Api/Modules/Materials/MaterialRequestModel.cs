@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EstrichOne.Api.Modules.Materials;
 
-/// <summary>Stand einer angeforderten Position.</summary>
+/// <summary>Stand einer erfassten Position.</summary>
 public enum MaterialRequestStatus
 {
-    /// <summary>Angefordert, noch nicht disponiert.</summary>
+    /// <summary>Erfasst, noch nicht disponiert.</summary>
     Requested,
 
     /// <summary>Aus dem Lager bereitgestellt.</summary>
@@ -42,7 +42,7 @@ public enum MaterialDeliveryMode
 public sealed record MaterialLineEvent(MaterialRequestStatus Status, DateTimeOffset At, Guid? UserId = null, string? Note = null);
 
 /// <summary>
-/// Materialanforderung aus der Bauakte: Wer anfordert, muss weder Lieferant noch Lager kennen. Das Büro disponiert je Position
+/// Materialbedarf aus der Bauakte: Wer anfordert, muss weder Lieferant noch Lager kennen. Das Büro disponiert je Position
 /// (aus dem Lager oder bestellen) und wandelt Positionen, auch aus mehreren Bauakten, in Bestellungen um.
 /// </summary>
 public sealed class MaterialRequest : IVersionedEntity, ISoftDeletable
@@ -71,14 +71,14 @@ public sealed class MaterialRequest : IVersionedEntity, ISoftDeletable
     public static MaterialRequest Create(Guid id, Guid bauakteId, Guid userId, string source) =>
         new() { Id = id, BauakteId = bauakteId, RequestedByUserId = userId, Source = source is "ios" or "android" ? source : "web" };
 
-    /// <summary>Noch unbearbeitet (alle Positionen angefordert): Anfordernde dürfen ändern und löschen.</summary>
+    /// <summary>Noch unbearbeitet (alle Positionen erfasst): Anfordernde dürfen ändern und löschen.</summary>
     public bool IsOpen => Lines.All(l => l.Status == MaterialRequestStatus.Requested);
 
     public void Update(DateOnly? neededBy, string? notes, IReadOnlyList<MaterialRequestLine> lines)
     {
         if (!IsOpen)
         {
-            throw new InvalidOperationException("Die Anforderung ist bereits disponiert und lässt sich nicht mehr ändern.");
+            throw new InvalidOperationException("Die Position ist bereits disponiert und lässt sich nicht mehr ändern.");
         }
 
         if (lines.Count == 0)
@@ -99,7 +99,7 @@ public sealed class MaterialRequest : IVersionedEntity, ISoftDeletable
     {
         if (!IsOpen)
         {
-            throw new InvalidOperationException("Disponierte Anforderungen lassen sich nicht löschen.");
+            throw new InvalidOperationException("Disponierte Positionen lassen sich nicht löschen.");
         }
 
         DeletedAt ??= at;
@@ -109,7 +109,7 @@ public sealed class MaterialRequest : IVersionedEntity, ISoftDeletable
     {
         public static string Of(MaterialRequestStatus status) => status switch
         {
-            MaterialRequestStatus.Requested => "Angefordert",
+            MaterialRequestStatus.Requested => "Erfasst",
             MaterialRequestStatus.FromStock => "Aus Lager bereitgestellt",
             MaterialRequestStatus.Ordered => "Bestellt",
             MaterialRequestStatus.Delivered => "Geliefert",
@@ -132,10 +132,10 @@ public sealed class MaterialRequestLine
     public string Unit { get; private set; } = string.Empty;
     public string? Notes { get; private set; }
 
-    /// <summary>Benötigt bis (je Zeile der Einkaufsliste; sonst gilt der Termin der Anforderung).</summary>
+    /// <summary>Benötigt bis (je Zeile der Einkaufsliste; sonst gilt der Termin der Position).</summary>
     public DateOnly? NeededBy { get; private set; }
 
-    /// <summary>Wer die Zeile erfasst hat (Einkaufsliste); ältere Anforderungen: der Anfordernde.</summary>
+    /// <summary>Wer die Zeile erfasst hat (Einkaufsliste); ältere Positionen: der Anfordernde.</summary>
     public Guid? CreatedByUserId { get; private set; }
     public MaterialRequestStatus Status { get; private set; } = MaterialRequestStatus.Requested;
 
@@ -156,7 +156,7 @@ public sealed class MaterialRequestLine
     /// <summary>Foto zur Position (z. B. vom fehlenden Material), eine Datei der Bauakte.</summary>
     public Guid? PhotoFileId { get; private set; }
 
-    /// <summary>Verlauf des Stands (angefordert, in Bearbeitung, bestellt, geliefert …), älteste zuerst.</summary>
+    /// <summary>Verlauf des Stands (erfasst, in Bearbeitung, bestellt, geliefert …), älteste zuerst.</summary>
     public List<MaterialLineEvent> History { get; private set; } = [];
 
     public const int MaxHistory = 50;
@@ -238,7 +238,7 @@ public sealed class MaterialRequestLine
         NeededBy = check.NeededBy;
     }
 
-    /// <summary>Entscheidung des Büros (Lager, erledigt, abgelehnt, zurück auf angefordert).</summary>
+    /// <summary>Entscheidung des Büros (Lager, erledigt, abgelehnt, zurück auf erfasst).</summary>
     public void Decide(MaterialRequestStatus status, string? note, Guid userId, DateTimeOffset at)
     {
         // Bestellt bzw. geliefert über eine Bestellung: Stand folgt der Bestellung (Wareneingang); abhaken als erledigt bleibt möglich.
@@ -293,7 +293,7 @@ public sealed class MaterialRequestLine
         DecidedAt = at;
     }
 
-    /// <summary>Stand aus der verknüpften Bestellung: bestellt, geliefert oder (storniert bzw. entfernt) wieder angefordert.</summary>
+    /// <summary>Stand aus der verknüpften Bestellung: bestellt, geliefert oder (storniert bzw. entfernt) wieder erfasst.</summary>
     internal bool FollowOrder(MaterialRequestStatus status, DateTimeOffset? at = null)
     {
         if (Status == status)

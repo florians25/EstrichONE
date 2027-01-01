@@ -947,7 +947,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun materialUebersicht() = main("material-uebersicht", Tab.More, listOf(Route.MaterialOverview))
 
-    /** Material anfordern: eine Position mit Menge und Einheit, noch nicht übernommen. */
+    /** Material erfassen: eine Position mit Menge und Einheit, noch nicht übernommen. */
     @Test
     fun materialEingabe() {
         de.estrichone.android.ui.ShoppingPreset.text = "5 t 0/8"
@@ -960,7 +960,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
-    /** Material anfordern: Vollbild-Ansicht Materialbedarf mit Eingabe oben und den Zeilen mit Stand darunter. */
+    /** Material erfassen: Vollbild-Ansicht Materialbedarf mit Eingabe oben und den Zeilen mit Stand darunter. */
     @Test
     fun materialAnfordern() {
         de.estrichone.android.ui.ShoppingPreset.filled = true
@@ -971,7 +971,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
-    /** Material anfordern: Suchleiste offen mit zuletzt verwendetem Material und Artikeln. */
+    /** Material erfassen: Suchleiste offen mit zuletzt verwendetem Material und Artikeln. */
     @Test
     fun materialSuche() {
         de.estrichone.android.ui.ShoppingPreset.filled = true

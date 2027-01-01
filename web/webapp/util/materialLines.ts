@@ -44,7 +44,7 @@ export function matchArticles<T extends Pick<OrderArticle, "name" | "articleNumb
 	return articles.filter((a) => words.every((w) => `${a.name} ${a.articleNumber ?? ""} ${a.supplierName ?? ""}`.toLowerCase().includes(w))).slice(0, limit);
 }
 
-/** Eine Zeile im Fenster „Material anfordern“. */
+/** Eine Zeile im Fenster „Material erfassen“. */
 export interface RequestDraft {
 	id: string;
 	text: string;

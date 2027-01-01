@@ -45,7 +45,7 @@ struct HomeView: View {
     @State private var inspectFor: Bauakte?
     @State private var diaryFor: Bauakte?
     @State private var defectFor: Bauakte?
-    /// Materialbedarf im Vollbild (aus dem Einsatz oder nach „Material anfordern“ mit Baustellenauswahl).
+    /// Materialbedarf im Vollbild (aus dem Einsatz oder nach „Material erfassen“ mit Baustellenauswahl).
     @State private var materialFor: Bauakte?
     @State private var pickingMaterialSite = false
     @State private var materialTodayIds: [UUID] = []
@@ -54,7 +54,7 @@ struct HomeView: View {
     @State private var materialSiteId: UUID?
     /// Stundenzettel, die auf mich warten (online).
     @State private var waitingTimesheets = 0
-    /// Rechte (zuletzt bekannter Stand) für „Material anfordern“ und „Stundenzettel“.
+    /// Rechte (zuletzt bekannter Stand) für „Material erfassen“ und „Stundenzettel“.
     @State private var permissions: Set<String> = []
     /// Heute festgehaltene Ankunft und Abschluss je Baustelle (auf dem Gerät gemerkt).
     @State private var visits: [UUID: SiteVisit] = [:]
@@ -116,7 +116,7 @@ struct HomeView: View {
 
     private var chatAvailable: Bool { model.active?.sync?.chat?.isAvailable ?? false }
 
-    /// „Material anfordern“: Modul „Bestellungen“ und Recht `materials.request` bzw. `materials.manage`.
+    /// „Material erfassen“: Modul „Bestellungen“ und Recht `materials.request` bzw. `materials.manage`.
     private var requestsMaterial: Bool { MaterialAccess(modules: modules, permissions: permissions).offersRequest }
 
     private var timesheetAccess: TimesheetAccess { TimesheetAccess(modules: modules, permissions: permissions) }
@@ -597,7 +597,7 @@ struct HomeView: View {
         }
     }
 
-    /// „…“ oben rechts: Abgleich (mit Stand), „Material anfordern“ (mit Baustellenauswahl), Stundenzettel und Microsoft Teams.
+    /// „…“ oben rechts: Abgleich (mit Stand), „Material erfassen“ (mit Baustellenauswahl), Stundenzettel und Microsoft Teams.
     private var moreMenu: some View {
         let state = syncState
         return Menu {
@@ -605,7 +605,7 @@ struct HomeView: View {
                 Label("Abgleich: \(state.text)", systemImage: state.symbol)
             }
             .accessibilityIdentifier("syncStatusIcon")
-            // Material anfordern: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
+            // Material erfassen: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
             if requestsMaterial {
                 Button(SiteTask.material.title, systemImage: SiteTask.material.symbol) {
                     Task {

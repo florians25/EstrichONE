@@ -48,7 +48,7 @@ enum SiteTask: String, Identifiable {
         case .task: "Aufgabe anlegen"
         case .note: "Notiz schreiben"
         case .measurement: "CM-Messung"
-        case .material: "Material anfordern"
+        case .material: "Material erfassen"
         }
     }
 
@@ -70,7 +70,7 @@ enum SiteTask: String, Identifiable {
         }
     }
 
-    /// Steht der Eintrag zur Verfügung? „Material anfordern“ braucht Modul „Bestellungen“ und das Recht zum Anfordern.
+    /// Steht der Eintrag zur Verfügung? „Material erfassen“ braucht Modul „Bestellungen“ und das Recht zum Erfassen.
     func isAvailable(modules: AppModules, permissions: Set<String>) -> Bool {
         switch self {
         case .diary: modules.isOn(AppModules.diary)

@@ -142,17 +142,17 @@ internal static class BauakteHistoryEndpoints
             "lexware.purchase_sent" => $"{actor} hat den Eingangsbeleg „{Detail("file")}“ an Lexware Office übergeben.",
             "bauakte.lexware_auto_assigned" =>
                 $"Lexware Office: {VoucherKind(Detail("kind"))} {(Detail("number").Length > 0 ? Detail("number") : "ohne Nummer")} {Detail("reason")}.",
-            "bauakte.material_requested" => $"{actor} hat Material angefordert: {Detail("items")}.",
+            "bauakte.material_requested" => $"{actor} hat Material erfasst: {Detail("items")}.",
             "bauakte.material_decided" => Detail("status") switch
             {
                 "FromStock" => $"{actor} hat Material aus dem Lager bereitgestellt: {Detail("items")}.",
-                "Ordered" => $"{actor} hat angefordertes Material als bestellt vermerkt: {Detail("items")}.",
-                "Done" => $"{actor} hat angefordertes Material als erledigt vermerkt: {Detail("items")}.",
-                "Rejected" => $"{actor} hat angefordertes Material abgelehnt: {Detail("items")}.",
-                _ => $"{actor} hat angefordertes Material wieder auf „Angefordert“ gesetzt: {Detail("items")}.",
+                "Ordered" => $"{actor} hat erfasstes Material als bestellt vermerkt: {Detail("items")}.",
+                "Done" => $"{actor} hat erfasstes Material als erledigt vermerkt: {Detail("items")}.",
+                "Rejected" => $"{actor} hat erfasstes Material abgelehnt: {Detail("items")}.",
+                _ => $"{actor} hat erfasstes Material wieder auf „Erfasst“ gesetzt: {Detail("items")}.",
             } + (Detail("note").Length > 0 ? $" Vermerk: {Detail("note")}" : string.Empty),
-            "bauakte.material_ordered" => $"{actor} hat angefordertes Material bei {Detail("supplier")} bestellt (Bestellung {Detail("number")}): {Detail("items")}.",
-            "bauakte.material_delivered" => $"Angefordertes Material ist geliefert (Bestellung {Detail("number")}): {Detail("items")}.",
+            "bauakte.material_ordered" => $"{actor} hat erfasstes Material bei {Detail("supplier")} bestellt (Bestellung {Detail("number")}): {Detail("items")}.",
+            "bauakte.material_delivered" => $"Erfasstes Material ist geliefert (Bestellung {Detail("number")}): {Detail("items")}.",
             "bauakte.mail_queued" => (Detail("automatic") == "true" ? "Automatisch: E-Mail" : $"{actor} hat eine E-Mail")
                 + $" an {Detail("to")} gesendet: „{Detail("subject")}“" + (Detail("attachments").Length > 0 ? $" (Anhänge: {Detail("attachments")})." : "."),
             "bauakte.mail_failed" => $"Die E-Mail an {Detail("to")} („{Detail("subject")}“) konnte nicht zugestellt werden: {Detail("error")}",

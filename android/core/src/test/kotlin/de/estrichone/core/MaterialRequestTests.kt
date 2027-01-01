@@ -68,7 +68,7 @@ class MaterialRequestTests {
         assertEquals("android", store.backend.outbox().first().payload.str("source"))
         assertTrue(ShoppingLine.of(server[0].lines[0]).locked)
 
-        // Offene Positionen liegen nur auf dem Gerät, „Anfordern“ legt sie in die Outbox.
+        // Offene Positionen liegen nur auf dem Gerät, „Erfassen“ legt sie in die Outbox.
         assertTrue(recorder.basket("b1").isEmpty)
         recorder.setBasket(ShoppingBasket().added(ShoppingSuggestion.of("Estrichzusatz", "Eimer"), "EG"), "b1")
         val screed = recorder.basket("b1").lines.single()
@@ -106,7 +106,7 @@ class MaterialRequestTests {
     }
 
     @Test
-    fun `Material anfordern nur mit Modul Bestellungen und Recht, mit Leserecht nur Ansicht`() {
+    fun `Material erfassen nur mit Modul Bestellungen und Recht, mit Leserecht nur Ansicht`() {
         val on = AppModules()
         val off = AppModules(mapOf(AppModules.ORDERS to false))
         val request = MaterialAccess.of(on, setOf("materials.request"))
@@ -197,7 +197,7 @@ class MaterialRequestTests {
 
     @Test
     fun `Kurzfassung in der Bauakte zeigt offene Zeilen und den Stand`() {
-        assertEquals("Noch nichts angefordert", ShoppingOverview.summary(emptyList()))
+        assertEquals("Noch nichts erfasst", ShoppingOverview.summary(emptyList()))
         val lines = listOf(
             ShoppingLine(description = "Kantenschutz", status = MaterialRequestStatus.Ordered),
             ShoppingLine(description = "Estrichzusatz"),
@@ -208,7 +208,7 @@ class MaterialRequestTests {
         assertEquals("1 bestellt", ShoppingOverview.summary(lines.take(1)))
         assertEquals("1 aus Lager", ShoppingOverview.summary(listOf(ShoppingLine(description = "Folie", status = MaterialRequestStatus.FromStock))))
         val draft = ShoppingLine(description = "Folie", draft = true)
-        assertEquals("1 noch nicht angefordert, 1 offen, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
+        assertEquals("1 noch nicht erfasst, 1 offen, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
         assertEquals(1, ShoppingOverview.draftCount(listOf(draft) + lines))
     }
 
@@ -233,9 +233,9 @@ class MaterialRequestTests {
         assertEquals(listOf(ShoppingGroup.Requested), ShoppingOverview.sections(lines.take(2)).map { it.group })
         val drafts = listOf(ShoppingLine(description = "Zement", draft = true), ShoppingLine(description = "Abdeckband", draft = true))
         val withDrafts = ShoppingOverview.sections(drafts + lines)
-        assertEquals("Noch nicht angefordert (2)", withDrafts.first().title)
+        assertEquals("Noch nicht erfasst (2)", withDrafts.first().title)
         assertEquals(listOf("Zement", "Abdeckband"), withDrafts.first().lines.map { it.description })
-        assertEquals(listOf("Noch nicht angefordert", "Offen", "Aus Lager", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
+        assertEquals(listOf("Noch nicht erfasst", "Offen", "Aus Lager", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
         assertTrue(ShoppingOverview.sections(emptyList()).isEmpty())
 
         assertEquals("2,5 Eimer", lines[1].quantityText)
@@ -257,11 +257,11 @@ class MaterialRequestTests {
     }
 
     @Test
-    fun `Lieferart, Foto, Verlauf, Zurückziehen und erneut anfordern`() {
+    fun `Lieferart, Foto, Verlauf, Zurückziehen und erneut erfassen`() {
         val json = """
             {"id":"l3","position":3,"description":"Randstreifen","quantity":5,"unit":"Rolle","status":"ordered","statusText":"Bestellt",
              "orderNumber":"B-2026-0013","deliveryMode":"pickup","photoFileId":"0193a1b2-0000-7000-8000-0000000f0001",
-             "history":[{"status":"requested","statusText":"Angefordert","at":"2026-12-02T08:00:00+00:00","byName":"Max Huber","note":null},
+             "history":[{"status":"requested","statusText":"Erfasst","at":"2026-12-02T08:00:00+00:00","byName":"Max Huber","note":null},
                         {"status":"fromStock","statusText":"Aus Lager bereitgestellt","at":"2026-12-02T09:00:00+00:00","byName":"Büro","note":"Regal 4"},
                         {"status":"ordered","statusText":"Bestellt","at":"2026-12-02T10:00:00+00:00","byName":null,"note":"Bestellung B-2026-0013"}]}
         """.trimIndent()
@@ -293,7 +293,7 @@ class MaterialRequestTests {
     }
 
     @Test
-    fun `Häufig angeforderte Artikel stehen ganz oben in den Vorschlägen`() {
+    fun `Häufig erfasste Artikel stehen ganz oben in den Vorschlägen`() {
         val zement = catalog.articles[0]
         val lines = listOf(
             ShoppingLine(description = "Randstreifen", unit = "Rolle"),

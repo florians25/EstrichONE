@@ -1,5 +1,5 @@
 /**
- * Materialanforderungen: auf der Baustelle anfordern (ohne Lieferant und Lager), im Büro disponieren (aus dem Lager, erledigt,
+ * Materialbedarf: auf der Baustelle erfassen (ohne Lieferant und Lager), im Büro disponieren (aus dem Lager, erledigt,
  * abgelehnt) und Positionen, auch aus mehreren Bauakten, in eine Bestellung bei einem Lieferanten umwandeln.
  */
 import Dialog from "sap/m/Dialog";
@@ -36,7 +36,7 @@ const decisionTexts: Partial<Record<MaterialRequestStatus, { title: string; acti
 		toast: "aus dem Lager bereitgestellt" },
 	done: { title: "Als erledigt vermerken", action: "Erledigt", placeholder: "z. B. auf der Baustelle vorhanden", toast: "als erledigt vermerkt" },
 	rejected: { title: "Ablehnen", action: "Ablehnen", placeholder: "Grund, z. B. bereits geliefert", toast: "abgelehnt" },
-	requested: { title: "Zurück auf angefordert", action: "Zurücksetzen", placeholder: "optional", toast: "wieder angefordert" },
+	requested: { title: "Zurück auf erfasst", action: "Zurücksetzen", placeholder: "optional", toast: "wieder erfasst" },
 };
 
 /** Ohne Rückfrage: Positionen als bestellt vermerken (damit erledigt) bzw. wieder öffnen. */
@@ -127,7 +127,7 @@ export async function orderLines(lines: MaterialRequestLineView[]): Promise<Orde
 			contentWidth: "40rem", resizable: true, draggable: true,
 			content: [new VBox({ items: [strip,
 				new MessageStrip({ type: "Information", showIcon: true, visible: !single,
-					text: "Positionen aus mehreren Bauakten: Lieferung ins Lager oder an eine andere Adresse. Die Bestellung bleibt mit den Anforderungen verknüpft." }),
+					text: "Positionen aus mehreren Bauakten: Lieferung ins Lager oder an eine andere Adresse. Die Bestellung bleibt mit dem Materialbedarf verknüpft." }),
 				form] }).addStyleClass("sapUiSmallMargin")],
 			beginButton: new Button({ text: "Bestellung anlegen", type: "Emphasized", press: async () => {
 				if (!supplier.getSelectedKey()) {

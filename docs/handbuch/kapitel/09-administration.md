@@ -114,8 +114,8 @@ darunter die Beschreibung und das Kürzel.
 | Bauleitung | Bauakten planen und führen, Dokumentation und Freigaben, Belege und Beträge aus Lexware Office sehen |
 | Büro | Kunden, Bauakten, Planung, Personal und Lexware Office mit Zuordnen und Übernehmen |
 | Kolonnenführer | Baustellenrechte, dazu Bauakten anlegen, Kollegen zuordnen, Erstbegehung und Akkordspalten, ohne Lexware Office |
-| Mitarbeiter Baustelle | Zugeteilte Bauakten dokumentieren, eigene Stunden, Tankbelege und Materialanforderungen, ohne Lexware Office |
-| Bauarbeiter | Nur eingeplante Bauakten lesen, Tagesberichte mit Fotos schreiben, Material anfordern, Chat nutzen (wie die Standardrolle Baustelle) |
+| Mitarbeiter Baustelle | Zugeteilte Bauakten dokumentieren, eigene Stunden, Tankbelege und Material erfassen, ohne Lexware Office |
+| Bauarbeiter | Nur eingeplante Bauakten lesen, Tagesberichte mit Fotos schreiben, Material erfassen, Chat nutzen (wie die Standardrolle Baustelle) |
 - Die Rolle **Administrator** hat immer alle Rechte.
 
 ### Bauarbeiter (Standardrolle „Baustelle“)
@@ -127,7 +127,7 @@ Die Standardrolle **Baustelle** ist für Bauarbeiter bewusst eng gefasst. Sie en
 | Bauakten sehen | `bauakten.read` | Nur Bauakten, für die die Person eingeplant ist (Einsätze der letzten 30 Tage und alle künftigen), zuständig ist oder als Beteiligter eingetragen wurde |
 | Tagesberichte schreiben | `diary.write` | Bautagebuch erfassen |
 | Dateien hochladen | `files.upload` | Fotos und Videos zum Tagesbericht und zur Bauakte |
-| Material anfordern | `materials.request` | Materialbedarf der Bauakte melden, ohne Preise |
+| Material erfassen | `materials.request` | Materialbedarf der Bauakte melden, ohne Preise |
 | Eigene Einsätze sehen | `planning.own` | Meine Einsätze und Tagesübersicht, nicht die Plantafeln anderer |
 | Chat nutzen | `chat.use` | Chat im Team und Chat der Baustelle (ohne Chat verwalten) |
 | Gerät selbst anmelden | `devices.self_enroll` | Eigenes Handy oder Tablet einrichten |
@@ -464,7 +464,7 @@ vorhanden. Nötig ist das Recht **Automatisierungen verwalten**.
 Eine Regel besteht aus **Wenn** und **Dann**:
 
 - **Wenn**: ein Ereignis (Bauakte angelegt, Status geändert, Mangel erfasst, Abnahme abgeschlossen, Kunde bestätigt oder
-  lehnt ab, Material angefordert, Aufmaß abgeschlossen, Subunternehmer meldet sich, E-Mail fehlgeschlagen) oder ein Zeitpunkt
+  lehnt ab, Material erfasst, Aufmaß abgeschlossen, Subunternehmer meldet sich, E-Mail fehlgeschlagen) oder ein Zeitpunkt
   (Tage vor Ausführungsbeginn, Tage im selben Status, Tage ohne Änderung), auf Wunsch nur in bestimmten Status.
 - **Dann**: bis zu fünf Aktionen: Aufgabe anlegen, benachrichtigen, Status weiterschalten, E-Mail an den Kunden.
 

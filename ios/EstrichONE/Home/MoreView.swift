@@ -39,7 +39,7 @@ struct MoreView: View {
     /// Stundenzettel: Modul an und ein Recht zum Bearbeiten, Freigeben oder Akkord pflegen.
     private var showsTimesheets: Bool { TimesheetAccess(modules: modules, permissions: granted).isVisible }
 
-    /// Materialanforderungen aller Baustellen: Modul „Bestellungen“ und Recht „Material sehen“.
+    /// Materialbedarf aller Baustellen: Modul „Bestellungen“ und Recht „Material sehen“.
     private var showsMaterial: Bool { MaterialOverview.isVisible(modules: modules, permissions: granted) }
 
     private var splits: Bool { sizeClass == .regular }
@@ -199,7 +199,7 @@ struct MoreView: View {
                             .accessibilityIdentifier("inquiriesRow")
                     }
                     if showsMaterial {
-                        Button { route = .material } label: { row("Materialanforderungen", symbol: "shippingbox") }
+                        Button { route = .material } label: { row("Materialbedarf", symbol: "shippingbox") }
                             .accessibilityIdentifier("materialRow")
                             .selectedRow(shownRoute == .material)
                     }

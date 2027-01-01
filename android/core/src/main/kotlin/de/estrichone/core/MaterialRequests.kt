@@ -15,7 +15,7 @@ import java.util.Locale
 
 @Serializable
 enum class MaterialRequestStatus(val title: String) {
-    @SerialName("requested") Requested("Angefordert"),
+    @SerialName("requested") Requested("Erfasst"),
     @SerialName("fromStock") FromStock("Aus Lager bereitgestellt"),
     @SerialName("ordered") Ordered("Bestellt"),
     @SerialName("delivered") Delivered("Geliefert"),
@@ -69,7 +69,7 @@ data class MaterialTimelineStep(val title: String, val at: Instant?, val detail:
         get() = at?.let { DateTimeFormatter.ofPattern("dd.MM., HH:mm", Locale.GERMANY).withZone(java.time.ZoneId.systemDefault()).format(it) } ?: ""
 }
 
-/** Angeforderte Position (`MaterialRequestLineResponse`). */
+/** Erfasste Position (`MaterialRequestLineResponse`). */
 @Serializable
 data class MaterialRequestLine(
     val id: String,
@@ -107,7 +107,7 @@ data class MaterialRequestLine(
         orderedFrom = orderedFrom.takeIf { status == MaterialRequestStatus.Ordered })
 }
 
-/** Materialanforderung einer Bauakte (`MaterialRequestResponse`). */
+/** Materialbedarf einer Bauakte (`MaterialRequestResponse`). */
 @Serializable
 data class MaterialRequest(
     val id: String,
@@ -158,7 +158,7 @@ data class OrderCatalog(val source: String = "materials", val allowFreeLines: Bo
         }
 }
 
-/** Zeile der Einkaufsliste, wie die App sie zeigt: vom Server, noch nicht übertragen oder noch nicht angefordert ([draft]). */
+/** Zeile der Einkaufsliste, wie die App sie zeigt: vom Server, noch nicht übertragen oder noch nicht erfasst ([draft]). */
 @Serializable
 data class ShoppingLine(
     val id: String = Ids.v7(),
@@ -176,7 +176,7 @@ data class ShoppingLine(
     val locked: Boolean = false,
     /** Noch nicht übertragen. */
     val pending: Boolean = false,
-    /** Noch nicht angefordert (Gruppe „Noch nicht angefordert“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt. */
+    /** Noch nicht erfasst (Gruppe „Noch nicht erfasst“): liegt nur auf diesem Gerät, bis „Erfassen“ sie in die Outbox legt. */
     val draft: Boolean = false,
     /** Lieferung auf die Baustelle (Standard) oder Abholung im Lager. */
     val deliveryMode: MaterialDeliveryMode? = null,
@@ -211,7 +211,7 @@ data class ShoppingLine(
     /** Lieferart mit Standard (Lieferung auf die Baustelle). */
     val delivery: MaterialDeliveryMode get() = deliveryMode ?: MaterialDeliveryMode.Site
 
-    /** Erledigt: bestellt (bei früheren Anforderungen auch geliefert). */
+    /** Erledigt: bestellt (bei früheren Positionen auch geliefert). */
     val isChecked: Boolean get() = !draft && status in setOf(MaterialRequestStatus.Ordered, MaterialRequestStatus.Delivered, MaterialRequestStatus.Done)
 
     /** Zurückziehen, solange das Büro noch nichts entschieden hat. */
@@ -223,7 +223,7 @@ data class ShoppingLine(
     /** Entfernen bzw. zurückziehen; in einer Bestellung beim Lieferanten nie. */
     fun canRemove(manages: Boolean): Boolean = draft || (!locked && (manages || status == MaterialRequestStatus.Requested))
 
-    /** „Erneut anfordern“: gleiche Position als neue, noch nicht angeforderte Zeile (ohne Foto und Verlauf). */
+    /** „Erneut erfassen“: gleiche Position als neue, noch nicht erfasste Zeile (ohne Foto und Verlauf). */
     fun copyForRequest(): ShoppingLine = ShoppingLine(catalogItemId = catalogItemId, materialId = materialId, articleNumber = articleNumber,
         description = description, quantity = quantity, unit = unit, notes = notes, draft = true, deliveryMode = deliveryMode)
 
@@ -239,7 +239,7 @@ data class ShoppingLine(
         get() {
             val events = history.orEmpty()
             if (events.isEmpty()) {
-                if (draft) return listOf(MaterialTimelineStep("Noch nicht angefordert", null, null))
+                if (draft) return listOf(MaterialTimelineStep("Noch nicht erfasst", null, null))
                 val steps = mutableListOf(MaterialTimelineStep(MaterialRequestStatus.Requested.siteTitle, null, if (pending) "wird übertragen" else null))
                 if (status != MaterialRequestStatus.Requested) steps += MaterialTimelineStep(statusText, null, sourceText)
                 return steps
@@ -291,14 +291,14 @@ data class ShoppingLine(
 
     /**
      * „Bestellt“ (Knopf bzw. Wischen, nur im Büro): offene Zeile ist damit erledigt, eine erledigte wird wieder geöffnet, eine abgelehnte
-     * erneut angefordert. Noch nicht angeforderte Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
+     * erneut erfasst. Noch nicht erfasste Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
      */
     fun toggled(): ShoppingLine = if (draft || locked) this else deciding(when {
         isChecked || status == MaterialRequestStatus.Rejected -> MaterialRequestStatus.Requested
         else -> MaterialRequestStatus.Ordered
     })
 
-    /** Für „Anfordern“: nicht mehr nur auf dem Gerät; vom Büro schon angehakte Positionen bleiben bestellt. */
+    /** Für „Erfassen“: nicht mehr nur auf dem Gerät; vom Büro schon angehakte Positionen bleiben bestellt. */
     fun requested(): ShoppingLine = ordered(isOrdered).copy(draft = false, pending = true)
 
     /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
@@ -385,7 +385,7 @@ class ShoppingListRecorder(private val store: LocalStore) {
 
     private fun basketKey(bauakteId: String) = "shopping_basket_${bauakteId.lowercase()}"
 
-    /** Noch nicht angeforderte Positionen dieser Bauakte (nur auf diesem Gerät, verschlüsselt). */
+    /** Noch nicht erfasste Positionen dieser Bauakte (nur auf diesem Gerät, verschlüsselt). */
     fun basket(bauakteId: String): ShoppingBasket = store.backend.meta(basketKey(bauakteId))
         ?.let { runCatching { EstrichOneApi.json.decodeFromString(ShoppingBasket.serializer(), it) }.getOrNull() } ?: ShoppingBasket()
 
@@ -393,7 +393,7 @@ class ShoppingListRecorder(private val store: LocalStore) {
         store.backend.setMeta(basketKey(bauakteId), EstrichOneApi.json.encodeToString(ShoppingBasket.serializer(), basket))
 
     /**
-     * „Anfordern“: alle offenen Positionen in die Outbox (auch ohne Verbindung), danach aus dem Korb. Ergebnis: Anzahl der Positionen.
+     * „Erfassen“: alle offenen Positionen in die Outbox (auch ohne Verbindung), danach aus dem Korb. Ergebnis: Anzahl der Positionen.
      * Schlägt eine Position fehl, bleiben sie und die folgenden offen.
      */
     fun request(bauakteId: String, source: String = "android"): Int {
@@ -453,7 +453,7 @@ object MaterialMerchants {
 
 suspend fun EstrichOneApi.orderCatalog(): OrderCatalog = send("GET", "material-orders/catalog", null)
 
-/** Angeforderte Position mit Bauakte, Anforderndem und Termin (`MaterialRequestLineView`, Liste aller Baustellen). */
+/** Erfasste Position mit Bauakte, Anforderndem und Termin (`MaterialRequestLineView`, Liste aller Baustellen). */
 @Serializable
 data class MaterialOverviewLine(
     val line: MaterialRequestLine,
@@ -473,7 +473,7 @@ data class MaterialOverviewLine(
             else "bis ${day.format(DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMANY))}"
     }
 
-    /** Noch angefordert, der Termin ist vorbei. */
+    /** Noch erfasst, der Termin ist vorbei. */
     fun isOverdue(today: LocalDate): Boolean = line.status == MaterialRequestStatus.Requested &&
         neededBy?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.isBefore(today) == true
 
@@ -486,12 +486,12 @@ data class MaterialOverviewLine(
             line.notes?.trim()?.ifEmpty { null }, requestedByName?.let { "von ${PersonName.short(it)}" }).joinToString(", ")
 }
 
-/** Auswahl in der Liste „Materialanforderungen“ (Werte der Schnittstelle wie am Desktop). */
+/** Auswahl in der Liste „Materialbedarf“ (Werte der Schnittstelle wie am Desktop). */
 enum class MaterialOverviewFilter(val query: String, val title: String) {
     Open("open", "Offen"), Ordered("ordered", "Bestellt"), FromStock("fromStock", "Aus Lager"), All("all", "Alle")
 }
 
-/** Positionen einer Baustelle in der Liste aller Materialanforderungen. */
+/** Positionen einer Baustelle in der Liste aller Baustellen. */
 data class MaterialOverviewGroup(val bauakteId: String, val title: String, val address: String?, val lines: List<MaterialOverviewLine>)
 
 object MaterialOverview {
@@ -513,7 +513,7 @@ object MaterialOverview {
     }
 }
 
-/** Angeforderte Positionen aller Baustellen (Recht „Material sehen“). */
+/** Erfasste Positionen aller Baustellen (Recht „Material sehen“). */
 suspend fun EstrichOneApi.materialOverview(filter: MaterialOverviewFilter): List<MaterialOverviewLine> =
     send("GET", "material-requests/lines", null, query = mapOf("status" to filter.query))
 
@@ -536,11 +536,11 @@ suspend fun EstrichOneApi.materialListPdf(bauakteId: String): ByteArray? = bytes
 
 /**
  * Wer den Materialbedarf sieht und anfordert (wie MaterialAccess auf iOS): Modul „Bestellungen“ und die Rechte `materials.read`,
- * `materials.request` bzw. `materials.manage`. Ohne Modul oder Recht erscheint „Material anfordern“ nirgends; nur mit Leserecht
- * gibt es die Ansicht ohne Eingabe. In einer stornierten Bauakte wird nichts mehr angefordert.
+ * `materials.request` bzw. `materials.manage`. Ohne Modul oder Recht erscheint „Material erfassen“ nirgends; nur mit Leserecht
+ * gibt es die Ansicht ohne Eingabe. In einer stornierten Bauakte wird nichts mehr erfasst.
  */
 data class MaterialAccess(val canSee: Boolean, val canRequest: Boolean, val canManage: Boolean) {
-    /** Eintrag „Material anfordern“ (Erfassen, Heute, Schnellaktion der Bauakte). */
+    /** Eintrag „Material erfassen“ (Erfassen, Heute, Schnellaktion der Bauakte). */
     val offersRequest: Boolean get() = canRequest
 
     companion object {
@@ -609,7 +609,7 @@ data class ShoppingSuggestion(
     val supplierName: String? = null,
     /** Zuletzt verwendet (oben in den Vorschlägen). */
     val recent: Boolean = false,
-    /** So oft auf dieser Baustelle angefordert (ganz oben); `null` bei anderen Vorschlägen. */
+    /** So oft auf dieser Baustelle erfasst (ganz oben); `null` bei anderen Vorschlägen. */
     val frequentCount: Int? = null,
 ) {
     val isFrequent: Boolean get() = (frequentCount ?: 0) > 0
@@ -671,11 +671,11 @@ object ShoppingSuggestions {
         val seen = mutableSetOf<String>()
         val result = mutableListOf<ShoppingSuggestion>()
         fun add(s: ShoppingSuggestion) {
-            // Ohne Suchtext (Kacheln) auch gleiche Bezeichnung und Einheit nur einmal, z. B. frei angefordert und im Materialstamm.
+            // Ohne Suchtext (Kacheln) auch gleiche Bezeichnung und Einheit nur einmal, z. B. frei erfasst und im Materialstamm.
             if (words.isEmpty() && result.any { it.unit == s.unit && it.name.equals(s.name, ignoreCase = true) }) return
             if (result.size < limit && seen.add(s.id)) result += s
         }
-        // Häufig auf dieser Baustelle angefordert: ganz oben.
+        // Häufig auf dieser Baustelle erfasst: ganz oben.
         frequent.filter { words.isEmpty() || it.found(words) }.forEach { add(it) }
         recents.filter { words.isEmpty() || it.found(words) }.forEach { add(it.copy(recent = true)) }
         (catalog?.articles ?: emptyList()).map { ShoppingSuggestion.of(it) }.filter { words.isEmpty() || it.found(words) }
@@ -707,7 +707,7 @@ object ShoppingSuggestions {
 
     const val FREQUENT_LIMIT = 6
 
-    /** Häufig auf dieser Baustelle: angeforderte Positionen (ohne Entwürfe) nach Anzahl, bei Gleichstand die zuletzt angeforderte zuerst. */
+    /** Häufig auf dieser Baustelle: erfasste Positionen (ohne Entwürfe) nach Anzahl, bei Gleichstand die zuletzt erfasste zuerst. */
     fun frequent(lines: List<ShoppingLine>, limit: Int = FREQUENT_LIMIT): List<ShoppingSuggestion> {
         data class Count(val suggestion: ShoppingSuggestion, val count: Int, val last: Int)
         val counts = linkedMapOf<String, Count>()
@@ -729,7 +729,7 @@ object ShoppingSuggestions {
 }
 
 /**
- * Offene Positionen einer Bauakte, die noch nicht angefordert sind (Gruppe „Offen“). Schnelles Erfassen: Derselbe Vorschlag im selben
+ * Offene Positionen einer Bauakte, die noch nicht erfasst sind (Gruppe „Offen“). Schnelles Erfassen: Derselbe Vorschlag im selben
  * Geschoss erhöht die Menge, statt eine zweite Zeile anzulegen.
  */
 @Serializable
@@ -769,13 +769,13 @@ data class ShoppingBasket(val lines: List<ShoppingLine> = emptyList()) {
     /** Wunschtermin (`JJJJ-MM-TT`) für alle Positionen der Liste; `null` entfernt ihn. */
     fun withNeededBy(day: String?) = copy(lines = lines.map { it.copy(neededBy = day) })
 
-    /** Fertige Zeile anhängen (z. B. „Erneut anfordern“); sie bleibt offen, bis angefordert wird. */
+    /** Fertige Zeile anhängen (z. B. „Erneut erfassen“); sie bleibt offen, bis erfasst wird. */
     fun appended(line: ShoppingLine): ShoppingBasket = copy(lines = lines + line.copy(draft = true))
 }
 
 /** Abschnitte der Liste nach Stand, in dieser Reihenfolge. */
 enum class ShoppingGroup(val title: String, val hint: String?) {
-    Open("Noch nicht angefordert", "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."),
+    Open("Noch nicht erfasst", "Mit „Erfassen“ geht die Liste ans Büro, auch ohne Verbindung."),
     Requested("Offen", "Das Büro bestellt das Material. Solange offen, können Sie zurückziehen."),
     InProgress("Aus Lager", "Wird nicht bestellt, kommt aus dem Lager."),
     Ordered("Bestellt", null),
@@ -791,14 +791,14 @@ data class ShoppingSection(val group: ShoppingGroup, val lines: List<ShoppingLin
 
 /** Kurzfassung und Abschnitte der Liste. */
 object ShoppingOverview {
-    /** „2 offen, 3 bestellt“ bzw. „Noch nichts angefordert“. */
+    /** „2 offen, 3 bestellt“ bzw. „Noch nichts erfasst“. */
     fun summary(lines: List<ShoppingLine>): String {
-        if (lines.isEmpty()) return "Noch nichts angefordert"
+        if (lines.isEmpty()) return "Noch nichts erfasst"
         return sections(lines).joinToString(", ") { "${it.lines.size} ${it.group.title.replaceFirstChar(Char::lowercase)}" }
     }
 
     /**
-     * Letzte Anforderung dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas angefordert wurde (laut Verlauf). Ältere
+     * Letzte Liste dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas erfasst wurde (laut Verlauf). Ältere
      * Server ohne Verlauf: leer.
      */
     fun lastRequest(lines: List<ShoppingLine>): List<ShoppingLine> {
@@ -809,11 +809,11 @@ object ShoppingOverview {
         return dated.filter { it.second == newest }.map { it.first }
     }
 
-    /** Anzahl der noch nicht angeforderten Positionen. */
+    /** Anzahl der noch nicht erfassten Positionen. */
     fun draftCount(lines: List<ShoppingLine>): Int = lines.count { it.draft }
 
     /**
-     * Zeilen nach Stand gruppiert (offen, angefordert, bestellt, geliefert, abgelehnt); leere Gruppen entfallen. [pinned]: eben angehakte
+     * Zeilen nach Stand gruppiert (offen, erfasst, bestellt, geliefert, abgelehnt); leere Gruppen entfallen. [pinned]: eben angehakte
      * Zeilen bleiben in ihrem bisherigen Abschnitt stehen, damit sich der Händler in Ruhe eintragen lässt.
      */
     fun sections(lines: List<ShoppingLine>, pinned: Map<String, ShoppingGroup> = emptyMap()): List<ShoppingSection> =

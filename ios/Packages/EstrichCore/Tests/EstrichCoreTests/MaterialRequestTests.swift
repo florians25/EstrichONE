@@ -7,7 +7,7 @@ import Crypto
 import Testing
 @testable import EstrichCore
 
-@Suite("Materialanforderungen", .serialized)
+@Suite("Materialbedarf", .serialized)
 struct MaterialRequestTests {
     static let requestJSON = """
     {"id":"0193a1b2-0000-7000-8000-0000000d0101","bauakteId":"0193a1b2-0000-7000-8000-0000000b0001","bauakteNumber":"2026-014","bauakteTitle":"EFH",
@@ -54,7 +54,7 @@ struct MaterialRequestTests {
         }
     }
 
-    @Test("Lieferart und Termin für alle Positionen; Zeilen ohne Verlauf zählen nicht zur letzten Anforderung")
+    @Test("Lieferart und Termin für alle Positionen; Zeilen ohne Verlauf zählen nicht zur letzten Liste")
     func basketOptions() throws {
         var basket = ShoppingBasket()
         basket.append(ShoppingLine(description: "Zementestrich", quantity: 2, unit: "Sack"))
@@ -134,7 +134,7 @@ struct MaterialRequestTests {
         #expect(shown.first { $0.description == "Kantenschutz" }?.pending == true)
         #expect(shown.first { $0.description == "PE-Folie" }?.status == .delivered)
 
-        // Offene Positionen liegen nur auf dem Gerät, „Anfordern“ legt sie in die Outbox.
+        // Offene Positionen liegen nur auf dem Gerät, „Erfassen“ legt sie in die Outbox.
         var basket = await service.basket(bauakteId: bauakteId)
         #expect(basket.isEmpty)
         let screed = basket.add(ShoppingSuggestion(name: "Estrichzusatz", unit: "Eimer"), floor: "EG")
@@ -172,7 +172,7 @@ struct MaterialRequestTests {
         #expect(await cache.load(using: nil)?.articles.count == 2)
     }
 
-    @Test("Material anfordern nur mit Modul Bestellungen und Recht, mit Leserecht nur Ansicht")
+    @Test("Material erfassen nur mit Modul Bestellungen und Recht, mit Leserecht nur Ansicht")
     func materialAccess() {
         let on = AppModules.allOn
         let off = AppModules(states: [AppModules.orders: false])
@@ -275,7 +275,7 @@ struct MaterialRequestTests {
 
     @Test("Kurzfassung in der Bauakte zeigt offene Zeilen und den Stand")
     func shoppingOverview() {
-        #expect(ShoppingOverview.summary([]) == "Noch nichts angefordert")
+        #expect(ShoppingOverview.summary([]) == "Noch nichts erfasst")
         let lines = [
             ShoppingLine(description: "Kantenschutz", status: .ordered),
             ShoppingLine(description: "Estrichzusatz"),
@@ -286,7 +286,7 @@ struct MaterialRequestTests {
         #expect(ShoppingOverview.summary(Array(lines.prefix(1))) == "1 bestellt")
         #expect(ShoppingOverview.summary([ShoppingLine(description: "Folie", status: .fromStock)]) == "1 aus Lager")
         let draft = ShoppingLine(description: "Folie", draft: true)
-        #expect(ShoppingOverview.summary([draft] + lines.prefix(2)) == "1 noch nicht angefordert, 1 offen, 1 bestellt")
+        #expect(ShoppingOverview.summary([draft] + lines.prefix(2)) == "1 noch nicht erfasst, 1 offen, 1 bestellt")
         #expect(ShoppingOverview.draftCount([draft] + lines) == 1)
     }
 
@@ -310,9 +310,9 @@ struct MaterialRequestTests {
         #expect(ShoppingOverview.sections(Array(lines.prefix(2))).map(\.group) == [.requested])
         let drafts = [ShoppingLine(description: "Zement", draft: true), ShoppingLine(description: "Abdeckband", draft: true)]
         let withDrafts = ShoppingOverview.sections(drafts + lines)
-        #expect(withDrafts.first?.title == "Noch nicht angefordert (2)")
+        #expect(withDrafts.first?.title == "Noch nicht erfasst (2)")
         #expect(withDrafts.first?.lines.map(\.description) == ["Zement", "Abdeckband"], "Offene in der Reihenfolge der Erfassung")
-        #expect(ShoppingGroup.allCases.map(\.title) == ["Noch nicht angefordert", "Offen", "Aus Lager", "Bestellt", "Geliefert", "Abgelehnt"])
+        #expect(ShoppingGroup.allCases.map(\.title) == ["Noch nicht erfasst", "Offen", "Aus Lager", "Bestellt", "Geliefert", "Abgelehnt"])
         #expect(ShoppingOverview.sections([]).isEmpty)
 
         #expect(lines[1].quantityText == "2,5 Eimer")
@@ -333,14 +333,14 @@ struct MaterialRequestTests {
         #expect(lines.map { $0.canRemove(manages: true) } == [true, true, false, true, true, true])
     }
 
-    @Test("Lieferart, Foto, Verlauf, Zurückziehen und erneut anfordern")
+    @Test("Lieferart, Foto, Verlauf, Zurückziehen und erneut erfassen")
     func deliveryPhotoHistory() throws {
         let json = """
         {"id":"0193a1b2-0000-7000-8000-0000000d0203","position":3,"catalogItemId":null,"materialId":null,"articleNumber":null,"description":"Randstreifen",
          "quantity":5,"unit":"Rolle","notes":null,"status":"ordered","statusText":"Bestellt","source":"free","orderId":null,"orderNumber":"B-2026-0013",
          "orderStatus":"ordered","deliveryDate":null,"decisionNote":null,"supplierName":null,"deliveryMode":"pickup",
          "photoFileId":"0193a1b2-0000-7000-8000-0000000f0001",
-         "history":[{"status":"requested","statusText":"Angefordert","at":"2026-12-02T08:00:00+00:00","byName":"Max Huber","note":null},
+         "history":[{"status":"requested","statusText":"Erfasst","at":"2026-12-02T08:00:00+00:00","byName":"Max Huber","note":null},
                     {"status":"fromStock","statusText":"Aus Lager bereitgestellt","at":"2026-12-02T09:00:00+00:00","byName":"Büro","note":"Regal 4"},
                     {"status":"ordered","statusText":"Bestellt","at":"2026-12-02T10:00:00+00:00","byName":null,"note":"Bestellung B-2026-0013"}]}
         """
@@ -368,7 +368,7 @@ struct MaterialRequestTests {
         #expect(!ShoppingLine(description: "Folie", draft: true).canWithdraw)
         #expect(!ShoppingLine(description: "Folie", locked: true).canWithdraw)
         #expect(site.timeline.map(\.title) == ["Offen"])
-        #expect(ShoppingLine(description: "Folie", draft: true).timeline.map(\.title) == ["Noch nicht angefordert"])
+        #expect(ShoppingLine(description: "Folie", draft: true).timeline.map(\.title) == ["Noch nicht erfasst"])
 
         let copy = line.copyForRequest()
         #expect(copy.draft)
@@ -391,7 +391,7 @@ struct MaterialRequestTests {
         #expect(MaterialDeliveryMode.allCases.map(\.title).allSatisfy { !$0.isEmpty })
     }
 
-    @Test("Häufig angeforderte Artikel stehen ganz oben in den Vorschlägen")
+    @Test("Häufig erfasste Artikel stehen ganz oben in den Vorschlägen")
     func frequentSuggestions() throws {
         let catalog = try catalog()
         let lines = [

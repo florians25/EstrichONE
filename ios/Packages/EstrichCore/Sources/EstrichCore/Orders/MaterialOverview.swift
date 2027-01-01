@@ -30,7 +30,7 @@ public struct MaterialOverviewLine: Codable, Equatable, Identifiable, Sendable {
         self.requestNotes = requestNotes
     }
 
-    /// Noch angefordert, der Termin ist vorbei. `today` als `JJJJ-MM-TT`.
+    /// Noch offen, der Termin ist vorbei. `today` als `JJJJ-MM-TT`.
     public func isOverdue(today: String) -> Bool {
         guard line.status == .requested, let neededBy else { return false }
         return neededBy < today

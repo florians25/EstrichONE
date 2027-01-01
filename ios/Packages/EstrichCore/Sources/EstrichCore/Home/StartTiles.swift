@@ -30,7 +30,7 @@ public enum StartTile: String, CaseIterable, Identifiable, Sendable {
         case .bauakten: "Alle Bauakten"
         case .photo: "Baustelle wählen und fotografieren"
         case .diary: "Baustelle wählen und schreiben"
-        case .material: "Baustelle wählen und anfordern"
+        case .material: "Baustelle wählen und erfassen"
         case .calendar: "Termine und Planung"
         case .customers: "Adressen und Kontakte"
         case .chat: "Nachrichten im Team"

@@ -97,7 +97,7 @@ struct TodayJob: Identifiable {
 /// Aktionen zu einem Einsatz auf „Heute“.
 enum TodayJobAction {
     case open, photo, diary, defect, route, call, chat
-    /// Materialbedarf der Baustelle im Vollbild („Material anfordern“).
+    /// Materialbedarf der Baustelle im Vollbild („Material erfassen“).
     case material
     /// Ankunft bzw. Abschluss mit Uhrzeit festhalten (als Eintrag im Bautagebuch).
     case arrived, finished

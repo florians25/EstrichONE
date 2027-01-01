@@ -23,18 +23,18 @@ struct CaptureFlowTests {
         #expect(PhotoOrigin(Data()).date == nil)
     }
 
-    @Test("Material anfordern: nur mit Modul Bestellungen und Recht, im Vollbild")
+    @Test("Material erfassen: nur mit Modul Bestellungen und Recht, im Vollbild")
     func materialRequestEntry() {
         let on = AppModules.allOn
         let off = AppModules(states: [AppModules.orders: false])
-        #expect(SiteTask.material.title == "Material anfordern")
+        #expect(SiteTask.material.title == "Material erfassen")
         #expect(SiteTask.material.isAvailable(modules: on, permissions: ["materials.request"]))
         #expect(SiteTask.material.isAvailable(modules: on, permissions: ["materials.manage"]))
         #expect(!SiteTask.material.isAvailable(modules: on, permissions: ["materials.read"]))
         #expect(!SiteTask.material.isAvailable(modules: off, permissions: ["materials.request"]))
         #expect(!SiteTask.diary.isAvailable(modules: AppModules(states: [AppModules.diary: false]), permissions: []))
         #expect(BauakteAction.material.isFullScreen)
-        #expect(BauakteAction.material.title == "Material anfordern")
+        #expect(BauakteAction.material.title == "Material erfassen")
         #expect(BauakteAction.material.captureIdentifier == "add-material")
         #expect(ShotRoute.tab(for: "bauakte-anforderung") == .bauakten)
         #expect(ShotRoute.tab(for: "archiv-oeffnen") == .bauakten)

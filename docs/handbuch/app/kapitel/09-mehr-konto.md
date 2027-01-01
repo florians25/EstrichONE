@@ -11,7 +11,7 @@ Der Tab **Mehr** bündelt alles rund um Ihr Konto und das Gerät.
 |---|---|
 | Kopf | Ihr Name und Anmeldename, **Synchronisation** mit Stand (Kapitel 8) |
 | **Benachrichtigungen**, **Microsoft Teams** | Postfach mit Zahl neuer Einträge, Push an/aus; mit Teams-Anbindung **Microsoft Teams** und die Teams-Chats Ihrer Kolonnen (Kapitel 7). Der Chat hat einen eigenen Tab. |
-| **Material** bzw. **Materialanforderungen** | angefordertes Material aller Baustellen (unten) |
+| **Material** bzw. **Materialbedarf** | erfasstes Material aller Baustellen (unten) |
 | **Service** | **Urlaub und Abwesenheit**, **Stundenzettel** und **Tankbelege** (unten), **IT-Service/Helpdesk** und **Problem melden** (Kapitel 6 und 7) |
 | Sperre und Gerät | auf persönlichen Geräten **Sperre und Face ID** (Kapitel 2); **Gerät, Server und App**: Gerätename, Nutzung (**Persönliches Gerät** oder **Poolgerät**), Status der Freigabe, **Speicher**, Server, **App-Update**, **Konto löschen beantragen**, **App zurücksetzen** und App-Version |
 | unten | **Sperren** bzw. **Benutzer wechseln** und **Abmelden** |
@@ -20,11 +20,11 @@ Der Tab **Mehr** bündelt alles rund um Ihr Konto und das Gerät.
 **Demo beenden** oben links unter **Demo**. Android: Sicherheit, Mitteilungen, Darstellung und Info stehen unter
 **Einstellungen**, **Gerät zurücksetzen** unten (Anhang A3).
 
-## Materialanforderungen
+## Materialbedarf
 
-![Materialanforderungen](bilder/iphone-material-uebersicht.jpg "Offene Positionen aller Baustellen, direkt als bestellt anhaken"){rechts}
+![Materialbedarf](bilder/iphone-material-uebersicht.jpg "Offene Positionen aller Baustellen, direkt als bestellt anhaken"){rechts}
 
-Die Liste zeigt dieselben Positionen wie die Weboberfläche unter **Material** → **Materialanforderungen**, je Baustelle ein
+Die Liste zeigt dieselben Positionen wie die Weboberfläche unter **Material** → **Materialbedarf**, je Baustelle ein
 Abschnitt, der nächste Termin zuerst. Sie erscheint mit dem Modul „Bestellungen“ und dem Recht **Material, Lieferanten und
 Bestellungen sehen** und braucht eine Verbindung.
 

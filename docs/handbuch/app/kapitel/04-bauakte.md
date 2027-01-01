@@ -615,17 +615,17 @@ nur lesend; Abschläge und Schlussrechnung erstellt das Büro.
 
 ## Material
 
-![Material anfordern](bilder/iphone-bauakte-anforderung-eingabe.jpg "Gruppe, Material, Menge und Einheit, eine Position nach der anderen"){rechts}
+![Material erfassen](bilder/iphone-bauakte-anforderung-eingabe.jpg "Gruppe, Material, Menge und Einheit, eine Position nach der anderen"){rechts}
 
-Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). So
+Was auf der Baustelle fehlt, erfassen Sie direkt in der App (Modul „Bestellungen“, Recht **Material erfassen**). So
 kommen Sie hin:
 
 - in der Bauakte über **Material** oben,
-- über **„+“** (Erfassen) → **Material anfordern**,
+- über **„+“** (Erfassen) → **Material erfassen**,
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
-  **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
+  **Material erfassen**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Die Ansicht hat zwei Reiter: **Anfordern** und **Stand** (mit der Anzahl der angeforderten Positionen).
+Die Ansicht hat zwei Reiter: **Erfassen** und **Stand** (mit der Anzahl der erfassten Positionen).
 
 1. **Gruppe wählen, Material hinschreiben oder diktieren.** Unter **Was wird gebraucht?** stehen **Sand**, **Zement**,
    **Dämmung** und **Sonstiges**. Unter **Sand** genügt „5 t 0/8“, unter **Zement** „20“ für 20 Sack. Unter **Sonstiges**
@@ -638,19 +638,19 @@ Die Ansicht hat zwei Reiter: **Anfordern** und **Stand** (mit der Anzahl der ang
 5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü. Im
    Büro lässt sich die Position hier schon als **Bestellt** anhaken, auf Wunsch mit dem Händler. Unter **Für alle
    Positionen** wählen Sie einmal **Lieferart** und den Termin.
-6. Unten **Anfordern** tippen, z. B. **3 Positionen anfordern**. Alle Positionen gehen ans Büro, auch ohne Verbindung
-   („wird übertragen“). Brauchen Sie nur eine Position, tippen Sie nach der Eingabe direkt auf **Anfordern**. Danach zeigt die App den Reiter **Stand**.
+6. Unten **Erfassen** tippen, z. B. **3 Positionen erfassen**. Alle Positionen gehen ans Büro, auch ohne Verbindung
+   („wird übertragen“). Brauchen Sie nur eine Position, tippen Sie nach der Eingabe direkt auf **Erfassen**. Danach zeigt die App den Reiter **Stand**.
 
-Ganz unten stehen zwei weitere Wege: **Letzte Anforderung übernehmen** füllt die leere Liste mit den Positionen vom letzten
+Ganz unten stehen zwei weitere Wege: **Letzte Liste übernehmen** füllt die leere Liste mit den Positionen vom letzten
 Mal, **Aus Artikeln wählen** öffnet die Suche in den Artikeln des Betriebs.
 
-Noch nicht angeforderte Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie die Ansicht mit
-solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. Auch die Materialliste (PDF)
-enthält erst angeforderte Positionen.
+Noch nicht erfasste Positionen liegen nur auf diesem Gerät, bis Sie **Erfassen** tippen. Schließen Sie die Ansicht mit
+solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt erfassen oder später. Auch die Materialliste (PDF)
+enthält erst erfasste Positionen.
 
-![Stand der Anforderungen](bilder/iphone-bauakte-materialliste.jpg "Stand: offen, aus Lager, bestellt"){rechts}
+![Stand der Positionen](bilder/iphone-bauakte-materialliste.jpg "Stand: offen, aus Lager, bestellt"){rechts}
 
-Der Reiter **Stand** gruppiert die angeforderten Positionen: **Offen** (beim Büro, noch nicht bearbeitet), **Aus Lager**
+Der Reiter **Stand** gruppiert die erfassten Positionen: **Offen** (beim Büro, noch nicht bearbeitet), **Aus Lager**
 (wird nicht bestellt, kommt aus dem Lager), **Bestellt** und **Abgelehnt**. Jede Zeile zeigt das Material, darunter Geschoss, Lieferart,
 Wunschtermin und Bemerkung, rechts die Menge.
 
@@ -662,25 +662,25 @@ Wunschtermin und Bemerkung, rechts die Menge.
 - **Bearbeiten**: die Zeile antippen. Ein Blatt zeigt Material, Menge, Einheit, Geschoss, **Lieferart** (**Lieferung
   Baustelle** oder **Abholung Lager**), **Benötigt bis**, eine **Bemerkung** und ein **Foto** (z. B. vom Etikett). Hat das
   Büro entschieden, ändert nur noch das Büro.
-- **Verlauf**: im Blatt angeforderter Positionen steht, wann angefordert und bestellt wurde, mit Datum und Uhrzeit.
+- **Verlauf**: im Blatt erfasster Positionen steht, wann erfasst und bestellt wurde, mit Datum und Uhrzeit.
 - **Zurückziehen**: solange die Position **Offen** ist, die Zeile nach links wischen, lange drücken oder im Blatt
-  **Anforderung zurückziehen** wählen. Noch nicht angeforderte Positionen werden so entfernt.
-- **Erneut anfordern**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder auf **Ihrer Liste**.
+  **Position zurückziehen** wählen. Noch nicht erfasste Positionen werden so entfernt.
+- **Erneut erfassen**: lange drücken oder im Blatt. Die gleiche Position steht danach wieder auf **Ihrer Liste**.
 
 ![Position bearbeiten](bilder/iphone-bauakte-anforderung-zeile.jpg "Position bearbeiten: Menge, Lieferart, Termin, Bemerkung, Foto"){rechts}
 
 Das Geschoss steht in der Bemerkung der Position vorn (z. B. „OG: 4 m breit“). So sehen es auch das Büro und die
 Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links
-Anfordern, rechts der Stand).
+Erfassen, rechts der Stand).
 
 Zeilen in einer Bestellung beim Lieferanten sind mit einem
 Schloss markiert; ihr Stand folgt der Bestellung. Alles funktioniert ohne Verbindung („wird übertragen“).
 
-Ist das Modul „Bestellungen“ ausgeschaltet oder fehlt das Recht, erscheint **Material anfordern** nirgends. Mit dem Recht
+Ist das Modul „Bestellungen“ ausgeschaltet oder fehlt das Recht, erscheint **Material erfassen** nirgends. Mit dem Recht
 **Material, Lieferanten und Bestellungen sehen** allein öffnet **Material** nur den Stand. In einer stornierten
-Bauakte wird nichts mehr angefordert.
+Bauakte wird nichts mehr erfasst.
 
-**Materialliste (PDF)** (Symbol oben in der Leiste) öffnet die angeforderten Positionen als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
+**Materialliste (PDF)** (Symbol oben in der Leiste) öffnet die erfassten Positionen als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
 Zuerst überträgt die App die eben eingetragenen Zeilen, damit sie im PDF stehen. Ohne Verbindung weist ein Hinweis darauf hin,
 dass noch nicht übertragene Zeilen fehlen.
 
@@ -750,7 +750,7 @@ auf den gelben Knopf **Erfassen** unten rechts und wählen Sie einen Eintrag:
   (für Sie oder andere) und **Notiz schreiben** (für alle in der Bauakte),
 - unter **Prüfen**: **Erstbegehung** (Prüfpunkte vor Ort), **CM-Messung** (Belegreife prüfen) und **Abnahme** (mit
   Unterschrift),
-- unter **Material**: **Material anfordern** (Material der Baustelle im Vollbild, Abschnitt „Material“).
+- unter **Material**: **Material erfassen** (Material der Baustelle im Vollbild, Abschnitt „Material“).
 
 Einträge abgeschalteter Module erscheinen nicht, ebenso Einträge, für die Ihre Rolle kein Recht hat. Nach dem Speichern
 bestätigt die App kurz, z. B. „Foto gespeichert“.
@@ -760,7 +760,7 @@ bestätigt die App kurz, z. B. „Foto gespeichert“.
 Mit der Standardrolle **Baustelle** sehen Sie nur die Bauakten, auf denen Sie eingeplant sind (Einsätze der letzten 30
 Tage und alle künftigen), und dort die Baustelleninformationen: Adresse, Hinweise und Zugang, Baustellenbedingungen,
 Bemerkungen, Fotos und Videos, Bautagebuch und Material. **Erfassen** bietet nur **Tagesbericht**, **Foto**, **Video**
-und **Material anfordern**; der **Chat** der Baustelle steht wie gewohnt zur Verfügung. Basisdaten, Status (nur Anzeige) und Adresse lassen sich nicht ändern, Kunden, Dokumente, Preise und die
+und **Material erfassen**; der **Chat** der Baustelle steht wie gewohnt zur Verfügung. Basisdaten, Status (nur Anzeige) und Adresse lassen sich nicht ändern, Kunden, Dokumente, Preise und die
 Planung anderer erscheinen nicht. Lehnt der Server dennoch eine Änderung ab, steht sie unter **Mehr** →
 **Synchronisation** mit dem Grund; die App läuft normal weiter.
 Für den heutigen Einsatz geht es schneller: **Foto** und **Tagebuch** stehen auf der Heute-Seite direkt in der Karte.

@@ -1,12 +1,12 @@
 import Foundation
 
-/// Stand einer angeforderten Position (Werte wie auf dem Server).
+/// Stand einer erfassten Position (Werte wie auf dem Server).
 public enum MaterialRequestStatus: String, Codable, CaseIterable, Sendable {
     case requested, fromStock, ordered, delivered, done, rejected
 
     public var title: String {
         switch self {
-        case .requested: "Angefordert"
+        case .requested: "Erfasst"
         case .fromStock: "Aus Lager bereitgestellt"
         case .ordered: "Bestellt"
         case .delivered: "Geliefert"
@@ -15,7 +15,7 @@ public enum MaterialRequestStatus: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Noch offen: angefordert, vom Büro weder bestellt noch aus dem Lager bereitgestellt.
+    /// Noch offen: erfasst, vom Büro weder bestellt noch aus dem Lager bereitgestellt.
     public var isOpen: Bool { self == .requested }
 
     /// Stand in der Sprache der Baustelle: offen, bestellt (damit erledigt) oder aus dem Lager.
@@ -80,7 +80,7 @@ public struct MaterialTimelineStep: Equatable, Identifiable, Sendable {
     public let detail: String?
 }
 
-/// Angeforderte Position (`MaterialRequestLineResponse`).
+/// Erfasste Position (`MaterialRequestLineResponse`).
 public struct MaterialRequestLine: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let position: Int
@@ -154,7 +154,7 @@ extension MaterialRequestLine {
     }
 }
 
-/// Materialanforderung einer Bauakte (`MaterialRequestResponse`).
+/// Materialbedarf einer Bauakte (`MaterialRequestResponse`).
 public struct MaterialRequest: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let bauakteId: UUID
@@ -268,7 +268,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     public var locked: Bool
     /// Noch nicht übertragen.
     public var pending: Bool
-    /// Noch nicht angefordert (Gruppe „Noch nicht angefordert“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt.
+    /// Noch nicht erfasst (Gruppe „Noch nicht erfasst“): liegt nur auf diesem Gerät, bis „Erfassen“ sie in die Outbox legt.
     public var draft: Bool
     /// Lieferung auf die Baustelle (Standard, `nil`) oder Abholung im Lager. Optional, damit gespeicherte Listen lesbar bleiben.
     public var deliveryMode: MaterialDeliveryMode?
@@ -276,7 +276,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     public var photoFileId: UUID?
     /// Verlauf vom Server (älteste zuerst).
     public var history: [MaterialLineEvent]?
-    /// Wer die Position angefordert hat.
+    /// Wer die Position erfasst hat.
     public var createdByName: String?
     /// Bestellt bei: Händler als freier Text, nur bei „Bestellt“.
     public var orderedFrom: String?
@@ -330,7 +330,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     /// Lieferart mit Standard (Lieferung auf die Baustelle).
     public var delivery: MaterialDeliveryMode { deliveryMode ?? .site }
 
-    /// Erledigt: bestellt (bei früheren Anforderungen auch geliefert).
+    /// Erledigt: bestellt (bei früheren Positionen auch geliefert).
     public var isChecked: Bool { !draft && [.ordered, .delivered, .done].contains(status) }
 
     /// Zurückziehen, solange das Büro noch nichts entschieden hat.
@@ -342,7 +342,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     /// Entfernen bzw. zurückziehen; in einer Bestellung beim Lieferanten nie.
     public func canRemove(manages: Bool) -> Bool { draft || (!locked && (manages || status == .requested)) }
 
-    /// „Erneut anfordern“: gleiche Position als neue, noch nicht angeforderte Zeile (ohne Foto und Verlauf).
+    /// „Erneut erfassen“: gleiche Position als neue, noch nicht erfasste Zeile (ohne Foto und Verlauf).
     public func copyForRequest() -> ShoppingLine {
         ShoppingLine(catalogItemId: catalogItemId, materialId: materialId, articleNumber: articleNumber, description: description, quantity: quantity,
                      unit: unit, notes: notes, draft: true, deliveryMode: deliveryMode)
@@ -352,7 +352,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     public var timeline: [MaterialTimelineStep] {
         let events = history ?? []
         if events.isEmpty {
-            if draft { return [MaterialTimelineStep(id: 0, title: "Noch nicht angefordert", date: nil, detail: nil)] }
+            if draft { return [MaterialTimelineStep(id: 0, title: "Noch nicht erfasst", date: nil, detail: nil)] }
             var steps = [MaterialTimelineStep(id: 0, title: MaterialRequestStatus.requested.siteTitle, date: nil,
                                               detail: pending ? "wird übertragen" : createdByName)]
             if status != .requested { steps.append(MaterialTimelineStep(id: 1, title: statusText, date: nil, detail: sourceText)) }
@@ -442,7 +442,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// „Bestellt“ (Knopf bzw. Wischen, nur im Büro): offene Zeile ist damit erledigt, eine erledigte wird wieder geöffnet, eine abgelehnte
-    /// erneut angefordert. Noch nicht angeforderte Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
+    /// erneut erfasst. Noch nicht erfasste Zeilen und solche in einer Bestellung beim Lieferanten bleiben, wie sie sind.
     public func toggled() -> ShoppingLine {
         if draft || locked { return self }
         return deciding(isChecked || status == .rejected ? .requested : .ordered)
@@ -547,11 +547,11 @@ public struct ShoppingListService: Sendable {
         return result.filter { !deleted.contains($0.id) } + (await basket(bauakteId: bauakteId)).lines
     }
 
-    // MARK: Offene Positionen (noch nicht angefordert)
+    // MARK: Offene Positionen (noch nicht erfasst)
 
     private func basketKey(_ bauakteId: UUID) -> String { "shopping_basket_\(bauakteId.uuidString.lowercased())" }
 
-    /// Noch nicht angeforderte Positionen dieser Bauakte (nur auf diesem Gerät, verschlüsselt).
+    /// Noch nicht erfasste Positionen dieser Bauakte (nur auf diesem Gerät, verschlüsselt).
     public func basket(bauakteId: UUID) async -> ShoppingBasket {
         guard let text = (try? await store.meta(basketKey(bauakteId))) ?? nil, let data = text.data(using: .utf8),
               let basket = try? JSONCoding.decoder.decode(ShoppingBasket.self, from: data) else { return ShoppingBasket() }
@@ -563,7 +563,7 @@ public struct ShoppingListService: Sendable {
         try await store.setMeta(basketKey(bauakteId), String(decoding: data, as: UTF8.self))
     }
 
-    /// „Anfordern“: alle offenen Positionen in die Outbox (auch ohne Verbindung), danach aus dem Korb. Ergebnis: Anzahl der Positionen.
+    /// „Erfassen“: alle offenen Positionen in die Outbox (auch ohne Verbindung), danach aus dem Korb. Ergebnis: Anzahl der Positionen.
     /// Schlägt eine Position fehl, bleiben sie und die folgenden offen.
     @discardableResult
     public func request(bauakteId: UUID, source: String = "ios") async throws -> Int {
@@ -697,8 +697,8 @@ extension AuthorizedClient {
 }
 
 /// Wer den Materialbedarf sieht und anfordert: Modul „Bestellungen“ und die Rechte `materials.read`, `materials.request` bzw.
-/// `materials.manage`. Ohne Modul oder Recht erscheint „Material anfordern“ nirgends; nur mit Leserecht gibt es die Ansicht ohne
-/// Eingabe. In einer stornierten Bauakte wird nichts mehr angefordert.
+/// `materials.manage`. Ohne Modul oder Recht erscheint „Material erfassen“ nirgends; nur mit Leserecht gibt es die Ansicht ohne
+/// Eingabe. In einer stornierten Bauakte wird nichts mehr erfasst.
 public struct MaterialAccess: Equatable, Sendable {
     public static let read = "materials.read"
     public static let request = "materials.request"
@@ -722,7 +722,7 @@ public struct MaterialAccess: Equatable, Sendable {
         canManage = manage && !cancelled
     }
 
-    /// Eintrag „Material anfordern“ (Erfassen, Heute, Schnellaktion der Bauakte).
+    /// Eintrag „Material erfassen“ (Erfassen, Heute, Schnellaktion der Bauakte).
     public var offersRequest: Bool { canRequest }
 }
 
@@ -782,7 +782,7 @@ public struct ShoppingSuggestion: Codable, Equatable, Identifiable, Sendable {
     public var supplierName: String?
     /// Zuletzt verwendet (oben in den Vorschlägen).
     public var recent: Bool
-    /// So oft auf dieser Baustelle angefordert (ganz oben); `nil` bei anderen Vorschlägen.
+    /// So oft auf dieser Baustelle erfasst (ganz oben); `nil` bei anderen Vorschlägen.
     public var frequentCount: Int?
 
     public var isFrequent: Bool { (frequentCount ?? 0) > 0 }
@@ -861,11 +861,11 @@ public enum ShoppingSuggestions {
         var seen = Set<String>()
         var result: [ShoppingSuggestion] = []
         func add(_ suggestion: ShoppingSuggestion) {
-            // Ohne Suchtext (Kacheln) auch gleiche Bezeichnung und Einheit nur einmal, z. B. frei angefordert und im Materialstamm.
+            // Ohne Suchtext (Kacheln) auch gleiche Bezeichnung und Einheit nur einmal, z. B. frei erfasst und im Materialstamm.
             if words.isEmpty, result.contains(where: { $0.unit == suggestion.unit && $0.name.caseInsensitiveCompare(suggestion.name) == .orderedSame }) { return }
             if result.count < limit, seen.insert(suggestion.id).inserted { result.append(suggestion) }
         }
-        // Häufig auf dieser Baustelle angefordert: ganz oben.
+        // Häufig auf dieser Baustelle erfasst: ganz oben.
         for item in frequent where words.isEmpty || item.found(by: words) {
             add(item)
         }
@@ -913,7 +913,7 @@ public enum ShoppingSuggestions {
 
     public static let frequentLimit = 6
 
-    /// Häufig auf dieser Baustelle: angeforderte Positionen (ohne Entwürfe) nach Anzahl, bei Gleichstand die zuletzt angeforderte zuerst.
+    /// Häufig auf dieser Baustelle: erfasste Positionen (ohne Entwürfe) nach Anzahl, bei Gleichstand die zuletzt erfasste zuerst.
     public static func frequent(_ lines: [ShoppingLine], limit: Int = frequentLimit) -> [ShoppingSuggestion] {
         var counts: [String: (suggestion: ShoppingSuggestion, count: Int, last: Int)] = [:]
         for (index, line) in lines.enumerated() where !line.draft && !line.description.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -937,7 +937,7 @@ public enum ShoppingSuggestions {
     }
 }
 
-/// Offene Positionen einer Bauakte, die noch nicht angefordert sind (Gruppe „Offen“). Schnelles Erfassen: Derselbe Vorschlag im selben
+/// Offene Positionen einer Bauakte, die noch nicht erfasst sind (Gruppe „Offen“). Schnelles Erfassen: Derselbe Vorschlag im selben
 /// Geschoss erhöht die Menge, statt eine zweite Zeile anzulegen.
 public struct ShoppingBasket: Codable, Equatable, Sendable {
     public private(set) var lines: [ShoppingLine]
@@ -984,7 +984,7 @@ public struct ShoppingBasket: Codable, Equatable, Sendable {
         for index in lines.indices { lines[index].neededBy = day }
     }
 
-    /// Fertige Zeile anhängen (z. B. „Erneut anfordern“); sie bleibt offen, bis angefordert wird.
+    /// Fertige Zeile anhängen (z. B. „Erneut erfassen“); sie bleibt offen, bis erfasst wird.
     public mutating func append(_ line: ShoppingLine) {
         var added = line
         added.draft = true
@@ -993,7 +993,7 @@ public struct ShoppingBasket: Codable, Equatable, Sendable {
 }
 
 extension ShoppingLine {
-    /// Für „Anfordern“: nicht mehr nur auf dem Gerät; vom Büro schon angehakte Positionen bleiben bestellt.
+    /// Für „Erfassen“: nicht mehr nur auf dem Gerät; vom Büro schon angehakte Positionen bleiben bestellt.
     public func requested() -> ShoppingLine {
         var line = deciding(status == .ordered ? .ordered : .requested)
         line.draft = false
@@ -1008,7 +1008,7 @@ public enum ShoppingGroup: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .open: "Noch nicht angefordert"
+        case .open: "Noch nicht erfasst"
         case .requested: "Offen"
         case .inProgress: "Aus Lager"
         case .ordered: "Bestellt"
@@ -1020,7 +1020,7 @@ public enum ShoppingGroup: String, CaseIterable, Sendable {
     /// Kurzer Hinweis unter dem Abschnitt.
     public var hint: String? {
         switch self {
-        case .open: "Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."
+        case .open: "Mit „Erfassen“ geht die Liste ans Büro, auch ohne Verbindung."
         case .requested: "Das Büro bestellt das Material. Solange offen, können Sie zurückziehen."
         case .inProgress: "Wird nicht bestellt, kommt aus dem Lager."
         default: nil
@@ -1041,13 +1041,13 @@ public struct ShoppingSection: Equatable, Identifiable, Sendable {
 
 /// Kurzfassung für die Bauakte und Abschnitte der Liste.
 public enum ShoppingOverview {
-    /// „2 noch nicht angefordert, 3 offen, 1 bestellt“ bzw. „Noch nichts angefordert“.
+    /// „2 noch nicht erfasst, 3 offen, 1 bestellt“ bzw. „Noch nichts erfasst“.
     public static func summary(_ lines: [ShoppingLine]) -> String {
-        guard !lines.isEmpty else { return "Noch nichts angefordert" }
+        guard !lines.isEmpty else { return "Noch nichts erfasst" }
         return sections(lines).map { "\($0.lines.count) \($0.group.title.prefix(1).lowercased())\($0.group.title.dropFirst())" }.joined(separator: ", ")
     }
 
-    /// Letzte Anforderung dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas angefordert wurde (laut Verlauf). Ältere
+    /// Letzte Liste dieser Baustelle: alle Positionen vom jüngsten Tag, an dem etwas erfasst wurde (laut Verlauf). Ältere
     /// Server ohne Verlauf: leer.
     public static func lastRequest(_ lines: [ShoppingLine]) -> [ShoppingLine] {
         let dated = lines.compactMap { line -> (line: ShoppingLine, day: String)? in
@@ -1058,10 +1058,10 @@ public enum ShoppingOverview {
         return dated.filter { $0.day == newest }.map(\.line)
     }
 
-    /// Anzahl der noch nicht angeforderten Positionen.
+    /// Anzahl der noch nicht erfassten Positionen.
     public static func draftCount(_ lines: [ShoppingLine]) -> Int { lines.filter(\.draft).count }
 
-    /// Zeilen nach Stand gruppiert (noch nicht angefordert, offen, aus Lager, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
+    /// Zeilen nach Stand gruppiert (noch nicht erfasst, offen, aus Lager, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
     /// `pinned`: eben angehakte Zeilen bleiben in ihrem bisherigen Abschnitt stehen, damit sich der Händler in Ruhe eintragen lässt.
     public static func sections(_ lines: [ShoppingLine], pinned: [UUID: ShoppingGroup] = [:]) -> [ShoppingSection] {
         ShoppingGroup.allCases.compactMap { group in

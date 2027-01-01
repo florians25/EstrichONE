@@ -1,5 +1,5 @@
 /**
- * Material anfordern im eigenen Fenster (Bauakte: Knopf im Kopf und im Abschnitt Material). Oben die Gruppe (Sand, Zement, Dämmung,
+ * Material erfassen im eigenen Fenster (Bauakte: Knopf im Kopf und im Abschnitt Material). Oben die Gruppe (Sand, Zement, Dämmung,
  * Sonstiges) und ein freies Textfeld: „5 t 0/8“ unter Sand, „10 Rollen Randdämmstreifen, 5 Sack Zement“ unter Sonstiges. Enter setzt die
  * Positionen auf die Liste darunter, dort stehen Menge, Einheit, Bemerkung und Foto; das Büro hakt „Bestellt“ an und trägt den Händler ein.
  * Jede Position wird mit fester ID gespeichert, ein erneuter Versuch nach einem Fehler legt nichts doppelt an.
@@ -59,7 +59,7 @@ interface Row extends RequestDraft {
 const emptyRow = (): Row => ({ id: uuidv7(), text: "", article: null, quantity: 1, unit: "Stk", notes: "", photo: null, photoName: "", photoFileId: null,
 	ordered: false, orderedFrom: "" });
 
-/** Öffnet das Fenster; liefert die Zahl der angeforderten Positionen (0 bei Abbruch). */
+/** Öffnet das Fenster; liefert die Zahl der erfassten Positionen (0 bei Abbruch). */
 export function openMaterialRequest(options: { bauakteId: string; title: string }): Promise<number> {
 	const manages = session.has("materials.manage");
 	const model = new JSONModel({ rows: [], text: "", group: "other", groups: defaultGroups, neededBy: "", deliveryMode: "site", units, deliveryModes, merchants: [] });
@@ -232,7 +232,7 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 					await put<MaterialRequestLine>(`material-requests/lines/${id}`, { bauakteId: options.bauakteId, ...line });
 				}
 				count = filled.length;
-				showToast(`${count} ${count === 1 ? "Position" : "Positionen"} angefordert`);
+				showToast(`${count} ${count === 1 ? "Position" : "Positionen"} erfasst`);
 				dialog.close();
 			} catch (error) {
 				fail(problemMessage(error));
@@ -243,7 +243,7 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 			}
 		};
 		const dialog = new Dialog("matReqDialog", {
-			title: `Material anfordern: ${options.title}`, contentWidth: `${Math.min(1100, parseInt(largeDialogSize(window.innerWidth).contentWidth, 10))}px`,
+			title: `Material erfassen: ${options.title}`, contentWidth: `${Math.min(1100, parseInt(largeDialogSize(window.innerWidth).contentWidth, 10))}px`,
 			resizable: true, draggable: true, stretch: narrow,
 			content: [new VBox({ items: [
 				strip, choiceLabel, entryLabel,
@@ -256,7 +256,7 @@ export function openMaterialRequest(options: { bauakteId: string; title: string 
 					new VBox({ items: [new Label({ text: "Lieferart", labelFor: mode }), mode] }).addStyleClass("sapUiSmallMarginBottom"),
 				] }).addStyleClass("sapUiSmallMarginTop"),
 			] }).addStyleClass("sapUiSmallMargin")],
-			beginButton: new Button("matReqSubmit", { text: "Anfordern", type: "Emphasized", press: () => void submit() }),
+			beginButton: new Button("matReqSubmit", { text: "Erfassen", type: "Emphasized", press: () => void submit() }),
 			endButton: new Button({ text: "Abbrechen", press: () => guard.cancel() }),
 			afterOpen: () => entry.focus(),
 			afterClose: () => {

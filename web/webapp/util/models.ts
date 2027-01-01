@@ -881,7 +881,7 @@ export interface OrderResponse {
   canEdit?: boolean;
 }
 
-/** Stand einer angeforderten Position. */
+/** Stand einer erfassten Position. */
 export type MaterialRequestStatus = "requested" | "fromStock" | "ordered" | "delivered" | "done" | "rejected";
 
 export interface MaterialRequestLine {

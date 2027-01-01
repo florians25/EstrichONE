@@ -6,7 +6,7 @@ using EstrichOne.Api.Modules.Sync.Exports;
 namespace EstrichOne.Api.Modules.Materials;
 
 /// <summary>
-/// Materialanforderung aus der App (offline über die Outbox): <c>materialRequest.create</c> mit Bauakte, Positionen (Artikel aus Lexware Office
+/// Materialbedarf aus der App (offline über die Outbox): <c>materialRequest.create</c> mit Bauakte, Positionen (Artikel aus Lexware Office
 /// bzw. Materialstamm oder frei), benötigt bis und Bemerkung. Disponiert und bestellt wird im Büro.
 /// </summary>
 internal sealed class RequestSync(RequestService service, IUserPermissions permissions, ISystemSettings settings, ICurrentUser currentUser) : ISyncOperationHandler
@@ -23,7 +23,7 @@ internal sealed class RequestSync(RequestService service, IUserPermissions permi
         var rights = await OrderRights.GetAsync(permissions, cancellationToken);
         if (!rights.Request && !rights.Manage)
         {
-            return SyncOperationResult.Rejected(op.OpId, "PERMISSION_DENIED", "Für Materialanforderungen fehlt die Berechtigung.");
+            return SyncOperationResult.Rejected(op.OpId, "PERMISSION_DENIED", "Für den Materialbedarf fehlt die Berechtigung.");
         }
 
         var source = SyncPayload.Read<string>(op.Payload, "source") is "ios" ? "ios" : "android";
@@ -53,13 +53,13 @@ internal sealed class RequestSync(RequestService service, IUserPermissions permi
 
         if (await service.Db.Set<MaterialRequest>().FindAsync([op.EntityId], cancellationToken) is not null)
         {
-            return SyncOperationResult.Rejected(op.OpId, "ID_CONFLICT", "Diese Anforderung gibt es bereits.");
+            return SyncOperationResult.Rejected(op.OpId, "ID_CONFLICT", "Diese Position gibt es bereits.");
         }
 
         var payload = op.Payload.DeepClone().AsObject();
         payload["id"] = op.EntityId.ToString();
         payload["lines"] ??= new System.Text.Json.Nodes.JsonArray();
-        var request = SyncPayload.Value<SaveMaterialRequisition>(payload, "materialRequest") ?? throw new SyncValidationException("Die Anforderung ist leer.");
+        var request = SyncPayload.Value<SaveMaterialRequisition>(payload, "materialRequest") ?? throw new SyncValidationException("Die Liste ist leer.");
         var result = await service.SaveAsync(op.EntityId, request, rights, source, cancellationToken);
         if (result.Value is not { } saved)
         {

@@ -1,16 +1,16 @@
 import EstrichCore
 import UIKit
 
-/// Materialanforderungen im Demomodus: Artikel (Materialstamm und Lexware Office), eine Anforderung am Einfamilienhaus mit
+/// Materialbedarf im Demomodus: Artikel (Materialstamm und Lexware Office), eine Position am Einfamilienhaus mit
 /// Positionen in verschiedenen Ständen, Änderungen der Einkaufsliste aus der App (`materialRequestLine.save`, `.delete`) und die Materialliste als PDF.
 final class DemoRequests {
     private static func id(_ number: Int) -> String { String(format: "0193a1b2-de00-7000-8000-0000000d%04d", number) }
 
     private var requests: [[String: Any]]
-    /// Positionen einer zweiten Baustelle für die Liste aller Materialanforderungen.
+    /// Positionen einer zweiten Baustelle für die Liste aller Materialbedarf.
     private var second: [[String: Any]] = [
-        DemoRequests.line(211, 1, "Trennlage PE 0,2 mm", nil, 6, "Rolle", "requested", "Angefordert"),
-        DemoRequests.line(212, 2, "Bewegungsfugenprofil 10 mm", nil, 24, "Stk", "requested", "Angefordert"),
+        DemoRequests.line(211, 1, "Trennlage PE 0,2 mm", nil, 6, "Rolle", "requested", "Erfasst"),
+        DemoRequests.line(212, 2, "Bewegungsfugenprofil 10 mm", nil, 24, "Stk", "requested", "Erfasst"),
         DemoRequests.line(213, 3, "Haftgrund", nil, 3, "Eimer", "ordered", "Bestellt", from: "Baustoffhandel Muster"),
     ]
 
@@ -25,7 +25,7 @@ final class DemoRequests {
                 Self.line(201, 1, "Zementestrich CT-C25-F4 Sackware 40 kg", "ZE-2540", 60, "Sack", "ordered", "Bestellt", order: "B-2026-0012", delivery: day),
                 Self.line(202, 2, "Randdämmstreifen 10 mm", "RD-10", 8, "Rolle", "fromStock", "Aus Lager bereitgestellt", note: "Regal 4"),
                 Self.line(204, 4, "Sand 0/8", nil, 5, "t", "ordered", "Bestellt", from: "Kieswerk Muster"),
-                Self.line(203, 3, "PE-Folie 0,2 mm", "PE-02", 2, "Rolle", "requested", "Angefordert"),
+                Self.line(203, 3, "PE-Folie 0,2 mm", "PE-02", 2, "Rolle", "requested", "Erfasst"),
             ],
         ]]
     }
@@ -62,7 +62,7 @@ final class DemoRequests {
         ]
     }
 
-    /// Anforderungen der Bauakte; die Beispielanforderung erscheint in jeder Bauakte (Bildschirmfotos zeigen die erste laufende).
+    /// Positionen der Bauakte; die Beispielanforderung erscheint in jeder Bauakte (Bildschirmfotos zeigen die erste laufende).
     func list(bauakteId: String?) -> [[String: Any]] {
         guard let bauakteId, var seed = requests.first else { return [] }
         seed["bauakteId"] = bauakteId.lowercased()

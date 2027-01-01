@@ -76,7 +76,7 @@ struct BauakteDetailView: View {
     @State private var nextPlan: DayPlan?
     /// Blatt „Einplanen“ bzw. „Verschieben“.
     @State private var planning: PlanningSheet?
-    /// Rechte (zuletzt bekannter Stand) für „Material anfordern“.
+    /// Rechte (zuletzt bekannter Stand) für „Material erfassen“.
     @State private var permissions: Set<String> = []
     /// Blatt „Per E-Mail senden“ (Recht „E-Mails an Kunden senden“, nur online).
     @State private var mailing: CustomerMailTarget?
@@ -522,7 +522,7 @@ struct BauakteDetailView: View {
             if material.canSee {
                 Button { action = requestsMaterial ? .material : .materialList } label: { Label("Material", systemImage: "shippingbox.fill") }
                     .buttonStyle(ActionTileStyle())
-                    .accessibilityLabel(requestsMaterial ? "Material anfordern" : "Material ansehen")
+                    .accessibilityLabel(requestsMaterial ? "Material erfassen" : "Material ansehen")
                     .accessibilityIdentifier("bauakteMaterialButton")
             }
             if teams {

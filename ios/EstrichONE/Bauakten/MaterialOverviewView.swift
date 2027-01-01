@@ -1,7 +1,7 @@
 import EstrichCore
 import SwiftUI
 
-/// Mehr › Materialanforderungen: angeforderte Positionen aller Baustellen wie am Desktop (Modul „Bestellungen“, Recht „Material sehen“), je
+/// Mehr › Materialbedarf: erfasste Positionen aller Baustellen wie am Desktop (Modul „Bestellungen“, Recht „Material sehen“), je
 /// Baustelle ein Abschnitt, nächster Termin zuerst. Das Büro hakt Positionen direkt als „Bestellt“ an und trägt bei Bedarf den
 /// Händler ein oder stellt „Aus Lager“ bereit; Antippen öffnet das Material der Baustelle.
 struct MaterialOverviewView: View {
@@ -39,8 +39,8 @@ struct MaterialOverviewView: View {
                     if let error {
                         EmptyStateView(symbol: "wifi.slash", title: "Nicht verfügbar", message: error)
                     } else if search.isEmpty {
-                        EmptyStateView(symbol: "shippingbox", title: filter == .open ? "Nichts offen" : "Keine Materialanforderungen",
-                                       message: "In dieser Auswahl steht kein angefordertes Material.")
+                        EmptyStateView(symbol: "shippingbox", title: filter == .open ? "Nichts offen" : "Kein Material",
+                                       message: "In dieser Auswahl steht kein Material.")
                     } else {
                         EmptyStateView(symbol: "magnifyingglass", title: "Nichts gefunden", message: "Bitte einen anderen Suchbegriff eingeben.")
                     }
@@ -62,7 +62,7 @@ struct MaterialOverviewView: View {
         .listStyle(.insetGrouped)
         .overlay { if !loaded { ListSkeleton() } }
         .searchable(text: $search, prompt: "Material, Baustelle, Person oder Händler")
-        .pageTitle("Materialanforderungen")
+        .pageTitle("Materialbedarf")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $opened) { bauakte in
             MaterialRequestScreen(bauakte: bauakte, focusEntry: false) { opened = nil }
@@ -127,7 +127,7 @@ struct MaterialOverviewView: View {
         let permissions = await MaterialPermissions.load(model)
         manages = MaterialAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions).canManage
         guard let client = model.active?.client else {
-            error = "Materialanforderungen sind nur mit Verbindung zum Server verfügbar."
+            error = "Der Materialbedarf ist nur mit Verbindung zum Server verfügbar."
             loaded = true
             return
         }
@@ -137,7 +137,7 @@ struct MaterialOverviewView: View {
             error = nil
         } catch {
             items = []
-            self.error = error == .offline ? "Materialanforderungen sind nur mit Verbindung zum Server verfügbar." : (error.serverMessage ?? error.message)
+            self.error = error == .offline ? "Der Materialbedarf ist nur mit Verbindung zum Server verfügbar." : (error.serverMessage ?? error.message)
         }
         loaded = true
         if manages, merchants.isEmpty { merchants = (try? await client.materialMerchants()) ?? [] }

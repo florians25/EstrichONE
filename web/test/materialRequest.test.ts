@@ -7,7 +7,7 @@ const articles = [
 ];
 const draft = (changes: Partial<RequestDraft>): RequestDraft => ({ id: '1', text: '', article: null, quantity: 1, unit: 'Stk', notes: '', photoFileId: null, ...changes });
 
-describe('Material anfordern', () => {
+describe('Material erfassen', () => {
   it('sucht in Bezeichnung, Artikelnummer und Lieferant, alle Wörter müssen passen', () => {
     expect(matchArticles(articles, 'rd-10').map((a) => a.id)).toEqual(['b']);
     expect(matchArticles(articles, 'zement muster').map((a) => a.id)).toEqual(['a']);

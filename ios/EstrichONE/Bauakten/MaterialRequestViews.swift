@@ -14,11 +14,11 @@ enum MaterialPermissions {
 }
 
 /// Vollbild-Ansicht „Material“ einer Bauakte (aus „Heute“, „Erfassen“ und der Bauakte) mit zwei Reitern.
-/// „Anfordern“: Gruppe antippen (Sand, Zement, Dämmung, Sonstiges) und Menge und Sorte hinschreiben oder diktieren, auch mehrere Positionen
+/// „Erfassen“: Gruppe antippen (Sand, Zement, Dämmung, Sonstiges) und Menge und Sorte hinschreiben oder diktieren, auch mehrere Positionen
 /// in einem Satz („10 Rollen Folie und 5 Sack Zement“);
-/// darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große Knopf „Anfordern“
-/// (Outbox, auch ohne Verbindung). Nachrangig: „Letzte Anforderung übernehmen“ und „Aus Artikeln wählen“ mit der Suche im Stamm.
-/// „Stand“: angeforderte Positionen nach Stand; das Büro hakt „Bestellt“ an, trägt bei Bedarf den Händler ein
+/// darunter „Ihre Liste“ mit Menge und Einheit, einmal Lieferart und Termin für alle Positionen und unten der große Knopf „Erfassen“
+/// (Outbox, auch ohne Verbindung). Nachrangig: „Letzte Liste übernehmen“ und „Aus Artikeln wählen“ mit der Suche im Stamm.
+/// „Stand“: erfasste Positionen nach Stand; das Büro hakt „Bestellt“ an, trägt bei Bedarf den Händler ein
 /// oder stellt „Aus Lager“ bereit. Antippen öffnet die Bearbeitung,
 /// wischen und langes Drücken bieten die übrigen Aktionen. Mit Leserecht allein nur der Stand.
 struct MaterialRequestScreen: View {
@@ -111,11 +111,11 @@ struct MaterialRequestScreen: View {
                         Task { await add(suggestion) }
                     }
                 }
-                .confirmationDialog("Noch nicht angefordert", isPresented: $confirmClose, titleVisibility: .visible) {
-                    Button(drafts == 1 ? "1 Position anfordern" : "\(drafts) Positionen anfordern") {
+                .confirmationDialog("Noch nicht erfasst", isPresented: $confirmClose, titleVisibility: .visible) {
+                    Button(drafts == 1 ? "1 Position erfassen" : "\(drafts) Positionen erfassen") {
                         Task { if await requestAll() { close() } }
                     }
-                    Button("Später anfordern") {
+                    Button("Später erfassen") {
                         Task {
                             await saveMerchants()
                             close()
@@ -123,7 +123,7 @@ struct MaterialRequestScreen: View {
                     }
                     Button("Abbrechen", role: .cancel) {}
                 } message: {
-                    Text("Offene Positionen bleiben auf diesem Gerät, bis Sie sie anfordern.")
+                    Text("Offene Positionen bleiben auf diesem Gerät, bis Sie sie erfassen.")
                 }
                 .sensoryFeedback(.impact(weight: .light), trigger: added)
                 .sensoryFeedback(.success, trigger: sent)
@@ -146,7 +146,7 @@ struct MaterialRequestScreen: View {
                 Section {
                     if access.canRequest {
                         Picker("Ansicht", selection: $tab.animation(.snappy)) {
-                            Text("Anfordern").tag(Tab.request)
+                            Text("Erfassen").tag(Tab.request)
                             Text(requestedCount > 0 ? "Stand (\(requestedCount))" : "Stand").tag(Tab.status)
                         }
                         .pickerStyle(.segmented)
@@ -178,7 +178,7 @@ struct MaterialRequestScreen: View {
         .animation(.snappy, value: lines)
     }
 
-    // MARK: Reiter „Anfordern“
+    // MARK: Reiter „Erfassen“
 
     private var shownTab: Tab { access.canRequest ? tab : .status }
 
@@ -197,6 +197,7 @@ struct MaterialRequestScreen: View {
                 MaterialEntryField(text: $entryText, quantity: $entryQuantity, unit: $entryUnit, group: group, read: read) { Task { await addEntry() } }
             }
             .padding(.vertical, Space.xs)
+            .listRowSeparator(.hidden)
             Picker(selection: $floor) {
                 Text("Ohne Angabe").tag("")
                 ForEach(floors, id: \.self) { Text($0).tag($0) }
@@ -230,10 +231,10 @@ struct MaterialRequestScreen: View {
         read(entryText).map { MaterialEntry(quantity: entryQuantity ?? $0.quantity, unit: entryUnit ?? $0.unit, name: $0.name) }
     }
 
-    /// Eingetippt, aber noch nicht auf der Liste: „Anfordern“ nimmt die Position mit.
+    /// Eingetippt, aber noch nicht auf der Liste: „Erfassen“ nimmt die Position mit.
     private var hasPending: Bool { !entryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pending != nil }
 
-    /// Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Anforderung.
+    /// Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Liste.
     private var moreSection: some View {
         let last = draftLines.isEmpty ? ShoppingOverview.lastRequest(lines) : []
         return Section {
@@ -241,7 +242,7 @@ struct MaterialRequestScreen: View {
                 Button { Task { await repeatLast(last) } } label: {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Letzte Anforderung übernehmen")
+                            Text("Letzte Liste übernehmen")
                             Text(last.count == 1 ? "1 Position" : "\(last.count) Positionen")
                                 .font(Typo.meta)
                                 .foregroundStyle(Theme.textSecondary)
@@ -324,7 +325,7 @@ struct MaterialRequestScreen: View {
             Button {
                 Task { if await requestAll() { withAnimation(.snappy) { tab = .status } } }
             } label: {
-                Text(count == 1 ? "Anfordern" : "\(count) Positionen anfordern")
+                Text(count == 1 ? "Erfassen" : "\(count) Positionen erfassen")
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
@@ -365,8 +366,8 @@ struct MaterialRequestScreen: View {
         let sections = ShoppingOverview.sections(lines, pinned: pinned).filter { $0.group != .open }
         if loaded, sections.isEmpty {
             Section {
-                ContentUnavailableView("Noch nichts angefordert", systemImage: "shippingbox",
-                                       description: Text("Angeforderte Positionen stehen hier mit ihrem Stand."))
+                ContentUnavailableView("Noch nichts erfasst", systemImage: "shippingbox",
+                                       description: Text("Erfasste Positionen stehen hier mit ihrem Stand."))
                     .listRowBackground(Color.clear)
             }
         }
@@ -387,7 +388,7 @@ struct MaterialRequestScreen: View {
     }
 
     private func footer(_ group: ShoppingGroup, last: Bool) -> String? {
-        if !access.canRequest { return last ? "Nur Ansicht. Anfordern dürfen Sie in dieser Bauakte nicht." : nil }
+        if !access.canRequest { return last ? "Nur Ansicht. Erfassen dürfen Sie in dieser Bauakte nicht." : nil }
         if access.canManage, group == .requested { return "Bestelltes anhaken und bei Bedarf den Händler eintragen." }
         return group.hint
     }
@@ -479,10 +480,10 @@ struct MaterialRequestScreen: View {
                 Button("Bearbeiten", systemImage: "pencil") { editing = line }
             }
             if access.canRequest {
-                Button("Erneut anfordern", systemImage: "arrow.clockwise") { Task { await requestAgain(line) } }
+                Button("Erneut erfassen", systemImage: "arrow.clockwise") { Task { await requestAgain(line) } }
             }
             if removable {
-                Button(line.canWithdraw ? "Anforderung zurückziehen" : "Entfernen", systemImage: line.canWithdraw ? "arrow.uturn.backward" : "trash",
+                Button(line.canWithdraw ? "Position zurückziehen" : "Entfernen", systemImage: line.canWithdraw ? "arrow.uturn.backward" : "trash",
                        role: .destructive) { Task { await remove(line) } }
             }
         }
@@ -554,7 +555,7 @@ struct MaterialRequestScreen: View {
         if access.canRequest, shotScene == "bauakte-anforderung-suche", !pickingArticles { pickingArticles = true }
     }
 
-    /// Screenshot-Modus: typische offene und angeforderte Positionen, zuletzt verwendetes Material.
+    /// Screenshot-Modus: typische offene und erfasste Positionen, zuletzt verwendetes Material.
     private func fillShotSample(_ service: ShoppingListService) async {
         guard let scene = shotScene, scene.hasPrefix("bauakte-anforderung"), access.canRequest else { return }
         if await service.basket(bauakteId: bauakte.id).isEmpty, !lines.contains(where: \.draft) {
@@ -624,7 +625,7 @@ struct MaterialRequestScreen: View {
         added += 1
     }
 
-    /// „Anfordern“: alle offenen Positionen in die Outbox; `true`, wenn alles geklappt hat.
+    /// „Erfassen“: alle offenen Positionen in die Outbox; `true`, wenn alles geklappt hat.
     @discardableResult
     private func requestAll() async -> Bool {
         guard let service, drafts > 0 || hasPending else { return true }
@@ -637,12 +638,12 @@ struct MaterialRequestScreen: View {
             model.active?.sync?.localChangeMade()
             lines = await service.lines(bauakteId: bauakte.id)
             sent += 1
-            toast = BannerMessage(kind: .success, text: count == 1 ? "1 Position angefordert. Sie wird übertragen, sobald eine Verbindung besteht."
-                                                               : "\(count) Positionen angefordert. Sie werden übertragen, sobald eine Verbindung besteht.")
+            toast = BannerMessage(kind: .success, text: count == 1 ? "1 Position erfasst. Sie wird übertragen, sobald eine Verbindung besteht."
+                                                               : "\(count) Positionen erfasst. Sie werden übertragen, sobald eine Verbindung besteht.")
             return true
         } catch {
             lines = await service.lines(bauakteId: bauakte.id)
-            toast = .error((error as? MaterialRequestError)?.message ?? "Die Positionen konnten nicht angefordert werden.")
+            toast = .error((error as? MaterialRequestError)?.message ?? "Die Positionen konnten nicht erfasst werden.")
             return false
         }
     }
@@ -679,10 +680,10 @@ struct MaterialRequestScreen: View {
             model.active?.sync?.localChangeMade()
         }
         lines.removeAll { $0.id == line.id }
-        toast = line.canWithdraw ? "Anforderung \(line.description) zurückgezogen" : "\(line.description) von der Liste entfernt"
+        toast = line.canWithdraw ? "Position \(line.description) zurückgezogen" : "\(line.description) von der Liste entfernt"
     }
 
-    /// „Erneut anfordern“: gleiche Position (Menge, Einheit, Geschoss, Lieferart) als neue offene Zeile; angefordert wird mit „Anfordern“.
+    /// „Erneut erfassen“: gleiche Position (Menge, Einheit, Geschoss, Lieferart) als neue offene Zeile; erfasst wird mit „Erfassen“.
     private func requestAgain(_ line: ShoppingLine) async {
         guard let service else { return }
         var basket = await service.basket(bauakteId: bauakte.id)
@@ -695,7 +696,7 @@ struct MaterialRequestScreen: View {
         }
         lines = await service.lines(bauakteId: bauakte.id)
         added += 1
-        toast = BannerMessage(kind: .success, text: "\(line.description) steht wieder auf Ihrer Liste. Mit „Anfordern“ senden.")
+        toast = BannerMessage(kind: .success, text: "\(line.description) steht wieder auf Ihrer Liste. Mit „Erfassen“ senden.")
         withAnimation(.snappy) { tab = .request }
     }
 
@@ -720,7 +721,7 @@ struct MaterialRequestScreen: View {
             if let outcome, outcome != .completed {
                 toast = .warning("Noch nicht übertragene Zeilen fehlen in der Materialliste. Bitte mit Verbindung erneut öffnen.")
             } else if drafts > 0 {
-                toast = .warning("Offene Positionen stehen erst nach „Anfordern“ in der Materialliste.")
+                toast = .warning("Offene Positionen stehen erst nach „Erfassen“ in der Materialliste.")
             }
         } catch {
             toast = .error(error.message)
@@ -1122,7 +1123,7 @@ struct DraftLineRow: View {
     }
 }
 
-/// Stand als Symbol: gestrichelter Kreis (noch nicht angefordert), leerer Kreis (offen), Kiste (aus Lager), grüner Haken (bestellt),
+/// Stand als Symbol: gestrichelter Kreis (noch nicht erfasst), leerer Kreis (offen), Kiste (aus Lager), grüner Haken (bestellt),
 /// rotes Kreuz (abgelehnt).
 struct ShoppingStatusIcon: View {
     let line: ShoppingLine
@@ -1157,7 +1158,7 @@ struct ShoppingStatusIcon: View {
     }
 }
 
-/// Angeforderte Position: Symbol des Stands, Material und Zusatz, rechts die Menge; im Büro darunter das Kästchen „Bestellt“ mit Händler.
+/// Erfasste Position: Symbol des Stands, Material und Zusatz, rechts die Menge; im Büro darunter das Kästchen „Bestellt“ mit Händler.
 /// Antippen öffnet die Bearbeitung.
 struct ShoppingLineRow: View {
     let line: ShoppingLine
@@ -1354,7 +1355,7 @@ struct MaterialDecisionControls: View {
 }
 
 /// Position bearbeiten: Material, Menge mit Ziffernfeld und Stepper, Einheit, Geschoss, Wunschtermin, Lieferart, kurze Bemerkung und
-/// ein Foto (z. B. vom Etikett). Bei angeforderten Positionen darunter der Verlauf, „Erneut anfordern“ und, solange offen, „Zurückziehen“.
+/// ein Foto (z. B. vom Etikett). Bei erfassten Positionen darunter der Verlauf, „Erneut erfassen“ und, solange offen, „Zurückziehen“.
 struct ShoppingLineEditor: View {
     @State var line: ShoppingLine
     let bauakteId: UUID
@@ -1468,7 +1469,7 @@ struct ShoppingLineEditor: View {
                 }
                 if let requestAgain {
                     Section {
-                        Button("Erneut anfordern", systemImage: "arrow.clockwise") {
+                        Button("Erneut erfassen", systemImage: "arrow.clockwise") {
                             requestAgain()
                             dismiss()
                         }
@@ -1479,7 +1480,7 @@ struct ShoppingLineEditor: View {
                 }
                 if canRemove {
                     Section {
-                        Button(line.canWithdraw ? "Anforderung zurückziehen" : "Position entfernen", role: .destructive) {
+                        Button(line.canWithdraw ? "Position zurückziehen" : "Position entfernen", role: .destructive) {
                             remove()
                             dismiss()
                         }
@@ -1580,7 +1581,7 @@ struct ShoppingLineEditor: View {
         guard let service = model.active?.service else { return }
         addingPhoto = true
         defer { addingPhoto = false }
-        if let id = try? await service.addPhoto(data, to: bauakteId, capturedAt: .now, caption: "Materialanforderung \(line.description)") {
+        if let id = try? await service.addPhoto(data, to: bauakteId, capturedAt: .now, caption: "Material \(line.description)") {
             model.active?.sync?.localChangeMade()
             line.photoFileId = id
         }

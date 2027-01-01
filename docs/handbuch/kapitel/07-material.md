@@ -21,7 +21,7 @@ löschen; **Inaktive anzeigen** blendet sie wieder ein.
 Mit dem Recht **Material verwalten** wählen Sie Artikel über die Häkchen in der Tabelle aus. **Alle auswählen** wählt
 alle Artikel der gefilterten Liste aus, auch die noch nicht nachgeladenen; ein zweiter Klick hebt die Auswahl auf.
 **Löschen** zeigt vorher die Anzahl, zum Beispiel „25 Artikel löschen?“. Gelöscht werden nur Artikel, die nirgends
-verwendet werden. Artikel aus Bestellungen, Materialanforderungen oder unter **Artikel und Leistungen** bleiben erhalten
+verwendet werden. Artikel aus Bestellungen, dem Materialbedarf oder unter **Artikel und Leistungen** bleiben erhalten
 und werden stattdessen inaktiv gesetzt, damit Bestellungen und Belege vollständig bleiben. Das Ergebnis nennt beides,
 zum Beispiel „20 Artikel gelöscht, 5 Artikel inaktiv gesetzt (in Verwendung)“, mit dem Grund je Artikel. In Lexware
 Office wird nichts gelöscht. Die Aktion steht im Protokoll.
@@ -37,27 +37,27 @@ Ansprechpartner, Telefon, E-Mail, Anschrift und **Bestellhinweisen** wie Bestell
 
 ![Lieferanten](bilder/lieferanten.png "Lieferanten mit Kundennummer und Kontakt")
 
-## Materialanforderungen
+## Materialbedarf
 
-Auf der Baustelle steht oft nicht fest, wer Material bestellt. Deshalb wird in der Bauakte **Material angefordert**. Das
+Auf der Baustelle steht oft nicht fest, wer Material bestellt. Deshalb wird in der Bauakte **Material erfasst**. Das
 Büro bestellt wie gewohnt und hakt die Position als **Bestellt** an, auf Wunsch mit dem Händler; damit ist sie erledigt. Liegt etwas im
 Lager, gibt es dafür **Aus Lager**. Lieferant und Wareneingang müssen dafür nicht erfasst werden.
 
 ### Materialbedarf der Bauakte (Web und Apps)
 
-Jede Bauakte hat unter **Material** eine fortlaufende Liste **Materialbedarf**. **Material anfordern** oben in
+Jede Bauakte hat unter **Material** eine fortlaufende Liste **Materialbedarf**. **Material erfassen** oben in
 der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 
 ![Materialbedarf](bilder/einkaufsliste.png "Materialbedarf der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
-![Material anfordern](bilder/material-anfordern.png "Gruppen, freies Textfeld und Bestellt mit Händler")
+![Material erfassen](bilder/material-anfordern.png "Gruppen, freies Textfeld und Bestellt mit Händler")
 
 - **Gruppe wählen**: Oben im Fenster stehen die Reiter **Sand**, **Zement**, **Dämmung** und **Sonstiges**. Unter **Sand**
   genügt „5 t 0/8“, daraus wird „Sand 0/8“ mit 5 t; unter **Zement** reicht „20“ für 20 Sack. **Sonstiges** übernimmt den Text
   so, wie Sie ihn schreiben. Die Reiter pflegen Sie in den Stammdaten unter **Materialgruppen**.
 - **Auf die Liste setzen**: Text eintippen und **Enter** oder **Auf die Liste**. EstrichONE erkennt Menge und Einheit; mehrere
   Positionen in einem Satz („10 Rollen Folie, 5 Sack Zement“) werden zu eigenen Zeilen. Darunter lassen sich Menge, Einheit,
-  Bemerkung und Foto je Zeile anpassen, **Benötigt bis** und **Lieferart** gelten für alle. **Anfordern** speichert die Positionen
+  Bemerkung und Foto je Zeile anpassen, **Benötigt bis** und **Lieferart** gelten für alle. **Erfassen** speichert die Positionen
   gemeinsam.
 - **Aus Artikeln wählen** (bei Bedarf) öffnet die Suche in Materialstamm und Lexware Office. Ist **Material
   ausschließlich aus Lexware Office** eingeschaltet, stehen nur die abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn
@@ -65,12 +65,12 @@ der Bauakte oder über der Liste öffnet im Web ein eigenes Fenster.
 - **Ändern**: Bezeichnung, **Menge** (Plus und Minus), **Einheit**, **Benötigt bis** und **Bemerkung** direkt in der Zeile.
 - **Bestellt** (Recht **Material verwalten**): Kästchen in der Zeile anhaken. Darunter erscheint das Feld **Bestellt bei** für den
   Händler, frei ausfüllbar und freiwillig; zuletzt eingetragene Händler und Ihre Lieferanten werden vorgeschlagen. Ohne Haken
-  ist die Position wieder offen. Das Kästchen gibt es auch schon im Fenster **Material anfordern**. Bei **Aus Lager** wird
+  ist die Position wieder offen. Das Kästchen gibt es auch schon im Fenster **Material erfassen**. Bei **Aus Lager** wird
   nicht bestellt, das Material kommt aus dem Lager.
 - **Entfernen**: Papierkorb am Zeilenende.
 - **Anzeige**: **Nach Stand** gruppiert (offene oben) oder **In Reihenfolge** der Erfassung.
 
-Jeder mit dem Recht **Material anfordern** ergänzt die Liste; Lieferant und Lager müssen Sie nicht kennen. Sobald das
+Jeder mit dem Recht **Material erfassen** ergänzt die Liste; Lieferant und Lager müssen Sie nicht kennen. Sobald das
 Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis „In Bestellung …, Änderungen nur durch das
 Büro“); ihr Stand folgt dann dem Wareneingang.
 
@@ -82,7 +82,7 @@ Bemerkung, Bestellung oder Lager), Art.-Nr. und Lieferant (aus der Zeile, der Be
 sowie ein Kreuz in **Bestellt** bzw. **Geliefert** je nach Stand. Unter den Kopffeldern steht **Anlieferung und Baustelle**
 mit Zugang zum Gebäude, Sattelzug, Mischplatz und Restsand, soweit in der Bauakte erfasst. Leere Zeilen füllen die Seite zum handschriftlichen Ergänzen.
 Darunter stehen Liefertermin (frühester Termin der offenen Zeilen), Lieferadresse (Anschrift der Baustelle), Ansprechpartner vor
-Ort, das Feld **Hinweise** (Notizen der Anforderungen sowie Hinweise und Zugang der Baustelle) und die Unterschriftslinien
+Ort, das Feld **Hinweise** (Bemerkungen der Positionen sowie Hinweise und Zugang der Baustelle) und die Unterschriftslinien
 „Erstellt durch“ und „Geprüft / bestellt durch“. Felder ohne Angabe bleiben zum Ausfüllen frei. Bei vielen Zeilen folgen weitere
 Blätter mit dem Tabellenkopf; Hinweise und Unterschriften stehen auf dem letzten Blatt, unten rechts „Blatt x von y“. Hat die
 Bauakte noch keinen Materialbedarf, erhalten Sie ein leeres Formular mit den Angaben der Bauakte. Die
@@ -90,16 +90,16 @@ Vorschau öffnet sich in einem Dialog mit **Herunterladen** und **In neuem Tab �
 gespeichert, damit sie im PDF steht.
 
 In den Apps (iOS und Android) öffnet **Material** oben in der Bauakte die Erfassung: hinschreiben oder diktieren, Mengen mit
-Plus und Minus anpassen, **Anfordern**. Das funktioniert auch ohne Verbindung. Die Liste aller Baustellen steht in den Apps
+Plus und Minus anpassen, **Erfassen**. Das funktioniert auch ohne Verbindung. Die Liste aller Baustellen steht in den Apps
 unter **Mehr** (App-Handbuch, Kapitel 9).
 
 ### Disposition im Büro
 
-**Material** → **Materialanforderungen** zeigt die angeforderten Positionen aller Bauakten, gruppiert nach Bauakte und
+**Material** → **Materialbedarf** zeigt die erfassten Positionen aller Bauakten, gruppiert nach Bauakte und
 sortiert nach dem Bedarfstermin. Filtern Sie nach **Status** (**Offen**, **Bestellt**, **Aus Lager**, **Abgelehnt**, **Alle**),
 **Benötigt bis** und Suche (Material, Bauakte oder Händler). Positionen mit überschrittenem Termin sind rot markiert.
 
-![Materialanforderungen](bilder/materialanforderungen.png "Disposition der Materialanforderungen über alle Bauakten")
+![Materialbedarf](bilder/materialanforderungen.png "Disposition des Materialbedarfs über alle Bauakten")
 
 - **Bestellt**: Kästchen in der Zeile anhaken und bei Bedarf unter **Bestellt bei** den Händler eintragen. Die Zeile bleibt dafür
   stehen und verschwindet beim nächsten Laden aus **Offen**. Für mehrere Positionen wählen Sie die Zeilen links aus und klicken
@@ -113,7 +113,7 @@ sortiert nach dem Bedarfstermin. Filtern Sie nach **Status** (**Offen**, **Beste
   - **Kopf**: Titel, rechts der Firmenname fett, darunter **Liefer- / Abholtermin** (frühester Termin der Positionen), **Lager**
     (Bezeichnung und Anschrift, siehe Kapitel 9, Lager) und **Blatt x von y**, klein Umfang und Erstellung.
   - **Je Bauvorhaben ein Block**: grau hinterlegter Kopf mit Bauvorhaben-Nr. und Bezeichnung groß, dahinter klein Ort,
-    abweichender Termin und Notizen der Anforderungen sowie, falls in der Bauakte gepflegt, **Anlieferung und Baustelle**
+    abweichender Termin und Bemerkungen der Positionen sowie, falls in der Bauakte gepflegt, **Anlieferung und Baustelle**
     (Fahrzeug, Zugang, Mischplatz, Restsand), rechts die Bauvorhaben-Nr. als Strichcode zum Scannen beim Verladen.
     Darunter je Artikel eine Zeile: **Kästchen zum Abhaken**, **Menge** und **Einheit** groß und fett, **Artikel** mit
     Artikelnummer und Lagerhinweis klein darunter und, sobald im Materialstamm gepflegt, der **Lagerplatz**.
@@ -127,8 +127,8 @@ sortiert nach dem Bedarfstermin. Filtern Sie nach **Status** (**Offen**, **Beste
 
 ![Kommissionierliste](bilder/kommissionierliste.png "Kommissionierliste: Block je Bauvorhaben mit Abhakkästchen, Menge groß, Lagerplatz und Strichcode")
 
-Der Wareneingang einer Bestellung setzt die Anforderung auf **Geliefert**. Wird eine Bestellung storniert oder gelöscht,
-sind die Positionen wieder **angefordert**. Alle Schritte stehen im Verlauf der Bauakte.
+Der Wareneingang einer Bestellung setzt die Position auf **Geliefert**. Wird eine Bestellung storniert oder gelöscht,
+sind die Positionen wieder **erfasst**. Alle Schritte stehen im Verlauf der Bauakte.
 
 ## Bestellungen
 
@@ -140,7 +140,7 @@ die **Objektseite** der Bestellung.
 
 ### Bestellung anlegen
 
-Bestellungen entstehen aus Materialanforderungen (siehe oben) oder über **Material bestellen** in der Liste:
+Bestellungen entstehen aus dem Materialbedarf (siehe oben) oder über **Material bestellen** in der Liste:
 
 1. **Lieferant**, optional **Ihr Zeichen** (z. B. Angebotsnummer des Lieferanten) und **Bauakte**.
 2. **Liefern an**: **Baustelle** (Adresse der Bauakte), **Lager** (Anschrift des Lagers aus den Systemeinstellungen,
@@ -170,7 +170,7 @@ und Liefertermin, die Positionen mit Artikelnummer, Menge und Einheit sowie ein 
 ### Objektseite und Wareneingang
 
 Die Objektseite zeigt Status, Lieferant, Liefertermin, Lieferziel und Bauakte, die **Positionen** (mit Herkunft
-Lexware Office, Materialstamm oder frei und der Bauakte der Anforderung), **Lieferung**, **Lieferant** und den
+Lexware Office, Materialstamm oder frei und der zugehörigen Bauakte), **Lieferung**, **Lieferant** und den
 **Verlauf** (angelegt, gesendet an wen, Statuswechsel, Wareneingang).
 
 **Wareneingang erfassen** bucht die gelieferten Mengen je Position (vorbelegt mit der offenen Menge). Danach ist die
@@ -190,7 +190,7 @@ Anstehende Lieferungen erscheinen auch im Kopf der Bauakte.
 ### Material ausschließlich aus Lexware Office
 
 Unter **Systemeinstellungen** → **Module** → **Materialstamm, Lexware Office und Bestellungen** schalten Sie
-**Material ausschließlich aus Lexware Office** ein. Dann kommen Positionen in Anforderungen und Bestellungen nur aus den
+**Material ausschließlich aus Lexware Office** ein. Dann kommen Positionen in Materialbedarf und in Bestellungen nur aus den
 mit Lexware Office abgeglichenen Artikeln (Artikel und Leistungen, Art „Material“), der Materialstamm ist ausgeblendet.
 **Freie Positionen erlauben** lässt zusätzlich Positionen ohne Artikel zu. Bestehende Bestellungen mit Positionen aus dem
 Materialstamm bleiben lesbar. Der Schalter wirkt nur mit den Modulen **Lexware Office** und **Lexware Office: Artikel**;
@@ -202,8 +202,8 @@ Einkaufspreise kommen nur aus dem Materialstamm; Verkaufspreise aus Lexware Offi
 
 | Recht | Wofür |
 |---|---|
-| **Material anfordern** | Materialbedarf der Bauakten pflegen (Web und Apps), Materialliste ansehen |
-| **Material sehen** | Bestellungen, Materialanforderungen und Lieferanten sehen |
-| **Material bestellen** | Materialstamm pflegen, Anforderungen disponieren, bestellen, Wareneingang |
+| **Material erfassen** | Materialbedarf der Bauakten pflegen (Web und Apps), Materialliste ansehen |
+| **Material sehen** | Bestellungen, Materialbedarf und Lieferanten sehen |
+| **Material bestellen** | Materialstamm pflegen, Materialbedarf disponieren, bestellen, Wareneingang |
 
-Die Standardrolle **Baustelle** erhält **Material anfordern** (der Katalog zeigt ihr keine Preise), **Büro und Bauleitung** alle drei Rechte.
+Die Standardrolle **Baustelle** erhält **Material erfassen** (der Katalog zeigt ihr keine Preise), **Büro und Bauleitung** alle drei Rechte.

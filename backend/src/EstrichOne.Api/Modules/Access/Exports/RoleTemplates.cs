@@ -21,7 +21,7 @@ public static class RoleTemplates
         P.PlanningRead, P.CalendarRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.TimesheetsOwn, P.MaterialsRequest,
     ];
 
-    /// <summary>Bauarbeiter: wie die Standardrolle „Baustelle“ (nur lesen, Tagesbericht, Materialanforderung und Chat).</summary>
+    /// <summary>Bauarbeiter: wie die Standardrolle „Baustelle“ (nur lesen, Tagesbericht, Materialbedarf und Chat).</summary>
     private static readonly string[] Worker = [P.BauaktenRead, P.DiaryWrite, P.FilesUpload, P.MaterialsRequest, P.PlanningOwn, P.ChatUse, P.DevicesSelfEnroll];
 
     public static IReadOnlyList<RoleTemplate> All { get; } =
@@ -51,10 +51,10 @@ public static class RoleTemplates
             .. Field, P.BauaktenCreate, P.BauaktenAssign, P.InspectionsWrite, P.WorkEdit, P.TimesheetsPiecework, P.MeasurementsRead, P.MeasurementsEdit, P.PlansEdit,
         ]),
         new("baustelle", "Mitarbeiter Baustelle",
-            "Bauakten sehen und zugeteilte dokumentieren (Fotos, Notizen, Bautagebuch), Material anfordern, eigene Stundenzettel und Tankbelege. Ohne Lexware Office und ohne Beträge.",
+            "Bauakten sehen und zugeteilte dokumentieren (Fotos, Notizen, Bautagebuch), Material erfassen, eigene Stundenzettel und Tankbelege. Ohne Lexware Office und ohne Beträge.",
             Field),
         new("bauarbeiter", "Bauarbeiter",
-            "Nur eingeplante Bauakten lesen (Baustelleninfos, Fotos, eigene Einsätze), Tagesberichte schreiben und Material anfordern. Keine Stammdaten, Dokumente, Preise oder Kunden.",
+            "Nur eingeplante Bauakten lesen (Baustelleninfos, Fotos, eigene Einsätze), Tagesberichte schreiben und Material erfassen. Keine Stammdaten, Dokumente, Preise oder Kunden.",
             Worker),
     ];
 }
