@@ -13,6 +13,8 @@ struct FreeTextBlock: View {
     var tint: Color = Theme.accent
     /// Ohne Überschrift, wenn sie schon als Abschnittsüberschrift darübersteht (Bemerkungen).
     var showsTitle = true
+    /// Ruhiger Text unter einer eigenen Überschrift (Hinweise).
+    var isSecondary = false
 
     @State private var expanded = false
 
@@ -33,8 +35,8 @@ struct FreeTextBlock: View {
                 .accessibilityAddTraits(.isHeader)
             }
             Text(FreeTextLinks.attributed(FreeText.withoutBullets(shown)))
-                .font(Typo.subhead)
-                .foregroundStyle(Theme.textPrimary)
+                .font(isSecondary ? Typo.meta : Typo.subhead)
+                .foregroundStyle(isSecondary ? Theme.textSecondary : Theme.textPrimary)
                 .lineSpacing(2)
                 .lineLimit(long && !expanded ? collapsedLines : nil)
                 .fixedSize(horizontal: false, vertical: true)
@@ -196,12 +198,6 @@ struct FactLine: View {
 }
 
 extension FactLine {
-    /// Angabe der Baustellenbedingungen (`OnSiteBoard.conditionPoints`).
-    init(point: OnSiteBoard.ConditionPoint, onEdit: (() -> Void)? = nil) {
-        self.init(label: point.label ?? "Hinweis", value: point.status ?? point.text, symbol: point.symbol, note: point.note,
-                  missing: point.missing, available: point.available, onEdit: onEdit)
-    }
-
     init(item: InfoItem, mark: Mark? = nil) {
         self.init(label: item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol, missing: item.value.isEmpty, mark: mark, inline: true)
     }

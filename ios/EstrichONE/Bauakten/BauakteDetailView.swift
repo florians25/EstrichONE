@@ -55,6 +55,8 @@ struct BauakteDetailView: View {
     /// Unterhaltung der Baustelle im Chat (aus der zuletzt geladenen Chat-Liste).
     @State private var chatConversation: UUID?
     @State private var chatUnread = 0
+    /// Offene Materialpositionen (Zähler am Knopf „Material“).
+    @State private var openMaterial = 0
     /// Auswahl, wer angerufen wird (mehrere Nummern).
     @State private var choosingCall = false
     /// Lexware Office als eigenes Blatt.
@@ -367,15 +369,15 @@ struct BauakteDetailView: View {
         // bzw. unten (Kontakte, Aufgaben, Verlauf), „bauakte-termin“ der Nächste Termin mit den Knöpfen der Planung.
         guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
             : shotScene == "bauakte-bedingungen" ? "condition-water"
-            : shotScene == "bauakte-angelegt" ? "keyData" : shotScene == "bauakte-termin-gross" ? "planButtons"
+            : shotScene == "bauakte-angelegt" ? "keyData" : shotScene == "bauakte-termin-gross" ? "appointment"
             : shotScene == "bauakte-termin" ? "appointment" : nil else { return }
-        try? await Task.sleep(for: .milliseconds(target == "appointment" || target == "planButtons" ? 1500 : 300))
+        try? await Task.sleep(for: .milliseconds(target == "appointment" ? 1500 : 300))
         // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
         proxy.scrollTo(target, anchor: .top)
-        guard target == "siteConditions" || target == "condition-water" || target == "media" || target == "contactsSection" || target == "appointment" || target == "planButtons" else { return }
+        guard target == "siteConditions" || target == "condition-water" || target == "media" || target == "contactsSection" || target == "appointment" else { return }
         try? await Task.sleep(for: .milliseconds(500))
         proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3)
-            : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : target == "contactsSection" ? .top : .center)
+            : target == "contactsSection" ? .top : .center)
     }
 
     /// Status als Kennzeichen; mit Recht „Bauakten bearbeiten“ öffnet Antippen die Auswahl.
@@ -506,8 +508,8 @@ struct BauakteDetailView: View {
                     .accessibilityIdentifier("bauakteDiaryButton")
             }
             if material.canSee {
-                HeadAction(title: "Material", symbol: "shippingbox") { action = requestsMaterial ? .material : .materialList }
-                    .accessibilityLabel(requestsMaterial ? "Material erfassen" : "Material ansehen")
+                HeadAction(title: "Material", symbol: "shippingbox", badge: openMaterial) { action = requestsMaterial ? .material : .materialList }
+                    .accessibilityLabel((requestsMaterial ? "Material erfassen" : "Material ansehen") + (openMaterial > 0 ? ", \(openMaterial) offen" : ""))
                     .accessibilityIdentifier("bauakteMaterialButton")
             }
             if hasTeams {
@@ -567,21 +569,20 @@ struct BauakteDetailView: View {
                         .font(Typo.subhead)
                         .foregroundStyle(Theme.textSecondary)
                 }
-                if plans { planButtons(moving: nextPlanned != nil) }
             } header: {
-                Text(next.day == today ? "Heute auf der Baustelle" : "Nächster Termin")
+                appointmentHeader(next.day == today ? "Heute auf der Baustelle" : "Nächster Termin", plans: plans)
             }
         } else if let period = Self.period(content.bauakte) {
-            Section("Nächster Termin") {
-                appointmentLine("calendar", "Geplant: \(period)", detail: "Ausführungszeitraum")
-                    .padding(.vertical, Space.xxs)
-                if plans { planButtons(moving: false) }
+            Section {
+                appointmentLine("calendar", "Geplant: \(period)", detail: "Ausführungszeitraum").id("appointment")
+            } header: {
+                appointmentHeader("Nächster Termin", plans: plans)
             }
         } else if plans {
-            Section("Nächster Termin") {
-                appointmentLine("calendar.badge.clock", "Noch nicht eingeplant")
-                    .padding(.vertical, Space.xxs)
-                planButtons(moving: false)
+            Section {
+                appointmentLine("calendar.badge.clock", "Noch nicht eingeplant").id("appointment")
+            } header: {
+                appointmentHeader("Nächster Termin", plans: true)
             }
         }
     }
@@ -617,23 +618,32 @@ struct BauakteDetailView: View {
         }
     }
 
-    /// Für die Planung: „Einplanen“ und, wenn schon ein Einsatz steht, „Verschieben“ des nächsten Einsatzes.
-    private func planButtons(moving: Bool) -> some View {
-        ActionButtonRow {
-            Button { planning = .plan } label: { Label("Einplanen", systemImage: "calendar.badge.plus") }
-                .accessibilityLabel("Einsatz einplanen")
-                .accessibilityIdentifier("planBauakteButton")
-            Button { planning = .staff } label: { Label("Mitarbeiter", systemImage: "person.badge.plus") }
-                .accessibilityLabel("Mitarbeiter einplanen")
-                .accessibilityIdentifier("staffBauakteButton")
-            if moving {
-                Button { planning = .move } label: { Label("Verschieben", systemImage: "calendar.badge.clock") }
-                    .accessibilityLabel("Nächsten Einsatz verschieben")
-                    .accessibilityIdentifier("moveAssignmentButton")
+    /// Überschrift zum Termin; für die Planung rechts „Planen“ mit Einplanen, Mitarbeiter und Verschieben.
+    private func appointmentHeader(_ title: String, plans: Bool) -> some View {
+        sectionTitleLayout {
+            Text(title)
+            if !typeSize.isAccessibilitySize { Spacer() }
+            if plans {
+                Menu {
+                    Button("Einsatz einplanen", systemImage: "calendar.badge.plus") { planning = .plan }
+                        .accessibilityIdentifier("planBauakteButton")
+                    Button("Mitarbeiter einplanen", systemImage: "person.badge.plus") { planning = .staff }
+                        .accessibilityIdentifier("staffBauakteButton")
+                    if nextPlanned != nil {
+                        Button("Nächsten Einsatz verschieben", systemImage: "calendar.badge.clock") { planning = .move }
+                            .accessibilityIdentifier("moveAssignmentButton")
+                    }
+                } label: {
+                    Label("Planen", systemImage: "calendar")
+                        .labelStyle(TightLabelStyle())
+                        .font(Typo.subheadStrong)
+                        .foregroundStyle(Theme.accent)
+                        .frame(minWidth: Size.minTap, minHeight: 32, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("planMenuButton")
             }
         }
-        .padding(.vertical, Space.xxs)
-        .id("planButtons")
     }
 
     @ViewBuilder
@@ -775,12 +785,13 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !notes.isEmpty || !access.isEmpty {
             Section {
                 ForEach(access) { point in
-                    hintRow(title: point.label, text: point.text)
+                    hintRow(title: point.id == SiteCondition.Key.delivery.rawValue ? "Zufahrt" : "Zugang", text: point.text)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id("condition-\(point.id)")
                 }
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    hintRow(title: point.label, text: point.text)
+                    let parts = Self.titledHint(point.text)
+                    hintRow(title: parts.title, text: parts.text)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 ? "siteConditions" : point.id)
                 }
@@ -801,20 +812,30 @@ struct BauakteDetailView: View {
         }
     }
 
-    private func hintRow(title: String?, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let title {
-                Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
-            }
-            FreeTextBlock(title: "", text: text, showsTitle: false)
+    /// „Schlüssel: beim Nachbarn“ als Überschrift mit Text, sonst „Hinweis“.
+    private static func titledHint(_ text: String) -> (title: String, text: String) {
+        guard let colon = text.firstIndex(of: ":") else { return ("Hinweis", text) }
+        let title = text[..<colon].trimmingCharacters(in: .whitespaces)
+        let rest = text[text.index(after: colon)...]
+        let words = title.split(separator: " ").count
+        guard rest.first == " ", (1...3).contains(words), title.count <= 24, title.allSatisfy({ $0.isLetter || $0 == " " || $0 == "-" }) else {
+            return ("Hinweis", text)
+        }
+        return (title, rest.trimmingCharacters(in: .whitespaces))
+    }
+
+    private func hintRow(title: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+            FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .rowInsets(EdgeInsets(top: Space.s, leading: 15, bottom: Space.s, trailing: 15))
+        .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 6, trailing: 15))
         .rowFill(Theme.hint, border: Theme.hintBorder)
     }
 
     /// Baustellenbedingungen als ruhige Karte unter „Hinweise und Zugang“: Zugang zum Gebäude, Anlieferung, Mischplatz (mit
-    /// Fotos), Wasser, Strom, Restsand; Zeilen wie bei den Wichtigsten Angaben (`FactLine`). Ohne Angaben entfällt der Abschnitt (erfassen über
+    /// Fotos), Wasser, Strom, Restsand; Symbol, Bezeichnung und Angabe (`conditionRow`). Ohne Angaben entfällt der Abschnitt (erfassen über
     /// „Weitere Aktionen“). „Bearbeiten“ öffnet nur die Baustellenbedingungen.
     @ViewBuilder
     private func conditions(_ content: BauakteContent) -> some View {
@@ -825,15 +846,13 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !mixing.isEmpty {
             Section {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    // Gleiche Zeile wie bei den Wichtigsten Angaben.
-                    FactLine(point: point)
-                        .textSelection(.enabled)
-                        .frame(minHeight: 36)
-                        .rowInsets(EdgeInsets(top: 5, leading: 15, bottom: 5, trailing: 15))
+                    conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [])
+                        .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15))
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
                 }
-                if !mixing.isEmpty {
+                // Mehrere Fotos zum Mischplatz zusätzlich als Vorschau.
+                if mixing.count > 1 || (!mixing.isEmpty && !points.contains { $0.id == SiteCondition.Key.mixingSite.rawValue }) {
                     VStack(alignment: .leading, spacing: Space.s) {
                         Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
                             .font(Typo.subhead.weight(.semibold))
@@ -855,6 +874,52 @@ struct BauakteDetailView: View {
             }
             .environment(\.defaultMinListRowHeight, 36)
             .accessibilityIdentifier("siteConditionsSection")
+        }
+    }
+
+    /// Eine Bedingung: farbiges Symbol, Bezeichnung klein, Angabe betont; beim Mischplatz rechts das Foto zum Antippen.
+    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem]) -> some View {
+        let key = SiteCondition.Key(rawValue: point.id)
+        let isSupply = key == .water || key == .power
+        let status = isSupply ? point.available.map { $0 ? "vorhanden" : "nicht vorhanden" } : point.status
+        let value = status.map { [$0, point.note].compactMap { $0 }.joined(separator: ", ") } ?? point.text
+        let label = switch key {
+        case .water: "Wasser"
+        case .power: "Strom"
+        default: point.label ?? "Hinweis"
+        }
+        let symbol = switch key {
+        case .mixingSite: "mappin.and.ellipse"
+        case .residualSand: "mountain.2"
+        default: point.symbol ?? "list.bullet"
+        }
+        return HStack(spacing: Space.m) {
+            IconBadge(symbol: symbol, tone: key == .power || key == .residualSand ? .amber : .blue, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                Text(FreeTextLinks.attributed(value))
+                    .font(point.missing ? Typo.subhead : Typo.subheadStrong)
+                    .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            if let first = photos.first {
+                Button { viewing = first } label: {
+                    Text(photos.count == 1 ? "1 Foto" : "\(photos.count) Fotos")
+                        .font(Typo.labelStrong)
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+                        .frame(minHeight: Size.minTap)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Foto zum Mischplatz ansehen")
+                .accessibilityIdentifier("mixingPhotoButton")
+            }
         }
     }
 
@@ -993,8 +1058,8 @@ struct BauakteDetailView: View {
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 15)
-            .padding(.vertical, Space.s)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1107,7 +1172,7 @@ struct BauakteDetailView: View {
                         WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }) {
                             Task { await toggle(item) }
                         }
-                        .rowInsets(EdgeInsets(top: 0, leading: Space.xs, bottom: 0, trailing: Space.l))
+                        .rowInsets(EdgeInsets(top: 0, leading: Space.s, bottom: 0, trailing: Space.l))
                         .id(index == 0 ? "openPoints" : item.id.uuidString)
                     }
                     if open.count > 3 {
@@ -1157,7 +1222,7 @@ struct BauakteDetailView: View {
                         .padding(.horizontal, Space.l)
                         .padding(.vertical, Space.s)
                     }
-                    .rowInsets(EdgeInsets())
+                    .rowInsets(EdgeInsets(top: 4, leading: 1, bottom: 4, trailing: 1))
                     .id(content.viewOnly ? "media" : "photos")
                 } else {
                     // Nur Dokumente: der Bereich mit Kurzinfo.
@@ -1549,6 +1614,12 @@ struct BauakteDetailView: View {
         chatUnread = conversation?.unreadCount ?? 0
     }
 
+    /// Offene Positionen aus dem Stand auf dem Gerät.
+    private func loadOpenMaterial() async {
+        guard let store = model.active?.sync?.store, material.canSee else { return }
+        openMaterial = await ShoppingListService(store: store).lines(bauakteId: bauakteId).filter { !$0.draft && $0.status == .requested }.count
+    }
+
     /// Microsoft Teams: Verknüpfung laden (ohne Verbindung oder Teams-Anbindung bleibt der Knopf weg).
     private func loadTeams() async {
         guard let active = model.active, active.sync?.teams?.available == true else {
@@ -1562,6 +1633,7 @@ struct BauakteDetailView: View {
     }
 
     private func reload() async {
+        await loadOpenMaterial()
         if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).cached() }
         // Screenshot-Modus: Blatt „Per E-Mail senden“ mit dem Bauakte-PDF als Anhang.
         if shotScene == "bauakte-email", mailing == nil, permissions.contains(CustomerMailDraft.permission) {
