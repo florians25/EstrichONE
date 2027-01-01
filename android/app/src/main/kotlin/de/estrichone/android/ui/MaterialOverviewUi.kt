@@ -107,7 +107,7 @@ fun MaterialOverviewScreen() {
                     model.message(if (status == MaterialRequestStatus.Requested) "${item.line.description}: wieder offen" else "${item.line.description}: ${status.siteTitle}")
                     show(item, status, item.line.orderedFrom)
                 }
-                .onFailure { model.message("Der Stand konnte nicht gespeichert werden. Bitte mit Verbindung erneut versuchen.") }
+                .onFailure { model.message("Der Status konnte nicht gespeichert werden. Bitte mit Verbindung erneut versuchen.") }
             busy = null
         }
         Unit

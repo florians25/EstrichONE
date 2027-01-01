@@ -157,7 +157,7 @@ allen Angaben, Fotos und Videos, Kurzfragen und Unterschrift. Dort stehen **Erg�
 **Bearbeiten** (eigener Eintrag am selben Tag) und **PDF** (Bericht des Tages teilen). **Wie im letzten Bericht**
 übernimmt im neuen Eintrag Personal und Stunden des letzten Berichts.
 
-**Materialbedarf.** Wie auf dem iPhone mit den Reitern **Erfassen** und **Stand**: Gruppe wählen, Material hinschreiben oder mit dem Mikrofon
+**Materialbedarf.** Wie auf dem iPhone mit den Reitern **Erfassen** und **Bisher erfasst**: Gruppe wählen, Material hinschreiben oder mit dem Mikrofon
 diktieren, Lieferart, Wunschtermin, Bemerkung und optionales Foto im Blatt der Position, dazu der Verlauf. Mit dem Recht zum
 Verwalten haken Sie Positionen als **Bestellt** an, auf Wunsch mit Händler, oder wählen **Aus Lager**. Unter **Mehr** → **Materialbedarf** steht die
 Liste aller Baustellen. Langes Drücken bietet **Erneut erfassen** und, solange das Büro noch nicht entschieden hat,

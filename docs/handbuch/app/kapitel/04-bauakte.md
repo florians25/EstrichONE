@@ -625,7 +625,7 @@ kommen Sie hin:
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material erfassen**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Die Ansicht hat zwei Reiter: **Erfassen** und **Stand** (mit der Anzahl der erfassten Positionen).
+Die Ansicht hat zwei Reiter: **Erfassen** und **Bisher erfasst** (mit der Anzahl der Positionen).
 
 1. **Gruppe wählen, Material hinschreiben oder diktieren.** Unter **Was wird gebraucht?** stehen **Sand**, **Zement**,
    **Dämmung** und **Sonstiges**. Unter **Sand** genügt „5 t 0/8“, unter **Zement** „20“ für 20 Sack. Unter **Sonstiges**
@@ -639,7 +639,7 @@ Die Ansicht hat zwei Reiter: **Erfassen** und **Stand** (mit der Anzahl der erfa
    Büro lässt sich die Position hier schon als **Bestellt** anhaken, auf Wunsch mit dem Händler. Unter **Für alle
    Positionen** wählen Sie einmal **Lieferart** und den Termin.
 6. Unten **Erfassen** tippen, z. B. **3 Positionen erfassen**. Alle Positionen gehen ans Büro, auch ohne Verbindung
-   („wird übertragen“). Brauchen Sie nur eine Position, tippen Sie nach der Eingabe direkt auf **Erfassen**. Danach zeigt die App den Reiter **Stand**.
+   („wird übertragen“). Brauchen Sie nur eine Position, tippen Sie nach der Eingabe direkt auf **Erfassen**. Danach zeigt die App den Reiter **Bisher erfasst**.
 
 Ganz unten stehen zwei weitere Wege: **Letzte Liste übernehmen** füllt die leere Liste mit den Positionen vom letzten
 Mal, **Aus Artikeln wählen** öffnet die Suche in den Artikeln des Betriebs.
@@ -648,9 +648,9 @@ Noch nicht erfasste Positionen liegen nur auf diesem Gerät, bis Sie **Erfassen*
 solchen Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt erfassen oder später. Auch die Materialliste (PDF)
 enthält erst erfasste Positionen.
 
-![Stand der Positionen](bilder/iphone-bauakte-materialliste.jpg "Stand: offen, aus Lager, bestellt"){rechts}
+![Bisher erfasst](bilder/iphone-bauakte-materialliste.jpg "Bisher erfasst: offen, aus Lager, bestellt"){rechts}
 
-Der Reiter **Stand** gruppiert die erfassten Positionen: **Offen** (beim Büro, noch nicht bearbeitet), **Aus Lager**
+Der Reiter **Bisher erfasst** gruppiert die erfassten Positionen: **Offen** (beim Büro, noch nicht bearbeitet), **Aus Lager**
 (wird nicht bestellt, kommt aus dem Lager), **Bestellt** und **Abgelehnt**. Jede Zeile zeigt das Material, darunter Geschoss, Lieferart,
 Wunschtermin und Bemerkung, rechts die Menge.
 
@@ -671,7 +671,7 @@ Wunschtermin und Bemerkung, rechts die Menge.
 
 Das Geschoss steht in der Bemerkung der Position vorn (z. B. „OG: 4 m breit“). So sehen es auch das Büro und die
 Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links
-Erfassen, rechts der Stand).
+Erfassen, rechts „Bisher erfasst“).
 
 Zeilen in einer Bestellung beim Lieferanten sind mit einem
 Schloss markiert; ihr Stand folgt der Bestellung. Alles funktioniert ohne Verbindung („wird übertragen“).

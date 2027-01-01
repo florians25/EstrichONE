@@ -147,7 +147,7 @@ struct MaterialRequestScreen: View {
                     if access.canRequest {
                         Picker("Ansicht", selection: $tab.animation(.snappy)) {
                             Text("Erfassen").tag(Tab.request)
-                            Text(requestedCount > 0 ? "Stand (\(requestedCount))" : "Stand").tag(Tab.status)
+                            Text(requestedCount > 0 ? "Bisher erfasst (\(requestedCount))" : "Bisher erfasst").tag(Tab.status)
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
@@ -359,7 +359,7 @@ struct MaterialRequestScreen: View {
         added += 1
     }
 
-    // MARK: Reiter „Stand“
+    // MARK: Reiter „Bisher erfasst“
 
     @ViewBuilder
     private var statusSections: some View {
@@ -367,7 +367,7 @@ struct MaterialRequestScreen: View {
         if loaded, sections.isEmpty {
             Section {
                 ContentUnavailableView("Noch nichts erfasst", systemImage: "shippingbox",
-                                       description: Text("Erfasste Positionen stehen hier mit ihrem Stand."))
+                                       description: Text("Hier sehen Sie, was offen, bestellt oder geliefert ist."))
                     .listRowBackground(Color.clear)
             }
         }
@@ -470,7 +470,7 @@ struct MaterialRequestScreen: View {
         }
         .contextMenu {
             if decides {
-                Picker("Stand", selection: Binding(get: { line.status }, set: { decide($0) })) {
+                Picker("Status", selection: Binding(get: { line.status }, set: { decide($0) })) {
                     ForEach([MaterialRequestStatus.requested, .ordered, .fromStock], id: \.self) { status in
                         Label(status.siteTitle, systemImage: ShoppingLineRow.symbol(status)).tag(status)
                     }

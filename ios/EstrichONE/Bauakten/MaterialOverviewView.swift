@@ -179,7 +179,7 @@ struct MaterialOverviewView: View {
             toast = BannerMessage(kind: .success, text: status == .requested ? "\(name): wieder offen" : "\(name): \(status.siteTitle)")
             withAnimation(.snappy) { show(item, status, item.line.orderedFrom) }
         } catch {
-            toast = .error(error == .offline ? "Der Stand lässt sich nur mit Verbindung zum Server ändern." : (error.serverMessage ?? error.message))
+            toast = .error(error == .offline ? "Der Status lässt sich nur mit Verbindung zum Server ändern." : (error.serverMessage ?? error.message))
         }
     }
 

@@ -331,7 +331,7 @@ private fun materialAccess(session: de.estrichone.android.Session, b: Bauakte): 
  * Knopf „Erfassen“ (Outbox, auch ohne Verbindung). Artikel aus dem Stamm und „Letzte Liste übernehmen“ stehen nachrangig darunter.
  * „Stand“: erfasste Positionen
  * nach Stand; das Büro hakt „Bestellt“ an und trägt bei Bedarf den Händler ein. Antippen öffnet die Bearbeitung, wischen und langes Drücken bieten die übrigen Aktionen. Auf
- * breiten Bildschirmen stehen beide Reiter nebeneinander. Mit Leserecht allein nur der Stand.
+ * breiten Bildschirmen stehen beide Reiter nebeneinander. Mit Leserecht allein nur „Bisher erfasst“.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -502,7 +502,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                 Column(Modifier.readable()) {
                     val count = lines.size - drafts
                     if (!searching) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("materialTab")) {
-                        listOf(MaterialTab.Request to "Erfassen", MaterialTab.Status to if (count > 0) "Stand ($count)" else "Stand").forEachIndexed { index, (value, title) ->
+                        listOf(MaterialTab.Request to "Erfassen", MaterialTab.Status to if (count > 0) "Bisher erfasst ($count)" else "Bisher erfasst").forEachIndexed { index, (value, title) ->
                             SegmentedButton(selected = tab == value, onClick = { tab = value }, icon = {}, shape = SegmentedButtonDefaults.itemShape(index, 2),
                                 modifier = Modifier.heightIn(min = 48.dp)) { Text(title, maxLines = 1) }
                         }
@@ -537,7 +537,7 @@ private fun EmptyMaterial() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp).testTag("shoppingEmpty"), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Outlined.Inventory2, null, tint = tones.textTertiary, modifier = Modifier.size(40.dp))
         Text("Noch nichts erfasst", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text("Erfasste Positionen stehen hier mit ihrem Stand.", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
+        Text("Hier sehen Sie, was offen, bestellt oder geliefert ist.", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
     }
 }
@@ -1037,7 +1037,7 @@ private fun ShoppingRow(line: ShoppingLine, list: ShoppingList, editable: Boolea
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = tones.card),
-                modifier = Modifier.combinedClickable(onClick = onEdit, onLongClickLabel = "Stand ändern", onLongClick = { menu = true }),
+                modifier = Modifier.combinedClickable(onClick = onEdit, onLongClickLabel = "Status ändern", onLongClick = { menu = true }),
             )
             DropdownMenu(menu, { menu = false }) {
                 if (decides) {
