@@ -87,13 +87,21 @@ struct FormChoice<Value: Hashable>: View {
     var minWidth: CGFloat = 104
     var identifier = "formChoice"
     let label: (Value) -> String
+    @State private var width: CGFloat = 320
+
+    /// So viele nebeneinander, wie lesbar passen; wenige teilen sich die ganze Breite.
+    private var columns: [GridItem] {
+        let fitting = Int((width + Space.s) / (minWidth + Space.s))
+        return Array(repeating: GridItem(.flexible(), spacing: Space.s), count: max(1, min(values.count, fitting)))
+    }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minWidth), spacing: Space.s)], spacing: Space.s) {
+        LazyVGrid(columns: columns, spacing: Space.s) {
             ForEach(values, id: \.self) { value in
                 PadChoice(title: label(value), isSelected: selection == value) { selection = value }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

@@ -327,7 +327,16 @@ struct CalendarView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+            if sizeClass == .regular {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("calendarTitle")
+            } else {
+                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+            }
         }
         // iPad: alles in der blauen Kopfzeile, auch Blättern und „Neuer Termin“; über dem Kalender schwebt nichts.
         if sizeClass == .regular {
@@ -336,7 +345,6 @@ struct CalendarView: View {
                     .accessibilityLabel(sidebarOn ? "Seitenleiste ausblenden" : "Seitenleiste einblenden")
                     .accessibilityIdentifier("calendarSidebarButton")
             }
-            ToolbarItem(placement: .topBarLeading) { titleButton(font: .headline) }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { move(-1) } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Zurück")
@@ -351,7 +359,7 @@ struct CalendarView: View {
                 searchButton
                 modeMenu
                 if canAdd {
-                    Button(action: add) { Image(systemName: "plus") }
+                    Button(action: add) { Image(systemName: "calendar.badge.plus") }
                         .accessibilityLabel("Neuer Termin")
                         .accessibilityIdentifier("calendarNewButton")
                 }
@@ -372,7 +380,7 @@ struct CalendarView: View {
     private func titleButton(font: Font) -> some View {
         Button {
             withAnimation(.snappy) {
-                if sizeClass == .regular, !sidebarOn { sidebarOn = true } else if !showsSidebar { showsMonths.toggle() }
+                if !showsSidebar { showsMonths.toggle() }
             }
         } label: {
             HStack(spacing: 4) {
@@ -389,11 +397,8 @@ struct CalendarView: View {
                 }
             }
             // iPhone: Die Navigationsleiste schneidet den Titel sonst links an („ezember“).
-            .padding(.leading, sizeClass == .regular ? 0 : 6)
-            .fixedSize(horizontal: sizeClass != .regular, vertical: false)
-            // iPad: feste Breite für den längsten Zeitraum („28. Dez. bis 3. Jan. 2027“). Die Leiste misst einen Knopf nur einmal,
-            // ein längerer Titel wäre sonst beidseitig abgeschnitten; beim Blättern bleibt die Kopfzeile außerdem ruhig.
-            .frame(width: sizeClass == .regular ? 216 : nil)
+            .padding(.leading, 6)
+            .fixedSize(horizontal: true, vertical: false)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .accessibilityIdentifier("calendarTitle")

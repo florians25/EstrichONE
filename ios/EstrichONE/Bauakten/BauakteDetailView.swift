@@ -214,13 +214,6 @@ struct BauakteDetailView: View {
     private func withActions(_ view: some View, content: BauakteContent) -> some View {
         view
             .onGeometryChange(for: Bool.self) { $0.size.width >= SplitColumns.onSiteContent } action: { isWide = $0 }
-            // iPad: „Erfassen“ unten rechts; auf dem iPhone steht es am Pluszeichen der Navigation. Die Listen lassen sich
-            // darüber hinaus blättern, nichts bleibt verdeckt.
-            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                if !content.viewOnly, padBar {
-                    CaptureFloatingButton(expanded: isWide || !showsNavigationTitle) { capturing = true }
-                }
-            }
             .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
                 if let message { toast = .success(message) }
                 Task { await reload() }
@@ -256,6 +249,14 @@ struct BauakteDetailView: View {
             }
             .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
             .toolbar {
+                // iPad: „Erfassen“ in der Kopfzeile, auf dem iPhone steht es am Pluszeichen der Navigation.
+                if padBar, !content.viewOnly {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Erfassen") { capturing = true }
+                            .accessibilityHint("Foto, Video, Dokument, Bautagebuch, Mangel, Aufgabe, Notiz und Prüfungen")
+                            .accessibilityIdentifier("captureMenuButton")
+                    }
+                }
                 // Stand auf dem Gerät als Symbol, „…“ enthält PDF, Bearbeiten, Verlauf und Teams.
                 if let availability {
                     ToolbarItem(placement: .primaryAction) { OfflineAvailabilityButton(availability: availability, showsDetail: $showsAvailability) }

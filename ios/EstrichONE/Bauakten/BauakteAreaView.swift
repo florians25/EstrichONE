@@ -88,17 +88,9 @@ struct BauakteAreaView: View {
         .modifier(AreaTitle(title: area.title, embedded: embedded))
         .appBarAdd(floatsAdd && canAdd ? addOptions : [])
         .toolbar {
-            if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
+            if !floatsAdd || padBar, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
         }
         .task { permissions = await MaterialPermissions.load(model) }
-        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            if floatsAdd, canAdd, padBar {
-                addMenu
-                    .buttonStyle(.plain)
-                    .padding(.trailing, Space.l)
-                    .padding(.vertical, Space.m)
-            }
-        }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
             if let message { toast = .success(message) }
             Task { await reload() }
@@ -207,7 +199,7 @@ struct BauakteAreaView: View {
 
     // MARK: Hinzufügen
 
-    /// Eigene Seite: auf dem iPad Knopf unten rechts, auf dem iPhone am Pluszeichen der Navigation. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
+    /// Eigene Seite: auf dem iPhone am Pluszeichen der Navigation, auf dem iPad in der Leiste. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
     private var floatsAdd: Bool { !embedded && area != .project }
     @Environment(\.hasPadBar) private var padBar
 
@@ -225,13 +217,8 @@ struct BauakteAreaView: View {
         }
     }
 
-    @ViewBuilder
-    private func addLabel(_ title: String, short: String? = nil) -> some View {
-        if floatsAdd {
-            FloatingAddLabel(title: short ?? title).accessibilityLabel(title)
-        } else {
-            Label(title, systemImage: "plus")
-        }
+    private func addLabel(_ title: String) -> some View {
+        Label(title, systemImage: "plus")
     }
 
     private func option(_ item: BauakteAction, _ symbol: String) -> AppBarAdd.Option {
@@ -268,9 +255,9 @@ struct BauakteAreaView: View {
                 Button(BauakteAction.task.title, systemImage: "checklist.unchecked") { action = .task }
             } label: { addLabel("Hinzufügen") }
         case .diary:
-            Button { action = .diary } label: { addLabel("Neuer Tagesbericht", short: "Tagesbericht") }
+            Button { action = .diary } label: { addLabel("Neuer Tagesbericht") }
         case .rooms:
-            Button { editingRoom = RoomEditing() } label: { addLabel("Raum hinzufügen", short: "Raum") }
+            Button { editingRoom = RoomEditing() } label: { addLabel("Raum hinzufügen") }
                 .accessibilityIdentifier("addRoomButton")
         case .initialInspection:
             Button { action = .inspection } label: { addLabel(BauakteAction.inspection.title) }
@@ -293,7 +280,7 @@ struct BauakteAreaView: View {
                 }
             } label: { addLabel("Hinzufügen") }
         case .notes:
-            Button { action = .note } label: { addLabel("Neue Notiz", short: "Notiz") }
+            Button { action = .note } label: { addLabel("Neue Notiz") }
         }
     }
 

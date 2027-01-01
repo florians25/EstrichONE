@@ -175,7 +175,7 @@ struct MoreView: View {
                      tint: Color? = nil, titleColor: Color = Theme.textPrimary, chevron: Bool = true) -> some View {
         HStack(spacing: Space.m) {
             IconBadge(symbol: symbol, tint: tint)
-            Text(title).font(Typo.body).foregroundStyle(titleColor)
+            Text(title).font(Typo.body).foregroundStyle(titleColor).lineLimit(2).minimumScaleFactor(0.85)
             Spacer(minLength: Space.s)
             if let detail {
                 Text(detail).font(Typo.subhead).foregroundStyle(detailTint).lineLimit(1)

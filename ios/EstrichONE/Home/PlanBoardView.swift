@@ -122,10 +122,17 @@ struct PlanBoardView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Theme.canvas)
         .overlay { if loading && day == nil { ListSkeleton() } }
-        .overlay(alignment: .bottomTrailing) { createButton }
         .pageTitle("Disposition")
         .appBarAdd("Einsatz anlegen", isActive: day != nil) { sheet = .create(nil) }
-        .toolbar { ToolbarItem(placement: .primaryAction) { pageMenu } }
+        .toolbar {
+            if day != nil, padBar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Einsatz anlegen") { sheet = .create(nil) }
+                        .accessibilityIdentifier("planBoardCreate")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) { pageMenu }
+        }
         .task(id: dayText) { await load() }
         .largeSheet(item: $sheet) { sheetView($0) }
         .navigationDestination(isPresented: $showsCrews) { CrewPlanView(initialDay: date) }
@@ -176,8 +183,7 @@ struct PlanBoardView: View {
             }
             .padding(.horizontal, Space.l)
             .padding(.top, Space.s)
-            // Platz für den Knopf unten rechts.
-            .padding(.bottom, 96)
+            .padding(.bottom, Space.xl)
         }
         .refreshable { await load() }
         .accessibilityIdentifier("planBoard")
@@ -191,17 +197,6 @@ struct PlanBoardView: View {
     }
 
     private var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.xl, style: .continuous) }
-
-    @ViewBuilder
-    private var createButton: some View {
-        if day != nil, padBar {
-            Button { sheet = .create(nil) } label: { FloatingAddLabel(title: "Einsatz anlegen") }
-                .buttonStyle(.plain)
-                .padding(.trailing, showsPeopleColumn ? 300 + Space.l : Space.l)
-                .padding(.bottom, Space.l)
-                .accessibilityIdentifier("planBoardCreate")
-        }
-    }
 
     private var pageMenu: some View {
         Menu {

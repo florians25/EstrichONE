@@ -155,7 +155,7 @@ struct PageProbe: UIViewControllerRepresentable {
         private static let sky = UIColor(hex: 0x4CA4FF)
         /// Beschriftungen, die in der Kopfzeile hellblau hervorgehoben sind: abschließen und übernehmen.
         private static let confirming: Set<String> = ["Sichern", "Speichern", "Anlegen", "Senden", "Übernehmen", "Verschieben", "Tauschen",
-                                                      "Freigeben", "Ergänzen", "Einplanen", "PDF erstellen"]
+                                                      "Freigeben", "Ergänzen", "Einplanen", "PDF erstellen", "Beantragen", "Erfassen", "Einsatz anlegen", "Weiter", "Fertigstellen"]
 
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
@@ -454,23 +454,6 @@ struct RoundActionTile: View {
     }
 }
 
-/// Hellblauer Knopf unten rechts mit Plus und Beschriftung: Hinzufügen auf einer Seite, gut mit dem Daumen erreichbar.
-struct FloatingAddLabel: View {
-    let title: String
-
-    var body: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: "plus").font(.title3.weight(.semibold))
-            Text(title).font(Typo.headline).lineLimit(1)
-        }
-        .foregroundStyle(Theme.onSky)
-        .padding(.horizontal, Space.l)
-        .frame(minHeight: Size.row)
-        .floatingBrandBackground()
-        .contentShape(Capsule())
-    }
-}
-
 /// Auswahl über einer Liste: gewählt markenblau gefüllt, sonst weiße Kapsel mit Rand.
 struct FilterPill: View {
     let title: String
@@ -495,14 +478,5 @@ struct FilterPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-/// Zeile als blaue Karte mit heller Schrift (nächster Termin).
-struct NavyRow: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .environment(\.colorScheme, .dark)
-            .listRowBackground(LinearGradient(colors: [Theme.headerTop, Theme.headerBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
     }
 }
