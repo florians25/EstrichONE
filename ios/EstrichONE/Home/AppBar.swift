@@ -427,7 +427,8 @@ struct PadTopBar: View {
         .padding(.bottom, Space.s)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .background(Theme.header(colorScheme).top.ignoresSafeArea(edges: [.top, .horizontal]))
+        .background(LinearGradient(colors: [Theme.header(colorScheme).top, Theme.header(colorScheme).bottom], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: [.top, .horizontal]))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Navigation")
         .accessibilityIdentifier("padTopBar")

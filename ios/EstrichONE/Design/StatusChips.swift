@@ -226,35 +226,34 @@ struct BauakteRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            // Sehr große Schrift: Kennzeichen unter der Bezeichnung, damit sie nicht auf ein Wort zusammengedrückt wird.
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-                                                      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
-            layout {
+        // Sehr große Schrift: Kennzeichen unter dem Text, damit er nicht auf ein Wort zusammengedrückt wird.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                                  : AnyLayout(HStackLayout(spacing: Space.s))
+        layout {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(bauakte.title)
                     .font(Typo.headline)
                     .foregroundStyle(selected ? Color.white : Theme.textPrimary)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                     .multilineTextAlignment(.leading)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: Space.xs) }
-                HStack(spacing: Space.s) {
-                    if bauakte.syncState != .synced {
-                        SyncStateBadge(state: bauakte.syncState)
-                    }
-                    BauaktePhaseBadge(phase: bauakte.phase)
+                Text(meta)
+                    .font(Typo.subhead)
+                    .monospacedDigit()
+                    .foregroundStyle(secondary)
+                    .lineLimit(1)
+                if let today {
+                    Text(today)
+                        .font(Typo.metaStrong)
+                        .foregroundStyle(selected ? Color.white : Theme.accent)
+                        .lineLimit(1)
                 }
             }
-            Text(meta)
-                .font(Typo.subhead)
-                .monospacedDigit()
-                .foregroundStyle(secondary)
-                .lineLimit(1)
-            if let today {
-                Text(today)
-                    .font(Typo.metaStrong)
-                    .foregroundStyle(selected ? Color.white : Theme.accent)
-                    .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: Space.s) {
+                if bauakte.syncState != .synced { SyncStateBadge(state: bauakte.syncState) }
+                BauaktePhaseBadge(phase: bauakte.phase)
             }
+            .fixedSize()
         }
         .padding(.vertical, Space.xxs)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -48,7 +48,14 @@ private struct SystemList<Content: View>: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.canvas)
+        .environment(\.isSystemList, true)
     }
+}
+
+private extension EnvironmentValues {
+    /// Nur in der Systemliste gelten Abstand und Hintergrund der Zeile selbst. In den eigenen Karten setzt sie `PlacedRow`; eine
+    /// Angabe an der Zeile ginge dort vor und nähme ihr den Seitenrand.
+    @Entry var isSystemList = false
 }
 
 // MARK: Angaben einer Zeile
@@ -83,11 +90,18 @@ private struct LinkedRow: ViewModifier {
 
 private struct FreeRow: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.containerValue(\.rowIsFree, true).listRowBackground(Color.clear).listRowSeparator(.hidden)
-        } else {
-            content.listRowBackground(Color.clear).listRowSeparator(.hidden)
-        }
+        let row = content.modifier(SystemRow { AnyView($0.listRowBackground(Color.clear).listRowSeparator(.hidden)) })
+        if #available(iOS 18.0, *) { row.containerValue(\.rowIsFree, true) } else { row }
+    }
+}
+
+/// Wendet Angaben nur an, wenn die Zeile in einer Systemliste steht.
+private struct SystemRow: ViewModifier {
+    let apply: (Content) -> AnyView
+    @Environment(\.isSystemList) private var isSystemList
+
+    func body(content: Content) -> some View {
+        if isSystemList { apply(content) } else { content }
     }
 }
 
@@ -95,11 +109,8 @@ private struct FilledRow: ViewModifier {
     let fill: RowFill?
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.containerValue(\.rowFill, fill).listRowBackground(fill?.color)
-        } else {
-            content.listRowBackground(fill?.color)
-        }
+        let row = content.modifier(SystemRow { [fill] in AnyView($0.listRowBackground(fill?.color)) })
+        if #available(iOS 18.0, *) { row.containerValue(\.rowFill, fill) } else { row }
     }
 }
 
@@ -107,11 +118,8 @@ private struct InsetRow: ViewModifier {
     let insets: EdgeInsets
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.containerValue(\.rowInsets, insets).listRowInsets(insets)
-        } else {
-            content.listRowInsets(insets)
-        }
+        let row = content.modifier(SystemRow { [insets] in AnyView($0.listRowInsets(insets)) })
+        if #available(iOS 18.0, *) { row.containerValue(\.rowInsets, insets) } else { row }
     }
 }
 

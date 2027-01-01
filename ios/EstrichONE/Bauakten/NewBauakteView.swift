@@ -886,6 +886,7 @@ extension View {
     /// Bearbeitungsfenster in der Bauakte: immer ganz geöffnet (nur volle Höhe, kein halbes Blatt), auf dem iPad als Seitenblatt.
     func fullEditSheet() -> some View {
         presentationDetents([.large])
+            .presentationCornerRadius(Radius.l)
             .modifier(PageSizedSheet())
             .environment(\.splitState, nil)
             .environment(\.isSidebarColumn, false)

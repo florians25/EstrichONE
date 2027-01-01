@@ -29,10 +29,14 @@ struct BrandBar: ViewModifier {
         return isSidebar ? split.fitsBoth : !split.showsList && !place.isDeeper
     }
 
+    /// Startseite und iPad: Dort gehört die Leiste zu einem größeren Kopf und bleibt einfarbig.
+    private var showsGradient: Bool { !joinsHeader && (!padBar || place.isSheet) }
+
     func body(content: Content) -> some View {
         let colors = Theme.header(colorScheme)
         content
-            .modifier(HeaderEdge(color: colors.top))
+            .modifier(HeaderEdge(color: colors.bottom))
+            .modifier(HeaderGradient(isOn: showsGradient))
             .scrollContentBackground(.hidden)
             .background(Theme.canvas.ignoresSafeArea())
             // Das Glas des Zurück-Knopfs lässt sich nicht färben: eigener Knopf an derselben Stelle, Wischen vom Rand bleibt.
@@ -61,8 +65,7 @@ struct BrandBar: ViewModifier {
                     }
                 }
             }
-            .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader || (padBar && !place.isSheet) ? colors.top : colors.bottom],
-                                              startPoint: .top, endPoint: .bottom), for: .navigationBar)
+            .toolbarBackground(showsGradient ? Color.clear : padBar ? colors.bottom : colors.top, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .background(PageProbe(place: $place, allowsSwipe: !hidesBack, barHeight: hidesAppBar ? 0 : barHeight, add: add, publishes: !isSidebar)
@@ -84,6 +87,24 @@ private struct HeaderEdge: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+
+/// Verlauf der blauen Kopfzeile. Die Leiste des Systems zeigt nur eine einzelne Farbe, deshalb liegt er unter ihren Knöpfen über dem Inhalt.
+private struct HeaderGradient: ViewModifier {
+    let isOn: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let colors = Theme.header(colorScheme)
+        content.overlay(alignment: .top) {
+            if isOn {
+                Color.clear.frame(height: 0)
+                    .background(LinearGradient(colors: [colors.top, colors.bottom], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: [.top, .horizontal]))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }
@@ -325,7 +346,7 @@ struct SyncBadgeState: Equatable {
     }
 }
 
-/// Stand der Übertragung in der blauen Kopfzeile, wenn etwas ansteht: halbdurchsichtige Kapsel, öffnet die Seite Synchronisation.
+/// Stand der Übertragung in der blauen Kopfzeile, wenn etwas ansteht: halbdurchsichtige Fläche, öffnet die Seite Synchronisation.
 struct SyncPill: View {
     let state: SyncBadgeState
     let open: () -> Void
@@ -340,7 +361,7 @@ struct SyncPill: View {
             .foregroundStyle(.white)
             .padding(.horizontal, Space.m)
             .frame(minHeight: 32)
-            .background(state.problem ? Color(hex: 0xC0262D) : Color.white.opacity(0.18), in: Capsule())
+            .background(state.problem ? Color(hex: 0xC0262D) : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
             .frame(minHeight: Size.minTap)
             .contentShape(Rectangle())
         }
@@ -375,8 +396,8 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // iPad: einfarbig wie die Kopfzeilen der übrigen Bereiche.
-        .background(LinearGradient(colors: [Theme.headerTop, padBar ? Theme.headerTop : Theme.headerBottom], startPoint: .top, endPoint: .bottom)
+        // iPad: Der Verlauf liegt in der Kopfzeile darüber, hier geht dessen untere Farbe weiter.
+        .background(LinearGradient(colors: [padBar ? Theme.headerBottom : Theme.headerTop, Theme.headerBottom], startPoint: .top, endPoint: .bottom)
             // Überlappt die Leiste darüber: Sonst scheint an der Pixelkante der helle Hintergrund als feine Linie durch.
             .padding(.top, -2)
             .ignoresSafeArea(edges: .horizontal))

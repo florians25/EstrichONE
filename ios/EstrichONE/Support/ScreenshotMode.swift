@@ -29,12 +29,12 @@ extension EnvironmentValues {
     }
 }
 
-/// Aufnahmen für den App Store (Launch-Argument `-EstrichAppStore YES`, nur Debug-Builds): ohne Demo-Kennzeichnung,
+/// Aufnahmen für die Prüfung und den App Store (Launch-Argument `-EstrichShots` bzw. `-EstrichAppStore YES`, nur Debug-Builds): ohne Demo-Kennzeichnung,
 /// damit die Bilder die App wie im Betrieb zeigen. In Release-Builds immer `false`.
 enum ShotOptions {
     static var hidesDemoMarks: Bool {
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "EstrichAppStore")
+        UserDefaults.standard.bool(forKey: "EstrichAppStore") || UserDefaults.standard.string(forKey: "EstrichShots") != nil
         #else
         false
         #endif

@@ -630,22 +630,36 @@ struct NotificationBell: View {
 
     var body: some View {
         Button(action: action) {
-            // Alles innerhalb von 22 pt Höhe: Die Werkzeugleiste (Liquid Glass) beschneidet höhere Inhalte.
-            ZStack(alignment: .topTrailing) {
+            if #available(iOS 26, *) {
                 Image(systemName: "bell")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: count > 0 ? .bottomLeading : .center)
-                if let badge { CountBadge(text: badge) }
+            } else {
+                olderBell
             }
-            .frame(width: count > 0 ? BarSymbol.maxWidth : 22, height: 22)
-            .contentShape(Rectangle())
-            .animation(.snappy, value: count)
         }
+        // Ab iOS 26 setzt die Leiste den Zähler außen an den Knopf.
+        .badge(toolbarBadge)
         .accessibilityLabel(count > 0 ? UnreadBadge.accessibilityLabel(count) : "Benachrichtigungen")
         .accessibilityHint("Öffnet das Postfach")
         .accessibilityIdentifier("notificationBell")
+    }
+
+    private var toolbarBadge: Text? {
+        guard #available(iOS 26, *), let badge else { return nil }
+        return Text(badge)
+    }
+
+    /// Alles innerhalb von 22 pt Höhe: Die Werkzeugleiste beschneidet höhere Inhalte.
+    private var olderBell: some View {
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: "bell")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: count > 0 ? .bottomLeading : .center)
+            if let badge { CountBadge(text: badge) }
+        }
+        .frame(width: count > 0 ? BarSymbol.maxWidth : 22, height: 22)
+        .contentShape(Rectangle())
     }
 }
 

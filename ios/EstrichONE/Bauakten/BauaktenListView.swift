@@ -164,17 +164,11 @@ struct BauaktenListView: View {
 
     @ViewBuilder
     private var list: some View {
-        ScrollViewReader { proxy in
-            List { content }
+        List { content }
             #if DEBUG
-            .task(id: shotScene) {
-                // Screenshot-Modus „baustellen-archiv“: Liste bis zum Knopf „Archiv“ gerollt.
-                guard shotScene == "baustellen-archiv" else { return }
-                try? await Task.sleep(for: .milliseconds(1200))
-                withAnimation { proxy.scrollTo("archiveRow", anchor: .center) }
-            }
+            // Screenshot-Modus: Umschalter auf „Archiv“.
+            .onAppear { if shotScene == "baustellen-archiv" { scope = .archive } }
             #endif
-        }
         .listStyle(.insetGrouped)
         .contentMargins(.top, Space.m, for: .scrollContent)
         .listSearch(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
@@ -466,31 +460,9 @@ struct BauaktenListView: View {
                     Section {
                         rows(group)
                     } header: {
-                        // Überschrift mit Symbol in der Farbe der Phase, wie das Kennzeichen in den Zeilen.
-                        Label {
-                            Text("\(phase.title) (\(group.count))")
-                        } icon: {
-                            Image(systemName: phase.symbol).foregroundStyle(phase.tint)
-                        }
-                        .labelStyle(TightLabelStyle())
+                        Text("\(phase.title) (\(group.count))")
                     }
                 }
-            }
-            let archived = owned.count - shown.count
-            if archived > 0 {
-                Section {
-                    Button { scope = .archive } label: {
-                        HStack {
-                            Label("Archiv", systemImage: "archivebox")
-                                .foregroundStyle(Theme.textPrimary)
-                            Spacer()
-                            Text("\(archived)").foregroundStyle(Theme.textSecondary)
-                            Chevron()
-                        }
-                    }
-                    .accessibilityIdentifier("archiveRow")
-                }
-                .id("archiveRow")
             }
         }
     }
@@ -501,6 +473,7 @@ struct BauaktenListView: View {
                 BauakteRow(bauakte: bauakte, customerName: bauakte.customerId.flatMap { customers[$0] },
                            today: today[bauakte.id] ?? upcoming[bauakte.id]?.text)
             }
+            .navigationLinkIndicatorVisibility(.hidden)
             .swipeActions(edge: .leading) {
                 Button { captureFor = bauakte } label: { Label("Foto", systemImage: "camera.fill") }
                     .tint(Theme.accentFill)

@@ -99,31 +99,6 @@ struct CalendarMiniMonth: View {
     }
 }
 
-// MARK: Ladebalken
-
-/// Dünner, laufender Balken oben am Inhalt, solange im Hintergrund aktualisiert wird (der Inhalt bleibt bedienbar).
-struct CalendarLoadingBar: View {
-    @State private var moving = false
-
-    var body: some View {
-        GeometryReader { geometry in
-            Capsule()
-                .fill(Theme.accent)
-                .frame(width: geometry.size.width * 0.3, height: 2.5)
-                .offset(x: moving ? geometry.size.width : -geometry.size.width * 0.3)
-        }
-        .frame(height: 2.5)
-        .clipped()
-        .allowsHitTesting(false)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { moving = true }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Wird aktualisiert")
-        .accessibilityIdentifier("calendarLoadingBar")
-    }
-}
-
 // MARK: Termine eines Tages (Monatsansicht)
 
 /// Unter dem Monatsraster: Termine des gewählten Tages als Liste, „Tag öffnen“ wechselt in die Tagesansicht.

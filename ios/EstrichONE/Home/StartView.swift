@@ -28,9 +28,10 @@ struct StartView: View {
     var body: some View {
         NavigationStack(path: $path) {
             grid
-                .safeAreaInset(edge: .top, spacing: 0) { if !padBar { header } }
+                .safeAreaInset(edge: .top, spacing: 0) { header }
                 .pageTitle("Start", joinsHeader: true)
                 .toolbar { bar }
+                .padBarPage(isActive: padBar) { EmptyView() }
                 .rootToolbar(showsMaintenance: false)
                 .navigationDestination(for: HomeRoute.self) { HomeRoutePage(route: $0) }
         }
@@ -84,19 +85,7 @@ struct StartView: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
-        if padBar {
-            ToolbarItem(placement: .principal) {
-                greetingText.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { path.append(.sync) } label: {
-                    Label(syncState.short, systemImage: syncState.symbol).labelStyle(.titleAndIcon)
-                }
-                .disabled(model.active?.sync == nil)
-                .accessibilityLabel("Abgleich: \(syncState.text)")
-                .accessibilityIdentifier("startSync")
-            }
-        } else {
+        if !padBar {
             ToolbarItem(placement: .principal) {
                 HStack(spacing: Space.s) {
                     AppIconTile(size: 32)
@@ -179,9 +168,9 @@ extension StartTile {
         case .photo: "camera"
         case .diary: "square.and.pencil"
         case .material: "shippingbox"
-        case .chat: "bubble.left.and.bubble.right"
+        case .chat: "bubble.left"
         case .customers: "person.crop.square"
-        case .dispatch: "car.2"
+        case .dispatch: "truck.box"
         case .week: "list.bullet.clipboard"
         case .inquiries: "envelope.open"
         case .tasks: "checkmark.square"

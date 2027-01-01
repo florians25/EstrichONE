@@ -179,10 +179,6 @@ struct CalendarView: View {
                 }
                 AnyView(content)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(alignment: .top) {
-                        // Still im Hintergrund aktualisieren: dünner Balken statt Ladekreis über dem Inhalt.
-                        if refreshing > 0, snapshot != nil { CalendarLoadingBar() }
-                    }
                     .clipped()
             }
         }

@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Filterknopf der Hauptlisten (Kunden, Baustellen, Helpdesk) in der Symbolleiste, wie in Mail und Dateien: Trichter im
-/// Kreis, gefüllt, sobald ein Filter vom Standard abweicht. Die Auswahl steht im Menü, nicht als Segment über der Liste.
+/// Filterknopf der Hauptlisten (Kunden, Baustellen, Helpdesk) in der Symbolleiste, wie in Mail und Dateien: Filterzeichen,
+/// im gefüllten Kreis, sobald ein Filter vom Standard abweicht. Die Auswahl steht im Menü, nicht als Segment über der Liste.
 struct ListFilterMenu<Content: View>: View {
     /// Weicht der Filter vom Standard ab?
     let isActive: Bool
@@ -17,7 +17,7 @@ struct ListFilterMenu<Content: View>: View {
         Menu {
             content()
         } label: {
-            Label("Filter", systemImage: isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            Label("Filter", systemImage: isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         }
         .accessibilityLabel("Filter")
         .accessibilityValue(summary)

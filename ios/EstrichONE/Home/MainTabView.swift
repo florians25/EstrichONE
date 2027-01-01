@@ -190,7 +190,7 @@ struct MainTabView: View {
     private var items: [AppBarItem] {
         var items = [AppBarItem(tab: .start, title: "Start", symbol: "house"), AppBarItem(tab: .today, title: "Heute", symbol: "sun.max"),
                      AppBarItem(tab: .bauakten, title: "Baustellen", symbol: "building.2")]
-        if showsChat { items.append(AppBarItem(tab: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", badge: chatUnread)) }
+        if showsChat { items.append(AppBarItem(tab: .chat, title: "Chat", symbol: "bubble.left", badge: chatUnread)) }
         return items
     }
 
