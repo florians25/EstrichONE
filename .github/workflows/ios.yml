@@ -166,11 +166,11 @@ jobs:
       IPAD_SCENES_SCHMAL: "heute-schmal,kalender-schmal,baustellen-schmal,bauakte-schmal,bauakte-liste-schmal,kunden-schmal,stundenzettel-schmal,stundenzettel-detail-schmal,disposition-schmal,woche-schmal,chat-schmal,chat-verlauf-schmal,mehr-schmal"
       # iPad Pro 13 Zoll: Hauptbereiche quer und hochkant, damit die große Fläche genutzt und nichts verzerrt ist.
       IPAD13_SCENES: "heute,baustellen,bauakte,kunden,disposition,kalender-woche"
-      IPAD13_SCENES_QUER: "heute-quer,baustellen-quer,bauakte-quer,bauakte-vor-ort-quer,bauakte-anforderung-quer,tagebuch-neu-quer,kunden-quer,disposition-quer,besetzung-person-quer,woche-quer,kalender-quer,kalender-woche-quer,kalender-monat-quer,chat-verlauf-quer,anfrage-detail-quer,stundenzettel-detail-quer,mehr-quer"
+      IPAD13_SCENES_QUER: "start-kacheln-quer,heute-quer,baustellen-quer,bauakte-quer,bauakte-vor-ort-quer,bauakte-anforderung-quer,tagebuch-neu-quer,kunden-quer,disposition-quer,besetzung-person-quer,woche-quer,kalender-quer,kalender-woche-quer,kalender-monat-quer,chat-verlauf-quer,anfrage-detail-quer,stundenzettel-detail-quer,mehr-quer"
       # Querformat: zweiter Durchlauf, die App fragt das Querformat selbst an (Support/ScreenshotMode.swift).
-      IPAD_SCENES_QUER: "heute-quer,anfrage-detail-quer,baustellen-quer,bauakte-quer,bereich-fotos-quer,bereich-tagebuch-quer,tagebuch-neu-quer,basisdaten-bedingungen-quer,mangel-neu-quer,bauakte-anforderung-quer,kunden-quer,disposition-quer,chat-verlauf-quer,meldung-detail-quer,postfach-quer,mehr-quer,stundenzettel-detail-quer,rechnungsplan-quer,besetzung-auswahl-quer,kalender-quer,anmelden-quer,bauakte-vor-ort-quer"
+      IPAD_SCENES_QUER: "start-kacheln-quer,heute-quer,anfrage-detail-quer,baustellen-quer,bauakte-quer,bereich-fotos-quer,bereich-tagebuch-quer,tagebuch-neu-quer,basisdaten-bedingungen-quer,mangel-neu-quer,bauakte-anforderung-quer,kunden-quer,disposition-quer,chat-verlauf-quer,meldung-detail-quer,postfach-quer,mehr-quer,stundenzettel-detail-quer,rechnungsplan-quer,besetzung-auswahl-quer,kalender-quer,anmelden-quer,bauakte-vor-ort-quer"
       # iPad sonst nur hell; diese Bildschirme zusätzlich dunkel.
-      IPAD_DARK_SCENES: "start-kacheln,tagesberichte-liste,neu-2,bauakte-liste,bauakte-schmal,heute,heute-quer,bauakte,bauakte-quer,bauakte-anforderung,bauakte-anforderung-quer,bereich-tagebuch,bereich-tagebuch-quer,tagebuch-neu,tagebuch-medien,tagebuch-neu-quer,chat-verlauf,stundenzettel-detail,stundenzettel-tag,stundenzettel-bearbeiten,stundenzettel-detail-quer,rechnungsplan,kalender,kalender-woche,kalender-monat,bauakte-vor-ort,bauakte-vor-ort-quer"
+      IPAD_DARK_SCENES: "start-kacheln,start-kacheln-quer,tagesberichte-liste,neu-2,bauakte-liste,bauakte-schmal,heute,heute-quer,bauakte,bauakte-quer,bauakte-anforderung,bauakte-anforderung-quer,bereich-tagebuch,bereich-tagebuch-quer,tagebuch-neu,tagebuch-medien,tagebuch-neu-quer,chat-verlauf,stundenzettel-detail,stundenzettel-tag,stundenzettel-bearbeiten,stundenzettel-detail-quer,rechnungsplan,kalender,kalender-woche,kalender-monat,bauakte-vor-ort,bauakte-vor-ort-quer"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -280,7 +280,7 @@ jobs:
                 IPAD13_SCENES=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -v -e '-quer$' -e '-schmal$' | paste -sd, - || true)
                 IPAD13_SCENES_QUER=$(tr ',' '\n' <<< "$SCENES_INPUT" | grep -e '-quer$' | paste -sd, - || true)
               fi
-              [ -z "$IPAD13_SCENES_QUER" ] || PRE_ROTATED=1 TOTAL_TIMEOUT=900 DARK_SCENES="heute-quer,bauakte-quer" bash ios/scripts/screenshots.sh "$UDID" ipad13 "$IPAD13_SCENES_QUER" "$RUNNER_TEMP/shots" 0
+              [ -z "$IPAD13_SCENES_QUER" ] || PRE_ROTATED=1 TOTAL_TIMEOUT=900 DARK_SCENES="start-kacheln-quer,heute-quer,bauakte-quer" bash ios/scripts/screenshots.sh "$UDID" ipad13 "$IPAD13_SCENES_QUER" "$RUNNER_TEMP/shots" 0
               [ -z "$IPAD13_SCENES" ] || TOTAL_TIMEOUT=780 bash ios/scripts/screenshots.sh "$UDID" ipad13 "$IPAD13_SCENES" "$RUNNER_TEMP/shots" 0
               ;;
             iphone2) bash ios/scripts/screenshots.sh "$UDID" iphone "$IPHONE_SCENES_2" "$RUNNER_TEMP/shots" 1 ;;
