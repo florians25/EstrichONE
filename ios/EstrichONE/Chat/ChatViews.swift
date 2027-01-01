@@ -183,7 +183,7 @@ struct ChatListView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("chatConversation")
-                        .listRowBackground(target?.wrappedValue?.id == conversation.id ? Theme.accentSoft : Theme.surface)
+                        .selectedRow(target?.wrappedValue?.id == conversation.id)
                         .swipeActions(edge: .trailing) {
                             muteButton(conversation)
                         }
@@ -228,10 +228,10 @@ struct ChatListView: View {
         }
         if searching, hits.isEmpty {
             HStack { Spacer(); ProgressView(); Spacer() }
-                .listRowSeparator(.hidden)
+                .freeRow()
         } else if hits.isEmpty, titleMatches.isEmpty, term.count >= 2 {
             ContentUnavailableView.search(text: search)
-                .listRowSeparator(.hidden)
+                .freeRow()
         }
         if !hits.isEmpty {
             Section("Nachrichten") {

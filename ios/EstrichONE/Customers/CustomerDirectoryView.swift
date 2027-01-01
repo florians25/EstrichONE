@@ -210,7 +210,7 @@ struct CustomerDirectoryView: View {
                     Button("Filter zurücksetzen") { resetFilter() }
                         .estrichButton(.secondary, size: .regular)
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             } else if search.isEmpty {
                 ContentUnavailableView {
                     Label("Noch keine Kunden", systemImage: "person.2")
@@ -220,10 +220,10 @@ struct CustomerDirectoryView: View {
                     Button { creating = true } label: { Label("Neuer Kunde", systemImage: "plus") }
                         .estrichButton(.primary, size: .regular)
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             } else {
                 ContentUnavailableView.search(text: search)
-                    .listRowBackground(Color.clear)
+                    .freeRow()
             }
         }
         ForEach(groups, id: \.letter) { group in
@@ -431,10 +431,10 @@ struct CustomerCardView: View {
                             bauaktenSection(contact)
                         } else if loaded {
                             ContentUnavailableView("Kunde nicht auf diesem Gerät", systemImage: "person.crop.circle.badge.questionmark")
-                                .listRowBackground(Color.clear)
+                                .freeRow()
                         } else {
                             Section { SkeletonCard(lines: 3) }
-                                .listRowBackground(Color.clear)
+                                .freeRow()
                         }
                     }
                     .listStyle(.insetGrouped)
@@ -566,8 +566,8 @@ struct CustomerCardView: View {
         Section {
             header(contact)
         }
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.m, trailing: 0))
+        .freeRow()
+        .rowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.m, trailing: 0))
         if !contact.phones.isEmpty {
             Section("Telefon") {
                 ForEach(contact.phones) { phone in
@@ -780,7 +780,7 @@ struct CustomerEditView: View {
                 Section {
                     FormChoice(values: [false, true], selection: $edit.isCompany, identifier: "customerEditKind") { $0 ? "Firma" : "Privatperson" }
                         .padding(.vertical, Space.xs)
-                        .listRowSeparator(.hidden)
+                        .freeRow()
                     FormTextField(title: edit.isCompany ? "Firmenname" : "Name", text: $edit.name, prompt: "Name", required: true, identifier: "customerEditName")
                         .textContentType(edit.isCompany ? .organizationName : .name)
                     // Kundennummer nur aus dem Nummernkreis (Server): schreibgeschützt, ohne weitere Hinweise.
@@ -805,9 +805,9 @@ struct CustomerEditView: View {
                             .fixedSize()
                             TextField("Nummer", text: $phone.number).keyboardType(.phonePad).textContentType(.telephoneNumber).basicsTextInput()
                         }
-                        .listRowSeparator(.hidden)
+                        .freeRow()
+                        .deletable { edit.phones.removeAll { $0.id == phone.id } }
                     }
-                    .onDelete { edit.phones.remove(atOffsets: $0) }
                     Button { edit.phones.append(ContactPhone(kind: edit.phones.isEmpty ? .mobile : .landline, number: "")) } label: {
                         Label("Telefonnummer hinzufügen", systemImage: "plus")
                     }
@@ -820,9 +820,9 @@ struct CustomerEditView: View {
                         TextField("E-Mail-Adresse", text: $email.address)
                             .keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never)
                             .basicsTextInput()
-                            .listRowSeparator(.hidden)
+                            .freeRow()
+                            .deletable { edit.emails.removeAll { $0.id == email.id } }
                     }
-                    .onDelete { edit.emails.remove(atOffsets: $0) }
                     Button { edit.emails.append(ContactEmail(address: "")) } label: {
                         Label("E-Mail-Adresse hinzufügen", systemImage: "plus")
                     }
@@ -837,9 +837,9 @@ struct CustomerEditView: View {
                                 FormTextField(title: "Anrede", text: $edit.salutation, prompt: "z. B. Frau", identifier: "customerEditSalutation")
                                 FormTextField(title: "Titel", text: $edit.title, prompt: "z. B. Dr.", identifier: "customerEditTitle")
                             }
-                            .listRowSeparator(.hidden)
+                            .freeRow()
                         }
-                        Picker("Bevorzugter Kontaktweg", selection: $edit.preferredChannel) {
+                        FormPicker("Bevorzugter Kontaktweg", selection: $edit.preferredChannel) {
                             Text("Keine Angabe").tag(ContactChannel?.none)
                             ForEach(ContactChannel.allCases) { Text($0.title).tag(Optional($0)) }
                         }

@@ -36,7 +36,7 @@ struct AddressInputs: View {
                 }
             }
         }
-        .padding(.vertical, Space.xs)
+        .freeRow()
         .onChange(of: street) { _, value in if value.count > 200 { street = String(value.prefix(200)) } }
         .onChange(of: postalCode) { _, value in if value.count > 10 { postalCode = String(value.prefix(10)) } }
         .onChange(of: city) { _, value in if value.count > 100 { city = String(value.prefix(100)) } }
@@ -100,7 +100,7 @@ struct SiteAddressEditView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .fullRowSeparator()
+                    .freeRow()
                     .padding(.vertical, Space.xs)
                     AddressInputs(street: $street, postalCode: $postalCode, city: $city, identifier: "siteAddress")
                 } header: {

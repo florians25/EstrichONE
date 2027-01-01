@@ -56,8 +56,7 @@ struct NewDiaryEntryView: View {
                         PadTextInput(prompt: report.field(.text).placeholder ?? "", label: report.field(.text).label, text: $text, lines: 4...12,
                                      dictation: true, identifier: "diaryTextField")
                             .focused($focused)
-                            .padding(.vertical, Space.xs)
-                            .listRowSeparator(.hidden)
+                            .freeRow()
                         // Alle Textbausteine auf einen Blick (umbrechend statt seitlich zu wischen), groß genug für Handschuhe.
                         if !report.phrases.isEmpty {
                             ChipFlow(spacing: Space.s) {
@@ -68,7 +67,7 @@ struct NewDiaryEntryView: View {
                                     .buttonStyle(.plain)
                                 }
                             }
-                            .padding(.vertical, Space.xs)
+                            .freeRow()
                             .accessibilityIdentifier("diaryPhrases")
                         }
                     } header: {
@@ -86,7 +85,7 @@ struct NewDiaryEntryView: View {
                         }
                     }
                     Section {
-                        DatePicker("Tag", selection: $day, in: ...Date.now, displayedComponents: .date)
+                        FormDate("Tag", selection: $day, in: ...Date.now, displayedComponents: .date)
                     }
                     if !moreTitles.isEmpty {
                         MoreFields(moreTitles.joined(separator: ", "), isFilled: hasMore) { moreSections }
@@ -143,8 +142,7 @@ struct NewDiaryEntryView: View {
     private func textInput(_ key: DailyReport.Key, text: Binding<String>, lines: ClosedRange<Int>, identifier: String) -> some View {
         PadTextInput(prompt: report.field(key).placeholder ?? "", label: report.field(key).label, text: text, lines: lines, dictation: true,
                      identifier: identifier)
-            .padding(.vertical, Space.xs)
-            .listRowSeparator(.hidden)
+            .freeRow()
     }
 
     /// Seltener gebrauchte Felder, in dieser Reihenfolge unter „Weitere Angaben“.
@@ -181,8 +179,9 @@ struct NewDiaryEntryView: View {
                             .frame(width: 92)
                             .accessibilityLabel("Stunden")
                     }
+                    .freeRow()
+                    .deletable { staff.removeAll { $0.id == person.id } }
                 }
-                .onDelete { staff.remove(atOffsets: $0) }
                 Button { staff.append(DiaryStaff(name: "")) } label: { Label("Person hinzufügen", systemImage: "plus") }
                     .accessibilityIdentifier("diaryAddStaff")
                 if let previous, !previous.journal.staff.isEmpty {
@@ -208,7 +207,7 @@ struct NewDiaryEntryView: View {
         }
         if report.isVisible(.weather) {
             Section {
-                Picker(report.field(.weather).label, selection: $weather) {
+                FormPicker(report.field(.weather).label, selection: $weather) {
                     Text("Keine Angabe").tag(DiaryWeather?.none)
                     ForEach(DiaryWeather.allCases) { item in
                         Label(item.title, systemImage: item.symbol).tag(DiaryWeather?.some(item))

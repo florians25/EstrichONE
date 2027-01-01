@@ -76,10 +76,10 @@ struct MoveStopSheet: View {
                             quickDay("Übermorgen", 2)
                             quickDay("+1 Woche", 7)
                         }
-                        DatePicker("Tag", selection: $targetDay, displayedComponents: .date)
+                        FormDate("Tag", selection: $targetDay, displayedComponents: .date)
                     }
                     Section("Kolonne") {
-                        Picker("Kolonne", selection: $targetCrew) {
+                        FormPicker("Kolonne", selection: $targetCrew) {
                             if crewId == nil { Text("Ohne Kolonne").tag(UUID?.none) }
                             ForEach(plan.crews) { crew in Text(crew.name).tag(UUID?.some(crew.id)) }
                         }
@@ -88,9 +88,9 @@ struct MoveStopSheet: View {
                 Section("Uhrzeit") {
                     if !timeOnly { Toggle("Uhrzeit ändern", isOn: $changeTime.animation()) }
                     if changeTime {
-                        DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
+                        FormDate("Beginn", selection: $start, displayedComponents: .hourAndMinute)
                         Toggle("Ende festlegen", isOn: $hasEnd.animation())
-                        if hasEnd { DatePicker("Ende", selection: $end, in: start..., displayedComponents: .hourAndMinute) }
+                        if hasEnd { FormDate("Ende", selection: $end, in: start..., displayedComponents: .hourAndMinute) }
                     }
                 }
                 if change != nil {
@@ -122,9 +122,7 @@ struct MoveStopSheet: View {
         let date = Calendar.current.date(byAdding: .day, value: offset, to: day) ?? day
         let selected = Calendar.current.isDate(date, inSameDayAs: targetDay)
         return Button(title) { targetDay = date }
-            .buttonStyle(.bordered)
-            .tint(selected ? Theme.accent : Theme.textSecondary)
-            .font(Typo.subheadStrong)
+            .estrichButton(selected ? .primary : .secondary, fullWidth: true)
     }
 
     /// `nil`, solange nichts geändert ist.
@@ -383,7 +381,7 @@ struct ReleasePlanSheet: View {
                     Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 }
                 Section {
-                    DatePicker("Freigeben bis", selection: $until, in: day..., displayedComponents: .date)
+                    FormDate("Freigeben bis", selection: $until, in: day..., displayedComponents: .date)
                     FormTextField(title: "Hinweis an die Mitarbeiter", text: $note, prompt: "z. B. Treffpunkt 6:30 Uhr am Lager", lines: 2...5, dictation: true,
                                   identifier: "planReleaseNote")
                 } header: {

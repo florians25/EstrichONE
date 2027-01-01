@@ -122,8 +122,6 @@ struct NewWorkItemView: View {
                 }
                 Section {
                     FormChoice(values: WorkItemKind.allCases, selection: $kind, identifier: "workItemKindPicker") { $0.title }
-                        .padding(.vertical, Space.xs)
-                        .listRowSeparator(.hidden)
                     FormTextField(title: kind == .defect ? "Was ist mangelhaft?" : "Was ist zu tun?", text: $title,
                                   prompt: kind == .defect ? "z. B. Riss an der Tür" : "z. B. Randstreifen abschneiden", required: true, dictation: true,
                                   identifier: "workItemTitleField")
@@ -141,11 +139,11 @@ struct NewWorkItemView: View {
                             .accessibilityAddTraits(due == choice ? .isSelected : [])
                         }
                     }
-                    .padding(.vertical, Space.xs)
+                    .freeRow()
                     .sensoryFeedback(.selection, trigger: due)
                     .accessibilityIdentifier("dueChoices")
                     if due == .custom {
-                        DatePicker("Datum", selection: $dueDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                        FormDate("Datum", selection: $dueDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                     }
                 }
 
@@ -166,7 +164,7 @@ struct NewWorkItemView: View {
                         }
                     }
                     Section {
-                        Picker("Zuständig", selection: $assignee) {
+                        FormPicker("Zuständig", selection: $assignee) {
                             Text("Ich").tag(model.active?.user.id)
                             Text("Niemand").tag(UUID?.none)
                             ForEach(people.filter { $0.isActive && $0.id != model.active?.user.id }) { person in

@@ -25,7 +25,8 @@ struct SaveBar: ViewModifier {
                         .padding(.horizontal, Space.l)
                         .padding(.top, Space.s)
                         .padding(.bottom, Space.m)
-                        .background(Theme.canvas)
+                        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
+                        .overlay(alignment: .top) { Theme.separator.frame(height: 1) }
                 }
             }
             .toolbar {

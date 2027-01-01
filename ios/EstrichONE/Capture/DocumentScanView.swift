@@ -133,7 +133,7 @@ struct ScanReviewView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form(system: true) {
                 Section {
                     FieldBox("Dokumentart") {
                         FormChoice(values: DocumentCategory.allCases, selection: $category, identifier: "scanCategoryPicker") { $0.title }

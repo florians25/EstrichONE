@@ -12,7 +12,6 @@ struct BauaktenListView: View {
         case mine, all
         var id: String { rawValue }
         var title: String { self == .mine ? "Meine Baustellen" : "Alle Baustellen" }
-        var shortTitle: String { self == .mine ? "Meine" : "Alle" }
     }
 
     enum Scope: String, CaseIterable, Identifiable {
@@ -45,7 +44,7 @@ struct BauaktenListView: View {
         }
     }
 
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.hasPadBar) private var padBar
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.shotScene) private var shotScene
@@ -93,11 +92,12 @@ struct BauaktenListView: View {
                 } detail: {
                     NavigationStack {
                         if let selection {
-                            BauakteDetailView(bauakteId: selection)
+                            BauakteDetailView(bauakteId: selection, isSplitRoot: true)
                         } else {
                             ContentUnavailableView("Baustelle wählen", systemImage: "building.2",
                                                    description: Text("Links eine Bauakte antippen oder mit „+“ eine neue anlegen."))
                                 .pageTitle("")
+                                .toolbar(padBar ? .hidden : .automatic, for: .navigationBar)
                         }
                     }
                     .id(selection)
@@ -180,7 +180,8 @@ struct BauaktenListView: View {
         .listSearch(text: $search, isPresented: $searching, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .pageTitle("Baustellen")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { filterMenu }
+            // iPad: steht neben dem Umschalter über der Liste.
+            if !padBar { ToolbarItem(placement: .primaryAction) { filterMenu } }
         }
         .navigationBarTitleDisplayMode(.inline)
         // „Neue Baustelle“ steht am Pluszeichen der Navigation; hier bleibt nur das Tastenkürzel.
@@ -193,6 +194,7 @@ struct BauaktenListView: View {
             }
         }
         .rootToolbar()
+        .toolbar(padBar ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.active?.sync?.run() }
         #if DEBUG
         .task(id: shotScene) {
@@ -287,45 +289,43 @@ struct BauaktenListView: View {
         }
     }
 
+    private static let segments: [SegmentBar<Owner?>.Item] = [
+        .init(value: .mine, title: "Meine", label: "Meine Baustellen"),
+        .init(value: .all, title: "Alle", label: "Alle Baustellen"),
+        .init(value: nil, title: "Archiv"),
+    ]
+    /// Gewähltes Feld des Umschalters; `nil` ist das Archiv.
+    private var segment: Owner? { scope == .archive ? nil : owner }
+
+    /// Meine, Alle und Archiv in einer Leiste; auf dem iPad daneben der Filter.
     private var ownerPicker: some View {
-        Group {
-            // Alle drei passen immer ganz in die Zeile: ist sie zu schmal (Listenspalte auf dem iPad, kleine iPhones), mit kurzer
-            // Bezeichnung. Nur bei sehr großer Schrift lässt sich die Zeile schieben.
-            if !typeSize.isAccessibilitySize {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.s) { ownerPills(short: false) }
-                    HStack(spacing: Space.s) { ownerPills(short: true) }
+        HStack(spacing: Space.s) {
+            SegmentBar(items: Self.segments, selection: segment) { choice in
+                withAnimation(.snappy) {
+                    if let choice {
+                        savedOwner = choice.rawValue
+                        if scope == .archive { scope = .running }
+                    } else {
+                        scope = .archive
+                    }
+                    phaseFilter = nil
                 }
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: Space.s) { ownerPills(short: false) }
-                }
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
+            }
+            if padBar {
+                filterMenu
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: Size.minTap, height: Size.minTap)
+                    .contentShape(Rectangle())
+                    .buttonStyle(.borderless)
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Baustellen")
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets())
+        .freeRow()
+        .rowInsets(EdgeInsets())
         .accessibilityIdentifier("bauakteOwner")
-    }
-
-    @ViewBuilder
-    private func ownerPills(short: Bool) -> some View {
-        ForEach(Owner.allCases) { item in
-            FilterPill(title: short ? item.shortTitle : item.title, isSelected: scope != .archive && owner == item, compact: true, fills: short) {
-                savedOwner = item.rawValue
-                if scope == .archive { resetFilter() }
-            }
-            .accessibilityLabel(item.title)
-        }
-        FilterPill(title: "Archiv", isSelected: scope == .archive, compact: true, fills: short) {
-            withAnimation(.snappy) {
-                phaseFilter = nil
-                scope = .archive
-            }
-        }
     }
 
     private var visible: [Bauakte] {
@@ -408,7 +408,7 @@ struct BauaktenListView: View {
                     Button("Alle Baustellen anzeigen") { savedOwner = Owner.all.rawValue }
                         .estrichButton(.primary, size: .regular)
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             } else if search.isEmpty, let phaseFilter {
                 ContentUnavailableView {
                     Label("Keine Bauakten mit diesem Status", systemImage: phaseFilter.symbol)
@@ -418,7 +418,7 @@ struct BauaktenListView: View {
                     Button("Filter aufheben") { self.phaseFilter = nil }
                         .estrichButton(.secondary, size: .regular)
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             } else if search.isEmpty {
                 ContentUnavailableView {
                     Label(scope == .archive ? "Keine abgeschlossenen Bauakten" : scope == .today ? "Heute kein Einsatz" : "Keine laufenden Baustellen",
@@ -439,10 +439,10 @@ struct BauaktenListView: View {
                             .estrichButton(.secondary, size: .regular)
                     }
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             } else {
                 ContentUnavailableView.search(text: search)
-                    .listRowBackground(Color.clear)
+                    .freeRow()
             }
         } else if !search.isEmpty || scope != .running || phaseFilter != nil {
             Section {

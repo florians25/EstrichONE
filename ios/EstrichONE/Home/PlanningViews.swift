@@ -23,7 +23,7 @@ struct MyWeekView: View {
                 } description: {
                     Text("Ihre Einsätze werden geladen, sobald eine Verbindung besteht. Zum erneuten Laden nach unten ziehen.")
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             } else {
             ForEach(days, id: \.self) { day in
                 let items = snapshot?.assignments(on: day) ?? []
@@ -122,10 +122,10 @@ struct MyTasksView: View {
         List {
             if loaded, items.isEmpty {
                 ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle", description: Text("Offene Aufgaben und Mängel erscheinen hier."))
-                    .listRowBackground(Color.clear)
+                    .freeRow()
             } else if loaded, shown.isEmpty {
                 ContentUnavailableView.search(text: search)
-                    .listRowBackground(Color.clear)
+                    .freeRow()
             }
             let defects = shown.filter { $0.kind == .defect }
             let tasks = shown.filter { $0.kind != .defect }

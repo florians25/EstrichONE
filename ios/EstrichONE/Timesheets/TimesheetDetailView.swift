@@ -194,7 +194,7 @@ struct TimesheetDetailView: View {
             ForEach($rows) { $row in
                 TimesheetGridRow(row: $row, mode: mode, metrics: metrics, focus: $focus, pieceRate: pieceRate,
                                  openDay: { editing = row }, move: { cell, step in move(from: cell, by: step) })
-                    .listRowBackground(TimesheetRowBackground(tone: row.tone))
+                    .rowFill(row.tone.fill)
                     .contextMenu { rowMenu(row) }
             }
         } header: {
@@ -219,7 +219,7 @@ struct TimesheetDetailView: View {
                         TimesheetCompactRow(row: row)
                     }
                 }
-                .listRowBackground(TimesheetRowBackground(tone: row.tone))
+                .rowFill(row.tone.fill)
                 .swipeActions(edge: .trailing) {
                     if mode == .all {
                         Button("Übernehmen", systemImage: "arrow.down.to.line") { copying = row }
@@ -559,26 +559,17 @@ struct TimesheetGridMetrics {
     static let listInset: CGFloat = 40
 }
 
-/// Hintergrund einer Zeile: Feiertag rot, Krankheit orange, Wochenende grau getönt.
-struct TimesheetRowBackground: View {
-    let tone: TimesheetDayTone
-
-    var body: some View {
-        Theme.surface
-            .overlay(tint)
-    }
-
-    private var tint: Color {
-        switch tone {
-        case .holiday: Theme.danger.opacity(0.12)
-        case .sick: Theme.warning.opacity(0.15)
-        case .weekend: Color(uiColor: .systemFill).opacity(0.45)
-        case .normal: Color.clear
+extension TimesheetDayTone {
+    /// Zart hinterlegte Zeile.
+    var fill: Color {
+        switch self {
+        case .holiday: Theme.dangerSoft
+        case .sick: Theme.warningSoft
+        case .weekend: Theme.fill
+        case .normal: Theme.surface
         }
     }
-}
 
-extension TimesheetDayTone {
     /// Schriftfarbe für Tag und Art.
     var color: Color {
         switch self {
@@ -987,7 +978,7 @@ struct TimesheetDayEditor: View {
                     entry("Ende", text: $row.endText, field: .end, prompt: "16:30", keyboard: .numbersAndPunctuation)
                     entry("Pause", text: $row.pauseText, field: .pause, prompt: "0:30", keyboard: .numbersAndPunctuation)
                 }
-                .listRowSeparator(.hidden)
+                .freeRow()
                 Text("Kurz eingeben genügt: 7 oder 730, Pause in Minuten.")
                     .font(Typo.meta)
                     .foregroundStyle(Theme.textSecondary)
@@ -999,7 +990,7 @@ struct TimesheetDayEditor: View {
                 }
             }
             Section {
-                Picker("Art", selection: $row.kind) {
+                FormPicker("Art", selection: $row.kind) {
                     ForEach(TimesheetKindChoice.allCases) { choice in
                         Text(choice.pickerTitle).tag(choice)
                     }
@@ -1027,7 +1018,7 @@ struct TimesheetDayEditor: View {
                         entry("Arbeiter", text: $row.workersText, field: .workers, prompt: "1", keyboard: .numberPad)
                         entry("m²", text: $row.areaText, field: .area, prompt: "0,00", keyboard: .decimalPad)
                     }
-                    .listRowSeparator(.hidden)
+                    .freeRow()
                     if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate),
                        TimesheetMath.parseAmount(row.pieceText).value != suggestion {
                         Button("Vorschlag übernehmen: \(TimesheetMath.money(suggestion))") {

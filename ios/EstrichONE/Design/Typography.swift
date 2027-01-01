@@ -20,6 +20,8 @@ enum Typo {
     /// Metadaten: Datum, Verfasser, Zähler.
     static var meta: Font { .footnote }
     static var metaStrong: Font { .footnote.weight(.semibold) }
+    /// Graue Überschrift über einer Karte.
+    static var sectionLabel: Font { .footnote.weight(.semibold) }
     /// Beschriftung über Werten (Kenndaten), Chips.
     static var label: Font { .caption.weight(.medium) }
     static var labelStrong: Font { .caption.weight(.semibold) }

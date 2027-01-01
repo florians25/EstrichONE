@@ -61,7 +61,7 @@ struct ReportProblemView: View {
                             FormChoice(values: TicketCategory.allCases, selection: $category, minWidth: 132, identifier: "ticketCategoryChoice") { $0.title }
                         }
                         if let subcategories = options?.subcategories(of: category), !subcategories.isEmpty {
-                            Picker("Genauer", selection: $subcategoryId) {
+                            FormPicker("Genauer", selection: $subcategoryId) {
                                 Text("Keine Angabe").tag(UUID?.none)
                                 ForEach(subcategories) { Text($0.name).tag(Optional($0.id)) }
                             }

@@ -140,8 +140,8 @@ struct DraftRestoredNotice: View {
     var body: some View {
         NoticeLine(tone: .info, text: "Entwurf von \(Self.stamp(savedAt)) wiederhergestellt.", symbol: "arrow.uturn.backward.circle.fill",
                    actionTitle: "Verwerfen", action: discard)
-            .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.xs, bottom: Space.xs, trailing: Space.xs))
-            .listRowBackground(Color.clear)
+            .rowInsets(EdgeInsets(top: Space.xs, leading: Space.xs, bottom: Space.xs, trailing: Space.xs))
+            .freeRow()
             .accessibilityIdentifier("draftRestored")
     }
 

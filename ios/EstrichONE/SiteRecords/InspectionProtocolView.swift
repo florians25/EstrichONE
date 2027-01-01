@@ -41,7 +41,7 @@ struct InspectionProtocolView: View {
                             checksSection(selectable: true)
                             notesSection
                         }
-                        .listRowBackground(Theme.surface)
+                        .rowFill(Theme.surface)
                     }
                     .scrollContentBackground(.hidden)
                     .background(Theme.canvas)
@@ -204,7 +204,7 @@ struct InspectionProtocolView: View {
         if !others.isEmpty {
             Section("Weitere Fotos und Unterschrift") {
                 PhotoGrid(photos: others) { viewing = $0 }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                    .rowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             }
         }
     }
@@ -279,7 +279,7 @@ private struct ResultChip: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(foreground)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(background, in: Capsule())
+            .background(background, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
     }
 }
 

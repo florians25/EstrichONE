@@ -62,10 +62,10 @@ struct BrandBar: ViewModifier {
                 }
             }
             .toolbarBackground(LinearGradient(colors: [colors.top, joinsHeader || (padBar && !place.isSheet) ? colors.top : colors.bottom],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing), for: .navigationBar)
+                                              startPoint: .top, endPoint: .bottom), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .background(PageProbe(place: $place, allowsSwipe: !hidesBack, barHeight: hidesAppBar ? 0 : barHeight, add: add)
+            .background(PageProbe(place: $place, allowsSwipe: !hidesBack, barHeight: hidesAppBar ? 0 : barHeight, add: add, publishes: !isSidebar)
                 .frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
@@ -128,6 +128,8 @@ struct PageProbe: UIViewControllerRepresentable {
     /// Höhe der schwebenden Navigation; 0 blendet sie auf dieser Seite aus.
     var barHeight: CGFloat = 0
     var add: AppBarAdd?
+    /// Die Listenspalte des iPads meldet nichts, maßgeblich ist der Inhalt daneben.
+    var publishes = true
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
@@ -135,6 +137,7 @@ struct PageProbe: UIViewControllerRepresentable {
         controller.allowsSwipe = allowsSwipe
         controller.barHeight = barHeight
         controller.add = add
+        controller.publishes = publishes
         controller.onPlace = { new in
             if place != new { place = new }
         }
@@ -145,6 +148,7 @@ struct PageProbe: UIViewControllerRepresentable {
         var allowsSwipe = true
         var barHeight: CGFloat = 0
         var add: AppBarAdd?
+        var publishes = true
         var onPlace: (_ place: BarPlace) -> Void = { _ in }
         private var isShown = false
         private weak var entry: UINavigationItem?
@@ -155,7 +159,7 @@ struct PageProbe: UIViewControllerRepresentable {
         private static let sky = UIColor(hex: 0x4CA4FF)
         /// Beschriftungen, die in der Kopfzeile hellblau hervorgehoben sind: abschließen und übernehmen.
         private static let confirming: Set<String> = ["Sichern", "Speichern", "Anlegen", "Senden", "Übernehmen", "Verschieben", "Tauschen",
-                                                      "Freigeben", "Ergänzen", "Einplanen", "PDF erstellen", "Beantragen", "Erfassen", "Einsatz anlegen", "Weiter", "Fertigstellen"]
+                                                      "Freigeben", "Ergänzen", "Einplanen", "PDF erstellen", "Beantragen", "Weiter", "Fertigstellen"]
 
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
@@ -171,7 +175,7 @@ struct PageProbe: UIViewControllerRepresentable {
 
         /// Platz für die schwebende Navigation und deren Pluszeichen; Blätter liegen darüber und bleiben außen vor.
         func publishIfVisible() {
-            guard isShown, let page, !isSheet else { return }
+            guard isShown, publishes, let page, !isSheet else { return }
             if page.additionalSafeAreaInsets.bottom != barHeight { page.additionalSafeAreaInsets.bottom = barHeight }
             let hidden = barHeight == 0, add = add
             // Nicht mitten in der Aktualisierung der Ansicht.
@@ -379,17 +383,17 @@ struct BrandHeader<Trailing: View, Detail: View, Below: View>: View {
     }
 }
 
-/// Runder Schnellknopf in Zeilen: Anrufen grün, Route markenblau, E-Mail und Chat zart blau.
+/// Schnellknopf in Zeilen: Anrufen grün, Route markenblau, E-Mail und Chat zart blau.
 struct RoundAction: View {
     enum Kind {
         case call, route, mail, message
 
         var symbol: String {
             switch self {
-            case .call: "phone.fill"
-            case .route: "location.fill"
-            case .mail: "envelope.fill"
-            case .message: "message.fill"
+            case .call: "phone"
+            case .route: "location"
+            case .mail: "envelope"
+            case .message: "bubble.left"
             }
         }
         var fill: Color {
@@ -417,14 +421,14 @@ struct RoundAction: View {
                 .font(.body.weight(SymbolWeight.control))
                 .foregroundStyle(kind.ink)
                 .frame(width: Size.minTap, height: Size.minTap)
-                .background(kind.fill, in: Circle())
-                .contentShape(Circle())
+                .background(kind.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
     }
 }
 
-/// Runder Knopf mit Beschriftung darunter, mehrere nebeneinander gleich breit (Kundenkarte); ohne Ziel ausgegraut.
+/// Knopf mit Beschriftung darunter, mehrere nebeneinander gleich breit (Kundenkarte); ohne Ziel ausgegraut.
 struct RoundActionTile: View {
     let title: String
     let kind: RoundAction.Kind
@@ -438,7 +442,7 @@ struct RoundActionTile: View {
                     .font(.title3.weight(SymbolWeight.control))
                     .foregroundStyle(kind.ink)
                     .frame(width: 52, height: 52)
-                    .background(kind.fill, in: Circle())
+                    .background(kind.fill, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
                 Text(title)
                     .font(Typo.metaStrong)
                     .foregroundStyle(Theme.textPrimary)
@@ -454,15 +458,58 @@ struct RoundActionTile: View {
     }
 }
 
-/// Auswahl über einer Liste: gewählt markenblau gefüllt, sonst weiße Kapsel mit Rand.
+/// Umschalter über einer Liste (z. B. Meine, Alle, Archiv): eine Leiste mit gleich breiten Feldern, das gewählte markenblau.
+struct SegmentBar<Value: Hashable>: View {
+    struct Item: Identifiable {
+        let value: Value
+        let title: String
+        /// Ausführlich für VoiceOver, sonst wie `title`.
+        var label: String?
+        var id: Value { value }
+    }
+
+    let items: [Item]
+    let selection: Value
+    let select: (Value) -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+        HStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                let isSelected = item.value == selection
+                Button { select(item.value) } label: {
+                    Text(item.title)
+                        .font(Typo.subheadStrong)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .foregroundStyle(isSelected ? Theme.onAccent : Theme.accent)
+                        .padding(.horizontal, Space.xs)
+                        .frame(maxWidth: .infinity, minHeight: Size.minTap)
+                        .background(isSelected ? Theme.accentFill : Color.clear)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.label ?? item.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                // Trennstrich nur zwischen zwei nicht gewählten Feldern.
+                if index < items.count - 1, !isSelected, items[index + 1].value != selection {
+                    Rectangle().fill(Theme.separator).frame(width: 1, height: 22)
+                }
+            }
+        }
+        .background(Theme.surface)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.fieldBorder, lineWidth: 1).allowsHitTesting(false))
+    }
+}
+
+/// Auswahl über einer Liste: gewählt markenblau gefüllt, sonst weiß mit Rand.
 struct FilterPill: View {
     let title: String
     let isSelected: Bool
-    /// Schmaler Rand, damit mehrere Knöpfe in eine Zeile passen.
-    var compact = false
-    /// Teilt sich die Breite gleichmäßig mit den Knöpfen daneben (nur für kurze Bezeichnungen).
-    var fills = false
     let action: () -> Void
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.m, style: .continuous) }
 
     var body: some View {
         Button(action: action) {
@@ -470,11 +517,11 @@ struct FilterPill: View {
                 .font(Typo.subheadStrong)
                 .lineLimit(1)
                 .foregroundStyle(isSelected ? Theme.onAccent : Theme.accent)
-                .padding(.horizontal, fills ? Space.s : compact ? Space.m : Space.l)
-                .frame(maxWidth: fills ? .infinity : nil, minHeight: 40)
-                .background(isSelected ? Theme.accentFill : Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Theme.separator, lineWidth: 1))
-                .contentShape(Capsule())
+                .padding(.horizontal, Space.l)
+                .frame(minHeight: Size.minTap)
+                .background(isSelected ? Theme.accentFill : Theme.surface, in: shape)
+                .overlay(shape.strokeBorder(isSelected ? Color.clear : Theme.separator, lineWidth: 1))
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

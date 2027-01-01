@@ -283,9 +283,10 @@ struct HomeView: View {
         content
             .pageTitle("Heute")
             .navigationBarTitleDisplayMode(.inline)
+            .padBarPage(isActive: rail) { moreMenu }
             .toolbar {
                 // Mitteilungen; Abgleich, Stundenzettel und Teams im Menü „…“.
-                ToolbarItem(placement: .primaryAction) { moreMenu }
+                if !rail { ToolbarItem(placement: .primaryAction) { moreMenu } }
                 // iPad: steht in der Kopfzeile darüber.
                 if !rail {
                     ToolbarItem(placement: .primaryAction) {
@@ -305,8 +306,8 @@ struct HomeView: View {
         headerSection
         fullContent
         Color.clear.frame(height: 1)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            .freeRow()
+            .rowInsets(EdgeInsets())
             .id("bottom")
     }
 
@@ -347,19 +348,18 @@ struct HomeView: View {
             if let sync = model.active?.sync { TodayNoticeCards(sync: sync) }
             statusRows
         } header: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(Typo.headline)
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("todayDate")
-                if let planning, !planning.isCurrent {
-                    Text("Planung, Stand \(planning.loadedAt.shortStamp)")
-                        .font(Typo.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                }
+            // Mit Planung steht das Datum über den Einsätzen.
+            if !modules.isOn(AppModules.planning) { dayHeading }
+        }
+    }
+
+    private var dayHeading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .accessibilityIdentifier("todayDate")
+            if let planning, !planning.isCurrent {
+                Text("Planung, Stand \(planning.loadedAt.shortStamp)").font(Typo.meta)
             }
-            .textCase(nil)
         }
     }
 
@@ -536,7 +536,15 @@ struct HomeView: View {
                 OpenInTeamsButton(targets: teams.homeTargets)
             }
         } label: {
-            Label("Weitere Aktionen", systemImage: state.problem ? "exclamationmark.icloud" : "ellipsis")
+            if rail {
+                if state.problem { PadBarSymbol("exclamationmark.icloud") } else { PadBarSymbol(more: ()) }
+            } else {
+                Label {
+                    Text("Weitere Aktionen")
+                } icon: {
+                    if state.problem { Image(systemName: "exclamationmark.icloud") } else { Image.moreVertical }
+                }
+            }
         }
         .accessibilityLabel("Weitere Aktionen, Abgleich: \(state.text)")
         .accessibilityIdentifier("homeMoreMenu")
@@ -550,24 +558,24 @@ struct HomeView: View {
     @ViewBuilder
     private var jobsSection: some View {
         if !loaded {
-            Section("Meine Einsätze heute") {
+            Section {
                 ForEach(0..<2, id: \.self) { _ in
                     TodayJobRow.placeholder
                 }
-            }
+            } header: { dayHeading }
         } else if jobs.isEmpty && !internalToday.isEmpty {
             EmptyView()
         } else if jobs.isEmpty {
-            Section("Meine Einsätze heute") {
+            Section {
                 ContentUnavailableView {
                     Label("Heute nicht eingeteilt", systemImage: "calendar")
                 } description: {
                     Text("Sie sind heute für keinen Einsatz eingeteilt. Einsätze erscheinen hier, sobald die Planung Sie einteilt.")
                 } actions: {
                     Button("Meine Woche") { show(.week) }
-                        .buttonStyle(.bordered)
+                        .estrichButton(.secondary)
                 }
-            }
+            } header: { dayHeading }
             .accessibilityIdentifier("todayAssignments")
         } else {
             let list = jobs
@@ -575,15 +583,15 @@ struct HomeView: View {
             Section {
                 ForEach(list) { job in
                     jobRow(job, showsRoute: job.id != focus?.id)
+                        .rowLink(.newCard)
                     if job.id == focus?.id {
-                        TodayJobDetails(job: job, canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable,
-                                        requestsMaterial: requestsMaterial, openTasks: openTasks[job.bauakteId]) { action in
+                        TodayJobDetails(job: job, chatAvailable: chatAvailable, openTasks: openTasks[job.bauakteId]) { action in
                             perform(action, for: job)
                         }
                     }
                 }
             } header: {
-                Text(list.count == 1 ? "Meine Einsätze heute" : "Meine Einsätze heute (\(list.count))")
+                dayHeading
             }
             .accessibilityIdentifier("todayAssignments")
         }
@@ -594,10 +602,12 @@ struct HomeView: View {
     private var internalSection: some View {
         let slots = internalToday
         if loaded, !slots.isEmpty {
-            Section("Intern heute") {
+            Section {
                 ForEach(slots) { slot in
                     InternalSlotRow(slot: slot, me: model.active?.user.id)
                 }
+            } header: {
+                if jobs.isEmpty { dayHeading } else { Text("Intern heute") }
             }
             .accessibilityIdentifier("todayInternal")
         }

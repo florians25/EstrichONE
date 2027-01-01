@@ -60,7 +60,7 @@ struct TimesheetListView: View {
                     ProgressView("Wird geladen")
                     Spacer()
                 }
-                .listRowBackground(Color.clear)
+                .freeRow()
             }
         }
         .listStyle(.insetGrouped)
@@ -198,9 +198,9 @@ struct TimesheetOfflineView: View {
                  : error.message)
         } actions: {
             Button("Erneut versuchen", action: retry)
-                .buttonStyle(.bordered)
+                .estrichButton(.secondary)
         }
-        .listRowBackground(Color.clear)
+        .freeRow()
         .accessibilityIdentifier("timesheetOffline")
     }
 }

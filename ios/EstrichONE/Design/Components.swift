@@ -193,7 +193,7 @@ struct Chip: View {
         .foregroundStyle(foreground)
         .padding(.horizontal, tone == .warning || tone == .danger ? 9 : 0)
         .frame(minHeight: 26)
-        .background(background, in: Capsule())
+        .background(background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var foreground: Color {
@@ -414,17 +414,14 @@ struct MetricTile: View {
 extension View {
     /// Frei stehende Fläche (Hinweis, Kachel, Suchfeld) als Zeile einer gruppierten Liste. Die Liste schneidet die Ecken ihrer
     /// Abschnitte rund zu; mit `Radius.xl` und diesem Abstand liegt die eigene Rundung vollständig innerhalb.
-    func freeCardRow(bottom: CGFloat = Space.xs) -> some View {
-        listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: bottom, trailing: 0))
+    func freeCardRow(bottom: CGFloat = 0) -> some View {
+        freeRow().rowInsets(EdgeInsets(top: 0, leading: 0, bottom: bottom, trailing: 0))
     }
 
     /// Einzelne Zeile als eigene Karte, wenn darüber oder darunter frei stehende Flächen liegen: Die Liste rundet nur die erste
     /// und letzte Zeile eines Abschnitts, dazwischen blieben die Ecken sonst eckig.
     func singleCardRow(_ color: Color = Theme.surface) -> some View {
-        listRowBackground(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(color).padding(.vertical, Space.xs))
-            .listRowSeparator(.hidden)
+        rowFill(color)
     }
 }
 
@@ -529,7 +526,7 @@ extension View {
     }
 }
 
-/// Auswählbare Kapsel (Textbaustein, Wetter, Geschoss): mindestens 44 pt hoch, gewählt in Akzentfarbe.
+/// Auswählbares Feld (Textbaustein, Wetter, Geschoss): mindestens 44 pt hoch, gewählt in Akzentfarbe.
 struct SelectableChipLabel: View {
     let title: String
     var symbol: String?
@@ -545,10 +542,10 @@ struct SelectableChipLabel: View {
         .font(Typo.subheadStrong)
         .padding(.horizontal, Space.m + 2)
         .frame(minHeight: Size.minTap)
-        .background(isSelected ? Theme.accentFill : Theme.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(isSelected ? .clear : Theme.fieldBorder, lineWidth: 1))
+        .background(isSelected ? Theme.accentFill : Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(isSelected ? .clear : Theme.fieldBorder, lineWidth: 1))
         .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
-        .contentShape(Capsule())
+        .contentShape(Rectangle())
     }
 }
 

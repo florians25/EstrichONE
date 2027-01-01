@@ -27,14 +27,13 @@ struct MaterialOverviewView: View {
     var body: some View {
         List {
             Section {
-                Picker("Anzeige", selection: $filter) {
+                SegmentPicker("Anzeige", selection: $filter) {
                     ForEach(MaterialOverviewFilter.allCases) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier("materialOverviewFilter")
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .rowInsets(EdgeInsets())
+            .freeRow()
             if loaded, groups.isEmpty {
                 Section {
                     if let error {

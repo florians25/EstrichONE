@@ -36,10 +36,9 @@ struct PortalRootView: View {
                 LazyVStack(alignment: .leading, spacing: Space.l) {
                     header
                     if sites.count > 1 {
-                        Picker("Filter", selection: $filter) {
+                        SegmentPicker("Filter", selection: $filter) {
                             ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        .pickerStyle(.segmented)
                         .accessibilityIdentifier("portalFilter")
                     }
                     if loading && sites.isEmpty {
@@ -260,7 +259,7 @@ struct PortalBadges: View {
                     .foregroundStyle(color(badge.kind))
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, Space.xs)
-                    .background(background(badge.kind), in: Capsule())
+                    .background(background(badge.kind), in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
             }
         }
     }
@@ -342,8 +341,8 @@ struct PortalSiteView: View {
         .scrollClipDisabled()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Bereiche")
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets())
+        .freeRow()
+        .rowInsets(EdgeInsets())
         .accessibilityIdentifier("portalTabs")
     }
 
@@ -533,7 +532,7 @@ struct PortalSiteView: View {
                         Marker(current.title, coordinate: coordinate)
                     }
                     .frame(height: 200)
-                    .listRowInsets(EdgeInsets())
+                    .rowInsets(EdgeInsets())
                     .accessibilityLabel("Karte der Baustelle")
                     .onTapGesture { openRoute() }
                 }
@@ -577,7 +576,7 @@ struct PortalSiteView: View {
                 } else if file.isNewSinceVisit {
                     Text("Neu").font(Typo.labelStrong).foregroundStyle(Theme.accent)
                         .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
-                        .background(Theme.accentSoft, in: Capsule())
+                        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                 }
             }
             .contentShape(Rectangle())
@@ -656,8 +655,8 @@ struct PortalSiteView: View {
             }
             ForEach(list) { item in
                 PortalBubble(message: item)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+                    .freeRow()
+                    .freeRow()
             }
         }
     }

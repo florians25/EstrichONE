@@ -56,9 +56,9 @@ struct CalendarEntryDetailView: View {
                         Spacer(minLength: Space.s)
                         if let url = MapsLink.url(address: location) {
                             Link(destination: url) {
-                                Label("Route", systemImage: "car.fill").font(Typo.subheadStrong)
+                                Label("Route", systemImage: "car.fill")
                             }
-                            .buttonStyle(.bordered)
+                            .estrichButton(.secondary)
                             .accessibilityIdentifier("calendarRouteButton")
                         }
                     }
@@ -123,14 +123,13 @@ struct CalendarEntryDetailView: View {
     private func eventSections(_ occurrence: CalendarOccurrence) -> some View {
         if response != nil {
             Section("Ihre Antwort") {
-                Picker("Antwort", selection: Binding(get: { CalendarResponseChoice(rawValue: response ?? "") }, set: { choice in
+                SegmentPicker("Antwort", selection: Binding(get: { CalendarResponseChoice(rawValue: response ?? "") }, set: { choice in
                     guard let choice else { return }
                     response = choice.rawValue
                     onRespond(choice)
                 })) {
                     ForEach(CalendarResponseChoice.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier("calendarResponsePicker")
             }
         }
@@ -342,11 +341,11 @@ struct CalendarEditorView: View {
                     }
                 }
             }
-            .listRowSeparator(.hidden)
+            .freeRow()
             Section {
                 Toggle(isOn: $draft.allDay) { Label("Ganztägig", systemImage: "clock") }
-                DatePicker("Beginn", selection: $draft.start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
-                DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                FormDate("Beginn", selection: $draft.start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                FormDate("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                 // Wiederholung direkt bei der Zeit (nicht bei einem einzelnen Termin einer Serie).
                 if draft.scope != .occurrence {
                     CalendarRepeatRows(draft: $draft)
@@ -620,7 +619,7 @@ struct CalendarFilterView: View {
                             .fontWeight(item == mode ? .semibold : .regular)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .listRowBackground(item == mode ? Theme.accentSoft : Theme.surface)
+                    .selectedRow(item == mode)
                     .accessibilityAddTraits(item == mode ? .isSelected : [])
                 }
             } header: {
@@ -699,14 +698,13 @@ struct CalendarFilterView: View {
                         }
                         .accessibilityIdentifier(layer.key == "planning" ? "calendarLayerPlanning" : "calendarLayerAbsences")
                         if layer.key == "planning", layer.canSeeAll, !isHidden {
-                            Picker("Einsätze", selection: Binding(get: { filter }, set: { value in
+                            SegmentPicker("Einsätze", selection: Binding(get: { filter }, set: { value in
                                 filter = value
                                 setFilter(value)
                             })) {
                                 Text("Meine Einsätze").tag("mine")
                                 Text("Alle Einsätze").tag("all")
                             }
-                            .pickerStyle(.segmented)
                         }
                     }
                 } header: {
@@ -758,12 +756,12 @@ struct CalendarAssignmentMoveView: View {
                 if let subtitle = item.subtitle { Text(subtitle).font(Typo.meta).foregroundStyle(Theme.textSecondary) }
             }
             Section {
-                DatePicker("Tag", selection: $day, displayedComponents: .date)
+                FormDate("Tag", selection: $day, displayedComponents: .date)
                 Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
                 if hasTime {
-                    DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
+                    FormDate("Beginn", selection: $start, displayedComponents: .hourAndMinute)
                     Toggle("Ende festlegen", isOn: $hasEnd.animation())
-                    if hasEnd { DatePicker("Ende", selection: $end, displayedComponents: .hourAndMinute) }
+                    if hasEnd { FormDate("Ende", selection: $end, displayedComponents: .hourAndMinute) }
                 }
             } footer: {
                 Text("Kolonne, Mitarbeiter und Tätigkeit bleiben. Ohne Verbindung wird das Verschieben vorgemerkt.")

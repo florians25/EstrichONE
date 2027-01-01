@@ -35,8 +35,8 @@ struct ChangePasswordView: View {
                     }
                     .primaryActionStyle()
                     .disabled(isWorking || current.isEmpty || new.isEmpty)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    .freeRow()
+                    .rowInsets(EdgeInsets())
                 }
             }
             .errorBanner($errorMessage)

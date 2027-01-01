@@ -224,8 +224,8 @@ struct NewBauakteView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                    .freeRow()
+                    .rowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
                 }
                 switch step {
                 case .customer:
@@ -322,12 +322,12 @@ struct NewBauakteView: View {
                     .buttonStyle(.borderless)
                 }
             }
-            .padding(.vertical, Space.xs)
+            .freeRow()
             VStack(alignment: .leading, spacing: Space.s) {
                 BasicsInputLabel(title: "Art")
                 kindTiles
             }
-            .padding(.vertical, Space.xs)
+            .freeRow()
         } header: {
             Text("Bauvorhaben")
         }
@@ -350,7 +350,7 @@ struct NewBauakteView: View {
                     }
                     .accessibilityIdentifier("customerModeNew")
                 }
-                .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+                .freeRow()
             }
         }
         CustomerChooser(customer: $customer, newCustomer: $newCustomer, lexware: $lexware,
@@ -387,7 +387,7 @@ struct NewBauakteView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .fullRowSeparator()
+            .freeRow()
             .padding(.vertical, Space.xs)
             VStack(alignment: .leading, spacing: Space.s) {
                 BasicsInputLabel(title: "Straße und Hausnummer")
@@ -420,7 +420,7 @@ struct NewBauakteView: View {
                     }
                 }
             }
-            .padding(.vertical, Space.xs)
+            .freeRow()
         } header: {
             Text("Adresse der Baustelle")
         } footer: {
@@ -452,7 +452,7 @@ struct NewBauakteView: View {
                             }
                         }
                     }
-                    .fullRowSeparator()
+                    .freeRow()
                 }
             } header: {
                 Text(group.label)
@@ -554,7 +554,7 @@ struct NewBauakteView: View {
                         .accessibilityIdentifier("createAndInspectButton")
                 }
             }
-            .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+            .freeRow()
         } header: {
             Text("Gleich danach")
         } footer: {

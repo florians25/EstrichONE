@@ -70,8 +70,8 @@ struct NewAcceptanceView: View {
                         Text([bauakte.number, bauakte.addressLine].compactMap { $0 }.joined(separator: ", "))
                             .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                    .freeRow()
+                    .rowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
                 }
                 Section {
                     HStack(spacing: Space.s) {
@@ -86,7 +86,7 @@ struct NewAcceptanceView: View {
                             result = .refused
                         }
                     }
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+                    .freeRow()
                     .accessibilityIdentifier("acceptanceResultPicker")
                 } header: {
                     Text("Ergebnis")
@@ -235,11 +235,11 @@ struct NewAcceptanceView: View {
             ForEach($defects) { $defect in
                 VStack(alignment: .leading, spacing: 6) {
                     FormTextField(title: "Mangel", text: $defect.title, prompt: "z. B. Fuge Bad nacharbeiten", dictation: true, identifier: "acceptanceDefectField")
-                    DatePicker("Frist", selection: dueDateBinding($defect), displayedComponents: .date)
+                    FormDate("Frist", selection: dueDateBinding($defect), displayedComponents: .date)
                         .font(.subheadline)
                 }
+                .deletable { defects.removeAll { $0.id == defect.id } }
             }
-            .onDelete { defects.remove(atOffsets: $0) }
             Button {
                 let due = Calendar.current.date(byAdding: .day, value: 14, to: .now) ?? .now
                 defects.append(AcceptanceDefect(title: "", dueDate: CalendarDay.string(due)))

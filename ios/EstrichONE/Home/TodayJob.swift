@@ -103,7 +103,7 @@ enum TodayJobAction {
     case arrived, finished
 }
 
-/// Alle Aktionen eines Einsatzes für Kontextmenü und das Menü „Mehr“.
+/// Alle Aktionen eines Einsatzes für das Kontextmenü.
 struct TodayJobMenu: View {
     let job: TodayJob
     var canCapture = true
@@ -211,8 +211,8 @@ struct TodayJobRow: View {
         } else {
             VStack(alignment: .leading, spacing: 1) {
                 Text(job.startText ?? "ganztägig")
-                    .font(.headline.monospacedDigit())
-                    .foregroundStyle(phase == .running ? Color.accentColor : (phase == .finished ? Theme.textSecondary : Theme.textPrimary))
+                    .font(.headline.weight(.bold).monospacedDigit())
+                    .foregroundStyle(phase == .finished ? Theme.textSecondary : Theme.accent)
                 if let note {
                     Text(note.text).font(.caption.weight(.semibold)).foregroundStyle(note.tint)
                 } else if let end = job.endText {
@@ -348,22 +348,19 @@ private enum SiteSupply {
     }
 }
 
-/// Zeilen unter dem laufenden bzw. nächsten Einsatz, bewusst knapp: Schnellaktionen (Route, Anrufen, Chat, Mehr) und
+/// Zeilen unter dem laufenden bzw. nächsten Einsatz, bewusst knapp: Schnellaktionen (Route, Anrufen, Chat) und
 /// Hinweise der Disposition (keine Zeiterfassung, kein Abschluss des Einsatzes). Besetzung, Leistung, Ansprechpartner, Zugang und Baustellenbedingungen stehen in
 /// der Bauakte (ein Tipp auf den Einsatz).
 struct TodayJobDetails: View {
     let job: TodayJob
-    /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
-    var canCapture = true
     var chatAvailable = true
-    var requestsMaterial = false
     /// Neuester Tagesbericht der Baustelle mit „Noch zu tun“ (Übergabe an diesen Einsatz).
     var openTasks: DiaryEntry?
     let perform: (TodayJobAction) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        actions
+        actions.rowLink(.joined).rowInsets(EdgeInsets(top: 0, leading: 12, bottom: 12, trailing: 12))
         ForEach(job.warnings, id: \.self) { warning in
             Label(warning, systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline)
@@ -397,55 +394,24 @@ struct TodayJobDetails: View {
         }
     }
 
-    /// Route, Anrufen, Chat und „Mehr“ als gleich breite Schaltflächen wie in Karten und Kontakte; bei sehr großer Schrift zwei je Zeile.
+    /// Route, Anrufen und Chat als gleich große Knöpfe, Symbol über der Beschriftung; bei sehr großer Schrift untereinander. Alles
+    /// Weitere steht im Menü beim langen Drücken auf den Einsatz und in der Bauakte.
     private var actions: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 2 : 4)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 1 : 3)
         return LazyVGrid(columns: columns, spacing: Space.s) {
-            actionButton("Route", symbol: "arrow.triangle.turn.up.right.diamond.fill", prominent: true) { perform(.route) }
+            Button { perform(.route) } label: { Label("Route", systemImage: "location") }
                 .disabled(job.route == nil)
                 .accessibilityIdentifier("todayJobRoute")
-            actionButton("Anrufen", symbol: "phone.fill") { perform(.call) }
+            Button { perform(.call) } label: { Label("Anrufen", systemImage: "phone") }
                 .disabled(job.phone == nil)
                 .accessibilityLabel(job.contactName.map { "\($0) anrufen" } ?? "Anrufen")
                 .accessibilityIdentifier("todayJobCall")
-            actionButton("Chat", symbol: "bubble.left.and.bubble.right.fill") { perform(.chat) }
+            Button { perform(.chat) } label: { Label("Chat", systemImage: "bubble.left") }
                 .disabled(!chatAvailable)
                 .accessibilityLabel("Chat der Baustelle")
                 .accessibilityIdentifier("todayJobChatButton")
-            Menu {
-                TodayJobMenu(job: job, canCapture: canCapture, chatAvailable: chatAvailable, requestsMaterial: requestsMaterial, perform: perform)
-            } label: {
-                actionLabel("Mehr", symbol: "ellipsis")
-            }
-            .menuStyle(.button)
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Weitere Aktionen")
-            .accessibilityIdentifier("todayJobMore")
         }
-        .padding(.vertical, 2)
-    }
-
-    @ViewBuilder
-    private func actionButton(_ title: String, symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        if prominent {
-            Button(action: action) { actionLabel(title, symbol: symbol) }
-                .estrichButton(.primary)
-        } else {
-            Button(action: action) { actionLabel(title, symbol: symbol) }
-                .buttonStyle(.bordered)
-        }
-    }
-
-    private func actionLabel(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-            Text(title)
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .buttonStyle(ActionTileStyle())
     }
 }
 

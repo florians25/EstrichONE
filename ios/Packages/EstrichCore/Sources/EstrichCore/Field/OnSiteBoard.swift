@@ -136,64 +136,6 @@ public enum OnSiteBoard {
         return "\(parts[2]).\(parts[1])."
     }
 
-    // MARK: Zur Information
-
-    public enum InfoBlock: String, CaseIterable, Sendable {
-        case keyFacts, address, siteNotes, conditions, remarks, siteContact, hints, today, openTasks
-    }
-
-    /// Blöcke der Spalte „Zur Information“ in fester Reihenfolge: zuerst die Kenndaten, dann der Standort (steht immer da,
-    /// sonst „Adresse fehlt“), Hinweise und Zugang, die Baustellenbedingungen und die Bemerkungen, danach Ansprechpartner,
-    /// weitere Hinweise, heutiger Einsatz und Noch zu tun. Leere Blöcke entfallen.
-    public static func infoBlocks(hasSiteContact: Bool, hasHints: Bool, hasKeyFacts: Bool, hasToday: Bool, hasOpenTasks: Bool,
-                                  hasSiteNotes: Bool = false, hasConditions: Bool = false, hasRemarks: Bool = false) -> [InfoBlock] {
-        var list: [InfoBlock] = []
-        if hasKeyFacts { list.append(.keyFacts) }
-        list.append(.address)
-        if hasSiteNotes { list.append(.siteNotes) }
-        if hasConditions { list.append(.conditions) }
-        if hasRemarks { list.append(.remarks) }
-        if hasSiteContact { list.append(.siteContact) }
-        if hasHints { list.append(.hints) }
-        if hasToday { list.append(.today) }
-        if hasOpenTasks { list.append(.openTasks) }
-        return list
-    }
-
-    /// Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist. Zeilenweise
-    /// gelesen: links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort, Bemerkungen, Ansprechpartner,
-    /// weitere Hinweise, heutiger Einsatz und Noch zu tun.
-    public static func infoColumns(_ blocks: [InfoBlock]) -> (place: [InfoBlock], site: [InfoBlock]) {
-        let left: Set<InfoBlock> = [.keyFacts, .siteNotes, .conditions]
-        return (blocks.filter { left.contains($0) }, blocks.filter { !left.contains($0) })
-    }
-
-    /// Abschnitte der iPad-Ansicht unter Kopf und Kenndaten.
-    public enum BoardSection: String, CaseIterable, Sendable {
-        case today, siteNotes, hints, conditions, openTasks, address, media, work, siteContact, remarks, captured
-    }
-
-    /// Spalten nach der Breite des Inhalts: drei nur, wenn jede genug Platz für ganze Zeilen hat; hochkant und neben der Liste zwei.
-    public static func boardColumnCount(width: Double, largeText: Bool) -> Int {
-        if largeText || width < 640 { return 1 }
-        return width >= 1080 ? 3 : 2
-    }
-
-    /// Verteilt die Abschnitte auf die Spalten: links, was vor Ort gilt (heutiger Einsatz, Hinweise, Bedingungen), daneben
-    /// Standort, Fotos, offene Arbeit und Ansprechpartner. Leere Abschnitte entfallen; die Kenndaten stehen eigens darüber.
-    public static func boardColumns(_ blocks: [InfoBlock], hasMedia: Bool, hasWork: Bool, hasCaptured: Bool, count: Int) -> [[BoardSection]] {
-        var shown = Set(blocks.compactMap { BoardSection(rawValue: $0.rawValue) })
-        if hasMedia { shown.insert(.media) }
-        if hasWork { shown.insert(.work) }
-        if hasCaptured { shown.insert(.captured) }
-        let layout: [[BoardSection]] = switch count {
-        case 3...: [[.today, .siteNotes, .conditions], [.address, .siteContact, .hints, .remarks, .openTasks], [.media, .work, .captured]]
-        case 2: [[.today, .siteNotes, .hints, .conditions, .openTasks], [.address, .media, .work, .siteContact, .remarks, .captured]]
-        default: [[.today, .siteNotes, .hints, .address, .work, .media, .conditions, .siteContact, .remarks, .openTasks, .captured]]
-        }
-        return layout.map { $0.filter(shown.contains) }.filter { !$0.isEmpty }
-    }
-
     // MARK: Hinweise und Zugang, Baustellenbedingungen
 
     /// Punkt im Block „Hinweise und Zugang“ (ohne Bezeichnung) oder Zeile der Baustellenbedingungen mit Bezeichnung
@@ -242,39 +184,5 @@ public enum OnSiteBoard {
             ConditionPoint(id: line.key.rawValue, label: line.label, text: line.value, missing: line.value == SiteConditions.notRecorded,
                            status: line.status, note: line.note, available: line.available, symbol: line.symbol)
         }
-    }
-
-    // MARK: Zusätzlich erfasst
-
-    public enum CapturedKind: String, Sendable {
-        case photo, video, document, note, diary
-    }
-
-    public struct Captured: Equatable, Sendable, Identifiable {
-        public let id: String
-        public let kind: CapturedKind
-        public let title: String
-        public let date: Date
-
-        public init(id: String, kind: CapturedKind, title: String, date: Date) {
-            self.id = id
-            self.kind = kind
-            self.title = title
-            self.date = date
-        }
-    }
-
-    /// Vorschauleiste „Fotos und Videos“: die neuesten Aufnahmen (unabhängig vom Tag), höchstens `limit`.
-    public static func mediaStrip(_ items: [Captured], limit: Int = 12) -> [Captured] {
-        Array(items.filter { $0.kind == .photo || $0.kind == .video }
-            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
-            .prefix(limit))
-    }
-
-    /// Heute Erfasstes ohne Fotos und Videos (die stehen schon in der Vorschauleiste), neueste zuerst, höchstens `limit` Einträge.
-    public static func capturedToday(_ items: [Captured], now: Date, calendar: Calendar = .current, limit: Int = 12) -> [Captured] {
-        Array(items.filter { $0.kind != .photo && $0.kind != .video && calendar.isDate($0.date, inSameDayAs: now) }
-            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
-            .prefix(limit))
     }
 }

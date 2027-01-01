@@ -74,34 +74,112 @@ struct BauakteLocationSection: View {
     }
 }
 
-/// Kleine Karte im Kopf der Bauakte; Antippen öffnet die Karten-App mit der Route. Ohne Kartenpunkt entfällt sie.
-struct BauakteMapTile: View {
+/// Kopf der Bauakte: Nummer, Bauvorhaben, Adresse in einer Zeile, darunter Status und „Karten öffnen“; rechts bündig bis zum Rand
+/// die Karte. Antippen der Karte öffnet die Route, Antippen der Adresse ändert sie (nur mit Recht).
+struct BauakteHeadCard<Status: View, Chips: View>: View {
     let bauakte: Bauakte
-    var width: CGFloat = 112
-    var height: CGFloat = 112
+    let canEdit: Bool
+    let mapWidth: CGFloat
+    let editAddress: () -> Void
+    @ViewBuilder let status: () -> Status
+    /// Wunschtermin und Priorität, falls angegeben.
+    @ViewBuilder let chips: () -> Chips
+
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var showsMap: Bool { bauakte.hasLocation && !typeSize.isAccessibilitySize }
 
     var body: some View {
-        if let latitude = bauakte.latitude, let longitude = bauakte.longitude {
-            let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-            Button { if let url = MapsLink.url(for: bauakte) { openURL(url) } } label: {
-                VStack(spacing: Space.xs) {
-                    Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 500, longitudinalMeters: 500)),
-                        interactionModes: []) {
-                        Marker("", coordinate: coordinate).tint(Theme.accentFill)
+        let shape = RoundedRectangle(cornerRadius: Radius.l, style: .continuous)
+        texts
+            .padding(.vertical, 12)
+            .padding(.horizontal, 15)
+            .padding(.trailing, showsMap ? mapWidth : 0)
+            .frame(maxWidth: .infinity, minHeight: 124, alignment: .leading)
+            .background(Theme.surface)
+            .overlay(alignment: .trailing) { if showsMap { map.frame(width: mapWidth) } }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1))
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: Space.s) {
+                Text(bauakte.number ?? "Neu, noch ohne Nummer")
+                    .font(Typo.meta.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("bauakteNumber")
+                SyncStateBadge(state: bauakte.syncState)
+            }
+            title
+            address
+            HStack(spacing: Space.m) {
+                status()
+                if let url = MapsLink.url(for: bauakte) {
+                    Button { openURL(url) } label: {
+                        Label("Karten öffnen", systemImage: "arrow.up.right.square")
+                            .labelStyle(TightLabelStyle())
+                            .font(Typo.metaStrong)
+                            .foregroundStyle(Theme.accent)
+                            .lineLimit(1)
+                            .frame(minHeight: Size.minTap)
+                            .contentShape(Rectangle())
                     }
-                    .id("\(latitude),\(longitude)")
-                    .allowsHitTesting(false)
-                    .frame(width: width, height: height)
-                    .clipShape(shape)
-                    .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1))
-                    Text("Karten öffnen")
-                        .font(Typo.metaStrong)
-                        .foregroundStyle(Theme.accent)
-                        .lineLimit(1)
+                    .buttonStyle(.borderless)
+                    .accessibilityHint("Öffnet die Route in Karten")
+                    .accessibilityIdentifier("bauakteOpenMaps")
                 }
-                .contentShape(Rectangle())
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, -Space.s)
+            chips()
+        }
+    }
+
+    /// Passt der Name nicht in eine Zeile, zuerst etwas kleiner, dann mehrzeilig.
+    private var title: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(bauakte.title).font(.title3.weight(.bold)).lineLimit(1)
+            Text(bauakte.title).font(.headline.weight(.bold)).lineLimit(1)
+            Text(bauakte.title).font(.headline.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("bauakteTitle")
+    }
+
+    private var address: some View {
+        Button(action: editAddress) {
+            let line = bauakte.addressLine ?? "Adresse ergänzen"
+            ViewThatFits(in: .horizontal) {
+                Text(line).lineLimit(1)
+                // Zu lang für eine Zeile: Straße und Ort untereinander, der Ort wird nicht getrennt.
+                Text(line.replacingOccurrences(of: ", ", with: "\n")).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(Typo.meta)
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textSecondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .allowsHitTesting(canEdit)
+        .accessibilityHint(canEdit ? "Baustellenadresse bearbeiten" : "")
+        .accessibilityIdentifier("bauakteAddress")
+    }
+
+    @ViewBuilder
+    private var map: some View {
+        if let latitude = bauakte.latitude, let longitude = bauakte.longitude {
+            let point = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            Button { if let url = MapsLink.url(for: bauakte) { openURL(url) } } label: {
+                Map(initialPosition: .region(MKCoordinateRegion(center: point, latitudinalMeters: 500, longitudinalMeters: 500)),
+                    interactionModes: []) {
+                    Marker("", coordinate: point).tint(Theme.accentFill)
+                }
+                .mapStyle(.standard(pointsOfInterest: .excludingAll))
+                .id("\(latitude),\(longitude)")
+                .allowsHitTesting(false)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Karte der Baustelle")

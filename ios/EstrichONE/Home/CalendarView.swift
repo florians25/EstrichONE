@@ -192,7 +192,6 @@ struct CalendarView: View {
         .appBarAdd("Neuer Termin", isActive: canAdd, action: add)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
-        .overlay(alignment: .bottomTrailing) { if sizeClass != .regular, padBar { newButton } }
         .overlay(alignment: .bottom) {
             if let undo {
                 CalendarUndoBar(undo: undo) {
@@ -358,11 +357,6 @@ struct CalendarView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 searchButton
                 modeMenu
-                if canAdd {
-                    Button(action: add) { Image(systemName: "calendar.badge.plus") }
-                        .accessibilityLabel("Neuer Termin")
-                        .accessibilityIdentifier("calendarNewButton")
-                }
             }
         } else {
             ToolbarItem(placement: .topBarLeading) { titleButton(font: .headline) }
@@ -438,23 +432,6 @@ struct CalendarView: View {
 
     private func add() {
         if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) }
-    }
-
-    /// Schwebender Knopf „Neuer Termin“.
-    @ViewBuilder
-    private var newButton: some View {
-        if canAdd {
-            Button(action: add) {
-                Image(systemName: "plus")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Theme.onSky)
-                    .frame(width: 56, height: 56)
-                    .floatingBrandBackground()
-            }
-            .accessibilityLabel("Neuer Termin")
-            .accessibilityIdentifier("calendarNewButton")
-            .padding(Space.l)
-        }
     }
 
     /// Seitenleiste (iPad): Monatsübersicht, darunter Kalender, Kategorien und Ebenen zum Ein- und Ausblenden.

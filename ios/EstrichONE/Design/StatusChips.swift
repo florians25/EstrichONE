@@ -174,33 +174,28 @@ struct StatusBadge: View {
             .font(Typo.labelStrong)
             .foregroundStyle(selected ? Color.white : status.tint)
             .padding(.horizontal, Space.s)
-            .padding(.vertical, 3)
-            .background(selected ? Color.white.opacity(0.2) : status.softTint, in: Capsule())
+            .padding(.vertical, 4)
+            .background(selected ? Color.white.opacity(0.2) : status.softTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .lineLimit(1)
             .fixedSize()
             .accessibilityLabel("Status: \(status.title)")
     }
 }
 
-/// Phase als kleine farbige Kennzeichnung (getönte Kapsel mit Symbol und Text) für Listen und Köpfe.
+/// Phase als kleine farbige Kennzeichnung (getönte Fläche mit Text) für Listen und Köpfe.
 struct BauaktePhaseBadge: View {
     let phase: BauaktePhase
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         let selected = prominence == .increased
-        HStack(spacing: 4) {
-            Image(systemName: phase.symbol)
-                .imageScale(.small)
-                .accessibilityHidden(true)
-            Text(phase.title)
-                .strikethrough(phase == .cancelled)
-        }
+        Text(phase.title)
+        .strikethrough(phase == .cancelled)
         .font(Typo.labelStrong)
         .foregroundStyle(selected ? Color.white : phase.tint)
         .padding(.horizontal, Space.s)
-        .padding(.vertical, 3)
-        .background(selected ? Color.white.opacity(0.2) : phase.softTint, in: Capsule())
+        .padding(.vertical, 4)
+        .background(selected ? Color.white.opacity(0.2) : phase.softTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement(children: .ignore)
@@ -255,8 +250,7 @@ struct BauakteRow: View {
                 .foregroundStyle(secondary)
                 .lineLimit(1)
             if let today {
-                Label(today, systemImage: "calendar")
-                    .labelStyle(TightLabelStyle())
+                Text(today)
                     .font(Typo.metaStrong)
                     .foregroundStyle(selected ? Color.white : Theme.accent)
                     .lineLimit(1)

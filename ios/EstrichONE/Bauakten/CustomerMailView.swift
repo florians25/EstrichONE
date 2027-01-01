@@ -47,7 +47,7 @@ struct CustomerMailView: View {
                 Text(loadError)
             } actions: {
                 Button("Erneut versuchen") { Task { await load() } }
-                    .buttonStyle(.borderedProminent).tint(Theme.accentFill)
+                    .estrichButton(.primary)
             }
         } else if let compose, !compose.configured {
             ContentUnavailableView {
@@ -79,7 +79,7 @@ struct CustomerMailView: View {
             if let senders = compose.senders, !senders.isEmpty {
                 Section {
                     if senders.count > 1 {
-                        Picker("Senden als", selection: binding(\.senderAddress)) {
+                        FormPicker("Senden als", selection: binding(\.senderAddress)) {
                             ForEach(senders) { Text($0.label).tag(Optional($0.address)) }
                         }
                         .accessibilityIdentifier("customerMailSender")
@@ -132,7 +132,7 @@ struct CustomerMailView: View {
 
             Section("Nachricht") {
                 if compose.templates.count > 1 {
-                    Picker("Vorlage", selection: Binding(
+                    FormPicker("Vorlage", selection: Binding(
                         get: { draft?.templateKey ?? "" },
                         set: { key in if let template = compose.templates.first(where: { $0.key == key }) { draft?.apply(template) } })) {
                         ForEach(compose.templates) { Text($0.name).tag($0.key) }

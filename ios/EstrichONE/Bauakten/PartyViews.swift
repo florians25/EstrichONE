@@ -162,12 +162,11 @@ struct PartyEditView: View {
             Form {
                 if party == nil {
                     Section {
-                        Picker("Art", selection: $mode) {
+                        SegmentPicker("Art", selection: $mode) {
                             ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        .pickerStyle(.segmented)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
+                        .freeRow()
+                        .rowInsets(EdgeInsets())
                     }
                 }
                 if mode == .existing, party == nil, linked == nil {

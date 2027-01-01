@@ -36,7 +36,7 @@ struct RoomEditView: View {
                         BasicsInputLabel(title: "Geschoss")
                         FloorChips(choices: floors, selection: $input.floor, identifier: "roomFloorChips")
                     }
-                    .listRowSeparator(.hidden)
+                    .freeRow()
                     numberRow("Fläche", unit: "m²", value: Binding { input.areaSquareMeters } set: { input.areaSquareMeters = $0 }, decimals: true)
                 }
                 Section {
@@ -55,7 +55,7 @@ struct RoomEditView: View {
                                          tone: status == .ready ? .success : status == .laid ? .accent : .neutral) { input.status = status }
                         }
                     }
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+                    .freeRow()
                 } header: {
                     Text("Stand")
                 }

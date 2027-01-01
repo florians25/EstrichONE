@@ -265,7 +265,7 @@ struct DeviceAndAppView: View {
             if let server = model.server {
                 Section("Server") {
                     ServerDetails(server: server)
-                        .listRowInsets(EdgeInsets())
+                        .rowInsets(EdgeInsets())
                 }
             }
 

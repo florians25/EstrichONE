@@ -171,7 +171,7 @@ struct LexwareAssignView: View {
                         .foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, Space.m)
                         .frame(minHeight: 34)
-                        .background(Theme.accentFill, in: Capsule())
+                        .background(Theme.accentFill, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
                         .fixedSize()
                 }
             }
@@ -330,7 +330,7 @@ struct LexwareBauakteSections: View {
                     .foregroundStyle(tone.color)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
-                    .background(tone.soft, in: Capsule())
+                    .background(tone.soft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .fixedSize()
             }
         }

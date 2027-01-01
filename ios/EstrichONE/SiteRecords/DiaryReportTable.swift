@@ -46,7 +46,7 @@ struct DiaryReportTable: View {
                     .accessibilityIdentifier("diaryReportRow")
                 if expanded == row.id {
                     detail(row)
-                        .listRowBackground(Theme.fill)
+                        .rowFill(Theme.fill)
                 }
             }
         } header: {

@@ -74,7 +74,7 @@ struct FieldPhotoDrafts: View {
             Button { onCamera() } label: {
                 Label("Foto aufnehmen", systemImage: "camera")
             }
-            .buttonStyle(.bordered)
+            .estrichButton(.secondary)
             .accessibilityIdentifier("fieldPhotosCamera")
         }
         // Titel vorher bestimmen: Die Beschriftung des Auswahlfelds ist eine Sendable-Closure.
@@ -82,7 +82,7 @@ struct FieldPhotoDrafts: View {
         PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - photos.count), matching: .images) {
             Label(libraryTitle, systemImage: "photo.on.rectangle")
         }
-        .buttonStyle(.bordered)
+        .estrichButton(.secondary)
         .accessibilityLabel("Fotos zum \(title) aus der Mediathek wählen")
         .accessibilityIdentifier("fieldPhotosAdd")
     }

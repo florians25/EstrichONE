@@ -301,11 +301,10 @@ struct ChatMediaView: View {
 
     var body: some View {
         ScrollView {
-            Picker("Art", selection: $kind) {
+            SegmentPicker("Art", selection: $kind) {
                 Text("Fotos").tag("photo")
                 Text("Dokumente").tag("document")
             }
-            .pickerStyle(.segmented)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.s)
             let shown = items.filter { kind == "photo" ? $0.attachment.isPhoto : !$0.attachment.isPhoto }

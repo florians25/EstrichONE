@@ -99,55 +99,6 @@ struct HintPointsBlock: View {
     }
 }
 
-/// „Hinweise und Zugang“ als Hinweisblock in Warnfarbe, Zeile für Zeile ohne Aufzählungspunkte (Telefon und Tablet, `OnSiteBoard.siteNotePoints`). Punkte
-/// mit Bezeichnung zeigen sie fett vorweg, „Nicht erfasst“ zurückhaltend. Mit `filled` eigener Hintergrund; in Listen übernimmt
-/// die Zeile den Hintergrund.
-struct ConditionPointsBlock: View {
-    let points: [OnSiteBoard.ConditionPoint]
-    var title: String?
-    var filled = true
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            if let title {
-                Label {
-                    Text(title)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warning)
-                }
-                .font(Typo.subheadStrong)
-                .foregroundStyle(Theme.textSecondary)
-                .accessibilityAddTraits(.isHeader)
-            }
-            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                if index > 0 { Rectangle().fill(Theme.hintBorder).frame(height: 1) }
-                // Jede Zeile als eigener Absatz, ohne Aufzählungspunkt.
-                pointText(point)
-                    .font(Typo.subhead)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .tint(Theme.accent)
-                    .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("conditionPoint-\(point.id)")
-            }
-        }
-        .padding(filled ? Space.m : 0)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(filled ? Theme.hint : Color.clear, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
-        .overlay { if filled { RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.hintBorder, lineWidth: 1) } }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("siteNotePoints")
-    }
-
-    private func pointText(_ point: OnSiteBoard.ConditionPoint) -> Text {
-        let value = Text(FreeTextLinks.attributed(point.text)).foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
-        guard let label = point.label else { return value }
-        let name = Text(label + ": ").fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
-        return Text("\(name)\(value)")
-    }
-}
-
 /// Eine Angabe der Bauakte (Wichtigste Angaben, Baustellenbedingungen, Kenndaten): Symbol, kleine Bezeichnung, darunter der
 /// Wert. Jede Zeile ist gleich aufgebaut, egal wie lang der Wert ist; alles steht auf einer Linie links. Rechts der Stift
 /// (nur mit Recht zum Bearbeiten) bzw. der Pfeil, wenn die Zeile einen Bereich öffnet.

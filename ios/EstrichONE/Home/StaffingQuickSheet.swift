@@ -167,7 +167,7 @@ struct StaffingQuickSheet: View {
 
     private var daySection: some View {
         Section {
-            DatePicker("Ab", selection: $start, displayedComponents: .date)
+            FormDate("Ab", selection: $start, displayedComponents: .date)
                 .accessibilityIdentifier("staffingQuickDate")
             Stepper(value: $dayCount, in: 1...StaffingQuickPlan.maxDays) {
                 LabeledContent("Tage", value: dayCount == 1 ? "1 Tag" : "\(dayCount) Tage")
@@ -190,7 +190,7 @@ struct StaffingQuickSheet: View {
     private var crewSection: some View {
         if area == nil, existingJob == nil, !crews.isEmpty {
             Section {
-                Picker("Kolonne", selection: Binding(get: { crewId }, set: { chooseCrew($0) })) {
+                FormPicker("Kolonne", selection: Binding(get: { crewId }, set: { chooseCrew($0) })) {
                     Text("Ohne Kolonne").tag(UUID?.none)
                     ForEach(crews) { crew in Text(crew.name).tag(UUID?.some(crew.id)) }
                 }
@@ -302,10 +302,10 @@ struct StaffingQuickSheet: View {
             }
             Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
             if hasTime {
-                DatePicker("Beginn", selection: $startTime, displayedComponents: .hourAndMinute)
+                FormDate("Beginn", selection: $startTime, displayedComponents: .hourAndMinute)
                 Toggle("Ende festlegen", isOn: $hasEnd.animation())
                 if hasEnd {
-                    DatePicker("Ende", selection: $endTime, displayedComponents: .hourAndMinute)
+                    FormDate("Ende", selection: $endTime, displayedComponents: .hourAndMinute)
                 }
             }
         } header: {
@@ -323,10 +323,10 @@ struct StaffingQuickSheet: View {
             Toggle("Ganztägig", isOn: Binding(get: { !hasTime }, set: { hasTime = !$0 }).animation())
                 .accessibilityIdentifier("staffingQuickAllDay")
             if hasTime {
-                DatePicker("Von", selection: $startTime, displayedComponents: .hourAndMinute)
+                FormDate("Von", selection: $startTime, displayedComponents: .hourAndMinute)
                 Toggle("Ende festlegen", isOn: $hasEnd.animation())
                 if hasEnd {
-                    DatePicker("Bis", selection: $endTime, displayedComponents: .hourAndMinute)
+                    FormDate("Bis", selection: $endTime, displayedComponents: .hourAndMinute)
                 }
             }
         } header: {

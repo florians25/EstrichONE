@@ -164,7 +164,7 @@ struct StripRow: View {
                         .foregroundStyle(Theme.accent)
                         .padding(.horizontal, Space.s + 2)
                         .padding(.vertical, 5)
-                        .background(Theme.surface, in: Capsule())
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                         .fixedSize()
                         .frame(minWidth: Size.minTap, minHeight: Size.minTap)
                         .contentShape(Rectangle())

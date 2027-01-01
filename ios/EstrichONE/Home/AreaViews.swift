@@ -26,11 +26,10 @@ struct PadPlanningView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("Planung", selection: Binding(get: { mode }, set: { chosen = $0 })) {
+                    SegmentPicker("Planung", selection: Binding(get: { mode }, set: { chosen = $0 })) {
                         Text(canPlan ? "Disposition" : "Wer fährt wohin").tag(Mode.dispatch)
                         Text("Meine Woche").tag(Mode.week)
                     }
-                    .pickerStyle(.segmented)
                     .frame(width: 300)
                     .accessibilityIdentifier("planningMode")
                 }

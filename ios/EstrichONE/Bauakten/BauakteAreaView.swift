@@ -67,8 +67,8 @@ struct BauakteAreaView: View {
             if embedded {
                 Text(area.title)
                     .font(Typo.title)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: 0, trailing: 0))
+                    .freeRow()
+                    .rowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: 0, trailing: 0))
                     .accessibilityAddTraits(.isHeader)
             }
             switch area {
@@ -88,7 +88,7 @@ struct BauakteAreaView: View {
         .modifier(AreaTitle(title: area.title, embedded: embedded))
         .appBarAdd(floatsAdd && canAdd ? addOptions : [])
         .toolbar {
-            if !floatsAdd || padBar, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
+            if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
         }
         .task { permissions = await MaterialPermissions.load(model) }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
@@ -199,9 +199,8 @@ struct BauakteAreaView: View {
 
     // MARK: Hinzufügen
 
-    /// Eigene Seite: auf dem iPhone am Pluszeichen der Navigation, auf dem iPad in der Leiste. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
+    /// Eigene Seite: am Pluszeichen der Navigation. Neben der Bauakte (iPad) und beim Bearbeiten der Basisdaten in der Leiste.
     private var floatsAdd: Bool { !embedded && area != .project }
-    @Environment(\.hasPadBar) private var padBar
 
     /// Wie im Blatt „Erfassen“ der Bauakte; Räume, Kontakte und Basisdaten sind Stammdaten.
     private var canAdd: Bool {
@@ -298,7 +297,7 @@ struct BauakteAreaView: View {
                     if file.isVideo { playing = file } else { viewing = file }
                 }
                 // Abstand zum Zeilenrand, damit die Rundung der Fotos zur Rundung der Gruppe passt (nichts wirkt abgeschnitten).
-                .listRowInsets(EdgeInsets(top: Space.m, leading: Space.m, bottom: Space.m, trailing: Space.m))
+                .rowInsets(EdgeInsets(top: Space.m, leading: Space.m, bottom: Space.m, trailing: Space.m))
             }
         } header: {
             Text("Fotos und Videos (\(content.photos.count))")
@@ -354,13 +353,12 @@ struct BauakteAreaView: View {
     private var work: some View {
         let shown = content.workItems.filter { showsDone ? $0.isDone : !$0.isDone }
         Section {
-            Picker("Anzeigen", selection: $showsDone) {
+            SegmentPicker("Anzeigen", selection: $showsDone) {
                 Text("Offen (\(content.openItems.count))").tag(false)
                 Text("Erledigt (\(content.workItems.count - content.openItems.count))").tag(true)
             }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            .freeRow()
+            .rowInsets(EdgeInsets())
         }
         if shown.isEmpty {
             Section {
@@ -624,7 +622,7 @@ struct BauakteAreaView: View {
                     PhotoGrid(photos: photos) { file in
                         if file.isVideo { playing = file } else { viewing = file }
                     }
-                    .listRowInsets(EdgeInsets(top: Space.m, leading: Space.m, bottom: Space.m, trailing: Space.m))
+                    .rowInsets(EdgeInsets(top: Space.m, leading: Space.m, bottom: Space.m, trailing: Space.m))
                 }
                 ForEach(documents) { document in
                     Button { previewing = document } label: {
@@ -710,7 +708,7 @@ struct BauakteAreaView: View {
                 contactActions(phone: customer.phone, email: customer.email, address: customer.addressLine)
                 if let notes = customer.notes, !FreeText.points(notes).isEmpty {
                     HintPointsBlock(title: "Notiz zum Kunden", text: notes, symbol: "note.text")
-                        .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+                        .rowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
                 }
             } else {
                 EmptyStateView(symbol: "person.crop.circle.badge.plus", title: "Kein Kunde zugeordnet",
@@ -738,7 +736,7 @@ struct BauakteAreaView: View {
             // Hinweise und Zugang der Baustelle (z. B. Wasser, Strom, Mischplatz) beim Ansprechpartner vor Ort, je Zeile ein Punkt.
             if let notes = bauakte.siteNotesAndAccess, !FreeText.points(notes).isEmpty {
                 HintPointsBlock(title: "Hinweise und Zugang", text: notes, symbol: "info.circle")
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+                    .rowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
             }
         } header: {
             Text("Vor Ort")
@@ -771,7 +769,7 @@ struct BauakteAreaView: View {
                 Button { openURL(url) } label: { Label("Route", systemImage: "car.fill") }
             }
         }
-        .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+        .rowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
     }
 
     // MARK: Notizen und Verlauf

@@ -1,5 +1,6 @@
 import EstrichCore
 import SwiftUI
+import UIKit
 
 /// Hinzufügen auf der gezeigten Seite; ersetzt dort das Menü am Pluszeichen der schwebenden Navigation.
 struct AppBarAdd {
@@ -28,6 +29,8 @@ final class AppBar {
     /// Beschriftungen, wenn die Seite mehreres hinzufügen kann.
     private(set) var optionTitles: [String] = []
     @ObservationIgnored private var add: AppBarAdd?
+    /// Knöpfe der gezeigten Seite in der Kopfzeile des iPads; ohne sie stehen dort Suche und Mitteilungen.
+    private(set) var padItems: PadBarItems?
 
     /// Höhe der Navigation samt Abstand zum Inhalt.
     static let height: CGFloat = 72
@@ -38,6 +41,12 @@ final class AppBar {
         if addTitle != add?.title { addTitle = add?.title }
         let titles = add?.options.map(\.title) ?? []
         if optionTitles != titles { optionTitles = titles }
+    }
+
+    func setPadItems(_ items: PadBarItems) { padItems = items }
+    /// Nur die eigenen Knöpfe wegnehmen: Beim Wechsel meldet sich die neue Seite an, bevor die alte geht.
+    func clearPadItems(_ id: UUID) {
+        if padItems?.id == id { padItems = nil }
     }
 
     func performAdd() { add?.action() }
@@ -56,7 +65,110 @@ extension EnvironmentValues {
     @Entry var appBarAdd: AppBarAdd?
 }
 
+/// Knöpfe einer Seite in der Kopfzeile des iPads, links neben der Bildmarke und rechts vor dem Pluszeichen.
+struct PadBarItems {
+    let id: UUID
+    var leading: AnyView?
+    let trailing: AnyView
+    /// Suche und Mitteilungen weglassen (Bauakte: dort steht die Suche über der Liste).
+    var replacesDefaults = false
+}
+
+/// iPad: Die Seite hat keine eigene Titelzeile, ihre Knöpfe stehen in der Kopfzeile neben den Bereichen.
+private struct PadBarPage<Leading: View, Trailing: View>: ViewModifier {
+    let isActive: Bool
+    let replacesDefaults: Bool
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+    @State private var id = UUID()
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar(isActive ? .hidden : .automatic, for: .navigationBar)
+            .background {
+                if isActive, isShown {
+                    PadBarPublisher(items: PadBarItems(id: id, leading: AnyView(leading()), trailing: AnyView(trailing()),
+                                                           replacesDefaults: replacesDefaults))
+                        .frame(width: 0, height: 0)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onAppear { isShown = true }
+            .onDisappear {
+                isShown = false
+                AppBar.shared.clearPadItems(id)
+            }
+    }
+}
+
+/// Meldet die Knöpfe bei jeder Aktualisierung der Seite neu, damit Menüs den aktuellen Stand zeigen.
+private struct PadBarPublisher: UIViewRepresentable {
+    let items: PadBarItems
+
+    final class Coordinator {
+        var isGone = false
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let items = items, coordinator = context.coordinator
+        // Nicht mitten in der Aktualisierung der Ansicht.
+        Task { @MainActor in
+            if !coordinator.isGone { AppBar.shared.setPadItems(items) }
+        }
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) { coordinator.isGone = true }
+}
+
+/// Runder dunkler Knopf der blauen Kopfzeile des iPads.
+struct PadBarSymbol: View {
+    private let image: Image
+
+    init(_ name: String) { image = Image(systemName: name) }
+    /// Senkrechte Punkte für „Weitere Aktionen“.
+    init(more: Void) { image = .moreVertical }
+
+    var body: some View {
+        image
+            .font(.system(size: 18, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: Size.minTap, height: Size.minTap)
+            .background(Color(hex: 0x06173A), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1))
+            .contentShape(Circle())
+    }
+}
+
+extension Image {
+    /// Drei Punkte senkrecht: Menü mit weiteren Aktionen in der Kopfzeile.
+    static let moreVertical: Image = {
+        let weight = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        guard let dots = UIImage(systemName: "ellipsis", withConfiguration: weight) else { return Image(systemName: "ellipsis") }
+        let side = max(dots.size.width, dots.size.height)
+        let turned = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
+            context.cgContext.translateBy(x: side / 2, y: side / 2)
+            context.cgContext.rotate(by: .pi / 2)
+            dots.draw(in: CGRect(x: -dots.size.width / 2, y: -dots.size.height / 2, width: dots.size.width, height: dots.size.height))
+        }
+        return Image(uiImage: turned.withRenderingMode(.alwaysTemplate))
+    }()
+}
+
 extension View {
+    /// iPad: Knöpfe dieser Seite in die Kopfzeile setzen und die eigene Titelzeile weglassen; außen um `pageTitle` setzen.
+    func padBarPage(isActive: Bool, replacesDefaults: Bool = false, @ViewBuilder leading: @escaping () -> some View,
+                    @ViewBuilder trailing: @escaping () -> some View) -> some View {
+        modifier(PadBarPage(isActive: isActive, replacesDefaults: replacesDefaults, leading: leading, trailing: trailing))
+    }
+
+    func padBarPage(isActive: Bool, @ViewBuilder trailing: @escaping () -> some View) -> some View {
+        padBarPage(isActive: isActive, leading: { EmptyView() }, trailing: trailing)
+    }
+
     /// Legt das Hinzufügen der Seite auf das Pluszeichen der schwebenden Navigation; außen um `pageTitle` setzen.
     func appBarAdd(_ title: String, isActive: Bool = true, action: @escaping @MainActor () -> Void) -> some View {
         environment(\.appBarAdd, isActive ? AppBarAdd(title: title, action: action) : nil)
@@ -146,7 +258,6 @@ struct FloatingAppBar: View {
     let creates: [CreateItem]
     let select: (MainTabView.Tab) -> Void
     let create: (CreateItem) -> Void
-    @State private var bar = AppBar.shared
     private static let size: CGFloat = 62
 
     var body: some View {
@@ -158,7 +269,7 @@ struct FloatingAppBar: View {
             .frame(maxWidth: 420)
             .frame(height: Self.size)
             .glassBar()
-            plus
+            BarPlus(creates: creates, create: create) { plusLabel }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.l)
@@ -194,27 +305,6 @@ struct FloatingAppBar: View {
         .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.symbol) }
     }
 
-    @ViewBuilder
-    private var plus: some View {
-        if !bar.optionTitles.isEmpty {
-            Menu {
-                ForEach(bar.optionTitles, id: \.self) { title in
-                    Button(title, systemImage: bar.symbol(title)) { bar.perform(title) }
-                }
-            } label: { plusLabel }
-                .menuOrder(.fixed)
-                .accessibilityLabel("Hinzufügen")
-                .accessibilityIdentifier("appBarAdd")
-        } else if let title = bar.addTitle {
-            Button { bar.performAdd() } label: { plusLabel }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .accessibilityIdentifier("appBarAdd")
-        } else if !creates.isEmpty {
-            CreateMenu(creates: creates, create: create) { plusLabel }
-        }
-    }
-
     private var plusLabel: some View {
         Image(systemName: "plus")
             .font(.title2.weight(.semibold))
@@ -222,6 +312,34 @@ struct FloatingAppBar: View {
             .frame(width: Self.size, height: Self.size)
             .floatingBrandBackground()
             .contentShape(Circle())
+    }
+}
+
+/// Pluszeichen der Navigation: fügt auf der gezeigten Seite hinzu, sonst öffnet es das Menü zum Erfassen.
+private struct BarPlus<Content: View>: View {
+    let creates: [CreateItem]
+    let create: (CreateItem) -> Void
+    @ViewBuilder let label: () -> Content
+    @State private var bar = AppBar.shared
+
+    var body: some View {
+        if !bar.optionTitles.isEmpty {
+            Menu {
+                ForEach(bar.optionTitles, id: \.self) { title in
+                    Button(title, systemImage: bar.symbol(title)) { bar.perform(title) }
+                }
+            } label: { label() }
+                .menuOrder(.fixed)
+                .accessibilityLabel("Hinzufügen")
+                .accessibilityIdentifier("appBarAdd")
+        } else if let title = bar.addTitle {
+            Button { bar.performAdd() } label: { label() }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("appBarAdd")
+        } else if !creates.isEmpty {
+            CreateMenu(creates: creates, create: create, label: label)
+        }
     }
 }
 
@@ -247,7 +365,8 @@ struct CreateMenu<Content: View>: View {
     }
 }
 
-/// Kopfzeile des iPads: links die Bildmarke, mittig die Hauptbereiche, rechts Suche, Mitteilungen und das Pluszeichen.
+/// Kopfzeile des iPads in einer Zeile: links die Bildmarke, mittig die Hauptbereiche, rechts die Knöpfe der Seite (sonst Suche
+/// und Mitteilungen) und das Pluszeichen.
 struct PadTopBar: View {
     let items: [AppBarItem]
     let active: MainTabView.Tab
@@ -258,74 +377,74 @@ struct PadTopBar: View {
     let search: () -> Void
     let openInbox: () -> Void
     @Environment(\.colorScheme) private var colorScheme
-    private static let ink = Color(hex: 0x06173A)
+    @State private var bar = AppBar.shared
+    @State private var width: CGFloat = 1000
+
+    /// Schmal (hochkant, geteilter Bildschirm): Nur der gewählte Bereich ist beschriftet, damit links und rechts Platz bleibt.
+    private var isCompact: Bool { width < 960 }
 
     var body: some View {
         ZStack {
-            HStack(spacing: Space.m) {
+            HStack(spacing: Space.s) {
                 Button { select(.start) } label: { AppIconTile(size: 42) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Startseite")
                     .accessibilityIdentifier("padHome")
+                if let leading = bar.padItems?.leading { leading }
+                RootBarMarks()
                 Spacer()
-                Button(action: search) { round("magnifyingglass") }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Baustelle, Kunde oder Ort suchen")
-                    .accessibilityIdentifier("padSearch")
-                Button(action: openInbox) {
-                    round("bell").overlay(alignment: .topTrailing) { AlertBadge(count: unread).offset(x: 5, y: -5) }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(unread > 0 ? UnreadBadge.accessibilityLabel(unread) : "Benachrichtigungen")
-                .accessibilityIdentifier("notificationBell")
-                if !creates.isEmpty {
-                    CreateMenu(creates: creates, create: create) {
-                        Image(systemName: "plus")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Theme.onSky)
-                            .frame(width: Size.minTap, height: Size.minTap)
-                            .background(Theme.sky, in: Circle())
-                            .contentShape(Circle())
+                if bar.padItems?.replacesDefaults != true {
+                    Button(action: search) { PadBarSymbol("magnifyingglass") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Baustelle, Kunde oder Ort suchen")
+                        .accessibilityIdentifier("padSearch")
+                    Button(action: openInbox) {
+                        PadBarSymbol("bell").overlay(alignment: .topTrailing) { AlertBadge(count: unread).offset(x: 5, y: -5) }
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(unread > 0 ? UnreadBadge.accessibilityLabel(unread) : "Benachrichtigungen")
+                    .accessibilityIdentifier("notificationBell")
+                }
+                if let page = bar.padItems { page.trailing }
+                BarPlus(creates: creates, create: create) {
+                    Image(systemName: "plus")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.onSky)
+                        .frame(width: Size.minTap, height: Size.minTap)
+                        .background(Theme.sky, in: Circle())
+                        .contentShape(Circle())
                 }
             }
             HStack(spacing: Space.xs) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in button(item, number: index + 1) }
             }
             .padding(Space.xs)
-            .background(Self.ink.opacity(0.72), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .background(Color(hex: 0x06173A).opacity(0.72), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1))
         }
         .padding(.horizontal, Space.l)
         .padding(.top, Space.xs)
         .padding(.bottom, Space.s)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Theme.header(colorScheme).top.ignoresSafeArea(edges: [.top, .horizontal]))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Navigation")
         .accessibilityIdentifier("padTopBar")
     }
 
-    private func round(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 18, weight: .medium))
-            .foregroundStyle(.white)
-            .frame(width: Size.minTap, height: Size.minTap)
-            .background(Self.ink, in: Circle())
-            .contentShape(Circle())
-    }
-
     private func button(_ item: AppBarItem, number: Int) -> some View {
         let isSelected = item.tab == active
         return Button { select(item.tab) } label: {
             HStack(spacing: Space.s) {
-                Image(systemName: item.symbol).symbolVariant(isSelected ? .fill : .none)
-                Text(item.title).lineLimit(1).fixedSize()
+                Image(systemName: item.symbol)
+                if !isCompact || isSelected { Text(item.title).lineLimit(1).fixedSize() }
                 AlertBadge(count: item.badge)
             }
-            .font(.body.weight(.semibold))
+            .font(.callout.weight(.semibold))
             .foregroundStyle(isSelected ? Color(hex: 0x0B4BAB) : .white)
-            .padding(.horizontal, Space.l)
+            .padding(.horizontal, isCompact ? Space.m : Space.l)
+            .frame(minWidth: Size.minTap)
             .frame(height: 42)
             .background(isSelected ? Color.white : Color.clear, in: Capsule())
             .contentShape(Capsule())

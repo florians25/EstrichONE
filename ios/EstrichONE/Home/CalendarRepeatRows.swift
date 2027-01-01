@@ -74,16 +74,15 @@ struct CalendarRepeatRows: View {
                 .padding(.vertical, Space.xs)
             }
             LabeledContent("Endet") {
-                Picker("Endet", selection: $choice.custom.end) {
+                SegmentPicker("Endet", selection: $choice.custom.end) {
                     ForEach(CalendarRepeatCustom.End.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
             }
             .accessibilityIdentifier("calendarRepeatEnd")
             if choice.custom.end == .until {
-                DatePicker("Letzter Tag", selection: $choice.custom.until, in: calendar.startOfDay(for: draft.start)..., displayedComponents: .date)
+                FormDate("Letzter Tag", selection: $choice.custom.until, in: calendar.startOfDay(for: draft.start)..., displayedComponents: .date)
             } else if choice.custom.end == .count {
                 LabeledContent("Anzahl") {
                     HStack(spacing: Space.s) {

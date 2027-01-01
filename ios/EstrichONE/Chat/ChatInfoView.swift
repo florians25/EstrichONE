@@ -97,7 +97,7 @@ struct ChatInfoView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Space.s)
-                .listRowBackground(Color.clear)
+                .freeRow()
             }
             if let failure {
                 NoticeLine(tone: .danger, text: failure).freeCardRow()
@@ -202,7 +202,7 @@ struct ChatInfoView: View {
                             .foregroundStyle(Theme.accent)
                             .padding(.horizontal, Space.s)
                             .padding(.vertical, 3)
-                            .background(Theme.accentSoft, in: Capsule())
+                            .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                     }
                 }
                 .swipeActions {
@@ -342,7 +342,7 @@ struct ChatGroupEditor: View {
             }
             if isCreate {
                 Section {
-                    Picker("Art", selection: $kind) {
+                    FormPicker("Art", selection: $kind) {
                         ForEach([ChatKind.group, .crew, .site, .announcement], id: \.self) { kind in
                             Label(kind.title, systemImage: kind.symbol).tag(kind)
                         }
@@ -358,7 +358,7 @@ struct ChatGroupEditor: View {
             }
             if isCreate, kind == .crew {
                 Section("Kolonne") {
-                    Picker("Kolonne", selection: $crewId) {
+                    FormPicker("Kolonne", selection: $crewId) {
                         Text("Bitte wählen").tag(UUID?.none)
                         ForEach(crews) { crew in Text(crew.name).tag(Optional(crew.id)) }
                     }

@@ -68,20 +68,18 @@ struct DiaryReportView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Bericht", selection: $kind) {
+                    SegmentPicker("Bericht", selection: $kind) {
                         ForEach(Kind.allCases) { Text($0.title).tag($0) }
                     }
-                    .pickerStyle(.segmented)
                     .accessibilityIdentifier("diaryReportKind")
-                    Picker("Umfang", selection: $scope) {
+                    SegmentPicker("Umfang", selection: $scope) {
                         ForEach(Scope.allCases) { Text($0.title).tag($0) }
                     }
-                    .pickerStyle(.segmented)
                     if scope != .all {
-                        DatePicker(scope == .day ? "Tag" : "Von", selection: $from, in: ...Date.now, displayedComponents: .date)
+                        FormDate(scope == .day ? "Tag" : "Von", selection: $from, in: ...Date.now, displayedComponents: .date)
                     }
                     if scope == .range {
-                        DatePicker("Bis", selection: $to, in: from...Date.now, displayedComponents: .date)
+                        FormDate("Bis", selection: $to, in: from...Date.now, displayedComponents: .date)
                     }
                 } footer: {
                     Text(kind == .hindrances

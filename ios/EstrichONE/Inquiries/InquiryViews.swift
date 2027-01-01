@@ -20,15 +20,14 @@ struct InquiryListView: View {
     var body: some View {
         List {
             Section {
-                Picker("Anzeige", selection: $openOnly) {
+                SegmentPicker("Anzeige", selection: $openOnly) {
                     Text("Offen").tag(true)
                     Text("Alle").tag(false)
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier("inquiryFilter")
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .rowInsets(EdgeInsets())
+            .freeRow()
             Section {
                 if let error, items.isEmpty {
                     EmptyStateView(symbol: "wifi.slash", title: "Nicht verfügbar", message: error)

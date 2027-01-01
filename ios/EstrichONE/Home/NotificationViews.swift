@@ -41,9 +41,9 @@ struct NotificationInboxView: View {
             }
             if loaded, !items.isEmpty {
                 Section { filterBar }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .rowInsets(EdgeInsets())
+                    .freeRow()
+                    .freeRow()
             }
             if loaded, visible.isEmpty {
                 Section { emptyState }
@@ -393,16 +393,16 @@ private struct FilterChip: View {
                         .font(Typo.labelStrong.monospacedDigit())
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
-                        .background(isSelected ? Color.white.opacity(0.25) : Theme.fillStrong, in: Capsule())
+                        .background(isSelected ? Color.white.opacity(0.25) : Theme.fillStrong, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                 }
             }
             .font(Typo.subheadStrong)
             .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
             .padding(.horizontal, Space.m)
             .frame(minHeight: 36)
-            .background(isSelected ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.surface), in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.separator, lineWidth: isSelected ? 0 : 1))
-            .contentShape(Capsule())
+            .background(isSelected ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.surface), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.separator, lineWidth: isSelected ? 0 : 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .frame(minHeight: Size.minTap)

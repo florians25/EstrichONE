@@ -11,7 +11,7 @@ struct ProjectFields: View {
 
     var body: some View {
         Section {
-            Picker("Objektart", selection: $project.objectType) {
+            FormPicker("Objektart", selection: $project.objectType) {
                 Text("Keine Angabe").tag(BauakteProject.ObjectType?.none)
                 ForEach(BauakteProject.ObjectType.allCases) { Text($0.title).tag(Optional($0)) }
             }
@@ -22,7 +22,7 @@ struct ProjectFields: View {
                     .accessibilityIdentifier("projectAreaField")
             }
             FloorMultiChips(title: "Geschosse", text: $project.floors)
-            Picker("Priorität", selection: $project.priority) {
+            FormPicker("Priorität", selection: $project.priority) {
                 Text("Keine Angabe").tag(BauakteProject.Priority?.none)
                 ForEach(BauakteProject.Priority.allCases) { Text($0.title).tag(Optional($0)) }
             }
@@ -30,11 +30,11 @@ struct ProjectFields: View {
             Text("Bauvorhaben")
         }
         Section("Estrich") {
-            Picker("Estrichart", selection: $project.screedType) {
+            FormPicker("Estrichart", selection: $project.screedType) {
                 Text("Keine Angabe").tag(BauakteProject.ScreedType?.none)
                 ForEach(BauakteProject.ScreedType.allCases) { Text($0.title).tag(Optional($0)) }
             }
-            Picker("Aufbau", selection: $project.construction) {
+            FormPicker("Aufbau", selection: $project.construction) {
                 Text("Keine Angabe").tag(BauakteProject.Construction?.none)
                 ForEach(BauakteProject.Construction.allCases) { Text($0.title).tag(Optional($0)) }
             }
@@ -89,8 +89,8 @@ struct PlannedPeriodSection: View {
                 }
             })
             if plannedStart.wrappedValue != nil {
-                DatePicker("Beginn", selection: day(plannedStart), displayedComponents: .date)
-                DatePicker("Ende", selection: day(plannedEnd), in: (plannedStart.wrappedValue.flatMap { CalendarDay.date($0) } ?? .distantPast)...,
+                FormDate("Beginn", selection: day(plannedStart), displayedComponents: .date)
+                FormDate("Ende", selection: day(plannedEnd), in: (plannedStart.wrappedValue.flatMap { CalendarDay.date($0) } ?? .distantPast)...,
                            displayedComponents: .date)
             }
         } header: {
@@ -394,7 +394,7 @@ struct SchemaProjectFields: View {
             FormNumberField(title: title(field), text: number(field), unit: field.unit, prompt: field.type == .integer ? "0" : "0,0",
                             decimals: field.type != .integer, identifier: "schemaField-\(field.key)")
         case .select:
-            Picker(title(field), selection: Binding<String> {
+            FormPicker(title(field), selection: Binding<String> {
                 current.string ?? ""
             } set: { values = FormSchema.setting($0.isEmpty ? .null : .string($0), for: field, in: values) }) {
                 Text("Keine Angabe").tag("")
@@ -403,7 +403,7 @@ struct SchemaProjectFields: View {
                 }
             }
         case .boolean where triState:
-            Picker(title(field), selection: Binding<Int> {
+            FormPicker(title(field), selection: Binding<Int> {
                 current.bool.map { $0 ? 1 : 2 } ?? 0
             } set: {
                 values = schema.clearingHidden(FormSchema.setting($0 == 0 ? .null : .bool($0 == 1), for: field, in: values))
@@ -426,7 +426,7 @@ struct SchemaProjectFields: View {
                 values = FormSchema.setting(on ? .string(CalendarDay.string(.now)) : .null, for: field, in: values)
             })
             if let date {
-                DatePicker(field.label, selection: Binding { date } set: {
+                FormDate(field.label, selection: Binding { date } set: {
                     values = FormSchema.setting(.string(CalendarDay.string($0)), for: field, in: values)
                 }, displayedComponents: .date)
             }

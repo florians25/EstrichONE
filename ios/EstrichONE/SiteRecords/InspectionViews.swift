@@ -200,10 +200,9 @@ struct InitialInspectionView: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                Picker("Darstellung", selection: $mode) {
+                SegmentPicker("Darstellung", selection: $mode) {
                     ForEach(NewBauakteView.Mode.allCases) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.vertical, 6)
                 .background(Theme.surface.ignoresSafeArea(edges: .bottom))
@@ -273,7 +272,7 @@ struct InitialInspectionView: View {
                             Label("Erstbegehung durchführen", systemImage: "checklist")
                         }
                         .estrichButton(.primary, size: .regular, fullWidth: true)
-                        .listRowBackground(Color.clear)
+                        .freeRow()
                         .accessibilityIdentifier("startInspectionButton")
                         Button {
                             notRequired = true
@@ -282,7 +281,7 @@ struct InitialInspectionView: View {
                             Label("Keine Erstbegehung notwendig", systemImage: "xmark.circle")
                         }
                         .estrichButton(.secondary, size: .regular, fullWidth: true)
-                        .listRowBackground(Color.clear)
+                        .freeRow()
                         .accessibilityIdentifier("notRequiredButton")
                     } footer: {
                         Text("Geprüft werden \(InitialCheck.allCases.count) Punkte, danach Fotos und Bemerkung.")
@@ -302,7 +301,7 @@ struct InitialInspectionView: View {
                                 }
                             }
                             .estrichButton(result == .notOk ? .destructive : .secondary, size: .regular, fullWidth: true)
-                            .listRowBackground(Color.clear)
+                            .freeRow()
                             .accessibilityIdentifier("answer-\(check.rawValue)-\(result.rawValue)")
                         }
                     } header: {
@@ -426,10 +425,9 @@ struct InitialInspectionView: View {
                         ForEach(InitialCheck.allCases) { check in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(check.title)
-                                Picker(check.title, selection: Binding(get: { checks[check] }, set: { checks[check] = $0 })) {
+                                SegmentPicker(check.title, selection: Binding(get: { checks[check] }, set: { checks[check] = $0 })) {
                                     ForEach(CheckResult.allCases) { Text($0.title).tag(Optional($0)) }
                                 }
-                                .pickerStyle(.segmented)
                                 .labelsHidden()
                                 .accessibilityIdentifier("check-\(check.rawValue)")
                             }

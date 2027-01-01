@@ -123,7 +123,7 @@ struct QuickPlanSheet: View {
                     quickDay("Morgen", 1)
                     quickDay("Übermorgen", 2)
                 }
-                DatePicker("Datum", selection: $day, displayedComponents: .date)
+                FormDate("Datum", selection: $day, displayedComponents: .date)
                     .accessibilityIdentifier("quickPlanDate")
             }
             Section {
@@ -142,7 +142,7 @@ struct QuickPlanSheet: View {
                 }
                 Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
                 if hasTime {
-                    DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; timeEdited = true }),
+                    FormDate("Beginn", selection: Binding(get: { start }, set: { start = $0; timeEdited = true }),
                                displayedComponents: .hourAndMinute)
                 }
             }

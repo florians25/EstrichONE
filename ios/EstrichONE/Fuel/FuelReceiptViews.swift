@@ -206,7 +206,7 @@ struct NewFuelReceiptView: View {
 
                 Section {
                     if let vehicles = options?.vehicles, !vehicles.isEmpty {
-                        Picker("Fahrzeug", selection: $draft.vehicleId) {
+                        FormPicker("Fahrzeug", selection: $draft.vehicleId) {
                             Text("Bitte wählen").tag(UUID?.none)
                             ForEach(vehicles) { Text($0.title).tag(Optional($0.id)) }
                         }
@@ -234,7 +234,7 @@ struct NewFuelReceiptView: View {
                         FormNumberField(title: "Menge", text: $draft.liters, unit: "Liter", prompt: "0,00", identifier: "fuelLitersField")
                         FormNumberField(title: "Betrag brutto", text: $draft.amount, unit: "€", prompt: "0,00", identifier: "fuelAmountField")
                     }
-                    .listRowSeparator(.hidden)
+                    .freeRow()
                     if let price = draft.pricePerLiter {
                         LabeledContent("Preis je Liter", value: "\(price.formatted(.number.precision(.fractionLength(3)))) €")
                             .foregroundStyle(Theme.textSecondary)
@@ -253,8 +253,8 @@ struct NewFuelReceiptView: View {
 
                 MoreFields("Datum, Tankstelle, Kanister, Wäsche", isFilled: canister || wash) {
                     Section {
-                        DatePicker("Datum", selection: $draft.date, in: ...Date(), displayedComponents: .date)
-                        DatePicker("Uhrzeit", selection: Binding(get: { draft.time ?? draft.date }, set: { draft.time = $0 }), displayedComponents: .hourAndMinute)
+                        FormDate("Datum", selection: $draft.date, in: ...Date(), displayedComponents: .date)
+                        FormDate("Uhrzeit", selection: Binding(get: { draft.time ?? draft.date }, set: { draft.time = $0 }), displayedComponents: .hourAndMinute)
                             .accessibilityIdentifier("fuelTimePicker")
                         FormTextField(title: "Tankstelle", text: $draft.station, prompt: "Name und Ort", identifier: "fuelStationField")
                             .textContentType(.organizationName)

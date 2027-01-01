@@ -1,9 +1,9 @@
 import EstrichCore
 import SwiftUI
 
-/// Schnellauswahl des Geschosses: alle Geschosse als Kapseln (zuerst die der Bauakte, dann die üblichen), ein Tipp wählt,
+/// Schnellauswahl des Geschosses: alle Geschosse als Felder (zuerst die der Bauakte, dann die üblichen), ein Tipp wählt,
 /// ein erneuter Tipp hebt die Auswahl auf. Getippt wird ein Geschoss nur im Ausnahmefall über „Weitere …“; ein vorhandener
-/// freier Wert erscheint als eigene Kapsel.
+/// freier Wert erscheint als eigenes Feld.
 struct FloorChips: View {
     let choices: [String]
     @Binding var selection: String
@@ -45,6 +45,7 @@ struct FloorChips: View {
             }
         }
         .padding(.vertical, Space.xs)
+        .freeRow()
         .sensoryFeedback(.selection, trigger: selection)
         .accessibilityIdentifier(identifier)
         .alert("Weiteres Geschoss", isPresented: $editingOther) {
@@ -59,7 +60,7 @@ struct FloorChips: View {
     }
 }
 
-/// Räume des gewählten Geschosses als Kapseln; ein Tipp wählt, ein erneuter Tipp hebt auf.
+/// Räume des gewählten Geschosses als Felder; ein Tipp wählt, ein erneuter Tipp hebt auf.
 struct RoomChips: View {
     let rooms: [String]
     @Binding var selection: String
@@ -79,6 +80,7 @@ struct RoomChips: View {
             }
         }
         .padding(.vertical, Space.xs)
+        .freeRow()
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
@@ -127,6 +129,7 @@ struct FloorRoomPicker: View {
                 RoomChips(rooms: rooms, selection: $room)
             }
         }
+        .freeRow()
         .onChange(of: floor) { oldValue, newValue in
             // Anderes Geschoss: ein Raum des vorigen passt nicht mehr.
             if !oldValue.isEmpty, !room.isEmpty, !context.rooms(on: newValue).contains(where: { $0.caseInsensitiveCompare(room) == .orderedSame }) { room = "" }

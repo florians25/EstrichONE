@@ -6,13 +6,14 @@ import SwiftUI
 /// danach nach Vorrang: Wichtigste Angaben (kompakt), Standort (kleine Karte), Hinweise und Zugang, Baustellenbedingungen, Bemerkungen, Fotos und Videos,
 /// weitere Hinweise, Kontakte, dann der Rest (Termin, Lexware Office, Bautagebuch und Prüfungen, offene Aufgaben und Mängel,
 /// Verlauf). Leere Abschnitte entfallen. Erfasst wird
-/// über „Erfassen“ unten rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
-/// verdeckt Inhalt. Breite Darstellung (iPad quer): Übersicht links, gewählter Bereich rechts. Alles offline aus der
-/// lokalen Ablage.
+/// über das Pluszeichen (alle Erfassungen an einer Stelle), der Stand auf dem Gerät steht im Menü. Auf dem iPad stehen dieselben
+/// Karten in zwei Spalten. Alles offline aus der lokalen Ablage.
 struct BauakteDetailView: View {
     let bauakteId: UUID
     /// Gleich diesen Bereich öffnen (z. B. aus einer Benachrichtigung „Mangel zugewiesen“).
     var initialArea: BauakteArea?
+    /// Rechte Spalte neben der Liste der Baustellen (iPad): Die Knöpfe stehen in der blauen Kopfzeile.
+    var isSplitRoot = false
 
     @Environment(AppModel.self) private var model
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
@@ -21,6 +22,7 @@ struct BauakteDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.hasPadBar) private var padBar
+    @Environment(\.splitState) private var split
     @State private var content: BauakteContent?
     @State private var loaded = false
     /// Aktivierte Status (Statuskonfiguration); `nil`: alle.
@@ -32,10 +34,8 @@ struct BauakteDetailView: View {
     @State private var action: BauakteAction?
     /// Eine der Wichtigsten Angaben schnell ändern (Tippen auf die Zeile).
     @State private var quickField: FormSchema.Field?
-    /// Schmale Darstellung: geöffneter Bereich.
+    /// Geöffneter Bereich.
     @State private var area: BauakteArea?
-    /// Breite Darstellung: Bereich in der rechten Spalte.
-    @State private var wideArea: BauakteArea = .media
     @State private var toast: BannerMessage?
     @State private var cancelling = false
     @State private var cancelReason = ""
@@ -88,19 +88,6 @@ struct BauakteDetailView: View {
     @State private var permissions: Set<String> = []
     /// Blatt „Per E-Mail senden“ (Recht „E-Mails an Kunden senden“, nur online).
     @State private var mailing: CustomerMailTarget?
-    /// iPad quer und breite Fenster: „Bauakte vor Ort“ statt der vollständigen Bauakte (Wahl bleibt gemerkt).
-    @SwiftUI.AppStorage("bauakte.vorOrt") private var prefersOnSite = true
-    /// Breite Darstellung aktiv (für den Umschalter „Vor Ort“ in der Leiste).
-    @State private var isWide = false
-
-    /// „Bauakte vor Ort“ zeigen? Im Screenshot-Modus nur in der Szene „bauakte-vor-ort“, damit die übrigen Szenen gleich bleiben.
-    private var showsOnSite: Bool {
-        // Nur auf dem iPad; das iPhone quer behält die bisherige Bauakte.
-        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
-        if let shotScene { return shotScene == "bauakte-vor-ort" }
-        return prefersOnSite
-    }
-
     /// Materialbedarf: Modul „Bestellungen“ und Recht; in einer stornierten Bauakte nur Ansicht.
     private var material: MaterialAccess {
         MaterialAccess(modules: modules, permissions: permissions, cancelled: content?.bauakte.status == .cancelled)
@@ -125,6 +112,9 @@ struct BauakteDetailView: View {
         .pageTitle(showsNavigationTitle ? (content?.bauakte.title ?? "Bauakte") : "Bauakte")
         .appBarAdd("Erfassen", isActive: content.map { !$0.viewOnly } ?? false) { capturing = true }
         .navigationBarTitleDisplayMode(.inline)
+        .padBarPage(isActive: padBar && isSplitRoot, replacesDefaults: true) { listToggle } trailing: {
+            if let content { moreMenu(content.bauakte, inPadBar: true) }
+        }
         .task(id: model.active?.sync?.revision) { await reload() }
         .task(id: model.active?.sync?.offline.revision) {
             availability = await model.active?.sync?.offline.availability(of: bauakteId)
@@ -181,39 +171,35 @@ struct BauakteDetailView: View {
             .toast($toast)
     }
 
-    /// Je nach Breite: Vor Ort (Tablet), zwei Spalten oder eine Liste.
+    /// Zurück zur Liste bzw. Liste ein- und ausblenden (iPad).
+    @ViewBuilder
+    private var listToggle: some View {
+        if let split {
+            let title = !split.fitsBoth ? "Zurück zur Liste" : split.showsList ? "Liste ausblenden" : "Liste einblenden"
+            Button { split.setList(split.fitsBoth ? !split.showsList : true) } label: {
+                PadBarSymbol(split.fitsBoth && !split.showsList ? "sidebar.left" : "chevron.left")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("sidebarToggle")
+        }
+    }
+
+    /// iPad: dieselben Karten in zwei Spalten, sonst untereinander.
     @ViewBuilder
     private func layout(_ content: BauakteContent, width: CGFloat) -> some View {
-        let onSite = width >= SplitColumns.onSiteContent && showsOnSite
-        if onSite || width >= SplitColumns.twoColumnContent {
-            Group {
-                if onSite {
-                    // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
-                    BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
-                                      statusMenu: content.canEditBauakte ? AnyView(statusMenuItems(content.bauakte)) : nil,
-                                      actions: AnyView(actionBar(content, columns: width >= 700 ? 6 : 3)),
-                                      chips: AnyView(headerChips(content)),
-                                      more: AnyView(moreTiles(content, columns: width >= 1000 ? 6 : 4, wide: false)),
-                                      width: width) { self.onSite($0) }
-                } else {
-                    HStack(spacing: 0) {
-                        overview(content, wide: true)
-                            .frame(width: min(460, width * 0.46))
-                        BauakteAreaView(area: wideArea, content: content, schema: schema, lists: lists, embedded: true) { await reload() }
-                            .id(wideArea)
-                    }
-                }
+        Group {
+            if #available(iOS 18.0, *), BauakteAction.isPad, width >= SplitColumns.twoColumnBauakte, !typeSize.isAccessibilitySize {
+                board(content, width: width)
+            } else {
+                overview(content)
             }
-            .onAppear { applyInitialArea(wide: !onSite) }
-        } else {
-            overview(content, wide: false)
-                .onAppear { applyInitialArea(wide: false) }
         }
+        .onAppear { applyInitialArea() }
     }
 
     private func withActions(_ view: some View, content: BauakteContent) -> some View {
         view
-            .onGeometryChange(for: Bool.self) { $0.size.width >= SplitColumns.onSiteContent } action: { isWide = $0 }
             .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
                 if let message { toast = .success(message) }
                 Task { await reload() }
@@ -249,27 +235,8 @@ struct BauakteDetailView: View {
             }
             .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
             .toolbar {
-                // iPad: „Erfassen“ in der Kopfzeile, auf dem iPhone steht es am Pluszeichen der Navigation.
-                if padBar, !content.viewOnly {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Erfassen") { capturing = true }
-                            .accessibilityHint("Foto, Video, Dokument, Bautagebuch, Mangel, Aufgabe, Notiz und Prüfungen")
-                            .accessibilityIdentifier("captureMenuButton")
-                    }
-                }
-                // Stand auf dem Gerät als Symbol, „…“ enthält PDF, Bearbeiten, Verlauf und Teams.
-                if let availability {
-                    ToolbarItem(placement: .primaryAction) { OfflineAvailabilityButton(availability: availability, showsDetail: $showsAvailability) }
-                }
-                ToolbarItem(placement: .primaryAction) { moreMenu(content.bauakte) }
-                // Breite Darstellung mit vollständiger Bauakte: zurück zur Ansicht „Vor Ort“.
-                if isWide && !showsOnSite {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { prefersOnSite = true } label: { Label("Vor Ort", systemImage: "square.grid.3x1.below.line.grid.1x2") }
-                            .accessibilityHint("Route, Anrufen, Tagesbericht und offene Punkte auf einen Blick")
-                            .accessibilityIdentifier("bauakteOnSiteToggle")
-                    }
-                }
+                // Auf dem iPad stehen die Knöpfe in der blauen Kopfzeile.
+                if !(padBar && isSplitRoot) { ToolbarItem(placement: .primaryAction) { moreMenu(content.bauakte) } }
             }
     }
 
@@ -294,142 +261,150 @@ struct BauakteDetailView: View {
     }
 
     /// Bereich aus der Benachrichtigung einmal öffnen (nur, wenn sein Modul eingeschaltet ist).
-    private func applyInitialArea(wide: Bool) {
+    private func applyInitialArea() {
         guard !appliedInitialArea, let initialArea, initialArea.isAvailable(modules) else { return }
         appliedInitialArea = true
-        if wide { wideArea = initialArea } else { area = initialArea }
+        area = initialArea
     }
 
     // MARK: Übersicht
 
-    /// Reihenfolge nach Vorrang: Kopf mit Adresse und kleiner Karte, sechs Schnellzugriffe, Hinweise auf Besonderheiten (Storno,
-    /// Prüfung, Warnungen), heutiger Einsatz, Hinweise und Zugang, Wichtigste Angaben, Baustellenbedingungen, Kontakte, Bemerkungen,
-    /// Fotos und Videos, offene Aufgaben und Mängel, nächster Termin. Unter „Mehr zur Baustelle“ stehen alle Bereiche als Kacheln.
-    /// Leere Abschnitte entfallen. Erfasst wird über das Pluszeichen.
-    private func overview(_ content: BauakteContent, wide: Bool) -> some View {
+    /// Reihenfolge nach Vorrang: Kopf mit Adresse und Karte, sechs Schnellzugriffe, Hinweise auf Besonderheiten (Storno, Prüfung,
+    /// Warnungen), heutiger Einsatz, Hinweise, Wichtigste Angaben, Baustellenbedingungen, Kontakte, Bemerkungen, Fotos und Videos,
+    /// offene Aufgaben und Mängel, nächster Termin. Unter „Mehr zur Baustelle“ stehen alle Bereiche als Kacheln. Leere Abschnitte
+    /// entfallen. Erfasst wird über das Pluszeichen.
+    private func overview(_ content: BauakteContent) -> some View {
         ScrollViewReader { proxy in
             List {
                 let isToday = nextAppointment(content)?.day == CalendarDay.string(.now)
-                Section { header(content) }
-                Section { actionBar(content, columns: 3).freeCardRow() }
+                head(content, width: 0)
                 highlights(content)
                 if isToday { appointment(content) }
-                siteNotesAndAccess(content)
-                keyData(content, wide: wide)
+                hints(content)
+                keyData(content)
                 conditions(content)
-                contacts(content, wide: wide)
+                contacts(content)
                 remarks(content)
-                siteNotes(content)
-                media(content, wide: wide)
-                openPoints(content, wide: wide)
+                media(content)
+                openPoints(content)
                 if !isToday { appointment(content) }
-                BauakteLocationSection(bauakte: content.bauakte, canEdit: content.canEditBauakte) { await locationFromAddress() }
-                more(content, wide: wide)
-                if modules.purchasesUploadOn, permissions.contains("purchases.edit") {
-                    PurchaseUploadSection(bauakteId: bauakteId)
-                }
+                closing(content, columns: 3)
             }
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, Space.m, for: .scrollContent)
-            .listSectionSpacing(.compact)
+            .contentMargins(.top, Space.xxs, for: .scrollContent)
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
-            .task(id: loaded) {
-                // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen, Angelegt und geändert (unter Wichtigste Angaben)
-                // bzw. unten (Kontakte, Aufgaben, Verlauf), „bauakte-termin“ der Nächste Termin mit den Knöpfen der Planung.
-                guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
-                    : shotScene == "bauakte-bedingungen" ? "condition-water"
-                    : shotScene == "bauakte-angelegt" ? "keyData" : shotScene == "bauakte-termin-gross" ? "planButtons"
-                    : shotScene == "bauakte-termin" ? "appointment" : nil else { return }
-                try? await Task.sleep(for: .milliseconds(target == "appointment" || target == "planButtons" ? 1500 : 300))
-                // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
-                proxy.scrollTo(target, anchor: .top)
-                guard target == "siteConditions" || target == "condition-water" || target == "media" || target == "contactsSection" || target == "appointment" || target == "planButtons" else { return }
-                try? await Task.sleep(for: .milliseconds(500))
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3)
-                    : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : target == "contactsSection" ? .top : .center)
-            }
+            .task(id: loaded) { await showScene(proxy) }
         }
     }
 
-    /// Kopf: Nummer mit Status (Menü zum Ändern), Bauvorhaben, Adresse in einer Zeile, Tagesbezug und Priorität.
-    private func header(_ content: BauakteContent) -> some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            headerText(content)
-            if !typeSize.isAccessibilitySize { BauakteMapTile(bauakte: content.bauakte) }
-        }
-        .padding(.vertical, Space.xs)
-    }
-
-    private func headerText(_ content: BauakteContent) -> some View {
-        let bauakte = content.bauakte
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.s) {
-                Text(bauakte.number ?? "Neu, noch ohne Nummer")
-                    .font(Typo.subhead.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("bauakteNumber")
-                SyncStateBadge(state: bauakte.syncState)
-            }
-            Text(bauakte.title)
-                .font(Typo.section)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("bauakteTitle")
-            // Antippen öffnet die Adresse zum Ändern (Recht „Bauakten bearbeiten“).
-            Button { action = .siteAddress } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                    Text(bauakte.addressLine?.replacingOccurrences(of: ", ", with: "\n") ?? "Adresse ergänzen")
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("bauakteAddress")
-                    if content.canEditBauakte {
-                        Image(systemName: "pencil").imageScale(.small).foregroundStyle(Theme.accent).accessibilityHidden(true)
+    /// Zwei Spalten: links Hinweise, Bedingungen und Bemerkungen, rechts Einsatz, Wichtigste Angaben und Kontakte.
+    @available(iOS 18.0, *)
+    private func board(_ content: BauakteContent, width: CGFloat) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l + 2) {
+                    CardColumn {
+                        head(content, width: width)
+                        highlights(content)
                     }
+                    HStack(alignment: .top, spacing: Space.l) {
+                        CardColumn {
+                            hints(content)
+                            conditions(content)
+                            remarks(content)
+                            media(content)
+                        }
+                        CardColumn {
+                            appointment(content)
+                            keyData(content)
+                            contacts(content)
+                            openPoints(content)
+                        }
+                    }
+                    CardColumn { closing(content, columns: 6) }
                 }
-                .font(Typo.subhead)
-                .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textSecondary)
-                .contentShape(Rectangle())
+                .padding(Space.l)
             }
-            .buttonStyle(.plain)
-            .allowsHitTesting(content.canEditBauakte)
-            .accessibilityHint(content.canEditBauakte ? "Baustellenadresse bearbeiten" : "")
-            .accessibilityIdentifier("editSiteAddressButton")
-            // Ohne Recht „Bauakten bearbeiten“ (Bauarbeiter): nur Anzeige, ohne Pfeil und nicht antippbar.
-            if content.canEditBauakte {
-                statusMenu(bauakte)
-            } else {
-                statusMenuLabel(bauakte, editable: false)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Status: \(bauakte.phase.title)")
-                    .accessibilityIdentifier("statusBadge")
-            }
-            headerChips(content)
+            .background(Theme.canvas)
+            .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
+            .accessibilityIdentifier("bauakteBoard")
+            .task(id: loaded) { await showScene(proxy) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Tagesbezug, Wunschtermin und Priorität als Kennzeichen unter der Adresse.
+    /// Kopf und Schnellzugriffe; `width` 0: schmale Darstellung.
+    private func head(_ content: BauakteContent, width: CGFloat) -> some View {
+        let isWide = width > 0
+        return Section {
+            BauakteHeadCard(bauakte: content.bauakte, canEdit: content.canEditBauakte, mapWidth: isWide ? min(330, width * 0.34) : 110) {
+                action = .siteAddress
+            } status: {
+                statusBadge(content)
+            } chips: {
+                headerChips(content)
+            }
+            .freeCardRow()
+            actionBar(content, isWide: isWide).freeCardRow()
+        }
+    }
+
+    /// Standort, Bereiche und Rechnungen am Ende der Seite.
+    @ViewBuilder
+    private func closing(_ content: BauakteContent, columns: Int) -> some View {
+        BauakteLocationSection(bauakte: content.bauakte, canEdit: content.canEditBauakte) { await locationFromAddress() }
+        more(content, columns: columns)
+        if modules.purchasesUploadOn, permissions.contains("purchases.edit") {
+            PurchaseUploadSection(bauakteId: bauakteId)
+        }
+    }
+
+    private func showScene(_ proxy: ScrollViewProxy) async {
+        // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen, Angelegt und geändert (unter Wichtigste Angaben)
+        // bzw. unten (Kontakte, Aufgaben, Verlauf), „bauakte-termin“ der Nächste Termin mit den Knöpfen der Planung.
+        guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
+            : shotScene == "bauakte-bedingungen" ? "condition-water"
+            : shotScene == "bauakte-angelegt" ? "keyData" : shotScene == "bauakte-termin-gross" ? "planButtons"
+            : shotScene == "bauakte-termin" ? "appointment" : nil else { return }
+        try? await Task.sleep(for: .milliseconds(target == "appointment" || target == "planButtons" ? 1500 : 300))
+        // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
+        proxy.scrollTo(target, anchor: .top)
+        guard target == "siteConditions" || target == "condition-water" || target == "media" || target == "contactsSection" || target == "appointment" || target == "planButtons" else { return }
+        try? await Task.sleep(for: .milliseconds(500))
+        proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" || target == "appointment" ? UnitPoint(x: 0.5, y: 0.3)
+            : target == "planButtons" ? UnitPoint(x: 0.5, y: 0.7) : target == "contactsSection" ? .top : .center)
+    }
+
+    /// Status als Kennzeichen; mit Recht „Bauakten bearbeiten“ öffnet Antippen die Auswahl.
+    @ViewBuilder
+    private func statusBadge(_ content: BauakteContent) -> some View {
+        let bauakte = content.bauakte
+        if content.canEditBauakte {
+            statusMenu(bauakte)
+        } else {
+            statusMenuLabel(bauakte)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Status: \(bauakte.phase.title)")
+                .accessibilityIdentifier("statusBadge")
+        }
+    }
+
+    /// Wunschtermin und hohe Priorität unter dem Status; ohne beides bleibt der Kopf kurz. Der heutige Einsatz steht in einer eigenen Karte.
     @ViewBuilder
     private func headerChips(_ content: BauakteContent) -> some View {
         let bauakte = content.bauakte
-        let today = !content.todayAssignments.isEmpty
         let priority = bauakte.project.priority.flatMap { $0 == .high || $0 == .urgent ? $0 : nil }
         // Wunschtermin des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
         // Steht der Wunschtermin schon bei den Wichtigsten Angaben, nicht noch einmal im Kopf.
         let desiredInKeyFacts = schema?.keyFields.contains { $0.key == "desiredDate" } ?? false
         let desired = desiredInKeyFacts ? nil : SiteConditions.desiredDateText(bauakte.project)
-        if today || priority != nil || desired != nil {
+        if priority != nil || desired != nil {
             ChipFlow(spacing: 6) {
-                if today { headerChip("Heute im Einsatz", symbol: "sun.max.fill", tint: Theme.accent, background: Theme.accentSoft) }
                 if let desired {
-                    headerChip("Wunschtermin \(desired)", symbol: "calendar.badge.clock", tint: Theme.accent, background: Theme.accentSoft)
+                    headerChip("Wunschtermin \(desired)", tint: Theme.accent, background: Theme.accentSoft)
                         .accessibilityIdentifier("desiredDateChip")
                 }
                 if let priority {
-                    headerChip("Priorität \(priority.title.lowercased())", symbol: "flag.fill", tint: Theme.warning, background: Theme.warningSoft)
+                    headerChip("Priorität \(priority.title.lowercased())", tint: Theme.warning, background: Theme.warningSoft)
                 }
             }
             .padding(.top, Space.xxs)
@@ -437,17 +412,15 @@ struct BauakteDetailView: View {
         }
     }
 
-    private func headerChip(_ text: String, symbol: String, tint: Color, background: Color) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
-            Text(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(Typo.labelStrong)
-        .foregroundStyle(tint)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
-        .frame(minHeight: 26)
-        .background(background, in: Capsule())
+    private func headerChip(_ text: String, tint: Color, background: Color) -> some View {
+        Text(text)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .font(Typo.labelStrong)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(background, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
     }
 
     /// Abschnittsüberschrift mit „Bearbeiten“ rechts; bei sehr großer Schrift untereinander (keine Silbentrennung).
@@ -486,15 +459,20 @@ struct BauakteDetailView: View {
 
     /// Schnellzugriffe als gleich große Kacheln: Route, Anrufen (bei mehreren Nummern mit Auswahl), Chat, Foto, Tagesbericht,
     /// Material und, falls verknüpft, Teams.
-    private func actionBar(_ content: BauakteContent, columns: Int) -> some View {
+    private func actionBar(_ content: BauakteContent, isWide: Bool) -> some View {
         let calls = callTargets(content)
         let route = MapsLink.url(for: content.bauakte)
         let rights = BauakteRights.orUnknown(permissions)
         // Ohne Recht zum Erfassen öffnet der Knopf den Stand.
         let requestsMaterial = !content.viewOnly && material.offersRequest
         let tileHeight: CGFloat = 84
-        return TileGrid(columns: columns) {
-            ActionTile(title: "Route", symbol: "arrow.triangle.turn.up.right.diamond", isFilled: true, minHeight: tileHeight) {
+        let hasChat = model.active?.sync?.chat?.isAvailable == true
+        let writesDiary = modules.isOn(AppModules.diary) && rights.writesDiary
+        let hasTeams = teamsLink != nil || teamChat != nil
+        // iPad: alle in einer Zeile.
+        let count = 2 + [hasChat, rights.uploadsPhotos, writesDiary, material.canSee, hasTeams].filter { $0 }.count
+        return TileGrid(columns: isWide ? count : 3) {
+            ActionTile(title: "Route", symbol: "location", isFilled: true, minHeight: tileHeight) {
                 if let route { openURL(route) }
             }
             .disabled(route == nil)
@@ -510,8 +488,8 @@ struct BauakteDetailView: View {
             }
             .accessibilityIdentifier("bauakteCallButton")
             // Ohne Recht „Chat nutzen“ oder abgeschalteten Chat kein Knopf.
-            if model.active?.sync?.chat?.isAvailable == true {
-                ActionTile(title: "Chat", symbol: "bubble.left.and.bubble.right", badge: chatUnread, minHeight: tileHeight) { openChat() }
+            if hasChat {
+                ActionTile(title: "Chat", symbol: "bubble.left", badge: chatUnread, minHeight: tileHeight) { openChat() }
                     .accessibilityIdentifier("bauakteChatButton")
             }
             if rights.uploadsPhotos {
@@ -520,7 +498,7 @@ struct BauakteDetailView: View {
                     .accessibilityLabel("Foto aufnehmen")
                     .accessibilityIdentifier("addPhotoButton")
             }
-            if modules.isOn(AppModules.diary), rights.writesDiary {
+            if writesDiary {
                 ActionTile(title: "Tagesbericht", symbol: "square.and.pencil", minHeight: tileHeight) { action = .diary }
                     .disabled(content.viewOnly)
                     .accessibilityIdentifier("bauakteDiaryButton")
@@ -530,7 +508,7 @@ struct BauakteDetailView: View {
                     .accessibilityLabel(requestsMaterial ? "Material erfassen" : "Material ansehen")
                     .accessibilityIdentifier("bauakteMaterialButton")
             }
-            if teamsLink != nil || teamChat != nil {
+            if hasTeams {
                 ActionTile(title: "Teams", symbol: "person.2.wave.2", minHeight: tileHeight) {
                     if let teamsLink { Task { await TeamsOpener.open(teamsLink.targets) } } else if let teamChat { Task { await TeamsOpener.open(teamChat.targets) } }
                 }
@@ -577,23 +555,7 @@ struct BauakteDetailView: View {
         let plans = canPlan && !content.bauakte.phase.isClosed
         if let next = nextAppointment(content) {
             Section {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Text(TodayGlance.appointmentText(day: next.day, start: next.start.map { "ab \($0)" }, detail: nil, today: today))
-                            .font(Typo.headline.monospacedDigit())
-                            .foregroundStyle(next.day == today ? Theme.accent : Theme.textPrimary)
-                        Spacer(minLength: 0)
-                    }
-                    appointmentLine("hammer", next.activity, strong: true)
-                    if next.crewName != nil || !next.team.isEmpty {
-                        appointmentLine("person.3", next.crewName ?? next.team.joined(separator: ", "),
-                                        detail: next.crewName == nil || next.team.isEmpty ? nil : next.team.joined(separator: ", "))
-                    }
-                    if !next.resources.isEmpty {
-                        appointmentLine("truck.box", next.resources.joined(separator: ", "))
-                    }
-                }
-                .padding(.vertical, Space.xs)
+                appointmentCard(next, isToday: next.day == today)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("bauakteAppointment")
                 .id("appointment")
@@ -618,6 +580,37 @@ struct BauakteDetailView: View {
                 appointmentLine("calendar.badge.clock", "Noch nicht eingeplant")
                     .padding(.vertical, Space.xxs)
                 planButtons(moving: false)
+            }
+        }
+    }
+
+    /// Uhrzeit links in Blau, daneben Tätigkeit, Kolonne mit Namen und Geräte; an anderen Tagen steht der Tag darüber.
+    private func appointmentCard(_ next: NextAppointment, isToday: Bool) -> some View {
+        let crew = [next.crewName, next.team.isEmpty ? nil : next.team.joined(separator: ", ")].compactMap { $0 }.joined(separator: ": ")
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            if !isToday {
+                Text(TodayGlance.appointmentText(day: next.day, start: nil, detail: nil, today: CalendarDay.string(.now)))
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(Theme.accent)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+                if let start = next.start {
+                    Text(start)
+                        .font(.headline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel("ab \(start) Uhr")
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(next.activity)
+                        .font(Typo.headline)
+                        .foregroundStyle(Theme.textPrimary)
+                    if !crew.isEmpty { Text(crew) }
+                    if !next.resources.isEmpty { Text(next.resources.joined(separator: ", ")) }
+                }
+                .font(Typo.subhead)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -730,13 +723,10 @@ struct BauakteDetailView: View {
         let id: String
         let title: String
         let text: String
-        let symbol: String
-        var tint: Color = Theme.accent
     }
 
-    /// Weitere Hinweise nach Fotos und Videos: Noch zu tun laut Tagesbericht, weitere mehrzeilige Felder des Büros,
-    /// angeheftete Notizen, Hinweise der Disposition für heute. „Hinweise und Zugang“ steht bei den Baustellenbedingungen,
-    /// die Bemerkungen stehen im eigenen Abschnitt.
+    /// Weitere Hinweise: Noch zu tun laut Tagesbericht, weitere mehrzeilige Felder des Büros, angeheftete Notizen, Hinweise der
+    /// Disposition für heute. Die Bemerkungen stehen im eigenen Abschnitt.
     private func siteNoteItems(_ content: BauakteContent) -> [SiteNote] {
         var list: [SiteNote] = []
         let description = FreeText.clean(content.bauakte.description)
@@ -745,56 +735,42 @@ struct BauakteDetailView: View {
             let date = CalendarDay.date(entry.day).map { $0.formatted(date: .numeric, time: .omitted) } ?? entry.day
             let author = entry.authorUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }
             list.append(SiteNote(id: "diaryOpenTasks", title: (["Noch zu tun laut Tagesbericht vom \(date)", author].compactMap { $0 }).joined(separator: ", "),
-                                 text: open, symbol: "checklist", tint: Theme.warning))
+                                 text: open))
         }
         list += ProjectSection.freeTexts(content.bauakte, schema: schema).filter { $0.text != description }.map {
-            SiteNote(id: "field-\($0.id)", title: $0.title, text: $0.text, symbol: $0.symbol)
+            SiteNote(id: "field-\($0.id)", title: $0.title, text: $0.text)
         }
         list += content.pinnedNotes.compactMap { note in
-            FreeText.clean(note.text).map { SiteNote(id: "pin-\(note.id)", title: "Angeheftete Notiz", text: $0, symbol: "pin.fill") }
+            FreeText.clean(note.text).map { SiteNote(id: "pin-\(note.id)", title: "Angeheftete Notiz", text: $0) }
         }
         var seen = Set<String>()
         for assignment in content.todayAssignments {
             if let notes = FreeText.clean(assignment.notes), seen.insert(notes).inserted {
-                list.append(SiteNote(id: "dispo-\(assignment.id)", title: "Hinweis der Disposition für heute", text: notes, symbol: "text.bubble"))
+                list.append(SiteNote(id: "dispo-\(assignment.id)", title: "Hinweis der Disposition für heute", text: notes))
             }
         }
         return list
     }
 
+    /// Alle Hinweise in einer hinterlegten Karte: zuerst „Hinweise und Zugang“ Punkt für Punkt, dann die weiteren. Ohne Text
+    /// entfällt der Abschnitt; „Bearbeiten“ öffnet „Hinweise und Zugang“.
     @ViewBuilder
-    private func siteNotes(_ content: BauakteContent) -> some View {
+    private func hints(_ content: BauakteContent) -> some View {
+        let points = OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess)
         let notes = siteNoteItems(content)
-        if !notes.isEmpty {
+        if !points.isEmpty || !notes.isEmpty {
             Section {
+                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                    hintRow(title: point.label, text: point.text)
+                        .accessibilityIdentifier("conditionPoint-\(point.id)")
+                        .id(index == 0 ? "siteConditions" : point.id)
+                }
                 ForEach(notes) { note in
-                    FreeTextBlock(title: note.title, text: note.text, symbol: note.symbol, tint: note.tint)
-                        .id(note.id)
+                    hintRow(title: note.title, text: note.text).id(note.id)
                 }
             } header: {
-                Text("Hinweise")
-            }
-            .accessibilityIdentifier("siteNotesSection")
-        }
-    }
-
-    // MARK: Hinweise und Zugang, Baustellenbedingungen
-
-    /// „Hinweise und Zugang“ als eigener Hinweisblock in Warnfarbe direkt unter dem Standort (Punkt für Punkt). Ohne Text
-    /// entfällt der Abschnitt; „Bearbeiten“ öffnet nur diesen Abschnitt.
-    @ViewBuilder
-    private func siteNotesAndAccess(_ content: BauakteContent) -> some View {
-        let points = OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess)
-        if !points.isEmpty {
-            Section {
-                ConditionPointsBlock(points: points, filled: false)
-                    .padding(.vertical, Space.xs)
-                    .listRowBackground(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).fill(Theme.hint)
-                        .overlay(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.hintBorder, lineWidth: 1)))
-                    .id("siteConditions")
-            } header: {
                 sectionTitleLayout {
-                    Text("Hinweise und Zugang")
+                    Text("Hinweise")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
                         SectionEditButton(label: "Hinweise und Zugang bearbeiten") { action = .sectionSiteNotes }
@@ -804,6 +780,18 @@ struct BauakteDetailView: View {
             }
             .accessibilityIdentifier("siteNotesAccessSection")
         }
+    }
+
+    private func hintRow(title: String?, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let title {
+                Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+            }
+            FreeTextBlock(title: "", text: text, showsTitle: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .rowInsets(EdgeInsets(top: Space.s, leading: 15, bottom: Space.s, trailing: 15))
+        .rowFill(Theme.hint, border: Theme.hintBorder)
     }
 
     /// Baustellenbedingungen als ruhige Karte unter „Hinweise und Zugang“: Zugang zum Gebäude, Anlieferung, Mischplatz (mit
@@ -819,10 +807,10 @@ struct BauakteDetailView: View {
             Section {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     // Gleiche Zeile wie bei den Wichtigsten Angaben.
-                    FactLine(point: point, onEdit: content.canEditBauakte ? { action = .sectionConditions } : nil)
+                    FactLine(point: point)
                         .textSelection(.enabled)
                         .frame(minHeight: 36)
-                        .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
+                        .rowInsets(EdgeInsets(top: 5, leading: 15, bottom: 5, trailing: 15))
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
                 }
@@ -954,7 +942,7 @@ struct BauakteDetailView: View {
     }
 
     /// Wichtigste Angaben direkt sichtbar, darunter Räume und „Alle Basisdaten“ (alle Felder als eigener Bereich).
-    private func keyData(_ content: BauakteContent, wide: Bool) -> some View {
+    private func keyData(_ content: BauakteContent) -> some View {
         let facts = keyFacts(content.bauakte)
         let items = projectItems(content.bauakte)
         return Section {
@@ -969,13 +957,13 @@ struct BauakteDetailView: View {
                     Button {
                         edit(field)
                     } label: {
-                        // Antippen ändert die Angabe (Stift rechts), der Stift in der Überschrift alle zusammen.
-                        FactLine(item: item, mark: field == nil ? nil : .edit)
+                        // Antippen ändert die Angabe, „Bearbeiten“ in der Überschrift alle zusammen.
+                        FactLine(item: item)
                             .frame(minHeight: 36)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
+                    .rowInsets(EdgeInsets(top: 5, leading: 15, bottom: 5, trailing: 15))
                     // Ohne änderbares Feld kein Tippen, aber auch nicht abgeblendet (gut lesbar).
                     .allowsHitTesting(field != nil)
                     .accessibilityHint(field == nil ? "" : "Antippen zum Ändern")
@@ -1033,7 +1021,7 @@ struct BauakteDetailView: View {
     // MARK: Offene Aufgaben und Mängel
 
     @ViewBuilder
-    private func openPoints(_ content: BauakteContent, wide: Bool) -> some View {
+    private func openPoints(_ content: BauakteContent) -> some View {
         let open = content.openItems.sorted { lhs, rhs in
             if (lhs.kind == .defect) != (rhs.kind == .defect) { return lhs.kind == .defect }
             return (lhs.dueDate ?? "9999") < (rhs.dueDate ?? "9999")
@@ -1041,7 +1029,7 @@ struct BauakteDetailView: View {
         if modules.anyOn(AppModules.tasks, AppModules.defects) {
             Section {
                 if open.isEmpty {
-                    Button { select(.work, wide: wide) } label: {
+                    Button { select(.work) } label: {
                         HStack(spacing: Space.m) {
                             Image(systemName: "checkmark.circle")
                                 .foregroundStyle(Theme.success)
@@ -1062,11 +1050,11 @@ struct BauakteDetailView: View {
                         WorkItemRow(item: item, assigneeName: item.assigneeUserId.flatMap { content.names[$0] }.map { PersonName.short($0) }) {
                             Task { await toggle(item) }
                         }
-                        .listRowInsets(EdgeInsets(top: 0, leading: Space.xs, bottom: 0, trailing: Space.l))
+                        .rowInsets(EdgeInsets(top: 0, leading: Space.xs, bottom: 0, trailing: Space.l))
                         .id(index == 0 ? "openPoints" : item.id.uuidString)
                     }
                     if open.count > 3 {
-                        Button("Alle \(open.count) anzeigen") { select(.work, wide: wide) }
+                        Button("Alle \(open.count) anzeigen") { select(.work) }
                             .frame(minHeight: Size.minTap)
                     }
                 }
@@ -1091,7 +1079,7 @@ struct BauakteDetailView: View {
     /// mit allen Fotos, Videos und Dokumenten, darunter „Foto aufnehmen“. Ohne Fotos und Dokumente entfällt der Abschnitt
     /// (Foto über die Aktionsleiste).
     @ViewBuilder
-    private func media(_ content: BauakteContent, wide: Bool) -> some View {
+    private func media(_ content: BauakteContent) -> some View {
         if !content.photos.isEmpty || !content.documents.isEmpty {
             Section {
                 if !content.photos.isEmpty {
@@ -1112,11 +1100,11 @@ struct BauakteDetailView: View {
                         .padding(.horizontal, Space.l)
                         .padding(.vertical, Space.s)
                     }
-                    .listRowInsets(EdgeInsets())
+                    .rowInsets(EdgeInsets())
                     .id(content.viewOnly ? "media" : "photos")
                 } else {
                     // Nur Dokumente: der Bereich mit Kurzinfo.
-                    areaRow(.media, content: content, wide: wide)
+                    areaRow(.media, content: content)
                         .id("media")
                 }
                 if !content.viewOnly {
@@ -1131,7 +1119,7 @@ struct BauakteDetailView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(content.photos.isEmpty ? "Fotos und Videos" : "Fotos und Videos (\(content.photos.count))")
                     Spacer()
-                    Button("Alle anzeigen") { select(.media, wide: wide) }
+                    Button("Alle anzeigen") { select(.media) }
                         .font(Typo.subhead)
                         .textCase(nil)
                         .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
@@ -1190,11 +1178,10 @@ struct BauakteDetailView: View {
     @ViewBuilder
     private func factRow(_ fact: Fact) -> some View {
         let row = HStack(spacing: Space.m) {
-            IconBadge(symbol: fact.symbol, tint: fact.tint, background: fact.tint == nil ? nil : Theme.warningSoft, size: 36)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(fact.title)
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(fact.tint ?? Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle = fact.subtitle {
                     Text(subtitle)
@@ -1225,12 +1212,12 @@ struct BauakteDetailView: View {
         }
     }
 
-    private func contacts(_ content: BauakteContent, wide: Bool) -> some View {
+    private func contacts(_ content: BauakteContent) -> some View {
         Section {
             ForEach(Array(factList(content).enumerated()), id: \.element.id) { index, fact in
                 factRow(fact).id(index == 0 ? "contactsSection" : "fact-\(fact.id)")
             }
-            areaRow(.contacts, content: content, wide: wide, title: content.parties.isEmpty ? "Kontakte verwalten" : "Alle Kontakte")
+            areaRow(.contacts, content: content, title: content.parties.isEmpty ? "Kontakte verwalten" : "Alle Kontakte")
         } header: {
             Text("Kontakte")
         }
@@ -1239,9 +1226,9 @@ struct BauakteDetailView: View {
     // MARK: Mehr zur Baustelle
 
     /// Alle Bereiche der Bauakte und das Büro (Lexware Office, Planung, E-Mail) als Kacheln.
-    private func more(_ content: BauakteContent, wide: Bool) -> some View {
+    private func more(_ content: BauakteContent, columns: Int) -> some View {
         Section {
-            moreTiles(content, columns: 3, wide: wide).freeCardRow()
+            moreTiles(content, columns: columns).freeCardRow()
                 .id("areas")
         } header: {
             Text("Mehr zur Baustelle")
@@ -1250,13 +1237,13 @@ struct BauakteDetailView: View {
         }
     }
 
-    private func moreTiles(_ content: BauakteContent, columns: Int, wide: Bool) -> some View {
+    private func moreTiles(_ content: BauakteContent, columns: Int) -> some View {
         let plans = canPlan && !content.bauakte.phase.isClosed
         return TileGrid(columns: columns) {
             ForEach(BauakteArea.allCases.filter { $0.isAvailable(modules) }) { item in
                 let summary = item.summary(content, projectCount: item == .project ? projectItems(content.bauakte).count : 0)
                 ActionTile(title: item.tileTitle, symbol: item.symbol, tone: item.tone, badge: item == .work ? content.openItems.count : 0,
-                           isCentered: false) { select(item, wide: wide) }
+                           isCentered: false) { select(item) }
                     .accessibilityLabel("\(item.title), \(summary.text)")
                     .accessibilityIdentifier("area-\(item.rawValue)")
             }
@@ -1280,10 +1267,9 @@ struct BauakteDetailView: View {
     }
 
     /// Zeile zu einem Bereich mit Kurzinfo (man sieht ohne Öffnen, was drin ist); iPad: rechts in der zweiten Spalte.
-    private func areaRow(_ item: BauakteArea, content: BauakteContent, wide: Bool, title: String? = nil) -> some View {
+    private func areaRow(_ item: BauakteArea, content: BauakteContent, title: String? = nil) -> some View {
         let summary = item.summary(content, projectCount: item == .project ? projectItems(content.bauakte).count : 0)
-        let selected = wide && wideArea == item
-        return Button { select(item, wide: wide) } label: {
+        return Button { select(item) } label: {
             HStack(spacing: Space.m) {
                 IconBadge(symbol: item.symbol, size: 36)
                     .accessibilityHidden(true)
@@ -1301,7 +1287,6 @@ struct BauakteDetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(selected ? Theme.accentSoft : Theme.surface)
         .accessibilityIdentifier("area-\(item.rawValue)")
     }
 
@@ -1347,28 +1332,19 @@ struct BauakteDetailView: View {
         }
     }
 
-    private func statusMenuLabel(_ bauakte: Bauakte, editable: Bool = true) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: bauakte.phase.symbol)
-                .font(.footnote.weight(.semibold))
-                .accessibilityHidden(true)
-            Text(bauakte.phase.title)
-                .font(Typo.subheadStrong)
-                .lineLimit(1)
-            if editable {
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-            }
-        }
-        .foregroundStyle(bauakte.phase.tint)
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, 5)
-        .background(bauakte.phase.softTint, in: Capsule())
-        .frame(minHeight: Size.minTap)
-        .contentShape(Rectangle())
+    private func statusMenuLabel(_ bauakte: Bauakte) -> some View {
+        Text(bauakte.phase.title)
+            .font(Typo.labelStrong)
+            .lineLimit(1)
+            .foregroundStyle(bauakte.phase.tint)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(bauakte.phase.softTint, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+            .frame(minHeight: Size.minTap)
+            .contentShape(Rectangle())
     }
 
-    private func moreMenu(_ bauakte: Bauakte) -> some View {
+    private func moreMenu(_ bauakte: Bauakte, inPadBar: Bool = false) -> some View {
         Menu {
             if content?.viewOnly == true {
                 Button(BauakteViewOnly.join, systemImage: "person.badge.plus") { Task { await join() } }
@@ -1421,6 +1397,12 @@ struct BauakteDetailView: View {
                     }
                 }
             }
+            if let availability {
+                Section {
+                    Button("Stand auf dem Gerät: \(availability.title)", systemImage: availability.symbol) { showsAvailability = true }
+                        .accessibilityIdentifier("offlineAvailability")
+                }
+            }
             if let offline = model.active?.sync?.offline, !offline.planned.contains(bauakteId) {
                 // Einsätze der nächsten Tage werden von selbst geladen; alle anderen Bauakten auf Wunsch.
                 Section {
@@ -1451,32 +1433,22 @@ struct BauakteDetailView: View {
             }
         } label: {
             if loadingPDF {
-                ProgressView()
+                ProgressView().tint(.white)
+            } else if inPadBar {
+                PadBarSymbol(more: ())
             } else {
-                Label("Weitere Aktionen", systemImage: "ellipsis.circle")
+                Label { Text("Weitere Aktionen") } icon: { Image.moreVertical }
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Weitere Aktionen")
         .accessibilityIdentifier("bauakteMoreMenu")
     }
-
-    // MARK: Bauakte vor Ort
 
     /// Angetippte Angabe ändern: auf dem iPhone nur dieses Feld, auf dem iPad alle Wichtigsten Angaben in einem Fenster.
     private func edit(_ field: FormSchema.Field?) {
         guard let field else { return }
         if BauakteAction.isPad { action = .sectionKeyFacts } else { quickField = field }
-    }
-
-    /// Befehle der Ansicht „Bauakte vor Ort“ mit den bestehenden Editoren, Bereichen und Blättern ausführen.
-    private func onSite(_ command: BauakteOnSiteCommand) {
-        switch command {
-        case .capture(let item): action = item
-        case .area(let target): area = target
-        case .preview(let file):
-            if file.isVideo { playing = file } else { viewing = file }
-        case .editFact(let index): edit(editableKeyField(at: index, of: self.content?.bauakte))
-        case .allDetails: prefersOnSite = false
-        }
     }
 
     /// Aus dem Blatt „Erfassen“: erst schließen, dann Kamera bzw. Formular öffnen.
@@ -1502,12 +1474,9 @@ struct BauakteDetailView: View {
 
     private func show(_ target: BauakteArea) {
         area = target
-        wideArea = target
     }
 
-    private func select(_ target: BauakteArea, wide: Bool) {
-        if wide { wideArea = target } else { area = target }
-    }
+    private func select(_ target: BauakteArea) { area = target }
 
     /// Unterhaltung der Baustelle aus der zuletzt geladenen Chat-Liste (offline); ohne Treffer öffnet „Chat“ die Liste.
     private func loadChat() async {
@@ -1792,7 +1761,7 @@ struct MissingBauakteView: View {
                     }
                     .estrichButton(.primary, size: .regular)
                     .disabled(working)
-                    .listRowBackground(Color.clear)
+                    .freeRow()
                     .accessibilityIdentifier("assignToMeButton")
                 }
             } footer: {

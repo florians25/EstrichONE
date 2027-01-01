@@ -183,28 +183,14 @@ final class OfflineCenter {
     }
 }
 
-/// Symbol in der Navigationsleiste der Bauakte: Stand auf dem Gerät (verfügbar, lädt, nur Daten). Antippen zeigt, was
-/// für die Arbeit ohne Netz bereitliegt (`offlineAvailabilityDetail` an der Seite, nicht in der Leiste).
-struct OfflineAvailabilityButton: View {
-    let availability: OfflineAvailability
-    @Binding var showsDetail: Bool
-
-    private var symbol: String {
-        switch availability.state {
+extension OfflineAvailability {
+    /// SF Symbol zum Stand auf dem Gerät.
+    var symbol: String {
+        switch state {
         case .complete: "checkmark.icloud"
         case .loading: "icloud.and.arrow.down"
         case .dataOnly: "icloud"
         }
-    }
-
-    var body: some View {
-        Button { showsDetail = true } label: {
-            Image(systemName: symbol)
-                .foregroundStyle(availability.state == .complete ? Theme.success : Theme.textSecondary)
-        }
-        .accessibilityLabel("Stand auf dem Gerät: \(availability.title)")
-        .accessibilityHint("Zeigt, was ohne Netz verfügbar ist")
-        .accessibilityIdentifier("offlineAvailability")
     }
 }
 

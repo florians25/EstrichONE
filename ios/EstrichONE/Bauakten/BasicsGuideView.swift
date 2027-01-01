@@ -217,8 +217,8 @@ struct BasicsGuideView: View {
                                 .accessibilityIdentifier("basicsOpen")
                         }
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                    .freeRow()
+                    .rowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
                 }
                 content(of: step)
             }
@@ -243,7 +243,7 @@ struct BasicsGuideView: View {
                     Label(item.title, systemImage: item.symbol)
                         .font(Typo.section)
                         .foregroundStyle(Theme.textPrimary)
-                        .listRowBackground(Color.clear)
+                        .freeRow()
                 }
                 content(of: item)
             }
@@ -339,7 +339,7 @@ struct BasicsGuideView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .fullRowSeparator()
+                .freeRow()
                 .accessibilityIdentifier("basicsParty")
             }
             Button {
@@ -550,7 +550,7 @@ struct BasicsFieldInput: View {
             }
         }
         .padding(.vertical, Space.xs)
-        .fullRowSeparator()
+        .freeRow()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("basicsField-\(field.key)")
     }
@@ -627,7 +627,7 @@ struct BasicsFieldInput: View {
     @ViewBuilder
     private var date: some View {
         if let day = current.string.flatMap({ CalendarDay.date($0) }) {
-            DatePicker(field.label, selection: Binding { day } set: { set(.string(CalendarDay.string($0))) }, displayedComponents: .date)
+            FormDate(field.label, selection: Binding { day } set: { set(.string(CalendarDay.string($0))) }, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
             Button(role: .destructive) { set(.null) } label: {
@@ -657,11 +657,6 @@ struct BasicsFieldInput: View {
 }
 
 extension View {
-    /// Trennlinie der Liste über die ganze Breite statt eingerückt am ersten Text neben einem Symbol.
-    func fullRowSeparator() -> some View {
-        alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-    }
-
     /// Großes, hinterlegtes Textfeld der geführten Erfassung (Basisdaten, Anlage, Abschnitte der Bauakte).
     func basicsTextInput() -> some View {
         font(Typo.body)
@@ -669,6 +664,7 @@ extension View {
             .padding(.vertical, Space.m)
             .frame(minHeight: PadEditor.control)
             .modifier(FocusedField())
+            .freeRow()
     }
 
     /// Rahmen aller Eingabefelder: weiß mit feiner Linie, beim Schreiben in Markenblau.

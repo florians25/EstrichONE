@@ -54,7 +54,6 @@ struct PlanBoardView: View {
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.hasPadBar) private var padBar
     @Environment(\.openURL) private var openURL
 
     @State private var date: Date
@@ -125,12 +124,6 @@ struct PlanBoardView: View {
         .pageTitle("Disposition")
         .appBarAdd("Einsatz anlegen", isActive: day != nil) { sheet = .create(nil) }
         .toolbar {
-            if day != nil, padBar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Einsatz anlegen") { sheet = .create(nil) }
-                        .accessibilityIdentifier("planBoardCreate")
-                }
-            }
             ToolbarItem(placement: .primaryAction) { pageMenu }
         }
         .task(id: dayText) { await load() }
@@ -327,8 +320,8 @@ struct PlanBoardView: View {
                     .foregroundStyle(Theme.accent)
                     .padding(.horizontal, Space.m + 2)
                     .frame(minHeight: Size.minTap)
-                    .background(Theme.accentSoft, in: Capsule())
-                    .contentShape(Capsule())
+                    .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Personen für \(job.title) wählen")
@@ -407,8 +400,8 @@ struct PlanBoardView: View {
             .foregroundStyle(hasConflict ? Theme.warning : Theme.textPrimary)
             .padding(.horizontal, Space.m + 2)
             .frame(minHeight: Size.minTap)
-            .background(hasConflict ? Theme.warningSoft : Theme.fill, in: Capsule())
-            .contentShape(Capsule())
+            .background(hasConflict ? Theme.warningSoft : Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .modifier(StaffingDraggable(enabled: allowsDragging, payload: StaffingDrag.payload(person.id, from: source), name: name))

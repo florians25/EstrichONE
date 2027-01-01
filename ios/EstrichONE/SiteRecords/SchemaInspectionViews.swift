@@ -84,8 +84,8 @@ struct SchemaInspectionView: View {
                 }
                 Section {
                     progressHeader
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                        .freeRow()
+                        .rowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
                 }
                 Section {
                     Toggle("Erstbegehung nicht notwendig", isOn: $notRequired.animation())

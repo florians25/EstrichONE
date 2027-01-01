@@ -222,13 +222,13 @@ struct CalendarQuickCreateView: View {
             Section {
                 Toggle("Ganztägig", isOn: $draft.allDay)
                     .accessibilityIdentifier("calendarQuickAllDay")
-                DatePicker("Beginn", selection: start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
-                DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                FormDate("Beginn", selection: start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                FormDate("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                 CalendarRepeatRows(draft: $draft)
             }
             if !calendars.isEmpty {
                 Section {
-                    Picker("Kalender", selection: $draft.calendarId) {
+                    FormPicker("Kalender", selection: $draft.calendarId) {
                         ForEach(calendars) { info in
                             Label {
                                 Text(info.name)
@@ -359,14 +359,13 @@ struct CalendarSidebar: View {
                                 row(layer.name, color: layer.color, hidden: isHidden) { toggle(layer.preferenceKey, isHidden) }
                                     .accessibilityIdentifier(layer.key == "planning" ? "calendarLayerPlanning" : "calendarLayerAbsences")
                                 if layer.key == "planning", layer.canSeeAll, !isHidden {
-                                    Picker("Einsätze", selection: Binding(get: { filter }, set: { value in
+                                    SegmentPicker("Einsätze", selection: Binding(get: { filter }, set: { value in
                                         filter = value
                                         setFilter(value)
                                     })) {
                                         Text("Meine").tag("mine")
                                         Text("Alle").tag("all")
                                     }
-                                    .pickerStyle(.segmented)
                                     .padding(.leading, 32)
                                     .padding(.vertical, Space.xs)
                                 }

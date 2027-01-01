@@ -428,47 +428,81 @@ struct RootToolbar: ViewModifier {
     /// Wartungssymbol oben links; die Heute-Seite zeigt die Wartung selbst (Hinweis und Abgleich-Symbol).
     var showsMaintenance = true
     @Environment(AppModel.self) private var model
-    @State private var explainsMaintenance = false
+    /// iPad: Beides steht in der Kopfzeile neben der Bildmarke (`RootBarMarks`).
+    @Environment(\.hasPadBar) private var padBar
 
     func body(content: Content) -> some View {
         content
             .toolbar {
-                if model.isDemo, !ShotOptions.hidesDemoMarks {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Menu {
-                            Section("Demomodus mit Beispieldaten. Es werden keine Daten gesendet.") {
-                                Button("Demo beenden", systemImage: "xmark.circle", role: .destructive) { model.requestDemo(false) }
-                                    .accessibilityIdentifier("endDemoButton")
-                            }
-                            DemoDisruptionMenu()
-                        } label: {
-                            Text("Demo")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                        }
-                        .accessibilityLabel("Demomodus")
-                        .accessibilityIdentifier("demoBanner")
-                    }
+                if !padBar, model.isDemo, !ShotOptions.hidesDemoMarks {
+                    ToolbarItem(placement: .topBarLeading) { DemoMark() }
                 }
-                if showsMaintenance, let message = maintenanceMessage {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { explainsMaintenance = true } label: {
-                            Label("Wartung", systemImage: "wrench.and.screwdriver.fill")
-                                .foregroundStyle(Theme.warning)
-                        }
-                        .accessibilityIdentifier("maintenanceBanner")
-                        .accessibilityHint(message)
-                    }
+                if !padBar, showsMaintenance, MaintenanceMark.message(model) != nil {
+                    ToolbarItem(placement: .topBarLeading) { MaintenanceMark() }
                 }
-            }
-            .alert("Wartung des Servers", isPresented: $explainsMaintenance) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("\(maintenanceMessage ?? "Der Server wird gewartet.")\n\n\(maintenanceNote)")
             }
     }
+}
 
-    private var maintenanceNote: String {
+/// Kennzeichen in der Kopfzeile des iPads: Demomodus und Wartung des Servers.
+struct RootBarMarks: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.isDemo, !ShotOptions.hidesDemoMarks {
+            DemoMark()
+                .padding(.horizontal, Space.m)
+                .frame(height: Size.minTap)
+                .background(Color(hex: 0x06173A), in: Capsule())
+        }
+        if MaintenanceMark.message(model) != nil {
+            MaintenanceMark()
+                .labelStyle(.iconOnly)
+                .frame(width: Size.minTap, height: Size.minTap)
+                .background(Theme.warningSoft, in: Circle())
+        }
+    }
+}
+
+private struct DemoMark: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu {
+            Section("Demomodus mit Beispieldaten. Es werden keine Daten gesendet.") {
+                Button("Demo beenden", systemImage: "xmark.circle", role: .destructive) { model.requestDemo(false) }
+                    .accessibilityIdentifier("endDemoButton")
+            }
+            DemoDisruptionMenu()
+        } label: {
+            Text("Demo")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+        }
+        .accessibilityLabel("Demomodus")
+        .accessibilityIdentifier("demoBanner")
+    }
+}
+
+private struct MaintenanceMark: View {
+    @Environment(AppModel.self) private var model
+    @State private var explains = false
+
+    var body: some View {
+        Button { explains = true } label: {
+            Label("Wartung", systemImage: "wrench.and.screwdriver.fill")
+                .foregroundStyle(Theme.warning)
+        }
+        .accessibilityIdentifier("maintenanceBanner")
+        .accessibilityHint(Self.message(model) ?? "")
+        .alert("Wartung des Servers", isPresented: $explains) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("\(Self.message(model) ?? "Der Server wird gewartet.")\n\n\(note)")
+        }
+    }
+
+    private var note: String {
         let sync = model.active?.sync
         if sync?.isRejectedByMaintenance == true { return "Sie können weiterarbeiten. Einträge bleiben auf dem Gerät und werden nach der Wartung übertragen." }
         return sync?.notices?.maintenance?.locksApps == false
@@ -476,7 +510,8 @@ struct RootToolbar: ViewModifier {
             : "Als Administrator können Sie weiterarbeiten. Für alle anderen ist die App bis zum Ende der Wartung gesperrt."
     }
 
-    private var maintenanceMessage: String? {
+    /// Text zur laufenden Wartung; ohne Wartung `nil`.
+    static func message(_ model: AppModel) -> String? {
         guard let sync = model.active?.sync else { return nil }
         if let message = sync.maintenanceMessage { return message }
         if let maintenance = sync.notices?.maintenance, maintenance.active { return maintenance.message ?? "Der Server wird gewartet." }

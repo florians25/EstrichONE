@@ -148,11 +148,13 @@ enum Space {
 /// Eckradien (immer `.continuous`).
 enum Radius {
     static let xs: CGFloat = 6
+    /// Kennzeichen (Status, Zähler mit Text).
+    static let chip: CGFloat = 8
     static let s: CGFloat = 10
-    static let m: CGFloat = 13
-    static let l: CGFloat = 16
+    static let m: CGFloat = 12
+    static let l: CGFloat = 14
     /// Karten.
-    static let xl: CGFloat = 18
+    static let xl: CGFloat = 14
 }
 
 /// Feste Größen: Tippflächen nie unter 44 pt; Schaltflächen sind Systemschaltflächen (`EstrichButtonStyle`).

@@ -22,7 +22,7 @@ struct CustomerFields: View {
         }
         .padding(.vertical, Space.xxs)
         // Trennstrich über die ganze Breite; ohne Angabe beginnt er am zentrierten Text der ersten Kachel.
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        .freeRow()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("customerKindPicker")
         FieldBox(customer.isCompany ? "Firmenname" : "Vor- und Nachname", required: true) {
@@ -80,7 +80,7 @@ struct CustomerFields: View {
                     .basicsTextInput()
             }
         }
-        .listRowSeparator(.hidden)
+        .freeRow()
         // Kundennummer nur aus dem Nummernkreis (Server): schreibgeschützt, ohne weitere Hinweise.
         LabeledContent("Kundennummer") {
             Text("wird automatisch vergeben").foregroundStyle(Theme.textSecondary)

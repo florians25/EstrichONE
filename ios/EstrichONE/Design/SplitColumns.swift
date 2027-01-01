@@ -13,9 +13,9 @@ enum SplitColumns {
 
     /// Breite, die der Inhalt neben der Liste mindestens behalten soll (Bauakte mit Schnellaktionen in einer Zeile).
     static let minimumDetailWidth: CGFloat = 580
-    /// Ansicht „Vor Ort“ der Bauakte ab dieser Breite (iPad 11 Zoll hochkant).
-    static let onSiteContent: CGFloat = 720
-    /// Ab dieser Breite teilt sich der Inhalt selbst in zwei Spalten (Bauakte mit Bereich, Kunde mit Bauakten).
+    /// Bauakte ab dieser Breite in zwei Spalten (iPad 11 Zoll hochkant, neben der Liste im Querformat).
+    static let twoColumnBauakte: CGFloat = 720
+    /// Ab dieser Breite teilt sich der Inhalt selbst in zwei Spalten (Kunde mit Bauakten).
     static let twoColumnContent: CGFloat = 860
 
     /// Passen Liste und Inhalt nebeneinander? Unbekannte Breite (noch nicht gemessen) zählt als breit.
@@ -68,6 +68,7 @@ struct PadSplit<Selection: Equatable, Master: View, Detail: View>: View {
         PadSplitLayout(showsBoth: showsList && showsDetail) {
             list()
                 .environment(\.isSidebarColumn, true)
+                .overlay(alignment: .trailing) { if showsDetail { Theme.separator.frame(width: 1).ignoresSafeArea(edges: .bottom) } }
                 .opacity(showsList ? 1 : 0)
                 .allowsHitTesting(showsList)
                 .accessibilityHidden(!showsList)
@@ -123,13 +124,5 @@ struct MasterRow<ID: Hashable, Label: View>: View {
         } else {
             NavigationLink(value: id, label: label)
         }
-    }
-}
-
-extension View {
-    /// Gewählte Zeile der Listenspalte: zart blau hinterlegt.
-    func selectedRow(_ isSelected: Bool) -> some View {
-        listRowBackground(isSelected ? Theme.accentSoft : Theme.surface)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

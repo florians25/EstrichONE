@@ -6,7 +6,7 @@ enum ButtonRank {
     case primary
     /// Früher eigene Akzentfarbe; heute gleich `primary` (eine Akzentfarbe).
     case accent
-    /// Zart getönt, Schrift in Markenblau – Nebenaktionen.
+    /// Weiß mit feinem Rand, Schrift in Markenblau: Nebenaktionen.
     case secondary
     /// Nur Schrift; beim Drücken eine getönte Fläche.
     case tertiary
@@ -15,43 +15,71 @@ enum ButtonRank {
 }
 
 enum ButtonSize {
-    /// Standard für Formulare und Einrichtung (`.controlSize(.regular)`, etwas mehr Höhe, damit die Tippfläche 44 pt erreicht).
+    /// Standard für Formulare und Einrichtung, 48 pt hoch.
     case regular
-    /// Kompakt in Zeilen und Leisten (`.controlSize(.regular)` des Systems).
+    /// Kompakt in Zeilen und Leisten, 44 pt hoch.
     case compact
 }
 
-/// Schaltflächen von EstrichONE als Systemschaltflächen: `primary` bzw. `accent` `.borderedProminent`, `secondary` `.bordered`,
-/// `tertiary` `.borderless`, `destructive` `.bordered` in Rot. Form, Druckzustand, Haptik und Liquid Glass (ab iOS 26) kommen vom
-/// System; Schrift und Größe folgen Dynamic Type. `fullWidth` streckt die Beschriftung über die ganze Breite.
+/// Schaltflächen von EstrichONE, überall gleich: `primary` bzw. `accent` markenblau gefüllt mit weißer Schrift, `secondary` weiß
+/// mit feinem Rand und blauer Schrift, `tertiary` nur Schrift, `destructive` wie `secondary` in Rot. Nebeneinanderliegende sind
+/// gleich hoch. `fullWidth` streckt die Beschriftung über die ganze Breite. Die Schrift folgt Dynamic Type.
 struct EstrichButtonStyle: PrimitiveButtonStyle {
     var rank: ButtonRank = .primary
     var size: ButtonSize = .regular
     var fullWidth = false
 
-    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        let prominent = rank == .primary || rank == .accent
-        let button = Button(role: rank == .destructive ? .destructive : configuration.role, action: configuration.trigger) {
+        Button(role: rank == .destructive ? .destructive : configuration.role, action: configuration.trigger) {
             configuration.label
-                .labelStyle(TightLabelStyle())
-                .multilineTextAlignment(.center)
-                .modifier(ButtonLines(fullWidth: fullWidth))
-                .modifier(BrandInk(isOn: prominent))
-                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? 30 : nil)
         }
-        .controlSize(.regular)
-        .buttonBorderShape(.roundedRectangle(radius: Radius.m))
-        switch rank {
-        case .primary, .accent:
-            button.buttonStyle(.borderedProminent).tint(Theme.brand)
-        case .secondary:
-            button.buttonStyle(.bordered).tint(Theme.accent)
-        case .tertiary:
-            button.buttonStyle(.borderless).tint(Theme.accent).frame(minHeight: Size.minTap)
-        case .destructive:
-            button.buttonStyle(.bordered).tint(Theme.danger)
-        }
+        .buttonStyle(FlatButtonStyle(rank: rank, size: size, fullWidth: fullWidth))
+    }
+}
+
+private struct FlatButtonStyle: ButtonStyle {
+    let rank: ButtonRank
+    let size: ButtonSize
+    let fullWidth: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        FlatButtonBody(configuration: configuration, rank: rank, size: size, fullWidth: fullWidth)
+    }
+}
+
+private struct FlatButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let rank: ButtonRank
+    let size: ButtonSize
+    let fullWidth: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var isFilled: Bool { rank == .primary || rank == .accent }
+    private var ink: Color { isFilled ? Theme.onBrand : rank == .destructive ? Theme.danger : Theme.accent }
+    private var fill: Color {
+        let pressed = configuration.isPressed
+        if isFilled { return pressed ? Theme.brandPressed : Theme.brand }
+        if rank == .tertiary { return pressed ? Theme.fill : .clear }
+        return pressed ? Theme.fillStrong : Theme.surface
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+        configuration.label
+            .labelStyle(TightLabelStyle())
+            .font(size == .regular ? Typo.headline : Typo.subheadStrong)
+            .multilineTextAlignment(.center)
+            .modifier(ButtonLines(fullWidth: fullWidth))
+            .foregroundStyle(ink)
+            .padding(.horizontal, rank == .tertiary ? Space.s : size == .regular ? Space.l : Space.m)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? 48 : Size.minTap)
+            .background(fill, in: shape)
+            .overlay(shape.strokeBorder(isFilled || rank == .tertiary ? .clear : Theme.fieldBorder, lineWidth: 1))
+            .contentShape(shape)
+            .hoverEffect(.highlight)
+            .opacity(isEnabled ? 1 : 0.45)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: configuration.isPressed) { _, pressed in pressed }
     }
 }
 
@@ -64,20 +92,6 @@ private struct ButtonLines: ViewModifier {
         content
             .lineLimit(fullWidth && !typeSize.isAccessibilitySize ? 1 : 2)
             .minimumScaleFactor(0.8)
-    }
-}
-
-/// Weiße, fette Schrift auf blauen Knöpfen; gesperrte Knöpfe färbt das System.
-private struct BrandInk: ViewModifier {
-    let isOn: Bool
-    @Environment(\.isEnabled) private var isEnabled
-
-    func body(content: Content) -> some View {
-        if isOn, isEnabled {
-            content.fontWeight(.bold).foregroundStyle(Theme.onBrand)
-        } else {
-            content
-        }
     }
 }
 
@@ -94,7 +108,7 @@ struct TightLabelStyle: LabelStyle {
 }
 
 /// Aktion als Kachel: kleines Symbol über kurzer Beschriftung, wie die Schnellaktionen der Kontakte-App. Für Leisten mit drei bis
-/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 48 pt hoch, ruhig getönt. `primary` ist blau gefüllt.
+/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 62 pt hoch, hell mit Rand und blauer Schrift. `primary` ist blau gefüllt.
 struct ActionTileStyle: ButtonStyle {
     var rank: ButtonRank = .secondary
 
@@ -114,11 +128,12 @@ private struct ActionTileBody: View {
         let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
         configuration.label
             .labelStyle(VerticalLabelStyle(iconTint: prominent ? Theme.onBrand : Theme.accent))
-            .foregroundStyle(prominent ? Theme.onBrand : Theme.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: Size.tile)
+            .foregroundStyle(prominent ? Theme.onBrand : Theme.accent)
+            .frame(maxWidth: .infinity, minHeight: 62)
             .background {
-                shape.fill(prominent ? (pressed ? Theme.brandPressed : Theme.brand) : (pressed ? Theme.fillStrong : Theme.fill))
+                shape.fill(prominent ? (pressed ? Theme.brandPressed : Theme.brand) : (pressed ? Theme.fillStrong : Theme.canvas))
             }
+            .overlay(shape.strokeBorder(prominent ? .clear : Theme.separator, lineWidth: 1))
             .contentShape(shape)
             .hoverEffect(.highlight)
             .scaleEffect(pressed ? 0.96 : 1)
@@ -134,12 +149,12 @@ private struct VerticalLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         VStack(spacing: 2) {
             configuration.icon
-                .font(.callout.weight(SymbolWeight.content))
+                .font(.title3.weight(.medium))
                 .foregroundStyle(iconTint)
-                .frame(height: 20)
+                .frame(height: 24)
                 .accessibilityHidden(true)
             configuration.title
-                .font(.caption.weight(.medium))
+                .font(.footnote.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -384,12 +399,12 @@ struct RowButtonStyle: ButtonStyle {
 extension View {
     /// Hauptaktion über die ganze Breite.
     func primaryActionStyle() -> some View {
-        buttonStyle(EstrichButtonStyle(rank: .primary, size: .regular, fullWidth: true))
+        buttonStyle(EstrichButtonStyle(rank: .primary, size: .regular, fullWidth: true)).freeRow()
     }
 
     /// Nebenaktion neben oder unter einer Hauptaktion.
     func secondaryActionStyle() -> some View {
-        buttonStyle(EstrichButtonStyle(rank: .secondary, size: .regular, fullWidth: true))
+        buttonStyle(EstrichButtonStyle(rank: .secondary, size: .regular, fullWidth: true)).freeRow()
     }
 
     /// Kurzform für die übrigen Stufen und Größen.

@@ -92,12 +92,13 @@ struct CrewPlanView: View {
 
     /// Liste (iPhone, schmale Fenster, Reihenfolge ändern).
     private var list: some View {
-        List {
+        // Umsortieren durch Ziehen kann nur die Systemliste.
+        List(system: editMode.isEditing) {
             Section {
                 DayStrip(day: $day) { choosingDate = true }
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            .freeRow()
+            .rowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             statusSection
             if let plan {
                 ForEach(plan.sortedCrews) { crew in crewSection(crew, plan: plan) }
@@ -288,7 +289,7 @@ struct CrewPlanView: View {
                 case .swapCrews: sheet = .swapCrews(crew: crew)
                 }
             }
-            .listRowBackground(crew.isMine ? Theme.accentSoft : Theme.surface)
+            .selectedRow(crew.isMine)
             if crew.stops.isEmpty {
                 Text(crew.available.isEmpty ? "Heute nicht besetzt" : "Noch keine Baustelle")
                     .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
@@ -683,7 +684,7 @@ struct CrewCardHeader: View {
                         .foregroundStyle(Theme.accent)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Theme.accentSoft, in: Capsule())
+                        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                         .accessibilityLabel("Meine Kolonne")
                 }
                 Spacer(minLength: Space.s)
@@ -751,7 +752,7 @@ struct CrewCardHeader: View {
                 .foregroundStyle(Theme.accent)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Theme.accentSoft, in: Capsule())
+                .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                 .fixedSize()
         }
         .buttonStyle(.borderless)
@@ -788,11 +789,7 @@ struct PlanStatusBar: View {
                 Spacer(minLength: Space.s)
                 if let actionTitle, let action {
                     Button(actionTitle, action: action)
-                        .font(Typo.metaStrong)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                        .tint(Theme.accent)
+                        .estrichButton(.secondary)
                         .fixedSize()
                 }
             }

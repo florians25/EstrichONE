@@ -33,10 +33,10 @@ struct SplitColumnsTests {
         #expect(1194 - SplitColumns.listWidth(for: 1194) < SplitColumns.twoColumnContent)
     }
 
-    @Test("iPad 11 Zoll hochkant: Vor-Ort-Ansicht der Bauakte bleibt erhalten")
-    func onSitePortrait() {
-        #expect(834 >= SplitColumns.onSiteContent)
-        #expect(1194 - SplitColumns.listWidth >= SplitColumns.onSiteContent)
+    @Test("iPad 11 Zoll hochkant: Bauakte in zwei Spalten")
+    func bauakteColumns() {
+        #expect(834 >= SplitColumns.twoColumnBauakte)
+        #expect(1194 - SplitColumns.listWidth >= SplitColumns.twoColumnBauakte)
     }
 
     @Test("Noch nicht gemessen: beide Spalten, nichts wird vorab ausgeblendet")

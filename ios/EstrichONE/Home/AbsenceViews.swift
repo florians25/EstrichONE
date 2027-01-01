@@ -215,7 +215,7 @@ struct AbsenceOverviewView: View {
         let changePending = request.status == .approved && mine.pendingChange(of: request) != nil
         return AbsenceRequestRow(request: request, showsName: false, changePending: changePending)
             .id(request.id)
-            .listRowBackground(highlighted == request.id ? Theme.accentSoft : Theme.surface)
+            .selectedRow(highlighted == request.id)
             .swipeActions(edge: .trailing) {
                 if request.canCancel && !showsCached {
                     Button(request.status == .approved ? "Stornieren" : "Zurückziehen", systemImage: "xmark.circle", role: .destructive) { cancelling = request }
@@ -471,8 +471,8 @@ struct AbsenceRequestSheet: View {
                         types.first { $0.id == id }?.name ?? ""
                     }
                 }
-                DatePicker("Von", selection: $from, displayedComponents: .date)
-                DatePicker("Bis einschließlich", selection: $to, in: from..., displayedComponents: .date)
+                FormDate("Von", selection: $from, displayedComponents: .date)
+                FormDate("Bis einschließlich", selection: $to, in: from..., displayedComponents: .date)
             }
             Section("Vorschau") {
                 if let problem = draft.problem {
@@ -598,17 +598,14 @@ struct AbsenceApprovalsView: View {
                     AbsenceRequestRow(request: item)
                     HStack(spacing: Space.s) {
                         Button { Task { await decide(item, approve: true, comment: nil) } } label: {
-                            Label("Genehmigen", systemImage: "checkmark").lineLimit(1).frame(maxWidth: .infinity, minHeight: 36)
+                            Label("Genehmigen", systemImage: "checkmark")
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.success)
+                        .estrichButton(.primary, fullWidth: true)
                         Button { reason = ""; rejecting = item } label: {
-                            Label("Ablehnen", systemImage: "xmark").lineLimit(1).frame(maxWidth: .infinity, minHeight: 36)
+                            Label("Ablehnen", systemImage: "xmark")
                         }
-                        .buttonStyle(.bordered)
-                        .tint(Theme.danger)
+                        .estrichButton(.destructive, fullWidth: true)
                     }
-                    .controlSize(.regular)
                 }
                 .padding(.vertical, Space.xs)
             }

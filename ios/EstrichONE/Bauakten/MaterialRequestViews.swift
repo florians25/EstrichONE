@@ -145,14 +145,13 @@ struct MaterialRequestScreen: View {
             } else {
                 Section {
                     if access.canRequest {
-                        Picker("Ansicht", selection: $tab.animation(.snappy)) {
+                        SegmentPicker("Ansicht", selection: $tab.animation(.snappy)) {
                             Text("Erfassen").tag(Tab.request)
                             Text(requestedCount > 0 ? "Bisher erfasst (\(requestedCount))" : "Bisher erfasst").tag(Tab.status)
                         }
-                        .pickerStyle(.segmented)
                         .labelsHidden()
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
+                        .freeRow()
+                        .rowInsets(EdgeInsets())
                         .accessibilityIdentifier("materialTab")
                     }
                 } header: {
@@ -161,7 +160,7 @@ struct MaterialRequestScreen: View {
                 if !loaded, lines.isEmpty {
                     ProgressView("Material wird geladen")
                         .frame(maxWidth: .infinity, minHeight: 120)
-                        .listRowBackground(Color.clear)
+                        .freeRow()
                 } else if shownTab == .request {
                     entrySection
                     draftSection
@@ -193,7 +192,7 @@ struct MaterialRequestScreen: View {
                 MaterialEntryField(text: $entryText, quantity: $entryQuantity, unit: $entryUnit, group: group, read: read) { Task { await addEntry() } }
             }
             .padding(.vertical, Space.xs)
-            .listRowSeparator(.hidden)
+            .freeRow()
             Picker(selection: $floor) {
                 Text("Ohne Angabe").tag("")
                 ForEach(floors, id: \.self) { Text($0).tag($0) }
@@ -288,11 +287,10 @@ struct MaterialRequestScreen: View {
             let days = Set(drafts.map { $0.neededBy ?? "" })
             let needed = days.count == 1 ? drafts[0].neededBy.flatMap { CalendarDay.date($0) } : nil
             Section {
-                Picker("Lieferart", selection: Binding(get: { Set(drafts.map(\.delivery)).count == 1 ? drafts[0].delivery : nil },
+                SegmentPicker("Lieferart", selection: Binding(get: { Set(drafts.map(\.delivery)).count == 1 ? drafts[0].delivery : nil },
                                                        set: { mode in if let mode { Task { await updateAll { $0.setDelivery(mode) } } } })) {
                     ForEach(MaterialDeliveryMode.allCases) { Text($0.shortTitle).tag(MaterialDeliveryMode?.some($0)) }
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier("shoppingAllDelivery")
                 Toggle("Termin angeben", isOn: Binding(get: { days != [""] }, set: { on in
                     let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
@@ -300,7 +298,7 @@ struct MaterialRequestScreen: View {
                 }))
                 .accessibilityIdentifier("shoppingAllNeeded")
                 if days != [""] {
-                    DatePicker("Benötigt bis", selection: Binding(get: { needed ?? .now }, set: { date in
+                    FormDate("Benötigt bis", selection: Binding(get: { needed ?? .now }, set: { date in
                         Task { await updateAll { $0.setNeededBy(CalendarDay.string(date)) } }
                     }), in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
@@ -363,7 +361,7 @@ struct MaterialRequestScreen: View {
             Section {
                 ContentUnavailableView("Noch nichts erfasst", systemImage: "shippingbox",
                                        description: Text("Hier sehen Sie, was offen, bestellt oder geliefert ist."))
-                    .listRowBackground(Color.clear)
+                    .freeRow()
             }
         }
         ForEach(sections) { section in
@@ -871,7 +869,7 @@ private struct MaterialArticlePicker: View {
                 if items.isEmpty {
                     ContentUnavailableView(query.isEmpty ? "Keine Artikel" : "Kein Artikel gefunden", systemImage: "magnifyingglass",
                                            description: Text("Material ohne Artikel können Sie direkt hinschreiben oder diktieren."))
-                        .listRowBackground(Color.clear)
+                        .freeRow()
                 }
                 ForEach(items) { suggestionRow($0) }
             }
@@ -1103,7 +1101,7 @@ struct DraftLineRow: View {
                 }
             }
         }
-        .listRowInsets(EdgeInsets(top: Space.xxs, leading: Space.l, bottom: 0, trailing: Space.l))
+        .rowInsets(EdgeInsets(top: Space.xxs, leading: Space.l, bottom: 0, trailing: Space.l))
         .accessibilityElement(children: .contain)
     }
 
@@ -1213,7 +1211,7 @@ struct ShoppingLineRow: View {
                     .accessibilityLabel("In einer Bestellung, Änderungen nur durch das Büro")
             }
         }
-        .listRowInsets(EdgeInsets(top: 0, leading: Space.l, bottom: 0, trailing: Space.l))
+        .rowInsets(EdgeInsets(top: 0, leading: Space.l, bottom: 0, trailing: Space.l))
         .accessibilityElement(children: .contain)
     }
 
@@ -1293,8 +1291,7 @@ struct MaterialMerchantField: View {
                         } label: {
                             Text(merchant).font(Typo.subhead).lineLimit(1)
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
+                        .estrichButton(.secondary)
                         .accessibilityLabel("Bestellt bei \(merchant)")
                         .accessibilityIdentifier("materialMerchantSuggestion")
                     }
@@ -1399,10 +1396,10 @@ struct ShoppingLineEditor: View {
                                 .labelsHidden()
                         }
                     }
-                    Picker("Einheit", selection: $line.unit) {
+                    FormPicker("Einheit", selection: $line.unit) {
                         ForEach(ShoppingUnits.choices(including: line.unit), id: \.self) { Text($0).tag($0) }
                     }
-                    Picker("Geschoss", selection: $floor) {
+                    FormPicker("Geschoss", selection: $floor) {
                         Text("Ohne Angabe").tag("")
                         ForEach(floorChoices, id: \.self) { Text($0).tag($0) }
                     }
@@ -1418,15 +1415,14 @@ struct ShoppingLineEditor: View {
                     }
                 }
                 Section {
-                    Picker("Lieferart", selection: Binding(get: { line.delivery }, set: { line.deliveryMode = $0 })) {
+                    SegmentPicker("Lieferart", selection: Binding(get: { line.delivery }, set: { line.deliveryMode = $0 })) {
                         ForEach(MaterialDeliveryMode.allCases) { mode in
                             Text(mode.shortTitle).tag(mode)
                         }
                     }
-                    .pickerStyle(.segmented)
                     .accessibilityIdentifier("shoppingEditDelivery")
                     Toggle("Benötigt bis", isOn: $hasDate.animation())
-                    if hasDate { DatePicker("Datum", selection: $date, in: Date.now.addingTimeInterval(-86_400)..., displayedComponents: .date) }
+                    if hasDate { FormDate("Datum", selection: $date, in: Date.now.addingTimeInterval(-86_400)..., displayedComponents: .date) }
                     FormTextField(title: "Bemerkung", text: $note, prompt: "z. B. bitte vor 8 Uhr", lines: 1...4, dictation: true, identifier: "shoppingEditNote")
                 } footer: {
                     Text(line.delivery == .pickup ? "Das Material wird im Lager abgeholt." : "Das Material wird auf die Baustelle geliefert.")
