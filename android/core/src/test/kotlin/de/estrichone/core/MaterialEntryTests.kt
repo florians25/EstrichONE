@@ -108,6 +108,19 @@ class MaterialEntryTests {
         assertEquals(MaterialGroup.defaults, MaterialGroup.all(ValueLists(emptyList())))
     }
 
+    @Test fun singleKeepsOnePosition() {
+        fun check(key: String, text: String, expected: String?) = assertEquals(expected,
+            MaterialEntryParser.single(text, MaterialGroup.defaults.first { it.key == key })?.let { "${ShoppingLine.text(it.quantity)}|${it.unit ?: ""}|${it.name}" }, text)
+        check("other", "10 Rollen Folie und Klebeband", "10|Rolle|Folie und Klebeband")
+        check("other", "Folie, 4 m breit", "1||Folie, 4 m breit")
+        check("other", "noch 5 Sack Zement", "5|Sack|Zement")
+        check("other", "", null)
+        check("sand", "", "1|t|Sand")
+        check("sand", "0/8", "1|t|Sand 0/8")
+        check("sand", "5 t 0/8", "5|t|Sand 0/8")
+        check("cement", "20", "20|Sack|Zement")
+    }
+
     @Test fun orderedWithMerchant() {
         val line = ShoppingLine(description = "Sand 0/8", quantity = 5.0, unit = "t")
         val ordered = line.ordered(true).orderedFrom(" Baustoffhandel Muster ")

@@ -54,12 +54,26 @@ object MaterialEntryParser {
      * 20 Sack „Zement“. Nennt der Text schon eine Gruppe oder ein bekanntes Material, bleiben die Bezeichnungen, wie sie sind.
      */
     fun parse(text: String, group: MaterialGroup?, groups: List<MaterialGroup> = MaterialGroup.defaults,
-              known: List<ShoppingSuggestion> = emptyList()): List<MaterialEntry> {
-        if (group == null || group.isFree) return parse(text)
+              known: List<ShoppingSuggestion> = emptyList()): List<MaterialEntry> = grouped(text, parse(text), group, groups, known)
+
+    /**
+     * Genau eine Position aus dem Textfeld (wie auf iOS): Komma und „und“ gehören zur Bezeichnung. Eine Menge mit Einheit im Text („5 t 0/8“)
+     * wird übernommen; `null` ohne Bezeichnung.
+     */
+    fun single(text: String, group: MaterialGroup?, groups: List<MaterialGroup> = MaterialGroup.defaults,
+               known: List<ShoppingSuggestion> = emptyList()): MaterialEntry? {
+        var words = text.split(' ', '\t', '\n', '\r', '\u00A0').filter { it.isNotEmpty() && it !in setOf("-", "*", "•") }
+        while (words.size > 1 && key(words[0]) in fillers) words = words.drop(1)
+        return grouped(text, listOfNotNull(if (words.isEmpty()) null else entry(words)), group, groups, known).firstOrNull()
+    }
+
+    private fun grouped(text: String, entries: List<MaterialEntry>, group: MaterialGroup?, groups: List<MaterialGroup>,
+                        known: List<ShoppingSuggestion>): List<MaterialEntry> {
+        if (group == null || group.isFree) return entries
         val plain = text.trim()
         if (plain.isEmpty()) return listOf(MaterialEntry(1.0, group.unit, group.label))
         number(plain)?.takeIf { it > 0 }?.let { return listOf(MaterialEntry(it, group.unit, group.label)) }
-        val read = parse(text).map { entry ->
+        val read = entries.map { entry ->
             if (entry.unit != null) return@map entry
             unit(entry.name)?.let { return@map MaterialEntry(entry.quantity, it, group.label) }
             // „0/8 5 t“: lose Ware mit der Menge am Ende.

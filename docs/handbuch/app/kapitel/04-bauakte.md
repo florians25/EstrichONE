@@ -615,7 +615,7 @@ nur lesend; Abschläge und Schlussrechnung erstellt das Büro.
 
 ## Material
 
-![Material anfordern](bilder/iphone-bauakte-anforderung-eingabe.jpg "Material hinschreiben oder diktieren, auch mehrere Positionen auf einmal"){rechts}
+![Material anfordern](bilder/iphone-bauakte-anforderung-eingabe.jpg "Gruppe, Material, Menge und Einheit, eine Position nach der anderen"){rechts}
 
 Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). So
 kommen Sie hin:
@@ -629,17 +629,17 @@ Die Ansicht hat zwei Reiter: **Anfordern** und **Stand** (mit der Anzahl der ang
 
 1. **Gruppe wählen, Material hinschreiben oder diktieren.** Unter **Was wird gebraucht?** stehen **Sand**, **Zement**,
    **Dämmung** und **Sonstiges**. Unter **Sand** genügt „5 t 0/8“, unter **Zement** „20“ für 20 Sack. Unter **Sonstiges**
-   tippen Sie einfach ein, was fehlt, zum Beispiel „10 Rollen Randdämmstreifen“. Oder Sie tippen auf das **Mikrofon** und sprechen. Mehrere Positionen auf einmal gehen
-   auch: „10 Rollen Folie, fünf Sack Zement und 2 Paletten EPS 40 mm“ ergibt drei Positionen mit Menge und Einheit. Maße
-   wie „40 mm“ bleiben in der Bezeichnung.
-2. **Auf die Liste** (oder die Eingabetaste) übernimmt die Positionen. Am Ende des Diktats geschieht das von selbst.
-3. Darunter stehen bis zu vier **zuletzt verwendete** Materialien; ein Tipp legt sie auf die Liste.
+   tippen Sie einfach ein, was fehlt, zum Beispiel „Randdämmstreifen“. Oder Sie tippen auf das **Mikrofon** und sprechen.
+2. **Menge** und **Einheit** stehen darunter. Zum Überschreiben die Zahl antippen. Nennen Sie beides schon im Text („10 Rollen
+   Randdämmstreifen“), füllt die App die Felder selbst.
+3. **Auf die Liste** (oder die Eingabetaste) übernimmt die Position, danach ist das Feld frei für die nächste. Am Ende des
+   Diktats geschieht das von selbst.
 4. **Geschoss** (z. B. EG oder OG) gilt für alle Positionen, die Sie danach hinzufügen.
 5. **Ihre Liste**: Mengen mit **Minus** und **Plus** anpassen, daneben die **Einheit** als Menü. Im
    Büro lässt sich die Position hier schon als **Bestellt** anhaken, auf Wunsch mit dem Händler. Unter **Für alle
    Positionen** wählen Sie einmal **Lieferart** und den Termin.
 6. Unten **Anfordern** tippen, z. B. **3 Positionen anfordern**. Alle Positionen gehen ans Büro, auch ohne Verbindung
-   („wird übertragen“). Danach zeigt die App den Reiter **Stand**.
+   („wird übertragen“). Brauchen Sie nur eine Position, tippen Sie nach der Eingabe direkt auf **Anfordern**. Danach zeigt die App den Reiter **Stand**.
 
 Ganz unten stehen zwei weitere Wege: **Letzte Anforderung übernehmen** füllt die leere Liste mit den Positionen vom letzten
 Mal, **Aus Artikeln wählen** öffnet die Suche in den Artikeln des Betriebs.

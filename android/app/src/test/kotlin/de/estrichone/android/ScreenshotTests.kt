@@ -947,10 +947,10 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun materialUebersicht() = main("material-uebersicht", Tab.More, listOf(Route.MaterialOverview))
 
-    /** Material anfordern: mehrere Positionen in einem Satz, noch nicht übernommen. */
+    /** Material anfordern: eine Position mit Menge und Einheit, noch nicht übernommen. */
     @Test
     fun materialEingabe() {
-        de.estrichone.android.ui.ShoppingPreset.text = "5 t 0/8 und 2 t 0/2"
+        de.estrichone.android.ui.ShoppingPreset.text = "5 t 0/8"
         de.estrichone.android.ui.ShoppingPreset.group = "sand"
         try {
             main("material-eingabe", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH)))

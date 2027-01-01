@@ -37,6 +37,9 @@ struct MaterialRequestScreen: View {
     @State private var catalog: OrderCatalog?
     @State private var recents: [ShoppingSuggestion] = []
     @State private var entryText = ""
+    /// Von Hand gewählt; `nil`: aus dem Text bzw. der Gruppe.
+    @State private var entryQuantity: Double?
+    @State private var entryUnit: String?
     @State private var groups = MaterialGroup.defaults
     @State private var groupKey = MaterialGroup.other
     @State private var merchants: [String] = []
@@ -183,13 +186,6 @@ struct MaterialRequestScreen: View {
 
     private var requestedCount: Int { lines.count - drafts }
 
-    /// Höchstens vier zuletzt verwendete Materialien, die noch nicht auf der Liste stehen.
-    private var recentItems: [ShoppingSuggestion] {
-        let drafts = draftLines
-        let items = ShoppingSuggestions.list(query: "", catalog: nil, recents: recents, frequent: ShoppingSuggestions.frequent(lines), limit: 10)
-        return Array(items.filter { item in !drafts.contains { item.matches($0) } }.prefix(4))
-    }
-
     private var entrySection: some View {
         Section {
             VStack(alignment: .leading, spacing: Space.m) {
@@ -198,26 +194,7 @@ struct MaterialRequestScreen: View {
                 } else {
                     groupPicker.pickerStyle(.menu)
                 }
-                MaterialEntryField(text: $entryText, group: group, read: read) { Task { await addEntries() } }
-                let items = recentItems
-                if !items.isEmpty {
-                    FlowLayout(spacing: Space.s) {
-                        ForEach(items) { item in
-                            Button { Task { await add(item) } } label: {
-                                // Kein Label: In einer Liste bliebe davon nur das Symbol übrig.
-                                HStack(spacing: Space.xs) {
-                                    Image(systemName: "plus").accessibilityHidden(true)
-                                    Text(item.tileName).lineLimit(1)
-                                }
-                                .font(Typo.subhead)
-                            }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
-                            .accessibilityLabel("\(item.name) hinzufügen")
-                            .accessibilityIdentifier("materialRecent")
-                        }
-                    }
-                }
+                MaterialEntryField(text: $entryText, quantity: $entryQuantity, unit: $entryUnit, group: group, read: read) { Task { await addEntry() } }
             }
             .padding(.vertical, Space.xs)
             Picker(selection: $floor) {
@@ -231,7 +208,7 @@ struct MaterialRequestScreen: View {
         } header: {
             Text("Was wird gebraucht?")
         } footer: {
-            Text("Auch mehrere Positionen auf einmal: „10 Rollen Folie und 5 Sack Zement“. Das Geschoss gilt für neue Positionen.")
+            Text("Das Geschoss gilt für neue Positionen.")
         }
     }
 
@@ -244,9 +221,17 @@ struct MaterialRequestScreen: View {
         .accessibilityIdentifier("materialGroup")
     }
 
-    private func read(_ text: String) -> [MaterialEntry] {
-        MaterialEntryParser.parse(text, group: group, groups: groups, known: ShoppingSuggestions.known(catalog: catalog, recents: recents))
+    private func read(_ text: String) -> MaterialEntry? {
+        MaterialEntryParser.single(text, group: group, groups: groups, known: ShoppingSuggestions.known(catalog: catalog, recents: recents))
     }
+
+    /// Position, wie sie auf die Liste kommt.
+    private var pending: MaterialEntry? {
+        read(entryText).map { MaterialEntry(quantity: entryQuantity ?? $0.quantity, unit: entryUnit ?? $0.unit, name: $0.name) }
+    }
+
+    /// Eingetippt, aber noch nicht auf der Liste: „Anfordern“ nimmt die Position mit.
+    private var hasPending: Bool { !entryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pending != nil }
 
     /// Weitere Wege zur Liste, bewusst nachrangig: Artikel aus dem Stamm und die letzte Anforderung.
     private var moreSection: some View {
@@ -276,17 +261,17 @@ struct MaterialRequestScreen: View {
         }
     }
 
-    /// Text aus dem Eingabefeld als Positionen auf die Liste; das Feld ist danach leer für die nächsten.
-    private func addEntries() async {
-        let entries = read(entryText)
-        guard !entries.isEmpty else { return }
+    /// Die Position aus Text, Menge und Einheit auf die Liste; die Felder sind danach leer für die nächste.
+    private func addEntry() async {
+        guard let entry = pending else { return }
         entryText = ""
+        entryQuantity = nil
+        entryUnit = nil
         let known = ShoppingSuggestions.known(catalog: catalog, recents: recents)
-        await updateAll { $0.add(entries, floor: floor.isEmpty ? nil : floor, known: known) }
-        for entry in entries { await service?.rememberRecent(entry.suggestion(known: known)) }
+        await updateAll { $0.add([entry], floor: floor.isEmpty ? nil : floor, known: known) }
+        await service?.rememberRecent(entry.suggestion(known: known))
         recents = await service?.recents() ?? recents
         added += 1
-        if entries.count > 1 { toast = BannerMessage(kind: .success, text: "\(entries.count) Positionen auf die Liste gesetzt.") }
     }
 
     @ViewBuilder
@@ -334,11 +319,12 @@ struct MaterialRequestScreen: View {
     /// Großer Knopf unten, sobald etwas auf der Liste steht.
     @ViewBuilder
     private var sendBar: some View {
-        if access.canRequest, shownTab == .request, drafts > 0 {
+        let count = drafts + (hasPending ? 1 : 0)
+        if access.canRequest, shownTab == .request, count > 0 {
             Button {
                 Task { if await requestAll() { withAnimation(.snappy) { tab = .status } } }
             } label: {
-                Text(drafts == 1 ? "1 Position anfordern" : "\(drafts) Positionen anfordern")
+                Text(count == 1 ? "Anfordern" : "\(count) Positionen anfordern")
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
@@ -597,7 +583,7 @@ struct MaterialRequestScreen: View {
         }
         if scene == "bauakte-anforderung-eingabe" {
             groupKey = "sand"
-            entryText = "5 t 0/8 und 2 t 0/2"
+            entryText = "5 t 0/8"
         }
         if scene == "bauakte-anforderung-zeile", editing == nil {
             try? await Task.sleep(for: .milliseconds(400))
@@ -641,9 +627,10 @@ struct MaterialRequestScreen: View {
     /// „Anfordern“: alle offenen Positionen in die Outbox; `true`, wenn alles geklappt hat.
     @discardableResult
     private func requestAll() async -> Bool {
-        guard let service, drafts > 0 else { return true }
+        guard let service, drafts > 0 || hasPending else { return true }
         requesting = true
         defer { requesting = false }
+        if hasPending { await addEntry() }
         await saveMerchants()
         do {
             let count = try await service.request(bauakteId: bauakte.id)
@@ -741,13 +728,15 @@ struct MaterialRequestScreen: View {
     }
 }
 
-/// Freie Eingabe für den Materialbedarf: Text mit Mikrofon, darunter „Auf die Liste“. Eingabetaste und Ende des Diktats übernehmen ebenso.
+/// Eine Position für den Materialbedarf: Text mit Mikrofon, Menge und Einheit, darunter „Auf die Liste“. Eingabetaste und Ende des Diktats übernehmen ebenso.
 /// Tonaufnahmen werden nie gespeichert.
 private struct MaterialEntryField: View {
     @Binding var text: String
+    @Binding var quantity: Double?
+    @Binding var unit: String?
     let group: MaterialGroup?
     /// Liest den Text mit der gewählten Gruppe.
-    let read: (String) -> [MaterialEntry]
+    let read: (String) -> MaterialEntry?
     let commit: () -> Void
 
     @State private var speech = Dictation()
@@ -755,23 +744,18 @@ private struct MaterialEntryField: View {
 
     private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    /// „5 t Sand 0/8, 2 t Sand 0/2“: So kommt der Text auf die Liste.
-    private func preview(_ entries: [MaterialEntry]) -> String {
-        entries.map { "\(ShoppingQuantity.text($0.quantity)) \($0.unit ?? ShoppingUnits.defaultUnit) \($0.name)" }.joined(separator: ", ")
-    }
-
-    private func title(_ entries: [MaterialEntry]) -> String {
-        if entries.count > 1 { return "\(entries.count) Positionen auf die Liste" }
+    private var title: String {
         if isBlank, let group, !group.isFree { return "\(group.label) auf die Liste" }
         return "Auf die Liste"
     }
 
     var body: some View {
-        let entries = read(text)
+        let entry = read(text)
+        let shownUnit = unit ?? entry?.unit ?? group?.unit ?? ShoppingUnits.defaultUnit
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .top, spacing: Space.xs) {
                 TextField(group?.placeholder ?? "Menge und Sorte", text: $text, axis: .vertical)
-                    .lineLimit(2...5)
+                    .lineLimit(1...4)
                     .font(Typo.body)
                     .submitLabel(.done)
                     .padding(.vertical, Space.m)
@@ -799,29 +783,49 @@ private struct MaterialEntryField: View {
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !isBlank, !entries.isEmpty {
-                Text(preview(entries))
-                    .font(Typo.subhead)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Kommt auf die Liste: \(preview(entries))")
-                    .accessibilityIdentifier("materialEntryPreview")
+            HStack(spacing: Space.s) {
+                MaterialAmountField(value: quantity ?? entry?.quantity ?? 1) { quantity = $0 }
+                Menu {
+                    Picker("Einheit", selection: Binding(get: { shownUnit }, set: { unit = $0 })) {
+                        ForEach(ShoppingUnits.choices(including: shownUnit), id: \.self) { Text($0).tag($0) }
+                    }
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Text(shownUnit).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .font(Typo.body)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, Space.m)
+                    .frame(maxWidth: .infinity, minHeight: Size.minTap)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Einheit")
+                .accessibilityValue(shownUnit)
+                .accessibilityIdentifier("materialEntryUnit")
             }
             Button(action: finish) {
-                Label(title(entries), systemImage: "plus")
+                Label(title, systemImage: "plus")
             }
             .estrichButton(.secondary, size: .regular, fullWidth: true)
-            .disabled(entries.isEmpty)
+            .disabled(entry == nil)
             .accessibilityIdentifier("materialEntryAdd")
         }
         .onAppear { speech.onTranscript = { transcript in text = base + transcript } }
         .onDisappear { if speech.isActive { speech.stop() } }
         .onChange(of: text) { old, new in
-            // Eingabetaste: übernehmen statt Zeilenumbruch; eingefügte Listen mit mehreren Zeilen bleiben stehen.
-            if new == old + "\n" { text = old; commit() }
+            // Eingabetaste: übernehmen statt Zeilenumbruch.
+            if new == old + "\n" { text = old; commit(); return }
+            // Neue Menge oder Einheit im Text: sie ersetzt die Auswahl von Hand.
+            let before = read(old)
+            let now = read(new)
+            if let now, now.quantity != 1, now.quantity != before?.quantity { quantity = nil }
+            if let now, now.unit != nil, now.unit != group?.unit, now.unit != before?.unit { unit = nil }
         }
         .onChange(of: speech.isActive) { was, active in
-            // Ende des Diktats: die Positionen stehen gleich auf der Liste.
+            // Ende des Diktats: die Position steht gleich auf der Liste.
             if was, !active, !speech.transcript.isEmpty { commit() }
         }
     }
@@ -833,6 +837,7 @@ private struct MaterialEntryField: View {
     }
 
     private func finish() {
+        Keyboard.dismiss()
         if speech.isActive { speech.stop() } else { commit() }
     }
 
@@ -842,7 +847,7 @@ private struct MaterialEntryField: View {
             return
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        base = trimmed.isEmpty ? "" : trimmed + ", "
+        base = trimmed.isEmpty ? "" : trimmed + " "
         Keyboard.dismiss()
         speech.toggle()
     }
@@ -925,6 +930,56 @@ private struct MaterialArticlePicker: View {
         .accessibilityLabel("\(suggestion.name) hinzufügen")
         .accessibilityValue(present.map { "auf der Liste, \($0.quantityText)" } ?? "")
         .accessibilityIdentifier("shoppingSuggestion")
+    }
+}
+
+/// Menge der neuen Position: Minus, Zahl zum Antippen und Überschreiben, Plus.
+private struct MaterialAmountField: View {
+    let value: Double
+    let change: (Double) -> Void
+
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { step(-1) } label: {
+                Image(systemName: "minus").frame(width: Size.minTap, height: Size.minTap).contentShape(Rectangle())
+            }
+            .disabled(value <= 1)
+            .accessibilityLabel("Menge verringern")
+            TextField(ShoppingQuantity.text(value), text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.center)
+                .font(Typo.bodyStrong.monospacedDigit())
+                .focused($focused)
+                .frame(maxWidth: .infinity, minHeight: Size.minTap)
+                .accessibilityLabel("Menge")
+                .accessibilityIdentifier("materialEntryQuantity")
+            Button { step(1) } label: {
+                Image(systemName: "plus").frame(width: Size.minTap, height: Size.minTap).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Menge erhöhen")
+        }
+        .buttonStyle(.borderless)
+        .font(.subheadline.weight(SymbolWeight.control))
+        .frame(maxWidth: .infinity)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .onAppear { text = ShoppingQuantity.text(value) }
+        .onChange(of: value) { _, new in
+            if !focused || (!text.isEmpty && ShoppingQuantity.parse(text) != new) { text = ShoppingQuantity.text(new) }
+        }
+        .onChange(of: text) { _, new in
+            if focused, let amount = ShoppingQuantity.parse(new), amount > 0, amount != value { change(amount) }
+        }
+        // Antippen leert das Feld: „20“ eintippen, ohne die alte Zahl zu löschen.
+        .onChange(of: focused) { _, on in text = on ? "" : ShoppingQuantity.text(value) }
+    }
+
+    private func step(_ delta: Double) {
+        let next = max(1, ((value + delta) * 1000).rounded() / 1000)
+        text = ShoppingQuantity.text(next)
+        change(next)
     }
 }
 

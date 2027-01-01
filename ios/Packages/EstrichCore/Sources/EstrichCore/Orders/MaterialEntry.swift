@@ -341,11 +341,25 @@ extension MaterialEntryParser {
     /// Zement 20 Sack „Zement“. Nennt der Text schon eine Gruppe oder ein bekanntes Material, bleiben die Bezeichnungen, wie sie sind.
     public static func parse(_ text: String, group: MaterialGroup?, groups all: [MaterialGroup] = MaterialGroup.defaults,
                              known: [ShoppingSuggestion] = []) -> [MaterialEntry] {
-        guard let group, !group.isFree else { return parse(text) }
+        grouped(text, parse(text), group: group, groups: all, known: known)
+    }
+
+    /// Genau eine Position aus dem Textfeld (wie auf Android): Komma und „und“ gehören zur Bezeichnung. Eine Menge mit Einheit im Text
+    /// („5 t 0/8“) wird übernommen; `nil` ohne Bezeichnung.
+    public static func single(_ text: String, group: MaterialGroup?, groups all: [MaterialGroup] = MaterialGroup.defaults,
+                              known: [ShoppingSuggestion] = []) -> MaterialEntry? {
+        var words = text.split(whereSeparator: \.isWhitespace).map(String.init).filter { !bullets.contains($0) }
+        while words.count > 1, fillers.contains(key(words[0])) { words.removeFirst() }
+        return grouped(text, [entry(words)].compactMap { $0 }, group: group, groups: all, known: known).first
+    }
+
+    private static func grouped(_ text: String, _ entries: [MaterialEntry], group: MaterialGroup?, groups all: [MaterialGroup],
+                                known: [ShoppingSuggestion]) -> [MaterialEntry] {
+        guard let group, !group.isFree else { return entries }
         let plain = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if plain.isEmpty { return [MaterialEntry(quantity: 1, unit: group.unit, name: group.label)] }
         if let amount = number(plain), amount > 0 { return [MaterialEntry(quantity: amount, unit: group.unit, name: group.label)] }
-        let read = parse(text).map { entry -> MaterialEntry in
+        let read = entries.map { entry -> MaterialEntry in
             guard entry.unit == nil else { return entry }
             if let unit = unitName(entry.name) { return MaterialEntry(quantity: entry.quantity, unit: unit, name: group.label) }
             // „0/8 5 t“: lose Ware mit der Menge am Ende.

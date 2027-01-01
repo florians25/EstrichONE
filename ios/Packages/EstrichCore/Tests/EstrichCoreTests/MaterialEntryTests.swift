@@ -102,6 +102,22 @@ struct MaterialEntryTests {
         #expect(MaterialMerchants.matches(list, text: "Kieswerk Muster").isEmpty)
     }
 
+    @Test("Eine Position je Eingabe: Komma und „und“ gehören zur Bezeichnung")
+    func single() {
+        func check(_ key: String, _ text: String, _ expected: String?) {
+            let read = MaterialEntryParser.single(text, group: MaterialGroup.defaults.first { $0.key == key })
+            #expect(read.map { "\(ShoppingQuantity.text($0.quantity))|\($0.unit ?? "")|\($0.name)" } == expected, Comment(rawValue: text))
+        }
+        check("other", "10 Rollen Folie und Klebeband", "10|Rolle|Folie und Klebeband")
+        check("other", "Folie, 4 m breit", "1||Folie, 4 m breit")
+        check("other", "noch 5 Sack Zement", "5|Sack|Zement")
+        check("other", "", nil)
+        check("sand", "", "1|t|Sand")
+        check("sand", "0/8", "1|t|Sand 0/8")
+        check("sand", "5 t 0/8", "5|t|Sand 0/8")
+        check("cement", "20", "20|Sack|Zement")
+    }
+
     @Test("Übernahme auf die Liste, Artikel nur bei gleicher Bezeichnung")
     func basket() {
         let article = OrderArticle(id: UUID(), source: "material", name: "Haftgrund", articleNumber: "HG-1", unit: "Eimer")

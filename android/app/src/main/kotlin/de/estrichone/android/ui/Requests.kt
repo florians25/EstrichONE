@@ -205,8 +205,8 @@ private class ShoppingList(val session: de.estrichone.android.Session, val bauak
     /** Zuletzt geladener Stand vom Server. */
     var server: List<de.estrichone.core.MaterialRequest>? = null
 
-    fun read(text: String, group: MaterialGroup?): List<MaterialEntry> =
-        MaterialEntryParser.parse(text, group, groups, recents + catalog?.articles.orEmpty().map { ShoppingSuggestion.of(it) })
+    fun read(text: String, group: MaterialGroup?): MaterialEntry? =
+        MaterialEntryParser.single(text, group, groups, recents + catalog?.articles.orEmpty().map { ShoppingSuggestion.of(it) })
 
     /** Offene Positionen nur auf dem Gerät, angeforderte offline über die Outbox; `false` bei ungültiger Zeile. */
     fun save(line: ShoppingLine, model: AppModel): Boolean {
@@ -357,6 +357,11 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
     var floor by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<ShoppingLine?>(null) }
     var loadingPdf by remember { mutableStateOf(false) }
+    val inputText = rememberSaveable { mutableStateOf(ShoppingPreset.text) }
+    val inputKey = rememberSaveable { mutableStateOf(ShoppingPreset.group) }
+    val inputQuantity = rememberSaveable { mutableStateOf<Double?>(null) }
+    val inputUnit = rememberSaveable { mutableStateOf<String?>(null) }
+    val input = remember { MaterialInput(inputText, inputKey, inputQuantity, inputUnit) }
     val drafts = ShoppingOverview.draftCount(lines)
     val sections = ShoppingOverview.sections(lines, list.pinned.toMap())
     // „Alle anzeigen“ beginnt mit dem Stand, solange nichts auf der Liste steht; sonst „Anfordern“.
@@ -387,8 +392,17 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
                 ))
         }
     }
+    val addEntry = {
+        input.entry(list)?.let {
+            list.add(listOf(it), floor)
+            input.clear()
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        Unit
+    }
     val requestAll = {
         list.saveMerchants(model)
+        if (input.isPending(list)) addEntry()
         val count = list.request(model)
         if (count > 0) {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -401,11 +415,6 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
         list.add(suggestion, floor)
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         query = ""
-    }
-    val addEntries = { entries: List<MaterialEntry> ->
-        list.add(entries, floor)
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        if (entries.size > 1) model.message("${entries.size} Positionen auf die Liste gesetzt.")
     }
     ScreenScaffold("Material", subtitle = "${b.numberText} ${b.title}", actions = {
         if (lines.any { !it.draft }) IconButton(onClick = {
@@ -424,7 +433,8 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
             }
         }, enabled = !loadingPdf, modifier = Modifier.testTag("materialListButton")) { Icon(Icons.Outlined.Description, "Materialliste (PDF)") }
     }, bottomBar = {
-        if (access.canRequest && drafts > 0 && !searching && (tab == MaterialTab.Request || isTabletLayout())) SendBar(drafts, requestAll)
+        val count = drafts + if (input.isPending(list)) 1 else 0
+        if (access.canRequest && count > 0 && !searching && (tab == MaterialTab.Request || isTabletLayout())) SendBar(count, requestAll)
     }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding().testTag("materialScreen")) {
             val wide = maxWidth >= 720.dp
@@ -465,7 +475,7 @@ fun MaterialScreen(bauakteId: String, focus: Boolean = true) {
             val requested = sections.filter { it.group != ShoppingGroup.Open }
             val open = sections.filter { it.group == ShoppingGroup.Open }
             val entry: LazyListScope.() -> Unit = {
-                item(key = "entry") { MaterialEntryCard(list, lines, floor, floors, { floor = it }, addEntries, add) }
+                item(key = "entry") { MaterialEntryCard(list, input, floor, floors, { floor = it }, addEntry) }
                 rows(open)
                 if (drafts > 0) item(key = "options") { BasketOptions(lines.filter { it.draft }, list) }
                 item(key = "more") { MoreMaterial(list, lines) { searching = true } }
@@ -538,67 +548,122 @@ private fun SendBar(count: Int, onClick: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Button(onClick = onClick, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = 52.dp).testTag("materialRequestSend")) {
-                Text(if (count == 1) "1 Position anfordern" else "$count Positionen anfordern", style = MaterialTheme.typography.titleMedium)
+                Text(if (count == 1) "Anfordern" else "$count Positionen anfordern", style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 }
 
-/**
- * „Was wird gebraucht?“: Gruppe antippen und ein Feld für alles, getippt oder diktiert. Die Eingabetaste, „Auf die Liste“ oder das Ende des Diktats legen
- * die erkannten Positionen mit Menge und Einheit sofort auf die Liste. Darunter Vorschläge aus zuletzt verwendetem Material und das
- * Geschoss für neue Positionen.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MaterialEntryCard(list: ShoppingList, lines: List<ShoppingLine>, floor: String?, floors: List<String>, onFloor: (String?) -> Unit,
-                              onEntries: (List<MaterialEntry>) -> Unit, add: (ShoppingSuggestion) -> Unit) {
-    var text by rememberSaveable { mutableStateOf(ShoppingPreset.text) }
-    var key by rememberSaveable { mutableStateOf(ShoppingPreset.group) }
-    val group = list.groups.firstOrNull { it.key == key } ?: list.groups.first()
-    val entries = list.read(text, group)
-    val commit = { input: String ->
-        val found = list.read(input, group)
-        if (found.isNotEmpty()) {
-            onEntries(found)
-            text = ""
-        }
+/** Eingabe der nächsten Position; [quantity] und [unit] nur, wenn von Hand gewählt, sonst aus dem Text bzw. der Gruppe. */
+private class MaterialInput(text: androidx.compose.runtime.MutableState<String>, key: androidx.compose.runtime.MutableState<String>,
+                            quantity: androidx.compose.runtime.MutableState<Double?>, unit: androidx.compose.runtime.MutableState<String?>) {
+    var text by text
+    var key by key
+    var quantity by quantity
+    var unit by unit
+
+    fun group(list: ShoppingList): MaterialGroup = list.groups.firstOrNull { it.key == key } ?: list.groups.first()
+
+    /** Position, wie sie auf die Liste kommt. */
+    fun entry(list: ShoppingList): MaterialEntry? = list.read(text, group(list))?.let { MaterialEntry(quantity ?: it.quantity, unit ?: it.unit, it.name) }
+
+    /** Eingetippt, aber noch nicht auf der Liste: „Anfordern“ nimmt die Position mit. */
+    fun isPending(list: ShoppingList) = text.isNotBlank() && entry(list) != null
+
+    /** Neue Menge oder Einheit im Text ersetzt die Auswahl von Hand. */
+    fun type(value: String, list: ShoppingList) {
+        val before = list.read(text, group(list))
+        val now = list.read(value, group(list))
+        if (now != null && now.quantity != 1.0 && now.quantity != before?.quantity) quantity = null
+        if (now?.unit != null && now.unit != group(list).unit && now.unit != before?.unit) unit = null
+        text = value
     }
-    val onList = lines.filter { it.draft }
-    val recent = ShoppingSuggestions.list("", null, list.recents, frequent = ShoppingSuggestions.frequent(lines), limit = 10)
-        .filter { item -> onList.none { item.matches(it) } }.take(4)
+
+    fun clear() {
+        text = ""
+        quantity = null
+        unit = null
+    }
+}
+
+/**
+ * „Was wird gebraucht?“: Gruppe antippen, Material tippen oder diktieren, Menge und Einheit daneben. Die Eingabetaste, „Auf die Liste“ oder das
+ * Ende des Diktats legen die eine Position auf die Liste. Darunter das Geschoss für neue Positionen.
+ */
+@Composable
+private fun MaterialEntryCard(list: ShoppingList, input: MaterialInput, floor: String?, floors: List<String>, onFloor: (String?) -> Unit, onAdd: () -> Unit) {
+    val group = input.group(list)
+    val entry = input.entry(list)
     SectionHeader("Was wird gebraucht?")
     SectionCard(padding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GroupTabs(list.groups, group) { key = it.key }
-            OutlinedTextField(text, { value -> if (value.endsWith("\n")) commit(value) else text = value.take(2000) }, maxLines = 5,
+            GroupTabs(list.groups, group) { input.key = it.key }
+            OutlinedTextField(input.text, { value -> if (value.endsWith("\n")) onAdd() else input.type(value.take(300), list) }, maxLines = 4,
                 placeholder = { Text(group.placeholder) }, textStyle = MaterialTheme.typography.bodyLarge,
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                trailingIcon = { DictationButton { spoken -> commit(appendDictation(text, spoken)) } },
+                trailingIcon = { DictationButton { spoken -> input.type(appendDictation(input.text, spoken), list); onAdd() } },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Material eingeben" }.testTag("materialEntry"))
-            if (text.isNotBlank() && entries.isNotEmpty()) Text(
-                entries.joinToString(", ") { "${ShoppingLine.text(it.quantity)} ${it.unit ?: ShoppingUnits.DEFAULT} ${it.name}" },
-                style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.testTag("materialEntryPreview"))
-            Button(onClick = { commit(text) }, enabled = entries.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("materialEntryAdd")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AmountField(entry?.quantity ?: input.quantity ?: 1.0, Modifier.weight(1f)) { input.quantity = it }
+                UnitField(entry?.unit ?: input.unit ?: group.unit ?: ShoppingUnits.DEFAULT, Modifier.weight(1f)) { input.unit = it }
+            }
+            Button(onClick = onAdd, enabled = entry != null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("materialEntryAdd")) {
                 Icon(Icons.Filled.Add, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(when {
-                    entries.size > 1 -> "${entries.size} Positionen auf die Liste"
-                    text.isBlank() && !group.isFree -> "${group.label} auf die Liste"
-                    else -> "Auf die Liste"
-                }, style = MaterialTheme.typography.titleMedium)
-            }
-            Secondary("Auch mehrere Positionen auf einmal: „10 Rollen Folie und 5 Sack Zement“.")
-            if (recent.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("materialRecent")) {
-                recent.forEach { item ->
-                    AssistChip(onClick = { add(item) }, label = { Text(item.tileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 40.dp).semantics {
-                            contentDescription = "${item.name} hinzufügen"
-                        })
-                }
+                Text(if (input.text.isBlank() && !group.isFree) "${group.label} auf die Liste" else "Auf die Liste", style = MaterialTheme.typography.titleMedium)
             }
             FloorChoice(floors, floor, onFloor)
+        }
+    }
+}
+
+/** Menge der neuen Position: Minus, Zahl zum Antippen und Überschreiben, Plus. */
+@Composable
+private fun AmountField(value: Double, modifier: Modifier, onChange: (Double) -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
+    // Wert von außen geändert (Position übernommen, Menge im Text): die getippte Zahl gilt nicht mehr.
+    LaunchedEffect(value) { if (FuelReceiptDraft.number(typed) != value) typed = "" }
+    val step = { delta: Double ->
+        typed = ""
+        onChange(maxOf(1.0, Math.round((value + delta) * 1000) / 1000.0))
+    }
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(tones.fill), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { step(-1.0) }, enabled = value > 1, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.Remove, "Menge verringern", Modifier.size(18.dp)) }
+        // Antippen leert das Feld: „20“ eintippen, ohne die alte Zahl zu löschen.
+        androidx.compose.foundation.text.BasicTextField(if (focused && typed.isNotEmpty()) typed else if (focused) "" else ShoppingLine.text(value), { text ->
+            typed = text.take(10)
+            FuelReceiptDraft.number(typed)?.takeIf { it > 0 }?.let(onChange)
+        }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = tabular, color = MaterialTheme.colorScheme.onSurface), cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.Center) {
+                    if (focused && typed.isEmpty()) Text(ShoppingLine.text(value), style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary)
+                    field()
+                }
+            },
+            modifier = Modifier.weight(1f).onFocusChanged { typed = ""; focused = it.isFocused }.semantics { contentDescription = "Menge" }.testTag("materialEntryQuantity"))
+        IconButton(onClick = { step(1.0) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.Add, "Menge erhöhen", Modifier.size(18.dp)) }
+    }
+}
+
+/** Einheit der neuen Position als Auswahl, gleich breit wie die Menge. */
+@Composable
+private fun UnitField(unit: String, modifier: Modifier, onChange: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tones.fill).clickable(onClickLabel = "Einheit wählen") { open = true }
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp).testTag("materialEntryUnit"), verticalAlignment = Alignment.CenterVertically) {
+            Text(unit, style = MaterialTheme.typography.bodyLarge, maxLines = 1, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.ArrowDropDown, null)
+        }
+        DropdownMenu(open, { open = false }) {
+            ShoppingUnits.choices(unit).forEach { choice ->
+                DropdownMenuItem(text = { Text(choice) }, onClick = { open = false; onChange(choice) },
+                    leadingIcon = if (choice == unit) ({ Icon(Icons.Filled.Check, null) }) else null)
+            }
         }
     }
 }
