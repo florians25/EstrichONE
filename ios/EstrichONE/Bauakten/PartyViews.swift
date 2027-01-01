@@ -40,7 +40,6 @@ struct PartyCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if canEdit {
-                    ElementEditButton(label: "\(party.name) bearbeiten", action: onEdit)
                     Menu { menuItems } label: {
                         Image.moreVertical
                             .font(.body.weight(.semibold))

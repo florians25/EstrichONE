@@ -226,39 +226,6 @@ struct SectionEditButton: View {
     }
 }
 
-/// Kleiner Stift auf heller Fläche: Dieses Element lässt sich ändern.
-struct EditMark: View {
-    var size: CGFloat = 28
-    var fill: Color = Theme.accentSoft
-
-    var body: some View {
-        Image(systemName: "pencil")
-            .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundStyle(Theme.accent)
-            .frame(width: size, height: size)
-            .background(fill, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
-
-/// Kleiner Bearbeiten-Knopf rechts an einem Element, nur mit Recht zum Bearbeiten.
-struct ElementEditButton: View {
-    /// Vorgelesener Name („Wasser bearbeiten“).
-    let label: String
-    var fill: Color = Theme.accentSoft
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            EditMark(fill: fill)
-                .frame(width: 36, height: Size.minTap, alignment: .trailing)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(label)
-    }
-}
-
 /// Mehrzeiliger Editor für Freitexte: Überschrift über dem Feld, ausreichend hoch (mindestens vier Zeilen), wächst mit
 /// dem Text, Beispiel als Platzhalter, Mikrofon im Feld. Für Formulare (`Form`/`List`).
 struct FreeTextEditor: View {

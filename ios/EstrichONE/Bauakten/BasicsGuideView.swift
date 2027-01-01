@@ -12,6 +12,8 @@ struct BasicsGuideView: View {
     var lists = ValueLists([])
     /// Einstieg im Schritt des angetippten Blocks; ohne Angabe der erste Schritt mit Lücken.
     var start: BasicsStep?
+    /// „Bearbeiten“: alle Angaben auf einer Seite, gleich an der Stelle von `start`; sonst Schritt für Schritt.
+    var onePage = false
     /// `true`, wenn gesichert wurde.
     let onDone: (Bool) -> Void
 
@@ -31,6 +33,7 @@ struct BasicsGuideView: View {
     @State private var confirmsCancel = false
     @State private var parties: [BauakteParty] = []
     @State private var editingParty: PartyEditing?
+    @State private var editsAddress = false
     @State private var capturingFor: FormSchema.Field?
     @State private var captureStarted = Date.now
     /// Bildschirmtastatur offen: Die Leiste unten macht solange Platz.
@@ -42,6 +45,9 @@ struct BasicsGuideView: View {
         BasicsDraft(values: values, siteNotes: siteNotes, remarks: remarks, step: step, baseValues: bauakte.projectData,
                     baseSiteNotes: bauakte.siteNotesAndAccess ?? "", baseRemarks: bauakte.description ?? "")
     }
+
+    /// iPhone: alles untereinander statt Schritt für Schritt.
+    private var showsAll: Bool { onePage || mode == .form }
 
     private var isWide: Bool { sizeClass == .regular && BauakteAction.isPad }
 
@@ -112,24 +118,29 @@ struct BasicsGuideView: View {
     /// iPhone: ein Schritt nach dem anderen oder alles auf einer Seite, „Weiter“ und „Sichern“ unten.
     private var phoneForm: some View {
         Group {
-            if mode == .form { allOnOnePage } else { stepForm }
+            if showsAll { allOnOnePage } else { stepForm }
         }
         .safeAreaInset(edge: .bottom) { if !isTyping { bottomBar } }
         .formKeyboard(isTyping: $isTyping)
-        .pageTitle("Basisdaten erfassen")
+        .pageTitle(onePage ? "Bauakte bearbeiten" : "Basisdaten erfassen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Picker("Darstellung", selection: $mode) {
-                        Label("Schritt für Schritt", systemImage: "list.number").tag(NewBauakteView.Mode.wizard)
-                        Label("Alles auf einer Seite", systemImage: "list.bullet").tag(NewBauakteView.Mode.form)
+            if !onePage {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("Darstellung", selection: $mode) {
+                            Label("Schritt für Schritt", systemImage: "list.number").tag(NewBauakteView.Mode.wizard)
+                            Label("Alles auf einer Seite", systemImage: "list.bullet").tag(NewBauakteView.Mode.form)
+                        }
+                    } label: {
+                        Label("Darstellung", systemImage: "slider.horizontal.3")
                     }
-                } label: {
-                    Label("Darstellung", systemImage: "slider.horizontal.3")
+                    .accessibilityIdentifier("basicsModePicker")
                 }
-                .accessibilityIdentifier("basicsModePicker")
             }
+        }
+        .largeSheet(isPresented: $editsAddress) {
+            SiteAddressEditView(bauakte: bauakte) { _ in editsAddress = false }
         }
     }
 
@@ -231,20 +242,53 @@ struct BasicsGuideView: View {
         }
     }
 
-    /// „Alles auf einer Seite“: alle Schritte untereinander (wie das bisherige Formular, mit denselben Eingaben).
+    /// „Alles auf einer Seite“: Adresse und alle Schritte untereinander, mit denselben Eingaben; beginnt an der Stelle von `start`.
     private var allOnOnePage: some View {
-        Form {
-            if let restoredAt {
-                DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
-            }
-            ForEach(BasicsStep.allCases) { item in
-                Section {
-                    Label(item.title, systemImage: item.symbol)
-                        .font(Typo.section)
-                        .foregroundStyle(Theme.textPrimary)
-                        .freeRow()
+        ScrollViewReader { proxy in
+            Form {
+                if let restoredAt {
+                    DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                 }
-                content(of: item)
+                Section("Baustelle") {
+                    Button { editsAddress = true } label: {
+                        HStack(spacing: Space.m) {
+                            Text(bauakte.addressLine ?? "Adresse erfassen")
+                                .foregroundStyle(Theme.textPrimary)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.textTertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: Size.minTap)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Adresse ändern")
+                    .accessibilityIdentifier("basicsAddress")
+                }
+                ForEach(BasicsStep.allCases) { item in
+                    Section {
+                        Text(item.title)
+                            .font(Typo.section)
+                            .foregroundStyle(Theme.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                            .freeRow()
+                            .id(item)
+                    }
+                    content(of: item)
+                }
+            }
+            .task {
+                guard let start, start != .object else { return }
+                // Erst nach dem Aufbau des Formulars springen.
+                try? await Task.sleep(for: .milliseconds(350))
+                proxy.scrollTo(start, anchor: .top)
+            }
+            .onChange(of: step) { _, item in
+                // Pflichtangabe fehlt beim Sichern: dorthin springen.
+                withAnimation { proxy.scrollTo(item, anchor: .top) }
             }
         }
     }
@@ -358,12 +402,12 @@ struct BasicsGuideView: View {
     /// Unten: Zurück und Weiter, im letzten Schritt und auf einer Seite „Sichern“; Sichern geht aus jedem Schritt.
     private var bottomBar: some View {
         HStack(spacing: 10) {
-            if mode == .wizard, let previous = step.previous {
+            if !showsAll, let previous = step.previous {
                 Button { step = previous } label: { Label("Zurück", systemImage: "chevron.left") }
                     .estrichButton(.secondary, size: .regular, fullWidth: true)
                     .accessibilityIdentifier("basicsBack")
             }
-            if mode == .wizard, let next = step.next {
+            if !showsAll, let next = step.next {
                 Button { step = next } label: {
                     HStack(spacing: Space.s) {
                         Text("Weiter")
@@ -376,7 +420,7 @@ struct BasicsGuideView: View {
             Button { Task { await save() } } label: {
                 ActionLabel("Sichern", systemImage: "checkmark", isBusy: saving)
             }
-            .estrichButton(mode == .wizard && step.next != nil ? .secondary : .primary, size: .regular, fullWidth: true)
+            .estrichButton(!showsAll && step.next != nil ? .secondary : .primary, size: .regular, fullWidth: true)
             .disabled(saving)
             .accessibilityIdentifier("saveProjectButton")
         }
@@ -486,7 +530,7 @@ struct BasicsGuideView: View {
         if let missingStep = guide.firstStepMissingRequired(values: cleaned) {
             let missing = guide.state(missingStep, values: cleaned).missingRequired
             step = missingStep
-            if mode == .form { mode = .wizard }
+            if mode == .form, !onePage { mode = .wizard }
             error = "Bitte noch angeben: \(missing.joined(separator: ", "))."
             return
         }

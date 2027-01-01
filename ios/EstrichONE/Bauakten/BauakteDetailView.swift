@@ -764,7 +764,7 @@ struct BauakteDetailView: View {
     }
 
     /// Alle Hinweise in einer hinterlegten Karte: Zugang und Anlieferung, dann „Hinweise und Zugang“ Punkt für Punkt, dann die weiteren. Ohne Text
-    /// entfällt der Abschnitt; „Bearbeiten“ öffnet „Hinweise und Zugang“.
+    /// entfällt der Abschnitt; „Bearbeiten“ öffnet alle Angaben an dieser Stelle.
     @ViewBuilder
     private func hints(_ content: BauakteContent) -> some View {
         let points = OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess)
@@ -773,14 +773,13 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !notes.isEmpty || !access.isEmpty {
             Section {
                 ForEach(access) { point in
-                    hintRow(title: point.id == SiteCondition.Key.delivery.rawValue ? "Zufahrt" : "Zugang", text: point.text,
-                            edit: content.canEditBauakte ? .sectionConditions : nil)
+                    hintRow(title: point.id == SiteCondition.Key.delivery.rawValue ? "Zufahrt" : "Zugang", text: point.text)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id("condition-\(point.id)")
                 }
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     let parts = Self.titledHint(point.text)
-                    hintRow(title: parts.title, text: parts.text, edit: content.canEditBauakte ? .sectionSiteNotes : nil)
+                    hintRow(title: parts.title, text: parts.text)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 ? "siteConditions" : point.id)
                 }
@@ -792,7 +791,7 @@ struct BauakteDetailView: View {
                     Text("Hinweise und Zugang")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
-                        SectionEditButton(label: "Hinweise und Zugang bearbeiten") { action = .sectionSiteNotes }
+                        SectionEditButton(label: "Hinweise und Zugang bearbeiten") { action = .editAllTexts }
                             .accessibilityIdentifier("editSiteNotesButton")
                     }
                 }
@@ -813,19 +812,12 @@ struct BauakteDetailView: View {
         return (title, rest.trimmingCharacters(in: .whitespaces))
     }
 
-    /// Ein Hinweis; mit `edit` rechts der kleine Bearbeiten-Knopf.
-    private func hintRow(title: String, text: String, edit: BauakteAction? = nil) -> some View {
-        HStack(spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
-                FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let edit {
-                ElementEditButton(label: "\(title) bearbeiten", fill: Theme.surface) { action = edit }
-                    .padding(.vertical, -Space.s)
-            }
+    private func hintRow(title: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+            FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 6, trailing: 15))
         .rowFill(Theme.hint, border: Theme.hintBorder)
     }
@@ -842,7 +834,7 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !mixing.isEmpty {
             Section {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [], canEdit: content.canEditBauakte)
+                    conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [])
                         .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15))
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
@@ -863,7 +855,7 @@ struct BauakteDetailView: View {
                     Text("Baustellenbedingungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
-                        SectionEditButton(label: "Baustellenbedingungen bearbeiten") { action = .sectionConditions }
+                        SectionEditButton(label: "Baustellenbedingungen bearbeiten") { action = .editAllConditions }
                             .accessibilityIdentifier("editConditionsButton")
                     }
                 }
@@ -874,7 +866,7 @@ struct BauakteDetailView: View {
     }
 
     /// Eine Bedingung: farbiges Symbol, Bezeichnung klein, Angabe betont; beim Mischplatz darunter das Foto zum Antippen.
-    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem], canEdit: Bool) -> some View {
+    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem]) -> some View {
         let key = SiteCondition.Key(rawValue: point.id)
         let isSupply = key == .water || key == .power
         let status = isSupply ? point.available.map { $0 ? "vorhanden" : "nicht vorhanden" } : point.status
@@ -891,7 +883,7 @@ struct BauakteDetailView: View {
         }
         return HStack(spacing: Space.m) {
             IconBadge(symbol: symbol, tone: key == .power || key == .residualSand ? .amber : .blue, size: 36)
-            // Foto unter der Angabe, damit der Text neben dem Stift die ganze Breite hat.
+            // Foto unter der Angabe, damit der Text die ganze Breite hat.
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
@@ -919,9 +911,6 @@ struct BauakteDetailView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if canEdit {
-                ElementEditButton(label: "\(label) bearbeiten") { action = .sectionConditions }
-            }
         }
     }
 
@@ -1047,14 +1036,13 @@ struct BauakteDetailView: View {
         return rows
     }
 
-    /// Eine Angabe: Bezeichnung klein, darunter der Wert. Antippen ändert sie, „Bearbeiten“ in der Überschrift alle zusammen.
+    /// Eine Angabe: Bezeichnung klein, darunter der Wert. Antippen ändert sie, „Bearbeiten“ in der Überschrift öffnet die Seite mit allen Angaben.
     private func factCell(_ item: InfoItem, index: Int, content: BauakteContent) -> some View {
         let field = content.canEditBauakte ? editableKeyField(at: index, of: content.bauakte) : nil
         let value = item.value.isEmpty ? "Keine Angabe" : item.value
         return Button { edit(field) } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                    .padding(.trailing, field == nil ? 0 : 18)
                 Text(value)
                     .font(item.value.isEmpty ? Typo.subhead : Typo.subheadStrong)
                     .foregroundStyle(item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary)
@@ -1063,7 +1051,6 @@ struct BauakteDetailView: View {
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity, alignment: .leading)
-            .overlay(alignment: .topTrailing) { if field != nil { EditMark(size: 22).padding(7) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1103,9 +1090,7 @@ struct BauakteDetailView: View {
                 Text("Wichtigste Angaben")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if content.canEditBauakte {
-                    SectionEditButton(label: "Wichtigste Angaben bearbeiten") {
-                        action = schema?.keyFields.isEmpty == false ? .sectionKeyFacts : .projectObject
-                    }
+                    SectionEditButton(label: "Alle Angaben bearbeiten") { action = .editAll }
                         .accessibilityIdentifier("editProjectButton")
                 }
             }
@@ -1136,7 +1121,7 @@ struct BauakteDetailView: View {
                     Text("Bemerkungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if content.canEditBauakte {
-                        SectionEditButton(label: "Bemerkungen bearbeiten") { action = .sectionRemarks }
+                        SectionEditButton(label: "Bemerkungen bearbeiten") { action = .editAllTexts }
                             .accessibilityIdentifier("editRemarksButton")
                     }
                 }
@@ -1504,7 +1489,7 @@ struct BauakteDetailView: View {
                 }
                 // Stammdaten nur mit „Bauakten bearbeiten“ (der Server lehnt sonst ab).
                 if content?.canEditBauakte == true {
-                Button("Basisdaten bearbeiten", systemImage: "pencil") { action = .project }
+                Button("Bauakte bearbeiten", systemImage: "pencil") { action = .editAll }
                 // Leere Abschnitte sind ausgeblendet: hier lassen sie sich zuerst erfassen.
                 if FreeText.clean(bauakte.description) == nil {
                     Button("Bemerkungen hinzufügen", systemImage: "text.bubble") { action = .sectionRemarks }
@@ -1584,10 +1569,10 @@ struct BauakteDetailView: View {
         .accessibilityIdentifier("bauakteMoreMenu")
     }
 
-    /// Angetippte Angabe ändern: auf dem iPhone nur dieses Feld, auf dem iPad alle Wichtigsten Angaben in einem Fenster.
+    /// Angetippte Angabe ändern: auf dem iPhone nur dieses Feld, auf dem iPad alle Angaben.
     private func edit(_ field: FormSchema.Field?) {
         guard let field else { return }
-        if BauakteAction.isPad { action = .sectionKeyFacts } else { quickField = field }
+        if BauakteAction.isPad { action = .editAll } else { quickField = field }
     }
 
     /// Aus dem Blatt „Erfassen“: erst schließen, dann Kamera bzw. Formular öffnen.
@@ -1694,6 +1679,7 @@ struct BauakteDetailView: View {
             case "messung-neu": action = .measurement
             case "mangel-neu": action = .defect
             case "basisdaten-neu", "basisdaten-heizung": action = .project
+            case "bauakte-bearbeiten": action = .editAll
             case "basisdaten-bedingungen": action = .projectConditions
             case "basisdaten-beteiligte": action = .projectParties
             case "abschnitt-bemerkungen": action = .sectionRemarks

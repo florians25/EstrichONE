@@ -111,8 +111,8 @@ nach unten:
 2. **Wichtigste Angaben**: die Kennwerte kompakt, je Zeile Symbol, Bezeichnung und darunter der Wert. Es sind die bis zu zehn Felder, die
    Ihr Büro in der Verwaltung festlegt (ab Werk **Projektart**, **Estrichart**, **Ausgleich Bodenplatte**, **Konstruktion**, **Nenndicke**, **Gesamtfläche**,
    **Fußbodenheizung** mit Art, **Festigkeitsklasse** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
-   Basisdaten** mit allen Feldern. Mit dem Recht zum Bearbeiten steht rechts in jeder Zeile ein Stift: Ein Tipp
-   ändert genau diese Angabe (siehe **Basisdaten**), der Stift in der Überschrift öffnet ein Blatt nur mit den Wichtigsten Angaben. Hinweise erscheinen darunter nur bei Bedarf:
+   Basisdaten** mit allen Feldern. Mit dem Recht zum Bearbeiten öffnet **Bearbeiten** in der Überschrift eine
+   Seite mit allen Angaben. Ein Tipp auf eine Zeile ändert nur diese Angabe (siehe **Basisdaten**). Hinweise erscheinen darunter nur bei Bedarf:
    Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen. Klein darunter steht,
    wer die Bauakte wann angelegt und zuletzt geändert hat („Angelegt am 18.12.2026 um 09:41 von Anna Admin“,
    „Zuletzt geändert am … von …“), auch ohne Verbindung. In der Ansicht **Vor Ort** auf dem iPad und dem Android-Tablet
@@ -123,13 +123,13 @@ nach unten:
    erhalten; dann bietet die App **Standort aus Adresse übernehmen** an (nur mit Verbindung). Hinweise erscheinen, wenn
    der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist.
 4. **Hinweise und Zugang**: ein eigener, farbig hinterlegter Hinweisblock mit Punkten (Zufahrt, Schlüssel,
-   Pumpenstandort, Behinderungen). **Bearbeiten** öffnet nur dieses Feld.
+   Pumpenstandort, Behinderungen). **Bearbeiten** öffnet alle Angaben an dieser Stelle.
 5. **Baustellenbedingungen**: eine eigene, ruhige Karte, je Zeile die Bezeichnung über der Angabe: **Zugang zum Gebäude**,
    **Anlieferung** (Sattelzug), **Mischplatz**, **Wasser vor Ort** und **Strom vor Ort** mit Ort sowie **Restsand**. Die
    Fotos zum Mischplatz stehen als Vorschaubilder darunter (antippen zum Vergrößern). Was wörtlich schon unter
-   **Hinweise und Zugang** steht, erscheint hier nicht noch einmal. **Bearbeiten** öffnet nur die Baustellenbedingungen
-   (siehe **Einen Abschnitt bearbeiten**).
-6. **Bemerkungen** des Büros. **Bearbeiten** öffnet ein Blatt nur mit dem Feld **Bemerkungen**.
+   **Hinweise und Zugang** steht, erscheint hier nicht noch einmal. **Bearbeiten** öffnet alle Angaben an dieser Stelle
+   (siehe **Alle Angaben bearbeiten**).
+6. **Bemerkungen** des Büros. **Bearbeiten** öffnet alle Angaben an dieser Stelle.
 7. **Fotos und Videos**: die neuesten Aufnahmen als Leiste zum Wischen; ein Tipp öffnet die Vorschau, **Alle anzeigen**
    den Bereich **Fotos, Videos und Dokumente**, **Foto aufnehmen** die Kamera.
 8. **Hinweise**: weitere mehrzeilige Felder Ihres Betriebs, **Noch zu tun** aus dem letzten Tagesbericht, angeheftete
@@ -548,19 +548,13 @@ von Hand gesetzter Standort bleibt erhalten. Bearbeiten können Sie die Adresse 
 wie in der Weboberfläche. Hat jemand im Büro die Adresse zwischenzeitlich geändert, meldet die App den Konflikt wie bei
 den übrigen Angaben.
 
-### Einen Abschnitt bearbeiten
+### Alle Angaben bearbeiten
 
-![Abschnitt bearbeiten](bilder/iphone-abschnitt-bemerkungen.jpg "Nur die Bemerkungen bearbeiten")
-
-**Bearbeiten** an einem Abschnitt der Bauakte öffnet ein Blatt nur mit diesem Abschnitt, nicht die gesamten
-Basisdaten: **Wichtigste Angaben**, **Baustellenbedingungen** (mit Fotos zum Mischplatz), **Hinweise und Zugang** oder
-**Bemerkungen**. Die Eingaben sind dieselben wie in **Basisdaten erfassen**, Freitexte lassen sich diktieren.
-**Sichern** übernimmt nur die Angaben dieses Abschnitts und überträgt sie, sobald eine Verbindung besteht;
-**Abbrechen** fragt nach, wenn etwas geändert wurde. Alle Basisdaten Schritt für Schritt erreichen Sie weiter über
-**Alle Basisdaten** direkt unter den **Wichtigsten Angaben** und dort **Bearbeiten**.
-
-Mit dem Recht **Bauakten bearbeiten** steht außerdem an jeder Angabe ein kleiner Stift: an den **Wichtigsten Angaben**,
-den **Baustellenbedingungen**, den Hinweisen, den Kontakten und im Bereich **Basisdaten** an jedem einzelnen Feld.
+**Bearbeiten** in der Überschrift eines Abschnitts der Bauakte öffnet **Bauakte bearbeiten**: eine Seite mit Adresse,
+allen Basisdaten, **Baustellenbedingungen** (mit Fotos zum Mischplatz), Beteiligten, **Hinweise und Zugang** und
+**Bemerkungen**. Die Seite beginnt gleich an der Stelle des Abschnitts. Die Eingaben sind dieselben wie in **Basisdaten
+erfassen**, Freitexte lassen sich diktieren. **Sichern** speichert alles zusammen und überträgt es, sobald eine
+Verbindung besteht; **Abbrechen** fragt nach, wenn etwas geändert wurde.
 
 ![Einzelne Angabe ändern](bilder/iphone-basisdaten-schnell.jpg "Einzelne Angabe schnell ändern")
 ![Beteiligte](bilder/iphone-basisdaten-beteiligte.jpg "Schritt Beteiligte")

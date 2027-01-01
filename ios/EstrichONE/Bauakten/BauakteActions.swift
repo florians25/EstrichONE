@@ -6,7 +6,9 @@ enum BauakteAction: String, Identifiable {
     case photo, video, scan, diary, defect, task, note, inspection, acceptance, measurement, material, project
     /// Basisdaten erfassen, gleich im Schritt des angetippten Blocks (Objekt, Bedingungen, Termine, Beteiligte, Freitexte).
     case projectObject, projectConditions, projectSchedule, projectParties, projectTexts
-    /// Nur einen Abschnitt der Bauakte bearbeiten („Bearbeiten“ am Abschnitt): Wichtigste Angaben, Baustellenbedingungen,
+    /// Alle Angaben der Bauakte auf einer Seite bearbeiten („Bearbeiten“ in den Überschriften), gleich an der passenden Stelle.
+    case editAll, editAllConditions, editAllTexts
+    /// Nur einen Abschnitt der Bauakte bearbeiten (Erfassen über „Weitere Aktionen“): Wichtigste Angaben, Baustellenbedingungen,
     /// Hinweise und Zugang, Bemerkungen.
     case sectionKeyFacts, sectionConditions, sectionSiteNotes, sectionRemarks
     /// Baustellenadresse (Straße, PLZ, Ort, auf Wunsch der aktuelle Standort) bearbeiten.
@@ -19,11 +21,11 @@ enum BauakteAction: String, Identifiable {
     /// Schritt der geführten Basisdaten; `project` beginnt beim ersten Schritt mit Lücken.
     var basicsStep: BasicsStep? {
         switch self {
-        case .projectObject: .object
-        case .projectConditions: .conditions
+        case .projectObject, .editAll: .object
+        case .projectConditions, .editAllConditions: .conditions
         case .projectSchedule: .schedule
         case .projectParties: .parties
-        case .projectTexts: .texts
+        case .projectTexts, .editAllTexts: .texts
         default: nil
         }
     }
@@ -60,6 +62,9 @@ enum BauakteAction: String, Identifiable {
     /// Nur aus der Oberfläche (Hauptthread) gelesen.
     static var isPad: Bool { MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .pad } }
 
+    /// Alles auf einer Seite statt Schritt für Schritt.
+    var editsAll: Bool { self == .editAll || self == .editAllConditions || self == .editAllTexts }
+
     /// Geführte Erfassung der Basisdaten (gesamt oder ab einem Schritt).
     var isBasics: Bool { self == .project || basicsStep != nil }
 
@@ -79,6 +84,7 @@ enum BauakteAction: String, Identifiable {
         case .materialList: "Materialbedarf"
         case .project: "Basisdaten erfassen"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "Basisdaten erfassen"
+        case .editAll, .editAllConditions, .editAllTexts: "Bauakte bearbeiten"
         case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: section?.title ?? ""
         case .siteAddress: "Baustellenadresse"
         }
@@ -100,6 +106,7 @@ enum BauakteAction: String, Identifiable {
         case .material, .materialList: "Materialbedarf der Baustelle"
         case .project: "Schritt für Schritt wie die Erstbegehung"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: basicsStep?.title ?? ""
+        case .editAll, .editAllConditions, .editAllTexts: "Alle Angaben auf einer Seite"
         case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: "Nur diesen Abschnitt bearbeiten"
         case .siteAddress: "Straße, PLZ und Ort"
         }
@@ -131,6 +138,7 @@ enum BauakteAction: String, Identifiable {
         case .measurement: "drop"
         case .material, .materialList: "shippingbox"
         case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "pencil"
+        case .editAll, .editAllConditions, .editAllTexts: "pencil"
         case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: "pencil"
         case .siteAddress: "mappin.and.ellipse"
         }
@@ -155,7 +163,7 @@ struct BauakteActionHost: ViewModifier {
                     MaterialRequestScreen(bauakte: bauakte, focusEntry: true) { finish(nil) }
                 case .materialList:
                     MaterialRequestScreen(bauakte: bauakte, focusEntry: false) { finish(nil) }
-                case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts:
+                case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts, .editAll, .editAllConditions, .editAllTexts:
                     form(current)
                         .shotWidthFrame()
                 case .scan:
@@ -188,10 +196,10 @@ struct BauakteActionHost: ViewModifier {
         case .acceptance: NewAcceptanceView(bauakte: bauakte, customerName: customerName) { finish(nil) }
         case .measurement: NewCmMeasurementView(bauakteId: bauakte.id) { finish(nil) }
         case .video: VideoCaptureView(bauakte: bauakte) { saved in finish(saved ? "Video gespeichert" : nil) }
-        case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts:
+        case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts, .editAll, .editAllConditions, .editAllTexts:
             // Geführt wie die Erstbegehung; ältere Server ohne Formular-Schema: das bisherige Formular.
             if let schema {
-                BasicsGuideView(bauakte: bauakte, schema: schema, lists: lists, start: current.basicsStep) { saved in
+                BasicsGuideView(bauakte: bauakte, schema: schema, lists: lists, start: current.basicsStep, onePage: current.editsAll) { saved in
                     finish(saved ? "Basisdaten gespeichert" : nil)
                 }
             } else {

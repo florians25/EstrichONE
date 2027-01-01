@@ -17,8 +17,6 @@ struct BauakteAreaView: View {
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var action: BauakteAction?
-    /// Basisdaten: einzelnes Feld, das über den Stift an seiner Zeile geändert wird.
-    @State private var quickField: FormSchema.Field?
     @State private var toast: BannerMessage?
     @State private var viewing: FileItem?
     @State private var playing: FileItem?
@@ -97,10 +95,6 @@ struct BauakteAreaView: View {
             if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
         }
         .task { permissions = await MaterialPermissions.load(model) }
-        .quickFieldEdit($quickField, bauakte: bauakte, schema: schema, lists: lists, action: $action) { message in
-            if let message { toast = .success(message) }
-            Task { await reload() }
-        }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
             if let message { toast = .success(message) }
             Task { await reload() }
@@ -278,7 +272,7 @@ struct BauakteAreaView: View {
                 Button(BauakteAction.measurement.title, systemImage: "drop") { action = .measurement }
             } label: { addLabel("Hinzufügen") }
         case .project:
-            Button("Bearbeiten") { action = .project }
+            Button("Bearbeiten") { action = .editAll }
                 .accessibilityIdentifier("editProjectButton")
         case .contacts:
             Menu {
@@ -735,22 +729,15 @@ struct BauakteAreaView: View {
     private var project: some View {
         if let description = FreeText.clean(bauakte.description) {
             Section {
-                HStack(alignment: .top, spacing: Space.s) {
-                    FreeTextBlock(title: "Bemerkungen", text: description, symbol: "doc.text")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if content.canEditBauakte {
-                        ElementEditButton(label: "Bemerkungen bearbeiten") { action = .sectionRemarks }
-                    }
-                }
+                FreeTextBlock(title: "Bemerkungen", text: description, symbol: "doc.text")
             }
         }
         // Der geplante Zeitraum steht als erste Zeile in den Basisdaten.
-        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 },
-                       editField: content.canEditBauakte ? { quickField = $0 } : nil) {
-            action = .project
+        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 }) {
+            action = .editAll
         }
         SiteConditionsSection(bauakte: bauakte, lists: lists, photos: content.photos.filter(\.isPhoto), canEdit: content.canEditBauakte,
-                              onPhoto: { viewing = $0 }) { action = .sectionConditions }
+                              onPhoto: { viewing = $0 }) { action = .editAllConditions }
     }
 
     // MARK: Kontakte
