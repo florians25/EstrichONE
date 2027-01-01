@@ -60,7 +60,8 @@ test('Standard-Arbeitszeit und Standard-Arbeitsplan: pflegen, automatisch im Pla
   const rules = await apiCall<{ id: string; weekdays: number }[]>(page, 'GET', `/api/v1/planning/standard?userId=${svenja}`);
   expect(rules.json).toHaveLength(1);
   expect(rules.json[0].weekdays).toBe(1 | 4);
-  const range = async () => (await apiCall<Range>(page, 'GET', `/api/v1/planning/range?from=${monday()}&to=${plus(monday(), 13)}`)).json;
+  // Drei Wochen: Am Wochenende und an Feiertagen beginnt die Regel erst in der nächsten Woche, danach bleibt noch eine ganze Woche.
+  const range = async () => (await apiCall<Range>(page, 'GET', `/api/v1/planning/range?from=${monday()}&to=${plus(monday(), 20)}`)).json;
   const mine = (r: Range) => (r.internal ?? []).filter((i) => i.people.some((p) => p.id === svenja));
   let plan = await range();
   const entries = mine(plan);

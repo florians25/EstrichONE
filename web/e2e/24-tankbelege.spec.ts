@@ -129,9 +129,9 @@ test('Tankliste: Excel übernehmen mit Namenszuordnung, Summen je Mitarbeiter un
 
   // Summen je Mitarbeiter und Monat (wie „Einzeln berechnet“).
   const range = page.getByLabel('Zeitraum');
-  const first = new Date(); first.setDate(1); first.setMonth(first.getMonth() - 1);
   const fmt = (d: Date) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
-  await range.fill(`${fmt(first)} - ${fmt(new Date())}`);
+  // Die Beispielliste beginnt am 01.11.2026.
+  await range.fill(`01.11.2026 - ${fmt(new Date())}`);
   await range.press('Enter');
   await page.getByRole('tab', { name: /Summen je Mitarbeiter und Monat/ }).click();
   const summary = page.locator('[id$="summaryBox"]');
