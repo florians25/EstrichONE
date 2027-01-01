@@ -145,7 +145,22 @@ struct ProjectSection: View {
     /// Fotos der Bauakte (für Fotos zu Feldern wie dem Mischplatz).
     var photos: [FileItem] = []
     var onPhoto: (FileItem) -> Void = { _ in }
+    /// Einzelnes Feld ändern (kleiner Stift an der Zeile); ohne Recht `nil`.
+    var editField: ((FormSchema.Field) -> Void)?
     let edit: () -> Void
+
+    /// Feld des Formulars zu einer Zeile; der geplante Zeitraum gehört zur Planung und hat keins.
+    private func field(titled title: String) -> FormSchema.Field? {
+        schema?.fields.first { title == "Wunschtermin" ? $0.key == "desiredDate" : $0.label == title }
+    }
+
+    @ViewBuilder
+    private func pencil(_ field: FormSchema.Field?) -> some View {
+        if let field, let editField {
+            ElementEditButton(label: "\(field.label) bearbeiten") { editField(field) }
+                .accessibilityIdentifier("editField-\(field.key)")
+        }
+    }
 
     var body: some View {
         let items = schema.map { Self.items(bauakte, schema: $0, lists: lists) } ?? Self.items(bauakte)
@@ -158,10 +173,14 @@ struct ProjectSection: View {
             } else {
                 // Bezeichnung über Wert, linksbündig: kurze und lange Werte sehen gleich aus (`ValueRow`).
                 ForEach(items, id: \.title) { item in
-                    ValueRow(item.title, value: item.value, symbol: item.symbol)
+                    ValueRow(item.title, value: item.value, symbol: item.symbol) { pencil(field(titled: item.title)) }
                 }
                 ForEach(texts) { item in
-                    FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
+                    HStack(alignment: .top, spacing: Space.s) {
+                        FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        pencil(schema?.fields.first { $0.key == item.id })
+                    }
                 }
             }
         }
@@ -510,7 +529,9 @@ struct SiteConditionsSection: View {
                 ForEach(lines) { line in
                     ValueRow(line.label, value: line.value, symbol: line.symbol,
                              valueColor: line.value == SiteConditions.notRecorded ? Theme.textTertiary : Theme.textPrimary,
-                             copyable: line.value != SiteConditions.notRecorded)
+                             copyable: line.value != SiteConditions.notRecorded) {
+                        if canEdit { ElementEditButton(label: "\(line.label) bearbeiten", action: edit) }
+                    }
                         .accessibilityIdentifier("siteCondition-\(line.key.rawValue)")
                         .id(line.key == lines.first?.key ? "siteConditions" : line.id)
                 }
@@ -528,9 +549,7 @@ struct SiteConditionsSection: View {
                     Text("Baustellenbedingungen")
                     Spacer()
                     if canEdit {
-                        Button("Bearbeiten", action: edit)
-                            .font(Typo.subhead)
-                            .textCase(nil)
+                        SectionEditButton(label: "Baustellenbedingungen bearbeiten", action: edit)
                     }
                 }
             }

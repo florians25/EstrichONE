@@ -17,6 +17,8 @@ struct BauakteAreaView: View {
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var action: BauakteAction?
+    /// Basisdaten: einzelnes Feld, das über den Stift an seiner Zeile geändert wird.
+    @State private var quickField: FormSchema.Field?
     @State private var toast: BannerMessage?
     @State private var viewing: FileItem?
     @State private var playing: FileItem?
@@ -95,6 +97,10 @@ struct BauakteAreaView: View {
             if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
         }
         .task { permissions = await MaterialPermissions.load(model) }
+        .quickFieldEdit($quickField, bauakte: bauakte, schema: schema, lists: lists, action: $action) { message in
+            if let message { toast = .success(message) }
+            Task { await reload() }
+        }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
             if let message { toast = .success(message) }
             Task { await reload() }
@@ -728,10 +734,19 @@ struct BauakteAreaView: View {
     @ViewBuilder
     private var project: some View {
         if let description = FreeText.clean(bauakte.description) {
-            Section { FreeTextBlock(title: "Beschreibung", text: description, symbol: "doc.text") }
+            Section {
+                HStack(alignment: .top, spacing: Space.s) {
+                    FreeTextBlock(title: "Bemerkungen", text: description, symbol: "doc.text")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if content.canEditBauakte {
+                        ElementEditButton(label: "Bemerkungen bearbeiten") { action = .sectionRemarks }
+                    }
+                }
+            }
         }
         // Der geplante Zeitraum steht als erste Zeile in den Basisdaten.
-        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 }) {
+        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 },
+                       editField: content.canEditBauakte ? { quickField = $0 } : nil) {
             action = .project
         }
         SiteConditionsSection(bauakte: bauakte, lists: lists, photos: content.photos.filter(\.isPhoto), canEdit: content.canEditBauakte,
@@ -757,7 +772,7 @@ struct BauakteAreaView: View {
             } else {
                 EmptyStateView(symbol: "person.crop.circle.badge.plus", title: "Kein Kunde zugeordnet",
                                message: "Der Kunde wird mit der Bauakte übertragen und im Büro verknüpft.",
-                               actionTitle: "Kunde zuordnen", actionSymbol: "person.crop.circle.badge.plus") { choosingCustomer = true }
+                               actionTitle: content.canEditBauakte ? "Kunde zuordnen" : nil, actionSymbol: "person.crop.circle.badge.plus") { choosingCustomer = true }
                     .accessibilityIdentifier("assignCustomerButton")
             }
         } header: {
@@ -900,7 +915,7 @@ struct BauakteAreaView: View {
             Section {
                 EmptyStateView(symbol: "person.2", title: "Noch keine Kontakte",
                                message: "Bauleiter, Architekt und Ansprechpartner vor Ort mit Telefonnummer und Anschrift.",
-                               actionTitle: "Kontakt hinzufügen", actionSymbol: "person.badge.plus") { editingParty = PartyEditing() }
+                               actionTitle: content.canEditBauakte ? "Kontakt hinzufügen" : nil, actionSymbol: "person.badge.plus") { editingParty = PartyEditing() }
             } header: {
                 Text("Kontakte")
             }
@@ -923,14 +938,16 @@ struct BauakteAreaView: View {
                     Text(members.count == 1 ? role.title : "\(role.title) (\(members.count))")
                 }
             }
-            Section {
-                Button { editingParty = PartyEditing() } label: { Label("Kontakt hinzufügen", systemImage: "person.badge.plus") }
+            if content.canEditBauakte {
+                Section {
+                    Button { editingParty = PartyEditing() } label: { Label("Kontakt hinzufügen", systemImage: "person.badge.plus") }
+                }
             }
         }
     }
 
     private func partyCard(_ party: BauakteParty) -> some View {
-        PartyCard(party: party,
+        PartyCard(party: party, canEdit: content.canEditBauakte,
                   onEdit: { editingParty = PartyEditing(party: party) },
                   onRole: { role in Task { await change(party) { $0.role = role } } },
                   onPrimary: { Task { await change(party) { $0.isPrimary = true } } },

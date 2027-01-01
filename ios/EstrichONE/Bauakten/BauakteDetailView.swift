@@ -208,21 +208,9 @@ struct BauakteDetailView: View {
                 if let message { toast = .success(message) }
                 Task { await reload() }
             }
-            .largeSheet(item: $quickField) { field in
-                if let schema {
-                    QuickFieldEditView(bauakte: content.bauakte, schema: schema, field: field, lists: lists) { step in
-                        quickField = nil
-                        // Erst das Blatt schließen, dann die geführte Erfassung im passenden Schritt öffnen.
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(450))
-                            action = .basics(step)
-                        }
-                    } onDone: { message in
-                        quickField = nil
-                        if let message { toast = .success(message) }
-                        Task { await reload() }
-                    }
-                }
+            .quickFieldEdit($quickField, bauakte: content.bauakte, schema: schema, lists: lists, action: $action) { message in
+                if let message { toast = .success(message) }
+                Task { await reload() }
             }
     }
 
@@ -785,13 +773,14 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !notes.isEmpty || !access.isEmpty {
             Section {
                 ForEach(access) { point in
-                    hintRow(title: point.id == SiteCondition.Key.delivery.rawValue ? "Zufahrt" : "Zugang", text: point.text)
+                    hintRow(title: point.id == SiteCondition.Key.delivery.rawValue ? "Zufahrt" : "Zugang", text: point.text,
+                            edit: content.canEditBauakte ? .sectionConditions : nil)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id("condition-\(point.id)")
                 }
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     let parts = Self.titledHint(point.text)
-                    hintRow(title: parts.title, text: parts.text)
+                    hintRow(title: parts.title, text: parts.text, edit: content.canEditBauakte ? .sectionSiteNotes : nil)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 ? "siteConditions" : point.id)
                 }
@@ -824,12 +813,19 @@ struct BauakteDetailView: View {
         return (title, rest.trimmingCharacters(in: .whitespaces))
     }
 
-    private func hintRow(title: String, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
-            FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
+    /// Ein Hinweis; mit `edit` rechts der kleine Bearbeiten-Knopf.
+    private func hintRow(title: String, text: String, edit: BauakteAction? = nil) -> some View {
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let edit {
+                ElementEditButton(label: "\(title) bearbeiten", fill: Theme.surface) { action = edit }
+                    .padding(.vertical, -Space.s)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 6, trailing: 15))
         .rowFill(Theme.hint, border: Theme.hintBorder)
     }
@@ -846,7 +842,7 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !mixing.isEmpty {
             Section {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [])
+                    conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [], canEdit: content.canEditBauakte)
                         .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15))
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
@@ -878,7 +874,7 @@ struct BauakteDetailView: View {
     }
 
     /// Eine Bedingung: farbiges Symbol, Bezeichnung klein, Angabe betont; beim Mischplatz rechts das Foto zum Antippen.
-    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem]) -> some View {
+    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem], canEdit: Bool) -> some View {
         let key = SiteCondition.Key(rawValue: point.id)
         let isSupply = key == .water || key == .power
         let status = isSupply ? point.available.map { $0 ? "vorhanden" : "nicht vorhanden" } : point.status
@@ -919,6 +915,9 @@ struct BauakteDetailView: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Foto zum Mischplatz ansehen")
                 .accessibilityIdentifier("mixingPhotoButton")
+            }
+            if canEdit {
+                ElementEditButton(label: "\(label) bearbeiten") { action = .sectionConditions }
             }
         }
     }
@@ -1052,6 +1051,7 @@ struct BauakteDetailView: View {
         return Button { edit(field) } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                    .padding(.trailing, field == nil ? 0 : 18)
                 Text(value)
                     .font(item.value.isEmpty ? Typo.subhead : Typo.subheadStrong)
                     .foregroundStyle(item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary)
@@ -1060,6 +1060,7 @@ struct BauakteDetailView: View {
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity, alignment: .leading)
+            .overlay(alignment: .topTrailing) { if field != nil { EditMark(size: 22).padding(7) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1092,6 +1093,7 @@ struct BauakteDetailView: View {
                     .rowInsets(EdgeInsets())
                     .id(row.first == 0 ? "keyData" : "keyData-\(row.first ?? 0)")
                 }
+                areaRow(.project, content: content, title: "Alle Basisdaten")
             }
         } header: {
             sectionTitleLayout {
@@ -1341,7 +1343,14 @@ struct BauakteDetailView: View {
             }
             areaRow(.contacts, content: content, title: content.parties.isEmpty ? "Kontakte verwalten" : "Alle Kontakte")
         } header: {
-            Text("Kontakte")
+            sectionTitleLayout {
+                Text("Kontakte")
+                if !typeSize.isAccessibilitySize { Spacer() }
+                if content.canEditBauakte {
+                    SectionEditButton(label: "Kontakte bearbeiten") { select(.contacts) }
+                        .accessibilityIdentifier("editContactsButton")
+                }
+            }
         }
     }
 
@@ -1362,7 +1371,8 @@ struct BauakteDetailView: View {
     private func moreTiles(_ content: BauakteContent, columns: Int) -> some View {
         let plans = canPlan && !content.bauakte.phase.isClosed
         return TileGrid(columns: columns) {
-            ForEach(BauakteArea.allCases.filter { $0.isAvailable(modules) }) { item in
+            // „Alle Basisdaten“ steht direkt unter den Wichtigsten Angaben.
+            ForEach(BauakteArea.allCases.filter { $0 != .project && $0.isAvailable(modules) }) { item in
                 let summary = item.summary(content, projectCount: item == .project ? projectItems(content.bauakte).count : 0)
                 ActionTile(title: item.tileTitle, symbol: item.symbol, tone: item.tone, badge: item == .work ? content.openItems.count : 0,
                            isCentered: false) { select(item) }

@@ -557,7 +557,10 @@ Basisdaten: **Wichtigste Angaben**, **Baustellenbedingungen** (mit Fotos zum Mis
 **Bemerkungen**. Die Eingaben sind dieselben wie in **Basisdaten erfassen**, Freitexte lassen sich diktieren.
 **Sichern** übernimmt nur die Angaben dieses Abschnitts und überträgt sie, sobald eine Verbindung besteht;
 **Abbrechen** fragt nach, wenn etwas geändert wurde. Alle Basisdaten Schritt für Schritt erreichen Sie weiter über
-**Alle Basisdaten** und **Bearbeiten** im Bereich Basisdaten.
+**Alle Basisdaten** direkt unter den **Wichtigsten Angaben** und dort **Bearbeiten**.
+
+Mit dem Recht **Bauakten bearbeiten** steht außerdem an jeder Angabe ein kleiner Stift: an den **Wichtigsten Angaben**,
+den **Baustellenbedingungen**, den Hinweisen, den Kontakten und im Bereich **Basisdaten** an jedem einzelnen Feld.
 
 ![Einzelne Angabe ändern](bilder/iphone-basisdaten-schnell.jpg "Einzelne Angabe schnell ändern")
 ![Beteiligte](bilder/iphone-basisdaten-beteiligte.jpg "Schritt Beteiligte")

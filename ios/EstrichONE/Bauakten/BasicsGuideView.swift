@@ -749,6 +749,28 @@ struct BasicsNumberInput: View {
     }
 }
 
+extension View {
+    /// Blatt für ein einzelnes Feld der Basisdaten; von dort geht es auch in die geführte Erfassung (`action`).
+    func quickFieldEdit(_ field: Binding<FormSchema.Field?>, bauakte: Bauakte, schema: FormSchema?, lists: ValueLists,
+                        action: Binding<BauakteAction?>, onDone: @escaping (String?) -> Void) -> some View {
+        largeSheet(item: field) { item in
+            if let schema {
+                QuickFieldEditView(bauakte: bauakte, schema: schema, field: item, lists: lists) { step in
+                    field.wrappedValue = nil
+                    // Erst das Blatt schließen, dann die geführte Erfassung im passenden Schritt öffnen.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        action.wrappedValue = .basics(step)
+                    }
+                } onDone: { message in
+                    field.wrappedValue = nil
+                    onDone(message)
+                }
+            }
+        }
+    }
+}
+
 /// Einzelnes Feld schnell ändern (Tippen auf eine Zeile der Wichtigsten Angaben): dieselbe Eingabe wie in der geführten
 /// Erfassung, Sichern speichert sofort (offline über den Abgleich). Von hier geht es auch in die geführte Erfassung.
 struct QuickFieldEditView: View {

@@ -1055,11 +1055,11 @@ struct TimesheetDayEditor: View {
             VStack(spacing: 0) {
                 Text(TimesheetEditing.longDayTitle(row.date))
                     .font(.headline)
-                    .foregroundStyle(row.tone == .weekend ? Theme.textPrimary : row.tone.color)
+                    .foregroundStyle(.white)
                 if let position {
                     Text(position.text)
                         .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(.white.opacity(0.75))
                         .accessibilityIdentifier("timesheetDayPosition")
                 }
             }

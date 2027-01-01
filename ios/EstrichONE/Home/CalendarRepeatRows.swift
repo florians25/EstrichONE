@@ -20,12 +20,10 @@ struct CalendarRepeatRows: View {
     private var calendar: Calendar { draft.calendar }
 
     var body: some View {
-        Picker(selection: $choice.preset) {
+        FormPicker("Wiederholen", selection: $choice.preset) {
             ForEach(CalendarRepeat.options(start: draft.start, calendar: calendar), id: \.preset) { option in
                 Text(option.text).tag(option.preset)
             }
-        } label: {
-            Label("Wiederholen", systemImage: "repeat")
         }
         .accessibilityIdentifier("calendarRepeatPicker")
         .onChange(of: choice) { _, value in
@@ -44,7 +42,7 @@ struct CalendarRepeatRows: View {
                 }
             }
             .accessibilityIdentifier("calendarRepeatInterval")
-            Picker("Einheit", selection: $choice.custom.frequency) {
+            FormPicker("Einheit", selection: $choice.custom.frequency) {
                 ForEach(CalendarRepeatCustom.frequencies, id: \.self) { frequency in
                     Text(CalendarRepeatCustom.unit(frequency, interval: choice.custom.interval)).tag(frequency)
                 }
@@ -73,12 +71,10 @@ struct CalendarRepeatRows: View {
                 }
                 .padding(.vertical, Space.xs)
             }
-            LabeledContent("Endet") {
+            FieldBox("Endet") {
                 SegmentPicker("Endet", selection: $choice.custom.end) {
                     ForEach(CalendarRepeatCustom.End.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .labelsHidden()
-                .fixedSize()
             }
             .accessibilityIdentifier("calendarRepeatEnd")
             if choice.custom.end == .until {

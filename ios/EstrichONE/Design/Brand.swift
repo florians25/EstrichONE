@@ -225,6 +225,17 @@ struct PageProbe: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             attach()
+            clearStatusBar()
+        }
+
+        /// iPad: Liegt die Kopfzeile bildschirmfüllend direkt unter der Statusleiste, reichen die Knöpfe an die Uhrzeit heran;
+        /// dann rückt sie etwas nach unten. Unter der Navigation der App und in Blättern ist Platz genug.
+        private func clearStatusBar() {
+            guard #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad,
+                  let navigation = page?.navigationController, navigation.additionalSafeAreaInsets.top == 0,
+                  let window = navigation.view.window, window.safeAreaInsets.top > 0,
+                  navigation.view.convert(CGPoint.zero, to: window).y < 1 else { return }
+            navigation.additionalSafeAreaInsets.top = 8
         }
 
         /// Seite dieses Controllers im Navigationsbereich.
