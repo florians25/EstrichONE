@@ -437,6 +437,27 @@ li[data-dot] { display: flex; align-items: center; }
 	.sapFShellBar .sapFShellBarSecondTitle { max-width: calc(50vw - 13rem - 14.5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
+/* Kopfleiste in Markenblau mit demselben Verlauf wie der Kopf der Apps (docs/corporate-design.md). */
+.eoBrandHeader { --eo-header: linear-gradient(180deg, #0c51ae 0%, #082f6c 100%); --eo-header-button: rgba(6, 23, 58, 0.42); --eo-header-button-hover: rgba(6, 23, 58, 0.66); }
+.eoBrandHeaderDark { --eo-header: linear-gradient(180deg, #0b3a80 0%, #06204c 100%); --eo-header-button: rgba(255, 255, 255, 0.12); --eo-header-button-hover: rgba(255, 255, 255, 0.22); }
+.eoBrandHeader .eoToolPage .sapFShellBar { background: var(--eo-header); border: 0; box-shadow: none; }
+.eoBrandHeader .eoToolPage .sapFShellBar :is(.sapMTitle, .sapMSLITitle, .sapFShellBarSecondTitle, .sapFShellBarSecondTitle *, .sapMMenuBtn *) { color: #fff; text-shadow: none; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMBtn:not(.eoShellNew) > .sapMBtnInner { background: transparent; border-color: transparent; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMBtn:not(.eoShellNew) > .sapMBtnInner :is(.sapUiIcon, .sapMBtnContent) { color: #fff; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMBtn:not(.eoShellNew):hover > .sapMBtnInner { background: var(--eo-header-button); }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMBtn:not(.eoShellNew) > .sapMBtnInner:is(.sapMBtnActive, .sapMToggleBtnPressed) { background: var(--eo-header-button-hover); }
+.eoBrandHeader .eoToolPage .sapFShellBar .eoShellNew > .sapMBtnInner { background: #4ca4ff; border-color: #4ca4ff; color: #06173a; text-shadow: none; }
+.eoBrandHeader .eoToolPage .sapFShellBar .eoShellNew > .sapMBtnInner :is(.sapUiIcon, .sapMBtnContent) { color: #06173a; }
+.eoBrandHeader .eoToolPage .sapFShellBar .eoShellNew:hover > .sapMBtnInner { background: #7dbcff; border-color: #7dbcff; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMSF .sapMSFF, .eoBrandHeader .eoToolPage .sapFShellBar .sapMSF .sapMSFF:hover { background: var(--eo-header-button); border-color: rgba(255, 255, 255, 0.38); box-shadow: none; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMSF .sapMSFF :is(.sapMSFI, .sapMSFB) { color: #fff; background: transparent; text-shadow: none; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMSF .sapMSFF .sapMSFI::placeholder { color: #d6e6fb; opacity: 1; }
+.eoBrandHeader .eoToolPage .sapFShellBar [data-notifications]::after, .eoBrandHeader .eoToolPage .sapFShellBar .sapMBadgeIndicator::after { background: #d83a34; border-color: #d83a34; color: #fff; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapFAvatar { background: #e6f1fd; border-color: #e6f1fd; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapFAvatar .sapFAvatarInitialsHolder { color: #0b4bab; }
+.eoBrandHeader .eoToolPage .sapFShellBar :is(.sapMBtn:focus > .sapMBtnFocusable, .sapFAvatar:focus)::before { border-color: #fff; }
+.eoBrandHeader .eoToolPage .sapFShellBar .sapMBtn:focus > .sapMBtnFocusable { border-color: #fff; }
+
 /* Abstände: einheitliche Luft zwischen Blöcken, Meldungen und Formularabschnitten */
 .sapMMsgStrip + .sapMMsgStrip { margin-top: 0.5rem; }
 .eoOverviewGrid { margin-top: 1rem; }

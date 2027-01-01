@@ -102,7 +102,11 @@ export default class AppController extends BaseController {
 		Theming.attachApplied(() => {
 			this.model().setProperty("/logo", logos(Theming.getTheme()).shell);
 			this.model().setProperty("/loginLogo", logos(Theming.getTheme()).horizontal);
-			document.body.classList.toggle("eoCarbonDark", themeInfo(Theming.getTheme()).dark === true);
+			const theme = themeInfo(Theming.getTheme());
+			document.body.classList.toggle("eoCarbonDark", theme.dark === true);
+			// Kopfleiste in Markenblau wie in den Apps; Themes mit hohem Kontrast behalten ihre eigenen Farben.
+			document.body.classList.toggle("eoBrandHeader", !theme.contrast);
+			document.body.classList.toggle("eoBrandHeaderDark", !theme.contrast && theme.dark === true);
 		});
 		startInputHints();
 		this.offerRecent();
