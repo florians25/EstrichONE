@@ -39,6 +39,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private lazy var helpdesk = DemoHelpdesk(userId: currentUserId)
     /// Anfragen im Demomodus.
     private lazy var inquiries = DemoInquiries()
+    private lazy var takeOffs = DemoTakeOffs()
     /// Postfach im Demomodus (Benachrichtigungen).
     private lazy var notifications = DemoNotifications()
     /// Chat im Demomodus.
@@ -180,6 +181,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         }
         // Subunternehmerportal (Screenshots): alle Dateien als Beispiel-PDF.
         if path.hasPrefix("/api/v1/portal/sites/"), path.hasSuffix("/content") { return demo.pdf }
+        // Aufmaßblatt.
+        if path.hasPrefix("/api/v1/measurements/"), path.hasSuffix("/sheet.pdf") { return demo.pdf }
         // Anhang der Beispielanfrage.
         if path == "/api/v1/files/0193a1b2-de00-7000-8000-00000000e2f1/content" { return demo.pdf }
         let parts = path.split(separator: "/")
@@ -415,11 +418,15 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "diary.write", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request", "materials.read", "materials.manage",
-                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit"])
+                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit",
+                              TakeOffSheet.readPermission, TakeOffSheet.editPermission])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
             return json(200, body)
+        case let path where demo != nil && (path.hasPrefix("/api/v1/measurements/") || (path.hasPrefix("/api/v1/bauakten/") && path.hasSuffix("/measurements"))):
+            return takeOffs.handle(String(path.dropFirst("/api/v1/".count)), method: method, body: body).map { json($0.0, $0.1) }
+                ?? problem(404, "NOT_FOUND", "Nicht gefunden")
         case let path where demo != nil && (path == "/api/v1/calls" || path.hasPrefix("/api/v1/calls/") || path.hasPrefix("/api/v1/inquiries/")):
             return inquiries.handle(String(path.dropFirst("/api/v1/".count)), body: body, userName: "Max Huber").map { json(200, $0) }
                 ?? problem(404, "NOT_FOUND", "Nicht gefunden")
@@ -603,8 +610,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     /// Lexware Office im Demomodus (nur lesend): Modul eingeschaltet, Daten und Belege der Beispielbauakte, Prüfung beim Anlegen.
     private func demoLexware(_ path: String, body: [String: Any]) -> (Int, String)? {
         if path == "/api/v1/settings/modules" {
-            let module: [String: Any] = ["key": "lexware", "enabled": true, "core": false]
-            let response: [String: Any] = ["version": 1, "lexwareSyncDefault": true, "modules": [module]]
+            let modules: [[String: Any]] = ["lexware", "measurements"].map { ["key": $0, "enabled": true, "core": false] }
+            let response: [String: Any] = ["version": 1, "lexwareSyncDefault": true, "modules": modules]
             return json(200, response)
         }
         if path == "/api/v1/lexware/contacts/check" {

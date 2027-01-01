@@ -315,6 +315,8 @@ final class ScreenshotDirector {
         if scene.hasPrefix("rechnungsplan") { return 4400 }
         // Beleg zuordnen: Bauakte, Lexware Office, Blatt und Vorschläge laden nacheinander.
         if scene == "lexware-zuordnen" { return 5200 }
+        // Aufmaß: Bauakte, Blatt, Liste und Aufmaß laden nacheinander.
+        if scene.hasPrefix("aufmass") { return 5600 }
         // Kundenkarte mit Lexware Office: Karte, dann Stand, Verknüpfung und Belege online, dann Blättern zum Abschnitt.
         if scene == "kundenkarte-lexware" { return 4400 }
         // Kundenkarte, dann das Blatt „Anschrift bearbeiten“.

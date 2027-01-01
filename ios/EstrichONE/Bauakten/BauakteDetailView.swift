@@ -59,6 +59,8 @@ struct BauakteDetailView: View {
     @State private var choosingCall = false
     /// Lexware Office als eigenes Blatt.
     @State private var showsLexware = false
+    /// Digitales Aufmaß.
+    @State private var showsTakeOff = false
     /// Screenshot-Modus: Lexware Office gleich geöffnet, sobald geladen.
     @State private var opensLexware = false
     @State private var appliedInitialArea = false
@@ -242,6 +244,7 @@ struct BauakteDetailView: View {
 
     private func withSheets(_ view: some View, content: BauakteContent) -> some View {
         view
+            .largeSheet(isPresented: $showsTakeOff) { TakeOffSheetView(bauakte: content.bauakte) }
             .largeSheet(isPresented: $capturing) {
                 BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
             }
@@ -1247,6 +1250,10 @@ struct BauakteDetailView: View {
                     .accessibilityLabel("\(item.title), \(summary.text)")
                     .accessibilityIdentifier("area-\(item.rawValue)")
             }
+            if TakeOffSheet.isVisible(modules: modules, permissions: permissions) {
+                ActionTile(title: "Aufmaß", symbol: "ruler", tone: .amber) { showsTakeOff = true }
+                    .accessibilityIdentifier("takeOffTile")
+            }
             if let lexware, lexware.contact != nil || lexware.canAssign == true {
                 ActionTile(title: "Lexware Belege", symbol: "doc.text.magnifyingglass", tone: .green) { showsLexware = true }
                     .accessibilityLabel("Lexware Office, \(LexwareBauakteSheet.countText(lexware.vouchers.count))")
@@ -1537,6 +1544,8 @@ struct BauakteDetailView: View {
         guard let scene = shotScene, content != nil else { return }
         if let target = BauakteArea.shot(scene), area == nil {
             show(target)
+        } else if scene.hasPrefix("aufmass") {
+            showsTakeOff = true
         } else if action == nil {
             switch scene {
             case "erstbegehung": action = .inspection
