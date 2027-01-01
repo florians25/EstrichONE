@@ -829,7 +829,7 @@ internal fun MaterialDecision(name: String, status: MaterialRequestStatus, merch
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         OrderedCheck(name, ordered, enabled) { onDecide(if (it) MaterialRequestStatus.Ordered else MaterialRequestStatus.Requested) }
-        if (!ordered) TextButton(onClick = { onDecide(MaterialRequestStatus.FromStock) }, enabled = enabled,
+        if (!ordered) TextButton(onClick = { onDecide(MaterialRequestStatus.FromStock) }, enabled = enabled, contentPadding = PaddingValues(start = 12.dp),
             modifier = Modifier.heightIn(min = 48.dp).testTag("materialFromStock")) { Text("Aus Lager", maxLines = 1) }
     }
     if (ordered) MerchantField(name, merchant, merchants, suggests, onMerchant, onDone, Modifier.padding(bottom = 8.dp), enabled)

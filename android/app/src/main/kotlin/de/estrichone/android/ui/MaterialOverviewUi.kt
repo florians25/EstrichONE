@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.core.Dates
 import de.estrichone.core.MaterialAccess
@@ -63,7 +64,8 @@ fun MaterialOverviewScreen() {
     var filter by rememberSaveable { mutableStateOf(MaterialOverviewFilter.Open) }
     var search by rememberSaveable { mutableStateOf("") }
     val state = rememberLoad(filter) { session.api.materialOverview(filter) }
-    val load by state
+    // Ein Wert für Ladezustand und Gruppen: sonst erscheint kurz „Keine Materialanforderungen“, obwohl Zeilen da sind.
+    val load = state.value
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
     val modules by session.modules.collectAsState()
@@ -115,7 +117,7 @@ fun MaterialOverviewScreen() {
     ScreenScaffold("Materialanforderungen") { padding ->
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable().testTag("materialOverview")) {
             item(key = "filter") {
-                OutlinedTextField(search, { search = it }, label = { Text("Material, Baustelle, Person oder Händler suchen") }, singleLine = true,
+                OutlinedTextField(search, { search = it }, label = { Text("Material, Baustelle, Person oder Händler", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MaterialOverviewFilter.entries.forEach { choice -> FilterChip(filter == choice, { filter = choice }, label = { Text(choice.title) }) }
@@ -163,14 +165,18 @@ private fun OverviewRow(item: MaterialOverviewLine, today: LocalDate, controls: 
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(line.description, style = MaterialTheme.typography.bodyLarge)
-            item.neededText(today)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = if (item.isOverdue(today)) tones.danger else tones.textSecondary)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(line.description, style = MaterialTheme.typography.bodyLarge)
+                    item.neededText(today)?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = if (item.isOverdue(today)) tones.danger else tones.textSecondary)
+                    }
+                    val detail = item.detail(merchant = controls == null)
+                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+                }
+                Text(line.quantityText, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(start = 12.dp))
             }
-            val detail = item.detail(merchant = controls == null)
-            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
             controls?.invoke(line)
         }
-        Text(line.quantityText, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(start = 12.dp))
     }
 }
