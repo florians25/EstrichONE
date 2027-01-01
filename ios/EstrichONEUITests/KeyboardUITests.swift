@@ -15,6 +15,7 @@ final class KeyboardUITests: XCTestCase {
         app.tapElement(app.element("tab-Baustellen"), "Reiter Baustellen")
         app.tap("createMenu")
         app.tap("create-newSite")
+        app.tap("startManual", timeout: 15)
         XCTAssertTrue(app.element("customerModeSearch").waitForExistence(timeout: 15), app.debugDescription)
         return app
     }
@@ -46,9 +47,8 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertFalse(app.element("wizardNextButton").exists, "Leiste steht über der Tastatur")
         result.tap()
         XCTAssertTrue(app.element("removeCustomerButton").waitForExistence(timeout: 10), app.debugDescription)
-        app.tap("wizardNextButton")
 
-        // Baustelle: keine Tastatur von selbst, das unterste Feld bleibt sichtbar, „Fertig“ bringt die Leiste zurück.
+        // Adresse: keine Tastatur von selbst, das unterste Feld bleibt sichtbar, „Fertig“ bringt die Leiste zurück.
         XCTAssertTrue(app.element("newStreetField").waitForExistence(timeout: 10))
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 1), "Tastatur öffnet sich von selbst")
         app.tapElement(app.reveal("newCityField"), "Ort")

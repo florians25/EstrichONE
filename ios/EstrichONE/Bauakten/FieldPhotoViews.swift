@@ -136,7 +136,7 @@ struct FieldPhotoCamera: ViewModifier {
 
 /// Vorschau eines vorgemerkten Fotos: einmal klein dekodiert statt bei jedem Neuzeichnen in voller Größe (bis zu 20 Fotos
 /// mit 3000 px kosteten sonst mehrere hundert MB Arbeitsspeicher).
-private struct DraftPhotoThumbnail: View {
+struct DraftPhotoThumbnail: View {
     let data: Data
     @State private var image: UIImage?
 

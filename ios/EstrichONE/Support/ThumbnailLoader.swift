@@ -1,3 +1,4 @@
+import AVFoundation
 import EstrichCore
 import ImageIO
 import UIKit
@@ -61,7 +62,9 @@ actor ThumbnailLoader {
             }
         }
         var image: UIImage?
-        if let data = service.localContent(of: file.id) {
+        if file.isVideo {
+            image = await videoFrame(of: file, size: size)
+        } else if let data = service.localContent(of: file.id) {
             image = await Task.detached(priority: .userInitiated) { Self.downsample(data, to: size) }.value
         } else if file.isStoredOnServer, let data = await remote(file, variant: "thumb") {
             image = await Task.detached(priority: .userInitiated) { Self.downsample(data, to: size) }.value
@@ -70,6 +73,35 @@ actor ThumbnailLoader {
             remember(image, as: name, in: disk)
         }
         return image
+    }
+
+    /// Erstes Bild eines Videos: aus der eigenen Aufnahme, sonst aus dem Anfang der Datei vom Server. Aufnahmen der App beginnen mit dem
+    /// Inhaltsverzeichnis, dafür genügen die ersten Megabytes; andere Videos werden nur bis 25 MB ganz geladen.
+    private func videoFrame(of file: FileItem, size: CGFloat) async -> UIImage? {
+        if let data = service.localContent(of: file.id) { return await Self.firstFrame(data, pathExtension: file.shareExtension, size: size) }
+        guard file.isStoredOnServer else { return nil }
+        let path = "files/\(file.id.uuidString.lowercased())/content"
+        let head = 3 * 1024 * 1024
+        let start: Data? = try? await client.send(APIRequest(method: "GET", path: path, headers: ["Range": "bytes=0-\(head - 1)"]))
+        guard let start else { return nil }
+        if let image = await Self.firstFrame(start, pathExtension: file.shareExtension, size: size) { return image }
+        guard file.sizeBytes > Int64(head), file.sizeBytes <= maxOriginalBytes, let whole: Data = try? await client.get(path) else { return nil }
+        return await Self.firstFrame(whole, pathExtension: file.shareExtension, size: size)
+    }
+
+    /// Einzelbild aus Videodaten über eine geschützte Zwischendatei, die sofort wieder gelöscht wird.
+    private static func firstFrame(_ data: Data, pathExtension: String, size: CGFloat) async -> UIImage? {
+        let url = FileManager.default.temporaryDirectory.appending(path: "Vorschau-\(UUID().uuidString).\(pathExtension)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard (try? data.write(to: url, options: .completeFileProtectionUnlessOpen)) != nil else { return nil }
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: size * 3, height: size * 3)
+        // Etwas nach dem Anfang, dort sind Aufnahmen oft noch dunkel oder unscharf; sehr kurze Videos beginnen bei null.
+        for second in [0.4, 0] {
+            if let frame = try? await generator.image(at: CMTime(seconds: second, preferredTimescale: 600)) { return UIImage(cgImage: frame.image) }
+        }
+        return nil
     }
 
     /// Kleine Vorschau verschlüsselt ablegen (JPEG, rund 20–40 KB) und gelegentlich auf das Limit kürzen.

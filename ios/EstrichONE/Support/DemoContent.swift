@@ -514,6 +514,7 @@ struct DemoContent: Sendable {
             ("heatingType", [("water", "Warmwasser-Fußbodenheizung", nil), ("electric", "Elektrische Fußbodenheizung", nil),
                              ("dry", "Trockensystem", nil), ("capillary", "Kapillarrohrsystem", nil),
                              ("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", nil), ("other", "Sonstige", nil)]),
+            ("insulation", [("eps035deo", "EPS 035 DEO", nil), ("eps035des", "EPS 035 DES", nil), ("pur", "PUR/PIR", nil), ("mineral", "Mineralwolle", nil)]),
             ("residualSand", [("container", "Container", nil), ("bigPack", "BigPack", nil), ("staysOnSite", "Bleibt vor Ort", nil)]),
         ]
         var result: [[String: Any]] = []

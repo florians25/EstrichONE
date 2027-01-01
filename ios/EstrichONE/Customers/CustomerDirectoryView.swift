@@ -501,7 +501,7 @@ struct CustomerCardView: View {
             try? await Task.sleep(for: .milliseconds(500))
             editingAddress = true
         }
-        .largeSheet(isPresented: $creatingBauakte) {
+        .siteWizard(isPresented: $creatingBauakte) {
             NewBauakteView(initialCustomer: contact) { id, next in
                 creatingBauakte = false
                 openedBauakte = id

@@ -41,7 +41,8 @@ struct PhotoThumbnail: View {
                 if let image = image ?? model.active?.thumbnails?.cachedThumbnail(for: file, size: 120) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Image(systemName: file.isVideo ? "video" : "photo").foregroundStyle(Theme.textTertiary)
+                    // Beim Video liegt das Abspielzeichen in der Mitte, ein zweites Zeichen dahinter entfällt.
+                    if !file.isVideo { Image(systemName: "photo").foregroundStyle(Theme.textTertiary) }
                 }
             }
             .overlay(alignment: .bottomLeading) {
@@ -80,8 +81,6 @@ struct PhotoThumbnail: View {
                 }
             }
             .task(id: "\(file.id)|\(file.isStoredOnServer)|\(file.syncState)") {
-                // Videos: keine Vorschaubild-Variante – nicht das ganze Video laden.
-                guard !file.isVideo else { return }
                 if image == nil, let cached = model.active?.thumbnails?.cachedThumbnail(for: file, size: 120) {
                     image = cached
                     return

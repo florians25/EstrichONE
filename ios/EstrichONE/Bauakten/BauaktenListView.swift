@@ -108,7 +108,7 @@ struct BauaktenListView: View {
                 }
             }
         }
-        .largeSheet(isPresented: $creating) {
+        .siteWizard(isPresented: $creating) {
             NewBauakteView { id, next in
                 creating = false
                 open(id)

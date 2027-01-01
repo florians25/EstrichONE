@@ -31,44 +31,48 @@ Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne H
 ## Neue Bauakte anlegen
 
 Eine neue Baustelle legen Sie in wenigen Schritten an, auch ohne Verbindung. Tippen Sie in **Baustellen** auf **„+“**
-(bzw. in der Kundenkarte auf **Neue Bauakte für …**). Der Assistent führt in sechs Schritten, in derselben
-Reihenfolge wie im Browser. Pflichtangaben prüft jeder Schritt selbst, alle Freitexte stehen im letzten Schritt. Die
-Eingaben sind dieselben wie bei **Basisdaten erfassen**: große Kacheln für Wertelisten und Ja/Nein, Plus und Minus für
-Zahlen, ein Kalender für Termine und gut lesbare Textfelder mit der Bezeichnung darüber. Auf dem iPad steht der Inhalt
-in lesbarer Breite, auf Android-Tablets stehen die Schritte links und der Schritt rechts:
+(bzw. in der Kundenkarte auf **Neue Bauakte für …**).
 
-Die Bildschirmtastatur erscheint erst, wenn Sie ein Feld antippen. Beim Schreiben bleibt das Feld über der Tastatur
-sichtbar, die Knöpfe am unteren Rand machen solange Platz. Auf iPhone und iPad schließt **Fertig** über der Tastatur sie
-wieder, unter Android die Taste der Tastatur oder ein Tipp auf eine freie Stelle.
+Auf iPhone und iPad fragt die App zuerst **Womit beginnen?**:
 
-![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Für wen bauen wir?")
-![Schritt 2](bilder/iphone-neu-2.jpg "Schritt 2: Wo ist die Baustelle?")
-![Schritt 3](bilder/iphone-neu-3.jpg "Schritt 3: Was wird gebaut?")
-![Schritt 4](bilder/iphone-neu-4.jpg "Schritt 4: Wie sieht es vor Ort aus?")
+- **Ich bin vor Ort** übernimmt die Adresse aus dem Standort.
+- **Aus einer Anfrage** übernimmt Kunde, Adresse und die Angaben des Kunden. Beim Anlegen wird die Anfrage zur Bauakte,
+  dafür ist eine Verbindung nötig.
+- **Bestehender Kunde** öffnet die Kundenliste.
+- **Ähnliche Baustelle** übernimmt den Aufbau einer vorhandenen Bauakte, ohne Fläche, Termin und Angaben vor Ort.
+- **Adresse selbst eingeben** beginnt mit einem leeren Formular.
 
-1. **Für wen bauen wir?**: oben wählen Sie per Kachel **Kunde suchen** oder **Neuer Kunde**. Gesucht wird nach Name,
-   Nummer und Ort; ein neuer Kunde wird als **Privatperson** oder **Firma** (Kacheln) mit Name und Telefon erfasst. Gesucht wird auf dem Gerät und (mit Verbindung) auf dem Server. Die Kundennummer vergibt später das
-   Büro.
-2. **Wo ist die Baustelle?**: zuerst die Adresse, dann die **Bezeichnung** des Bauvorhabens (Pflicht) und die **Art** (**Standard**, **Neubau**, **Sanierung** oder **Gewerbe** als Kacheln). Die
-   Bezeichnung füllt die App selbst aus Nachname (bzw. Firma) und Ort, z. B. „Müller, Landshut“, und passt sie an, bis
-   Sie sie ändern; das Kreuz leert das Feld. Mit **Aktuellen
-   Standort übernehmen** trägt die App die Adresse vom Standort ein (bitte kurz prüfen); **Adresse des Kunden
-   übernehmen** übernimmt die Kundenanschrift. Die Adresse ist empfohlen, aber keine Pflicht.
-3. **Was wird gebaut?**: Projektart (Neubau, Sanierung, Anbau), Objektart und Estrichart per Kachel, Geschosse per Tipp, Gesamtfläche und Nenndicke mit Plus
-   und Minus oder über den Ziffernblock, alles optional und später ergänzbar. Felder, die Ihr Büro als wichtig
-   festgelegt hat, sind bis zur Eingabe mit **Wichtig** markiert.
-4. **Wie sieht es vor Ort aus?**: **Zugang zum Gebäude**, **Mischplatz** mit Beschreibung und Fotos: **Foto
-   aufnehmen** öffnet direkt die Kamera, **Aus der Mediathek** übernimmt vorhandene Bilder. Die Fotos erscheinen als
-   Vorschaubilder, das Kreuz entfernt eines wieder. **Anlieferung mit Sattelzug möglich** mit Hinweisen, **Wasser vor Ort** und **Strom vor Ort** (bei
-   **Ja** fragt die App, wo sich der Anschluss befindet) und **Restsand** (Container, BigPack oder Bleibt vor Ort).
-   Ja/Nein-Fragen lassen sich auch auf **Keine Angabe** stehen lassen.
-5. **Wann wünscht der Kunde?**: **Wunschtermin** und **Priorität**. Die Ausführung ergibt sich später aus der
-   Einsatzplanung.
-6. **Alles richtig?**: **Hinweise vor Ort**, **Beschreibung** und weitere Freitexte, dazu die Übersicht. Unter
-   **Gleich danach** wählen Sie, was als Nächstes kommt: **Akte öffnen**, **Fotografieren** oder, wenn das Modul
-   „Erstbegehung“ eingeschaltet ist (ab Werk aus), **Erstbegehung**. Tippen Sie auf **Anlegen**. Die Fotos zum
-   Mischplatz speichert die App mit der Bauakte und überträgt sie im Hintergrund, auch wenn gerade keine Verbindung
-   besteht.
+Danach führen vier Schritte zur fertigen Bauakte. Auf dem iPad im Querformat stehen die Schritte links und sind jederzeit
+erreichbar. Die Bildschirmtastatur erscheint erst, wenn Sie ein Feld antippen, **Fertig** schließt sie wieder.
+
+![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Wo ist die Baustelle?")
+![Schritt 2](bilder/iphone-neu-2.jpg "Schritt 2: Was wird eingebaut?")
+![Schritt 3](bilder/iphone-neu-3.jpg "Schritt 3: Wie sieht es vor Ort aus?")
+![Schritt 4](bilder/iphone-neu-4.jpg "Schritt 4: Passt alles?")
+
+1. **Wo ist die Baustelle?**: Adresse, Kunde und Name des Bauvorhabens. Gehört zur Adresse schon ein Kunde, schlägt die App
+   ihn vor; mit **Ändern** wählen Sie einen anderen oder legen einen neuen an. Den Namen bildet die App aus Nachname (bzw.
+   Firma) und Ort, Sie können ihn jederzeit ändern. Gibt es an der Adresse schon eine Bauakte, weist die App darauf hin.
+   Kunde und Name sind Pflicht.
+2. **Was wird eingebaut?**: Gesamtfläche, Estrichart, Festigkeitsklasse, Nenndicke, Dämmung, Fußbodenheizung, Ausgleich
+   Bodenplatte und Geschosse wählen Sie selbst aus. Aus Fläche und Nenndicke zeigt die App die ungefähre Estrichmenge.
+3. **Wie sieht es vor Ort aus?**: **Zugang und Hinweise** und **Mischplatz** tippen oder diktieren Sie, zum Mischplatz gehören
+   auch Fotos. Dazu **Anlieferung** (Sattelzug, Solofahrzeug oder Transporter), **Wasser**, **Strom** und **Wunschtermin**. Ist
+   an diesem Tag eine Kolonne frei, steht das darunter.
+4. **Passt alles?**: Übersicht der Angaben. Unter **Das erledigt die App** schalten Sie ein, was die App vorbereitet: Einsatz
+   vorschlagen, Materialliste vorbereiten, Chat eröffnen und Kunden benachrichtigen. Es erscheint nur, wozu Sie berechtigt
+   sind. Tippen Sie auf **Baustelle anlegen**.
+
+Weitere Felder Ihres Formulars stehen in jedem Schritt unter **Weitere Angaben**. Pflichtfelder sind dort von selbst
+aufgeklappt.
+
+Die Ergebnisseite zeigt, was erledigt ist und was Sie noch kurz prüfen: Den vorgeschlagenen Einsatz übernimmt die App erst
+nach **Bestätigen**, die Materialliste und die E-Mail an den Kunden erst, wenn Sie sie selbst absenden. Über das Menü oben
+rechts nehmen Sie gleich Fotos auf oder beginnen, wenn das Modul eingeschaltet ist, die **Erstbegehung**. **Bauakte öffnen**
+führt in die neue Akte.
+
+Unter Android führt der Assistent in sechs Schritten: Kunde, Baustelle, Objekt und Estrich, Bedingungen vor Ort,
+Wunschtermin und Abschluss.
 
 **Anlageprotokoll:** Kurz nach dem Anlegen legt der Server automatisch ein **Anlageprotokoll** als PDF in der Bauakte ab
 (**Dokumente** → **Protokolle** → **Anlage**). Es hält die erfassten Angaben fest: Aktennummer, Bauvorhaben, Kunde,

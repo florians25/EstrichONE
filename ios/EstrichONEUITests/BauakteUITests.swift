@@ -50,18 +50,20 @@ final class BauakteUITests: XCTestCase {
     /// Das Anlageblatt muss bereits offen sein.
     @MainActor
     private func fillQuickForm(_ title: String, in app: XCUIApplication, photograph: Bool = false) {
-        // Darstellung „Alles auf einer Seite“ (Menü oben rechts).
-        app.tapElement(app.buttons["Darstellung"].firstMatch, "Darstellung")
-        app.tapElement(app.buttons["Alles auf einer Seite"].firstMatch, "Alles auf einer Seite")
-        app.tap("newCustomerButton")
+        app.tap("startManual")
+        app.tapElement(app.reveal("newCustomerButton"), "newCustomerButton")
         app.type("Familie \(title)", into: "customerNameField")
-        app.reveal("newTitleField")
-        app.tap("newTitleClear") // Automatisch eingetragenen Namen leeren
-        app.type(title, into: "newTitleField")
-        if photograph {
-            app.tapElement(app.reveal("afterCreatePhotograph"), "afterCreatePhotograph")
-        }
+        app.replaceText(in: "newTitleField", with: title)
+        // Aufbau und Vor Ort sind optional.
+        for _ in 0..<3 { app.tap("wizardNextButton") }
         app.tap("createButton")
+        XCTAssertTrue(app.element("siteCreated").waitForExistence(timeout: 20), app.debugDescription)
+        if photograph {
+            app.tap("siteCreationMenu")
+            app.tap("afterCreatePhotograph")
+        } else {
+            app.tapElement(app.reveal("openCreatedBauakte"), "openCreatedBauakte")
+        }
     }
 
     /// Bauakte über die Startseite anlegen; danach ist ihre Ansicht offen.
@@ -109,31 +111,29 @@ final class BauakteUITests: XCTestCase {
     func testWizardWithMandatoryCustomerAndDuplicateCheck() {
         let app = launchSignedIn()
         openNewBauakte(in: app)
-        app.chooseSegment("Assistent")
+        app.tap("startManual")
 
-        // Schritt 1 – Kunde ist Pflicht: ohne Kunde geht es nicht weiter.
+        // Schritt 1, Baustelle: Der Kunde ist Pflicht, ohne Kunde geht es nicht weiter.
         app.tap("wizardNextButton")
         XCTAssertTrue(app.element("newBauakteError").waitForExistence(timeout: 10), app.debugDescription)
 
         // Neuer Kunde „Huber“: Die Dublettenprüfung findet den vorhandenen Kunden, der wird übernommen.
+        app.reveal("customerSearchField")
         app.type("Huber", into: "customerSearchField")
         XCTAssertTrue(app.element("customerResult").waitForExistence(timeout: 15), app.debugDescription)
-        app.tap("newCustomerButton")
+        app.tapElement(app.reveal("newCustomerButton"), "newCustomerButton")
         let similar = app.element("useSimilarCustomer")
         XCTAssertTrue(similar.waitForExistence(timeout: 20) || app.reveal(similar), app.debugDescription)
         app.tapElement(similar, "useSimilarCustomer")
         XCTAssertTrue(app.element("removeCustomerButton").waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.text(containing: "Huber Bau GmbH").exists)
-        app.tap("wizardNextButton")
 
-        // Schritt 2: Bezeichnung und Baustelle; Schritte 3 bis 5 (Objekt, Bedingungen, Termine) sind optional; Schritt 6: Abschluss.
-        app.reveal("newTitleField")
-        app.tap("newTitleClear") // Automatisch eingetragenen Namen leeren
-        app.type("EFH Schneider", into: "newTitleField")
-        app.tap("wizardNextButton")
-        for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
+        // Name des Bauvorhabens ändern; Aufbau und Vor Ort sind optional, der Abschluss zeigt die Angaben.
+        app.replaceText(in: "newTitleField", with: "EFH Schneider")
+        for _ in 0..<3 { app.tap("wizardNextButton") }
         XCTAssertTrue(app.text(containing: "Huber Bau GmbH").waitForExistence(timeout: 10))
         app.tap("createButton")
+        app.tapElement(app.reveal("openCreatedBauakte"), "openCreatedBauakte")
 
         // Die Bauakte zeigt den Kunden mit Anruf-Schaltfläche.
         XCTAssertTrue(app.element("bauakteTitle").waitForExistence(timeout: 15), app.debugDescription)
@@ -247,19 +247,16 @@ final class BauakteUITests: XCTestCase {
     func testInitialInspectionRightAfterCreationAndProtocol() {
         let app = launchSignedIn()
         openNewBauakte(in: app)
-        app.chooseSegment("Assistent")
-        app.tap("newCustomerButton")
+        app.tap("startManual")
+        app.tapElement(app.reveal("newCustomerButton"), "newCustomerButton")
         app.type("Familie Berger", into: "customerNameField")
-        app.tap("wizardNextButton")
-        app.reveal("newTitleField")
-        app.tap("newTitleClear") // Automatisch eingetragenen Namen leeren
-        app.type("EFH Berger", into: "newTitleField")
-        app.tap("wizardNextButton")
-        for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
+        app.replaceText(in: "newTitleField", with: "EFH Berger")
+        for _ in 0..<3 { app.tap("wizardNextButton") } // Aufbau und Vor Ort sind optional
 
         // Beim Kunden vor Ort: Anlegen und direkt die Erstbegehung durchführen.
-        app.tapElement(app.reveal("createAndInspectButton"), "createAndInspectButton")
         app.tap("createButton")
+        app.tap("siteCreationMenu", timeout: 20)
+        app.tap("createAndInspectButton")
         app.tap("startInspectionButton", timeout: 20)
         for (check, answer) in [("substrate", "ok"), ("edgeInsulation", "ok"), ("heatingPressureTest", "notOk"),
                                 ("access", "ok"), ("utilities", "notApplicable")] {

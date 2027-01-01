@@ -91,7 +91,6 @@ final class ScreenshotDirector {
         UserDefaults().removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "EstrichONE-Demo", directoryHint: .isDirectory))
         try? KeychainSecretStore(service: suite).remove(DeviceKeyFactory.storageKey)
-        UserDefaults.standard.removeObject(forKey: "newBauakteMode")
         UserDefaults.standard.removeObject(forKey: "inspectionMode")
     }
 
@@ -273,7 +272,10 @@ final class ScreenshotDirector {
         if scene == "abnahme-unterschrift" { return 3800 }
         // Portal lädt online (Baustellen, dann die Baustelle mit Karte).
         if scene.hasPrefix("portal") { return 3600 }
-        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-", "abschnitt-", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
+        // Neue Baustelle: Beispieleingaben, freie Kolonne und Karte; „fertig“ legt an und überträgt.
+        if scene.hasPrefix("neu-fertig") { return 6600 }
+        if scene.hasPrefix("neu-") { return 5200 }
+        let sheets = ["hinweis-detail", "bauakte-erfassen", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-", "abschnitt-", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
         // Stundenzettel laden online: Liste, dann der Stundenzettel, für „-tag“ zusätzlich das Blatt eines Tages.
         // „-tag-weiter“ blättert im Blatt noch einen Tag weiter, „-bearbeiten“ setzt den Fokus in eine Zelle der Tabelle.
         if scene.hasPrefix("stundenzettel") {

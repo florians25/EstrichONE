@@ -119,6 +119,19 @@ extension XCUIApplication {
         return target.exists && target.isHittable
     }
 
+    /// Vorhandenen Text eines Felds löschen und neu schreiben.
+    @MainActor
+    func replaceText(in identifier: String, with text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = reveal(identifier)
+        tapElement(field, identifier, file: file, line: line)
+        // Ans Ende des Texts tippen, dann zeichenweise löschen.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let old = (field.value as? String) ?? ""
+        if !old.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        field.typeText(text)
+        if element("keyboardDone").exists { tap("keyboardDone") }
+    }
+
     /// Segment eines Umschalters wählen (z. B. „Formular“ statt „Assistent“).
     @MainActor
     func chooseSegment(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
