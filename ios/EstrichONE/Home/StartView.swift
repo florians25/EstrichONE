@@ -83,16 +83,26 @@ struct StartView: View {
         .foregroundStyle(.white)
     }
 
+    private var brandTitle: some View {
+        HStack(spacing: Space.s) {
+            AppIconTile(size: 32)
+            Text("EstrichONE").font(.headline).foregroundStyle(.white)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("EstrichONE")
+        .accessibilityAddTraits(.isHeader)
+    }
+
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
         if !padBar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: Space.s) {
-                    AppIconTile(size: 32)
-                    Text("EstrichONE").font(.headline).foregroundStyle(.white)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("EstrichONE")
+            // Linksbündig über der Begrüßung; ab iOS 26 ohne die Glasfläche der Knöpfe.
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) { brandTitle }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) { brandTitle }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { QuickActionCenter.shared.pending = .search } label: { Image(systemName: "magnifyingglass") }
