@@ -234,8 +234,7 @@ struct NewAcceptanceView: View {
         Section {
             ForEach($defects) { $defect in
                 VStack(alignment: .leading, spacing: 6) {
-                    TextField("Mangel, z. B. Fuge Bad nacharbeiten", text: $defect.title)
-                        .accessibilityIdentifier("acceptanceDefectField")
+                    FormTextField(title: "Mangel", text: $defect.title, prompt: "z. B. Fuge Bad nacharbeiten", dictation: true, identifier: "acceptanceDefectField")
                     DatePicker("Frist", selection: dueDateBinding($defect), displayedComponents: .date)
                         .font(.subheadline)
                 }
@@ -527,9 +526,9 @@ struct AcceptanceDetailView: View {
             if acceptance.syncState != .synced {
                 Text("Der Freigabelink kann erstellt werden, sobald das Protokoll übertragen ist.").foregroundStyle(Theme.textSecondary)
             } else {
-                TextField("E-Mail des Kunden (optional)", text: $email)
+                FormTextField(title: "E-Mail des Kunden", text: $email, prompt: "name@beispiel.de", hint: "Ohne Adresse wird nur der Link erstellt.",
+                              identifier: "customerLinkEmailField")
                     .keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never)
-                    .accessibilityIdentifier("customerLinkEmailField")
                 Button {
                     Task { await requestLink(acceptance.id) }
                 } label: {

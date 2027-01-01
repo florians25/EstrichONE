@@ -102,25 +102,24 @@ struct CustomerMailView: View {
                     } label: {
                         HStack(spacing: Space.m) {
                             Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(chosen ? Theme.accent : Color.secondary)
+                                .foregroundStyle(chosen ? Theme.accent : Theme.textSecondary)
                                 .imageScale(.large)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(recipient.name.isEmpty ? recipient.address : recipient.name)
-                                    .foregroundStyle(Color.primary)
+                                    .foregroundStyle(Theme.textPrimary)
                                 Text(recipient.name.isEmpty ? recipient.source : "\(recipient.address), \(recipient.source)")
                                     .font(.footnote)
-                                    .foregroundStyle(Color.secondary)
+                                    .foregroundStyle(Theme.textSecondary)
                             }
                         }
                     }
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                 }
-                TextField("Weitere Adressen", text: binding(\.extra), axis: .vertical)
+                FormTextField(title: "Weitere Adressen", text: binding(\.extra), prompt: "name@beispiel.de", identifier: "customerMailExtra")
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .accessibilityIdentifier("customerMailExtra")
             } header: {
                 Text("Empfänger")
             } footer: {
@@ -139,12 +138,8 @@ struct CustomerMailView: View {
                         ForEach(compose.templates) { Text($0.name).tag($0.key) }
                     }
                 }
-                TextField("Betreff", text: binding(\.subject))
-                    .accessibilityIdentifier("customerMailSubject")
-                TextEditor(text: binding(\.body))
-                    .frame(minHeight: 180)
-                    .accessibilityLabel("Text")
-                    .accessibilityIdentifier("customerMailBody")
+                FormTextField(title: "Betreff", text: binding(\.subject), prompt: "Betreff", required: true, identifier: "customerMailSubject")
+                FormTextField(title: "Text", text: binding(\.body), prompt: "Nachricht an den Kunden", lines: 8...30, dictation: true, identifier: "customerMailBody")
             }
 
             if !compose.attachments.isEmpty {
@@ -159,7 +154,7 @@ struct CustomerMailView: View {
                                     if let size = item.sizeBytes {
                                         Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
                                             .font(.footnote)
-                                            .foregroundStyle(Color.secondary)
+                                            .foregroundStyle(Theme.textSecondary)
                                     }
                                 }
                             }
@@ -173,7 +168,7 @@ struct CustomerMailView: View {
                     Toggle(isOn: binding(\.copyToMe)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Kopie an mich")
-                            Text(me).font(.footnote).foregroundStyle(Color.secondary)
+                            Text(me).font(.footnote).foregroundStyle(Theme.textSecondary)
                         }
                     }
                 }

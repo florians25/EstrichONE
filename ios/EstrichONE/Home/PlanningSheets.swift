@@ -384,8 +384,8 @@ struct ReleasePlanSheet: View {
                 }
                 Section {
                     DatePicker("Freigeben bis", selection: $until, in: day..., displayedComponents: .date)
-                    TextField("Hinweis an die Mitarbeiter (optional)", text: $note, axis: .vertical)
-                        .lineLimit(2...5)
+                    FormTextField(title: "Hinweis an die Mitarbeiter", text: $note, prompt: "z. B. Treffpunkt 6:30 Uhr am Lager", lines: 2...5, dictation: true,
+                                  identifier: "planReleaseNote")
                 } header: {
                     Text("Freigabe")
                 } footer: {

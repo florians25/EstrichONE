@@ -90,7 +90,8 @@ struct SchemaInspectionView: View {
                 Section {
                     Toggle("Erstbegehung nicht notwendig", isOn: $notRequired.animation())
                     if notRequired {
-                        TextField("Begründung (Pflicht)", text: $reason, axis: .vertical).lineLimit(2...4)
+                        FormTextField(title: "Begründung", text: $reason, prompt: "Warum ist keine Erstbegehung notwendig?", required: true, lines: 2...4,
+                                      dictation: true, identifier: "inspectionReasonField")
                     }
                 }
                 if !notRequired {
@@ -225,10 +226,9 @@ struct SchemaInspectionView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("check-\(field.key)")
             if selection == .notOk || !(remarks[field.key] ?? "").isEmpty {
-                TextField("Was ist mangelhaft?", text: Binding(get: { remarks[field.key] ?? "" }, set: { remarks[field.key] = $0 }), axis: .vertical)
-                    .lineLimit(1...4)
-                    .padding(Space.m)
-                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                PadTextInput(prompt: "Was ist mangelhaft?", label: "Was ist mangelhaft?",
+                             text: Binding(get: { remarks[field.key] ?? "" }, set: { remarks[field.key] = $0 }), lines: 1...4, dictation: true,
+                             identifier: "checkRemark-\(field.key)")
             }
             if field.photos {
                 Button { capture(field.key) } label: {

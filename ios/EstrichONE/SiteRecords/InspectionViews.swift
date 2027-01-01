@@ -447,10 +447,10 @@ struct InitialInspectionView: View {
                     }
                 }
                 notesSection
-                Section(notRequired ? "Begründung" : "Bemerkung (kurz, optional)") {
-                    TextField(notRequired ? "Warum ist keine Erstbegehung notwendig?" : "z. B. Randdämmung im Bad fehlt", text: $remarks, axis: .vertical)
-                        .lineLimit(2...6)
-                        .accessibilityIdentifier("inspectionRemarksField")
+                Section {
+                    FormTextField(title: notRequired ? "Begründung" : "Bemerkung", text: $remarks,
+                                  prompt: notRequired ? "Warum ist keine Erstbegehung notwendig?" : "z. B. Randdämmung im Bad fehlt",
+                                  required: notRequired, lines: 2...6, dictation: true, identifier: "inspectionRemarksField")
                 }
                 if let error {
                     Text(error).foregroundStyle(Theme.danger).accessibilityIdentifier("inspectionError")

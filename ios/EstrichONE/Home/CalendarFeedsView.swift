@@ -75,7 +75,7 @@ struct CalendarFeedsView: View {
                     Toggle("Meine Einsätze (Baustellenplanung)", isOn: $includePlanning)
                         .accessibilityIdentifier("calendarFeedPlanning")
                 }
-                TextField("Bezeichnung, z. B. Handy (optional)", text: $label)
+                FormTextField(title: "Bezeichnung", text: $label, prompt: "z. B. Handy", identifier: "calendarFeedLabel")
                 Button {
                     Task { await create() }
                 } label: {

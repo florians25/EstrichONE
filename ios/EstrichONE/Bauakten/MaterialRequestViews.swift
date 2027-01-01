@@ -1277,13 +1277,10 @@ struct MaterialMerchantField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             TextField("Bestellt bei (optional)", text: $text)
-                .font(Typo.body)
                 .focused($focused)
                 .submitLabel(.done)
                 .autocorrectionDisabled()
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: Size.minTap)
-                .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .basicsTextInput()
                 .accessibilityLabel("\(name): Bestellt bei")
                 .accessibilityIdentifier("materialMerchant")
             if !matches.isEmpty {
@@ -1387,20 +1384,16 @@ struct ShoppingLineEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Bezeichnung", text: $line.description, axis: .vertical)
-                        .font(Typo.bodyStrong)
-                        .lineLimit(1...3)
-                        .accessibilityIdentifier("shoppingEditName")
+                    FormTextField(title: "Material", text: $line.description, prompt: "Bezeichnung", required: true, dictation: true, identifier: "shoppingEditName")
                     if let number = line.articleNumber { LabeledContent("Artikelnummer", value: number) }
                 }
                 Section {
-                    LabeledContent("Menge") {
+                    FieldBox("Menge") {
                         HStack(spacing: Space.m) {
                             TextField("Menge", text: $quantity)
                                 .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .font(Typo.body.monospacedDigit())
-                                .frame(maxWidth: 90)
+                                .monospacedDigit()
+                                .basicsTextInput()
                                 .accessibilityIdentifier("shoppingEditQuantity")
                             Stepper("Menge", onIncrement: { step(1) }, onDecrement: { step(-1) })
                                 .labelsHidden()

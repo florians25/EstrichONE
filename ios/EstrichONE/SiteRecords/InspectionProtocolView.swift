@@ -303,11 +303,7 @@ struct SignatureView: View {
                             .textContentType(.name)
                             .textInputAutocapitalization(.words)
                             .autocorrectionDisabled()
-                            .font(Typo.body)
-                            .padding(.horizontal, Space.m)
-                            .frame(minHeight: Size.minTap)
-                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.separator))
+                            .basicsTextInput()
                             .accessibilityIdentifier("signerNameField")
                     }
                 }

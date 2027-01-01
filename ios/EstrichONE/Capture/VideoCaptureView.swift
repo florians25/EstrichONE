@@ -63,8 +63,8 @@ struct VideoCaptureView: View {
                         if prepared.wasTrimmed {
                             Label("Auf die ersten 2 Minuten gekürzt.", systemImage: "scissors").foregroundStyle(Theme.warning)
                         }
-                        TextField("Beschriftung, z. B. Estrich wird eingebracht", text: $caption)
-                            .accessibilityIdentifier("videoCaptionField")
+                        FormTextField(title: "Beschriftung", text: $caption, prompt: "z. B. Estrich wird eingebracht", dictation: true,
+                                      identifier: "videoCaptionField")
                     } header: {
                         Text("Bereit zum Speichern")
                     }

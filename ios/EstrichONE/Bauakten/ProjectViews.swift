@@ -103,16 +103,16 @@ struct PlannedPeriodSection: View {
     }
 }
 
-/// Textfeld mit Bezeichnung links und Wert rechts (wie `LabeledContent`), Beispiel als Platzhalter.
+/// Textfeld mit Beschriftung darüber, Beispiel als Platzhalter.
 struct LabeledTextField: View {
     let title: String
     let prompt: String
     @Binding var text: String
 
     var body: some View {
-        LabeledContent(title) {
+        FieldBox(title) {
             TextField(prompt, text: $text)
-                .multilineTextAlignment(.trailing)
+                .basicsTextInput()
                 .accessibilityLabel(title)
         }
     }
@@ -125,11 +125,12 @@ private struct UnitField<Field: View>: View {
     @ViewBuilder let field: () -> Field
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 4) {
-                field().multilineTextAlignment(.trailing)
+        FieldBox(title) {
+            HStack(spacing: Space.s) {
+                field()
                 Text(unit).foregroundStyle(Theme.textSecondary)
             }
+            .basicsTextInput()
         }
     }
 }
@@ -385,22 +386,13 @@ struct SchemaProjectFields: View {
                 values = FormSchema.setting($0.map { .string($0) } ?? .null, for: field, in: values)
             })
         case .text:
-            // Bezeichnung links, Wert rechts wie bei Zahlen und Auswahl – die Bezeichnung bleibt sichtbar, wenn ein Wert steht.
-            LabeledTextField(title: title(field), prompt: field.help ?? "Keine Angabe", text: text(field))
-                .accessibilityIdentifier("schemaField-\(field.key)")
+            FormTextField(title: title(field), text: text(field), prompt: field.help ?? "", identifier: "schemaField-\(field.key)")
         case .textarea:
             // Freitext: mehrzeilig und ausreichend hoch, Zeilenumbrüche bleiben erhalten.
             FreeTextEditor(title: title(field), prompt: field.help ?? "", text: text(field), identifier: "schemaField-\(field.key)")
         case .number, .integer:
-            LabeledContent(title(field)) {
-                HStack(spacing: 4) {
-                    TextField("Wert", text: number(field))
-                        .keyboardType(field.type == .integer ? .numberPad : .decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .accessibilityIdentifier("schemaField-\(field.key)")
-                    if let unit = field.unit { Text(unit).foregroundStyle(Theme.textSecondary) }
-                }
-            }
+            FormNumberField(title: title(field), text: number(field), unit: field.unit, prompt: field.type == .integer ? "0" : "0,0",
+                            decimals: field.type != .integer, identifier: "schemaField-\(field.key)")
         case .select:
             Picker(title(field), selection: Binding<String> {
                 current.string ?? ""

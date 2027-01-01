@@ -174,10 +174,11 @@ struct NewDiaryEntryView: View {
                 ForEach($staff) { $person in
                     HStack(spacing: Space.s) {
                         TextField("Name", text: $person.name)
+                            .basicsTextInput()
                         TextField("Std.", value: $person.hours, format: FloatingPointFormatStyle<Double>.number)
                             .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 72)
+                            .basicsTextInput()
+                            .frame(width: 92)
                             .accessibilityLabel("Stunden")
                     }
                 }

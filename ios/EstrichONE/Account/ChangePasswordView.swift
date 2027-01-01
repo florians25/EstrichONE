@@ -17,9 +17,15 @@ struct ChangePasswordView: View {
                     Text("Sie haben ein Einmalpasswort erhalten. Bitte legen Sie ein eigenes Passwort mit mindestens 12 Zeichen fest. Bis dahin gibt der Server keine Daten frei.")
                 }
                 Section {
-                    SecureField("Bisheriges Passwort", text: $current).textContentType(.password)
-                    SecureField("Neues Passwort", text: $new).textContentType(.newPassword)
-                    SecureField("Neues Passwort wiederholen", text: $repeated).textContentType(.newPassword)
+                    FieldBox("Bisheriges Passwort", required: true) {
+                        SecureField("Einmalpasswort", text: $current).textContentType(.password).basicsTextInput()
+                    }
+                    FieldBox("Neues Passwort", required: true, hint: "Mindestens 12 Zeichen") {
+                        SecureField("Neues Passwort", text: $new).textContentType(.newPassword).basicsTextInput()
+                    }
+                    FieldBox("Neues Passwort wiederholen", required: true) {
+                        SecureField("Neues Passwort", text: $repeated).textContentType(.newPassword).basicsTextInput()
+                    }
                 }
                 Section {
                     Button {
