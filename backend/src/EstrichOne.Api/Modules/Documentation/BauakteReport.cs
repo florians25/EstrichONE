@@ -685,7 +685,8 @@ internal sealed class BauakteReportBuilder(
             }
 
             var text = ProjectValue(f) is { } v ? Format(f, v, keyLists) : null;
-            screed.Add(new(f.Label, text ?? (keyKeys.Contains(fieldKey) ? Missing : null)));
+            // Ein Ausgleich auf der Bodenplatte ist die Ausnahme: Ohne Eintrag fehlt nichts, die Zeile entfällt.
+            screed.Add(new(f.Label, text ?? (keyKeys.Contains(fieldKey) && fieldKey != ValueLists.BaseLeveling ? Missing : null)));
         }
 
         AddScreed("screedType");

@@ -183,7 +183,8 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
 
         var year = Today.Year + 1;
         var monday = new DateOnly(year, 6, 7);
-        while (monday.DayOfWeek != DayOfWeek.Monday)
+        // Woche ohne Feiertag: Fronleichnam liegt je nach Jahr im Juni und zählte sonst nicht als Arbeitstag.
+        while (monday.DayOfWeek != DayOfWeek.Monday || GermanHolidays.For(year, "NW").Any(h => h.Date >= monday && h.Date <= monday.AddDays(4)))
         {
             monday = monday.AddDays(1);
         }

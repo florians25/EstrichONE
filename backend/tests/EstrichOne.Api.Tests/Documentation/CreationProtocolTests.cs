@@ -254,6 +254,7 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         PdfText.Duplicates(pdf).ShouldBeEmpty();
         text.ShouldNotContain("Bauvorhaben Team");
         text.ShouldNotContain("Protokoll erstellt");
+        text.ShouldNotContain("Ausgleich Bodenplatte", customMessage: "Ohne Eintrag entfällt der Ausgleich, er ist die Ausnahme.");
         System.Text.RegularExpressions.Regex.Count(text, "Angelegt am").ShouldBe(1);
 
         // Angaben zum Estrich nur einmal, im Abschnitt „Estrich“ der Kennwerte.
