@@ -27,7 +27,10 @@ final class Dictation {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var stopTimer: Task<Void, Never>?
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
+    /// Eine Erkennung für die ganze App. Das Anlegen dauert, und jedes Textfeld mit Mikrofon erzeugt beim Neuaufbau der Seite ein
+    /// `Dictation`: Mit je einer eigenen Erkennung stand ein langes Formular sekundenlang still.
+    private static let sharedRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
+    private var recognizer: SFSpeechRecognizer? { Self.sharedRecognizer }
 
     /// Neuer Text (Teilergebnis oder Endergebnis) – die Eingabezeile setzt ihn hinter den vorhandenen Text.
     var onTranscript: ((String) -> Void)?

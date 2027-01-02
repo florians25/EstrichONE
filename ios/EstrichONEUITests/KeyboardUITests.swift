@@ -69,4 +69,29 @@ final class KeyboardUITests: XCTestCase {
         app.tapElement(app.reveal("customerKindCompany"), "Firma")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Kachel lässt die Tastatur offen")
     }
+
+    /// Die lange Seite „Bauakte bearbeiten“ öffnet zügig, springt zum Abschnitt und zeigt die gespeicherten Werte. Sie stand schon
+    /// einmal mit leeren Feldern still.
+    @MainActor
+    func testEditPageOpensWithSavedValues() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ESTRICHONE_UITEST": "1", "ESTRICHONE_UITEST_KEEP": "0"]
+        app.launch()
+        XCTAssertTrue(app.element("welcomeTitle").waitForExistence(timeout: 20))
+        app.tap("tryDemoButton")
+        XCTAssertTrue(app.element("startGreeting").waitForExistence(timeout: 30), app.debugDescription)
+        app.tapElement(app.element("tab-Baustellen"), "Reiter Baustellen")
+        let site = app.staticTexts["EFH Schneider, Neubau"].firstMatch
+        XCTAssertTrue(site.waitForExistence(timeout: 20), app.debugDescription)
+        app.tapElement(site, "EFH Schneider")
+        XCTAssertTrue(app.element("bauakteTitle").waitForExistence(timeout: 15), app.debugDescription)
+        app.tapElement(app.reveal("editConditionsButton"), "Baustellenbedingungen bearbeiten")
+        let opened = Date.now
+        let access = app.element("schemaField-buildingAccess")
+        XCTAssertTrue(access.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue((access.value as? String ?? "").contains("Garage"), "Gespeicherter Wert fehlt: \(String(describing: access.value))")
+        XCTAssertTrue(access.isHittable, "Abschnitt „Baustellenbedingungen“ nicht im Bild")
+        XCTAssertLessThan(Date.now.timeIntervalSince(opened), 20, "Die Seite öffnet zu langsam")
+    }
 }

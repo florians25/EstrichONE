@@ -19,6 +19,8 @@ SCENE_TIMEOUT=45
 # Ab dieser Wartezeit hält das Skript fest, woran die App hängt (einmal je Bildschirm).
 HANG_AFTER=15
 sampled=""
+# Diese Bildschirme immer vermessen: sehr lange Formulare, die beim Öffnen leicht ins Stocken kommen.
+PROFILE_SCENES=${PROFILE_SCENES:-bauakte-bearbeiten}
 # Erster Bildschirm nach dem Start: Anmeldung der Demo und erster Abgleich dauern auf langsamen Runnern länger.
 FIRST_TIMEOUT=100
 fresh=1
@@ -55,9 +57,9 @@ hang_report() {
   local pid
   pid=$(pgrep -f "EstrichONE.app/EstrichONE" | head -1)
   [ -n "$pid" ] || return 0
-  echo "::warning::$PREFIX: Bildschirm '$1' braucht länger als $HANG_AFTER s."
+  [ "${3:-}" = quiet ] || echo "::warning::$PREFIX: Bildschirm '$1' braucht länger als $HANG_AFTER s."
   echo "::group::Hauptthread bei '$1'"
-  sample "$pid" 2 -mayDie -file "$OUT/../hang-$PREFIX.txt" >/dev/null 2>&1
+  sample "$pid" "${2:-2}" -mayDie -file "$OUT/../hang-$PREFIX.txt" >/dev/null 2>&1
   sed -n '/Call graph:/,/^$/p' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | cut -c1-260 | head -160
   grep -o 'EstrichONE[^(]*(in EstrichONE[^)]*)' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | sort | uniq -c | sort -rn | head -40
   echo "::endgroup::"
@@ -174,6 +176,11 @@ while [ $index -lt ${#LIST[@]} ]; do
       break
       ;;
   esac
+  if [ $fresh = 0 ] && [ $index -lt ${#LIST[@]} ] && [ "$sampled" != "${LIST[$index]}" ] \
+    && [[ ",$PROFILE_SCENES," == *",${LIST[$index]},"* ]]; then
+    sampled=${LIST[$index]}
+    hang_report "$sampled" 4 quiet
+  fi
   if [ $fresh = 0 ] && [ $index -lt ${#LIST[@]} ] && [ "$sampled" != "${LIST[$index]}" ] \
     && [ $(( $(date +%s) - waiting_since )) -gt $HANG_AFTER ]; then
     sampled=${LIST[$index]}

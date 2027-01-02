@@ -39,6 +39,21 @@ struct BasicsGuideView: View {
     /// Bildschirmtastatur offen: Die Leiste unten macht solange Platz.
     @State private var isTyping = false
 
+    /// Die Angaben stehen von Anfang an in den Feldern, nicht erst nach dem ersten Aufbau.
+    init(bauakte: Bauakte, schema: FormSchema, lists: ValueLists = ValueLists([]), start: BasicsStep? = nil, onePage: Bool = false,
+         onDone: @escaping (Bool) -> Void) {
+        self.bauakte = bauakte
+        self.schema = schema
+        self.lists = lists
+        self.start = start
+        self.onePage = onePage
+        self.onDone = onDone
+        _values = State(initialValue: bauakte.projectData)
+        _siteNotes = State(initialValue: bauakte.siteNotesAndAccess ?? "")
+        _remarks = State(initialValue: bauakte.description ?? "")
+        _step = State(initialValue: start ?? BasicsGuide(schema: schema).firstOpenStep(values: bauakte.projectData))
+    }
+
     private var guide: BasicsGuide { BasicsGuide(schema: schema) }
 
     private var draft: BasicsDraft {
