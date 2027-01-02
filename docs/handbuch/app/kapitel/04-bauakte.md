@@ -45,12 +45,13 @@ Auf iPhone und iPad fragt die App zuerst **Womit beginnen?**:
 Danach führen vier Schritte zur fertigen Bauakte. Auf dem iPad im Querformat stehen die Schritte links und sind jederzeit
 erreichbar. Die Bildschirmtastatur erscheint erst, wenn Sie ein Feld antippen, **Fertig** schließt sie wieder.
 
-![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Wo ist die Baustelle?")
+![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Kunde und Baustelle")
 ![Schritt 2](bilder/iphone-neu-2.jpg "Schritt 2: Was wird eingebaut?")
 ![Schritt 3](bilder/iphone-neu-3.jpg "Schritt 3: Wie sieht es vor Ort aus?")
 ![Schritt 4](bilder/iphone-neu-4.jpg "Schritt 4: Passt alles?")
 
-1. **Wo ist die Baustelle?**: Adresse, Kunde und Name des Bauvorhabens. Gehört zur Adresse schon ein Kunde, schlägt die App
+1. **Kunde und Baustelle**: erst der Kunde, dann Adresse und Name des Bauvorhabens. Wählen Sie einen Kunden aus der Kartei, steht seine
+   Anschrift gleich als Adresse der Baustelle da; eine schon eingetragene Adresse bleibt erhalten. Gehört zur Adresse schon ein Kunde, schlägt die App
    ihn vor; mit **Ändern** wählen Sie einen anderen oder legen einen neuen an. Den Namen bildet die App aus Nachname (bzw.
    Firma) und Ort, Sie können ihn jederzeit ändern. Gibt es an der Adresse schon eine Bauakte, weist die App darauf hin.
    Kunde und Name sind Pflicht.

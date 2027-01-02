@@ -148,7 +148,7 @@ import java.time.LocalDate
 
 /** Schritte der Anlage. */
 enum class NewBauakteStep(val title: String, val icon: ImageVector, val question: String, val hint: String) {
-    Site("Baustelle", Icons.Outlined.Place, "Wo ist die Baustelle?", "Bitte nur prüfen und ergänzen."),
+    Site("Baustelle", Icons.Outlined.Place, "Kunde und Baustelle", "Kunde wählen, die Adresse kommt automatisch."),
     BuildUp("Aufbau", Icons.Outlined.Layers, "Was wird eingebaut?", "Bitte eintragen, was schon bekannt ist."),
     OnSite("Vor Ort", Icons.Outlined.LocalShipping, "Wie sieht es vor Ort aus?", "Sprechen oder antippen genügt."),
     Finish("Abschluss", Icons.Outlined.TaskAlt, "Passt alles?", "Nach dem Anlegen erledigt die App den Rest."),
@@ -346,15 +346,21 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
         addressOrigin = listOf(street.trim(), "$postalCode $city".trim()).filter { it.isNotEmpty() }.joinToString(", ") to origin
     }
 
-    /** Kunde gewählt: Bei Privatkunden ist die Baustelle meist die eigene Anschrift, bei Firmen nie ungefragt. */
+    /** Ersetzt alle Teile der Adresse, damit nichts vom vorigen Kunden stehen bleibt. */
+    fun takeCustomerAddress(contact: Contact) = takeAddress(contact.street.orEmpty(), contact.postalCode.orEmpty(), contact.city.orEmpty(), "vom Kunden")
+
+    /**
+     * Kunde aus der Kartei gewählt: Seine Anschrift gilt als Baustelle. Eine schon eingetragene Adresse (von Hand, Standort, Anfrage)
+     * bleibt stehen; die des vorher gewählten Kunden wird ersetzt.
+     */
     fun takeCustomer(contact: Contact) {
         newCustomer = false
         customerId = contact.id
         matchedCustomer = null
         customerSearch = ""
-        if (!contact.isCompany && street.isBlank() && city.isBlank() && (contact.street != null || contact.city != null)) {
-            takeAddress(contact.street, contact.postalCode, contact.city, "vom Kunden")
-        }
+        val current = listOf(street.trim(), "$postalCode $city".trim()).filter { it.isNotEmpty() }.joinToString(", ")
+        val replaceable = current.isEmpty() || addressOrigin == (current to "vom Kunden")
+        if (replaceable && !locating && contact.addressLine != null) takeCustomerAddress(contact)
     }
 
     fun locate() {
@@ -677,8 +683,9 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                 OutlinedTextField(city, { city = it }, singleLine = true, placeholder = { Text("Ort") }, modifier = Modifier.weight(1f).testTag("newCity"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
             }
-            if (customer != null && street.isBlank() && city.isBlank() && !locating && (customer.street != null || customer.city != null)) {
-                OutlinedButton(onClick = { takeAddress(customer.street, customer.postalCode, customer.city, "vom Kunden") },
+            if (customer?.addressLine != null && !locating &&
+                (street.trim() != customer.street.orEmpty() || postalCode.trim() != customer.postalCode.orEmpty() || city.trim() != customer.city.orEmpty())) {
+                OutlinedButton(onClick = { takeCustomerAddress(customer) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("newUseCustomerAddress")) { Text("Adresse des Kunden übernehmen") }
             }
             locationHint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
@@ -872,7 +879,8 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     @Composable
     fun Leading(item: NewBauakteStep) {
         when (item) {
-            NewBauakteStep.Site -> { AddressInput(); CustomerInput() }
+            // Erst der Kunde: Seine Anschrift steht danach schon bei der Adresse.
+            NewBauakteStep.Site -> { CustomerInput(); AddressInput() }
             NewBauakteStep.BuildUp -> { NumberInput("totalArea"); FloorInput(); Heating(); VolumeNote(); More(item, BuildUpKeys) }
             NewBauakteStep.OnSite -> {
                 WizardField("Zugang und Hinweise") {

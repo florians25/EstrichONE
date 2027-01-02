@@ -210,7 +210,7 @@ Zusätzlich zu den Zielen der Kolonne können die Teilnehmenden
 
 1. Tab **Baustellen** → **„+“**.
 2. **Für wen bauen wir?** → **Neuen Kunden anlegen** (Privatperson „Familie Probst“).
-3. **Wo ist die Baustelle?** → Bauvorhaben „EFH Probst, Neubau“, **Adresse des Kunden übernehmen**.
+3. **Kunde und Baustelle** → **Adresse** der Baustelle eintragen (bei Kunden aus der Kartei steht sie schon da), Bauvorhaben „EFH Probst, Neubau“.
 4. **Was wird gebaut?** → Estrichart CT, Nenndicke 65 mm, Fußbodenheizung.
 5. **Alles richtig?** → **Gleich danach**: **Erstbegehung** → **Anlegen**.
 

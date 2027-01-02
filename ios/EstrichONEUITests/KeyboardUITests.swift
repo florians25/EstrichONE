@@ -50,6 +50,8 @@ final class KeyboardUITests: XCTestCase {
 
         // Adresse: keine Tastatur von selbst, das unterste Feld bleibt sichtbar, „Fertig“ bringt die Leiste zurück.
         XCTAssertTrue(app.element("newStreetField").waitForExistence(timeout: 10))
+        // Die Anschrift des Kunden aus der Kartei steht gleich als Adresse der Baustelle da.
+        XCTAssertNotEqual(app.element("newCityField").value as? String, "Ort", "Adresse des Kunden fehlt")
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 1), "Tastatur öffnet sich von selbst")
         app.tapElement(app.reveal("newCityField"), "Ort")
         assertAboveKeyboard(app.element("newCityField"), "Ort", in: app)

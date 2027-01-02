@@ -56,7 +56,7 @@ struct NewBauakteView: View {
 
         var question: String {
             switch self {
-            case .site: "Wo ist die Baustelle?"
+            case .site: "Kunde und Baustelle"
             case .buildUp: "Was wird eingebaut?"
             case .onSite: "Wie sieht es vor Ort aus?"
             case .finish: "Passt alles?"
@@ -65,7 +65,7 @@ struct NewBauakteView: View {
 
         var hint: String {
             switch self {
-            case .site: "Bitte nur prüfen und ergänzen."
+            case .site: "Kunde wählen, die Adresse kommt automatisch."
             case .buildUp: "Bitte eintragen, was schon bekannt ist."
             case .onSite: "Sprechen oder antippen genügt."
             case .finish: "Nach dem Anlegen erledigt die App den Rest."
@@ -164,6 +164,7 @@ struct NewBauakteView: View {
             }
             .onChange(of: suggestion, initial: true) { fillTitle() }
             .onChange(of: addressLine) { _, line in if line != takenAddress { addressOrigin = nil } }
+            .onChange(of: customer?.id) { _, id in if id != nil { takeCustomerAddress() } }
             // Nicht versehentlich wegwischen: Schließen nur über „Abbrechen“ (mit Rückfrage) oder „Anlegen“.
             .interactiveDismissDisabled()
     }
@@ -331,11 +332,12 @@ struct NewBauakteView: View {
     private func leading(_ step: Step) -> some View {
         switch step {
         case .site:
-            WizardStack {
-                map
-                address
-            }
+            // Erst der Kunde: Seine Anschrift steht danach schon bei der Adresse.
             if customer != nil { WizardStack { customerCard } } else { customerSection }
+            WizardStack {
+                address
+                map
+            }
         case .buildUp:
             WizardStack {
                 number("totalArea")
@@ -491,8 +493,8 @@ struct NewBauakteView: View {
                     .frame(width: 104)
                 WizardTextField(prompt: "Ort", label: "Ort", text: binding(\.city), contentType: .addressCity, identifier: "newCityField")
             }
-            if let customerAddress, input.street == nil, input.city == nil, !locating {
-                Button { takeAddress(customerAddress, origin: "vom Kunden") } label: {
+            if let customerAddress, offersCustomerAddress, !locating {
+                Button { setAddress(ofCustomer: customerAddress) } label: {
                     Label("Adresse des Kunden übernehmen", systemImage: "arrow.down.doc").frame(maxWidth: .infinity)
                 }
                 .estrichButton(.secondary, size: .regular, fullWidth: true)
@@ -1086,12 +1088,35 @@ struct NewBauakteView: View {
         addressOrigin = origin
     }
 
-    /// Kunde gewählt: Bei Privatkunden ist die Baustelle meist die eigene Anschrift, bei Firmen nie ungefragt.
+    private static let fromCustomer = "vom Kunden"
+
+    /// Kunde aus der Kartei gewählt: Seine Anschrift gilt als Baustelle. Eine schon eingetragene Adresse (von Hand, Standort, Anfrage)
+    /// bleibt stehen; die des vorher gewählten Kunden wird ersetzt.
+    private func takeCustomerAddress() {
+        guard let customerAddress, !locating, addressLine == nil || addressOrigin == Self.fromCustomer else { return }
+        setAddress(ofCustomer: customerAddress)
+    }
+
+    /// Ersetzt alle Teile der Adresse, damit nichts vom vorigen Kunden stehen bleibt.
+    private func setAddress(ofCustomer address: (street: String?, postalCode: String?, city: String?)) {
+        input.street = address.street
+        input.postalCode = address.postalCode
+        input.city = address.city
+        takenAddress = addressLine
+        addressOrigin = Self.fromCustomer
+    }
+
+    /// Steht schon eine andere Adresse da, lässt sich die des Kunden mit einem Tipp übernehmen.
+    private var offersCustomerAddress: Bool {
+        guard let customerAddress else { return false }
+        return input.street != customerAddress.street || input.postalCode != customerAddress.postalCode || input.city != customerAddress.city
+    }
+
+    /// Kunde gewählt; seine Anschrift übernimmt `takeCustomerAddress`.
     private func takeCustomer(_ contact: Contact) {
         newCustomer = nil
         customer = contact
         step = .site
-        if !contact.isCompany, input.street == nil, input.city == nil, let customerAddress { takeAddress(customerAddress, origin: "vom Kunden") }
     }
 
     /// Anfrage übernehmen: Kunde, Adresse und die Angaben, die der Kunde selbst gemacht hat.
@@ -1368,7 +1393,7 @@ struct NewBauakteView: View {
         matchedCustomer = customer?.id
         input.latitude = 48.5442
         input.longitude = 12.1469
-        takeAddress((street: "Ahornweg 3", postalCode: "84028", city: "Landshut"), origin: "aus dem Standort")
+        takeAddress((street: "Ahornweg 3", postalCode: "84028", city: "Landshut"), origin: Self.fromCustomer)
         var wish = Calendar.current.date(byAdding: .day, value: 10, to: .now) ?? .now
         while Calendar.current.isDateInWeekend(wish) { wish = Calendar.current.date(byAdding: .day, value: 1, to: wish) ?? wish.addingTimeInterval(86_400) }
         input.projectData = ["totalArea": .number(142.5), "screedType": "ct", "strengthClass": "C25-F4", "nominalThicknessMm": 65,
