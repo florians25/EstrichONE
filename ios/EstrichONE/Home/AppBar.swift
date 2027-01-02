@@ -397,7 +397,7 @@ struct PadTopBar: View {
     private var isCompact: Bool { width < 960 }
 
     var body: some View {
-        ZStack {
+        PadBarRow(gap: Space.s) {
             HStack(spacing: Space.s) {
                 Button { select(.start) } label: { AppIconTile(size: 42) }
                     .buttonStyle(.plain)
@@ -405,7 +405,14 @@ struct PadTopBar: View {
                     .accessibilityIdentifier("padHome")
                 if let leading = bar.padItems?.leading { leading }
                 RootBarMarks()
-                Spacer()
+            }
+            HStack(spacing: Space.xs) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in button(item, number: index + 1) }
+            }
+            .padding(Space.xs)
+            .background(Color(hex: 0x06173A).opacity(0.72), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1))
+            HStack(spacing: Space.s) {
                 if bar.padItems?.replacesDefaults != true {
                     Button(action: search) { PadBarSymbol("magnifyingglass") }
                         .buttonStyle(.plain)
@@ -428,12 +435,6 @@ struct PadTopBar: View {
                         .contentShape(Circle())
                 }
             }
-            HStack(spacing: Space.xs) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in button(item, number: index + 1) }
-            }
-            .padding(Space.xs)
-            .background(Color(hex: 0x06173A).opacity(0.72), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1))
         }
         .padding(.horizontal, Space.l)
         .padding(.top, Space.xs)
@@ -469,6 +470,30 @@ struct PadTopBar: View {
         .accessibilityLabel(item.badge > 0 ? "\(item.title), \(item.badge) neu" : item.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("tab-\(item.title)")
+    }
+}
+
+/// Ordnet die Kopfzeile des iPads: links, Mitte, rechts. Die Bereiche stehen mittig; reicht der Platz dafür nicht (geteilter
+/// Bildschirm, viele Knöpfe), rücken sie so weit zur Seite, dass sie die Knöpfe nicht berühren.
+struct PadBarRow: Layout {
+    let gap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let natural = sizes.map(\.width).reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: natural, height: 0)).width,
+                      height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let first = bounds.minX + sizes[0].width + gap
+        let last = bounds.maxX - sizes[2].width - gap - sizes[1].width
+        let center = max(first, min(bounds.midX - sizes[1].width / 2, last))
+        for (index, x) in [bounds.minX, center, bounds.maxX - sizes[2].width].enumerated() {
+            subviews[index].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(sizes[index]))
+        }
     }
 }
 
