@@ -121,6 +121,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -238,8 +239,21 @@ internal fun CalendarEntry.tint(): Color = parseColor(color) ?: MaterialTheme.co
 
 // Übersicht
 
-/** Schrift auf der Kalenderfarbe: dunkel oder weiß, je nachdem, was nach WCAG besser lesbar ist. */
-internal fun CalendarEntry.textOnTint(): Color = if (CalendarContrast.prefersDarkText(color)) Color(0xFF1D1D1F) else Color.White
+/** Ruhige Fläche in der Kalenderfarbe, hell und dunkel wie auf iOS (`CalendarTone.soft`). */
+@Composable
+internal fun CalendarEntry.softTint(): Color =
+    if (tones.card.luminance() < 0.5f) mixed(tint(), Color(0xFF16213A), 0.66f) else mixed(tint(), Color.White, 0.82f)
+
+/** Kräftige Schrift in der Kalenderfarbe auf der ruhigen Fläche (`CalendarTone.ink`). */
+@Composable
+internal fun CalendarEntry.textOnTint(): Color =
+    if (tones.card.luminance() < 0.5f) mixed(tint(), Color.White, 0.72f) else mixed(tint(), Color(0xFF06173A), 0.62f)
+
+private fun mixed(base: Color, other: Color, share: Float) = Color(
+    red = base.red + (other.red - base.red) * share,
+    green = base.green + (other.green - base.green) * share,
+    blue = base.blue + (other.blue - base.blue) * share,
+)
 
 /** Linie mit Punkt für die aktuelle Uhrzeit. */
 @Composable
@@ -252,7 +266,7 @@ internal fun CalendarNowLine() {
 
 /**
  * Karten eines Tages (Terminplan und Tagesliste unter dem Monat), wie `CalendarScheduleCards` auf iOS: je Termin eine Karte
- * in voller Kalenderfarbe. Heute steht die Linie für die aktuelle Uhrzeit zwischen den Karten; ohne Termine ein ruhiger Hinweis.
+ * in ruhiger Kalenderfarbe. Heute steht die Linie für die aktuelle Uhrzeit zwischen den Karten; ohne Termine ein ruhiger Hinweis.
  */
 @Composable
 internal fun CalendarScheduleCards(day: LocalDate, entries: List<CalendarEntry>, today: LocalDate, privateCalendars: Set<String>,
@@ -293,7 +307,7 @@ internal fun CalendarScheduleCard(entry: CalendarEntry, day: LocalDate, isPrivat
     val detail = (second?.let { "$first bis $it" } ?: first).replaceFirstChar { it.uppercase() } +
         (entry.subtitle?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: "")
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape)
-        .background(if (outlined) tones.card else tint.copy(alpha = if (entry.pending) 0.6f else 1f))
+        .background(if (outlined) tones.card else entry.softTint().copy(alpha = if (entry.pending) 0.7f else 1f))
         .then(if (outlined) Modifier.border(1.5.dp, tint, shape) else Modifier)
         .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp)
         .semantics(mergeDescendants = true) {}.testTag("calendarAgendaRow"), verticalAlignment = Alignment.Top) {
@@ -338,7 +352,7 @@ internal fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mo
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     Row(modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp))
-        .background(if (entry.isOverlay || invited) tones.card else tint.copy(alpha = 0.14f))
+        .background(if (entry.isOverlay || invited) tones.card else entry.softTint())
         .then(if (entry.isOverlay || invited) Modifier.border(1.dp, tint.copy(alpha = 0.6f), RoundedCornerShape(10.dp)) else Modifier)
         .clickable(onClick = onClick).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(tint))
@@ -401,7 +415,7 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modif
     val decoration = if (declined) TextDecoration.LineThrough else null
     val density = LocalDensity.current
     BoxWithConstraints(modifier.clip(shape)
-        .background(if (outlined) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.85f else if (entry.pending) 0.7f else 1f))
+        .background(if (outlined) tones.card else entry.softTint().copy(alpha = if (entry.pending) 0.7f else 1f))
         .then(if (outlined) Modifier.border(BorderStroke(1.5.dp, tint), shape) else Modifier)
         .clickable(onClick = onClick)
         .clearAndSetSemantics { contentDescription = listOfNotNull(CalendarSelection.title(entry), entry.timeText(day), entry.subtitle).joinToString(", ") }) {
@@ -544,7 +558,7 @@ internal fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, c
     val size = if (compact) 10.sp else 11.sp
     val measure = rememberCalendarMeasure(size)
     val description = if (entry.overlay?.layer == "planning") "Einsatz, ${entry.title}" else entry.title
-    BoxWithConstraints(modifier.clip(shape).background(if (invited) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
+    BoxWithConstraints(modifier.clip(shape).background(if (invited) tones.card else entry.softTint())
         .then(if (invited) Modifier.border(1.dp, tint, shape) else Modifier)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick).clearAndSetSemantics { contentDescription = description }
         else Modifier.clearAndSetSemantics {})

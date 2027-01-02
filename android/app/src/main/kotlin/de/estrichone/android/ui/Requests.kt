@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
@@ -662,22 +661,17 @@ private fun UnitField(unit: String, modifier: Modifier, onChange: (String) -> Un
     }
 }
 
-/** Materialgruppen als gleich breite Reiter. */
+/** Materialgruppen als gleich große Knöpfe: am Telefon zwei je Zeile, am Tablet vier. */
 @Composable
 private fun GroupTabs(groups: List<MaterialGroup>, selected: MaterialGroup, onSelect: (MaterialGroup) -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tones.fill).padding(3.dp).selectableGroup().testTag("materialGroup")) {
-        groups.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEach { group ->
-                    val on = group == selected
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .selectable(on, role = Role.Tab) { onSelect(group) }.padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
-                        Text(group.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 520.dp) 4 else 2
+        Column(Modifier.fillMaxWidth().selectableGroup().testTag("materialGroup"), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            groups.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    row.forEach { group -> ChoiceButton(group.label, group == selected, Modifier.weight(1f)) { onSelect(group) } }
+                    repeat(columns.coerceAtMost(groups.size) - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(4.coerceAtMost(groups.size) - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

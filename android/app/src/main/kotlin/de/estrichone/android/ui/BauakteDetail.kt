@@ -344,7 +344,6 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 if (viewOnly) Banner(BauakteNotAssignedException.MESSAGE, Icons.Outlined.Visibility, MaterialTheme.colorScheme.primary, tones.infoSoft,
                     Modifier.padding(bottom = Space.s), action = BauakteNotAssignedException.JOIN, onAction = join)
                 HeadCard(b, session, masterLocked, onPhoto = if (viewOnly) null else photo, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
-                SiteLocationNotice(b, session, masterLocked)
             }
             val work: @Composable () -> Unit = { if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) OpenPoints(session, id) }
             val more: @Composable (Int) -> Unit = { columns ->
@@ -362,6 +361,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                                     HintsSection(session, b, masterLocked) { edit("texts") }
                                     Remarks(b, masterLocked) { edit("texts") }
                                     SiteConditionsCard(session, b) { edit("conditions") }
+                                    SiteLocationNotice(b, session, masterLocked)
                                     MediaStrip(session, b, viewOnly)
                                 }
                                 Column(Modifier.weight(1f)) {
@@ -381,7 +381,12 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                         item(key = "keyData") { KeyData(session, b) { edit("object") } }
                         item(key = "remarks") { Remarks(b, masterLocked) { edit("texts") } }
                         if (showsPlan && today) item(key = "next") { next() }
-                        item(key = "conditions") { SiteConditionsCard(session, b) { edit("conditions") } }
+                        item(key = "conditions") {
+                            Column {
+                                SiteConditionsCard(session, b) { edit("conditions") }
+                                SiteLocationNotice(b, session, masterLocked)
+                            }
+                        }
                         item(key = "contacts") { ContactSection(b, session) }
                         item(key = "media") { MediaStrip(session, b, viewOnly) }
                         item(key = "tasks") { work() }
@@ -509,7 +514,7 @@ private fun siteContacts(b: Bauakte, session: Session): List<SiteContact> {
 }
 
 /**
- * Standort der Baustelle unter den Wichtigsten Angaben: Herkunft (von Hand oder aus der Baustellenadresse ermittelt), Hinweise zur automatischen Ermittlung
+ * Standort der Baustelle unter den Baustellenbedingungen: Herkunft (von Hand oder aus der Baustellenadresse ermittelt), Hinweise zur automatischen Ermittlung
  * und „Standort aus Adresse übernehmen“ (online, danach Abgleich). Tippen zeigt den Standort in der Karten-App.
  */
 @Composable

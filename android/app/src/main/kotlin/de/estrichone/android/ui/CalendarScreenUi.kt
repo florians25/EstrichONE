@@ -1583,7 +1583,7 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                                 if (isLifted) {
                                     Text(entry.start.plusMinutes(minuteShift.toLong()).format(clock), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                         color = entry.textOnTint(), maxLines = 1, softWrap = false,
-                                        modifier = Modifier.offset(y = (-20).dp).clip(CircleShape).background(entry.tint()).padding(horizontal = 6.dp, vertical = 1.dp))
+                                        modifier = Modifier.offset(y = (-20).dp).clip(CircleShape).background(entry.softTint()).padding(horizontal = 6.dp, vertical = 1.dp))
                                 }
                                 if (isActive && movable) {
                                     // Griff unten: Dauer in 15-Minuten-Schritten (mindestens 15 Minuten).
