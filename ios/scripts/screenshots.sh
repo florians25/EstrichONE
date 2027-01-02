@@ -19,8 +19,8 @@ SCENE_TIMEOUT=45
 # Ab dieser Wartezeit hält das Skript fest, woran die App hängt (einmal je Bildschirm).
 HANG_AFTER=15
 sampled=""
-# Diese Bildschirme immer vermessen: sehr lange Formulare, die beim Öffnen leicht ins Stocken kommen.
-PROFILE_SCENES=${PROFILE_SCENES:-bauakte-bearbeiten}
+# Diese Bildschirme (kommagetrennt) gezielt vermessen, zum Beispiel wenn ein langes Formular beim Öffnen stockt.
+PROFILE_SCENES=${PROFILE_SCENES:-}
 # Erster Bildschirm nach dem Start: Anmeldung der Demo und erster Abgleich dauern auf langsamen Runnern länger.
 FIRST_TIMEOUT=100
 fresh=1
@@ -60,7 +60,11 @@ hang_report() {
   [ "${3:-}" = quiet ] || echo "::warning::$PREFIX: Bildschirm '$1' braucht länger als $HANG_AFTER s."
   echo "::group::Hauptthread bei '$1'"
   sample "$pid" "${2:-2}" -mayDie -file "$OUT/../hang-$PREFIX.txt" >/dev/null 2>&1
-  sed -n '/Call graph:/,/^$/p' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | cut -c1-260 | head -160
+  # Nur der Hauptthread und nur Zweige mit spürbarem Anteil (ab 20 Messungen).
+  sed -n '/Call graph:/,/^$/p' "$OUT/../hang-$PREFIX.txt" 2>/dev/null \
+    | awk '/^    [0-9]+ Thread_/ { on = /main-thread/ } on { line = $0; gsub(/[+!:|]/, " ", line); split(line, part, " "); if (part[1] >= 20) print }' \
+    | sed -E 's/  \[0x[0-9a-f,x. ]+\]//' | cut -c1-320 | head -400
+  sed -n '/Sort by top of stack/,/^$/p' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | cut -c1-200 | head -40
   grep -o 'EstrichONE[^(]*(in EstrichONE[^)]*)' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | sort | uniq -c | sort -rn | head -40
   echo "::endgroup::"
 }
@@ -165,7 +169,8 @@ while [ $index -lt ${#LIST[@]} ]; do
         sleep 1
       fi
       count=$((count + 1))
-      echo "  $PREFIX: $name ($(( $(date +%s) - start )) s)"
+      stall=$(cat "$DATA/Documents/shot-stall" 2>/dev/null || echo 0)
+      echo "  $PREFIX: $name ($(( $(date +%s) - start )) s, längster Stillstand $stall ms)"
       # Weiter in der Liste bis hinter diesen Bildschirm.
       while [ $index -lt ${#LIST[@]} ] && [ "${LIST[$index]}" != "$name" ]; do index=$((index + 1)); done
       index=$((index + 1))
@@ -179,7 +184,7 @@ while [ $index -lt ${#LIST[@]} ]; do
   if [ $fresh = 0 ] && [ $index -lt ${#LIST[@]} ] && [ "$sampled" != "${LIST[$index]}" ] \
     && [[ ",$PROFILE_SCENES," == *",${LIST[$index]},"* ]]; then
     sampled=${LIST[$index]}
-    hang_report "$sampled" 4 quiet
+    hang_report "$sampled" 10 quiet
   fi
   if [ $fresh = 0 ] && [ $index -lt ${#LIST[@]} ] && [ "$sampled" != "${LIST[$index]}" ] \
     && [ $(( $(date +%s) - waiting_since )) -gt $HANG_AFTER ]; then

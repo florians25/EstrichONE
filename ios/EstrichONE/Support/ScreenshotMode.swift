@@ -122,7 +122,10 @@ final class ScreenshotDirector {
             try? await Task.sleep(for: .milliseconds(100))
             offlineWaited += 1
         }
+        let heartbeat = Task { await watchStalls() }
+        defer { heartbeat.cancel() }
         for scene in scenes {
+            longestStall = 0
             // „…-quer“: gleicher Bildschirm im Querformat (iPad; gedreht wird der Simulator vom Skript).
             // „…-schmal“: gleicher Bildschirm in der Breite eines geteilten Bildschirms (iPad).
             let (base, landscape, narrow) = Self.parse(scene)
@@ -154,6 +157,26 @@ final class ScreenshotDirector {
         current = nil
         width = nil
         write("done")
+    }
+
+    /// Längster Stillstand des Hauptthreads im aktuellen Bildschirm in Millisekunden.
+    private var longestStall = 0
+
+    /// Meldet sich alle 50 ms; kommt die Meldung zu spät, stand die Oberfläche solange still. Das Skript schreibt den Wert zum Bild.
+    private func watchStalls() async {
+        let clock = ContinuousClock()
+        var last = clock.now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+            let now = clock.now
+            let gap = last.duration(to: now) - .milliseconds(50)
+            last = now
+            let milliseconds = Int(gap.components.seconds) * 1000 + Int(gap.components.attoseconds / 1_000_000_000_000_000)
+            if milliseconds > longestStall {
+                longestStall = milliseconds
+                try? Data("\(milliseconds)".utf8).write(to: URL.documentsDirectory.appending(path: "shot-stall"), options: .atomic)
+            }
+        }
     }
 
     /// Zustand außerhalb der Ansichten (z. B. Wartung des Servers).
@@ -298,6 +321,7 @@ final class ScreenshotDirector {
         if scene.hasPrefix("bauakte-anforderung") { return 4200 }
         // Bearbeitung der Bauakte: Akte und Formular laden, dann das Fenster (quer dauert es länger).
         if scene.hasPrefix("basisdaten-"), scene.hasSuffix("-quer") { return 5600 }
+        if scene.hasPrefix("bauakte-bearbeiten") { return 5600 }
         if scene.hasSuffix("-quer") { return 3200 }
         if scene.hasPrefix("basisdaten-") || scene.hasPrefix("abschnitt-") { return 4200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).

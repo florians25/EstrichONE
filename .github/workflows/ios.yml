@@ -11,6 +11,10 @@ on:
         description: "Screenshots auch auf dem iPad"
         type: boolean
         default: true
+      profile:
+        description: "Diese Bildschirme vermessen (kommagetrennt): Aufrufe des Hauptthreads stehen im Protokoll"
+        required: false
+        default: ""
       appstore:
         description: "App-Store-Screenshots (iPhone 6,9 Zoll und iPad 13 Zoll, volle Auflösung)"
         type: boolean
@@ -240,6 +244,7 @@ jobs:
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           SCENES_INPUT: ${{ inputs.scenes }}
+          PROFILE_SCENES: ${{ inputs.profile }}
         run: |
           APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/EstrichONE.app"
           # Simulator erst nach dem Build starten (sonst bremst der erste Start den Build stark).
