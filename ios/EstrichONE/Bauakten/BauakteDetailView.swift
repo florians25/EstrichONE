@@ -1673,6 +1673,7 @@ struct BauakteDetailView: View {
             case "mangel-neu": action = .defect
             case "basisdaten-neu", "basisdaten-heizung": action = .project
             case "bauakte-bearbeiten": action = .editAll
+            case "bauakte-bearbeiten-bedingungen": action = .editAllConditions
             case "basisdaten-bedingungen": action = .projectConditions
             case "basisdaten-beteiligte": action = .projectParties
             case "abschnitt-bemerkungen": action = .sectionRemarks
