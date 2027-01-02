@@ -1,5 +1,12 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -473,7 +480,7 @@ private fun FieldGroups(guide: BasicsGuide, step: BasicsStep, values: Map<String
  */
 @Composable
 fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, values: Map<String, JsonElement>, bauakteId: String?,
-                     onChange: (Map<String, JsonElement>) -> Unit, onCamera: ((FormField) -> Unit)?, offersNone: Boolean = false) {
+                     onChange: (Map<String, JsonElement>) -> Unit, onCamera: ((FormField) -> Unit)?, offersNone: Boolean = false, isSingle: Boolean = false) {
     val schema = guide.schema
     val current = schema.valueOf(field, values)
     val primitive = current as? JsonPrimitive
@@ -483,8 +490,10 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
     val important = field.key in guide.importantKeys
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("basicsField-${field.key}")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (field.required) "${field.label} *" else field.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        // Einzelne Angabe im eigenen Fenster: Die Bezeichnung steht schon im Titel.
+        if (!isSingle || (empty && (field.required || important))) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isSingle) Spacer(Modifier.weight(1f))
+            else Text(if (field.required) "${field.label} *" else field.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             if (empty && (field.required || important)) {
                 Row(Modifier.clip(RoundedCornerShape(50)).background(tones.warningSoft).padding(horizontal = 10.dp, vertical = 4.dp)
                     .testTag("basicsMissing-${field.key}"), verticalAlignment = Alignment.CenterVertically) {
@@ -494,13 +503,15 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
                 }
             }
         }
+        val options = lists.items(field.list ?: "").map { it.key to it.label }
+        val asRows = BasicsGuide.tilesAsRows(options.map { it.second }) || LocalDensity.current.fontScale >= 1.5f
         when (BasicsGuide.input(field, lists)) {
             // Mit [offersNone] eine eigene Kachel „Keine Angabe“ (Schnelländerung, z. B. Art der Fußbodenheizung unter „Ja“).
-            BasicsInput.Tiles -> ChoiceTiles(lists.items(field.list ?: "").map { it.key to it.label } + if (offersNone) listOf("" to "Keine Angabe") else emptyList(),
+            BasicsInput.Tiles -> if (asRows || isSingle) ChoiceList(field, options, text, alwaysOpen = isSingle, startsOpen = text == null) { key ->
+                set(key?.let { JsonPrimitive(it) })
+            } else ChoiceTiles(lists.items(field.list ?: "").map { it.key to it.label } + if (offersNone) listOf("" to "Keine Angabe") else emptyList(),
                 if (offersNone) text ?: "" else text) { key -> set(if (key == text || key.isEmpty()) null else JsonPrimitive(key)) }
-            BasicsInput.List -> SelectField("Auswählen", text, listOf("" to "Keine Angabe") + lists.items(field.list ?: "").map { it.key to it.label }) {
-                set(if (it.isEmpty()) null else JsonPrimitive(it))
-            }
+            BasicsInput.List -> ChoiceList(field, options, text, alwaysOpen = isSingle) { key -> set(key?.let { JsonPrimitive(it) }) }
             BasicsInput.YesNo -> {
                 val flag = primitive?.takeIf { !it.isString }?.booleanOrNull
                 val options = listOf<Pair<Boolean?, String>>(true to "Ja", false to "Nein", null to "Keine Angabe")
@@ -550,7 +561,11 @@ internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?,
     val rows = BasicsGuide.tilesAsRows(options.map { it.second }) || LocalDensity.current.fontScale >= 1.5f
     val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (rows) (maxWidth / 300.dp).toInt().coerceIn(1, 2) else (maxWidth / 150.dp).toInt().coerceIn(2, 4)
+        // Kurze Werte wie „C25-F4“ zu dritt; die Kacheln füllen die Zeilen gleichmäßig (sechs Werte: 3 und 3 statt 4 und 2).
+        val fitting = if (rows) (maxWidth / 300.dp).toInt().coerceIn(1, 2)
+            else (maxWidth / (if (options.all { it.second.length <= 10 }) 100.dp else 150.dp)).toInt().coerceIn(2, 4)
+        val lines = ((options.size + fitting - 1) / fitting).coerceAtLeast(1)
+        val columns = ((options.size + lines - 1) / lines).coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.chunked(columns).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -560,6 +575,40 @@ internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?,
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Auswahl als Zeilen untereinander mit Haken, für lange Listen und lange Bezeichnungen. Zugeklappt steht nur der gewählte Wert da;
+ * Antippen klappt die Liste am Feld auf, die Wahl klappt sie wieder zu. [alwaysOpen] beim Ändern einer einzelnen Angabe.
+ */
+@Composable
+internal fun ChoiceList(field: FormField, options: List<Pair<String, String>>, selected: String?, alwaysOpen: Boolean = false, startsOpen: Boolean = false,
+                        onSelect: (String?) -> Unit) {
+    var open by remember(field.key) { mutableStateOf(startsOpen) }
+    val focus = LocalFocusManager.current
+    val current = options.firstOrNull { it.first == selected }?.second ?: selected
+    val shape = RoundedCornerShape(FieldRadius)
+    Column(Modifier.fillMaxWidth().clip(shape).background(tones.card).border(1.dp, tones.fieldBorder, shape)) {
+        if (!alwaysOpen) Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) "Auswahl zuklappen" else "Auswahl aufklappen") { focus.clearFocus(); open = !open }
+            .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp).testTag("basicsList-${field.key}"), verticalAlignment = Alignment.CenterVertically) {
+            Text(current ?: "Bitte wählen", style = MaterialTheme.typography.bodyLarge, fontWeight = if (current == null) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (current == null) tones.textSecondary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
+        }
+        if (open || alwaysOpen) (options + ("" to "Keine Angabe")).forEachIndexed { index, (key, label) ->
+            val none = key.isEmpty()
+            val active = if (none) current == null else key == selected
+            if (index > 0 || !alwaysOpen) RowDivider()
+            Row(Modifier.fillMaxWidth().background(if (active && !none) tones.infoSoft else Color.Transparent)
+                .selectable(active, role = Role.RadioButton) { focus.clearFocus(); open = false; onSelect(key.ifEmpty { null }) }
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp).testTag(if (none) "basicsNone-${field.key}" else "basicsOption-$key"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (none) tones.textSecondary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                Icon(if (active) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null, tint = if (active) MaterialTheme.colorScheme.primary else tones.fieldBorder)
             }
         }
     }
@@ -638,7 +687,7 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
             // Felder „nur bei Ja“ direkt darunter, z. B. bei Fußbodenheizung „Ja“ die Art der Fußbodenheizung.
             val dependents = schema.fields.filter { belongsTo(it) && schema.isShown(it, values) }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BasicsFieldInput(field, guide, lists, values, bauakteId, { values = it }, null)
+                BasicsFieldInput(field, guide, lists, values, bauakteId, { values = it }, null, isSingle = true)
                 dependents.forEach { dependent -> BasicsFieldInput(dependent, guide, lists, values, null, { values = it }, null, offersNone = !dependent.required) }
                 error?.let { Text(it, color = tones.danger, style = MaterialTheme.typography.bodyMedium) }
                 Secondary("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")

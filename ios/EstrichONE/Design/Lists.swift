@@ -48,6 +48,7 @@ struct StackForm<Content: View>: View {
         if #available(iOS 18.0, *) {
             ScrollView {
                 CardColumn(side: pageMargin) { content }
+                    .padding(.top, Space.m)
                     .padding(.bottom, Space.l)
             }
             .background(Theme.canvas)

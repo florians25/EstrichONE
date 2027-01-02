@@ -380,8 +380,6 @@ struct PadFieldInput: View {
     let dictation: Bool
     let bauakteId: UUID
     let onCamera: () -> Void
-    /// Breite der Auswahlknöpfe; bis zur ersten Messung die eines Felds im Hochformat.
-    @State private var inputWidth: CGFloat = 640
 
     private var current: JSONValue { FormSchema.value(field, in: values) }
     private var isEmpty: Bool { FormSchema.isEmpty(current) }
@@ -450,23 +448,7 @@ struct PadFieldInput: View {
     }
 
     private func choices(_ options: [ValueListItem]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: Self.columns(options.count, width: inputWidth)),
-                  spacing: Space.s) {
-            ForEach(options) { item in
-                let isSelected = current.string == item.key
-                PadChoice(title: item.label, isSelected: isSelected) { set(isSelected ? .null : .string(item.key)) }
-                    .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
-            }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inputWidth = $0 }
-    }
-
-    /// Spalten, mit denen die Knöpfe die Zeile ausfüllen und sich gleichmäßig verteilen (sechs Werte: 3 und 3 statt 5 und 1).
-    private static func columns(_ count: Int, width: CGFloat) -> Int {
-        let fitting = max(1, Int((width + Space.s) / (136 + Space.s)))
-        guard count > fitting else { return max(1, count) }
-        let rows = (count + fitting - 1) / fitting
-        return (count + rows - 1) / rows
+        ChoiceGrid(field: field, options: options, selection: current.string) { set($0.map { JSONValue.string($0) } ?? .null) }
     }
 
     /// Lange Listen und lange Bezeichnungen als Auswahl, die an Ort und Stelle aufklappt.
@@ -555,6 +537,125 @@ struct FieldMenu: View {
     }
 }
 
+/// Wenige kurze Werte als gleich große Knöpfe; nochmaliges Antippen nimmt die Auswahl zurück.
+struct ChoiceGrid: View {
+    let field: FormSchema.Field
+    let options: [ValueListItem]
+    let selection: String?
+    let onSelect: (String?) -> Void
+    /// Bis zur ersten Messung die Breite eines Felds auf dem iPhone.
+    @State private var width: CGFloat = 340
+
+    var body: some View {
+        // Kurze Werte wie „C25-F4“ brauchen weniger Platz, dann passen drei nebeneinander.
+        let minimum: CGFloat = options.allSatisfy { $0.label.count <= 10 } ? 100 : 136
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: Self.columns(options.count, width: width, minimum: minimum)),
+                  spacing: Space.s) {
+            ForEach(options) { item in
+                let isSelected = selection == item.key
+                PadChoice(title: item.label, isSelected: isSelected) { onSelect(isSelected ? nil : item.key) }
+                    .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// Spalten, mit denen die Knöpfe die Zeile ausfüllen und sich gleichmäßig verteilen (sechs Werte: 3 und 3 statt 5 und 1).
+    private static func columns(_ count: Int, width: CGFloat, minimum: CGFloat) -> Int {
+        let fitting = max(1, Int((width + Space.s) / (minimum + Space.s)))
+        guard count > fitting else { return max(1, count) }
+        let rows = (count + fitting - 1) / fitting
+        return (count + rows - 1) / rows
+    }
+}
+
+/// Auswahl als Zeilen untereinander mit Haken, für lange Listen und lange Bezeichnungen. Zugeklappt steht nur der gewählte Wert da;
+/// Antippen klappt die Liste am Feld auf, die Wahl klappt sie wieder zu. `alwaysOpen` beim Ändern einer einzelnen Angabe.
+struct ChoiceList: View {
+    let field: FormSchema.Field
+    let options: [ValueListItem]
+    let selection: String?
+    var alwaysOpen = false
+    let onSelect: (String?) -> Void
+    @State private var isOpen = false
+
+    var body: some View {
+        let selected = options.first { $0.key == selection }
+        let open = alwaysOpen || isOpen
+        VStack(spacing: 0) {
+            if !alwaysOpen {
+                Button {
+                    Keyboard.dismiss()
+                    withAnimation(.snappy(duration: 0.2)) { isOpen.toggle() }
+                } label: {
+                    HStack(spacing: Space.s) {
+                        Text(selected?.label ?? "Bitte wählen")
+                            .font(selected == nil ? Typo.body : Typo.bodyStrong)
+                            .foregroundStyle(selected == nil ? Theme.textSecondary : Theme.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Image(systemName: open ? "chevron.up" : "chevron.down")
+                            .font(Typo.metaStrong)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, Space.s)
+                    .frame(maxWidth: .infinity, minHeight: PadEditor.control)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(field.label), \(selected?.label ?? "Keine Angabe")")
+                .accessibilityHint(open ? "Auswahl zuklappen" : "Auswahl aufklappen")
+                .accessibilityIdentifier("basicsList-\(field.key)")
+            }
+            if open {
+                ForEach(Array(options.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 || !alwaysOpen { Theme.separator.frame(height: 1) }
+                    row(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)", isSelected: item.key == selection) { choose(item.key) }
+                        .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
+                }
+                Theme.separator.frame(height: 1)
+                row("Keine Angabe", isSelected: selected == nil, isQuiet: true) { choose(nil) }
+                    .accessibilityIdentifier("basicsOption-\(field.key)-none")
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .fieldFrame()
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func choose(_ key: String?) {
+        onSelect(key)
+        withAnimation(.snappy(duration: 0.2)) { isOpen = false }
+    }
+
+    private func row(_ title: String, isSelected: Bool, isQuiet: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.m) {
+                Text(title)
+                    .font(isSelected ? Typo.bodyStrong : Typo.body)
+                    .foregroundStyle(isQuiet ? Theme.textSecondary : Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Theme.accent : Theme.fieldBorder)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.s)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(isSelected && !isQuiet ? Theme.accentSoft : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 /// Auswahl in einheitlicher Höhe; die gewählte Möglichkeit ist in der Markenfarbe gefüllt.
 struct PadChoice: View {
     let title: String
@@ -567,7 +668,14 @@ struct PadChoice: View {
             Keyboard.dismiss()
             action()
         } label: {
-            HStack(spacing: Space.xs) {
+            // Der Haken zeigt die Wahl auch ohne Farbe; ist es zu eng dafür, steht nur der Text da.
+            ViewThatFits(in: .horizontal) {
+                if isSelected {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark").font(.footnote.weight(.bold)).accessibilityHidden(true)
+                        Text(title).font(Typo.subheadStrong).lineLimit(1)
+                    }
+                }
                 Text(title)
                     .font(Typo.subheadStrong)
                     .multilineTextAlignment(.center)

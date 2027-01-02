@@ -561,6 +561,8 @@ struct BasicsFieldInput: View {
     var dictation = false
     var bauakteId: UUID?
     var onCamera: (() -> Void)?
+    /// Einzelne Angabe im eigenen Fenster: Die Bezeichnung steht schon im Titel, alle Werte sind gleich zu sehen.
+    var isSingle = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -569,15 +571,19 @@ struct BasicsFieldInput: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(field.required ? "\(field.label) *" : field.label)
-                    .font(Typo.subheadStrong)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: Space.s)
-                if isEmpty, field.required || important {
-                    Chip(text: field.required ? "Pflicht" : "Wichtig", symbol: "exclamationmark.circle.fill", tone: .warning)
-                        .accessibilityIdentifier("basicsMissing-\(field.key)")
+            if !isSingle || (isEmpty && (field.required || important)) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    if !isSingle {
+                        Text(field.required ? "\(field.label) *" : field.label)
+                            .font(Typo.subheadStrong)
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: Space.s)
+                    if isEmpty, field.required || important {
+                        Chip(text: field.required ? "Pflicht" : "Wichtig", symbol: "exclamationmark.circle.fill", tone: .warning)
+                            .accessibilityIdentifier("basicsMissing-\(field.key)")
+                    }
                 }
             }
             input
@@ -600,7 +606,7 @@ struct BasicsFieldInput: View {
     @ViewBuilder
     private var input: some View {
         switch BasicsGuide.input(for: field, lists: lists, current: current.string) {
-        case .tiles: if showsAsList { listPicker } else { tiles }
+        case .tiles: if showsAsList || isSingle { listPicker } else { tiles }
         case .list: listPicker
         case .yesNo: yesNo
         case .stepper: BasicsNumberInput(field: field, value: Binding { current.number } set: { set($0.map { JSONValue.number($0) } ?? .null) })
@@ -618,12 +624,8 @@ struct BasicsFieldInput: View {
 
     /// Wenige kurze Werte nebeneinander; nochmaliges Antippen nimmt die Auswahl zurück.
     private var tiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Space.s, alignment: .top)], spacing: Space.s) {
-            ForEach(lists.options(field.list ?? "", keeping: current.string)) { item in
-                let selected = current.string == item.key
-                PadChoice(title: item.label, isSelected: selected) { set(selected ? .null : .string(item.key)) }
-                    .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
-            }
+        ChoiceGrid(field: field, options: lists.options(field.list ?? "", keeping: current.string), selection: current.string) {
+            set($0.map { JSONValue.string($0) } ?? .null)
         }
     }
 
@@ -634,7 +636,7 @@ struct BasicsFieldInput: View {
 
     /// Lange Listen klappen am Feld auf, der gewählte Wert steht im Feld.
     private var listPicker: some View {
-        FieldMenu(field: field, options: lists.options(field.list ?? "", keeping: current.string), selection: current.string) {
+        ChoiceList(field: field, options: lists.options(field.list ?? "", keeping: current.string), selection: current.string, alwaysOpen: isSingle) {
             set($0.map { JSONValue.string($0) } ?? .null)
         }
     }
@@ -740,7 +742,7 @@ struct BasicsNumberInput: View {
                 TextField("0", text: $text)
                     .keyboardType(field.type == .integer ? .numberPad : .decimalPad)
                     .multilineTextAlignment(.center)
-                    .font(.title2.weight(.semibold).monospacedDigit())
+                    .font(.headline.monospacedDigit())
                     .accessibilityLabel(field.label)
                     .accessibilityIdentifier("basicsNumber-\(field.key)")
                 if let unit = field.unit {
@@ -749,7 +751,7 @@ struct BasicsNumberInput: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
-            .padding(.horizontal, Space.m)
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 52)
             .fieldFrame()
             stepButton("plus", label: "\(field.label) erhöhen", delta: 1)
@@ -777,7 +779,7 @@ struct BasicsNumberInput: View {
         } label: {
             Image(systemName: symbol)
                 .font(.title3.weight(.bold))
-                .frame(width: 52, height: 52)
+                .frame(width: 46, height: 52)
                 .foregroundStyle(Theme.accent)
                 .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .contentShape(Rectangle())
@@ -853,7 +855,7 @@ struct QuickFieldEditView: View {
                                      bauakteId: bauakte.id, onCamera: field.photoKey == nil ? nil : {
                                          captureStarted = .now
                                          capturing = true
-                                     })
+                                     }, isSingle: true)
                     // Felder „nur bei Ja“ direkt darunter, z. B. bei Fußbodenheizung „Ja“ die Art der Fußbodenheizung.
                     ForEach(dependents, id: \.key) { dependent in
                         BasicsFieldInput(field: dependent, schema: schema, lists: lists, values: $values,

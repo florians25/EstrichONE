@@ -561,7 +561,7 @@ Verbindung besteht; **Abbrechen** fragt nach, wenn etwas geändert wurde.
 ![Beteiligte](bilder/iphone-basisdaten-beteiligte.jpg "Schritt Beteiligte")
 
 **Einzelne Angabe schnell ändern:** Der **Stift** an einer Angabe (Wichtigste Angaben, Baustellenbedingungen) öffnet nur dieses Feld mit
-derselben großen Eingabe. **Sichern** speichert sofort; von dort führt **… Schritt für Schritt** in den passenden Schritt
+derselben großen Eingabe. Auswahlwerte stehen dort als Zeilen mit Haken untereinander. **Sichern** speichert sofort; von dort führt **… Schritt für Schritt** in den passenden Schritt
 der geführten Erfassung.
 
 **iPad:** Statt der Schritte öffnet sich **Bauakte bearbeiten** bildschirmfüllend. Oben stehen Bauvorhaben und **Sichern**,

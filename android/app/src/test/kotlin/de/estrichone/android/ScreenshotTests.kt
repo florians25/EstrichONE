@@ -716,7 +716,14 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Basisdaten erfassen, Art der Fußbodenheizung: lange Werte als Zeilen untereinander, nichts abgeschnitten. */
     @Test
     fun basisdatenHeizung() = scene("basisdaten-heizung", Tab.Bauakten, {}, act = {
+        // Aufklappen, wählen und zum Bild noch einmal aufklappen.
+        compose.onNodeWithTag("basicsList-heatingType
+heatingType").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("basicsOption-thinLayer").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("basicsList-heatingType
+heatingType").performScrollTo().performClick()
     }) { listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")) }
 
     /** Basisdaten erfassen, Schritt Beteiligte. */
