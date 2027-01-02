@@ -410,7 +410,7 @@ private class DemoTickets {
     private val tickets = mutableListOf(
         Ticket(DemoData.TICKET, "T-2026-0007", "Fotos werden nicht übertragen", "Seit gestern bleiben Fotos auf „Wird übertragen“ stehen.", "sync",
             "waitingForReporter", 60 * 26, mutableListOf(
-                Triple("IT-Support", "Danke für die Meldung. Welche App-Version ist installiert? Sie steht unter Mehr > Info.", 60L * 24),
+                Triple("IT-Support", "Danke für die Meldung. Welche App-Version ist installiert? Sie steht unter Einstellungen > Info.", 60L * 24),
                 Triple(DemoData.USER_NAME, "Version 1.0.0, Pixel 8. Betroffen sind nur Fotos von heute früh.", 60L * 23),
                 Triple("IT-Support", "Bitte einmal die App öffnen und im WLAN warten, bis die Synchronisation fertig ist. Klappt es dann?", 35L),
             ), priority = "high", subcategory = "0193a1b2-de00-7000-8000-00000000e101",

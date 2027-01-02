@@ -200,9 +200,10 @@ fun HomeScreen() {
         message.value = if (unreadChat == 0) null else runCatching { withContext(Dispatchers.IO) { session.api.chatConversations() } }.getOrNull()
             ?.filter { it.unreadCount > 0 && !it.muted }?.maxByOrNull { it.lastActivity ?: Instant.EPOCH }
     }
+    val tabletBar = LocalAppBar.current?.tablet == true
     ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = {
         // Auf dem Tablet stehen Suche und Mitteilungen schon in der Kopfzeile.
-        if (LocalAppBar.current?.tablet != true) {
+        if (!tabletBar) {
             IconButton(onClick = { nav.searchSites() }) { Icon(Icons.Outlined.Search, "Baustelle, Kunde oder Ort suchen") }
             NotificationAction()
         }

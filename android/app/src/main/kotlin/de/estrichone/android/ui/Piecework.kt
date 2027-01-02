@@ -39,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -280,7 +279,7 @@ fun PieceworkScreen() {
             }
             if (!wide) list(Modifier.readable())
             else Row(Modifier.fillMaxSize()) {
-                list(Modifier.width(330.dp).fillMaxHeight())
+                list(Modifier.width(356.dp).fillMaxHeight())
                 Box(Modifier.width(1.dp).fillMaxHeight().background(tones.separator))
                 Box(Modifier.weight(1f).fillMaxHeight().padding(top = padding.calculateTopPadding())) {
                     when {

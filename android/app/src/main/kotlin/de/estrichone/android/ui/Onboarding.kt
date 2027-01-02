@@ -145,7 +145,8 @@ private fun WelcomeScreen(model: AppModel) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = model::beginSetup, modifier = Modifier.fillMaxWidth()) { Text("Einrichten", fontSize = 17.sp) }
+            Button(onClick = model::beginSetup, modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Sky, contentColor = Color(0xFF06173A))) { Text("Einrichten", fontSize = 17.sp) }
             TextButton(onClick = model::startDemo, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text("Demo starten", color = Color.White, fontSize = 16.sp)
             }

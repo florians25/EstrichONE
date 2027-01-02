@@ -348,3 +348,11 @@ private tailrec fun Context.activity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.activity()
     else -> null
 }
+
+/** Schalter: ausgeschaltet grau mit gut sichtbarem weißem Knopf statt der blassen Standardfarben. */
+@Composable
+fun Switch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val off = tones.textTertiary
+    androidx.compose.material3.Switch(checked, onCheckedChange, modifier, enabled = enabled, colors = androidx.compose.material3.SwitchDefaults.colors(
+        uncheckedThumbColor = Color.White, uncheckedTrackColor = off, uncheckedBorderColor = off))
+}

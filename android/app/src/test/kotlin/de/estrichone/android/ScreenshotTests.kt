@@ -324,10 +324,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun bauakteBearbeiten() = main("bauakte-bearbeiten", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object", all = true)))
 
-    /** Tablet: Startkacheln für die Hauptbereiche oben auf „Heute“, darunter der heutige Einsatz. */
+    /** Startseite mit Kacheln, auf Telefon und Tablet. */
     @Test
     fun startKacheln() {
-        org.junit.Assume.assumeTrue(device == "tablet")
         main("start-kacheln", Tab.Start)
     }
 

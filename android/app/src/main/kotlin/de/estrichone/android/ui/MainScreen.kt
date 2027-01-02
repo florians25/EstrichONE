@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -361,9 +363,11 @@ private fun TabFrame(tabs: List<Tab>, nav: Nav, badge: (Tab) -> Int, content: @C
     val state = remember(tablet) { AppBarState(tablet) }
     if (tablet) {
         Column(Modifier.fillMaxSize().background(tones.canvas)) {
-            TabletTopBar(tabs, nav, state, badge)
-            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
-                CompositionLocalProvider(LocalAppBar provides state, content = content)
+            // „Bauakte bearbeiten“ bringt seine eigene Kopfzeile mit Schließen mit: nur eine Leiste zeigen.
+            val own = nav.stack().lastOrNull() is Route.Basics
+            if (!own) TabletTopBar(tabs, nav, state, badge)
+            Box(Modifier.weight(1f).then(if (own) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars))) {
+                CompositionLocalProvider(LocalAppBar provides if (own) null else state, content = content)
             }
         }
     } else {
@@ -372,6 +376,9 @@ private fun TabFrame(tabs: List<Tab>, nav: Nav, badge: (Tab) -> Int, content: @C
         val visible = !hidden && !WindowInsets.isImeVisible
         Box(Modifier.fillMaxSize().background(tones.canvas)) {
             CompositionLocalProvider(LocalAppBar provides if (hidden) null else state, LocalAppBarHeight provides if (visible) AppBarSpace else 0.dp, content = content)
+            // Der Inhalt läuft unter der Navigation sanft aus, statt zwischen den Knöpfen sichtbar zu sein.
+            if (visible) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(AppBarSpace + 28.dp)
+                .background(Brush.verticalGradient(0f to tones.canvas.copy(alpha = 0f), 0.45f to tones.canvas.copy(alpha = 0.92f), 1f to tones.canvas)))
             if (visible) FloatingAppBar(tabs, nav, state, badge, Modifier.align(Alignment.BottomCenter))
         }
     }

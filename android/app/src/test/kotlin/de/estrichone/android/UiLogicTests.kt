@@ -29,7 +29,7 @@ class UiLogicTests {
     @Test
     fun navigationHasChatTabAndCapturesInsideBauakte() {
         val tabs = de.estrichone.android.ui.Tab.entries.map { it.label }
-        assertEquals(listOf("Heute", "Baustellen", "Chat", "Kunden", "Mehr"), tabs)
+        assertEquals(listOf("Start", "Heute", "Baustellen", "Chat", "Kunden", "Einstellungen"), tabs)
         val nav = de.estrichone.android.ui.Nav(de.estrichone.android.ui.Tab.Today)
         nav.open(de.estrichone.core.NotificationRoute.Chat("c1"))
         assertEquals(de.estrichone.android.ui.Tab.Chat, nav.tab)

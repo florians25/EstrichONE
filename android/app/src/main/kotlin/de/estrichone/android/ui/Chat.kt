@@ -542,7 +542,7 @@ private fun ConversationInfo(id: String, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 SectionCard {
                     RowItem("Stummschalten", subtitle = "Keine Mitteilungen für diese Unterhaltung", trailing = {
-                        androidx.compose.material3.Switch(d.conversation.muted, { muted ->
+                        Switch(d.conversation.muted, { muted ->
                             scope.launch {
                                 runCatching { withContext(Dispatchers.IO) { session.api.muteChat(id, muted) } }
                                 detail = attempt { session.api.chatConversation(id) }

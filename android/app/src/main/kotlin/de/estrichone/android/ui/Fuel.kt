@@ -213,7 +213,7 @@ private fun demoReceipt(): Bitmap {
     val paint = android.graphics.Paint().apply {
         color = 0xFF262626.toInt(); textSize = 30f; typeface = android.graphics.Typeface.MONOSPACE; isAntiAlias = true
     }
-    listOf("ARAL Tankstelle", "Landshut Nord", "", "Datum 18.11.2026  07:12", "Säule 4", "", "Diesel", "61,37 l x 1,699 EUR/l", "",
+    listOf("Tankstelle Muster", "Landshut Nord", "", "Datum 18.11.2026  07:12", "Säule 4", "", "Diesel", "61,37 l x 1,699 EUR/l", "",
         "Summe EUR        104,27", "", "Kartenzahlung").forEachIndexed { index, line -> canvas.drawText(line, 44f, 90f + index * 56f, paint) }
     return bitmap
 }

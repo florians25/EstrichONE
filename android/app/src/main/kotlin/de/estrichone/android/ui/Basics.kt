@@ -308,8 +308,9 @@ fun BasicsScreen(bauakteId: String, startStep: String?, all: Boolean = false) {
                 // Solange geschrieben wird, gehört der Platz über der Tastatur den Feldern.
                 if (!keyboardOpen()) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val previous = step.previous
-                    val next = step.next
+                    // „Bauakte bearbeiten“ auf dem Tablet: Register links, unten nur „Sichern“.
+                    val previous = step.previous.takeIf { !all }
+                    val next = step.next.takeIf { !all }
                     if (!onePage && previous != null) OutlinedButton(onClick = { step = previous }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Zurück") }
                     if (!onePage && next != null) {
                         Button(onClick = { step = next }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("basicsNext")) { Text("Weiter") }
@@ -344,13 +345,13 @@ fun BasicsScreen(bauakteId: String, startStep: String?, all: Boolean = false) {
                 }
             } else if (wide) {
                 Row(Modifier.formKeyboard(padding).fillMaxSize()) {
-                    StepList(guide, values, step, Modifier.width(320.dp).fillMaxHeight()) { step = it }
+                    StepList(guide, values, step, if (all) "Abschnitte" else "Schritt ${step.number} von ${BasicsStep.entries.size}", Modifier.width(320.dp).fillMaxHeight()) { step = it }
                     Box(Modifier.fillMaxHeight().width(1.dp).background(tones.separator))
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 16.dp)
                         .fillMaxWidth().wrapReadable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (stored != null && !resumed && restored?.hasChanges == true) DraftNotice { session.drafts.clear(BasicsDraft.FORM, bauakteId); generation++ }
                         error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
-                        header(false)
+                        if (all) Text(step.title, style = MaterialTheme.typography.titleLarge) else header(false)
                         stepContent(step)
                     }
                 }
@@ -421,9 +422,9 @@ private fun BasicsProgress(guide: BasicsGuide, values: Map<String, JsonElement>,
 
 /** Tablet: alle Schritte mit Stand; antippen springt dorthin. */
 @Composable
-private fun StepList(guide: BasicsGuide, values: Map<String, JsonElement>, step: BasicsStep, modifier: Modifier, onSelect: (BasicsStep) -> Unit) {
+private fun StepList(guide: BasicsGuide, values: Map<String, JsonElement>, step: BasicsStep, title: String, modifier: Modifier, onSelect: (BasicsStep) -> Unit) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Schritt ${step.number} von ${BasicsStep.entries.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
         BasicsStep.entries.forEach { item ->
             val state = guide.state(item, values)

@@ -451,7 +451,7 @@ fun LexwareCustomerCheck(
             Text("Trotzdem neu anlegen")
             Secondary("Der Kunde wird ohne Verknüpfung mit Lexware Office angelegt.")
         }
-        androidx.compose.material3.Switch(state.anyway, { state.anyway = it }, modifier = Modifier.testTag("lexwareAnyway"))
+        Switch(state.anyway, { state.anyway = it }, modifier = Modifier.testTag("lexwareAnyway"))
     }
 }
 

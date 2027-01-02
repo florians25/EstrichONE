@@ -63,7 +63,7 @@ fun FloorChips(choices: List<String>, selected: String?, onSelect: (String?) -> 
 @Composable
 private fun FloorTiles(floors: List<String>, isOn: (String) -> Boolean, modifier: Modifier = Modifier, onOther: () -> Unit, onTap: (String) -> Unit) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = (maxWidth / 110.dp).toInt().coerceIn(4, 8)
+        val columns = (maxWidth / 110.dp).toInt().coerceIn(3, 8)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             floors.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

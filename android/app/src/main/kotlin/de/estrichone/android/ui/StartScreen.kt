@@ -189,7 +189,7 @@ private fun StartHeader(today: LocalDate, tablet: Boolean) {
     if (!tablet) HeaderStatusBar()
     CompositionLocalProvider(LocalInHeader provides true, LocalContentColor provides Color.White) {
         Column(Modifier.fillMaxWidth().then(if (tablet) Modifier.background(tones.headerEnd) else Modifier.background(headerBrush()).statusBarsPadding())
-            .padding(start = Space.l, end = Space.l, top = if (tablet) 0.dp else 6.dp, bottom = 14.dp)) {
+            .padding(start = Space.l, end = Space.l, top = if (tablet) 12.dp else 6.dp, bottom = 14.dp)) {
             if (!tablet) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIconTile(34.dp)
                 BarFontScale { Text("EstrichONE", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).weight(1f)) }
