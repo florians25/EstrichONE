@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.automirrored.filled.ListAlt
-import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -537,15 +536,10 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
         val photoKey = field.photoKey
         if (photoKey != null && bauakteId != null) {
             val session = LocalSession.current
-            FieldPhotosRow(session, bauakteId, field, photoIds(values, photoKey), editable = true) {
+            FieldPhotosRow(session, bauakteId, field, photoIds(values, photoKey), editable = true, onCamera = onCamera?.let { { it(field) } }) {
                 // Neu hinzugefügte Fotos stehen schon in der Bauakte: in die Eingaben übernehmen.
                 val latest = session.service.bauakte(bauakteId)?.project ?: JsonObject(emptyMap())
                 onChange(withPhotos(values, photoKey, photoIds(latest, photoKey)))
-            }
-            if (onCamera != null) OutlinedButton(onClick = { onCamera(field) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("basicsCamera-${field.key}")) {
-                Icon(Icons.Outlined.CameraAlt, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Foto aufnehmen")
             }
         }
     }

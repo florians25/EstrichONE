@@ -776,7 +776,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                 sameAddress.take(4).forEachIndexed { index, site ->
                     if (index > 0) RowDivider()
                     RowItem(listOfNotNull(site.number, site.title).joinToString(", "), icon = Icons.Outlined.Folder, iconTint = Tone.Amber.ink, iconBackground = Tone.Amber.soft,
-                        subtitle = site.addressLine, modifier = Modifier.testTag("similarBauakte"), onClick = { onCreated(site.id) }, trailing = { TextChip("Öffnen", Tone.Amber) })
+                        subtitle = site.addressLine, modifier = Modifier.testTag("similarBauakte"), onClick = { onCreated(site.id) }, trailing = { TextChip("Öffnen", Tone.Amber, Modifier.padding(start = 8.dp)) })
                 }
             }
         }

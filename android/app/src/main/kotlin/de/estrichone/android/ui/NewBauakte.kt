@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -97,7 +99,7 @@ fun DateField(label: String, value: String?, help: String? = null, onChange: (St
 
 /** Fotos zu einem Feld der Basisdaten einer bestehenden Bauakte: Vorschau (Tippen öffnet) und Hinzufügen. */
 @Composable
-fun FieldPhotosRow(session: Session, bauakteId: String, field: FormField, ids: List<String>, editable: Boolean, onChanged: () -> Unit) {
+fun FieldPhotosRow(session: Session, bauakteId: String, field: FormField, ids: List<String>, editable: Boolean, onCamera: (() -> Unit)? = null, onChanged: () -> Unit) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -118,11 +120,19 @@ fun FieldPhotosRow(session: Session, bauakteId: String, field: FormField, ids: L
         else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             files.forEach { file -> Thumbnail(file, session, 88.dp) { nav.push(Route.Photo(file.id)) } }
         }
-        if (editable) OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            enabled = ids.size < FormSchema.MAX_FIELD_PHOTOS) {
-            Icon(Icons.Outlined.AddPhotoAlternate, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Fotos hinzufügen")
+        // Kamera und Mediathek als zwei gleich große Knöpfe, wie auf dem iPhone.
+        if (editable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onCamera != null) OutlinedButton(onClick = onCamera, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("basicsCamera-${field.key}")) {
+                Icon(Icons.Outlined.CameraAlt, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Kamera", maxLines = 1)
+            }
+            OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                enabled = ids.size < FormSchema.MAX_FIELD_PHOTOS, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Outlined.AddPhotoAlternate, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (onCamera != null) "Mediathek" else "Fotos hinzufügen", maxLines = 1)
+            }
         }
     }
 }
