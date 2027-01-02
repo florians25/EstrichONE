@@ -10,14 +10,14 @@ struct BauakteAreaView: View {
     var lists = ValueLists([])
     /// In der breiten Darstellung neben der Übersicht (ohne eigenen Seitentitel).
     var embedded = false
+    /// Fotos, Videos und Dokumente: gleich die Dokumente zeigen.
+    var showsDocuments = false
     let reload: () async -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
-    /// Fotos, Videos und Dokumente: gleich die Dokumente zeigen.
-    var showsDocuments = false
     @State private var action: BauakteAction?
     /// Basisdaten: einzelnes Feld, das über den Stift an seiner Zeile geändert wird.
     @State private var quickField: FormSchema.Field?
