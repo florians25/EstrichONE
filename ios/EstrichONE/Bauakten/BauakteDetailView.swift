@@ -2,7 +2,7 @@ import EstrichCore
 import QuickLook
 import SwiftUI
 
-/// Bauakte, das Herzstück: Kopf (Nummer, Status, Titel, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Material, Teams),
+/// Bauakte, das Herzstück: Kopf (Nummer, Status, Titel, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Bericht, Material) und Dokumenten,
 /// danach nach Vorrang: Wichtigste Angaben (kompakt), Standort (kleine Karte), Hinweise und Zugang, Baustellenbedingungen, Bemerkungen, Fotos und Videos,
 /// weitere Hinweise, Kontakte, dann der Rest (Termin, Lexware Office, Bautagebuch und Prüfungen, offene Aufgaben und Mängel,
 /// Verlauf). Leere Abschnitte entfallen. Erfasst wird
@@ -36,6 +36,8 @@ struct BauakteDetailView: View {
     @State private var quickField: FormSchema.Field?
     /// Geöffneter Bereich.
     @State private var area: BauakteArea?
+    /// Den Bereich mit Fotos und Dokumenten gleich bei den Dokumenten öffnen.
+    @State private var opensDocuments = false
     @State private var toast: BannerMessage?
     @State private var cancelling = false
     @State private var cancelReason = ""
@@ -66,10 +68,6 @@ struct BauakteDetailView: View {
     /// Screenshot-Modus: Lexware Office gleich geöffnet, sobald geladen.
     @State private var opensLexware = false
     @State private var appliedInitialArea = false
-    /// Verknüpfte Teams-Unterhaltung (nur online und im Chat-Modus „Teams“ bzw. „beides“).
-    @State private var teamsLink: TeamsLink?
-    /// Gruppenchat mit dem ganzen Bauakten-Team in Teams.
-    @State private var teamChat: TeamsChatLink?
     /// Selbst als Beteiligter eingetragen (online geladen) – dann „Austragen“ im Menü.
     @State private var isMember = false
     @State private var joining = false
@@ -151,7 +149,6 @@ struct BauakteDetailView: View {
         return withSheets(titled, content: content)
             .task(id: bauakteId) {
                 await loadChat()
-                await loadTeams()
                 await loadMembership()
                 await loadPlanned()
             }
@@ -217,7 +214,7 @@ struct BauakteDetailView: View {
     private func withToolbar(_ view: some View, content: BauakteContent) -> some View {
         view
             .navigationDestination(item: $area) { area in
-                BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists) { await reload() }
+                BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists, showsDocuments: opensDocuments) { await reload() }
             }
             .navigationDestination(isPresented: $showsSalesPlan) {
                 if let salesPlan { SalesPlanView(plan: salesPlan) }
@@ -263,7 +260,7 @@ struct BauakteDetailView: View {
     // MARK: Übersicht
 
     /// Reihenfolge nach Vorrang, das Wichtigste ohne Blättern: Kopf mit Adresse, Karte und Schnellzugriffen, Besonderheiten (Storno,
-    /// Prüfung, Warnungen), Hinweise und Zugang, Wichtigste Angaben, Bemerkungen, heutiger Einsatz, Baustellenbedingungen, Kontakte,
+    /// Prüfung, Warnungen), Hinweise und Zugang, Wichtigste Angaben, Baustellenbedingungen, Bemerkungen, heutiger Einsatz, Kontakte,
     /// Fotos und Videos, offene Aufgaben und Mängel, nächster Termin. Unter „Mehr zur Baustelle“ stehen alle Bereiche als Kacheln.
     /// Leere Abschnitte entfallen. Erfasst wird über das Pluszeichen.
     private func overview(_ content: BauakteContent) -> some View {
@@ -274,9 +271,9 @@ struct BauakteDetailView: View {
                 highlights(content)
                 hints(content)
                 keyData(content)
+                conditions(content)
                 remarks(content)
                 if isToday { appointment(content) }
-                conditions(content)
                 contacts(content)
                 media(content)
                 openPoints(content)
@@ -303,8 +300,8 @@ struct BauakteDetailView: View {
                     HStack(alignment: .top, spacing: Space.l) {
                         CardColumn {
                             hints(content)
-                            remarks(content)
                             conditions(content)
+                            remarks(content)
                             media(content)
                         }
                         CardColumn {
@@ -337,6 +334,8 @@ struct BauakteDetailView: View {
                 headerChips(content)
             } actions: {
                 actionBar(content, isWide: isWide)
+                Theme.separator.frame(height: 1)
+                documentsLink(content)
             }
             .freeCardRow()
         }
@@ -452,7 +451,7 @@ struct BauakteDetailView: View {
     }
 
     /// Schnellzugriffe in einer Zeile im Kopf: Route, Anrufen (bei mehreren Nummern mit Auswahl), Chat, Foto, Tagesbericht,
-    /// Material und, falls verknüpft, Teams.
+    /// Material.
     private func actionBar(_ content: BauakteContent, isWide: Bool) -> some View {
         let calls = callTargets(content)
         let route = MapsLink.url(for: content.bauakte)
@@ -461,7 +460,6 @@ struct BauakteDetailView: View {
         let requestsMaterial = !content.viewOnly && material.offersRequest
         let hasChat = model.active?.sync?.chat?.isAvailable == true
         let writesDiary = modules.isOn(AppModules.diary) && rights.writesDiary
-        let hasTeams = teamsLink != nil || teamChat != nil
         return HeadActionRow {
             HeadAction(title: "Route", symbol: "location", isFilled: true) {
                 if let route { openURL(route) }
@@ -500,14 +498,34 @@ struct BauakteDetailView: View {
                     .accessibilityLabel((requestsMaterial ? "Material erfassen" : "Material ansehen") + (openMaterial > 0 ? ", \(openMaterial) offen" : ""))
                     .accessibilityIdentifier("bauakteMaterialButton")
             }
-            if hasTeams {
-                HeadAction(title: "Teams", symbol: "person.2.wave.2") {
-                    if let teamsLink { Task { await TeamsOpener.open(teamsLink.targets) } } else if let teamChat { Task { await TeamsOpener.open(teamChat.targets) } }
-                }
-                .accessibilityLabel("In Microsoft Teams öffnen")
-                .accessibilityIdentifier("bauakteTeamsButton")
-            }
         }
+    }
+
+    /// Dokumente der Bauakte (Pläne, Lieferscheine, Protokolle) mit einem Tipp, direkt unter den Schnellzugriffen.
+    private func documentsLink(_ content: BauakteContent) -> some View {
+        let count = content.documents.count
+        return Button {
+            opensDocuments = true
+            area = .media
+        } label: {
+            HStack(spacing: Space.m) {
+                Image(systemName: "folder")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                Text("Dokumente").font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                Spacer(minLength: Space.s)
+                Text(count == 0 ? "Keine" : "\(count)").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                Chevron()
+            }
+            .padding(.horizontal, 15)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(count == 0 ? "Dokumente, keine vorhanden" : "Dokumente, \(count)")
+        .accessibilityIdentifier("bauakteDocumentsButton")
     }
 
     /// Chat der Baustelle im Reiter „Chat“ öffnen (ohne bekannte Unterhaltung die Liste).
@@ -752,34 +770,17 @@ struct BauakteDetailView: View {
         return list
     }
 
-    private static let accessKeys: Set<String> = [SiteCondition.Key.buildingAccess.rawValue, SiteCondition.Key.delivery.rawValue]
-
-    private func allConditions(_ content: BauakteContent) -> [OnSiteBoard.ConditionPoint] {
-        OnSiteBoard.conditionPoints(lines: SiteConditions.lines(content.bauakte.project, lists: lists), siteNotes: content.bauakte.siteNotesAndAccess)
-    }
-
-    /// Zugang zum Gebäude und Anlieferung: stehen oben bei den Hinweisen, sobald sie erfasst sind.
-    private func accessPoints(_ content: BauakteContent) -> [OnSiteBoard.ConditionPoint] {
-        allConditions(content).filter { Self.accessKeys.contains($0.id) && !$0.missing }
-    }
-
-    /// Alle Hinweise in einer hinterlegten Karte: Zugang und Anlieferung, dann „Hinweise und Zugang“ Punkt für Punkt, dann die weiteren. Ohne Text
-    /// entfällt der Abschnitt; „Bearbeiten“ öffnet alle Angaben an dieser Stelle.
+    /// Alle Hinweise in einer hinterlegten Karte: „Hinweise und Zugang“ Punkt für Punkt, dann die weiteren. Ohne Text entfällt der
+    /// Abschnitt; „Bearbeiten“ öffnet alle Angaben an dieser Stelle, der Stift nur dieses Feld.
     @ViewBuilder
     private func hints(_ content: BauakteContent) -> some View {
         let points = OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess)
         let notes = siteNoteItems(content)
-        let access = accessPoints(content)
-        if !points.isEmpty || !notes.isEmpty || !access.isEmpty {
+        if !points.isEmpty || !notes.isEmpty {
             Section {
-                ForEach(access) { point in
-                    hintRow(title: point.id == SiteCondition.Key.delivery.rawValue ? "Zufahrt" : "Zugang", text: point.text)
-                        .accessibilityIdentifier("conditionPoint-\(point.id)")
-                        .id("condition-\(point.id)")
-                }
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     let parts = Self.titledHint(point.text)
-                    hintRow(title: parts.title, text: parts.text)
+                    hintRow(title: parts.title, text: parts.text, edit: content.canEditBauakte ? .sectionSiteNotes : nil)
                         .accessibilityIdentifier("conditionPoint-\(point.id)")
                         .id(index == 0 ? "siteConditions" : point.id)
                 }
@@ -812,61 +813,63 @@ struct BauakteDetailView: View {
         return (title, rest.trimmingCharacters(in: .whitespaces))
     }
 
-    private func hintRow(title: String, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
-            FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
+    /// Ein Hinweis; mit `edit` rechts der Stift.
+    private func hintRow(title: String, text: String, edit: BauakteAction? = nil) -> some View {
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
+                FreeTextBlock(title: "", text: text, showsTitle: false, isSecondary: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let edit {
+                ElementEditButton(label: "\(title) bearbeiten", fill: Theme.surface) { action = edit }
+                    .padding(.vertical, -Space.s)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 6, trailing: 15))
         .rowFill(Theme.hint, border: Theme.hintBorder)
     }
 
-    /// Baustellenbedingungen als ruhige Karte unter „Hinweise und Zugang“: Zugang zum Gebäude, Anlieferung, Mischplatz (mit
-    /// Fotos), Wasser, Strom, Restsand; Symbol, Bezeichnung und Angabe (`conditionRow`). Ohne Angaben entfällt der Abschnitt (erfassen über
-    /// „Weitere Aktionen“). „Bearbeiten“ öffnet nur die Baustellenbedingungen.
-    @ViewBuilder
+    /// Baustellenbedingungen vollständig: Zugang zum Gebäude, Anlieferung, Mischplatz (mit Fotos), Wasser, Strom, Restsand; Symbol,
+    /// Bezeichnung und Angabe (`conditionRow`), was fehlt als „Nicht erfasst“. Der Stift ändert eine Angabe, „Bearbeiten“ öffnet alle.
     private func conditions(_ content: BauakteContent) -> some View {
-        // Zugang und Anlieferung stehen schon oben bei den Hinweisen.
-        let points = allConditions(content).filter { !Self.accessKeys.contains($0.id) || $0.missing }
+        let points = OnSiteBoard.conditionPoints(lines: SiteConditions.allLines(content.bauakte.project, lists: lists))
         let mixing = content.bauakte.project.mixingSitePhotoIds.compactMap { id in content.photos.first { $0.id == id && $0.isPhoto } }
         let hasNotes = !OnSiteBoard.siteNotePoints(content.bauakte.siteNotesAndAccess).isEmpty
-        if !points.isEmpty || !mixing.isEmpty {
-            Section {
-                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [])
-                        .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15))
-                        .accessibilityIdentifier("conditionPoint-\(point.id)")
-                        .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
+        return Section {
+            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                conditionRow(point, photos: point.id == SiteCondition.Key.mixingSite.rawValue ? mixing : [], canEdit: content.canEditBauakte)
+                    .rowInsets(EdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15))
+                    .accessibilityIdentifier("conditionPoint-\(point.id)")
+                    .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
+            }
+            // Mehrere Fotos zum Mischplatz zusätzlich als Vorschau.
+            if mixing.count > 1 {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
+                        .font(Typo.subhead.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                    PhotoGrid(photos: mixing, minimum: 72) { viewing = $0 }
                 }
-                // Mehrere Fotos zum Mischplatz zusätzlich als Vorschau.
-                if mixing.count > 1 || (!mixing.isEmpty && !points.contains { $0.id == SiteCondition.Key.mixingSite.rawValue }) {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
-                            .font(Typo.subhead.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                        PhotoGrid(photos: mixing, minimum: 72) { viewing = $0 }
-                    }
-                    .accessibilityIdentifier("fieldPhotos")
-                    .id(points.isEmpty && !hasNotes ? "siteConditions" : "mixingPhotos")
-                }
-            } header: {
-                sectionTitleLayout {
-                    Text("Baustellenbedingungen")
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                    if content.canEditBauakte {
-                        SectionEditButton(label: "Baustellenbedingungen bearbeiten") { action = .editAllConditions }
-                            .accessibilityIdentifier("editConditionsButton")
-                    }
+                .accessibilityIdentifier("fieldPhotos")
+                .id("mixingPhotos")
+            }
+        } header: {
+            sectionTitleLayout {
+                Text("Baustellenbedingungen")
+                if !typeSize.isAccessibilitySize { Spacer() }
+                if content.canEditBauakte {
+                    SectionEditButton(label: "Baustellenbedingungen bearbeiten") { action = .editAllConditions }
+                        .accessibilityIdentifier("editConditionsButton")
                 }
             }
-            .environment(\.defaultMinListRowHeight, 36)
-            .accessibilityIdentifier("siteConditionsSection")
         }
+        .environment(\.defaultMinListRowHeight, 36)
+        .accessibilityIdentifier("siteConditionsSection")
     }
 
     /// Eine Bedingung: farbiges Symbol, Bezeichnung klein, Angabe betont; beim Mischplatz darunter das Foto zum Antippen.
-    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem]) -> some View {
+    private func conditionRow(_ point: OnSiteBoard.ConditionPoint, photos: [FileItem], canEdit: Bool) -> some View {
         let key = SiteCondition.Key(rawValue: point.id)
         let isSupply = key == .water || key == .power
         let status = isSupply ? point.available.map { $0 ? "vorhanden" : "nicht vorhanden" } : point.status
@@ -911,6 +914,9 @@ struct BauakteDetailView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if canEdit, let key {
+                ElementEditButton(label: "\(label) bearbeiten") { edit(key) }
+            }
         }
     }
 
@@ -1043,6 +1049,7 @@ struct BauakteDetailView: View {
         return Button { edit(field) } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                    .padding(.trailing, field == nil ? 0 : 18)
                 Text(value)
                     .font(item.value.isEmpty ? Typo.subhead : Typo.subheadStrong)
                     .foregroundStyle(item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary)
@@ -1051,6 +1058,7 @@ struct BauakteDetailView: View {
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity, alignment: .leading)
+            .overlay(alignment: .topTrailing) { if field != nil { EditMark(size: 22).padding(7) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1113,8 +1121,14 @@ struct BauakteDetailView: View {
                 if let origin = content.bauakte.originNote { OriginNoteRow(text: origin) }
                 // Die Überschrift steht schon über dem Abschnitt, in der Karte nur der Text.
                 if let text {
-                    FreeTextBlock(title: "Bemerkungen", text: text, symbol: "text.bubble", tint: Theme.textSecondary, showsTitle: false)
-                        .id("description")
+                    HStack(spacing: Space.s) {
+                        FreeTextBlock(title: "Bemerkungen", text: text, symbol: "text.bubble", tint: Theme.textSecondary, showsTitle: false)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if content.canEditBauakte {
+                            ElementEditButton(label: "Bemerkungen ändern") { action = .sectionRemarks }
+                        }
+                    }
+                    .id("description")
                 }
             } header: {
                 sectionTitleLayout {
@@ -1499,10 +1513,6 @@ struct BauakteDetailView: View {
                     Button("Hinweise und Zugang erfassen", systemImage: "exclamationmark.bubble") { action = .sectionSiteNotes }
                         .accessibilityIdentifier("addSiteNotesMenuItem")
                 }
-                if SiteConditions.lines(bauakte.project).isEmpty {
-                    Button("Baustellenbedingungen erfassen", systemImage: "exclamationmark.triangle") { action = .sectionConditions }
-                        .accessibilityIdentifier("addConditionsMenuItem")
-                }
                 Button("Baustellenadresse bearbeiten", systemImage: "mappin.and.ellipse") { action = .siteAddress }
                     .accessibilityIdentifier("editSiteAddressMenuItem")
                 }
@@ -1544,17 +1554,6 @@ struct BauakteDetailView: View {
                         .accessibilityIdentifier("leaveBauakteButton")
                 }
             }
-            if teamsLink != nil || teamChat != nil {
-                Section {
-                    if let teamsLink {
-                        OpenInTeamsButton(targets: teamsLink.targets)
-                    }
-                    if let teamChat {
-                        Button("Chat mit dem Team in Teams", systemImage: "person.3") { Task { await TeamsOpener.open(teamChat.targets) } }
-                            .accessibilityIdentifier("teamsTeamChatButton")
-                    }
-                }
-            }
         } label: {
             if loadingPDF {
                 ProgressView().tint(.white)
@@ -1569,10 +1568,15 @@ struct BauakteDetailView: View {
         .accessibilityIdentifier("bauakteMoreMenu")
     }
 
-    /// Angetippte Angabe ändern: auf dem iPhone nur dieses Feld, auf dem iPad alle Angaben.
+    /// Nur die angetippte Angabe ändern.
     private func edit(_ field: FormSchema.Field?) {
         guard let field else { return }
-        if BauakteAction.isPad { action = .editAll } else { quickField = field }
+        quickField = field
+    }
+
+    /// Nur diese Baustellenbedingung ändern; führt das Büro kein eigenes Feld dafür, alle Bedingungen.
+    private func edit(_ key: SiteCondition.Key) {
+        if let field = schema?.conditionField(key) { quickField = field } else { action = .sectionConditions }
     }
 
     /// Aus dem Blatt „Erfassen“: erst schließen, dann Kamera bzw. Formular öffnen.
@@ -1596,11 +1600,12 @@ struct BauakteDetailView: View {
 
     // MARK: Laden und Ändern
 
-    private func show(_ target: BauakteArea) {
+    private func show(_ target: BauakteArea) { select(target) }
+
+    private func select(_ target: BauakteArea) {
+        opensDocuments = false
         area = target
     }
-
-    private func select(_ target: BauakteArea) { area = target }
 
     /// Unterhaltung der Baustelle aus der zuletzt geladenen Chat-Liste (offline); ohne Treffer öffnet „Chat“ die Liste.
     private func loadChat() async {
@@ -1616,18 +1621,6 @@ struct BauakteDetailView: View {
     private func loadOpenMaterial() async {
         guard let store = model.active?.sync?.store, material.canSee else { return }
         openMaterial = await ShoppingListService(store: store).lines(bauakteId: bauakteId).filter { !$0.draft && $0.status == .requested }.count
-    }
-
-    /// Microsoft Teams: Verknüpfung laden (ohne Verbindung oder Teams-Anbindung bleibt der Knopf weg).
-    private func loadTeams() async {
-        guard let active = model.active, active.sync?.teams?.available == true else {
-            teamsLink = nil
-            teamChat = nil
-            return
-        }
-        let teams = try? await active.client.bauakteTeams(bauakteId)
-        teamsLink = teams?.link
-        teamChat = teams?.teamChat
     }
 
     private func reload() async {

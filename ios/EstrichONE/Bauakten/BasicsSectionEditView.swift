@@ -134,7 +134,7 @@ struct BasicsSectionEditView: View {
     }
 
     private var form: some View {
-        Form {
+        StackForm {
             if section.isText {
                 textSection
             } else if let schema, let guide {

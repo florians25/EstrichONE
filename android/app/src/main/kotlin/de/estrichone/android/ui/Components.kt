@@ -173,6 +173,21 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
     }
 }
 
+/** Kleiner Stift an einer einzelnen Angabe; nur mit Recht zum Bearbeiten zeigen. */
+@Composable
+fun EditPencil(label: String, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(BadgeRadius)).clickable(role = Role.Button, onClickLabel = "$label bearbeiten", onClick = onClick)
+        .semantics { contentDescription = "$label bearbeiten" }, contentAlignment = Alignment.Center) { EditMark(30.dp) }
+}
+
+/** Nur das Zeichen des Stifts, wenn die ganze Zeile zum Ändern antippbar ist. */
+@Composable
+fun EditMark(size: Dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(BadgeRadius)).background(tones.infoSoft), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(size * 0.55f))
+    }
+}
+
 /** Kleine Gruppenüberschrift in Listen („Heute im Einsatz“). */
 @Composable
 fun GroupLabel(text: String, modifier: Modifier = Modifier) {

@@ -6,7 +6,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.outlined.Groups
 import de.estrichone.core.SiteList
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.SiteAppointment
@@ -51,6 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Directions
@@ -178,19 +178,6 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     val context = LocalContext.current
     val model = LocalModel.current
     val bauakte by session.local(id) { session.service.bauakte(id) }
-    // Microsoft Teams: verknüpfte Unterhaltung (nur online und im Modus „Teams“ bzw. „beides“).
-    val teams by session.teams.collectAsState()
-    var teamsLink by remember(id) { mutableStateOf<de.estrichone.core.TeamsLink?>(null) }
-    var teamChat by remember(id) { mutableStateOf<de.estrichone.core.TeamsChatLink?>(null) }
-    LaunchedEffect(id, teams?.available) {
-        val loaded = if (teams?.available == true) {
-            runCatching { withContext(Dispatchers.IO) { session.api.bauakteTeams(id) } }.getOrNull()
-        } else {
-            null
-        }
-        teamsLink = loaded?.link
-        teamChat = loaded?.teamChat
-    }
     var menu by remember { mutableStateOf(false) }
     var cancelling by remember { mutableStateOf(false) }
     var editingAddress by remember { mutableStateOf(false) }
@@ -287,10 +274,6 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                     DropdownMenuItem(text = { Text("Hinweise und Zugang erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; editingSection = BauakteSection.SiteNotes }, modifier = Modifier.testTag("addSiteNotesMenuItem"))
                 }
-                if (de.estrichone.core.SiteConditionLines.lines(b.project).isEmpty()) {
-                    DropdownMenuItem(text = { Text("Baustellenbedingungen erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
-                        onClick = { menu = false; editingSection = BauakteSection.Conditions }, modifier = Modifier.testTag("addConditionsMenuItem"))
-                }
             }
             if (canEditAddress) {
                 DropdownMenuItem(text = { Text("Baustellenadresse bearbeiten") }, leadingIcon = { Icon(Icons.Outlined.Place, null) },
@@ -305,18 +288,6 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 }
             })
             if (CustomerMailDraft.PERMISSION in permissions) CustomerMailMenuItem { menu = false; mailing = true }
-            teamChat?.let { chat ->
-                DropdownMenuItem(text = { Text("Chat mit dem Team in Teams") }, leadingIcon = { Icon(Icons.Outlined.Groups, null) }, onClick = {
-                    menu = false
-                    if (!Links.teams(context, chat.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
-                })
-            }
-            teamsLink?.let { link ->
-                DropdownMenuItem(text = { Text("Baustelle in Teams") }, leadingIcon = { Icon(Icons.Outlined.Groups, null) }, onClick = {
-                    menu = false
-                    if (!Links.teams(context, link.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
-                })
-            }
             if (isMember) {
                 DropdownMenuItem(text = { Text(BauakteNotAssignedException.LEAVE) }, onClick = {
                     menu = false
@@ -358,10 +329,10 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                         item(key = "board") {
                             Row(horizontalArrangement = Arrangement.spacedBy(Space.l), modifier = Modifier.testTag("bauakteBoard")) {
                                 Column(Modifier.weight(1f)) {
-                                    HintsSection(session, b, masterLocked) { edit("texts") }
-                                    Remarks(b, masterLocked) { edit("texts") }
-                                    SiteConditionsCard(session, b) { edit("conditions") }
+                                    HintsSection(session, b, masterLocked, onEditNotes = { editingSection = BauakteSection.SiteNotes }) { edit("texts") }
+                                    SiteConditionsCard(session, b, onEditAll = { editingSection = BauakteSection.Conditions }) { edit("conditions") }
                                     SiteLocationNotice(b, session, masterLocked)
+                                    Remarks(b, masterLocked, onEditText = { editingSection = BauakteSection.Remarks }) { edit("texts") }
                                     MediaStrip(session, b, viewOnly)
                                 }
                                 Column(Modifier.weight(1f)) {
@@ -377,16 +348,16 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 } else {
                     LazyColumn(state = listState, contentPadding = padding.content(), modifier = Modifier.testTag("bauakteDetailList")) {
                         item(key = "head") { head() }
-                        item(key = "hints") { HintsSection(session, b, masterLocked) { edit("texts") } }
+                        item(key = "hints") { HintsSection(session, b, masterLocked, onEditNotes = { editingSection = BauakteSection.SiteNotes }) { edit("texts") } }
                         item(key = "keyData") { KeyData(session, b) { edit("object") } }
-                        item(key = "remarks") { Remarks(b, masterLocked) { edit("texts") } }
-                        if (showsPlan && today) item(key = "next") { next() }
                         item(key = "conditions") {
                             Column {
-                                SiteConditionsCard(session, b) { edit("conditions") }
+                                SiteConditionsCard(session, b, onEditAll = { editingSection = BauakteSection.Conditions }) { edit("conditions") }
                                 SiteLocationNotice(b, session, masterLocked)
                             }
                         }
+                        item(key = "remarks") { Remarks(b, masterLocked, onEditText = { editingSection = BauakteSection.Remarks }) { edit("texts") } }
+                        if (showsPlan && today) item(key = "next") { next() }
                         item(key = "contacts") { ContactSection(b, session) }
                         item(key = "media") { MediaStrip(session, b, viewOnly) }
                         item(key = "tasks") { work() }
@@ -488,6 +459,16 @@ private fun HeadCard(b: Bauakte, session: Session, locked: Boolean, onPhoto: (()
         }
         RowDivider()
         HeadActions(b, session, onPhoto)
+        // Dokumente der Bauakte (Pläne, Lieferscheine, Protokolle) mit einem Tipp.
+        val documents by session.local(b.id) { session.service.documents(b.id).size }
+        RowDivider()
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { nav.push(Route.Area(b.id, AreaKind.Documents)) }
+            .padding(horizontal = 15.dp).testTag("bauakteDocuments"), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Text("Dokumente", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            Secondary(if (documents == 0) "Keine" else "$documents")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.size(20.dp))
+        }
     }
     TransferLine(b.id, Modifier.padding(top = Space.s))
 }
@@ -677,7 +658,7 @@ internal fun OriginNoteRow(text: String, modifier: Modifier = Modifier) {
 
 /** Bemerkungen (description der Bauakte); ohne Text entfällt der Abschnitt (Menü „Bemerkungen hinzufügen“). */
 @Composable
-private fun Remarks(b: Bauakte, locked: Boolean, onEdit: () -> Unit) {
+private fun Remarks(b: Bauakte, locked: Boolean, onEditText: () -> Unit, onEdit: () -> Unit) {
     val text = b.description?.trim()?.takeIf { it.isNotEmpty() }
     if (text == null && b.originNote == null) return
     SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (locked) null else "Bearbeiten", onAction = onEdit)
@@ -685,7 +666,10 @@ private fun Remarks(b: Bauakte, locked: Boolean, onEdit: () -> Unit) {
         // Fester Hinweis (aus Anfrage übernommen): immer sichtbar, nicht änderbar.
         b.originNote?.let { OriginNoteRow(it, Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) }
         if (text != null && b.originNote != null) RowDivider()
-        if (text != null) LongText(text, Modifier.padding(horizontal = 15.dp, vertical = 12.dp))
+        if (text != null) Row(Modifier.fillMaxWidth().padding(end = if (locked) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LongText(text, Modifier.weight(1f).padding(horizontal = 15.dp, vertical = 12.dp))
+            if (!locked) EditPencil(de.estrichone.core.FreeText.REMARKS_LABEL, onEditText)
+        }
     }
 }
 
@@ -703,20 +687,16 @@ private fun titledHint(text: String): Pair<String, String> {
 }
 
 /**
- * Alle Hinweise in einer hinterlegten Karte: Zugang und Zufahrt, dann „Hinweise und Zugang“ Punkt für Punkt, weitere Freitexte des
+ * Alle Hinweise in einer hinterlegten Karte: „Hinweise und Zugang“ Punkt für Punkt, weitere Freitexte des
  * Büros, „Noch zu tun“ aus dem letzten Tagesbericht und angeheftete Notizen. Ohne Text entfällt der Abschnitt.
  */
 @Composable
-private fun HintsSection(session: Session, b: Bauakte, locked: Boolean, onEdit: () -> Unit) {
+private fun HintsSection(session: Session, b: Bauakte, locked: Boolean, onEditNotes: () -> Unit, onEdit: () -> Unit) {
     val nav = LocalNav.current
     val schema = remember(b.id) { session.service.schema("bauakte") }
-    val lists = remember(b.id) { session.service.valueLists() }
     val pinned by session.local(b.id) { session.service.notes(b.id).filter { it.isPinned } }
     val diary by session.local(b.id) { de.estrichone.core.DiaryJournal.latestOpenTasks(session.service.diary(b.id)) }
     val hints = buildList {
-        de.estrichone.core.OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.lines(b.project, lists), b.siteNotesAndAccess)
-            .filter { it.id in AccessKeys && !it.missing }
-            .forEach { add(Hint("condition-${it.id}", if (it.id == "delivery") "Zufahrt" else "Zugang", listOfNotNull(it.status ?: it.text, it.note).joinToString(", "))) }
         de.estrichone.core.OnSiteBoard.siteNotePoints(b.siteNotesAndAccess).forEach { point ->
             val (title, text) = point.label?.let { it to point.text } ?: titledHint(point.text)
             add(Hint("note-${point.id}", title, text))
@@ -736,19 +716,21 @@ private fun HintsSection(session: Session, b: Bauakte, locked: Boolean, onEdit: 
         Column(Modifier.fillMaxWidth().clip(shape).background(tones.hint).border(1.dp, tones.hintBorder, shape).testTag("siteNotesAccess")) {
             hints.forEachIndexed { index, hint ->
                 if (index > 0) HorizontalDivider(color = tones.hintBorder)
-                Column(Modifier.fillMaxWidth().then(if (hint.onOpen != null) Modifier.clickable(onClick = hint.onOpen) else Modifier)
-                    .padding(horizontal = 15.dp, vertical = 9.dp).testTag("hint-${hint.id}")) {
-                    Text(hint.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    LongText(hint.text, color = tones.textSecondary)
+                // Der Stift ändert nur „Hinweise und Zugang“; andere Hinweise werden an ihrer Quelle gepflegt.
+                val editable = !locked && hint.id.startsWith("note-")
+                Row(Modifier.fillMaxWidth().then(if (hint.onOpen != null) Modifier.clickable(onClick = hint.onOpen) else Modifier)
+                    .padding(start = 15.dp, end = if (editable) 8.dp else 15.dp).testTag("hint-${hint.id}"), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
+                        Text(hint.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        LongText(hint.text, color = tones.textSecondary)
+                    }
+                    if (editable) EditPencil(hint.title, onEditNotes)
                 }
             }
         }
     }
     InitialInspectionHint(session, b)
 }
-
-/** Zugang zum Gebäude und Anlieferung stehen oben bei den Hinweisen, sobald sie erfasst sind. */
-private val AccessKeys = setOf("buildingAccess", "delivery")
 
 /** Freitext mit antippbaren Telefonnummern, Adressen und Links; lange Texte sind zunächst gekürzt. */
 @Composable
@@ -885,29 +867,37 @@ private fun factRows(values: List<String>, single: Boolean): List<List<Int>> {
 @Composable
 private fun FactCell(label: String, value: String?, modifier: Modifier, onClick: (() -> Unit)?) {
     val shown = value?.takeIf { it.isNotBlank() }
-    Column(modifier.then(if (onClick != null) Modifier.clickable(onClickLabel = "$label ändern", onClick = onClick) else Modifier)
-        .heightIn(min = 55.dp).semantics(mergeDescendants = true) {}.padding(horizontal = 15.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-        Text(shown ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium, fontWeight = if (shown == null) FontWeight.Normal else FontWeight.SemiBold,
-            color = if (shown == null) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
+    Box(modifier.then(if (onClick != null) Modifier.clickable(onClickLabel = "$label ändern", onClick = onClick) else Modifier)
+        .heightIn(min = 55.dp).semantics(mergeDescendants = true) {}) {
+        Column(Modifier.padding(horizontal = 15.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, modifier = Modifier.padding(end = if (onClick == null) 0.dp else 18.dp))
+            Text(shown ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium, fontWeight = if (shown == null) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (shown == null) tones.textTertiary else MaterialTheme.colorScheme.onSurface)
+        }
+        if (onClick != null) Box(Modifier.align(Alignment.TopEnd).padding(7.dp)) { EditMark(22.dp) }
     }
 }
 
 /**
- * Baustellenbedingungen ([de.estrichone.core.OnSiteBoard.conditionPoints]): Mischplatz mit Fotos, Wasser, Strom und Restsand; Zugang und
- * Anlieferung stehen schon bei den Hinweisen. Ohne Angaben entfällt der Abschnitt (Menü „Baustellenbedingungen erfassen“).
+ * Baustellenbedingungen ([de.estrichone.core.OnSiteBoard.conditionPoints]): Zugang zum Gebäude, Anlieferung, Mischplatz mit Fotos, Wasser, Strom
+ * und Restsand, immer vollständig; was fehlt, steht als „Nicht erfasst“ da. Der Stift ändert eine Angabe, „Bearbeiten“ öffnet alle.
  */
 @Composable
-private fun SiteConditionsCard(session: Session, b: Bauakte, onEdit: () -> Unit) {
+private fun SiteConditionsCard(session: Session, b: Bauakte, onEditAll: () -> Unit, onEdit: () -> Unit) {
     val schema = remember(b.id) { session.service.schema("bauakte") }
     val lists = remember(b.id) { session.service.valueLists() }
-    val points = de.estrichone.core.OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.lines(b.project, lists), b.siteNotesAndAccess)
-        .filter { it.id !in AccessKeys || it.missing }
+    val locked = LocalMasterLocked.current
+    var quickField by remember(b.id) { mutableStateOf<de.estrichone.core.FormField?>(null) }
+    quickField?.let { field -> QuickFieldDialog(b.id, field) { quickField = null } }
+    val points = de.estrichone.core.OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.allLines(b.project, lists))
     val mixing = schema?.fields.orEmpty().firstOrNull { it.key == "mixingSite" && it.photoKey != null }
     val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
-    if (points.isEmpty() && ids.isEmpty()) return
-    SectionHeader("Baustellenbedingungen", action = if (LocalMasterLocked.current) null else "Bearbeiten", onAction = onEdit)
-    SiteConditionRows(points, Modifier.testTag("siteConditions"), showsFooter = mixing != null && ids.isNotEmpty()) {
+    SectionHeader("Baustellenbedingungen", action = if (locked) null else "Bearbeiten", onAction = onEdit)
+    SiteConditionRows(points, Modifier.testTag("siteConditions"), showsFooter = mixing != null && ids.isNotEmpty(), onEdit = if (locked) null else ({ point ->
+        // Führt das Büro kein eigenes Feld dafür, öffnen sich alle Baustellenbedingungen.
+        val field = schema?.fields.orEmpty().firstOrNull { it.key == de.estrichone.core.SiteConditionLines.fieldKey(point.id) }
+        if (field != null) quickField = field else onEditAll()
+    })) {
         if (mixing != null) FieldPhotosRow(session, b.id, mixing, ids, editable = false) {}
     }
 }

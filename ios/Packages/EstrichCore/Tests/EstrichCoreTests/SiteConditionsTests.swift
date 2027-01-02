@@ -30,6 +30,18 @@ struct SiteConditionsTests {
             == ["Zugang zum Gebäude", "Wasser vor Ort", "Strom vor Ort", "Restsand"])
     }
 
+    @Test("Übersicht der Bauakte zeigt alle Bedingungen, fehlende als „Nicht erfasst“")
+    func allLinesWithMissing() {
+        var project = BauakteProject()
+        #expect(SiteConditions.allLines(project).map(\.key) == SiteCondition.Key.allCases)
+        #expect(SiteConditions.allLines(project).allSatisfy { $0.value == SiteConditions.notRecorded })
+        project.waterOnSite = true
+        project.waterOnSiteLocation = "Außenhahn Garage"
+        #expect(SiteConditions.allLines(project).map(\.value) == [
+            "Nicht erfasst", "Nicht erfasst", "Nicht erfasst", "Ja, Außenhahn Garage", "Nicht erfasst", "Nicht erfasst"
+        ])
+    }
+
     @Test("Werteliste, Fotos ohne Text und „nicht erfasst“ nur, wenn sonst etwas erfasst ist")
     func missingAndLists() {
         var project = BauakteProject()

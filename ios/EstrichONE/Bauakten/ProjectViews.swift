@@ -145,7 +145,22 @@ struct ProjectSection: View {
     /// Fotos der Bauakte (für Fotos zu Feldern wie dem Mischplatz).
     var photos: [FileItem] = []
     var onPhoto: (FileItem) -> Void = { _ in }
+    /// Einzelnes Feld ändern (kleiner Stift an der Zeile); ohne Recht `nil`.
+    var editField: ((FormSchema.Field) -> Void)?
     let edit: () -> Void
+
+    /// Feld des Formulars zu einer Zeile; der geplante Zeitraum gehört zur Planung und hat keins.
+    private func field(titled title: String) -> FormSchema.Field? {
+        schema?.fields.first { title == "Wunschtermin" ? $0.key == "desiredDate" : $0.label == title }
+    }
+
+    @ViewBuilder
+    private func pencil(_ field: FormSchema.Field?) -> some View {
+        if let field, let editField {
+            ElementEditButton(label: "\(field.label) bearbeiten") { editField(field) }
+                .accessibilityIdentifier("editField-\(field.key)")
+        }
+    }
 
     var body: some View {
         let items = schema.map { Self.items(bauakte, schema: $0, lists: lists) } ?? Self.items(bauakte)
@@ -158,10 +173,14 @@ struct ProjectSection: View {
             } else {
                 // Bezeichnung über Wert, linksbündig: kurze und lange Werte sehen gleich aus (`ValueRow`).
                 ForEach(items, id: \.title) { item in
-                    ValueRow(item.title, value: item.value, symbol: item.symbol)
+                    ValueRow(item.title, value: item.value, symbol: item.symbol) { pencil(field(titled: item.title)) }
                 }
                 ForEach(texts) { item in
-                    FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
+                    HStack(alignment: .top, spacing: Space.s) {
+                        FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        pencil(schema?.fields.first { $0.key == item.id })
+                    }
                 }
             }
         }
@@ -486,8 +505,7 @@ extension FormSchema.Field {
 }
 
 /// Baustellenbedingungen der Bauakte als eigener Abschnitt (Übersicht und Basisdaten): Zugang zum Gebäude, Anlieferung (Sattelzug),
-/// Mischplatz mit Vorschaubildern, Wasser und Strom mit Ort, Restsand (`SiteConditions`). Leere Angaben entfallen; ohne Angaben nur für
-/// Bearbeiter ein Hinweis zum Erfassen.
+/// Mischplatz mit Vorschaubildern, Wasser und Strom mit Ort, Restsand (`SiteConditions`). Fehlende Angaben stehen als „Nicht erfasst“ da.
 struct SiteConditionsSection: View {
     let bauakte: Bauakte
     var lists = ValueLists([])
@@ -495,44 +513,57 @@ struct SiteConditionsSection: View {
     var photos: [FileItem] = []
     var canEdit = true
     var onPhoto: (FileItem) -> Void = { _ in }
+    /// Eine einzelne Bedingung ändern (Stift an der Zeile).
+    let editField: (SiteCondition.Key) -> Void
     let edit: () -> Void
 
     var body: some View {
-        let lines = SiteConditions.lines(bauakte.project, lists: lists)
+        let lines = SiteConditions.allLines(bauakte.project, lists: lists)
         let mixing = bauakte.project.mixingSitePhotoIds.compactMap { id in photos.first { $0.id == id } }
-        if !lines.isEmpty || !mixing.isEmpty || canEdit {
-            Section {
-                if lines.isEmpty && mixing.isEmpty {
-                    Button("Baustellenbedingungen erfassen", systemImage: "pencil", action: edit)
-                        .frame(minHeight: Size.minTap)
+        Section {
+            // Bezeichnung über Wert, linksbündig und vollständig umbrochen, auch bei langen Hinweisen (`ValueRow`).
+            ForEach(lines) { line in
+                ValueRow(line.label, value: line.value, symbol: line.symbol,
+                         valueColor: line.value == SiteConditions.notRecorded ? Theme.textTertiary : Theme.textPrimary,
+                         copyable: line.value != SiteConditions.notRecorded) {
+                    if canEdit { ElementEditButton(label: "\(line.label) bearbeiten") { editField(line.key) } }
                 }
-                // Bezeichnung über Wert, linksbündig und vollständig umbrochen, auch bei langen Hinweisen (`ValueRow`).
-                ForEach(lines) { line in
-                    ValueRow(line.label, value: line.value, symbol: line.symbol,
-                             valueColor: line.value == SiteConditions.notRecorded ? Theme.textTertiary : Theme.textPrimary,
-                             copyable: line.value != SiteConditions.notRecorded)
-                        .accessibilityIdentifier("siteCondition-\(line.key.rawValue)")
-                        .id(line.key == lines.first?.key ? "siteConditions" : line.id)
+                    .accessibilityIdentifier("siteCondition-\(line.key.rawValue)")
+                    .id(line.key == lines.first?.key ? "siteConditions" : line.id)
+            }
+            if !mixing.isEmpty {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
+                        .font(Typo.subhead.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                    PhotoGrid(photos: mixing, minimum: 72, onSelect: onPhoto)
                 }
-                if !mixing.isEmpty {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
-                            .font(Typo.subhead.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                        PhotoGrid(photos: mixing, minimum: 72, onSelect: onPhoto)
-                    }
-                    .accessibilityIdentifier("fieldPhotos")
-                }
-            } header: {
-                HStack {
-                    Text("Baustellenbedingungen")
-                    Spacer()
-                    if canEdit {
-                        SectionEditButton(label: "Baustellenbedingungen bearbeiten", action: edit)
-                    }
+                .accessibilityIdentifier("fieldPhotos")
+            }
+        } header: {
+            HStack {
+                Text("Baustellenbedingungen")
+                Spacer()
+                if canEdit {
+                    SectionEditButton(label: "Baustellenbedingungen bearbeiten", action: edit)
                 }
             }
-            .accessibilityIdentifier("siteConditionsSection")
         }
+        .accessibilityIdentifier("siteConditionsSection")
+    }
+}
+
+extension FormSchema {
+    /// Formularfeld zu einer Baustellenbedingung (Wasser und Strom mit Ort, Anlieferung mit Hinweis); `nil`, wenn das Büro es nicht führt.
+    func conditionField(_ key: SiteCondition.Key) -> Field? {
+        let name = switch key {
+        case .buildingAccess: "buildingAccess"
+        case .delivery: "semiTrailerAccess"
+        case .mixingSite: "mixingSite"
+        case .water: "waterOnSite"
+        case .power: "powerOnSite"
+        case .residualSand: "residualSand"
+        }
+        return fields.first { $0.key == name }
     }
 }

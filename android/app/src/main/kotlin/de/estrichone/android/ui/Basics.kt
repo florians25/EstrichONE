@@ -630,13 +630,15 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
     var values by remember { mutableStateOf<Map<String, JsonElement>>(bauakte.project) }
     var error by remember { mutableStateOf<String?>(null) }
     val step = guide.stepContaining(field.key)
+    // Felder „nur bei Ja“ und der Hinweis zur Anlieferung gehören zu diesem Feld.
+    fun belongsTo(other: FormField) = other.showIf == field.key || (field.key == "semiTrailerAccess" && other.key == "semiTrailerNote")
     AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("quickField"),
         title = { Text(field.label) },
         text = {
             // Felder „nur bei Ja“ direkt darunter, z. B. bei Fußbodenheizung „Ja“ die Art der Fußbodenheizung.
-            val dependents = schema.fields.filter { it.showIf == field.key && schema.isShown(it, values) }
+            val dependents = schema.fields.filter { belongsTo(it) && schema.isShown(it, values) }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BasicsFieldInput(field, guide, lists, values, null, { values = it }, null)
+                BasicsFieldInput(field, guide, lists, values, bauakteId, { values = it }, null)
                 dependents.forEach { dependent -> BasicsFieldInput(dependent, guide, lists, values, null, { values = it }, null, offersNone = !dependent.required) }
                 error?.let { Text(it, color = tones.danger, style = MaterialTheme.typography.bodyMedium) }
                 Secondary("Wird gleich gespeichert und übertragen, sobald eine Verbindung besteht.")
@@ -653,7 +655,7 @@ fun QuickFieldDialog(bauakteId: String, field: FormField, onDismiss: () -> Unit)
                 }
                 val latest = session.service.bauakte(bauakteId)?.project ?: bauakte.project
                 // Nur dieses Feld und seine Felder „nur bei Ja“ übernehmen (Fotos und andere Angaben könnten sich inzwischen geändert haben).
-                val dependents = schema.fields.filter { it.showIf == field.key }
+                val dependents = schema.fields.filter(::belongsTo)
                 val merged = schema.clearingHidden((listOf(field) + dependents).fold<FormField, Map<String, JsonElement>>(latest) { acc, f -> BasicsGuide.setting(f, schema.valueOf(f, cleaned), acc) })
                 if (BasicsDraft.normalized(merged) != BasicsDraft.normalized(latest)) {
                     session.service.updateBauakte(bauakteId, mapOf("project" to JsonObject(merged)))

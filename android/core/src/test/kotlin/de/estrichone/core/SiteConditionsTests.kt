@@ -35,6 +35,17 @@ class SiteConditionsTests {
     }
 
     @Test
+    @DisplayName("Übersicht der Bauakte zeigt alle Bedingungen, fehlende als „Nicht erfasst“")
+    fun allLinesWithMissing() {
+        val project = Json.parseToJsonElement("""{"waterOnSite":true,"waterOnSiteLocation":"Außenhahn Garage"}""").jsonObject
+        val lines = SiteConditionLines.allLines(project)
+        assertEquals(listOf("buildingAccess", "delivery", "mixingSite", "water", "power", "residualSand"), lines.map { it.key })
+        assertEquals(listOf("Nicht erfasst", "Nicht erfasst", "Nicht erfasst", "Ja, Außenhahn Garage", "Nicht erfasst", "Nicht erfasst"), lines.map { it.value })
+        assertEquals(listOf("buildingAccess", "semiTrailerAccess", "mixingSite", "waterOnSite", "powerOnSite", "residualSand"),
+            lines.map { SiteConditionLines.fieldKey(it.key) })
+    }
+
+    @Test
     @DisplayName("Ort des Wasseranschlusses nur bei „ja“, bei „nein“ geleert")
     fun showIf() {
         val location = schema.fields.first { it.key == "waterOnSiteLocation" }

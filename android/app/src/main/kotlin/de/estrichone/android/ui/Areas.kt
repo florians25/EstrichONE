@@ -856,7 +856,7 @@ internal fun SiteConditionRows(
     modifier: Modifier = Modifier,
     title: String? = null,
     showsFooter: Boolean = false,
-    onEdit: (() -> Unit)? = null,
+    onEdit: ((de.estrichone.core.OnSiteBoard.ConditionPoint) -> Unit)? = null,
     footer: @Composable () -> Unit = {},
 ) {
     if (points.isEmpty() && !showsFooter) return
@@ -871,9 +871,8 @@ internal fun SiteConditionRows(
         }
         points.forEachIndexed { index, point ->
             if (index > 0) RowDivider()
-            SiteConditionLine(point, Modifier
-                .then(if (onEdit != null) Modifier.clickable(onClickLabel = "${point.label ?: "Hinweis"} ändern", onClick = onEdit) else Modifier)
-                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp))
+            SiteConditionLine(point, Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = if (onEdit != null) 8.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+                onEdit = onEdit?.let { { it(point) } })
         }
         if (showsFooter) {
             if (points.isNotEmpty()) RowDivider()
@@ -884,9 +883,10 @@ internal fun SiteConditionRows(
 
 /** Eine Angabe der Baustellenbedingungen, gleiche Zeile wie bei den Wichtigsten Angaben ([FactLine]). */
 @Composable
-internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier) {
+internal fun SiteConditionLine(point: de.estrichone.core.OnSiteBoard.ConditionPoint, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     FactLine(point.label ?: "Hinweis", point.status ?: point.text, valueIcon(point.id), modifier.testTag("conditionPoint-${point.id}"),
-        note = point.note, missing = point.missing, available = point.available)
+        note = point.note, missing = point.missing, available = point.available,
+        trailing = onEdit?.let { edit -> { EditPencil(point.label ?: "Hinweis", edit) } })
 }
 
 /**

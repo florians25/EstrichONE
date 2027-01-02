@@ -158,10 +158,13 @@ struct BauakteHeadCard<Status: View, Chips: View, Actions: View>: View {
     private var address: some View {
         Button(action: editAddress) {
             let line = bauakte.addressLine ?? "Adresse ergänzen"
-            ViewThatFits(in: .horizontal) {
-                Text(line).lineLimit(1)
-                // Zu lang für eine Zeile: Straße und Ort untereinander, der Ort wird nicht getrennt.
-                Text(line.replacingOccurrences(of: ", ", with: "\n")).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Space.s) {
+                ViewThatFits(in: .horizontal) {
+                    Text(line).lineLimit(1)
+                    // Zu lang für eine Zeile: Straße und Ort untereinander, der Ort wird nicht getrennt.
+                    Text(line.replacingOccurrences(of: ", ", with: "\n")).fixedSize(horizontal: false, vertical: true)
+                }
+                if canEdit { EditMark(size: 22) }
             }
             .font(Typo.meta)
             .multilineTextAlignment(.leading)

@@ -16,7 +16,11 @@ struct BauakteAreaView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Fotos, Videos und Dokumente: gleich die Dokumente zeigen.
+    var showsDocuments = false
     @State private var action: BauakteAction?
+    /// Basisdaten: einzelnes Feld, das über den Stift an seiner Zeile geändert wird.
+    @State private var quickField: FormSchema.Field?
     @State private var toast: BannerMessage?
     @State private var viewing: FileItem?
     @State private var playing: FileItem?
@@ -42,6 +46,7 @@ struct BauakteAreaView: View {
     /// Bautagebuch-Bericht bzw. Behinderungsprotokoll drucken oder teilen.
     @State private var printingDiary = false
     @State private var mediaKind: MediaKind = .photos
+    @State private var appliedKind = false
     @State private var diarySearch = ""
     /// Bautagebuch (iPhone): Filter nach Verfasser und Zeitraum.
     @State private var diaryFilter = DiaryDetail.Filter()
@@ -94,7 +99,12 @@ struct BauakteAreaView: View {
         .toolbar {
             if !floatsAdd, canAdd { ToolbarItem(placement: .primaryAction) { addMenu } }
         }
+        .onAppear { if showsDocuments, !appliedKind { appliedKind = true; mediaKind = .documents } }
         .task { permissions = await MaterialPermissions.load(model) }
+        .quickFieldEdit($quickField, bauakte: bauakte, schema: schema, lists: lists, action: $action) { message in
+            if let message { toast = .success(message) }
+            Task { await reload() }
+        }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
             if let message { toast = .success(message) }
             Task { await reload() }
@@ -729,15 +739,24 @@ struct BauakteAreaView: View {
     private var project: some View {
         if let description = FreeText.clean(bauakte.description) {
             Section {
-                FreeTextBlock(title: "Bemerkungen", text: description, symbol: "doc.text")
+                HStack(alignment: .top, spacing: Space.s) {
+                    FreeTextBlock(title: "Bemerkungen", text: description, symbol: "doc.text")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if content.canEditBauakte {
+                        ElementEditButton(label: "Bemerkungen bearbeiten") { action = .sectionRemarks }
+                    }
+                }
             }
         }
         // Der geplante Zeitraum steht als erste Zeile in den Basisdaten.
-        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 }) {
+        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 },
+                       editField: content.canEditBauakte ? { quickField = $0 } : nil) {
             action = .editAll
         }
         SiteConditionsSection(bauakte: bauakte, lists: lists, photos: content.photos.filter(\.isPhoto), canEdit: content.canEditBauakte,
-                              onPhoto: { viewing = $0 }) { action = .editAllConditions }
+                              onPhoto: { viewing = $0 }, editField: { key in
+                                  if let field = schema?.conditionField(key) { quickField = field } else { action = .sectionConditions }
+                              }) { action = .editAllConditions }
     }
 
     // MARK: Kontakte

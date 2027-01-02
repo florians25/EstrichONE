@@ -37,6 +37,26 @@ struct Form<Content: View>: View {
     }
 }
 
+/// Formular mit denselben Karten, aber ohne Systemliste. Für lange Formulare mit Feldern, die je nach Angabe erscheinen: Die Systemliste
+/// behielt dort beim Springen alte Zeilenhöhen, dann lagen Felder übereinander. Hier steht jede Zeile fest unter der anderen.
+struct StackForm<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            ScrollView {
+                CardColumn(side: pageMargin) { content }
+                    .padding(.bottom, Space.l)
+            }
+            .background(Theme.canvas)
+        } else {
+            SystemList(content: content)
+        }
+    }
+}
+
 /// Abschnitt wie im System. Der Fußtext ist zusätzlich gekennzeichnet: Je nach Aufbau zählt ihn das System zu den Zeilen, dann stünde
 /// er als eigene Zeile in der Karte statt klein und grau darunter.
 struct Section<Header: View, Content: View, Footer: View>: View {
@@ -232,15 +252,20 @@ private struct CardList<Content: View>: View {
 /// Dieselben Karten ohne eigene Liste, für mehrere Spalten nebeneinander auf dem iPad.
 @available(iOS 18.0, *)
 struct CardColumn<Content: View>: View {
+    private let side: CGFloat
     private let content: Content
 
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    /// `side`: Abstand der Karten zum Rand, wenn die Spalte selbst keinen hat.
+    init(side: CGFloat = 0, @ViewBuilder content: () -> Content) {
+        self.side = side
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group(sections: content) { sections in
                 ForEach(sections) { section in
-                    CardSection(section: section, isFirst: section.id == sections.first?.id, side: 0, isList: false)
+                    CardSection(section: section, isFirst: section.id == sections.first?.id, side: side, isList: false)
                 }
             }
         }

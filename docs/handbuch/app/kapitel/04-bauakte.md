@@ -106,13 +106,14 @@ nach unten:
    zum Ändern, Abschnitt 4.16), darunter Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute
    im Einsatz**, eine hohe Priorität und der Wunschtermin, sofern er nicht bei den Wichtigsten Angaben steht. Darunter die **Aktionsleiste**: **Route**, **Anrufen** (bei
    mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
-   im Tab **Chat**), **Foto**, **Material** (Abschnitt „Material“) und, wenn verknüpft,
-   **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse.
+   im Tab **Chat**), **Foto**, **Bericht** und **Material** (Abschnitt „Material“).
+   **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse. Die Zeile **Dokumente** darunter zeigt die
+   Anzahl und öffnet die Dokumente der Bauakte mit einem Tipp.
 2. **Wichtigste Angaben**: die Kennwerte kompakt, je Zeile Symbol, Bezeichnung und darunter der Wert. Es sind die bis zu zehn Felder, die
    Ihr Büro in der Verwaltung festlegt (ab Werk **Projektart**, **Estrichart**, **Ausgleich Bodenplatte**, **Konstruktion**, **Nenndicke**, **Gesamtfläche**,
    **Fußbodenheizung** mit Art, **Festigkeitsklasse** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
    Basisdaten** mit allen Feldern. Mit dem Recht zum Bearbeiten öffnet **Bearbeiten** in der Überschrift eine
-   Seite mit allen Angaben. Ein Tipp auf eine Zeile ändert nur diese Angabe (siehe **Basisdaten**). Hinweise erscheinen darunter nur bei Bedarf:
+   Seite mit allen Angaben. Der **Stift** an einer Angabe ändert nur diese (siehe **Basisdaten**). Hinweise erscheinen darunter nur bei Bedarf:
    Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen. Klein darunter steht,
    wer die Bauakte wann angelegt und zuletzt geändert hat („Angelegt am 18.12.2026 um 09:41 von Anna Admin“,
    „Zuletzt geändert am … von …“), auch ohne Verbindung. In der Ansicht **Vor Ort** auf dem iPad und dem Android-Tablet
@@ -123,13 +124,13 @@ nach unten:
    erhalten; dann bietet die App **Standort aus Adresse übernehmen** an (nur mit Verbindung). Hinweise erscheinen, wenn
    der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist.
 4. **Hinweise und Zugang**: ein eigener, farbig hinterlegter Hinweisblock mit Punkten (Zufahrt, Schlüssel,
-   Pumpenstandort, Behinderungen). **Bearbeiten** öffnet alle Angaben an dieser Stelle.
+   Pumpenstandort, Behinderungen). Der **Stift** ändert nur diesen Text, **Bearbeiten** öffnet alle Angaben an dieser Stelle.
 5. **Baustellenbedingungen**: eine eigene, ruhige Karte, je Zeile die Bezeichnung über der Angabe: **Zugang zum Gebäude**,
    **Anlieferung** (Sattelzug), **Mischplatz**, **Wasser vor Ort** und **Strom vor Ort** mit Ort sowie **Restsand**. Die
-   Fotos zum Mischplatz stehen als Vorschaubilder darunter (antippen zum Vergrößern). Was wörtlich schon unter
-   **Hinweise und Zugang** steht, erscheint hier nicht noch einmal. **Bearbeiten** öffnet alle Angaben an dieser Stelle
+   Fotos zum Mischplatz stehen als Vorschaubilder darunter (antippen zum Vergrößern). Die Karte ist immer vollständig; was
+   fehlt, steht als **Nicht erfasst** da. Der **Stift** ändert nur eine Bedingung, **Bearbeiten** öffnet alle Angaben an dieser Stelle
    (siehe **Alle Angaben bearbeiten**).
-6. **Bemerkungen** des Büros. **Bearbeiten** öffnet alle Angaben an dieser Stelle.
+6. **Bemerkungen** des Büros. Der **Stift** ändert nur diesen Text, **Bearbeiten** öffnet alle Angaben an dieser Stelle.
 7. **Fotos und Videos**: die neuesten Aufnahmen als Leiste zum Wischen; ein Tipp öffnet die Vorschau, **Alle anzeigen**
    den Bereich **Fotos, Videos und Dokumente**, **Foto aufnehmen** die Kamera.
 8. **Hinweise**: weitere mehrzeilige Felder Ihres Betriebs, **Noch zu tun** aus dem letzten Tagesbericht, angeheftete
@@ -183,8 +184,8 @@ Bearbeitungsfenster der Bauakte (Abschnitte der Basisdaten, Adressen, Kontakte, 
 Erfasst wird über den gelben Knopf **Erfassen** unten rechts: Er öffnet die Auswahl aller Erfassungen (Abschnitt „Erfassen in der Bauakte“).
 **Foto aufnehmen** oben in der Bauakte öffnet sofort die Kamera, die Aufnahme landet in dieser Bauakte. **Bearbeiten**
 daneben öffnet die Basisdaten (nur mit dem Recht zum Bearbeiten). Unter **Weitere
-Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten erfassen**,
-**Verlauf** und **In Teams öffnen**. **Stornieren …** steht im Menü des Stands.
+Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten erfassen**
+und **Verlauf**. **Stornieren …** steht im Menü des Stands.
 
 Jeder Eintrag zeigt seinen Übertragungsstand: „Auf dem Gerät gespeichert, wird übertragen“ oder „Auf dem Gerät
 gespeichert und übertragen“.
@@ -559,7 +560,7 @@ Verbindung besteht; **Abbrechen** fragt nach, wenn etwas geändert wurde.
 ![Einzelne Angabe ändern](bilder/iphone-basisdaten-schnell.jpg "Einzelne Angabe schnell ändern")
 ![Beteiligte](bilder/iphone-basisdaten-beteiligte.jpg "Schritt Beteiligte")
 
-**Einzelne Angabe schnell ändern:** Ein Tipp auf eine Zeile der **Wichtigsten Angaben** öffnet nur dieses Feld mit
+**Einzelne Angabe schnell ändern:** Der **Stift** an einer Angabe (Wichtigste Angaben, Baustellenbedingungen) öffnet nur dieses Feld mit
 derselben großen Eingabe. **Sichern** speichert sofort; von dort führt **… Schritt für Schritt** in den passenden Schritt
 der geführten Erfassung.
 

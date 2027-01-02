@@ -202,7 +202,7 @@ struct BasicsGuideView: View {
 
     private var stepForm: some View {
         ScrollViewReader { proxy in
-            Form {
+            StackForm {
                 if let restoredAt {
                     DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                 }
@@ -245,7 +245,7 @@ struct BasicsGuideView: View {
     /// „Alles auf einer Seite“: Adresse und alle Schritte untereinander, mit denselben Eingaben; beginnt an der Stelle von `start`.
     private var allOnOnePage: some View {
         ScrollViewReader { proxy in
-            Form {
+            StackForm {
                 if let restoredAt {
                     DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                 }
@@ -314,7 +314,8 @@ struct BasicsGuideView: View {
                         fieldInput(field)
                     }
                 } header: {
-                    Text(group.label)
+                    // Auf einer Seite steht der Titel des Schritts schon groß darüber.
+                    if !(showsAll && group.label == item.title) { Text(group.label) }
                 }
             }
         }
@@ -831,21 +832,28 @@ struct QuickFieldEditView: View {
     @State private var loaded = false
     @State private var saving = false
     @State private var error: String?
+    @State private var capturing = false
+    @State private var captureStarted = Date.now
 
     private var guide: BasicsGuide { BasicsGuide(schema: schema) }
 
-    /// Felder „nur bei Ja“ zu diesem Ja/Nein-Feld, solange es auf „Ja“ steht.
+    /// Felder „nur bei Ja“ zu diesem Ja/Nein-Feld, solange es auf „Ja“ steht, und der Hinweis zur Anlieferung.
     private var dependents: [FormSchema.Field] {
-        schema.fields.filter { $0.showIf == field.key && schema.isShown($0, in: values) }
+        schema.fields.filter {
+            ($0.showIf == field.key && schema.isShown($0, in: values)) || (field.key == "semiTrailerAccess" && $0.key == "semiTrailerNote")
+        }
     }
 
     var body: some View {
         NavigationStack {
-            Form {
+            StackForm {
                 Section {
                     BasicsFieldInput(field: field, schema: schema, lists: lists, values: $values,
                                      important: guide.importantKeys.contains(field.key), dictation: guide.offersDictation(field),
-                                     bauakteId: bauakte.id)
+                                     bauakteId: bauakte.id, onCamera: field.photoKey == nil ? nil : {
+                                         captureStarted = .now
+                                         capturing = true
+                                     })
                     // Felder „nur bei Ja“ direkt darunter, z. B. bei Fußbodenheizung „Ja“ die Art der Fußbodenheizung.
                     ForEach(dependents, id: \.key) { dependent in
                         BasicsFieldInput(field: dependent, schema: schema, lists: lists, values: $values,
@@ -868,6 +876,12 @@ struct QuickFieldEditView: View {
                 }
             }
             .errorBanner($error)
+            .fullScreenCover(isPresented: $capturing) {
+                CameraView(bauakte: bauakte, allowsChangingBauakte: false, caption: field.label) { _ in
+                    capturing = false
+                    Task { await collectPhotos() }
+                }
+            }
             .animation(.default, value: dependents.map(\.key))
             .pageTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
@@ -891,6 +905,17 @@ struct QuickFieldEditView: View {
             }
         }
         .fullEditSheet()
+    }
+
+    /// Fotos, die seit dem Öffnen der Kamera zu dieser Bauakte gespeichert wurden, gehören zum Feld (z. B. Mischplatz).
+    private func collectPhotos() async {
+        guard let service = model.active?.service, let key = field.photoKey else { return }
+        let files = (try? await service.files(of: bauakte.id)) ?? []
+        let ids = FieldPhotos.ids(in: values, key: key)
+        let new = files.filter { $0.isPhoto && ($0.capturedAt ?? .distantPast) >= captureStarted.addingTimeInterval(-1) }.map(\.id)
+            .filter { !ids.contains($0) }
+        guard !new.isEmpty else { return }
+        values = FieldPhotos.setting(Array((ids + new).prefix(FieldPhotos.max)), key: key, in: values)
     }
 
     private func save() async {

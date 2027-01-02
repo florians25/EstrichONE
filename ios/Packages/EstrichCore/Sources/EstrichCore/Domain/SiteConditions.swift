@@ -100,6 +100,18 @@ public enum SiteConditions {
         return result
     }
 
+    /// Alle Baustellenbedingungen in fester Reihenfolge; was fehlt, steht als „Nicht erfasst“ da (Übersicht der Bauakte).
+    public static func allLines(_ project: BauakteProject, lists: ValueLists? = nil) -> [SiteCondition] {
+        let recorded = lines(project, lists: lists)
+        let all: [(SiteCondition.Key, String)] = [
+            (.buildingAccess, "Zugang zum Gebäude"), (.delivery, "Anlieferung"), (.mixingSite, "Mischplatz"),
+            (.water, "Wasser vor Ort"), (.power, "Strom vor Ort"), (.residualSand, "Restsand")
+        ]
+        return all.map { key, label in
+            recorded.first { $0.key == key } ?? SiteCondition(key: key, label: label, value: notRecorded)
+        }
+    }
+
     /// Wunschtermin lesbar („15.03.2027“), sonst `nil`.
     public static func desiredDateText(_ project: BauakteProject) -> String? {
         guard let raw = project.desiredDate, raw.count >= 10 else { return nil }

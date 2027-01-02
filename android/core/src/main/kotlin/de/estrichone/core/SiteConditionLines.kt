@@ -68,6 +68,22 @@ object SiteConditionLines {
         return result
     }
 
+    /** Alle Baustellenbedingungen in fester Reihenfolge; was fehlt, steht als „Nicht erfasst“ da (Übersicht der Bauakte). */
+    fun allLines(project: JsonObject, lists: ValueLists? = null): List<SiteCondition> {
+        val recorded = lines(project, lists).associateBy { it.key }
+        return listOf("buildingAccess" to "Zugang zum Gebäude", "delivery" to "Anlieferung", "mixingSite" to "Mischplatz",
+            "water" to "Wasser vor Ort", "power" to "Strom vor Ort", "residualSand" to "Restsand")
+            .map { (key, label) -> recorded[key] ?: SiteCondition(key, label, NOT_RECORDED) }
+    }
+
+    /** Schlüssel des Formularfelds zu einer Bedingung (Wasser und Strom mit Ort, Anlieferung mit Hinweis). */
+    fun fieldKey(key: String): String = when (key) {
+        "delivery" -> "semiTrailerAccess"
+        "water" -> "waterOnSite"
+        "power" -> "powerOnSite"
+        else -> key
+    }
+
     /** Wunschtermin lesbar („15.03.2027“), sonst `null`. */
     fun desiredDateText(project: JsonObject): String? {
         val parts = project.str("desiredDate")?.take(10)?.split("-") ?: return null
