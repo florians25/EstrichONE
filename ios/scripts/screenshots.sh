@@ -16,6 +16,9 @@ DARK=${5:-1}
 DARK_SCENES=${DARK_SCENES:-}
 BUNDLE=de.estrichone.EstrichONE
 SCENE_TIMEOUT=45
+# Ab dieser Wartezeit hält das Skript fest, woran die App hängt (einmal je Bildschirm).
+HANG_AFTER=15
+sampled=""
 # Erster Bildschirm nach dem Start: Anmeldung der Demo und erster Abgleich dauern auf langsamen Runnern länger.
 FIRST_TIMEOUT=100
 fresh=1
@@ -45,6 +48,19 @@ crash_report() {
     echo
     echo "::endgroup::"
   fi
+}
+
+# Woran die App gerade arbeitet: Aufrufe des Hauptthreads, damit ein hängender Bildschirm nicht nur als „langsam“ auffällt.
+hang_report() {
+  local pid
+  pid=$(pgrep -f "EstrichONE.app/EstrichONE" | head -1)
+  [ -n "$pid" ] || return 0
+  echo "::warning::$PREFIX: Bildschirm '$1' braucht länger als $HANG_AFTER s."
+  echo "::group::Hauptthread bei '$1'"
+  sample "$pid" 2 -mayDie -file "$OUT/../hang-$PREFIX.txt" >/dev/null 2>&1
+  sed -n '/Call graph:/,/^$/p' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | cut -c1-260 | head -160
+  grep -o 'EstrichONE[^(]*(in EstrichONE[^)]*)' "$OUT/../hang-$PREFIX.txt" 2>/dev/null | sort | uniq -c | sort -rn | head -40
+  echo "::endgroup::"
 }
 
 # Startet die App mit den noch fehlenden Bildschirmen.
@@ -158,6 +174,11 @@ while [ $index -lt ${#LIST[@]} ]; do
       break
       ;;
   esac
+  if [ $fresh = 0 ] && [ $index -lt ${#LIST[@]} ] && [ "$sampled" != "${LIST[$index]}" ] \
+    && [ $(( $(date +%s) - waiting_since )) -gt $HANG_AFTER ]; then
+    sampled=${LIST[$index]}
+    hang_report "$sampled"
+  fi
   limit=$SCENE_TIMEOUT
   if [ $fresh = 1 ]; then limit=$FIRST_TIMEOUT; fi
   if [ $index -lt ${#LIST[@]} ] && { ! running || [ $(( $(date +%s) - waiting_since )) -gt $limit ]; }; then

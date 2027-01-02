@@ -245,39 +245,43 @@ struct BasicsGuideView: View {
     /// „Alles auf einer Seite“: Adresse und alle Schritte untereinander, mit denselben Eingaben; beginnt an der Stelle von `start`.
     private var allOnOnePage: some View {
         ScrollViewReader { proxy in
-            StackForm {
-                if let restoredAt {
-                    DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
-                }
-                Section("Baustelle") {
-                    Button { editsAddress = true } label: {
-                        HStack(spacing: Space.m) {
-                            Text(bauakte.addressLine ?? "Adresse erfassen")
-                                .foregroundStyle(Theme.textPrimary)
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.textTertiary)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(minHeight: Size.minTap)
-                        .contentShape(Rectangle())
+            StackPages {
+                StackPart {
+                    if let restoredAt {
+                        DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Adresse ändern")
-                    .accessibilityIdentifier("basicsAddress")
+                    Section("Baustelle") {
+                        Button { editsAddress = true } label: {
+                            HStack(spacing: Space.m) {
+                                Text(bauakte.addressLine ?? "Adresse erfassen")
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: Size.minTap)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Adresse ändern")
+                        .accessibilityIdentifier("basicsAddress")
+                    }
                 }
                 ForEach(BasicsStep.allCases) { item in
-                    Section {
-                        Text(item.title)
-                            .font(Typo.section)
-                            .foregroundStyle(Theme.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                            .freeRow()
-                            .id(item)
+                    StackPart {
+                        Section {
+                            Text(item.title)
+                                .font(Typo.section)
+                                .foregroundStyle(Theme.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                                .freeRow()
+                        }
+                        content(of: item)
                     }
-                    content(of: item)
+                    .id(item)
                 }
             }
             .task {

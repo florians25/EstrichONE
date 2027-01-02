@@ -58,6 +58,42 @@ struct StackForm<Content: View>: View {
     }
 }
 
+/// Sehr langes `StackForm` aus mehreren Teilen (`StackPart`). Jeder Teil ordnet nur seine eigenen Abschnitte; ändert sich ein Feld,
+/// wird nicht die ganze Seite neu aufgebaut.
+struct StackPages<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l + 2) { content }
+                    .padding(.top, Space.m)
+                    .padding(.bottom, Space.l)
+            }
+            .background(Theme.canvas)
+        } else {
+            SystemList(content: content)
+        }
+    }
+}
+
+/// Teil von `StackPages` mit eigenen Abschnitten.
+struct StackPart<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            CardColumn(side: pageMargin) { content }
+        } else {
+            content
+        }
+    }
+}
+
 /// Abschnitt wie im System. Der Fußtext ist zusätzlich gekennzeichnet: Je nach Aufbau zählt ihn das System zu den Zeilen, dann stünde
 /// er als eigene Zeile in der Karte statt klein und grau darunter.
 struct Section<Header: View, Content: View, Footer: View>: View {

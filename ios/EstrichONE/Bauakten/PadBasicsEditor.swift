@@ -543,26 +543,64 @@ struct ChoiceGrid: View {
     let options: [ValueListItem]
     let selection: String?
     let onSelect: (String?) -> Void
-    /// Bis zur ersten Messung die Breite eines Felds auf dem iPhone.
-    @State private var width: CGFloat = 340
 
     var body: some View {
         // Kurze Werte wie „C25-F4“ brauchen weniger Platz, dann passen drei nebeneinander.
-        let minimum: CGFloat = options.allSatisfy { $0.label.count <= 10 } ? 100 : 136
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: Self.columns(options.count, width: width, minimum: minimum)),
-                  spacing: Space.s) {
+        EvenColumns(minimum: options.allSatisfy { $0.label.count <= 10 } ? 100 : 136, spacing: Space.s) {
             ForEach(options) { item in
                 let isSelected = selection == item.key
                 PadChoice(title: item.label, isSelected: isSelected) { onSelect(isSelected ? nil : item.key) }
                     .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// Gleich breite Spalten, die die Zeile ausfüllen und sich gleichmäßig verteilen (sechs Werte: 3 und 3 statt 5 und 1). Rechnet allein
+/// mit der angebotenen Breite. Ein nachladendes Raster, das seine Breite selbst misst, brachte lange Formulare zum Stehen.
+private struct EvenColumns: Layout {
+    let minimum: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = Self.usable(proposal.width)
+        let heights = rowHeights(width: width, subviews: subviews)
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1)))
     }
 
-    /// Spalten, mit denen die Knöpfe die Zeile ausfüllen und sich gleichmäßig verteilen (sechs Werte: 3 und 3 statt 5 und 1).
-    private static func columns(_ count: Int, width: CGFloat, minimum: CGFloat) -> Int {
-        let fitting = max(1, Int((width + Space.s) / (minimum + Space.s)))
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let count = columns(subviews.count, width: bounds.width)
+        let cell = cellWidth(bounds.width, columns: count)
+        var y = bounds.minY
+        for (row, height) in rowHeights(width: bounds.width, subviews: subviews).enumerated() {
+            for (column, index) in (row * count ..< min(subviews.count, (row + 1) * count)).enumerated() {
+                subviews[index].place(at: CGPoint(x: bounds.minX + CGFloat(column) * (cell + spacing), y: y),
+                                      proposal: ProposedViewSize(width: cell, height: height))
+            }
+            y += height + spacing
+        }
+    }
+
+    /// Ohne brauchbare Vorgabe die Breite eines Felds auf dem iPhone.
+    private static func usable(_ width: CGFloat?) -> CGFloat {
+        guard let width, width.isFinite else { return 340 }
+        return max(0, width)
+    }
+
+    private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
+        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+    }
+
+    private func rowHeights(width: CGFloat, subviews: Subviews) -> [CGFloat] {
+        let count = columns(subviews.count, width: width)
+        let cell = ProposedViewSize(width: cellWidth(width, columns: count), height: nil)
+        return stride(from: 0, to: subviews.count, by: count).map { first in
+            subviews[first ..< min(subviews.count, first + count)].map { $0.sizeThatFits(cell).height }.max() ?? 0
+        }
+    }
+
+    private func columns(_ count: Int, width: CGFloat) -> Int {
+        let fitting = max(1, Int((width + spacing) / (minimum + spacing)))
         guard count > fitting else { return max(1, count) }
         let rows = (count + fitting - 1) / fitting
         return (count + rows - 1) / rows
