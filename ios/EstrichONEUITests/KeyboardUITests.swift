@@ -70,7 +70,7 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Kachel lässt die Tastatur offen")
     }
 
-    /// Die lange Seite „Bauakte bearbeiten“ öffnet zügig, springt zum Abschnitt und zeigt die gespeicherten Werte. Sie stand schon
+    /// Die lange Seite „Bauakte bearbeiten“ öffnet zügig und zeigt die gespeicherten Werte. Sie stand schon
     /// einmal mit leeren Feldern still.
     @MainActor
     func testEditPageOpensWithSavedValues() {
@@ -86,12 +86,13 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertTrue(site.waitForExistence(timeout: 20), app.debugDescription)
         app.tapElement(site, "EFH Schneider")
         XCTAssertTrue(app.element("bauakteTitle").waitForExistence(timeout: 15), app.debugDescription)
-        app.tapElement(app.reveal("editConditionsButton"), "Baustellenbedingungen bearbeiten")
+        app.tap("bauakteMoreMenu")
+        app.tapElement(app.buttons["Bauakte bearbeiten"].firstMatch, "Bauakte bearbeiten")
         let opened = Date.now
         let access = app.element("schemaField-buildingAccess")
         XCTAssertTrue(access.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue((access.value as? String ?? "").contains("Garage"), "Gespeicherter Wert fehlt: \(String(describing: access.value))")
-        XCTAssertTrue(access.isHittable, "Abschnitt „Baustellenbedingungen“ nicht im Bild")
+        XCTAssertTrue(app.element("basicsAddress").isHittable, "Die Seite beginnt nicht oben")
         XCTAssertLessThan(Date.now.timeIntervalSince(opened), 20, "Die Seite öffnet zu langsam")
     }
 }
