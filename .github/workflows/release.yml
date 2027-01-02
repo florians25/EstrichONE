@@ -216,12 +216,6 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
-      - name: Bauen prüfen (Simulator, ohne Signatur)
-        working-directory: ios
-        run: |
-          set -o pipefail
-          xcodebuild build -project EstrichONE.xcodeproj -scheme EstrichONE -destination "generic/platform=iOS Simulator" \
-            CODE_SIGNING_ALLOWED=NO | tail -n 5
       - name: Packen und anhängen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -231,6 +225,13 @@ jobs:
           rsync -a --exclude '.build' --exclude 'build' --exclude 'DerivedData' ios/ "$RUNNER_TEMP/$name/ios/"
           (cd "$RUNNER_TEMP" && zip -qry "$name.zip" "$name")
           gh release upload "$TAG" "$RUNNER_TEMP/$name.zip" --clobber --repo "$GITHUB_REPOSITORY"
+      # Das Projekt liegt schon bereit: Die Prüfung hält die Bereitstellung nicht auf, meldet aber einen Fehler.
+      - name: Bauen prüfen (Simulator, ohne Signatur)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build -project EstrichONE.xcodeproj -scheme EstrichONE -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO | tail -n 5
 
   images:
     name: Docker-Images (GitHub Container Registry)
