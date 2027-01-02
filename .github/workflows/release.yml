@@ -204,6 +204,13 @@ jobs:
           version="${TAG#v}"; version="${version%%-*}"
           sed -i '' -E "s/^( +MARKETING_VERSION: ).*/\1\"$version\"/; s/^( +CURRENT_PROJECT_VERSION: ).*/\1\"$GITHUB_RUN_NUMBER\"/" project.yml
           grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" project.yml
+      # Neuere Xcode-Versionen bringen neue Warnungen mit. Im ausgelieferten Projekt dürfen sie den Bau nicht verhindern,
+      # in der Entwicklung (ios.yml) bleiben Warnungen Fehler.
+      - name: Warnungen im ausgelieferten Projekt nicht als Fehler werten
+        working-directory: ios
+        run: |
+          sed -i '' -E "s/^( +(SWIFT|GCC)_TREAT_WARNINGS_AS_ERRORS: ).*/\1NO/" project.yml
+          test "$(grep -c 'TREAT_WARNINGS_AS_ERRORS: NO' project.yml)" = 2
       - name: Xcode-Projekt erzeugen
         working-directory: ios
         run: |

@@ -54,9 +54,19 @@ final class AppBar {
     func perform(_ title: String) { add?.options.first { $0.title == title }?.action() }
 }
 
+/// Rückweg zur Startseite. Das Ziel ist immer dasselbe, deshalb gelten alle Werte als gleich und die Seiten werden nicht
+/// bei jeder Aktualisierung neu aufgebaut.
+struct BackToStart: Equatable, Sendable {
+    let action: @MainActor @Sendable () -> Void
+
+    @MainActor func callAsFunction() { action() }
+
+    static func == (lhs: BackToStart, rhs: BackToStart) -> Bool { true }
+}
+
 extension EnvironmentValues {
     /// Zurück zur Startseite, für Bereiche, die über eine Kachel geöffnet wurden (iPhone).
-    @Entry var backToStart: (@MainActor () -> Void)?
+    @Entry var backToStart: BackToStart?
     /// Platz, den die schwebende Navigation unten braucht; auf dem iPad 0.
     @Entry var appBarHeight: CGFloat = 0
     /// Auf dieser Seite steht die schwebende Navigation nicht.
@@ -569,9 +579,9 @@ struct AppShell<Page: View, Notices: View>: View {
     private var allTabs: [MainTabView.Tab] { items.map(\.tab) + areas }
 
     /// Rückweg zur Startseite für Bereiche ohne eigenen Platz in der Navigation.
-    private func backAction(_ tab: MainTabView.Tab) -> (@MainActor () -> Void)? {
+    private func backAction(_ tab: MainTabView.Tab) -> BackToStart? {
         guard !isWide, areas.contains(tab) else { return nil }
-        return { select(.start) }
+        return BackToStart { select(.start) }
     }
 
     /// Reiter des Systems ohne dessen Leiste: Nur der gewählte Bereich ist aktiv, die übrigen behalten ihren Stand.
