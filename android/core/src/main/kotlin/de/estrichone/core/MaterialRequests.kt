@@ -23,6 +23,9 @@ enum class MaterialRequestStatus(val title: String) {
     @SerialName("rejected") Rejected("Abgelehnt"),
     ;
 
+    /** Noch zu entscheiden: weder bestellt noch aus dem Lager. */
+    val isOpen: Boolean get() = this == Requested
+
     /** Stand in der Sprache der Baustelle: offen, bestellt (damit erledigt) oder aus dem Lager. */
     val siteTitle: String
         get() = when (this) {

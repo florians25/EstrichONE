@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Sync
@@ -135,6 +136,7 @@ fun StartScreen() {
             StartTile.Inquiries -> nav.push(Route.Inquiries)
             StartTile.Week -> nav.push(Route.Week)
             StartTile.Tasks -> nav.push(Route.Tasks)
+            StartTile.Timesheets -> nav.push(Route.Timesheets)
             StartTile.Absences -> nav.push(Route.Absences)
             StartTile.Fuel -> nav.push(Route.FuelReceipts)
             StartTile.Helpdesk -> nav.push(Route.Helpdesk)
@@ -268,6 +270,7 @@ private val StartTile.icon: ImageVector
         StartTile.Week -> Icons.AutoMirrored.Outlined.Assignment
         StartTile.Inquiries -> Icons.Outlined.Drafts
         StartTile.Tasks -> Icons.Outlined.CheckBox
+        StartTile.Timesheets -> Icons.Outlined.Schedule
         StartTile.Absences -> Icons.Outlined.BeachAccess
         StartTile.Fuel -> Icons.Outlined.LocalGasStation
         StartTile.NewSite -> Icons.Outlined.Add
@@ -281,7 +284,7 @@ private val StartTile.tone: Tone
         StartTile.Bauakten, StartTile.Chat, StartTile.Customers, StartTile.Inquiries, StartTile.NewSite -> Tone.Blue
         StartTile.Jobs, StartTile.Calendar, StartTile.Dispatch, StartTile.Week -> Tone.Turquoise
         StartTile.Photo, StartTile.Diary, StartTile.Material -> Tone.Amber
-        StartTile.Absences, StartTile.Fuel -> Tone.Green
+        StartTile.Timesheets, StartTile.Absences, StartTile.Fuel -> Tone.Green
         StartTile.Tasks -> Tone.Coral
         StartTile.Helpdesk, StartTile.Settings -> Tone.Grey
     }

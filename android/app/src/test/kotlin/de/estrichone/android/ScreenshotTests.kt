@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import de.estrichone.core.DemoChat
 import de.estrichone.core.ApiDate
 import de.estrichone.core.DemoData
+import de.estrichone.core.Dates
+import de.estrichone.core.timesheets
+import de.estrichone.core.timesheet
 import de.estrichone.core.bauakteLexware
 import de.estrichone.core.DemoPortal
 import de.estrichone.core.InboxNotification
@@ -923,6 +926,40 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun aufgaben() = main("aufgaben", Tab.More, listOf(Route.Tasks))
+
+    // Stundenzettel und Akkordpflege (Demo-Monat mit allen Ständen).
+
+    private fun sheets(session: Session, status: de.estrichone.core.TimesheetStatus) =
+        kotlinx.coroutines.runBlocking { session.api.timesheets(de.estrichone.core.TimesheetMonth.standard(java.time.LocalDate.now(Dates.zone))) }.filter { it.status == status }.mapNotNull { it.timesheetId }
+
+    @Test
+    fun stundenzettel() = main("stundenzettel", Tab.Start, listOf(Route.Timesheets))
+
+    @Test
+    fun stundenzettelDetail() = main("stundenzettel-detail", Tab.Start) { session -> listOf(Route.Timesheets, Route.Timesheet(sheets(session, de.estrichone.core.TimesheetStatus.PieceworkDone).first())) }
+
+    @Test
+    fun stundenzettelTag() = main("stundenzettel-tag", Tab.Start) { session ->
+        listOf(Route.Timesheets, Route.Timesheet(sheets(session, de.estrichone.core.TimesheetStatus.PieceworkDone).first(), scene = "tag")) }
+
+    @Test
+    fun akkord() = main("akkord", Tab.Start, listOf(Route.Timesheets, Route.Piecework))
+
+    @Test
+    fun akkordMitarbeiter() = main("akkord-mitarbeiter", Tab.Start) { session -> listOf(Route.Piecework, Route.PieceworkSheet(sheets(session, de.estrichone.core.TimesheetStatus.Piecework).first())) }
+
+    @Test
+    fun akkordTag() = main("akkord-tag", Tab.Start) { session ->
+        val id = sheets(session, de.estrichone.core.TimesheetStatus.Piecework).first()
+        val sheet = kotlinx.coroutines.runBlocking { session.api.timesheet(id) }
+        listOf(Route.Piecework, Route.PieceworkDay(id, de.estrichone.core.PieceworkCare.nextOpen(de.estrichone.core.TimesheetEditing.rows(sheet), "", sheet.pieceRate)!!))
+    }
+
+    @Test
+    fun akkordBaustelle() = main("akkord-baustelle", Tab.Start) { session ->
+        val open = sheets(session, de.estrichone.core.TimesheetStatus.Piecework).map { id -> kotlinx.coroutines.runBlocking { session.api.timesheet(id) } }
+        listOf(Route.Piecework, Route.PieceworkSite(de.estrichone.core.PieceworkCare.siteDays(open).first().id))
+    }
 
     @Test
     fun tankbelege() = main("tankbelege", Tab.More, listOf(Route.FuelReceipts))

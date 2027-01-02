@@ -4,6 +4,11 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
@@ -117,7 +122,14 @@ import de.estrichone.core.NoticePresentation
 import de.estrichone.core.PlannedJob
 import de.estrichone.core.SiteGlance
 import de.estrichone.core.TodayGlance
+import de.estrichone.core.ShoppingListRecorder
+import de.estrichone.core.TimesheetAccess
+import de.estrichone.core.TimesheetMonth
+import de.estrichone.core.TodayHint
+import de.estrichone.core.TodayHintInput
+import de.estrichone.core.TodayHints
 import de.estrichone.core.TodayStaffing
+import de.estrichone.core.timesheets
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.dueText
@@ -169,6 +181,17 @@ fun HomeScreen() {
     }
     val approvals = vacation?.takeIf { it.canApprove }?.pendingApprovals ?: 0
 
+    // Stundenzettel, die auf mich warten: im Vormonat (Abrechnung) und im laufenden Monat.
+    val waitingTimesheets by produceState(0, status.outcome, modules, permissions) {
+        val access = TimesheetAccess(modules, permissions)
+        if (!access.isVisible) { value = 0; return@produceState }
+        val current = TimesheetMonth.standard(today).next
+        value = listOf(current.previous, current).sumOf { month ->
+            runCatching { withContext(Dispatchers.IO) { session.api.timesheets(month) } }.getOrNull()?.let { TodayHints.waitingTimesheets(it, access.isPieceworkOnly) } ?: 0
+        }
+    }
+    val unread by session.unreadNotifications.collectAsState()
+
     // Neueste ungelesene Unterhaltung (nicht stummgeschaltet) für die Karte „Neue Nachricht“.
     val chat by session.chat.collectAsState()
     val unreadChat = chat?.takeIf { it.isAvailable }?.unreadCount ?: 0
@@ -191,6 +214,16 @@ fun HomeScreen() {
         val todays = plan?.assignments?.filter { it.day == today.toString() }.orEmpty()
         val day = TodayOverview.plan(todays, clock)
         val internalToday = plan?.internalOn(today.toString()).orEmpty()
+        // Offene Materialpositionen der heutigen Baustellen: Baustelle mit den meisten und die Summe.
+        val siteIds = todays.map { it.bauakteId }.distinct()
+        val material by session.local(siteIds) {
+            val counts = siteIds.map { id -> id to ShoppingListRecorder(session.store).lines(id).count { it.status.isOpen } }
+            counts.filter { it.second > 0 }.maxByOrNull { it.second }?.first to counts.sumOf { it.second }
+        }
+        val requestsMaterial = modules.isOn(AppModules.ORDERS) && "materials.request" in permissions
+        val hints = TodayHints.make(TodayHintInput(showsTasks, openTasks = tasks.size, openDefects = tasks.count { it.kind == WorkItemKind.Defect }, pendingApprovals = approvals,
+            timesheetsWaiting = waitingTimesheets, timesheetsPiecework = TimesheetAccess(modules, permissions).isPieceworkOnly, openMaterial = if (requestsMaterial) material.second else 0,
+            materialSite = material.first?.let { session.service.bauakte(it)?.title }, unreadMessages = unread))
         // Links bzw. oben der Tag: eigene Einsätze, Erfassen, neue Nachricht, für Planer die Disposition.
         val dayItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             // Wartung, Störung und Warnungen stehen groß ganz oben, vor allem anderen.
@@ -288,25 +321,21 @@ fun HomeScreen() {
         }
         // Rechts bzw. darunter: was wartet und was als Nächstes ansteht.
         val sideItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
-            if (approvals > 0 || showsTasks) {
-                item(key = "tasks-label") {
-                    SectionHeader(if (approvals > 0) "Aufgaben und Freigaben" else "Offene Aufgaben",
-                        action = if (tasks.size > 3) "Alle (${tasks.size})" else null, onAction = { nav.push(Route.Tasks) })
-                }
-                item(key = "tasks") {
-                    SectionCard {
-                        if (approvals > 0) {
-                            RowItem("Anträge genehmigen", icon = Icons.Filled.HourglassTop, iconTint = tones.warning, value = approvals.toString(), showChevron = true,
-                                onClick = { nav.open(de.estrichone.core.NotificationRoute.Absences(approvals = true)) })
-                            if (tasks.isNotEmpty() || showsTasks) RowDivider(16.dp)
-                        }
-                        if (showsTasks && tasks.isEmpty()) {
-                            RowItem("Keine offenen Aufgaben", icon = Icons.Filled.CheckCircle, iconTint = tones.success)
-                        }
-                        tasks.sortedWith(compareBy<de.estrichone.core.Task>({ it.dueDate ?: LocalDate.MAX }, { it.kind != WorkItemKind.Defect })).take(3).forEachIndexed { index, task ->
-                            if (index > 0) RowDivider(60.dp)
-                            val site = task.bauakteId?.let { session.service.bauakte(it) }
-                            TaskRow(task, session, subtitle = site?.let { listOfNotNull(it.number, it.title).joinToString(", ") })
+            if (hints.isNotEmpty()) {
+                item(key = "hints-label") { SectionHeader("Hinweise") }
+                item(key = "hints") {
+                    SectionCard(Modifier.testTag("quickAccess")) {
+                        hints.forEachIndexed { index, hint ->
+                            if (index > 0) RowDivider()
+                            HintRow(hint) {
+                                when (hint.kind) {
+                                    TodayHint.Kind.Tasks -> nav.push(Route.Tasks)
+                                    TodayHint.Kind.Approvals -> nav.open(de.estrichone.core.NotificationRoute.Absences(approvals = true))
+                                    TodayHint.Kind.Timesheets -> nav.push(Route.Timesheets)
+                                    TodayHint.Kind.Messages -> nav.push(Route.Inbox)
+                                    TodayHint.Kind.Material -> material.first?.let { nav.push(Route.Material(it, focus = false)) }
+                                }
+                            }
                         }
                     }
                 }
@@ -874,3 +903,17 @@ fun HealthStrip(session: Session) {
     }
 }
 
+
+/** Zeile unter „Hinweise“: Symbol, Titel mit Erklärung, rechts die Zahl; Mängel rot, Wartendes bernstein. */
+@Composable
+private fun HintRow(hint: TodayHint, onClick: () -> Unit) {
+    val tone = when (hint.tone) { TodayHint.Tone.Critical -> Tone.Coral; TodayHint.Tone.Warning -> Tone.Amber; TodayHint.Tone.Normal -> Tone.Blue }
+    val icon = when (hint.kind) {
+        TodayHint.Kind.Tasks -> if (hint.tone == TodayHint.Tone.Critical) Icons.Outlined.WarningAmber else Icons.Outlined.Checklist
+        TodayHint.Kind.Approvals -> Icons.Outlined.TaskAlt
+        TodayHint.Kind.Timesheets -> Icons.Outlined.Schedule
+        TodayHint.Kind.Material -> Icons.Outlined.Inventory2
+        TodayHint.Kind.Messages -> Icons.Outlined.Notifications
+    }
+    RowItem(hint.title, Modifier.testTag("hint-${hint.kind.name}"), icon, tone.ink, tone.soft, hint.detail, hint.value.ifEmpty { null }, showChevron = true, onClick = onClick)
+}

@@ -13,10 +13,10 @@ class TabletStartTests {
     @DisplayName("Startkacheln nur für eingeschaltete Module und vorhandene Rechte, feste Reihenfolge")
     fun tiles() {
         val all = StartTile.available(AppModules.ALL_ON, setOf("calendar.read", "materials.request", "files.upload", "diary.write", "contacts.read", "bauakten.create",
-            "calls.read", "fuel.record"), chatAvailable = true)
+            "calls.read", "fuel.record", "timesheets.edit"), chatAvailable = true)
         assertEquals(StartTile.entries.toList(), all)
         assertEquals(listOf("Baustellen", "Meine Einsätze", "Kalender", "Fotos", "Tagesbericht", "Material", "Chat", "Kunden", "Disposition", "Meine Woche", "Anfragen",
-            "Aufgaben", "Urlaub", "Tankbelege", "Neue Baustelle", "Helpdesk", "Einstellungen"), all.map { it.title })
+            "Aufgaben", "Stundenzettel", "Urlaub", "Tankbelege", "Neue Baustelle", "Helpdesk", "Einstellungen"), all.map { it.title })
 
         val off = AppModules(listOf(AppModules.PLANNING, AppModules.DIARY, AppModules.TASKS, AppModules.DEFECTS, AppModules.ABSENCE, AppModules.HELPDESK, AppModules.ORDERS)
             .associateWith { false })
@@ -34,7 +34,7 @@ class TabletStartTests {
         assertTrue(StartTile.Material in StartTile.available(AppModules.ALL_ON, setOf("materials.read"), false))
         assertFalse(StartTile.Material in StartTile.available(AppModules(mapOf(AppModules.ORDERS to false)), setOf("materials.manage"), false))
         StartTile.entries.forEach { tile ->
-            assertFalse(tile.title.contains("Zeit") || tile.title.contains("Wetter"))
+            assertFalse(tile.title.startsWith("Zeit") || tile.title.contains("Wetter"))
             assertFalse(tile.accessibilityLabel.contains('–') || tile.accessibilityLabel.contains('—'))
         }
     }

@@ -1057,7 +1057,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
 
 /** Beschriftung über einer Eingabe; rechts in Grün, woher der Wert stammt („aus dem Standort“). */
 @Composable
-private fun WizardField(title: String, modifier: Modifier = Modifier, origin: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun WizardField(title: String, modifier: Modifier = Modifier, origin: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { FieldLabel { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
@@ -1080,7 +1080,7 @@ private fun TextInput(value: String, onChange: (String) -> Unit, prompt: String,
 
 /** Auswahl aus einer Werteliste; mit [allowsOther] auch eine eigene Angabe. */
 @Composable
-private fun WizardMenu(value: String?, options: List<Pair<String, String>>, allowsOther: Boolean, tag: String, onSelect: (String?) -> Unit) {
+internal fun WizardMenu(value: String?, options: List<Pair<String, String>>, allowsOther: Boolean, tag: String, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var other by remember { mutableStateOf<String?>(null) }
     Box {
@@ -1117,7 +1117,7 @@ private fun WizardQuestion(title: String, hint: String) {
 
 /** Hinweis auf farbiger Fläche. */
 @Composable
-private fun WizardNote(text: String, background: Color, title: String? = null) {
+internal fun WizardNote(text: String, background: Color, title: String? = null) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius)).background(background).padding(horizontal = 15.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
         Text(text, style = MaterialTheme.typography.bodyMedium)

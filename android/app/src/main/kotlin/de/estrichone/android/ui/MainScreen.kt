@@ -98,6 +98,14 @@ sealed interface Route {
     /** Antrag stellen; mit [changing] Änderungsantrag zu diesem genehmigten Antrag. */
     data class AbsenceRequest(val changing: de.estrichone.core.AbsenceRequestItem? = null) : Route
     data object AbsenceApprovals : Route
+    /** Stundenzettel des Monats (Büro) bzw. gleich die Akkordpflege. */
+    data object Timesheets : Route
+    data class Timesheet(val id: String, val scene: String? = null) : Route
+    data object Piecework : Route
+    data class PieceworkSheet(val id: String) : Route
+    data class PieceworkDay(val id: String, val date: String) : Route
+    /** Eine Baustelle an einem Tag ([de.estrichone.core.PieceworkSiteDay.id]). */
+    data class PieceworkSite(val id: String) : Route
     /** Tankbelege: eigene Belege und neuen Beleg erfassen. */
     data object FuelReceipts : Route
     data object FuelReceiptNew : Route
@@ -340,7 +348,7 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
 /** Seiten mit eigener Leiste unten oder im Vollbild: ohne schwebende Navigation. */
 private fun hidesAppBar(route: Route?): Boolean = when (route) {
     is Route.Chat, is Route.Basics, is Route.Camera, is Route.Photo, is Route.Material, is Route.Inspection, is Route.Acceptance,
-    is Route.AbsenceRequest, Route.FuelReceiptNew, Route.ReportProblem, Route.RecordTicket -> true
+    is Route.AbsenceRequest, is Route.PieceworkSheet, is Route.PieceworkDay, is Route.PieceworkSite, Route.FuelReceiptNew, Route.ReportProblem, Route.RecordTicket -> true
     else -> false
 }
 
@@ -448,6 +456,12 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         Route.Absences -> AbsencesScreen()
         is Route.AbsenceRequest -> AbsenceRequestScreen(route.changing)
         Route.AbsenceApprovals -> AbsenceApprovalsScreen()
+        Route.Timesheets -> TimesheetAreaScreen()
+        is Route.Timesheet -> TimesheetScreen(route.id, route.scene)
+        Route.Piecework -> PieceworkScreen()
+        is Route.PieceworkSheet -> PieceworkEmployeeScreen(route.id)
+        is Route.PieceworkDay -> PieceworkDayScreen(route.id, route.date)
+        is Route.PieceworkSite -> PieceworkSiteScreen(route.id)
         Route.FuelReceipts -> FuelReceiptsScreen()
         Route.FuelReceiptNew -> FuelReceiptNewScreen()
         is Route.Dispatch -> DispatchScreen(route.day, route.scene)

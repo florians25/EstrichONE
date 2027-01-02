@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -365,6 +367,22 @@ fun ActionButtonRow(actions: List<RowAction>, modifier: Modifier = Modifier) {
             actions.forEach { action ->
                 QuickAction(action.icon, action.label, Modifier.weight(1f).then(if (action.tag != null) Modifier.testTag(action.tag) else Modifier),
                     clickLabel = action.description, onClick = action.onClick)
+            }
+        }
+    }
+}
+
+/** Kennzahlen nebeneinander in einer Karte, durch feine Linien getrennt. */
+@Composable
+fun MetricBar(items: List<Pair<String, String>>) {
+    SectionCard {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            items.forEachIndexed { index, (value, label) ->
+                if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(tones.separator))
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 11.dp).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

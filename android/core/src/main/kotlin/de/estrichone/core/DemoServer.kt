@@ -31,6 +31,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val inquiries = DemoInquiries()
     private val absences = DemoAbsences()
     private val fuel = DemoFuel()
+    private val timesheets = DemoTimesheets()
     private val requests = DemoRequests()
     private val planning = DemoPlanning()
     private val calendar = DemoCalendar(DemoData.USER_ID)
@@ -133,7 +134,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "access/me/permissions" && siteWorker -> 200 to SITE_WORKER_PERMISSIONS
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "diary.write", "notes.write", "files.upload", "work.edit",
                 "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage", "calendar.read", "calendar.edit",
-                "invoices.read", "invoices.assign", "lexware.open", "materials.request", "materials.read", "materials.manage", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
+                "invoices.read", "invoices.assign", "lexware.open", "materials.request", "materials.read", "materials.manage", "timesheets.edit", "timesheets.release", "timesheets.piecework", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
@@ -205,6 +206,8 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path.startsWith("notifications/devices") -> 204 to null
             path.startsWith("chat/") -> chat.handle(method, path.removePrefix("chat/"), query, body, raw, content)
             parts.firstOrNull() == "calls" || parts.firstOrNull() == "inquiries" -> inquiries.handle(method, parts, query, body)
+            parts.size == 3 && parts[0] == "timesheets" && parts[2] == "pdf" -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
+            parts.firstOrNull() == "timesheets" -> timesheets.handle(method, parts, query, body)
             path.startsWith("hr/") -> absences.handle(method, path, query, body)
             path == "material-orders/catalog" -> 200 to requests.catalog()
             path == "material-requests" -> 200 to requests.list(query["bauakteId"])

@@ -18,6 +18,7 @@ enum class StartTile(val title: String, val detail: String) {
     Week("Meine Woche", "Einsätze dieser Woche"),
     Inquiries("Anfragen", "Anfragen von Kunden"),
     Tasks("Aufgaben", "Eigene Aufgaben und Mängel"),
+    Timesheets("Stundenzettel", "Arbeitszeiten prüfen und freigeben"),
     Absences("Urlaub", "Urlaub und Abwesenheit"),
     Fuel("Tankbelege", "Tankbelege erfassen"),
     NewSite("Neue Baustelle", "Kunde, Adresse und Angaben erfassen"),
@@ -44,6 +45,7 @@ enum class StartTile(val title: String, val detail: String) {
                     Customers -> rights.seesCustomer
                     Inquiries -> Inquiry.visible(modules, permissions)
                     Tasks -> modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)
+                    Timesheets -> TimesheetAccess(modules, permissions).isVisible
                     Absences -> modules.isOn(AppModules.ABSENCE)
                     Fuel -> modules.isOn(AppModules.FUEL) && "fuel.record" in permissions
                     NewSite -> rights.createsBauakten

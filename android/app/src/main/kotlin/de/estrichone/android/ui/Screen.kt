@@ -69,6 +69,8 @@ fun ScreenScaffold(
     onTitleClick: (() -> Unit)? = null,
     /** Hinter dem Titel, z. B. ein Pfeil für eine aufklappbare Auswahl (Kalender: Monatsübersicht). */
     titleTrailing: (@Composable () -> Unit)? = null,
+    /** Statt einer Seite zurück, z. B. Rückfrage bei nicht gespeicherten Änderungen. */
+    onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
@@ -93,7 +95,7 @@ fun ScreenScaffold(
             titleTrailing?.invoke()
         }
     }
-    if (tablet != null) PublishPageBar(tablet, if (showBack) ({ nav.back(); Unit }) else null) {
+    if (tablet != null) PublishPageBar(tablet, if (showBack) (onBack ?: { nav.back(); Unit }) else null) {
         Row(verticalAlignment = Alignment.CenterVertically) { actions() }
     }
     val behavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -110,7 +112,7 @@ fun ScreenScaffold(
                     title = titleRow,
                     // Bereiche ohne eigenen Platz in der Navigation (Kunden, Einstellungen) führen zurück zur Startseite.
                     navigationIcon = {
-                        if (showBack || (root && !nav.tab.inBar && nav.stack().isEmpty())) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                        if (showBack || (root && !nav.tab.inBar && nav.stack().isEmpty())) IconButton(onClick = { onBack?.invoke() ?: nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
                     },
                     actions = {
                         if (root) DemoMark()
